@@ -1,9 +1,15 @@
 import React, { useEffect, useState } from 'react';
-import { Clock, EyeOff, Map, RotateCcw } from 'lucide-react';
+import { Clock, EyeOff, Map, RotateCcw, Sparkles, Zap } from 'lucide-react';
 import { useGame } from '../../context/GameContext';
-import { TEAM_ORDER } from '../../data/initialData';
+import { getActiveTeamIds, TEAM_ORDER } from '../../data/initialData';
 import { canRevealCurrentRound, getNextChronoPreset } from '../../logic/adminFlowLogic';
-import { ChronoSubRound, YearUnit } from '../../types/game';
+import {
+  CHRONO_BRUTAL_EVENTS,
+  CHRONO_GACHA_EFFECTS,
+  CHRONO_WHEEL_WEDGES,
+  getChronoBrutalEventMeta,
+} from '../../logic/chronoLogic';
+import { ChronoSubRound, TeamId, YearUnit } from '../../types/game';
 import { SafeActionButton } from '../SafeActionButton';
 import { RoundStepperBar } from './RoundStepperBar';
 
@@ -26,8 +32,8 @@ const CHRONO_GROUPS: Array<{
   },
   {
     sub: 'CHRONO_SUB2_TRAP',
-    title: '2. วางกับดักเวลา (Time Trap)',
-    desc: 'วางกับดัก ➔ ทายปี (ฝ่าได้ x2!)',
+    title: '2. กงล้อนรก 12 ช่อง & กับดักเวลา (2.2)',
+    desc: 'หมุนล้อ 12 ช่อง ➔ อีเวนต์โหด ➔ ปาระเบิด/ยกโล่ ➔ ทายปี!',
     ids: ['tj-4', 'tj-5', 'tj-6'],
   },
   {
@@ -40,15 +46,18 @@ const CHRONO_GROUPS: Array<{
 
 export const Game2ChronoWorkspace: React.FC<Game2ChronoWorkspaceProps> = ({
   onShowFeedback,
-  onAdvanceToGame3,
 }) => {
   const {
     state,
     getAuthoritativeNow,
     switchChronoSubRound,
+    spinChronoWheel,
+    setChronoForcedGachaEffect,
+    drawChronoBrutalEvent,
+    startChronoTacticalAllocatePhase,
+    revealChronoTacticalPhase,
     launchChronoTrapGuessPhase,
     finishChronoGame,
-    startToyFactoryGame,
     updateRoundConfig,
     loadPreset,
     startTimer,
@@ -71,8 +80,25 @@ export const Game2ChronoWorkspace: React.FC<Game2ChronoWorkspaceProps> = ({
   const isOnAir = round.gameStage === 'TIMEJINX';
   const chronoSub = round.chronoSubRound || 'CHRONO_SUB1_CLASSIC';
   const chronoPhase = round.chronoPhase || 'YEAR_GUESS';
-  const isTrapPlacePhase =
-    isOnAir && chronoSub === 'CHRONO_SUB2_TRAP' && chronoPhase === 'TRAP_PLACEMENT';
+  const isSub2 = isOnAir && chronoSub === 'CHRONO_SUB2_TRAP';
+  const isSpinPhase = isSub2 && chronoPhase === 'SPIN_WHEEL';
+  const isEventPhase = isSub2 && chronoPhase === 'GAME2_2_EVENT';
+  const isTacticalAllocate =
+    isSub2 && (chronoPhase === 'GAME2_2_TACTICAL_ALLOCATE' || chronoPhase === 'TRAP_PLACEMENT');
+  const isTacticalReveal = isSub2 && chronoPhase === 'GAME2_2_TACTICAL_REVEAL';
+
+  const activeTeams = getActiveTeamIds(teams);
+  const spinOrder =
+    round.chronoSpinOrder && round.chronoSpinOrder.length > 0
+      ? round.chronoSpinOrder
+      : activeTeams;
+  const spinIdx = round.chronoSpinIndex ?? 0;
+  const currentSpinTid: TeamId | null =
+    spinIdx < spinOrder.length ? spinOrder[spinIdx] : null;
+  const allSpun = spinOrder.every((tid) => round.chronoSpunWedges?.[tid] !== undefined);
+  const activeBrutalEvent = getChronoBrutalEventMeta(round.chronoActiveEvent);
+  const forcedEffect = round.chronoForcedGachaEffect || 'AUTO';
+
   const nextPreset = getNextChronoPreset(presets, round.presetId);
   const revealCheck = canRevealCurrentRound(state, nowMs);
   const chronoPresets = presets.filter((p) => p.gameStage === 'TIMEJINX');
@@ -94,12 +120,10 @@ export const Game2ChronoWorkspace: React.FC<Game2ChronoWorkspaceProps> = ({
     }
   };
 
-  const step2IsLaunchGuess = isTrapPlacePhase && round.status !== 'IDLE';
-
   const activeStep: 1 | 2 | 3 | 4 =
     !isOnAir || round.status === 'IDLE'
       ? 2
-      : step2IsLaunchGuess
+      : isTacticalReveal
       ? 2
       : round.status === 'REVEALED'
       ? 4
@@ -216,63 +240,94 @@ export const Game2ChronoWorkspace: React.FC<Game2ChronoWorkspaceProps> = ({
                 briefingOpen={Boolean(round.briefingOpen)}
                 onToggleBriefing={() => updateRoundConfig({ briefingOpen: !round.briefingOpen })}
                 step1={{
-                  label: '1. โหลด / Standby',
-                  sublabel: 'ซ่อนโจทย์ • ล็อกปุ่ม /play',
+                  label: isSub2 ? '1. 🎡 กงล้อ 12 ช่อง' : '1. โหลด / Standby',
+                  sublabel: isSub2
+                    ? 'รีเซ็ตเข้าเฟสหมุนกงล้อเสบียง'
+                    : 'ซ่อนโจทย์ • ล็อกปุ่ม /play',
                   onClick: () =>
                     switchChronoSubRound(chronoSub, {
                       presetId: round.presetId,
+                      phase: isSub2 ? 'SPIN_WHEEL' : 'YEAR_GUESS',
                     }),
                 }}
                 step2={{
-                  label: step2IsLaunchGuess
+                  label: isSpinPhase
+                    ? allSpun
+                      ? '2. ⚡ สุ่มอีเวนต์โหด (Pre-Tactical)'
+                      : `2. 🎡 หมุนกงล้อให้ ${
+                          currentSpinTid ? teams[currentSpinTid].name : 'ทีมถัดไป'
+                        }`
+                    : isEventPhase
+                    ? '2. 💣 เปิดเฟสปาระเบิด & ยกโล่ (25 วิ)'
+                    : isTacticalAllocate
+                    ? '2. 💥 เฉลยผลปาระเบิด & โล่!'
+                    : isTacticalReveal
                     ? '2. 🚀 เปิดแถบเลื่อนทายปี!'
-                    : isTrapPlacePhase
-                    ? '2. ▶️ เริ่มวางกับดักเวลา'
                     : '2. ▶️ เปิดโจทย์ & จับเวลา',
-                  sublabel: step2IsLaunchGuess
-                    ? 'จังหวะที่ 2: คำนวณ Step 1/5/10 ปี & ทายปี'
-                    : isTrapPlacePhase
-                    ? 'จังหวะที่ 1: ปลดล็อกโควตากับดัก'
+                  sublabel: isSpinPhase
+                    ? allSpun
+                      ? 'ครบ 4 ทีมแล้ว ➔ เปิดการ์ดอีเวนต์ประจำข้อ'
+                      : 'ผู้เล่นกดหมุนบน /play หรือ GM กดหมุนให้'
+                    : isEventPhase
+                    ? 'ผู้เล่นจัดสรรระเบิด 💣 และยกโล่ 🛡️ บนมือถือ'
+                    : isTacticalAllocate
+                    ? 'หักเสบียง คำนวณโล่ และเช็กกฎอีเวนต์'
+                    : isTacticalReveal
+                    ? 'คำนวณ Step 1/5/10 ปี & เริ่มจับเวลาทายปี'
                     : 'ขึ้นจอ /display • ปลดล็อก /play',
-                  disabled: !step2IsLaunchGuess && round.status === 'ACTIVE',
-                  onClick: step2IsLaunchGuess ? launchChronoTrapGuessPhase : () => startTimer(),
+                  disabled: !isSub2 && round.status === 'ACTIVE',
+                  onClick: isSpinPhase
+                    ? allSpun
+                      ? () => drawChronoBrutalEvent()
+                      : () => currentSpinTid && spinChronoWheel(currentSpinTid)
+                    : isEventPhase
+                    ? startChronoTacticalAllocatePhase
+                    : isTacticalAllocate
+                    ? revealChronoTacticalPhase
+                    : isTacticalReveal
+                    ? launchChronoTrapGuessPhase
+                    : () => startTimer(),
                 }}
                 step3={{
-                  label: isTrapPlacePhase
-                    ? '3. ⏸️ ล็อกกับดัก (จังหวะ 1)'
+                  label: isTacticalAllocate
+                    ? '3. 💥 เฉลยผลปาระเบิด & โล่'
                     : round.status === 'ACTIVE' && !revealCheck.allowed
                     ? '3. ⏸️ ล็อกคำตอบ (Pause)'
                     : '3. ✨ เฉลย & คิดคะแนน',
-                  sublabel: isTrapPlacePhase
-                    ? 'หยุดวางกับดัก ก่อนกดจังหวะ 2 ใน Step 2'
+                  sublabel: isTacticalAllocate
+                    ? 'หยุดเวลาวางกับดักและสรุป Net Traps'
                     : round.status === 'IDLE'
-                    ? 'กรุณากด Step 2 ก่อน'
+                    ? 'กรุณาดำเนิน Step 2 ก่อน'
                     : round.status === 'ACTIVE' && !revealCheck.allowed
                     ? revealCheck.reason
                     : round.status === 'REVEALED'
                     ? 'เฉลยรอบนี้แล้ว'
                     : 'แสดงปีเฉลย + คิด ฿ อัตโนมัติ',
                   disabled:
+                    isSpinPhase ||
+                    isEventPhase ||
+                    isTacticalReveal ||
                     round.status === 'IDLE' ||
-                    round.status === 'REVEALED' ||
-                    (isTrapPlacePhase && round.status !== 'ACTIVE'),
-                  onClick: isTrapPlacePhase
-                    ? lockRound
+                    round.status === 'REVEALED',
+                  onClick: isTacticalAllocate
+                    ? revealChronoTacticalPhase
                     : round.status === 'ACTIVE' && !revealCheck.allowed
                     ? lockRound
                     : handleReveal,
                 }}
                 step4={{
                   label: nextPreset
-                    ? `4. ⏭️ ข้อถัดไป (Standby)`
-                    : '4. 🏁 จบเกมที่ 2 ➔ กลับ Lobby & สรุปคะแนน',
+                    ? `4. ⏭️ ข้อถัดไป (${nextPreset.id.toUpperCase()})`
+                    : '4. 🏁 จบเกมที่ 2 ➔ ล้างเสบียง & กลับ Lobby',
                   sublabel: nextPreset
-                    ? `ถัดไป: ${nextPreset.id.toUpperCase()} (เข้าโหมด Standby)`
-                    : 'ครบ 9 ข้อแล้ว ➔ กลับ Lobby พร้อมเปิดตารางคะแนนสะสม',
+                    ? isSub2 && nextPreset.chronoSubRound === 'CHRONO_SUB2_TRAP'
+                      ? 'เก็บระเบิด/โล่ที่เหลือ ➔ สุ่มอีเวนต์โหดข้อถัดไป!'
+                      : `ถัดไป: ${nextPreset.id.toUpperCase()} (เข้าโหมด Standby)`
+                    : 'ล้างไอเทมเฉพาะเกม 2 (เหลือแค่ Holy Coins) ➔ กลับ Lobby',
                   onClick: handleNext,
                 }}
                 secondaryStep3Action={
-                  !isTrapPlacePhase && round.status === 'ACTIVE' && !revealCheck.allowed
+                  !isTacticalAllocate && round.status === 'ACTIVE' && !revealCheck.allowed
                     ? {
                         label: '⚡ บังคับเฉลยเลย (Override)',
                         onClick: handleReveal,
@@ -280,6 +335,228 @@ export const Game2ChronoWorkspace: React.FC<Game2ChronoWorkspaceProps> = ({
                     : undefined
                 }
               />
+
+              {/* ============================================================
+                  GAME 2.2 SPECIAL DECK: 11 GACHA ENGINE & 8 BRUTAL EVENTS
+              ============================================================ */}
+              {isSub2 && (
+                <div className="rounded-2xl bg-slate-900 border-2 border-amber-500/50 p-4 space-y-4">
+                  {/* Phase Switcher Pills */}
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+                    <div className="flex items-center gap-2">
+                      <Sparkles className="w-4 h-4 text-amber-400" />
+                      <span className="text-xs font-black text-amber-300 uppercase">
+                        GAME 2.2 FLOW: กงล้อ 12 ช่อง ➔ อีเวนต์โหด ➔ ปาระเบิด/ยกโล่ ➔ ทายปี
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => updateRoundConfig({ chronoPhase: 'SPIN_WHEEL', status: 'IDLE' })}
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-black border transition cursor-pointer ${
+                          isSpinPhase
+                            ? 'bg-amber-400 text-slate-950 border-white'
+                            : 'bg-slate-950 text-slate-300 border-slate-700'
+                        }`}
+                      >
+                        1. 🎡 หมุนกงล้อ ({Object.keys(round.chronoSpunWedges || {}).length}/4)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => drawChronoBrutalEvent()}
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-black border transition cursor-pointer ${
+                          isEventPhase
+                            ? 'bg-red-500 text-white border-white'
+                            : 'bg-slate-950 text-slate-300 border-slate-700'
+                        }`}
+                      >
+                        2. ⚡ สุ่มอีเวนต์โหด
+                      </button>
+                      <button
+                        type="button"
+                        onClick={startChronoTacticalAllocatePhase}
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-black border transition cursor-pointer ${
+                          isTacticalAllocate
+                            ? 'bg-emerald-400 text-slate-950 border-white'
+                            : 'bg-slate-950 text-slate-300 border-slate-700'
+                        }`}
+                      >
+                        3. 💣 ปาระเบิด & ยกโล่
+                      </button>
+                      <button
+                        type="button"
+                        onClick={revealChronoTacticalPhase}
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-black border transition cursor-pointer ${
+                          isTacticalReveal
+                            ? 'bg-purple-400 text-slate-950 border-white'
+                            : 'bg-slate-950 text-slate-300 border-slate-700'
+                        }`}
+                      >
+                        4. 💥 สรุปผลระเบิด
+                      </button>
+                      <button
+                        type="button"
+                        onClick={launchChronoTrapGuessPhase}
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-black border transition cursor-pointer ${
+                          chronoPhase === 'YEAR_GUESS'
+                            ? 'bg-sky-400 text-slate-950 border-white'
+                            : 'bg-slate-950 text-slate-300 border-slate-700'
+                        }`}
+                      >
+                        5. 🚀 ทายปี
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* A. SPIN_WHEEL PHASE: GACHA ENGINE SELECTOR GRID (11 EFFECTS + AUTO RNG) */}
+                  {isSpinPhase && (
+                    <div className="space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <span className="px-2.5 py-0.5 rounded-full bg-indigo-950 border border-indigo-400 text-indigo-200 font-mono text-[11px] font-black">
+                            ACTIVE: {forcedEffect === 'AUTO' ? 'WEIGHTED RNG (100%)' : forcedEffect}
+                          </span>
+                          <span className="text-xs text-slate-300 font-bold">
+                            เลือกโหมดแอนิเมชัน Gacha สำหรับการหมุนครั้งถัดไป:
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {TEAM_ORDER.map((tid) => {
+                            const hasSpun = round.chronoSpunWedges?.[tid] !== undefined;
+                            const isTurn = currentSpinTid === tid;
+                            return (
+                              <button
+                                key={tid}
+                                type="button"
+                                onClick={() => spinChronoWheel(tid)}
+                                className={`px-2.5 py-1 rounded-xl text-xs font-black border transition cursor-pointer ${
+                                  isTurn
+                                    ? 'bg-amber-400 text-slate-950 border-white shadow animate-pulse'
+                                    : hasSpun
+                                    ? 'bg-slate-800 text-emerald-300 border-emerald-500/40'
+                                    : 'bg-slate-950 text-slate-200 border-slate-700 hover:border-amber-400'
+                                }`}
+                              >
+                                🎡 หมุนให้ {teams[tid].icon} T{teams[tid].number}
+                                {hasSpun
+                                  ? ` (${
+                                      CHRONO_WHEEL_WEDGES[round.chronoSpunWedges![tid]!]?.label
+                                    })`
+                                  : ''}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      {/* 12-Card Gacha Effect Grid (Auto Weighted RNG + 11 Effects) */}
+                      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setChronoForcedGachaEffect('AUTO')}
+                          className={`p-2.5 rounded-xl border-2 text-left transition cursor-pointer flex flex-col justify-between ${
+                            forcedEffect === 'AUTO'
+                              ? 'bg-amber-500/20 border-amber-400 shadow-[0_0_18px_rgba(245,158,11,0.35)]'
+                              : 'bg-slate-950 border-slate-800 hover:border-slate-600'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-1">
+                            <span className="text-xs font-black text-amber-300">
+                              🎲 Weighted Randomizer (Auto)
+                            </span>
+                            <span className="px-1.5 py-0.5 rounded bg-amber-400 text-slate-950 font-mono text-[10px] font-black">
+                              RNG ENGINE
+                            </span>
+                          </div>
+                          <div className="text-[11px] text-slate-300 mt-1">
+                            สุ่มอัตโนมัติตามน้ำหนักความน่าจะเป็นรวม 100%
+                          </div>
+                        </button>
+
+                        {CHRONO_GACHA_EFFECTS.map((ef) => {
+                          const isSelected = forcedEffect === ef.id;
+                          return (
+                            <button
+                              key={ef.id}
+                              type="button"
+                              onClick={() => setChronoForcedGachaEffect(ef.id)}
+                              className={`p-2.5 rounded-xl border-2 text-left transition cursor-pointer flex flex-col justify-between ${
+                                isSelected
+                                  ? 'bg-emerald-500/20 border-emerald-400 shadow-[0_0_18px_rgba(16,185,129,0.35)]'
+                                  : 'bg-slate-950 border-slate-800 hover:border-slate-600'
+                              }`}
+                            >
+                              <div className="flex items-center justify-between gap-1">
+                                <span className="text-xs font-black text-white">{ef.title}</span>
+                                <span className="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 text-amber-300 font-mono text-[10px] font-bold">
+                                  {ef.badge}
+                                </span>
+                              </div>
+                              <div className="text-[11px] text-slate-400 mt-1 line-clamp-1">
+                                {ef.subtitle}
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* B. BRUTAL PRE-TACTICAL EVENT CARD & OVERRIDE PICKER */}
+                  <div className="rounded-xl bg-slate-950 border border-red-500/50 p-3 space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="text-xs font-black text-red-300 flex items-center gap-1.5">
+                        <Zap className="w-4 h-4 text-red-400" />
+                        <span>
+                          อีเวนต์โหดประจำข้อ (Brutal Pre-Tactical Event):{' '}
+                          {activeBrutalEvent
+                            ? `${activeBrutalEvent.icon} ${activeBrutalEvent.title}`
+                            : 'ยังไม่ได้สุ่มอีเวนต์'}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => drawChronoBrutalEvent()}
+                        className="px-2.5 py-1 rounded-lg bg-red-600 hover:bg-red-500 text-white font-black text-[11px] cursor-pointer transition"
+                      >
+                        🎲 สุ่มอีเวนต์โหดใหม่
+                      </button>
+                    </div>
+
+                    {activeBrutalEvent && (
+                      <div className="text-xs font-bold text-amber-200 bg-red-950/50 border border-red-500/40 rounded-lg px-3 py-2">
+                        {activeBrutalEvent.ruleSummary}
+                      </div>
+                    )}
+
+                    {round.chronoEventLogs && round.chronoEventLogs.length > 0 && (
+                      <div className="space-y-1 text-[11px] font-mono text-emerald-300 bg-black/50 rounded-lg p-2">
+                        {round.chronoEventLogs.map((log, i) => (
+                          <div key={i}>• {log}</div>
+                        ))}
+                      </div>
+                    )}
+
+                    <div className="flex flex-wrap gap-1 pt-1">
+                      {CHRONO_BRUTAL_EVENTS.map((ev) => (
+                        <button
+                          key={ev.id}
+                          type="button"
+                          onClick={() => drawChronoBrutalEvent(ev.id)}
+                          className={`px-2 py-0.5 rounded text-[10px] font-bold border transition cursor-pointer ${
+                            round.chronoActiveEvent === ev.id
+                              ? 'bg-red-500 text-white border-white'
+                              : 'bg-slate-900 text-slate-300 border-slate-800 hover:border-red-400/60'
+                          }`}
+                          title={ev.ruleSummary}
+                        >
+                          {ev.icon} {ev.title.replace(/^\d+\.\s*/, '')}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
 
               {/* Host Preview Card */}
               <div className="rounded-2xl bg-slate-900 border border-slate-800 p-4 space-y-3">
@@ -293,7 +570,12 @@ export const Game2ChronoWorkspace: React.FC<Game2ChronoWorkspaceProps> = ({
 
                   <div className="flex items-center gap-2">
                     <span className="px-2.5 py-0.5 rounded-lg bg-amber-400/20 border border-amber-400 text-amber-300 font-mono text-xs font-black">
-                      🎯 ปีเฉลย (ลับ): {round.yearUnit === 'BE' ? 'พ.ศ.' : 'ค.ศ.'}{' '}
+                      🎯 เฉลย (ลับ):{' '}
+                      {(round.yearMax ?? 2026) < 1000
+                        ? ''
+                        : round.yearUnit === 'BE'
+                        ? 'พ.ศ. '
+                        : 'ค.ศ. '}
                       {round.targetYear}
                     </span>
                     <span className="text-xs font-mono text-slate-400">
@@ -307,16 +589,17 @@ export const Game2ChronoWorkspace: React.FC<Game2ChronoWorkspaceProps> = ({
                   <div className="text-xs text-slate-400 mt-1">{round.subtitle}</div>
                 </div>
 
-                {/* Sub2 Trap Quotas / Sub3 Fast Finger Claims */}
+                {/* Sub2 Trap & Shield Inventory Status */}
                 {chronoSub === 'CHRONO_SUB2_TRAP' && (
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                     {TEAM_ORDER.map((tid) => {
                       const quota = round.chronoQuotas?.[tid] ?? 0;
+                      const shieldInv = round.chronoShieldInventory?.[tid] ?? 0;
                       const trapsOnMe = TEAM_ORDER.reduce(
                         (acc, from) => acc + (round.chronoTrapsPlaced?.[from]?.[tid] || 0),
                         0
                       );
-                      const shield = round.chronoShields?.[tid] ?? 0;
+                      const activeShield = round.chronoShields?.[tid] ?? 0;
                       return (
                         <div
                           key={tid}
@@ -326,7 +609,10 @@ export const Game2ChronoWorkspace: React.FC<Game2ChronoWorkspaceProps> = ({
                             {teams[tid].icon} {teams[tid].name}
                           </div>
                           <div className="text-[11px] font-mono text-amber-300 mt-0.5">
-                            โควตา: {quota} | โดน: {trapsOnMe} | โล่: {shield}
+                            คลัง: 💣{quota} 🛡️{shieldInv}
+                          </div>
+                          <div className="text-[11px] font-mono text-rose-300">
+                            โดนปา: {trapsOnMe} | ยกโล่: {activeShield}
                           </div>
                         </div>
                       );
@@ -473,13 +759,13 @@ export const Game2ChronoWorkspace: React.FC<Game2ChronoWorkspaceProps> = ({
                   updateRoundConfig({
                     chronoSubRound: e.target.value as ChronoSubRound,
                     chronoPhase:
-                      e.target.value === 'CHRONO_SUB2_TRAP' ? 'TRAP_PLACEMENT' : 'YEAR_GUESS',
+                      e.target.value === 'CHRONO_SUB2_TRAP' ? 'SPIN_WHEEL' : 'YEAR_GUESS',
                   })
                 }
                 className="w-full mt-1 px-2 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs font-bold text-white"
               >
                 <option value="CHRONO_SUB1_CLASSIC">1. Classic</option>
-                <option value="CHRONO_SUB2_TRAP">2. Time Trap</option>
+                <option value="CHRONO_SUB2_TRAP">2. Time Trap (Wheel)</option>
                 <option value="CHRONO_SUB3_FAST_FINGER">3. Fast Finger</option>
               </select>
             </div>

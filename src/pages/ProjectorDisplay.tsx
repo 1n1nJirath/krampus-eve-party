@@ -51,6 +51,11 @@ import {
 import { PhaseBriefingModal, getPhaseBriefingKey } from '../components/PhaseBriefingModal';
 import { SafeActionButton } from '../components/SafeActionButton';
 import { MansionDoorDisplayCard } from '../components/MansionDoorCard';
+import { ChronoWheel12 } from '../components/ChronoWheel12';
+import {
+  CHRONO_WHEEL_WEDGES,
+  getChronoBrutalEventMeta,
+} from '../logic/chronoLogic';
 import { useScreenWakeLock } from '../utils/useScreenWakeLock';
 import { DisplayMode, GameStage, TeamId } from '../types/game';
 
@@ -104,12 +109,25 @@ export const ProjectorDisplay: React.FC = () => {
     krampusAlertMessage,
   } = state;
 
-  // Read-only local projector mute (does not mutate or broadcast Host state)
-  const [localMuted, setLocalMuted] = useState(false);
-  const effectiveSound = state.soundEnabled && !localMuted;
+  // Read-only local projector SFX mute (separated from BGM!)
+  const [localSfxMuted, setLocalSfxMuted] = useState(false);
+  const effectiveSound = state.soundEnabled && !localSfxMuted;
+  const effectiveBgmEnabled = state.bgmEnabled !== false;
   useEffect(() => {
-    soundFX.enabled = effectiveSound;
+    soundFX.setEnabled(effectiveSound);
   }, [effectiveSound]);
+
+  // Mount-scoped Main BGM guard: ONLY /display is allowed to run bgmEngine
+  useEffect(() => {
+    bgmEngine.setDisplayMounted(true);
+    return () => {
+      bgmEngine.setDisplayMounted(false);
+    };
+  }, []);
+
+  useEffect(() => {
+    bgmEngine.setHostEnabled(effectiveBgmEnabled);
+  }, [effectiveBgmEnabled]);
 
   // Phase Rules & Demo Briefing Screen state (local dismissal only; paused until Host starts)
   const activePhaseKey = getPhaseBriefingKey(round);
@@ -124,6 +142,7 @@ export const ProjectorDisplay: React.FC = () => {
     volume: bgmEngine.getVolume(),
     autoMode: bgmEngine.getAutoMode(),
     isUsingFallback: false,
+    muted: bgmEngine.isMuted(),
   }));
 
   useEffect(() => {
@@ -145,13 +164,21 @@ export const ProjectorDisplay: React.FC = () => {
   );
 
   useEffect(() => {
-    if (!effectiveSound) {
+    if (!effectiveBgmEnabled || bgmInfo.muted) {
       bgmEngine.stop();
       return;
     }
     bgmEngine.syncWithGameState(round.gameStage, round.status, null, showPhaseBriefing);
-  }, [effectiveSound, round.gameStage, round.status, showPhaseBriefing]);
+  }, [effectiveBgmEnabled, bgmInfo.muted, round.gameStage, round.status, showPhaseBriefing]);
 
+  const isSpecialGame22View =
+    round.gameStage === 'TIMEJINX' &&
+    round.chronoSubRound === 'CHRONO_SUB2_TRAP' &&
+    (round.chronoPhase === 'SPIN_WHEEL' ||
+      round.chronoPhase === 'GAME2_2_EVENT' ||
+      round.chronoPhase === 'GAME2_2_TACTICAL_ALLOCATE' ||
+      round.chronoPhase === 'GAME2_2_TACTICAL_REVEAL' ||
+      round.chronoPhase === 'TRAP_PLACEMENT');
   const isSpecialGame3View =
     round.gameStage === 'QUIXORT' &&
     Boolean(round.toyFactory) &&
@@ -165,6 +192,7 @@ export const ProjectorDisplay: React.FC = () => {
     round.gameStage !== 'WORLD_MAP' &&
     round.gameStage !== 'FINALE' &&
     round.status === 'IDLE' &&
+    !isSpecialGame22View &&
     !isSpecialGame3View &&
     !isSpecialGame4View;
 
@@ -242,28 +270,7 @@ export const ProjectorDisplay: React.FC = () => {
     if (round.gameStage !== 'QUIXORT' || round.toyFactory?.phase !== 'SHUFFLE_BUFFER_10S') {
       return;
     }
-    try {
-      const AudioCtx =
-        window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-      if (!AudioCtx) return;
-      const ctx = new AudioCtx();
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'sawtooth';
-      osc.frequency.setValueAtTime(660, ctx.currentTime);
-      osc.frequency.linearRampToValueAtTime(920, ctx.currentTime + 0.18);
-      osc.frequency.linearRampToValueAtTime(540, ctx.currentTime + 0.36);
-      osc.frequency.linearRampToValueAtTime(880, ctx.currentTime + 0.54);
-      gain.gain.setValueAtTime(0.22, ctx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.65);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start();
-      osc.stop(ctx.currentTime + 0.65);
-      setTimeout(() => ctx.close().catch(() => {}), 800);
-    } catch {
-      // ignore audio autoplay restrictions
-    }
+    soundFX.playShuffleSiren();
   }, [round.gameStage, round.toyFactory?.phase, round.toyFactory?.bufferEndsAt]);
 
   // Mode B (Timejinx) submission speed ranking + closest year calculation
@@ -494,15 +501,34 @@ export const ProjectorDisplay: React.FC = () => {
             )}
           </button>
           <button
-            onClick={() => setLocalMuted((m) => !m)}
-            className="p-2 rounded-xl bg-slate-900/80 hover:bg-slate-800 text-slate-200 border-2 border-black shadow-[3px_3px_0px_#000] transition"
-            title={effectiveSound ? 'ปิดเสียงหน้าจอนี้' : 'เปิดเสียงหน้าจอนี้'}
+            type="button"
+            onClick={() => bgmEngine.toggleMute()}
+            className={`px-2.5 py-2 rounded-xl border-2 border-black shadow-[3px_3px_0px_#000] transition flex items-center gap-1.5 text-xs font-black ${
+              bgmInfo.isPlaying
+                ? 'bg-amber-400 text-slate-950'
+                : 'bg-slate-900/90 text-slate-400'
+            }`}
+            title={bgmInfo.isPlaying ? 'ปิดเพลงพื้นหลัง (BGM)' : 'เปิดเพลงพื้นหลัง (BGM)'}
+          >
+            <Music className="w-4 h-4" />
+            <span>{bgmInfo.isPlaying ? 'BGM: ON' : 'BGM: OFF'}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setLocalSfxMuted((m) => !m)}
+            className={`px-2.5 py-2 rounded-xl border-2 border-black shadow-[3px_3px_0px_#000] transition flex items-center gap-1.5 text-xs font-black ${
+              effectiveSound
+                ? 'bg-emerald-500 text-slate-950'
+                : 'bg-slate-900/90 text-red-400'
+            }`}
+            title={effectiveSound ? 'ปิดเสียงเอฟเฟกต์ (SFX)' : 'เปิดเสียงเอฟเฟกต์ (SFX)'}
           >
             {effectiveSound ? (
-              <Volume2 className="w-5 h-5 text-emerald-400" />
+              <Volume2 className="w-4 h-4" />
             ) : (
-              <VolumeX className="w-5 h-5 text-red-400" />
+              <VolumeX className="w-4 h-4" />
             )}
+            <span>{effectiveSound ? 'SFX: ON' : 'SFX: OFF'}</span>
           </button>
           <button
             onClick={toggleFullscreen}
@@ -565,31 +591,38 @@ export const ProjectorDisplay: React.FC = () => {
             </button>
           )}
           <button
-            onClick={() => setLocalMuted((m) => !m)}
-            className="p-2.5 rounded-xl bg-[#241e30] hover:bg-[#443a59] text-[#EFE2D2] border border-[#D8C6B5]/30 transition"
-            title={effectiveSound ? 'ปิดเสียงเอฟเฟกต์หน้าจอนี้' : 'เปิดเสียงเอฟเฟกต์หน้าจอนี้'}
+            type="button"
+            onClick={() => setLocalSfxMuted((m) => !m)}
+            className={`px-2.5 py-2 rounded-xl border transition flex items-center gap-1.5 text-xs font-bold ${
+              effectiveSound
+                ? 'bg-emerald-950/80 border-emerald-400 text-emerald-300'
+                : 'bg-[#241e30] border-red-500/60 text-red-400'
+            }`}
+            title={effectiveSound ? 'ปิดเสียงเอฟเฟกต์ (SFX)' : 'เปิดเสียงเอฟเฟกต์ (SFX)'}
           >
             {effectiveSound ? (
-              <Volume2 className="w-5 h-5 text-emerald-400" />
+              <Volume2 className="w-4 h-4 text-emerald-400" />
             ) : (
-              <VolumeX className="w-5 h-5 text-red-400" />
+              <VolumeX className="w-4 h-4 text-red-400" />
             )}
+            <span className="font-mono">{effectiveSound ? 'SFX: ON' : 'SFX: OFF'}</span>
           </button>
 
-          {/* BGM Music Control Button */}
+          {/* BGM Music Control Button (Display Main BGM Only) */}
           <div className="relative">
             <button
+              type="button"
               onClick={() => setShowBgmMenu((v) => !v)}
-              className={`p-2 rounded-xl border transition flex items-center gap-1.5 ${
+              className={`px-2.5 py-2 rounded-xl border transition flex items-center gap-1.5 text-xs font-bold ${
                 bgmInfo.isPlaying
                   ? 'bg-amber-950/80 border-amber-500 text-amber-300 shadow-[0_0_15px_rgba(245,158,11,0.25)]'
                   : 'bg-[#241e30] border-[#D8C6B5]/30 text-slate-400'
               }`}
-              title="ระบบเพลงประกอบ BGM"
+              title="ระบบเพลงพื้นหลัง BGM (เฉพาะหน้าจอ /display)"
             >
-              <Music className={`w-5 h-5 ${bgmInfo.isPlaying ? 'animate-pulse text-amber-300' : ''}`} />
-              <span className="text-[11px] font-mono font-bold hidden md:inline">
-                {bgmInfo.currentTrack !== 'OFF' ? bgmInfo.currentTrack : 'BGM'}
+              <Music className={`w-4 h-4 ${bgmInfo.isPlaying ? 'animate-pulse text-amber-300' : ''}`} />
+              <span className="font-mono">
+                {bgmInfo.isPlaying ? 'BGM: ON' : 'BGM: OFF'}
               </span>
             </button>
 
@@ -598,7 +631,7 @@ export const ProjectorDisplay: React.FC = () => {
                 <div className="flex items-center justify-between border-b border-slate-800 pb-2">
                   <div className="flex items-center gap-1.5 text-xs font-black text-amber-300">
                     <Music className="w-4 h-4" />
-                    <span>เพลงประกอบ (BGM)</span>
+                    <span>เพลงพื้นหลังจอหลัก (Main BGM)</span>
                   </div>
                   <span
                     className={`text-[10px] font-mono px-2 py-0.5 rounded-full ${
@@ -607,35 +640,8 @@ export const ProjectorDisplay: React.FC = () => {
                         : 'bg-emerald-950 text-emerald-300 border border-emerald-600'
                     }`}
                   >
-                    {bgmInfo.isUsingFallback ? 'Ambient Synth' : 'MP3 Audio'}
+                    {bgmInfo.isUsingFallback ? 'Music Box' : 'MP3 Audio'}
                   </span>
-                </div>
-
-                {/* Track Switcher */}
-                <div className="space-y-1.5">
-                  <div className="text-[11px] text-slate-400 font-semibold">เลือกเพลง:</div>
-                  <div className="grid grid-cols-2 gap-1.5 text-xs font-bold">
-                    {(['LOUNGE', 'SUSPENSE', 'PANIC', 'VICTORY'] as BgmTrack[]).map((t) => (
-                      <button
-                        key={t}
-                        type="button"
-                        onClick={() => {
-                          bgmEngine.setAutoMode(false);
-                          bgmEngine.playTrack(t);
-                        }}
-                        className={`p-2 rounded-xl border text-center transition ${
-                          bgmInfo.currentTrack === t
-                            ? 'bg-amber-400 text-slate-950 border-white font-black'
-                            : 'bg-slate-900 hover:bg-slate-800 text-slate-300 border-slate-800'
-                        }`}
-                      >
-                        {t === 'LOUNGE' && '☕ คฤหาสน์ (Lobby)'}
-                        {t === 'SUSPENSE' && '⏳ กดดัน (Live)'}
-                        {t === 'PANIC' && '🚨 เร่งด่วน (Panic)'}
-                        {t === 'VICTORY' && '🏆 ชัยชนะ (Finale)'}
-                      </button>
-                    ))}
-                  </div>
                 </div>
 
                 {/* Volume Slider */}
@@ -657,32 +663,33 @@ export const ProjectorDisplay: React.FC = () => {
                   />
                 </div>
 
-                {/* Toggles */}
-                <div className="flex items-center justify-between pt-1 border-t border-slate-800 text-xs">
+                {/* On / Off Controls */}
+                <div className="grid grid-cols-2 gap-2 pt-1 border-t border-slate-800 text-xs">
                   <button
                     type="button"
                     onClick={() => {
-                      const next = !bgmInfo.autoMode;
-                      bgmEngine.setAutoMode(next);
-                      if (next) {
-                        bgmEngine.syncWithGameState(round.gameStage, round.status, null, false);
-                      }
+                      bgmEngine.setMuted(false);
+                      bgmEngine.playTrack('LOUNGE');
                     }}
-                    className={`px-2.5 py-1 rounded-lg border font-bold ${
-                      bgmInfo.autoMode
-                        ? 'bg-emerald-950 text-emerald-300 border-emerald-500'
-                        : 'bg-slate-900 text-slate-400 border-slate-700'
+                    className={`py-2 rounded-xl border font-black cursor-pointer ${
+                      bgmInfo.isPlaying
+                        ? 'bg-emerald-500 text-slate-950 border-white'
+                        : 'bg-slate-900 hover:bg-slate-800 text-emerald-300 border-emerald-500/40'
                     }`}
                   >
-                    {bgmInfo.autoMode ? '✓ เปลี่ยนตามเกมอัตโนมัติ' : '○ คุมเพลงเอง'}
+                    ▶️ เปิดเพลง BGM
                   </button>
 
                   <button
                     type="button"
-                    onClick={() => bgmEngine.stop()}
-                    className="px-2.5 py-1 rounded-lg bg-red-950 hover:bg-red-900 text-red-300 border border-red-700 font-bold"
+                    onClick={() => bgmEngine.setMuted(true)}
+                    className={`py-2 rounded-xl border font-black cursor-pointer ${
+                      !bgmInfo.isPlaying
+                        ? 'bg-red-600 text-white border-white'
+                        : 'bg-red-950 hover:bg-red-900 text-red-200 border-red-600/60'
+                    }`}
                   >
-                    ปิดเพลง
+                    🔇 ปิดเพลง BGM
                   </button>
                 </div>
               </div>
@@ -2200,17 +2207,27 @@ export const ProjectorDisplay: React.FC = () => {
         )}
 
         {/* ==========================================================
-            MODE B: GAME 2 — THE CHRONO CRUSH (3 Sub-Rounds)
+            MODE B: GAME 2 — THE CHRONO CRUSH (3 Sub-Rounds + 12-Wedge Wheel & Brutal Events)
         ========================================================== */}
         {round.inputMode === 'MODE_B_YEAR' && (() => {
           const chronoSub = round.chronoSubRound || 'CHRONO_SUB1_CLASSIC';
           const chronoPhase = round.chronoPhase || 'YEAR_GUESS';
-          const unitLabel = round.yearUnit === 'BE' ? 'พ.ศ.' : 'ค.ศ.';
           const minY = round.yearMin ?? (round.yearUnit === 'BE' ? 2520 : 1980);
           const maxY = round.yearMax ?? (round.yearUnit === 'BE' ? 2569 : 2026);
+          const unitLabel = maxY < 1000 ? '' : round.yearUnit === 'BE' ? 'พ.ศ.' : 'ค.ศ.';
           const span = Math.max(1, maxY - minY);
           const targetPct = Math.min(100, Math.max(0, ((round.targetYear - minY) / span) * 100));
           const isRevealed = round.status === 'REVEALED';
+
+          const activeTeams = getActiveTeamIds(teams);
+          const spinOrder =
+            round.chronoSpinOrder && round.chronoSpinOrder.length > 0
+              ? round.chronoSpinOrder
+              : activeTeams;
+          const spinIdx = round.chronoSpinIndex ?? 0;
+          const currentSpinTid: TeamId | null =
+            spinIdx < spinOrder.length ? spinOrder[spinIdx] : null;
+          const activeBrutalEvent = getChronoBrutalEventMeta(round.chronoActiveEvent);
 
           let maxDiff = 0;
           for (const tid of TEAM_ORDER) {
@@ -2227,31 +2244,95 @@ export const ProjectorDisplay: React.FC = () => {
 
           return (
           <div className="flex-1 flex flex-col justify-between gap-4">
-            {/* Timeline / Chrono Wheel Banner */}
+            {/* A. GAME 2.2 PHASE 1: 12-WEDGE HIGH-ROLLER WHEEL VIEW */}
+            {chronoSub === 'CHRONO_SUB2_TRAP' && chronoPhase === 'SPIN_WHEEL' ? (
+              <div className="flex-1 rounded-3xl bg-gradient-to-b from-slate-950 via-purple-950/60 to-slate-950 border-4 border-amber-400 shadow-[0_0_55px_rgba(245,158,11,0.3)] p-5 flex flex-col items-center justify-center">
+                <div className="inline-block px-4 py-1 rounded-full bg-amber-400 text-black font-mono font-black text-xs md:text-sm uppercase tracking-widest mb-2 border-2 border-black">
+                  GAME 2.2 • THE 12-WEDGE GACHA WHEEL OF KRAMPUS
+                </div>
+                <h2 className="text-2xl md:text-4xl font-black text-white text-center mb-3">
+                  กงล้อเสบียงนรก 12 ช่อง (หมุนครั้งเดียวบริหารใช้ตลอด 3 ข้อ!)
+                </h2>
+                <ChronoWheel12
+                  lastSpin={round.chronoLastSpin}
+                  teams={teams}
+                  currentTurnTeamId={currentSpinTid}
+                  spunWedges={round.chronoSpunWedges}
+                />
+              </div>
+            ) : chronoSub === 'CHRONO_SUB2_TRAP' && chronoPhase === 'GAME2_2_EVENT' ? (
+              /* B. GAME 2.2 PHASE 2: BRUTAL PRE-TACTICAL EVENT SPOTLIGHT */
+              <div className="flex-1 rounded-3xl bg-gradient-to-b from-red-950 via-slate-950 to-black border-4 border-red-500 shadow-[0_0_65px_rgba(239,68,68,0.55)] p-8 flex flex-col items-center justify-center text-center gap-5">
+                <div className="inline-flex items-center gap-2 px-5 py-1.5 rounded-full bg-red-600 text-white border-2 border-yellow-300 font-mono font-black text-sm md:text-base uppercase tracking-widest animate-pulse">
+                  <span>⚠️ BRUTAL PRE-TACTICAL EVENT • กฎพิเศษประจำรอบนี้</span>
+                </div>
+                <div className="text-7xl md:text-8xl">
+                  {activeBrutalEvent?.icon || '👹'}
+                </div>
+                <h2 className="text-4xl md:text-6xl font-black text-amber-300 tracking-tight">
+                  {activeBrutalEvent?.title || 'กฎนรกของครามปุส!'}
+                </h2>
+                <p className="text-2xl md:text-3xl font-extrabold text-white max-w-4xl leading-snug bg-black/70 border-2 border-red-400/60 rounded-3xl px-8 py-5 shadow-xl">
+                  {activeBrutalEvent?.ruleSummary}
+                </p>
+                {round.chronoEventLogs && round.chronoEventLogs.length > 0 && (
+                  <div className="w-full max-w-3xl rounded-2xl bg-amber-950/70 border-2 border-amber-400 p-4 space-y-1.5 text-lg md:text-xl font-black text-amber-200">
+                    {round.chronoEventLogs.map((log, idx) => (
+                      <div key={idx}>{log}</div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ) : (
+            /* C. TIMELINE / TACTICAL ALLOCATE / TACTICAL REVEAL / YEAR GUESS BANNER */
             <div className="flex flex-col items-center justify-center py-4 px-6 rounded-3xl bg-gradient-to-r from-slate-950 via-emerald-950/50 to-slate-950 border-4 border-black shadow-[8px_8px_0px_#000]">
               <div className="flex flex-wrap items-center justify-center gap-2 mb-2">
                 <span className="px-3 py-0.5 rounded-full bg-amber-400 text-black font-mono font-black text-xs border-2 border-black">
                   {chronoSub === 'CHRONO_SUB1_CLASSIC'
                     ? 'SUB-ROUND 1 • CLASSIC TIMELINE'
                     : chronoSub === 'CHRONO_SUB2_TRAP'
-                    ? chronoPhase === 'TRAP_PLACEMENT'
-                      ? 'SUB-ROUND 2 • จังหวะที่ 1: วางกับดักเวลา'
-                      : 'SUB-ROUND 2 • จังหวะที่ 2: ทายปีฝ่ากับดัก (x2)'
+                    ? chronoPhase === 'TRAP_PLACEMENT' ||
+                      chronoPhase === 'GAME2_2_TACTICAL_ALLOCATE'
+                      ? 'SUB-ROUND 2 • เฟสปาระเบิด 💣 & ยกโล่ 🛡️'
+                      : chronoPhase === 'GAME2_2_TACTICAL_REVEAL'
+                      ? 'SUB-ROUND 2 • สรุปผลระเบิด & โล่ป้องกัน!'
+                      : 'SUB-ROUND 2 • ทายปีฝ่ากับดัก (Trap Breaker x2!)'
                     : 'SUB-ROUND 3 • FAST FINGER YEAR'}
                 </span>
                 <span className="px-3 py-0.5 rounded-full bg-slate-900 text-amber-300 font-mono font-bold text-xs border border-amber-500/40">
                   ช่วงปี: {unitLabel} {minY} – {maxY}
                 </span>
+                {chronoSub === 'CHRONO_SUB2_TRAP' && activeBrutalEvent && (
+                  <span className="px-3 py-0.5 rounded-full bg-red-600 text-white font-black text-xs border border-yellow-300">
+                    {activeBrutalEvent.icon} {activeBrutalEvent.title}
+                  </span>
+                )}
               </div>
 
-              {chronoSub === 'CHRONO_SUB2_TRAP' && chronoPhase === 'TRAP_PLACEMENT' ? (
+              {chronoSub === 'CHRONO_SUB2_TRAP' &&
+              (chronoPhase === 'TRAP_PLACEMENT' ||
+                chronoPhase === 'GAME2_2_TACTICAL_ALLOCATE') ? (
                 <div className="text-center py-2">
                   <div className="text-3xl md:text-5xl font-black text-amber-300">
-                    💣 กำลังวางกับดักเวลาใส่คู่แข่ง!
+                    💣 เลือกปาระเบิดใส่คู่แข่ง & 🛡️ ยกโล่ป้องกันตัว!
                   </div>
                   <div className="text-sm md:text-base text-slate-200 mt-1">
-                    1 ลูก = บังคับเลขคู่/คี่ • 2 ลูก = ทีละ 5 ปี • 3 ลูก = ทีละ 10 ปี (ฝ่ากับดักสำเร็จรับ x2!)
+                    1 ลูก = บังคับเลขคู่/คี่ • 2 ลูก = ทีละ 5 ปี • 3+ ลูก = ทีละ 10 ปี (โล่ 1 ใบหักล้างระเบิดได้ 1 ลูก!)
                   </div>
+                </div>
+              ) : chronoSub === 'CHRONO_SUB2_TRAP' &&
+                chronoPhase === 'GAME2_2_TACTICAL_REVEAL' ? (
+                <div className="text-center py-3 space-y-2 w-full max-w-4xl">
+                  <div className="text-3xl md:text-5xl font-black text-amber-300">
+                    💥 สรุปผลระเบิดเวลา & โล่ป้องกัน!
+                  </div>
+                  {round.chronoEventLogs && round.chronoEventLogs.length > 0 && (
+                    <div className="rounded-2xl bg-red-950/80 border-2 border-red-400 p-3 text-base md:text-xl font-black text-amber-200 space-y-1">
+                      {round.chronoEventLogs.map((log, idx) => (
+                        <div key={idx}>{log}</div>
+                      ))}
+                    </div>
+                  )}
                 </div>
               ) : (
                 <div className="w-full max-w-4xl space-y-3">
@@ -2326,17 +2407,22 @@ export const ProjectorDisplay: React.FC = () => {
                 </div>
               )}
             </div>
+            )}
 
             {/* 4 Team Status Cards */}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
               {TEAM_ORDER.map((tid) => {
                 const team = teams[tid];
                 const sub = submissions[tid];
-                const quota = round.chronoQuotas?.[tid] ?? 1;
+                const quota = round.chronoQuotas?.[tid] ?? 0;
+                const shieldInv = round.chronoShieldInventory?.[tid] ?? 0;
                 const shield = round.chronoShields?.[tid] ?? 0;
                 const trapsRecv = getChronoTrapsReceived(round, tid);
                 const netTraps = getChronoNetTraps(round, tid);
                 const step = getChronoSliderStep(netTraps);
+                const spunIdx = round.chronoSpunWedges?.[tid];
+                const spunWedge =
+                  typeof spunIdx === 'number' ? CHRONO_WHEEL_WEDGES[spunIdx] : null;
 
                 const submittedYear = sub ? Number(sub.value) : null;
                 const scoreRes =
@@ -2371,27 +2457,55 @@ export const ProjectorDisplay: React.FC = () => {
                       </div>
                       {chronoSub === 'CHRONO_SUB2_TRAP' && (
                         <span className="px-2 py-0.5 rounded-lg bg-black/70 border border-amber-400/50 text-[11px] font-mono font-bold text-amber-300 shrink-0">
-                          {netTraps === 1 ? 'คู่/คี่ (Even/Odd)' : `Step ${step} ปี`}
+                          💣{quota} 🛡️{shieldInv}
                         </span>
                       )}
                     </div>
 
-                    {chronoSub === 'CHRONO_SUB2_TRAP' && chronoPhase === 'TRAP_PLACEMENT' ? (
+                    {chronoSub === 'CHRONO_SUB2_TRAP' && chronoPhase === 'SPIN_WHEEL' ? (
+                      <div className="my-2 p-3 rounded-2xl bg-black/60 border border-white/10 text-center">
+                        {spunWedge ? (
+                          <div>
+                            <div className="text-xs font-bold text-amber-300">{spunWedge.name}</div>
+                            <div className="text-xl font-mono font-black text-emerald-300 mt-0.5">
+                              {spunWedge.label}
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="text-sm font-bold text-slate-300 py-2">
+                            {currentSpinTid === tid ? '🎡 กำลังหมุนกงล้อ...' : '⏳ รอคิวหมุนกงล้อ'}
+                          </div>
+                        )}
+                      </div>
+                    ) : chronoSub === 'CHRONO_SUB2_TRAP' &&
+                      (chronoPhase === 'GAME2_2_EVENT' ||
+                        chronoPhase === 'TRAP_PLACEMENT' ||
+                        chronoPhase === 'GAME2_2_TACTICAL_ALLOCATE' ||
+                        chronoPhase === 'GAME2_2_TACTICAL_REVEAL') ? (
                       <div className="my-2 p-3 rounded-2xl bg-black/60 border border-white/10 text-center space-y-1.5">
                         <div className="flex justify-center gap-2 text-xs font-bold">
                           <span className="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300">
-                            โควตา: {quota} 💣
+                            คลังระเบิด: {quota} 💣
                           </span>
                           <span className="px-2 py-0.5 rounded bg-sky-500/20 text-sky-300">
-                            โล่: {shield} 🛡️
+                            คลังโล่: {shieldInv} 🛡️
                           </span>
                         </div>
-                        <div className="text-sm font-black text-red-300">
-                          โดนเล็ง: {trapsRecv} ลูก ({netTraps === 1 ? 'บังคับคู่/คี่' : `Step ${step} ปี`})
-                        </div>
-                        <div className="text-xs font-bold text-emerald-300">
-                          {sub ? '✓ วางกับดักครบแล้ว' : '⏳ กำลังเลือกเป้าหมาย...'}
-                        </div>
+                        {chronoPhase === 'GAME2_2_TACTICAL_REVEAL' ? (
+                          <div className="text-sm font-black text-red-300">
+                            โดนปา {trapsRecv} 💣 − โล่ {shield} 🛡️ = สุทธิ {netTraps} ลูก (
+                            {netTraps === 0
+                              ? 'Step 1 ปี'
+                              : netTraps === 1
+                              ? 'บังคับคู่/คี่'
+                              : `Step ${step} ปี`}
+                            )
+                          </div>
+                        ) : (
+                          <div className="text-xs font-bold text-emerald-300">
+                            {sub ? '✓ ล็อกแผนรบแล้ว' : '⏳ กำลังจัดสรรระเบิด & โล่...'}
+                          </div>
+                        )}
                       </div>
                     ) : (
                       <div className="my-2 py-3 px-2 rounded-2xl bg-black/60 border border-white/10 text-center">
@@ -2411,7 +2525,7 @@ export const ProjectorDisplay: React.FC = () => {
                             </div>
                             {chronoSub === 'CHRONO_SUB2_TRAP' && netTraps >= 1 && (
                               <div className="text-xs font-bold text-amber-300 mt-1">
-                                🔥 ติดกับดัก Step {step} ปี (ลุ้นโบนัส x2!)
+                                🔥 ติดกับดัก {netTraps === 1 ? 'คู่/คี่' : `Step ${step} ปี`} (ลุ้นโบนัส x2!)
                               </div>
                             )}
                           </div>

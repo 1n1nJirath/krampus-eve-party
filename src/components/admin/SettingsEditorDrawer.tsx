@@ -42,6 +42,7 @@ export const SettingsEditorDrawer: React.FC<SettingsEditorDrawerProps> = ({
     updateRoundConfig,
     updateTeamProfile,
     toggleSound,
+    toggleBgm,
     resetAllGameData,
   } = useGame();
 
@@ -534,25 +535,62 @@ export const SettingsEditorDrawer: React.FC<SettingsEditorDrawerProps> = ({
                 </div>
               </div>
 
-              <div className="p-4 rounded-2xl bg-slate-950 border border-slate-800 flex items-center justify-between">
-                <span className="text-xs font-bold text-slate-200">เสียงเอฟเฟกต์ (Sound FX)</span>
-                <button
-                  type="button"
-                  onClick={toggleSound}
-                  className="px-3 py-1.5 rounded-xl bg-slate-800 border border-slate-700 text-xs font-bold flex items-center gap-1.5"
-                >
-                  {state.soundEnabled ? (
-                    <>
-                      <Volume2 className="w-4 h-4 text-emerald-400" />
-                      <span className="text-emerald-300">เปิดอยู่</span>
-                    </>
-                  ) : (
-                    <>
-                      <VolumeX className="w-4 h-4 text-red-400" />
-                      <span className="text-red-300">ปิดอยู่</span>
-                    </>
-                  )}
-                </button>
+              <div className="p-4 rounded-2xl bg-slate-950 border border-slate-800 space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <div className="text-xs font-bold text-slate-200">
+                      เพลงพื้นหลังจอหลัก (Main BGM เฉพาะหน้า /display)
+                    </div>
+                    <div className="text-[11px] text-slate-400">
+                      แยกอิสระจากเสียงเอฟเฟกต์ • เล่นเฉพาะบนจอโปรเจกเตอร์
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={toggleBgm}
+                    className="px-3 py-1.5 rounded-xl bg-slate-800 border border-slate-700 text-xs font-bold flex items-center gap-1.5"
+                  >
+                    {state.bgmEnabled !== false ? (
+                      <>
+                        <Volume2 className="w-4 h-4 text-amber-400" />
+                        <span className="text-amber-300">BGM เปิดอยู่</span>
+                      </>
+                    ) : (
+                      <>
+                        <VolumeX className="w-4 h-4 text-red-400" />
+                        <span className="text-red-300">BGM ปิดอยู่</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+
+                <div className="flex items-center justify-between pt-2 border-t border-slate-800">
+                  <div>
+                    <div className="text-xs font-bold text-slate-200">
+                      เสียงเอฟเฟกต์ (Sound FX / ออด / กระดิ่ง / ซาวด์บอร์ด)
+                    </div>
+                    <div className="text-[11px] text-slate-400">
+                      ควบคุมเสียงนับถอยหลัง ระฆังหมดเวลา และเอฟเฟกต์ประตู
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={toggleSound}
+                    className="px-3 py-1.5 rounded-xl bg-slate-800 border border-slate-700 text-xs font-bold flex items-center gap-1.5"
+                  >
+                    {state.soundEnabled ? (
+                      <>
+                        <Volume2 className="w-4 h-4 text-emerald-400" />
+                        <span className="text-emerald-300">SFX เปิดอยู่</span>
+                      </>
+                    ) : (
+                      <>
+                        <VolumeX className="w-4 h-4 text-red-400" />
+                        <span className="text-red-300">SFX ปิดอยู่</span>
+                      </>
+                    )}
+                  </button>
+                </div>
               </div>
 
               <div className="p-4 rounded-2xl bg-red-950/30 border border-red-800/60 flex flex-wrap items-center justify-between gap-2">

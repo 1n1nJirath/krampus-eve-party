@@ -12,7 +12,52 @@ class SoundManager {
   private compressor: DynamicsCompressorNode | null = null;
   private masterGain: GainNode | null = null;
   private subBeatTimeout: ReturnType<typeof setTimeout> | null = null;
-  public enabled: boolean = true;
+  private activeOscillators: Set<OscillatorNode> = new Set();
+  private _enabled: boolean = true;
+
+  public get enabled(): boolean {
+    return this._enabled;
+  }
+
+  public set enabled(val: boolean) {
+    this.setEnabled(val);
+  }
+
+  public setEnabled(val: boolean) {
+    this._enabled = val;
+    if (!val) {
+      this.stopAll();
+    } else if (this.ctx && this.masterGain) {
+      try {
+        this.masterGain.gain.cancelScheduledValues(this.ctx.currentTime);
+        this.masterGain.gain.setValueAtTime(0.95, this.ctx.currentTime);
+      } catch {
+        // ignore
+      }
+    }
+  }
+
+  public stopAll() {
+    this.cancelScheduledCountdown();
+    this.activeOscillators.forEach((osc) => {
+      try {
+        osc.stop();
+        osc.disconnect();
+      } catch {
+        // ignore
+      }
+    });
+    this.activeOscillators.clear();
+    if (this.ctx && this.masterGain) {
+      try {
+        const now = this.ctx.currentTime;
+        this.masterGain.gain.cancelScheduledValues(now);
+        this.masterGain.gain.setValueAtTime(0, now);
+      } catch {
+        // ignore
+      }
+    }
+  }
 
   private getContext(): AudioContext | null {
     if (!this.enabled) return null;
@@ -92,6 +137,17 @@ class SoundManager {
 
     osc.connect(gain);
     gain.connect(out);
+
+    this.activeOscillators.add(osc);
+    osc.onended = () => {
+      this.activeOscillators.delete(osc);
+      try {
+        osc.disconnect();
+        gain.disconnect();
+      } catch {
+        // ignore
+      }
+    };
 
     osc.start(start);
     osc.stop(start + duration + 0.02);
@@ -395,6 +451,13 @@ class SoundManager {
         this.playTimeUp();
         break;
     }
+  }
+
+  public playShuffleSiren() {
+    if (!this.enabled) return;
+    this.scheduleTone(660, 0.18, 'sawtooth', 0.22, 0, 920);
+    this.scheduleTone(920, 0.18, 'sawtooth', 0.22, 0.18, 540);
+    this.scheduleTone(540, 0.2, 'sawtooth', 0.22, 0.36, 880);
   }
 }
 

@@ -13,6 +13,9 @@ import {
 } from 'firebase/database';
 import {
   ChoiceOption,
+  Chrono22Phase,
+  ChronoBrutalEventId,
+  ChronoGachaEffectId,
   ChronoSubRound,
   ClientRole,
   CoinTransaction,
@@ -55,12 +58,19 @@ import {
   TEAM_ORDER,
 } from '../data/initialData';
 import { soundFX } from '../utils/sound';
+import { bgmEngine } from '../utils/bgm';
 import {
   buildSnakeDraftOrder,
   SNAKE_DRAFT_TURN_SECONDS,
   undoLastTeamSnakePick,
 } from '../logic/doorsLogic';
 import { finishMainGameToLobby } from '../logic/adminFlowLogic';
+import {
+  applyBrutalPreTacticalEvent,
+  cleanupGameSpecificResources,
+  drawUnusedBrutalEvent,
+  resolveChronoTacticalPhase,
+} from '../logic/chronoLogic';
 import {
   applyLmsMiseryPull,
   pushLmsFeed,
@@ -427,7 +437,7 @@ export function computeRoundScoring(
       if (year === undefined) continue;
       const res = scoreChronoTeam(r, tid, year, maxDiff);
       nextTeams[tid].coins += res.delta;
-      const unitLabel = r.yearUnit === 'BE' ? 'พ.ศ.' : 'ค.ศ.';
+      const unitLabel = (r.yearMax ?? 2026) < 1000 ? '' : r.yearUnit === 'BE' ? 'พ.ศ.' : 'ค.ศ.';
       summary.push(`${nextTeams[tid].name}: ตอบ ${unitLabel} ${year} — ${res.label}`);
     }
   } else if (r.inputMode === 'MODE_C_BUZZER') {
@@ -617,10 +627,22 @@ interface GameContextValue {
   // Game 2: THE CHRONO CRUSH
   switchChronoSubRound: (
     subRound: ChronoSubRound,
-    options?: { presetId?: string; phase?: 'TRAP_PLACEMENT' | 'YEAR_GUESS' }
+    options?: {
+      presetId?: string;
+      phase?: Chrono22Phase;
+    }
   ) => void;
+  spinChronoWheel: (teamId: TeamId, forcedWedgeIndex?: number) => void;
+  setChronoForcedGachaEffect: (effect: ChronoGachaEffectId | 'AUTO' | null) => void;
+  drawChronoBrutalEvent: (forcedEventId?: ChronoBrutalEventId) => void;
+  startChronoTacticalAllocatePhase: () => void;
+  revealChronoTacticalPhase: () => void;
   launchChronoTrapGuessPhase: () => void;
-  placeChronoTraps: (teamId: TeamId, allocations: Partial<Record<TeamId, number>>) => void;
+  placeChronoTraps: (
+    teamId: TeamId,
+    allocations: Partial<Record<TeamId, number>>,
+    shieldsToActivate?: number
+  ) => void;
   claimChronoYear: (teamId: TeamId, year: number) => void;
   finishChronoGame: () => void;
   // Game 3: THE TOY FACTORY CHAOS
@@ -709,6 +731,8 @@ interface GameContextValue {
   saveCheckpoint: (label?: string) => void;
   restoreCheckpoint: (checkpointId: string) => void;
   toggleSound: () => void;
+  toggleBgm: () => void;
+  silenceAllAudio: () => void;
   resetAllGameData: () => void;
 }
 
@@ -847,8 +871,12 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   // Sync sound setting
   useEffect(() => {
-    soundFX.enabled = state.soundEnabled;
+    soundFX.setEnabled(state.soundEnabled);
   }, [state.soundEnabled]);
+
+  useEffect(() => {
+    bgmEngine.setHostEnabled(state.bgmEnabled !== false);
+  }, [state.bgmEnabled]);
 
   // Pending player action queue & automatic 2-second retry mechanism (/play -> /admin)
   const pendingActionsRef = useRef<Record<string, PendingPlayerAction>>({});
@@ -2342,7 +2370,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const switchChronoSubRound = useCallback(
     (
       subRound: ChronoSubRound,
-      options?: { presetId?: string; phase?: 'TRAP_PLACEMENT' | 'YEAR_GUESS' }
+      options?: { presetId?: string; phase?: Chrono22Phase }
     ) => {
       if (!acquireActionLock('host:switchChronoSubRound', 400)) return;
       commitState((prev) => {
@@ -2365,16 +2393,31 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
               chronoSubRound: subRound,
             };
 
-        const phase =
-          options?.phase ??
-          (subRound === 'CHRONO_SUB2_TRAP' ? 'TRAP_PLACEMENT' : 'YEAR_GUESS');
+        const activeTeams = getActiveTeamIds(prev.teams);
+        const alreadySpunInSession =
+          prev.round.gameStage === 'TIMEJINX' &&
+          prev.round.chronoSubRound === 'CHRONO_SUB2_TRAP' &&
+          prev.round.chronoSpunWedges &&
+          Object.keys(prev.round.chronoSpunWedges).length >= activeTeams.length;
 
-        const rankings =
-          subRound === 'CHRONO_SUB2_TRAP' ? computeChronoRankings(prev.teams) : null;
+        const isContinuingSub2 =
+          subRound === 'CHRONO_SUB2_TRAP' &&
+          alreadySpunInSession &&
+          Boolean(options?.presetId);
+
+        const phase: Chrono22Phase =
+          options?.phase ??
+          (subRound === 'CHRONO_SUB2_TRAP'
+            ? isContinuingSub2
+              ? 'GAME2_2_EVENT'
+              : 'SPIN_WHEEL'
+            : 'YEAR_GUESS');
+
         const duration =
           subRound === 'CHRONO_SUB3_FAST_FINGER'
             ? 20
-            : subRound === 'CHRONO_SUB2_TRAP' && phase === 'TRAP_PLACEMENT'
+            : subRound === 'CHRONO_SUB2_TRAP' &&
+              (phase === 'TRAP_PLACEMENT' || phase === 'GAME2_2_TACTICAL_ALLOCATE')
             ? 25
             : baseRound.durationSeconds || 30;
         const shouldOpenBriefing =
@@ -2382,7 +2425,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
           prev.round.chronoSubRound !== subRound ||
           !options?.presetId;
 
-        return {
+        const nextState: KrampusGameState = {
           ...prev,
           showLeaderboardOverlay: false,
           submissions: {},
@@ -2394,8 +2437,18 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
             chronoSubRound: subRound,
             chronoPhase: phase,
             chronoTrapsPlaced: {},
-            chronoQuotas: rankings?.quotas ?? {},
-            chronoShields: rankings?.shields ?? {},
+            chronoQuotas: isContinuingSub2 ? prev.round.chronoQuotas ?? {} : {},
+            chronoShieldInventory: isContinuingSub2 ? prev.round.chronoShieldInventory ?? {} : {},
+            chronoShields: {},
+            chronoShieldsActivated: {},
+            chronoSpinOrder: isContinuingSub2 ? prev.round.chronoSpinOrder ?? activeTeams : activeTeams,
+            chronoSpinIndex: isContinuingSub2 ? prev.round.chronoSpinIndex ?? activeTeams.length : 0,
+            chronoSpunWedges: isContinuingSub2 ? prev.round.chronoSpunWedges ?? {} : {},
+            chronoLastSpin: isContinuingSub2 ? prev.round.chronoLastSpin ?? null : null,
+            chronoForcedGachaEffect: prev.round.chronoForcedGachaEffect ?? 'AUTO',
+            chronoActiveEvent: null,
+            chronoUsedEvents: isContinuingSub2 ? prev.round.chronoUsedEvents ?? [] : [],
+            chronoEventLogs: [],
             chronoFastFingerClaims: {},
             durationSeconds: duration,
             timerStartedAt: null,
@@ -2406,19 +2459,112 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
             briefingOpen: shouldOpenBriefing,
           },
         };
+
+        if (subRound === 'CHRONO_SUB2_TRAP' && phase === 'GAME2_2_EVENT') {
+          const evId = drawUnusedBrutalEvent(nextState.round.chronoUsedEvents || []);
+          applyBrutalPreTacticalEvent(nextState, evId);
+        }
+
+        return nextState;
       });
     },
     [commitState]
   );
 
-  const launchChronoTrapGuessPhase = useCallback(() => {
+  const spinChronoWheel = useCallback(
+    (teamId: TeamId, forcedWedgeIndex?: number) => {
+      soundFX.playSubmit();
+      dispatchPlayerAction('SPIN_WHEEL', teamId, {
+        forcedWedgeIndex,
+        force: clientRoleRef.current === 'HOST',
+      });
+    },
+    [dispatchPlayerAction]
+  );
+
+  const setChronoForcedGachaEffect = useCallback(
+    (effect: ChronoGachaEffectId | 'AUTO' | null) => {
+      commitState((prev) => ({
+        ...prev,
+        round: {
+          ...prev.round,
+          chronoForcedGachaEffect: effect ?? 'AUTO',
+        },
+      }));
+    },
+    [commitState]
+  );
+
+  const drawChronoBrutalEvent = useCallback(
+    (forcedEventId?: ChronoBrutalEventId) => {
+      soundFX.playCoinChange(false);
+      commitState((prev) => {
+        const next = structuredClone(prev);
+        next.submissions = {};
+        const evId =
+          forcedEventId ?? drawUnusedBrutalEvent(next.round.chronoUsedEvents || []);
+        applyBrutalPreTacticalEvent(next, evId);
+        next.round.status = 'IDLE';
+        next.round.timerStartedAt = null;
+        next.round.timerEndAt = null;
+        return next;
+      });
+    },
+    [commitState]
+  );
+
+  const startChronoTacticalAllocatePhase = useCallback(() => {
     const now = getAuthoritativeNow();
+    soundFX.playReveal();
     commitState((prev) => ({
       ...prev,
       submissions: {},
       buzzerQueue: [],
       round: {
         ...prev.round,
+        chronoSubRound: 'CHRONO_SUB2_TRAP',
+        chronoPhase: 'GAME2_2_TACTICAL_ALLOCATE',
+        chronoTrapsPlaced: {},
+        chronoShields: {},
+        chronoShieldsActivated: {},
+        durationSeconds: 25,
+        timerStartedAt: now,
+        timerEndAt: now + 25 * 1000,
+        timerRemainingMs: 25 * 1000,
+        status: 'ACTIVE',
+        rewardsApplied: false,
+        briefingOpen: false,
+      },
+    }));
+  }, [commitState, getAuthoritativeNow]);
+
+  const revealChronoTacticalPhase = useCallback(() => {
+    soundFX.playReveal();
+    commitState((prev) => {
+      const next = structuredClone(prev);
+      resolveChronoTacticalPhase(next);
+      next.round.status = 'LOCKED';
+      next.round.timerStartedAt = null;
+      next.round.timerEndAt = null;
+      next.round.timerRemainingMs = 0;
+      return next;
+    });
+  }, [commitState]);
+
+  const launchChronoTrapGuessPhase = useCallback(() => {
+    const now = getAuthoritativeNow();
+    commitState((prev) => {
+      const next = structuredClone(prev);
+      if (
+        next.round.chronoPhase === 'GAME2_2_TACTICAL_ALLOCATE' ||
+        next.round.chronoPhase === 'TRAP_PLACEMENT'
+      ) {
+        resolveChronoTacticalPhase(next);
+      }
+      next.submissions = {};
+      next.buzzerQueue = [];
+      next.round = {
+        ...next.round,
         chronoSubRound: 'CHRONO_SUB2_TRAP',
         chronoPhase: 'YEAR_GUESS',
         durationSeconds: 35,
@@ -2427,16 +2573,22 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         timerRemainingMs: 35 * 1000,
         status: 'ACTIVE',
         rewardsApplied: false,
-      },
-    }));
+      };
+      return next;
+    });
     soundFX.playReveal();
   }, [commitState, getAuthoritativeNow]);
 
   const placeChronoTraps = useCallback(
-    (teamId: TeamId, allocations: Partial<Record<TeamId, number>>) => {
+    (
+      teamId: TeamId,
+      allocations: Partial<Record<TeamId, number>>,
+      shieldsToActivate?: number
+    ) => {
       soundFX.playSubmit();
       dispatchPlayerAction('PLACE_CHRONO_TRAPS', teamId, {
         allocations,
+        shieldsToActivate,
         force: clientRoleRef.current === 'HOST',
       });
     },
@@ -2456,7 +2608,9 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const finishChronoGame = useCallback(() => {
     pushHostCheckpoint('ก่อนจบเกม 2 (Chrono Crush)');
-    commitState((prev) => finishMainGameToLobby(prev, 'TIMEJINX'));
+    commitState((prev) =>
+      cleanupGameSpecificResources(finishMainGameToLobby(prev, 'TIMEJINX'), 'LOBBY')
+    );
   }, [commitState]);
 
   // ==============================================================
@@ -4598,9 +4752,35 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   );
 
   const toggleSound = useCallback(() => {
+    commitState((prev) => {
+      const nextSound = !prev.soundEnabled;
+      soundFX.setEnabled(nextSound);
+      return {
+        ...prev,
+        soundEnabled: nextSound,
+      };
+    });
+  }, [commitState]);
+
+  const toggleBgm = useCallback(() => {
+    commitState((prev) => {
+      const nextBgm = prev.bgmEnabled === false ? true : false;
+      bgmEngine.setHostEnabled(nextBgm);
+      return {
+        ...prev,
+        bgmEnabled: nextBgm,
+      };
+    });
+  }, [commitState]);
+
+  const silenceAllAudio = useCallback(() => {
+    soundFX.setEnabled(false);
+    bgmEngine.stop();
+    bgmEngine.setHostEnabled(false);
     commitState((prev) => ({
       ...prev,
-      soundEnabled: !prev.soundEnabled,
+      soundEnabled: false,
+      bgmEnabled: false,
     }));
   }, [commitState]);
 
@@ -4732,6 +4912,11 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         finishEightDoorsGame,
         switchEightDoorsSubRound,
         switchChronoSubRound,
+        spinChronoWheel,
+        setChronoForcedGachaEffect,
+        drawChronoBrutalEvent,
+        startChronoTacticalAllocatePhase,
+        revealChronoTacticalPhase,
         launchChronoTrapGuessPhase,
         placeChronoTraps,
         claimChronoYear,
@@ -4804,6 +4989,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         saveCheckpoint,
         restoreCheckpoint,
         toggleSound,
+        toggleBgm,
+        silenceAllAudio,
         resetAllGameData,
       }}
     >

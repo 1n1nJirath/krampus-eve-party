@@ -2,7 +2,6 @@ import React, { useEffect, useState, useRef } from 'react';
 import { useGame } from '../context/GameContext';
 import { computeSecondsLeft } from '../logic/syncLogic';
 import { soundFX } from '../utils/sound';
-import { bgmEngine } from '../utils/bgm';
 import { triggerHaptic } from '../utils/haptics';
 
 interface CountdownTimerProps {
@@ -51,8 +50,6 @@ export const CountdownTimer: React.FC<CountdownTimerProps> = ({
         lastSecRef.current = secsLeft;
         if (secsLeft > 0 && secsLeft <= 10) {
           soundFX.playCountdownTick(secsLeft);
-          // Switch BGM to PANIC track on final 10 seconds
-          bgmEngine.syncWithGameState(round.gameStage, round.status, secsLeft, false);
           // Mobile haptic pulse on final 5 seconds
           if (secsLeft <= 5) {
             triggerHaptic('TIMER_URGENT');

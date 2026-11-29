@@ -170,11 +170,11 @@ export function applySnakePickToState(
   if (doorIdx === -1 || r.choices[doorIdx].isOpened) return false;
 
   const door = r.choices[doorIdx];
-  const rank = door.rank ?? doorIdx + 1;
+  const rank = door.rank ?? 0;
   const suggested = getSuggestedSafeRange(r.choiceCount, r.eightDoorsSubRound);
   const safeMin = r.safeRankMin ?? suggested.min;
   const safeMax = r.safeRankMax ?? suggested.max;
-  const isSafe = rank >= safeMin && rank <= safeMax;
+  const isSafe = rank >= 1 && rank >= safeMin && rank <= safeMax;
 
   r.choices[doorIdx] = { ...door, isOpened: true };
   r.lastOpenedDoorKey = doorKey;
@@ -223,12 +223,11 @@ export function applySnakePickToState(
   const nextIdx = idx + 1;
   r.snakeDraftIndex = nextIdx;
   const activeDoors = r.choices.slice(0, r.choiceCount);
-  const allSafeOpened = activeDoors
-    .filter((c) => {
-      const cr = c.rank ?? 99;
-      return cr >= safeMin && cr <= safeMax;
-    })
-    .every((c) => c.isOpened);
+  const safeDoors = activeDoors.filter((c) => {
+    const cr = c.rank ?? 0;
+    return cr >= 1 && cr >= safeMin && cr <= safeMax;
+  });
+  const allSafeOpened = safeDoors.length > 0 && safeDoors.every((c) => c.isOpened);
   const allTurnsUsed = nextIdx >= order.length;
 
   if (allSafeOpened || allTurnsUsed) {
@@ -341,11 +340,11 @@ export function applyAdminSnakePickOverride(
   }
 
   const newDoor = r.choices[doorIdx];
-  const newRank = newDoor.rank ?? doorIdx + 1;
+  const newRank = newDoor.rank ?? 0;
   const suggested = getSuggestedSafeRange(r.choiceCount, r.eightDoorsSubRound);
   const safeMin = r.safeRankMin ?? suggested.min;
   const safeMax = r.safeRankMax ?? suggested.max;
-  const newIsSafe = newRank >= safeMin && newRank <= safeMax;
+  const newIsSafe = newRank >= 1 && newRank >= safeMin && newRank <= safeMax;
 
   r.choices[doorIdx] = { ...newDoor, isOpened: true };
   r.lastOpenedDoorKey = doorKey;

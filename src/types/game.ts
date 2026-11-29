@@ -40,6 +40,55 @@ export type ChronoSubRound =
   | 'CHRONO_SUB2_TRAP'
   | 'CHRONO_SUB3_FAST_FINGER';
 
+export type Chrono22Phase =
+  | 'SPIN_WHEEL'
+  | 'GAME2_2_EVENT'
+  | 'GAME2_2_TACTICAL_ALLOCATE'
+  | 'GAME2_2_TACTICAL_REVEAL'
+  | 'YEAR_GUESS'
+  | 'TRAP_PLACEMENT';
+
+export type ChronoGachaEffectId =
+  | 'NORMAL'
+  | 'SPEEDSTER'
+  | 'BOUNCE'
+  | 'SLIDE'
+  | 'TEASE'
+  | 'SNAIL'
+  | 'GLITCH'
+  | 'FAKE_OUT'
+  | 'ARROW_TROLL'
+  | 'ARROW_CHASE'
+  | 'WEDGE_EXPAND';
+
+export type ChronoBrutalEventId =
+  | 'HOARDER_TAX'
+  | 'MANDATORY_MAYHEM'
+  | 'MIRROR_CURSE'
+  | 'SHIELD_SHATTER'
+  | 'RICHEST_TARGET'
+  | 'KRAMPUS_REDISTRIBUTION'
+  | 'DOUBLE_BLOOD'
+  | 'TRAP_SWAP';
+
+export interface ChronoWheelWedge {
+  index: number;
+  name: string;
+  label: string;
+  traps: number;
+  shields: number;
+  color: string;
+  accentColor: string;
+}
+
+export interface ChronoSpinResult {
+  teamId: TeamId;
+  targetWedgeIndex: number;
+  gachaEffect: ChronoGachaEffectId;
+  spinId: string;
+  timestamp: number;
+}
+
 export type YearUnit = 'AD' | 'BE';
 
 export type ToyFactoryPhase =
@@ -262,10 +311,30 @@ export interface RoundConfig {
   yearMin?: number;         // Min Year bound for slider / board
   yearMax?: number;         // Max Year bound for slider / board
   chronoSubRound?: ChronoSubRound;
-  chronoPhase?: 'TRAP_PLACEMENT' | 'YEAR_GUESS';
+  chronoPhase?: Chrono22Phase;
   chronoTrapsPlaced?: Partial<Record<TeamId, Partial<Record<TeamId, number>>>>;
   chronoShields?: Partial<Record<TeamId, number>>;
   chronoQuotas?: Partial<Record<TeamId, number>>;
+  /** Game 2.2: Remaining shields in each team's inventory across the 3 questions */
+  chronoShieldInventory?: Partial<Record<TeamId, number>>;
+  /** Game 2.2: Active shields deployed by each team in the current question */
+  chronoShieldsActivated?: Partial<Record<TeamId, number>>;
+  /** Game 2.2: Turn order of teams spinning the 12-wedge wheel */
+  chronoSpinOrder?: TeamId[];
+  /** Game 2.2: Current team index in chronoSpinOrder (0..3) */
+  chronoSpinIndex?: number;
+  /** Game 2.2: Map of teams that have already spun the wheel -> their won wedge index (0..11) */
+  chronoSpunWedges?: Partial<Record<TeamId, number>>;
+  /** Game 2.2: Latest authoritative wheel spin result for /display animation */
+  chronoLastSpin?: ChronoSpinResult | null;
+  /** Game 2.2: Host-forced Gacha animation override ('AUTO' or null = Weighted RNG) */
+  chronoForcedGachaEffect?: ChronoGachaEffectId | 'AUTO' | null;
+  /** Game 2.2: Current Brutal Pre-Tactical Event active for this question */
+  chronoActiveEvent?: ChronoBrutalEventId | null;
+  /** Game 2.2: Brutal events already drawn in this Game 2.2 session */
+  chronoUsedEvents?: ChronoBrutalEventId[];
+  /** Game 2.2: Summary logs from the pre-tactical event & tactical reveal */
+  chronoEventLogs?: string[];
   chronoFastFingerClaims?: Record<string, TeamId>;
   toyFactory?: ToyFactoryState;
   lastMan?: LastManStandingState;
@@ -384,6 +453,8 @@ export interface KrampusGameState {
   roomLocked?: boolean;
   clearedStages?: GameStage[];
   soundEnabled: boolean;
+  /** Controls Main BGM on /display independently from SFX (soundEnabled) */
+  bgmEnabled?: boolean;
   displayMode?: DisplayMode;
   showLeaderboardOverlay: boolean;
   showQrOverlay?: boolean;
@@ -447,6 +518,7 @@ export type PlayerActionType =
   | 'PRESS_BUZZER'
   | 'BAILOUT_SHIELD'
   | 'SNAKE_PICK'
+  | 'SPIN_WHEEL'
   | 'PLACE_CHRONO_TRAPS'
   | 'CLAIM_CHRONO_YEAR'
   | 'SELECT_TOY_DATASET'

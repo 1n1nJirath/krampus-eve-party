@@ -67,6 +67,10 @@ export const MonitorSidebar: React.FC = () => {
     toggleTeamTokenLock,
     rotateTeamSessionToken,
     clearSecurityWarnings,
+    spinChronoWheel,
+    toggleSound,
+    toggleBgm,
+    silenceAllAudio,
   } = useGame();
 
   const { round, teams, submissions, buzzerQueue, transactions } = state;
@@ -197,11 +201,21 @@ export const MonitorSidebar: React.FC = () => {
     }
 
     if (isChrono) {
-      if (chronoSub === 'CHRONO_SUB2_TRAP' && round.chronoPhase === 'TRAP_PLACEMENT') {
+      if (chronoSub === 'CHRONO_SUB2_TRAP' && round.chronoPhase === 'SPIN_WHEEL') {
+        const spinOrder = round.chronoSpinOrder || TEAM_ORDER;
+        const spinTurnTid = spinOrder[round.chronoSpinIndex ?? 0];
+        if (spinTurnTid) spinChronoWheel(spinTurnTid);
+        return;
+      }
+      if (
+        chronoSub === 'CHRONO_SUB2_TRAP' &&
+        (round.chronoPhase === 'TRAP_PLACEMENT' || round.chronoPhase === 'GAME2_2_TACTICAL_ALLOCATE')
+      ) {
         TEAM_ORDER.forEach((tid, idx) => {
-          const quota = round.chronoQuotas?.[tid] ?? 0;
+          const quota = Math.min(2, round.chronoQuotas?.[tid] ?? 0);
+          const shields = Math.min(1, round.chronoShieldInventory?.[tid] ?? 0);
           const targetTid = TEAM_ORDER[(idx + 1) % TEAM_ORDER.length];
-          placeChronoTraps(tid, quota > 0 ? { [targetTid]: quota } : {});
+          placeChronoTraps(tid, quota > 0 ? { [targetTid]: quota } : {}, shields);
         });
         return;
       }
@@ -1503,14 +1517,41 @@ export const MonitorSidebar: React.FC = () => {
       <div className="rounded-2xl bg-slate-900 border border-slate-800 p-3 space-y-3">
         <div className="flex items-center justify-between">
           <div className="text-[11px] font-extrabold text-amber-300 uppercase flex items-center gap-1.5">
-            <span>🎛️ MC Soundboard (ยิงเสียงออกลำโพง /display)</span>
+            <span>🎛️ MC Soundboard & Audio Master</span>
           </div>
           <button
             type="button"
-            onClick={() => triggerSoundboardSfx('TIMEOUT_GONG')}
-            className="px-2 py-0.5 rounded-lg bg-red-950 hover:bg-red-900 border border-red-500/70 text-[10px] font-black text-red-200 cursor-pointer"
+            onClick={silenceAllAudio}
+            className="px-2 py-0.5 rounded-lg bg-red-600 hover:bg-red-500 border border-white/50 text-[10px] font-black text-white cursor-pointer"
+            title="หยุดเสียงค้างและปิดทั้ง BGM และ SFX ทันที"
           >
-            🔊 Test Timeout SFX
+            🔇 ปิดเสียงทั้งหมดทันที
+          </button>
+        </div>
+
+        {/* Separate BGM (Display Only) vs SFX Toggles */}
+        <div className="grid grid-cols-2 gap-1.5">
+          <button
+            type="button"
+            onClick={toggleBgm}
+            className={`py-1.5 px-2 rounded-xl border text-xs font-black flex items-center justify-center gap-1.5 transition cursor-pointer ${
+              state.bgmEnabled !== false
+                ? 'bg-amber-950/80 border-amber-400 text-amber-200'
+                : 'bg-slate-950 border-slate-800 text-slate-400'
+            }`}
+          >
+            <span>{state.bgmEnabled !== false ? '🎵 BGM จอหลัก: เปิด' : '🔇 BGM จอหลัก: ปิด'}</span>
+          </button>
+          <button
+            type="button"
+            onClick={toggleSound}
+            className={`py-1.5 px-2 rounded-xl border text-xs font-black flex items-center justify-center gap-1.5 transition cursor-pointer ${
+              state.soundEnabled
+                ? 'bg-emerald-950/80 border-emerald-400 text-emerald-200'
+                : 'bg-slate-950 border-slate-800 text-slate-400'
+            }`}
+          >
+            <span>{state.soundEnabled ? '🔊 SFX เอฟเฟกต์: เปิด' : '🔇 SFX เอฟเฟกต์: ปิด'}</span>
           </button>
         </div>
 

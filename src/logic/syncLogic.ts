@@ -22,7 +22,11 @@ import {
   INITIAL_TEAMS,
   TEAM_ORDER,
 } from '../data/initialData';
-import { applyChronoClaimToState, applyChronoTrapsToState } from './chronoLogic';
+import {
+  applyChronoClaimToState,
+  applyChronoTrapsToState,
+  applyChronoWheelSpinToState,
+} from './chronoLogic';
 import {
   applyAdminSnakePickOverride,
   applyBailoutToState,
@@ -41,6 +45,7 @@ const ROUND_SCOPED_ACTIONS = new Set<PlayerActionEvent['type']>([
   'SUBMIT_ANSWER',
   'PRESS_BUZZER',
   'SNAKE_PICK',
+  'SPIN_WHEEL',
   'PLACE_CHRONO_TRAPS',
   'CLAIM_CHRONO_YEAR',
   'SELECT_TOY_DATASET',
@@ -314,13 +319,24 @@ export function applyPlayerAction(
       break;
     }
 
+    case 'SPIN_WHEEL': {
+      const spinRes = applyChronoWheelSpinToState(next, teamId, hostNow, {
+        force: Boolean(payload.force),
+        forcedWedgeIndex:
+          typeof payload.forcedWedgeIndex === 'number' ? payload.forcedWedgeIndex : undefined,
+      });
+      ok = spinRes.ok;
+      break;
+    }
+
     case 'PLACE_CHRONO_TRAPS': {
       ok = applyChronoTrapsToState(
         next,
         teamId,
         (payload.allocations as Partial<Record<TeamId, number>>) || {},
         hostNow,
-        Boolean(payload.force)
+        Boolean(payload.force),
+        typeof payload.shieldsToActivate === 'number' ? payload.shieldsToActivate : undefined
       );
       break;
     }
@@ -421,6 +437,9 @@ export function isPendingActionConfirmed(
     ) {
       return Boolean(state.submissions[pending.teamId]);
     }
+    if (pending.type === 'SPIN_WHEEL') {
+      return state.round.chronoSpunWedges?.[pending.teamId] !== undefined;
+    }
     if (pending.type === 'PRESS_BUZZER') {
       return state.buzzerQueue.some((b) => b.teamId === pending.teamId);
     }
@@ -446,6 +465,10 @@ export function shouldCancelPendingAction(
   }
 
   if (pending.type === 'SUBMIT_ANSWER' && pending.payload?.force === true) {
+    return false;
+  }
+
+  if (pending.type === 'SPIN_WHEEL' && state.round.chronoPhase === 'SPIN_WHEEL') {
     return false;
   }
 
@@ -715,6 +738,7 @@ export function stripStaticDataForSync(state: KrampusGameState): CompactSyncStat
       ? { clearedStages: state.clearedStages }
       : {}),
     soundEnabled: state.soundEnabled,
+    bgmEnabled: state.bgmEnabled ?? true,
     ...(state.displayMode === 'tv' ? { displayMode: 'tv' as const } : {}),
     showLeaderboardOverlay: state.showLeaderboardOverlay,
     ...(state.showQrOverlay ? { showQrOverlay: state.showQrOverlay } : {}),
@@ -888,6 +912,7 @@ export function rehydrateStateFromLocal(
     roomLocked: Boolean(raw.roomLocked),
     clearedStages: raw.clearedStages || [],
     soundEnabled: raw.soundEnabled ?? INITIAL_GAME_STATE.soundEnabled,
+    bgmEnabled: raw.bgmEnabled ?? INITIAL_GAME_STATE.bgmEnabled ?? true,
     displayMode: raw.displayMode === 'tv' ? 'tv' : 'projector',
     showLeaderboardOverlay: Boolean(raw.showLeaderboardOverlay),
     showQrOverlay: Boolean(raw.showQrOverlay),

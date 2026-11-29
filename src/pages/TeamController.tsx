@@ -30,6 +30,11 @@ import {
   isToyFactoryPeekWindowOpen,
   shouldMountToyFactoryItems,
 } from '../logic/toyFactoryLogic';
+import {
+  CHRONO_WHEEL_WEDGES,
+  getChronoBrutalEventMeta,
+  isTeamRichestRank1,
+} from '../logic/chronoLogic';
 import { LastManShopItemId, TeamId } from '../types/game';
 import { CountdownTimer } from '../components/CountdownTimer';
 import { TeamSouthParkAvatar } from '../components/SouthParkArt';
@@ -52,6 +57,7 @@ export const TeamController: React.FC = () => {
     pressTeamBuzzer,
     bailoutNiceShield,
     submitSnakeDraftPick,
+    spinChronoWheel,
     placeChronoTraps,
     claimChronoYear,
     selectToyFactoryDataset,
@@ -139,6 +145,7 @@ export const TeamController: React.FC = () => {
   const [draftSliderYear, setDraftSliderYear] = useState<number>(2000);
   const [draftParity, setDraftParity] = useState<'EVEN' | 'ODD'>('EVEN');
   const [draftTrapAllocations, setDraftTrapAllocations] = useState<Partial<Record<TeamId, number>>>({});
+  const [draftShieldsToActivate, setDraftShieldsToActivate] = useState<number>(0);
 
   // Game 3 ("THE TOY FACTORY CHAOS") live timer, Hold-to-Reveal & Anti-Screenshot focus guard
   const [toyNowMs, setToyNowMs] = useState<number>(() => getAuthoritativeNow());
@@ -226,6 +233,7 @@ export const TeamController: React.FC = () => {
     const maxY = round.yearMax ?? (round.yearUnit === 'BE' ? 2569 : 2026);
     setDraftSliderYear(Math.round((minY + maxY) / 2));
     setDraftTrapAllocations({});
+    setDraftShieldsToActivate(0);
   }, [round.id, round.eightDoorsSubRound, round.auctionIteration, round.chronoSubRound, round.chronoPhase, round.status]);
 
   const handleSelectTeam = (tid: TeamId) => {
@@ -789,6 +797,11 @@ export const TeamController: React.FC = () => {
           round.gameStage !== 'WORLD_MAP' &&
           round.gameStage !== 'FINALE' &&
           round.status === 'IDLE' &&
+          !(
+            round.gameStage === 'TIMEJINX' &&
+            round.chronoSubRound === 'CHRONO_SUB2_TRAP' &&
+            (round.chronoPhase === 'SPIN_WHEEL' || round.chronoPhase === 'GAME2_2_EVENT')
+          ) &&
           !(
             round.gameStage === 'TRIVIA_MURDER' &&
             round.lastMan &&
@@ -1426,15 +1439,18 @@ export const TeamController: React.FC = () => {
         {/* ==========================================================
             MODE B: GAME 2 — THE CHRONO CRUSH (3 SUB-ROUNDS ON MOBILE)
         ========================================================== */}
-        {round.status !== 'IDLE' &&
+        {(round.status !== 'IDLE' ||
+          (round.gameStage === 'TIMEJINX' &&
+            round.chronoSubRound === 'CHRONO_SUB2_TRAP' &&
+            (round.chronoPhase === 'SPIN_WHEEL' || round.chronoPhase === 'GAME2_2_EVENT'))) &&
           round.inputMode === 'MODE_B_YEAR' &&
           !mySubmission &&
           !pendingSubmission && (() => {
             const chronoSub = round.chronoSubRound || 'CHRONO_SUB1_CLASSIC';
             const chronoPhase = round.chronoPhase || 'YEAR_GUESS';
-            const unitLabel = round.yearUnit === 'BE' ? 'พ.ศ.' : 'ค.ศ.';
             const minY = round.yearMin ?? (round.yearUnit === 'BE' ? 2520 : 1980);
             const maxY = round.yearMax ?? (round.yearUnit === 'BE' ? 2569 : 2026);
+            const unitLabel = maxY < 1000 ? '' : round.yearUnit === 'BE' ? 'พ.ศ.' : 'ค.ศ.';
             const netTraps = chronoSub === 'CHRONO_SUB2_TRAP' ? getChronoNetTraps(round, selectedTeamId) : 0;
             const isParityTrap = chronoSub === 'CHRONO_SUB2_TRAP' && netTraps === 1;
             const step = chronoSub === 'CHRONO_SUB2_TRAP' ? getChronoSliderStep(netTraps) : 1;
@@ -1458,8 +1474,25 @@ export const TeamController: React.FC = () => {
               Math.max(sliderMin, Math.round((draftSliderYear - sliderMin) / step) * step + sliderMin)
             );
 
-            const myQuota = round.chronoQuotas?.[selectedTeamId] ?? 1;
-            const myShield = round.chronoShields?.[selectedTeamId] ?? 0;
+            const myQuota = round.chronoQuotas?.[selectedTeamId] ?? 0;
+            const myShieldInv = round.chronoShieldInventory?.[selectedTeamId] ?? 0;
+            const activeBrutalEvent = getChronoBrutalEventMeta(round.chronoActiveEvent);
+            const isShieldBlockedByRichestEvent =
+              round.chronoActiveEvent === 'RICHEST_TARGET' &&
+              isTeamRichestRank1(teams, selectedTeamId);
+            const maxShieldsThisRound = isShieldBlockedByRichestEvent ? 0 : myShieldInv;
+
+            const activeTeams = getActiveTeamIds(teams);
+            const spinOrder =
+              round.chronoSpinOrder && round.chronoSpinOrder.length > 0
+                ? round.chronoSpinOrder
+                : activeTeams;
+            const spinIdx = round.chronoSpinIndex ?? 0;
+            const currentSpinTid = spinIdx < spinOrder.length ? spinOrder[spinIdx] : null;
+            const mySpunWedgeIdx = round.chronoSpunWedges?.[selectedTeamId];
+            const mySpunWedge =
+              typeof mySpunWedgeIdx === 'number' ? CHRONO_WHEEL_WEDGES[mySpunWedgeIdx] : null;
+
             const usedQuota = Object.values(draftTrapAllocations).reduce(
               (acc, v) => acc + (v ?? 0),
               0
@@ -1473,20 +1506,162 @@ export const TeamController: React.FC = () => {
 
             return (
             <div className="flex-1 flex flex-col justify-between gap-3">
-              {!isRoundActive ? (
+              {chronoSub === 'CHRONO_SUB2_TRAP' && chronoPhase === 'SPIN_WHEEL' ? (
+                /* Sub2 Phase 1: 12-Wedge Gacha Wheel Spin */
+                <div className="flex-1 flex flex-col items-center justify-center rounded-3xl bg-slate-900/95 border-2 border-amber-400 p-6 text-center gap-4 my-auto">
+                  <div className="text-5xl">🎡</div>
+                  <div className="inline-block px-3 py-0.5 rounded-full bg-amber-400 text-black font-mono font-black text-xs uppercase">
+                    GAME 2.2 • 12-WEDGE GACHA WHEEL
+                  </div>
+                  {mySpunWedge ? (
+                    <>
+                      <h3 className="text-2xl font-black text-emerald-300">
+                        “{mySpunWedge.name}”
+                      </h3>
+                      <div className="px-5 py-3 rounded-2xl bg-black/75 border-2 border-emerald-400 text-2xl font-mono font-black text-amber-300">
+                        💣 กับดัก {mySpunWedge.traps} ลูก • 🛡️ โล่ {mySpunWedge.shields} ใบ
+                      </div>
+                      <p className="text-xs text-slate-300">
+                        บริหารเสบียงชุดนี้ให้ดีตลอดทั้ง 3 ข้อของด่านย่อย 2.2!
+                      </p>
+                    </>
+                  ) : currentSpinTid === selectedTeamId ? (
+                    <>
+                      <h3 className="text-2xl font-black text-white">
+                        ถึงคิวทีมคุณหมุนกงล้อเสบียงนรก!
+                      </h3>
+                      <p className="text-xs text-slate-300">
+                        สุ่มรับเสบียงระเบิดเวลา 💣 และโล่ป้องกัน 🛡️ สำหรับใช้ตลอด 3 ข้อ
+                      </p>
+                      <SafeActionButton
+                        type="button"
+                        disabled={isAnyActionPending}
+                        loadingText="กำลังหมุนกงล้อ..."
+                        onClick={() => spinChronoWheel(selectedTeamId)}
+                        className="w-full py-5 rounded-2xl bg-gradient-to-r from-amber-500 via-yellow-400 to-amber-500 text-slate-950 font-black text-xl uppercase shadow-[0_0_30px_rgba(245,158,11,0.6)] active:scale-95"
+                      >
+                        🎰 กดหมุนกงล้อ 12 ช่องทันที!
+                      </SafeActionButton>
+                    </>
+                  ) : (
+                    <>
+                      <h3 className="text-xl font-black text-amber-300">
+                        {currentSpinTid
+                          ? `รอคิวของ ${teams[currentSpinTid].icon} ${teams[currentSpinTid].name} หมุนกงล้อ...`
+                          : 'หมุนกงล้อครบทุกทีมแล้ว!'}
+                      </h3>
+                      <p className="text-xs text-slate-300">
+                        จับตาดูผลกงล้อ 12 ช่องบนหน้าจอใหญ่ (/display)
+                      </p>
+                    </>
+                  )}
+                </div>
+              ) : chronoSub === 'CHRONO_SUB2_TRAP' && chronoPhase === 'GAME2_2_EVENT' ? (
+                /* Sub2 Phase 2: Brutal Pre-Tactical Event Warning Card */
+                <div className="flex-1 flex flex-col items-center justify-center rounded-3xl bg-gradient-to-b from-red-950 to-slate-950 border-2 border-red-500 p-6 text-center gap-3 my-auto">
+                  <div className="text-5xl">{activeBrutalEvent?.icon || '⚠️'}</div>
+                  <div className="inline-block px-3 py-0.5 rounded-full bg-red-600 text-white font-mono font-black text-xs uppercase">
+                    BRUTAL PRE-TACTICAL EVENT
+                  </div>
+                  <h3 className="text-2xl font-black text-amber-300">
+                    {activeBrutalEvent?.title || 'กฎพิเศษประจำข้อนี้'}
+                  </h3>
+                  <p className="text-sm font-bold text-white bg-black/60 border border-red-400/50 rounded-2xl p-4">
+                    {activeBrutalEvent?.ruleSummary}
+                  </p>
+                  <div className="text-xs font-mono text-amber-200">
+                    คลังเสบียงปัจจุบันของคุณ: 💣 {myQuota} ลูก • 🛡️ {myShieldInv} ใบ
+                  </div>
+                </div>
+              ) : chronoSub === 'CHRONO_SUB2_TRAP' &&
+                chronoPhase === 'GAME2_2_TACTICAL_REVEAL' ? (
+                /* Sub2 Phase 4: Tactical Reveal Summary on Mobile */
+                <div className="flex-1 flex flex-col items-center justify-center rounded-3xl bg-slate-900 border-2 border-amber-400 p-6 text-center gap-3 my-auto">
+                  <div className="text-4xl">💥</div>
+                  <h3 className="text-xl font-black text-amber-300">
+                    สรุปผลระเบิดเวลา & โล่ป้องกันของคุณ
+                  </h3>
+                  <div className="p-4 rounded-2xl bg-black/70 border border-white/15 w-full space-y-1">
+                    <div className="text-sm font-bold text-slate-200">
+                      โดนปาทั้งหมด: {getChronoTrapsReceived(round, selectedTeamId)} 💣 | โล่ที่กันได้:{' '}
+                      {round.chronoShields?.[selectedTeamId] ?? 0} 🛡️
+                    </div>
+                    <div className="text-xl font-black text-rose-300">
+                      โดนกับดักสุทธิ: {netTraps} ลูก (
+                      {netTraps === 0
+                        ? 'เลื่อนได้ปกติทีละ 1 ปี'
+                        : netTraps === 1
+                        ? 'บังคับเลือกปีคู่/คี่'
+                        : `เลื่อนได้ทีละ ${step} ปี`}
+                      )
+                    </div>
+                  </div>
+                  <p className="text-xs text-slate-300">
+                    เตรียมพร้อม! รอ Host กดเปิดแถบเลื่อนทายปี...
+                  </p>
+                </div>
+              ) : !isRoundActive ? (
                 <div className="flex-1 flex flex-col items-center justify-center rounded-3xl bg-red-950/40 border-2 border-red-600/60 p-6 text-center">
                   <Lock className="w-12 h-12 text-red-400 mb-2" />
                   <h3 className="text-xl font-extrabold text-white">หมดเวลารอบนี้แล้ว!</h3>
                 </div>
-              ) : chronoSub === 'CHRONO_SUB2_TRAP' && chronoPhase === 'TRAP_PLACEMENT' ? (
-                /* Sub2 จังหวะที่ 1: วางกับดักเวลา */
+              ) : chronoSub === 'CHRONO_SUB2_TRAP' &&
+                (chronoPhase === 'TRAP_PLACEMENT' ||
+                  chronoPhase === 'GAME2_2_TACTICAL_ALLOCATE') ? (
+                /* Sub2 Phase 3: Tactical Allocate (Throw Traps + Activate Shields) */
                 <>
-                  <div className="rounded-2xl bg-amber-950/70 border-2 border-amber-400 p-3 text-center">
-                    <div className="text-sm font-black text-amber-300">
-                      💣 วางกับดักเวลา • โควตาของคุณ: {remainingQuota} / {myQuota} ลูก
+                  {activeBrutalEvent && (
+                    <div className="rounded-xl bg-red-950/80 border border-red-400 px-3 py-1.5 text-center text-[11px] font-black text-amber-200">
+                      {activeBrutalEvent.icon} {activeBrutalEvent.title}: {activeBrutalEvent.ruleSummary}
                     </div>
-                    <div className="text-xs text-slate-200 mt-0.5">
-                      1 ลูก = บังคับเลขคู่/คี่ • 2 ลูก = ทีละ 5 ปี • 3 ลูก = ทีละ 10 ปี (ฝ่ากับดักสำเร็จรับ x2!)
+                  )}
+
+                  <div className="rounded-2xl bg-amber-950/70 border-2 border-amber-400 p-3 text-center space-y-2">
+                    <div className="text-sm font-black text-amber-300">
+                      💣 คลังระเบิดคงเหลือ: {remainingQuota} / {myQuota} ลูก • 🛡️ คลังโล่: {myShieldInv} ใบ
+                    </div>
+
+                    {/* Shield Activation Control */}
+                    <div className="flex items-center justify-between gap-2 bg-black/50 rounded-xl px-3 py-2 border border-sky-500/40">
+                      <div className="text-left">
+                        <div className="text-xs font-black text-sky-300">
+                          🛡️ ยกโล่ป้องกันตัวในข้อนี้:
+                        </div>
+                        <div className="text-[10px] text-slate-300">
+                          {isShieldBlockedByRichestEvent
+                            ? '👑 หมายหัวคนรวย: ทีมอันดับ #1 ห้ามยกโล่ในรอบนี้!'
+                            : round.chronoActiveEvent === 'SHIELD_SHATTER'
+                            ? '⚠️ โล่เปราะบาง: หากยกเกิน 1 ใบ โล่จะแตกทั้งหมด!'
+                            : 'โล่ 1 ใบ หักล้างระเบิดที่โดนปาใส่ได้ 1 ลูก'}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          disabled={draftShieldsToActivate <= 0}
+                          onClick={() =>
+                            setDraftShieldsToActivate((prev) => Math.max(0, prev - 1))
+                          }
+                          className="w-8 h-8 rounded-lg bg-slate-800 disabled:opacity-35 text-white font-black"
+                        >
+                          -
+                        </button>
+                        <span className="w-7 text-center font-mono font-black text-lg text-sky-300">
+                          {draftShieldsToActivate}
+                        </span>
+                        <button
+                          type="button"
+                          disabled={draftShieldsToActivate >= maxShieldsThisRound}
+                          onClick={() =>
+                            setDraftShieldsToActivate((prev) =>
+                              Math.min(maxShieldsThisRound, prev + 1)
+                            )
+                          }
+                          className="w-8 h-8 rounded-lg bg-sky-600 disabled:opacity-35 text-white font-black"
+                        >
+                          +
+                        </button>
+                      </div>
                     </div>
                   </div>
 
@@ -1494,8 +1669,8 @@ export const TeamController: React.FC = () => {
                     {TEAM_ORDER.filter((tid) => tid !== selectedTeamId).map((targetTid) => {
                       const targetTeam = teams[targetTid];
                       const count = draftTrapAllocations[targetTid] ?? 0;
-                      const targetShield = round.chronoShields?.[targetTid] ?? 0;
-                      const alreadyRecv = getChronoTrapsReceived(round, targetTid);
+                      const targetShieldInv = round.chronoShieldInventory?.[targetTid] ?? 0;
+                      const targetTrapInv = round.chronoQuotas?.[targetTid] ?? 0;
                       return (
                         <div
                           key={targetTid}
@@ -1506,7 +1681,7 @@ export const TeamController: React.FC = () => {
                               {targetTeam.icon} {targetTeam.name}
                             </div>
                             <div className="text-[11px] text-slate-300">
-                              เงิน: {targetTeam.coins.toLocaleString()} ฿ • โล่ {targetShield} 🛡️ • โดนรวม {alreadyRecv}
+                              เงิน: {targetTeam.coins.toLocaleString()} ฿ • คลัง 💣{targetTrapInv} 🛡️{targetShieldInv}
                             </div>
                           </div>
                           <div className="flex items-center gap-2 shrink-0">
@@ -1548,11 +1723,17 @@ export const TeamController: React.FC = () => {
                   <SafeActionButton
                     type="button"
                     disabled={isAnyActionPending}
-                    loadingText="กำลังวางกับดัก..."
-                    onClick={() => placeChronoTraps(selectedTeamId, draftTrapAllocations)}
+                    loadingText="กำลังส่งแผนรบ..."
+                    onClick={() =>
+                      placeChronoTraps(
+                        selectedTeamId,
+                        draftTrapAllocations,
+                        draftShieldsToActivate
+                      )
+                    }
                     className="w-full py-4 rounded-2xl bg-gradient-to-r from-amber-500 via-amber-400 to-amber-500 text-slate-950 font-black text-lg shadow-xl active:scale-95 flex items-center justify-center gap-2 disabled:opacity-60"
                   >
-                    💣 ยืนยันวางกับดัก ({usedQuota}/{myQuota} ลูก)
+                    💣 ยืนยันปาระเบิด {usedQuota} ลูก & 🛡️ ยกโล่ {draftShieldsToActivate} ใบ
                   </SafeActionButton>
                 </>
               ) : chronoSub === 'CHRONO_SUB3_FAST_FINGER' ? (

@@ -217,8 +217,23 @@ export function finishMainGameToLobby(
   prev: KrampusGameState,
   completedStage: GameStage
 ): KrampusGameState {
+  const nextTeams = structuredClone(prev.teams);
+  for (const tid of TEAM_ORDER) {
+    if (!nextTeams[tid]) continue;
+    // Enforce Global Resource Rule: ONLY Holy Coins (`coins`) persists across games!
+    nextTeams[tid] = {
+      ...nextTeams[tid],
+      coins: nextTeams[tid].coins,
+      shields: 3,
+      candles: 3,
+      isInKillingFloor: false,
+      toyFactoryCurse: false,
+    };
+  }
+
   return {
     ...prev,
+    teams: nextTeams,
     clearedStages: Array.from(new Set([...(prev.clearedStages || []), completedStage])),
     showLeaderboardOverlay: true,
     submissions: {},
@@ -231,6 +246,24 @@ export function finishMainGameToLobby(
       timerEndAt: null,
       timerRemainingMs: 0,
       briefingOpen: false,
+      snakeDraftOrder: [],
+      snakeDraftIndex: 0,
+      snakeDraftPicks: [],
+      chronoTrapsPlaced: {},
+      chronoShields: {},
+      chronoQuotas: {},
+      chronoShieldInventory: {},
+      chronoShieldsActivated: {},
+      chronoSpinOrder: [],
+      chronoSpinIndex: 0,
+      chronoSpunWedges: {},
+      chronoLastSpin: null,
+      chronoActiveEvent: null,
+      chronoUsedEvents: [],
+      chronoEventLogs: [],
+      chronoFastFingerClaims: {},
+      toyFactory: undefined,
+      lastMan: undefined,
     },
   };
 }

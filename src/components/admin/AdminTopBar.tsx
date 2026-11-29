@@ -4,6 +4,7 @@ import {
   ExternalLink,
   Lock,
   Monitor,
+  Music,
   Projector,
   QrCode,
   RefreshCw,
@@ -57,6 +58,7 @@ export const AdminTopBar: React.FC<AdminTopBarProps> = ({
     forceSyncAllScreens,
     triggerSoundboardSfx,
     toggleSound,
+    toggleBgm,
   } = useGame();
   const onAirTab = stageToAdminTab(state.round.gameStage);
   const currentDisplayMode = state.displayMode === 'tv' ? 'tv' : 'projector';
@@ -270,15 +272,42 @@ export const AdminTopBar: React.FC<AdminTopBarProps> = ({
 
           <button
             type="button"
+            onClick={toggleBgm}
+            className={`px-2.5 py-1.5 rounded-xl border font-extrabold text-xs flex items-center gap-1 transition cursor-pointer ${
+              state.bgmEnabled !== false
+                ? 'bg-amber-950/80 border-amber-400/70 text-amber-200'
+                : 'bg-slate-800 hover:bg-slate-700 border-slate-700 text-slate-400'
+            }`}
+            title={
+              state.bgmEnabled !== false
+                ? 'ปิดเพลงพื้นหลังจอหลัก (/display BGM)'
+                : 'เปิดเพลงพื้นหลังจอหลัก (/display BGM)'
+            }
+          >
+            <Music
+              className={`w-3.5 h-3.5 ${
+                state.bgmEnabled !== false ? 'text-amber-300' : 'text-slate-500'
+              }`}
+            />
+            <span>{state.bgmEnabled !== false ? 'BGM: ON' : 'BGM: OFF'}</span>
+          </button>
+
+          <button
+            type="button"
             onClick={toggleSound}
-            className="p-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 transition"
-            title={state.soundEnabled ? 'ปิดเสียงเอฟเฟกต์' : 'เปิดเสียงเอฟเฟกต์'}
+            className={`px-2.5 py-1.5 rounded-xl border font-extrabold text-xs flex items-center gap-1 transition cursor-pointer ${
+              state.soundEnabled
+                ? 'bg-emerald-950/80 border-emerald-400/70 text-emerald-200'
+                : 'bg-slate-800 hover:bg-slate-700 border-slate-700 text-red-300'
+            }`}
+            title={state.soundEnabled ? 'ปิดเสียงเอฟเฟกต์ (SFX)' : 'เปิดเสียงเอฟเฟกต์ (SFX)'}
           >
             {state.soundEnabled ? (
-              <Volume2 className="w-4 h-4 text-emerald-400" />
+              <Volume2 className="w-3.5 h-3.5 text-emerald-400" />
             ) : (
-              <VolumeX className="w-4 h-4 text-red-400" />
+              <VolumeX className="w-3.5 h-3.5 text-red-400" />
             )}
+            <span>{state.soundEnabled ? 'SFX: ON' : 'SFX: OFF'}</span>
           </button>
           {onLockAdmin && (
             <button

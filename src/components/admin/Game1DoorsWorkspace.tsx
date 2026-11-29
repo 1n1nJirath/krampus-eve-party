@@ -66,6 +66,45 @@ export const Game1DoorsWorkspace: React.FC<Game1DoorsWorkspaceProps> = ({
       : null;
 
   const game1Presets = presets.filter((p) => p.gameStage === 'POLL_MINE');
+  const activeChoices = round.choices.slice(0, round.choiceCount);
+  const unrankedCount = activeChoices.filter((c) => !c.rank || c.rank <= 0).length;
+
+  const handleAssignDoorRank = (doorKey: string, newRank: number) => {
+    const nextChoices = round.choices.map((c) => {
+      if (c.key === doorKey) {
+        const isSafe = newRank >= 1 && newRank >= safeMin && newRank <= safeMax;
+        return {
+          ...c,
+          rank: newRank,
+          isCorrect: isSafe,
+          isTrap: newRank >= 1 ? !isSafe : false,
+        };
+      }
+      // If another door already had this exact rank (>0), reset that other door to 0 so ranks never collide
+      if (newRank > 0 && c.rank === newRank) {
+        return {
+          ...c,
+          rank: 0,
+          isCorrect: false,
+          isTrap: false,
+        };
+      }
+      return c;
+    });
+    const correctChoices = nextChoices
+      .slice(0, round.choiceCount)
+      .filter((c) => (c.rank ?? 0) >= 1 && (c.rank ?? 0) >= safeMin && (c.rank ?? 0) <= safeMax)
+      .map((c) => c.key);
+    const trapChoices = nextChoices
+      .slice(0, round.choiceCount)
+      .filter((c) => (c.rank ?? 0) >= 1 && !correctChoices.includes(c.key))
+      .map((c) => c.key);
+    updateRoundConfig({
+      choices: nextChoices,
+      correctChoices,
+      trapChoices,
+    });
+  };
 
   const handleReveal = () => {
     const res = revealRound();
@@ -358,47 +397,117 @@ export const Game1DoorsWorkspace: React.FC<Game1DoorsWorkspaceProps> = ({
                 </div>
               </div>
 
-              {/* 8-12 Doors Live Grid (Host Secret Rank View) */}
+              {/* Quick Preset Selector + Unranked Notice */}
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-800">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-xs text-slate-400 font-bold">เลือกข้อโพล:</span>
+                  {game1Presets.map((p, idx) => (
+                    <SafeActionButton
+                      key={p.id}
+                      type="button"
+                      showSpinner={false}
+                      onClick={() => loadPreset(p)}
+                      className={`px-2.5 py-1 rounded-lg text-xs font-bold border ${
+                        round.presetId === p.id
+                          ? 'bg-amber-400 text-slate-950 border-white'
+                          : 'bg-slate-950 text-slate-300 border-slate-700 hover:border-slate-500'
+                      }`}
+                    >
+                      ข้อ {idx + 1} ({p.id})
+                    </SafeActionButton>
+                  ))}
+                </div>
+                {unrankedCount > 0 && (
+                  <span className="px-2.5 py-1 rounded-lg bg-amber-950/90 border border-amber-400 text-amber-200 text-xs font-extrabold">
+                    ⏳ รอใส่ Ranking อีก {unrankedCount} ประตู (เลือก #1–#{round.choiceCount} ด้านล่างได้เลย)
+                  </span>
+                )}
+              </div>
+
+              {/* 8-12 Doors Live Grid (Host Secret Rank View + Quick Rank Selector) */}
               <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
                 {round.choices.slice(0, round.choiceCount).map((choice) => {
-                  const rank = choice.rank ?? 1;
-                  const isSafe = rank >= safeMin && rank <= safeMax;
+                  const rank = choice.rank ?? 0;
+                  const isUnranked = rank <= 0;
+                  const isSafe = !isUnranked && rank >= safeMin && rank <= safeMax;
                   return (
-                    <button
+                    <div
                       key={choice.key}
-                      type="button"
-                      onClick={() => toggleDoorOpened(choice.key)}
-                      title="คลิกเพื่อสลับสถานะเปิด/ปิดประตูด้วยมือ"
-                      className={`p-2.5 rounded-xl border text-left transition ${
+                      className={`p-2.5 rounded-xl border text-left transition flex flex-col justify-between gap-2 ${
                         choice.isOpened
                           ? isSafe
                             ? 'bg-emerald-950/70 border-emerald-400'
                             : 'bg-red-950/60 border-red-500'
+                          : isUnranked
+                          ? 'bg-slate-950 border-amber-500/50'
                           : isSafe
                           ? 'bg-slate-950 border-emerald-700/60 hover:border-emerald-400'
                           : 'bg-slate-950 border-slate-800 hover:border-slate-600'
                       }`}
                     >
-                      <div className="flex items-center justify-between gap-1">
-                        <span className="font-mono font-black text-xs text-amber-300">
-                          {choice.key} • #{rank}
-                        </span>
+                      <div>
+                        <div className="flex items-center justify-between gap-1">
+                          <span className="font-mono font-black text-xs text-amber-300">
+                            ประตู {choice.key}
+                          </span>
+                          <select
+                            value={rank}
+                            onChange={(e) =>
+                              handleAssignDoorRank(choice.key, Number(e.target.value))
+                            }
+                            className={`px-1.5 py-0.5 rounded font-mono text-[11px] font-black border cursor-pointer ${
+                              isUnranked
+                                ? 'bg-amber-950 text-amber-200 border-amber-400'
+                                : isSafe
+                                ? 'bg-emerald-950 text-emerald-300 border-emerald-500'
+                                : 'bg-slate-900 text-slate-200 border-slate-700'
+                            }`}
+                            title="เลือกอันดับ Ranking ของประตูนี้"
+                          >
+                            <option value={0}>⏳ รอใส่ Rank</option>
+                            {Array.from({ length: round.choiceCount }, (_, i) => i + 1).map(
+                              (rNum) => (
+                                <option key={rNum} value={rNum}>
+                                  อันดับ #{rNum}
+                                </option>
+                              )
+                            )}
+                          </select>
+                        </div>
+                        <div className="text-xs text-white font-semibold mt-1.5 line-clamp-2">
+                          {choice.label}
+                        </div>
+                      </div>
+
+                      <div className="flex items-center justify-between gap-1 pt-1 border-t border-slate-800/80">
                         <span
                           className={`px-1.5 py-0.5 rounded text-[10px] font-black ${
                             choice.isOpened
                               ? 'bg-amber-400 text-slate-950'
+                              : isUnranked
+                              ? 'bg-amber-950/80 text-amber-300'
                               : isSafe
                               ? 'bg-emerald-900/70 text-emerald-300'
                               : 'bg-slate-800 text-slate-400'
                           }`}
                         >
-                          {choice.isOpened ? 'เปิดแล้ว' : isSafe ? 'ปลอดภัย' : 'กับดัก'}
+                          {choice.isOpened
+                            ? 'เปิดแล้ว'
+                            : isUnranked
+                            ? 'ยังไม่ตั้ง Rank'
+                            : isSafe
+                            ? 'ปลอดภัย'
+                            : 'กับดัก'}
                         </span>
+                        <button
+                          type="button"
+                          onClick={() => toggleDoorOpened(choice.key)}
+                          className="text-[10px] font-bold text-slate-400 hover:text-amber-300 underline cursor-pointer"
+                        >
+                          {choice.isOpened ? 'ปิดประตู' : 'เปิดประตู'}
+                        </button>
                       </div>
-                      <div className="text-xs text-white font-semibold mt-1 line-clamp-2">
-                        {choice.label}
-                      </div>
-                    </button>
+                    </div>
                   );
                 })}
               </div>
@@ -544,21 +653,14 @@ export const Game1DoorsWorkspace: React.FC<Game1DoorsWorkspaceProps> = ({
                     className="flex-1 min-w-0 bg-transparent text-xs text-white border-b border-transparent focus:border-amber-400 focus:outline-none"
                   />
                   <select
-                    value={choice.rank ?? 1}
-                    onChange={(e) => {
-                      const newRank = Number(e.target.value);
-                      const isSafe = newRank >= safeMin && newRank <= safeMax;
-                      updateChoiceOption(choice.key, {
-                        rank: newRank,
-                        isCorrect: isSafe,
-                        isTrap: !isSafe,
-                      });
-                    }}
+                    value={choice.rank ?? 0}
+                    onChange={(e) => handleAssignDoorRank(choice.key, Number(e.target.value))}
                     className="px-1.5 py-1 rounded bg-slate-900 border border-slate-700 font-mono text-xs text-amber-300"
                   >
+                    <option value={0}>⏳ รอใส่ Rank</option>
                     {Array.from({ length: round.choiceCount }, (_, i) => i + 1).map((rNum) => (
-                      <option key={rNum} value={rNum} disabled={usedRanks.has(rNum)}>
-                        #{rNum} {usedRanks.has(rNum) ? '(ซ้ำ)' : ''}
+                      <option key={rNum} value={rNum}>
+                        #{rNum} {usedRanks.has(rNum) ? '(สลับ)' : ''}
                       </option>
                     ))}
                   </select>
