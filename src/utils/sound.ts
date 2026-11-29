@@ -459,6 +459,24 @@ class SoundManager {
     this.scheduleTone(920, 0.18, 'sawtooth', 0.22, 0.18, 540);
     this.scheduleTone(540, 0.2, 'sawtooth', 0.22, 0.36, 880);
   }
+
+  /**
+   * Tactile wooden/plastic peg clack ("แตกๆๆๆ") when a wheel wedge boundary crosses the top pointer.
+   * `speedFactor` in [0, 1] slightly modulates pitch and volume as the wheel decelerates.
+   */
+  public playWheelClack(speedFactor: number = 0.5) {
+    if (!this.enabled) return;
+    const clamped = Math.max(0, Math.min(1, speedFactor));
+    const startPitch = 1050 + clamped * 320;
+    const endPitch = 310 + clamped * 90;
+    const vol = 0.22 + clamped * 0.12;
+
+    // 1. Crisp plastic/wooden peg transient click
+    this.scheduleNoiseBurst(0.018, vol * 0.9, 0, 2400 + clamped * 600, 3.2);
+    // 2. Woody resonant knock body
+    this.scheduleTone(startPitch, 0.026, 'triangle', vol, 0, endPitch);
+    this.scheduleTone(startPitch * 0.52, 0.022, 'square', vol * 0.45, 0.002, endPitch * 0.5);
+  }
 }
 
 export const soundFX = new SoundManager();

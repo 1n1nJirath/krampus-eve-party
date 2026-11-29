@@ -26,6 +26,7 @@ import {
   applyChronoClaimToState,
   applyChronoTrapsToState,
   applyChronoWheelSpinToState,
+  settleChronoWheelSpinToState,
 } from './chronoLogic';
 import {
   applyAdminSnakePickOverride,
@@ -183,8 +184,10 @@ export function applyPlayerAction(
     return { status: 'REJECTED', nextState: prev, reason: 'INVALID_EVENT' };
   }
 
+  const isDisplayOrSettleAction =
+    event.type === 'SETTLE_WHEEL_SPIN' || Boolean(event.payload?.fromDisplay);
   const expectedToken = prev.teamSessionTokens?.[event.teamId];
-  if (expectedToken && event.teamToken !== expectedToken) {
+  if (!isDisplayOrSettleAction && expectedToken && event.teamToken !== expectedToken) {
     return { status: 'REJECTED', nextState: prev, reason: 'INVALID_TEAM_TOKEN' };
   }
 
@@ -322,10 +325,16 @@ export function applyPlayerAction(
     case 'SPIN_WHEEL': {
       const spinRes = applyChronoWheelSpinToState(next, teamId, hostNow, {
         force: Boolean(payload.force),
+        deferSettle: Boolean(payload.deferSettle),
         forcedWedgeIndex:
           typeof payload.forcedWedgeIndex === 'number' ? payload.forcedWedgeIndex : undefined,
       });
       ok = spinRes.ok;
+      break;
+    }
+
+    case 'SETTLE_WHEEL_SPIN': {
+      ok = settleChronoWheelSpinToState(next);
       break;
     }
 
@@ -438,7 +447,13 @@ export function isPendingActionConfirmed(
       return Boolean(state.submissions[pending.teamId]);
     }
     if (pending.type === 'SPIN_WHEEL') {
-      return state.round.chronoSpunWedges?.[pending.teamId] !== undefined;
+      return (
+        state.round.chronoLastSpin?.teamId === pending.teamId ||
+        state.round.chronoSpunWedges?.[pending.teamId] !== undefined
+      );
+    }
+    if (pending.type === 'SETTLE_WHEEL_SPIN') {
+      return state.round.chronoSpinStatus === 'SETTLED';
     }
     if (pending.type === 'PRESS_BUZZER') {
       return state.buzzerQueue.some((b) => b.teamId === pending.teamId);

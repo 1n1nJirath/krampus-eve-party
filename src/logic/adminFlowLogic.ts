@@ -195,6 +195,18 @@ export function canRevealCurrentRound(
     };
   }
 
+  if (
+    (r.gameStage === 'POLL_MINE' && r.eightDoorsSubRound === 'SUB3_POLARITY') ||
+    (r.gameStage === 'TIMEJINX' && r.chronoSubRound === 'CHRONO_SUB3_FAST_FINGER')
+  ) {
+    return {
+      allowed: true,
+      reason: 'รอบเก้าอี้ดนตรีออฟไลน์ — พร้อมเฉลยเก้าอี้หน้าห้องได้ทันที',
+      submittedCount,
+      activeTeamCount,
+    };
+  }
+
   if (isTimerExpired || (activeTeamCount > 0 && submittedCount >= activeTeamCount)) {
     return { allowed: true, submittedCount, activeTeamCount };
   }

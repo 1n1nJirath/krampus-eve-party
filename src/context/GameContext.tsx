@@ -70,6 +70,7 @@ import {
   cleanupGameSpecificResources,
   drawUnusedBrutalEvent,
   resolveChronoTacticalPhase,
+  settleChronoWheelSpinToState,
 } from '../logic/chronoLogic';
 import {
   applyLmsMiseryPull,
@@ -281,7 +282,7 @@ export function computeRoundScoring(
           const doorsStr = teamPicks.map((p) => `${p.doorKey}(#${p.rank})`).join(', ');
           summary.push(
             `${nextTeams[tid].name}: เปิด ${doorsStr} • ได้ +${earned} ฿${
-              wrongCount > 0 ? ` / เสีย -${wrongCount} 🛡️` : ''
+              wrongCount > 0 ? ` / เสีย -${wrongCount} 🔥` : ''
             }`
           );
         }
@@ -323,7 +324,7 @@ export function computeRoundScoring(
           nextTeams[winnerTid].shields = newShields;
           nextTeams[winnerTid].candles = newShields;
           summary.push(
-            `${nextTeams[winnerTid].name} (ผู้ชนะประมูล): เปิดประตู ${doorKey} เจออันดับ #${rank} พลาด! (เสียเกราะเด็กดี -1 🛡️ เหลือ ${newShields} ดวง)`
+            `${nextTeams[winnerTid].name} (ผู้ชนะประมูล): เปิดประตู ${doorKey} เจออันดับ #${rank} พลาด! (เสียลูกไฟ -1 🔥 เหลือ ${newShields} ดวง)`
           );
         }
       }
@@ -633,10 +634,12 @@ interface GameContextValue {
     }
   ) => void;
   spinChronoWheel: (teamId: TeamId, forcedWedgeIndex?: number) => void;
+  settleChronoWheelSpin: () => void;
   setChronoForcedGachaEffect: (effect: ChronoGachaEffectId | 'AUTO' | null) => void;
   drawChronoBrutalEvent: (forcedEventId?: ChronoBrutalEventId) => void;
   startChronoTacticalAllocatePhase: () => void;
   revealChronoTacticalPhase: () => void;
+  toggleChronoShowTacticalReveal: () => void;
   launchChronoTrapGuessPhase: () => void;
   placeChronoTraps: (
     teamId: TeamId,
@@ -2444,11 +2447,15 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
             chronoSpinOrder: isContinuingSub2 ? prev.round.chronoSpinOrder ?? activeTeams : activeTeams,
             chronoSpinIndex: isContinuingSub2 ? prev.round.chronoSpinIndex ?? activeTeams.length : 0,
             chronoSpunWedges: isContinuingSub2 ? prev.round.chronoSpunWedges ?? {} : {},
+            chronoSpinStatus: isContinuingSub2 ? 'SETTLED' : 'IDLE',
             chronoLastSpin: isContinuingSub2 ? prev.round.chronoLastSpin ?? null : null,
             chronoForcedGachaEffect: prev.round.chronoForcedGachaEffect ?? 'AUTO',
             chronoActiveEvent: null,
             chronoUsedEvents: isContinuingSub2 ? prev.round.chronoUsedEvents ?? [] : [],
             chronoEventLogs: [],
+            chronoTrueTraps: {},
+            chronoKillFeed: [],
+            chronoShowTacticalReveal: prev.round.chronoShowTacticalReveal ?? true,
             chronoFastFingerClaims: {},
             durationSeconds: duration,
             timerStartedAt: null,
@@ -2461,7 +2468,11 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         };
 
         if (subRound === 'CHRONO_SUB2_TRAP' && phase === 'GAME2_2_EVENT') {
-          const evId = drawUnusedBrutalEvent(nextState.round.chronoUsedEvents || []);
+          const evId = drawUnusedBrutalEvent(
+            nextState.round.chronoUsedEvents || [],
+            Math.random(),
+            nextState
+          );
           applyBrutalPreTacticalEvent(nextState, evId);
         }
 
@@ -2474,13 +2485,49 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const spinChronoWheel = useCallback(
     (teamId: TeamId, forcedWedgeIndex?: number) => {
       soundFX.playSubmit();
+      const isDisplay = clientRoleRef.current === 'DISPLAY';
+      const isAdmin = clientRoleRef.current === 'HOST';
       dispatchPlayerAction('SPIN_WHEEL', teamId, {
         forcedWedgeIndex,
-        force: clientRoleRef.current === 'HOST',
+        deferSettle: true,
+        fromDisplay: isDisplay,
+        force: isAdmin || isDisplay,
       });
     },
     [dispatchPlayerAction]
   );
+
+  const settleChronoWheelSpin = useCallback(() => {
+    if (clientRoleRef.current === 'HOST') {
+      commitState((prev) => {
+        if (prev.round.chronoSpinStatus !== 'SPINNING') return prev;
+        const next = structuredClone(prev);
+        settleChronoWheelSpinToState(next);
+        return next;
+      });
+      return;
+    }
+    const activeTurnTid = stateRef.current.round.chronoLastSpin?.teamId || 'team1';
+    dispatchPlayerAction('SETTLE_WHEEL_SPIN', activeTurnTid, {
+      fromDisplay: true,
+    });
+  }, [commitState, dispatchPlayerAction]);
+
+  // Host auto-settles an in-flight SPINNING wheel after its animation duration elapses
+  useEffect(() => {
+    if (!isHost) return;
+    if (state.round.chronoSpinStatus !== 'SPINNING' || !state.round.chronoLastSpin) return;
+    const dur = (state.round.chronoLastSpin.durationMs || 3800) + 120;
+    const timer = setTimeout(() => {
+      settleChronoWheelSpin();
+    }, dur);
+    return () => clearTimeout(timer);
+  }, [
+    isHost,
+    state.round.chronoSpinStatus,
+    state.round.chronoLastSpin?.spinId,
+    settleChronoWheelSpin,
+  ]);
 
   const setChronoForcedGachaEffect = useCallback(
     (effect: ChronoGachaEffectId | 'AUTO' | null) => {
@@ -2502,7 +2549,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         const next = structuredClone(prev);
         next.submissions = {};
         const evId =
-          forcedEventId ?? drawUnusedBrutalEvent(next.round.chronoUsedEvents || []);
+          forcedEventId ??
+          drawUnusedBrutalEvent(next.round.chronoUsedEvents || [], Math.random(), next);
         applyBrutalPreTacticalEvent(next, evId);
         next.round.status = 'IDLE';
         next.round.timerStartedAt = null;
@@ -2527,6 +2575,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         chronoTrapsPlaced: {},
         chronoShields: {},
         chronoShieldsActivated: {},
+        chronoTrueTraps: {},
+        chronoKillFeed: [],
         durationSeconds: 25,
         timerStartedAt: now,
         timerEndAt: now + 25 * 1000,
@@ -2543,12 +2593,24 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     commitState((prev) => {
       const next = structuredClone(prev);
       resolveChronoTacticalPhase(next);
-      next.round.status = 'LOCKED';
-      next.round.timerStartedAt = null;
-      next.round.timerEndAt = null;
-      next.round.timerRemainingMs = 0;
+      if (next.round.chronoPhase === 'GAME2_2_TACTICAL_REVEAL') {
+        next.round.status = 'LOCKED';
+        next.round.timerStartedAt = null;
+        next.round.timerEndAt = null;
+        next.round.timerRemainingMs = 0;
+      }
       return next;
     });
+  }, [commitState]);
+
+  const toggleChronoShowTacticalReveal = useCallback(() => {
+    commitState((prev) => ({
+      ...prev,
+      round: {
+        ...prev.round,
+        chronoShowTacticalReveal: prev.round.chronoShowTacticalReveal === false ? true : false,
+      },
+    }));
   }, [commitState]);
 
   const launchChronoTrapGuessPhase = useCallback(() => {
@@ -2994,11 +3056,11 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
 
         const subtitles: Record<EightDoorsSubRound, string> = {
-          SUB1_SURVIVAL: `ด่านย่อยที่ 1: Snake Draft 1 (1-2-3-4-4-3-2-1) — ค้นหาประตูอันดับ ${safeMin}-${safeMax} (+300 ฿ / พลาด -1 🛡️ / เปิดครบ 8 บานไม่เจอคำตอบ -200 ฿)`,
-          SUB2_SNAKE_DRAFT: `ด่านย่อยที่ 2: Snake Draft 2 (4-3-2-1-1-2-3-4) — ค้นหาประตูอันดับ ${safeMin}-${safeMax} (+300 ฿ / พลาด -1 🛡️ / เปิดครบ 8 บานไม่เจอคำตอบ -200 ฿)`,
+          SUB1_SURVIVAL: `ด่านย่อยที่ 1: Snake Draft 1 (1-2-3-4-4-3-2-1) — ค้นหาประตูอันดับ ${safeMin}-${safeMax} (+300 ฿ / พลาด -1 🔥 / เปิดครบ 8 บานไม่เจอคำตอบ -200 ฿)`,
+          SUB2_SNAKE_DRAFT: `ด่านย่อยที่ 2: Snake Draft 2 (4-3-2-1-1-2-3-4) — ค้นหาประตูอันดับ ${safeMin}-${safeMax} (+300 ฿ / พลาด -1 🔥 / เปิดครบ 8 บานไม่เจอคำตอบ -200 ฿)`,
           SUB2_AUCTION: `ด่านย่อยที่ 2 (รอบ 2.${iter} ประมูลชิงสิทธิ์): บิดเพิ่มทีละ 50 ฿ เพื่อเปิดประตูอันดับ ${safeMin}-${safeMax} (+700 ฿) • ไม่บิดเลยโดน Coward's Tax -100 ฿!`,
-          SUB2_DOOR_AND_BET: `ด่านย่อยที่ 2 (รอบ 2.${iter} เลือกประตู & แทงข้าง): ทีมชนะเปิดประตู (+700 ฿ / -1 🛡️) • ทีมอื่นแทงข้าง (+200 ฿ / -100 ฿)!`,
-          SUB3_POLARITY: `ด่านย่อยที่ 3: วัดใจขั้วตรงข้าม (#1 & #${choiceCount}) + เก้าอี้ 12 ตัวหน้ากระดาน (1 ที่นั่ง/กลุ่ม ห้ามซ้ำ) — ถูก 1 อันดับ +300 ฿ / ถูก 2 อันดับ +700 ฿`,
+          SUB2_DOOR_AND_BET: `ด่านย่อยที่ 2 (รอบ 2.${iter} เลือกประตู & แทงข้าง): ทีมชนะเปิดประตู (+700 ฿ / -1 🔥) • ทีมอื่นแทงข้าง (+200 ฿ / -100 ฿)!`,
+          SUB3_POLARITY: `ด่านย่อยที่ 3: เก้าอี้ดนตรี 8 ตัวหน้าห้อง (#1 & #${choiceCount}) — วางมือถือแล้ววิ่งไปนั่งเก้าอี้ 1 (A) ถึง เก้าอี้ ${choiceCount} (${DOOR_LABELS[choiceCount - 1] || 'H'})!`,
         };
 
         const duration = SNAKE_DRAFT_TURN_SECONDS;
@@ -4913,10 +4975,12 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         switchEightDoorsSubRound,
         switchChronoSubRound,
         spinChronoWheel,
+        settleChronoWheelSpin,
         setChronoForcedGachaEffect,
         drawChronoBrutalEvent,
         startChronoTacticalAllocatePhase,
         revealChronoTacticalPhase,
+        toggleChronoShowTacticalReveal,
         launchChronoTrapGuessPhase,
         placeChronoTraps,
         claimChronoYear,

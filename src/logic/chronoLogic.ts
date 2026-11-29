@@ -2,6 +2,7 @@ import { getActiveTeamIds, INITIAL_TEAMS, TEAM_ORDER } from '../data/initialData
 import {
   ChronoBrutalEventId,
   ChronoGachaEffectId,
+  ChronoKillFeedEntry,
   ChronoSpinResult,
   ChronoWheelWedge,
   GameStage,
@@ -140,6 +141,7 @@ export interface GachaEffectMeta {
   title: string;
   subtitle: string;
   badge: string;
+  durationMs: number;
 }
 
 export const CHRONO_GACHA_EFFECTS: readonly GachaEffectMeta[] = [
@@ -149,6 +151,7 @@ export const CHRONO_GACHA_EFFECTS: readonly GachaEffectMeta[] = [
     title: '1. Normal',
     subtitle: 'หมุนปกติ สมูทเข้าเป้า',
     badge: '17%',
+    durationMs: 3400,
   },
   {
     id: 'SPEEDSTER',
@@ -156,6 +159,7 @@ export const CHRONO_GACHA_EFFECTS: readonly GachaEffectMeta[] = [
     title: '2. Speedster',
     subtitle: 'หมุนติดเทอร์โบ เบรกล้อตาย',
     badge: '12%',
+    durationMs: 1900,
   },
   {
     id: 'BOUNCE',
@@ -163,6 +167,7 @@ export const CHRONO_GACHA_EFFECTS: readonly GachaEffectMeta[] = [
     title: '3. Bounce',
     subtitle: 'เลยเป้า 2 ช่อง แล้วเด้งสปริงกลับ',
     badge: '12%',
+    durationMs: 3900,
   },
   {
     id: 'SLIDE',
@@ -170,6 +175,7 @@ export const CHRONO_GACHA_EFFECTS: readonly GachaEffectMeta[] = [
     title: '4. Slide',
     subtitle: 'หยุดก่อน 3 ช่อง แล้วสไลด์ไหลเข้าเป้า',
     badge: '10%',
+    durationMs: 4100,
   },
   {
     id: 'TEASE',
@@ -177,6 +183,7 @@ export const CHRONO_GACHA_EFFECTS: readonly GachaEffectMeta[] = [
     title: '5. Tease',
     subtitle: 'ค้างหมิ่นเหม่ตรงเส้นแบ่ง แล้วดีดเข้าเป้า',
     badge: '10%',
+    durationMs: 4300,
   },
   {
     id: 'SNAIL',
@@ -184,6 +191,7 @@ export const CHRONO_GACHA_EFFECTS: readonly GachaEffectMeta[] = [
     title: '6. Snail',
     subtitle: 'คลานช้าบีบหัวใจสุดขีดกว่าจะหยุด',
     badge: '8%',
+    durationMs: 5400,
   },
   {
     id: 'GLITCH',
@@ -191,6 +199,7 @@ export const CHRONO_GACHA_EFFECTS: readonly GachaEffectMeta[] = [
     title: '7. Glitch',
     subtitle: 'กระตุก RGB Warp 3 ช่องแล้ววาร์ปเข้าเป้า',
     badge: '8%',
+    durationMs: 3700,
   },
   {
     id: 'FAKE_OUT',
@@ -198,6 +207,7 @@ export const CHRONO_GACHA_EFFECTS: readonly GachaEffectMeta[] = [
     title: '8. Fake Out',
     subtitle: 'หยุดหลอก 1 วิ (ครามปุสขำ) แล้วดีดเข้าเป้าจริง',
     badge: '6%',
+    durationMs: 4600,
   },
   {
     id: 'ARROW_TROLL',
@@ -205,6 +215,7 @@ export const CHRONO_GACHA_EFFECTS: readonly GachaEffectMeta[] = [
     title: '9. Arrow Troll',
     subtitle: 'เข็มชี้เดินไปเกี่ยวลากวงล้อกลับมาหาตัว!',
     badge: '6%',
+    durationMs: 4700,
   },
   {
     id: 'ARROW_CHASE',
@@ -212,15 +223,21 @@ export const CHRONO_GACHA_EFFECTS: readonly GachaEffectMeta[] = [
     title: '10. Arrow Chase',
     subtitle: 'เข็มวิ่งหนีรอบขอบล้อ จนวงล้อต้องหมุนไล่จับ!',
     badge: '5%',
+    durationMs: 4900,
   },
   {
     id: 'WEDGE_EXPAND',
     weight: 6,
     title: '11. Wedge Expand',
-    subtitle: 'ช่องเป้าหมายพองขยายมุมเบียดช่องอื่นจนเข้าใต้เข็ม!',
+    subtitle: 'ช่องเป้าหมายอยู่ไกลลิบ พองขยายเบียดช่องอื่นจนเข้าใต้เข็ม!',
     badge: '6%',
+    durationMs: 4800,
   },
 ] as const;
+
+export function getGachaSpinDurationMs(effect: ChronoGachaEffectId): number {
+  return CHRONO_GACHA_EFFECTS.find((e) => e.id === effect)?.durationMs ?? 3600;
+}
 
 /**
  * Pure deterministic Weighted Randomizer for the 11 Gacha Wheel animations.
@@ -259,7 +276,7 @@ export function selectWheelWedgeIndex(rngValue: number = Math.random()): number 
 }
 
 // ============================================================================
-// 3. BRUTAL RANDOM PRE-TACTICAL EVENTS (8 EVENTS)
+// 3. BRUTAL RANDOM PRE-TACTICAL EVENTS (8 EVENTS + SMART ELIGIBILITY FILTER)
 // ============================================================================
 export interface ChronoBrutalEventMeta {
   id: ChronoBrutalEventId;
@@ -274,56 +291,64 @@ export const CHRONO_BRUTAL_EVENTS: readonly ChronoBrutalEventMeta[] = [
     id: 'HOARDER_TAX',
     icon: '💸',
     title: '1. ภาษีคนตุนของ (Hoarder’s Tax)',
-    ruleSummary: 'ทีมที่มีไอเทมรวม (💣 + 🛡️) เกิน 8 ชิ้น ถูก Krampus ริบกับดักทันที 2 ลูก!',
+    ruleSummary:
+      'ทีมที่มีไอเทมรวมในกระเป๋าเกิน 8 ชิ้น ถูกครามปุสริบของทันที 2 ชิ้น (ริบกับดักก่อน ถ้าไม่พอจะริบโล่แทน)!',
     timing: 'IMMEDIATE',
   },
   {
     id: 'MANDATORY_MAYHEM',
     icon: '🧨',
     title: '2. กฎบังคับสาด (Mandatory Mayhem)',
-    ruleSummary: 'ทีมที่มีกับดัก 💣 ตั้งแต่ 3 ลูกขึ้นไป หากไม่ปาเลยในรอบนี้ (ปา 0 ลูก) ถูกปรับ -300 ฿ ทันที!',
+    ruleSummary:
+      'ทีมที่มีกับดักตั้งแต่ 3 ลูกขึ้นไป หากไม่ปาเลยในรอบนี้ ถูกหักเงิน 300 เหรียญทันที!',
     timing: 'TACTICAL_RULE',
   },
   {
     id: 'MIRROR_CURSE',
     icon: '🪞',
     title: '3. คำสาปสะท้อนกลับ (Mirror Curse)',
-    ruleSummary: 'หากทีมใดรุมปาระเบิดใส่เป้าหมายเดียวกันเกิน 2 ลูกในรอบนี้ จะมีระเบิด 1 ลูกเด้งกลับมาโดนตัวเอง!',
+    ruleSummary:
+      'หากทีมใดปาระเบิดใส่เป้าหมายเดียวกันเกิน 2 ลูกในรอบนี้ จะมีระเบิดจริง 1 ลูกสะท้อนกลับมาโดนตัวเองแบบทะลุโล่!',
     timing: 'TACTICAL_RULE',
   },
   {
     id: 'SHIELD_SHATTER',
     icon: '🔨',
     title: '4. โล่เปราะบาง (Shield Shatter)',
-    ruleSummary: 'ในรอบนี้ยกโล่ได้สูงสุดแค่ 1 ใบ! หากทีมใดโลภเปิดโล่เกิน 1 ใบ โล่ที่ยกจะแตกสลายทั้งหมด (กันได้ 0)!',
+    ruleSummary:
+      'ในรอบนี้ยกโล่ได้สูงสุดแค่ 1 ใบ! หากทีมใดโลภเปิดโล่เกิน 1 ใบ โล่ที่ยกจะแตกสลายทั้งหมด!',
     timing: 'TACTICAL_RULE',
   },
   {
     id: 'RICHEST_TARGET',
     icon: '👑',
     title: '5. หมายหัวคนรวย (Richest Target)',
-    ruleSummary: 'ทีมที่รวยเป็นอันดับ #1 ในปัจจุบัน ถูกสาปห้ามยกโล่ป้องกันตัวในรอบนี้เด็ดขาด (ยกโล่ได้ 0 ใบ)!',
+    ruleSummary:
+      'ทีมที่รวยเป็นอันดับ 1 ในปัจจุบัน (รวมถึงอันดับ 1 ร่วม) ห้ามยกโล่ป้องกันตัวในรอบนี้เด็ดขาด!',
     timing: 'TACTICAL_RULE',
   },
   {
     id: 'KRAMPUS_REDISTRIBUTION',
     icon: '⚖️',
     title: '6. ปล้นคนรวยแจกคนจน (Krampus Redistribution)',
-    ruleSummary: 'หากทีมที่ถือของเยอะสุดกับน้อยสุดห่างกันตั้งแต่ 5 ชิ้นขึ้นไป ทีมของเยอะสุดต้องโอน 2 ชิ้นให้ทีมของน้อยสุดทันที!',
+    ruleSummary:
+      'หากทีมที่ถือของเยอะสุดกับน้อยสุดห่างกันตั้งแต่ 5 ชิ้นขึ้นไป ทีมของเยอะสุดต้องโอนของ 2 ชิ้นให้ทีมของน้อยสุดทันที!',
     timing: 'IMMEDIATE',
   },
   {
     id: 'DOUBLE_BLOOD',
     icon: '🩸',
     title: '7. คืนเลือดเดือด (Double Blood)',
-    ruleSummary: 'ทีมที่โดนกับดักทะลุโล่ (Net Traps >= 1) แล้วทายปีพลาดในข้อนี้ จะโดนหักเหรียญเป็น 2 เท่า (2x Penalty)!',
+    ruleSummary:
+      'ทีมที่โดนกับดักทะลุโล่แล้วทายพลาดในข้อนี้ จะโดนหักเหรียญเป็น 2 เท่า!',
     timing: 'QUESTION_MODIFIER',
   },
   {
     id: 'TRAP_SWAP',
     icon: '🔄',
     title: '8. สลับกระเป๋ากับดัก (Trap Swap)',
-    ruleSummary: 'ทีมที่ถือกับดัก 💣 เหลือเยอะที่สุด กับ ทีมที่ถือกับดักเหลือน้อยที่สุด ต้องสลับจำนวนกับดักกันเดี๋ยวนี้!',
+    ruleSummary:
+      'ทีมที่ถือกับดักเหลือเยอะที่สุด กับ ทีมที่ถือกับดักเหลือน้อยที่สุด ต้องสลับจำนวนกับดักกันเดี๋ยวนี้!',
     timing: 'IMMEDIATE',
   },
 ] as const;
@@ -336,24 +361,171 @@ export function getChronoBrutalEventMeta(
 }
 
 /**
- * Draws an unused Brutal Pre-Tactical Event for Game 2.2.
+ * Checks whether a team is currently ranked #1 (or tied #1) in Holy Coins.
+ * Used to enforce `RICHEST_TARGET` (all Rank #1 teams cannot activate shields).
+ */
+export function isTeamRichestRank1(
+  teams: Record<TeamId, KrampusGameState['teams'][TeamId]>,
+  teamId: TeamId
+): boolean {
+  const ranked = computeSharedTeamsRanking(teams);
+  const entry = ranked.find((e) => e.team.id === teamId);
+  return entry?.rank === 1;
+}
+
+/**
+ * Smart Eligibility Filter: Returns true ONLY if at least one active team
+ * currently satisfies the trigger condition for `eventId` so an event is never wasted.
+ */
+export function isBrutalEventEligible(
+  state: KrampusGameState,
+  eventId: ChronoBrutalEventId
+): boolean {
+  const activeTeams = getActiveTeamIds(state.teams);
+  if (activeTeams.length === 0) return true;
+
+  const quotas = state.round.chronoQuotas || {};
+  const shields = state.round.chronoShieldInventory || {};
+  const getTraps = (tid: TeamId) => Math.max(0, quotas[tid] ?? 0);
+  const getShields = (tid: TeamId) => Math.max(0, shields[tid] ?? 0);
+  const getTotal = (tid: TeamId) => getTraps(tid) + getShields(tid);
+
+  switch (eventId) {
+    case 'HOARDER_TAX':
+      return activeTeams.some((tid) => getTotal(tid) > 8);
+    case 'MANDATORY_MAYHEM':
+      return activeTeams.some((tid) => getTraps(tid) >= 3);
+    case 'MIRROR_CURSE':
+      return activeTeams.some((tid) => getTraps(tid) > 2);
+    case 'SHIELD_SHATTER':
+      return activeTeams.some((tid) => getShields(tid) > 1);
+    case 'RICHEST_TARGET':
+      return activeTeams.some(
+        (tid) => isTeamRichestRank1(state.teams, tid) && getShields(tid) >= 1
+      );
+    case 'KRAMPUS_REDISTRIBUTION': {
+      const totals = activeTeams.map(getTotal);
+      const maxTotal = Math.max(...totals);
+      const minTotal = Math.min(...totals);
+      return maxTotal - minTotal >= 5;
+    }
+    case 'DOUBLE_BLOOD':
+      return activeTeams.some((tid) => getTraps(tid) >= 1);
+    case 'TRAP_SWAP': {
+      const trapCounts = activeTeams.map(getTraps);
+      const maxTraps = Math.max(...trapCounts);
+      const minTraps = Math.min(...trapCounts);
+      return maxTraps > minTraps;
+    }
+    default:
+      return true;
+  }
+}
+
+/**
+ * Returns all currently eligible Brutal Events (excluding already-used events when possible).
+ */
+export function getEligibleBrutalEvents(
+  state?: KrampusGameState,
+  usedEvents: ChronoBrutalEventId[] = []
+): ChronoBrutalEventMeta[] {
+  const usedSet = new Set(usedEvents);
+  if (!state) {
+    const unused = CHRONO_BRUTAL_EVENTS.filter((e) => !usedSet.has(e.id));
+    return unused.length > 0 ? [...unused] : [...CHRONO_BRUTAL_EVENTS];
+  }
+
+  const eligibleUnused = CHRONO_BRUTAL_EVENTS.filter(
+    (e) => !usedSet.has(e.id) && isBrutalEventEligible(state, e.id)
+  );
+  if (eligibleUnused.length > 0) return [...eligibleUnused];
+
+  const eligibleAny = CHRONO_BRUTAL_EVENTS.filter((e) =>
+    isBrutalEventEligible(state, e.id)
+  );
+  if (eligibleAny.length > 0) return [...eligibleAny];
+
+  const unusedFallback = CHRONO_BRUTAL_EVENTS.filter((e) => !usedSet.has(e.id));
+  return unusedFallback.length > 0 ? [...unusedFallback] : [...CHRONO_BRUTAL_EVENTS];
+}
+
+/**
+ * Draws an eligible, unused Brutal Pre-Tactical Event for Game 2.2.
  */
 export function drawUnusedBrutalEvent(
   usedEvents: ChronoBrutalEventId[] = [],
-  rngValue: number = Math.random()
+  rngValue: number = Math.random(),
+  state?: KrampusGameState
 ): ChronoBrutalEventId {
-  const usedSet = new Set(usedEvents);
-  const available = CHRONO_BRUTAL_EVENTS.filter((e) => !usedSet.has(e.id));
-  const pool = available.length > 0 ? available : CHRONO_BRUTAL_EVENTS;
+  const pool = getEligibleBrutalEvents(state, usedEvents);
   const clamped = Math.max(0, Math.min(0.999999, rngValue));
   const idx = Math.floor(clamped * pool.length);
   return pool[idx].id;
 }
 
 /**
- * Applies a wheel spin result for `teamId` during Game 2.2 `SPIN_WHEEL` phase.
- * Sets `chronoQuotas[teamId]` (traps) and `chronoShieldInventory[teamId]` (shields)
- * from the landed wedge, records `chronoLastSpin`, and advances `chronoSpinIndex`.
+ * Settles an in-flight `SPINNING` wheel result (`SPINNING` -> `SETTLED`),
+ * committing the won `{ traps, shields }` to `chronoQuotas` and `chronoShieldInventory`,
+ * recording `chronoSpunWedges[teamId]`, and advancing `chronoSpinIndex`.
+ */
+export function settleChronoWheelSpinToState(next: KrampusGameState): boolean {
+  const r = next.round;
+  const lastSpin = r.chronoLastSpin;
+  if (!lastSpin) return false;
+
+  const { teamId, targetWedgeIndex } = lastSpin;
+  const wedge = CHRONO_WHEEL_WEDGES[targetWedgeIndex] || CHRONO_WHEEL_WEDGES[0];
+  const activeTeams = getActiveTeamIds(next.teams);
+  const spinOrder =
+    r.chronoSpinOrder && r.chronoSpinOrder.length > 0 ? r.chronoSpinOrder : activeTeams;
+  const spinIdx = r.chronoSpinIndex ?? 0;
+
+  r.chronoSpinOrder = spinOrder;
+  r.chronoSpunWedges = {
+    ...(r.chronoSpunWedges || {}),
+    [teamId]: targetWedgeIndex,
+  };
+  r.chronoQuotas = {
+    ...(r.chronoQuotas || {}),
+    [teamId]: wedge.traps,
+  };
+  r.chronoShieldInventory = {
+    ...(r.chronoShieldInventory || {}),
+    [teamId]: wedge.shields,
+  };
+  r.chronoShields = {
+    ...(r.chronoShields || {}),
+    [teamId]: 0,
+  };
+  r.chronoSpinStatus = 'SETTLED';
+  r.chronoLastSpin = {
+    ...lastSpin,
+    status: 'SETTLED',
+  };
+
+  // Advance spin index to the next unspun team in spinOrder
+  const nextUnspunIdx = spinOrder.findIndex(
+    (tid, idx) => idx > spinIdx && r.chronoSpunWedges?.[tid] === undefined
+  );
+  if (nextUnspunIdx !== -1) {
+    r.chronoSpinIndex = nextUnspunIdx;
+  } else {
+    const anyRemainingIdx = spinOrder.findIndex(
+      (tid) => r.chronoSpunWedges?.[tid] === undefined
+    );
+    r.chronoSpinIndex = anyRemainingIdx !== -1 ? anyRemainingIdx : spinOrder.length;
+  }
+
+  return true;
+}
+
+/**
+ * Starts (and optionally settles) a wheel spin for `teamId` during Game 2.2 `SPIN_WHEEL` phase.
+ * - When `options.deferSettle === true` (Anti-Spoiler Mode):
+ *   Sets `chronoSpinStatus = 'SPINNING'` and records `chronoLastSpin`, but holds off on committing
+ *   `chronoQuotas[teamId]` & `chronoShieldInventory[teamId]` until `settleChronoWheelSpinToState` is called!
+ * - When `options.deferSettle` is omitted/false:
+ *   Commits immediately (`SETTLED`) for backwards-compatible synchronous unit tests & instant overrides.
  */
 export function applyChronoWheelSpinToState(
   next: KrampusGameState,
@@ -365,11 +537,20 @@ export function applyChronoWheelSpinToState(
     forcedWedgeIndex?: number;
     forcedEffect?: ChronoGachaEffectId | 'AUTO' | null;
     force?: boolean;
+    deferSettle?: boolean;
   }
 ): { ok: boolean; spinResult?: ChronoSpinResult } {
   const r = next.round;
   if (r.gameStage !== 'TIMEJINX' || r.chronoSubRound !== 'CHRONO_SUB2_TRAP') {
     return { ok: false };
+  }
+
+  // If a previous spin was still SPINNING for another team, settle it first before validating turn
+  if (r.chronoSpinStatus === 'SPINNING' && r.chronoLastSpin) {
+    if (!options?.force && r.chronoLastSpin.teamId === teamId) {
+      return { ok: false };
+    }
+    settleChronoWheelSpinToState(next);
   }
 
   const activeTeams = getActiveTeamIds(next.teams);
@@ -396,64 +577,46 @@ export function applyChronoWheelSpinToState(
   const effectiveForced =
     options?.forcedEffect !== undefined ? options.forcedEffect : r.chronoForcedGachaEffect;
   const gachaEffect = selectWeightedGachaEffect(options?.rngEffect, effectiveForced);
-  const wedge = CHRONO_WHEEL_WEDGES[targetWedgeIndex];
+  const durationMs = getGachaSpinDurationMs(gachaEffect);
 
   r.chronoSpinOrder = spinOrder;
-  r.chronoSpunWedges = {
-    ...(r.chronoSpunWedges || {}),
-    [teamId]: targetWedgeIndex,
-  };
-  r.chronoQuotas = {
-    ...(r.chronoQuotas || {}),
-    [teamId]: wedge.traps,
-  };
-  r.chronoShieldInventory = {
-    ...(r.chronoShieldInventory || {}),
-    [teamId]: wedge.shields,
-  };
-  r.chronoShields = {
-    ...(r.chronoShields || {}),
-    [teamId]: 0,
-  };
-
   const spinResult: ChronoSpinResult = {
     teamId,
     targetWedgeIndex,
     gachaEffect,
     spinId: `spin-${teamId}-${now}-${Math.random().toString(36).slice(2, 6)}`,
     timestamp: now,
+    durationMs,
+    status: options?.deferSettle ? 'SPINNING' : 'SETTLED',
   };
   r.chronoLastSpin = spinResult;
 
-  // Advance spin index to the next unspun team in spinOrder
-  const nextUnspunIdx = spinOrder.findIndex(
-    (tid, idx) => idx > spinIdx && r.chronoSpunWedges?.[tid] === undefined
-  );
-  if (nextUnspunIdx !== -1) {
-    r.chronoSpinIndex = nextUnspunIdx;
+  if (options?.deferSettle) {
+    r.chronoSpinStatus = 'SPINNING';
   } else {
-    const anyRemainingIdx = spinOrder.findIndex(
-      (tid) => r.chronoSpunWedges?.[tid] === undefined
-    );
-    r.chronoSpinIndex = anyRemainingIdx !== -1 ? anyRemainingIdx : spinOrder.length;
+    settleChronoWheelSpinToState(next);
   }
 
-  return { ok: true, spinResult };
+  return { ok: true, spinResult: r.chronoLastSpin };
 }
 
 /**
  * Pure helper: Applies immediate inventory mutations when a Brutal Pre-Tactical Event
- * is drawn at the start of a Game 2.2 question (`GAME2_2_EVENT`).
- * Handles:
- * - `HOARDER_TAX`: If `(traps + shields) > 8`, confiscate up to 2 items (prioritizing traps, then shields).
- * - `KRAMPUS_REDISTRIBUTION`: If `(maxTotalItems - minTotalItems) >= 5`, transfer 2 items from richest inventory to poorest inventory.
- * - `TRAP_SWAP`: Team with most remaining traps and team with fewest remaining traps swap their trap counts.
+ * is drawn at the start of a Game 2.2 round (`GAME2_2_EVENT`).
+ * - `HOARDER_TAX`: If `(traps + shields) > 8`, confiscate 2 items (traps first, shields as fallback).
+ * - `KRAMPUS_REDISTRIBUTION`: If `(maxTotalItems - minTotalItems) >= 5`, transfer 2 items from richest inventory to poorest inventory (breaking ties via Holy Coins: richest gives, poorest receives).
+ * - `TRAP_SWAP`: Team with most remaining traps and team with fewest remaining traps swap their trap counts (breaking ties via Holy Coins: richest gives, poorest receives).
  */
 export function applyBrutalPreTacticalEvent(
   next: KrampusGameState,
   eventId: ChronoBrutalEventId
 ): { logs: string[] } {
   const r = next.round;
+  // Ensure any lingering SPINNING wheel spin is settled before event evaluation
+  if (r.chronoSpinStatus === 'SPINNING') {
+    settleChronoWheelSpinToState(next);
+  }
+
   const activeTeams = getActiveTeamIds(next.teams);
   const quotas: Partial<Record<TeamId, number>> = { ...(r.chronoQuotas || {}) };
   const shields: Partial<Record<TeamId, number>> = { ...(r.chronoShieldInventory || {}) };
@@ -477,9 +640,9 @@ export function applyBrutalPreTacticalEvent(
         const removedShields = Math.min(sCount, toRemove);
         shields[tid] = sCount - removedShields;
         logs.push(
-          `💸 ${next.teams[tid].name} ถือของรวม ${total} ชิ้น (>8) ถูกริบ ${
-            removedTraps > 0 ? `💣-${removedTraps}` : ''
-          }${removedShields > 0 ? ` 🛡️-${removedShields}` : ''}!`
+          `💸 ${next.teams[tid].name} ถือของรวม ${total} ชิ้น (เกิน 8 ชิ้น) ถูกริบ${
+            removedTraps > 0 ? ` 💣 ${removedTraps} ลูก` : ''
+          }${removedShields > 0 ? ` 🛡️ ${removedShields} ใบ` : ''}!`
         );
       }
     }
@@ -487,14 +650,29 @@ export function applyBrutalPreTacticalEvent(
       logs.push('💸 ไม่มีทีมใดถือไอเทมรวมเกิน 8 ชิ้น — รอดภาษีคนตุนของทุกทีม!');
     }
   } else if (eventId === 'KRAMPUS_REDISTRIBUTION') {
-    const totals = activeTeams.map((tid) => ({
+    const entries = activeTeams.map((tid) => ({
       tid,
       total: (quotas[tid] ?? 0) + (shields[tid] ?? 0),
+      coins: next.teams[tid]?.coins ?? 0,
       number: next.teams[tid]?.number ?? 0,
     }));
-    totals.sort((a, b) => (b.total !== a.total ? b.total - a.total : a.number - b.number));
-    const richest = totals[0];
-    const poorest = totals[totals.length - 1];
+
+    // Donor (most items -> tie-breaker: most coins -> team number)
+    const donors = [...entries].sort((a, b) => {
+      if (b.total !== a.total) return b.total - a.total;
+      if (b.coins !== a.coins) return b.coins - a.coins;
+      return a.number - b.number;
+    });
+
+    // Recipient (fewest items -> tie-breaker: fewest coins -> team number)
+    const recipients = [...entries].sort((a, b) => {
+      if (a.total !== b.total) return a.total - b.total;
+      if (a.coins !== b.coins) return a.coins - b.coins;
+      return a.number - b.number;
+    });
+
+    const richest = donors[0];
+    const poorest = recipients.find((e) => e.tid !== richest?.tid) || recipients[0];
 
     if (richest && poorest && richest.tid !== poorest.tid && richest.total - poorest.total >= 5) {
       let toTransfer = 2;
@@ -510,9 +688,9 @@ export function applyBrutalPreTacticalEvent(
       shields[poorest.tid] = (shields[poorest.tid] ?? 0) + movedShields;
 
       logs.push(
-        `⚖️ ${next.teams[richest.tid].name} (รวม ${richest.total} ชิ้น) ถูกปล้นโอน ${
-          movedTraps > 0 ? `💣×${movedTraps}` : ''
-        }${movedShields > 0 ? ` 🛡️×${movedShields}` : ''} ให้ ${next.teams[poorest.tid].name} (รวม ${
+        `⚖️ ${next.teams[richest.tid].name} (รวม ${richest.total} ชิ้น) ถูกปล้นโอน${
+          movedTraps > 0 ? ` 💣 ${movedTraps} ลูก` : ''
+        }${movedShields > 0 ? ` 🛡️ ${movedShields} ใบ` : ''} ให้ ${next.teams[poorest.tid].name} (รวม ${
           poorest.total
         } ชิ้น)!`
       );
@@ -520,21 +698,36 @@ export function applyBrutalPreTacticalEvent(
       logs.push('⚖️ ความต่างไอเทมรวมไม่ถึง 5 ชิ้น — ไม่มีการปล้นโอนของในรอบนี้!');
     }
   } else if (eventId === 'TRAP_SWAP') {
-    const byTraps = activeTeams.map((tid) => ({
+    const entries = activeTeams.map((tid) => ({
       tid,
       traps: quotas[tid] ?? 0,
+      coins: next.teams[tid]?.coins ?? 0,
       number: next.teams[tid]?.number ?? 0,
     }));
-    byTraps.sort((a, b) => (b.traps !== a.traps ? b.traps - a.traps : a.number - b.number));
-    const most = byTraps[0];
-    const least = byTraps[byTraps.length - 1];
+
+    // Most traps -> tie-breaker: most coins (richest gives)
+    const mostSorted = [...entries].sort((a, b) => {
+      if (b.traps !== a.traps) return b.traps - a.traps;
+      if (b.coins !== a.coins) return b.coins - a.coins;
+      return a.number - b.number;
+    });
+
+    // Fewest traps -> tie-breaker: fewest coins (poorest receives)
+    const leastSorted = [...entries].sort((a, b) => {
+      if (a.traps !== b.traps) return a.traps - b.traps;
+      if (a.coins !== b.coins) return a.coins - b.coins;
+      return a.number - b.number;
+    });
+
+    const most = mostSorted[0];
+    const least = leastSorted.find((e) => e.tid !== most?.tid) || leastSorted[0];
     if (most && least && most.tid !== least.tid && most.traps !== least.traps) {
       quotas[most.tid] = least.traps;
       quotas[least.tid] = most.traps;
       logs.push(
-        `🔄 สลับกระเป๋ากับดัก! ${next.teams[most.tid].name} (💣${most.traps}➔${least.traps}) สลับกับ ${
+        `🔄 สลับกระเป๋ากับดัก! ${next.teams[most.tid].name} (💣 ${most.traps} ➔ ${least.traps}) สลับกับ ${
           next.teams[least.tid].name
-        } (💣${least.traps}➔${most.traps})!`
+        } (💣 ${least.traps} ➔ ${most.traps})!`
       );
     } else {
       logs.push('🔄 จำนวนกับดักของทุกทีมเท่ากัน — ไม่มีการสลับกระเป๋า!');
@@ -553,6 +746,8 @@ export function applyBrutalPreTacticalEvent(
   r.chronoShields = {};
   r.chronoShieldsActivated = {};
   r.chronoTrapsPlaced = {};
+  r.chronoTrueTraps = {};
+  r.chronoKillFeed = [];
   r.chronoEventLogs = logs;
   r.chronoPhase = 'GAME2_2_EVENT';
 
@@ -560,32 +755,25 @@ export function applyBrutalPreTacticalEvent(
 }
 
 /**
- * Checks whether a team is currently ranked #1 (or tied #1) in Holy Coins.
- * Used to enforce `RICHEST_TARGET` (Rank #1 teams cannot activate shields).
- */
-export function isTeamRichestRank1(
-  teams: Record<TeamId, KrampusGameState['teams'][TeamId]>,
-  teamId: TeamId
-): boolean {
-  const ranked = computeSharedTeamsRanking(teams);
-  const entry = ranked.find((e) => e.team.id === teamId);
-  return entry?.rank === 1;
-}
-
-/**
- * Resolves the Tactical Allocation phase (`GAME2_2_TACTICAL_ALLOCATE` -> `GAME2_2_TACTICAL_REVEAL`):
- * - Deducts thrown traps from `chronoQuotas` (remaining trap inventory) and activated shields from `chronoShieldInventory`.
+ * Resolves the Tactical Allocation phase (`GAME2_2_TACTICAL_ALLOCATE` -> `GAME2_2_TACTICAL_REVEAL` or `YEAR_GUESS`):
+ * - Deducts thrown traps from `chronoQuotas` and activated shields from `chronoShieldInventory`.
  * - Enforces Brutal Tactical Rules:
  *   - `MANDATORY_MAYHEM`: If team had `trapsBefore >= 3` and threw `0` traps -> `-300 ฿` penalty.
- *   - `MIRROR_CURSE`: If team threw `> 2` traps at the same target -> `1 trap` bounces back onto the sender.
+ *   - `MIRROR_CURSE`: If team threw `> 2` traps at the same target -> `1 True Trap` bounces back onto the sender (bypasses sender's shields!).
  *   - `SHIELD_SHATTER`: If team activated `> 1` shield -> their effective shields shatter to `0`.
- *   - `RICHEST_TARGET`: Rank #1 team(s) in Holy Coins have `effectiveShields = 0`.
+ *   - `RICHEST_TARGET`: All Rank #1 team(s) in Holy Coins have `effectiveShields = 0`.
+ * - Generates structured `chronoKillFeed` entries for the Esports Battle Kill Feed UI.
+ * - If `r.chronoShowTacticalReveal === false`, skips `GAME2_2_TACTICAL_REVEAL` and transitions directly to `YEAR_GUESS`.
  */
-export function resolveChronoTacticalPhase(next: KrampusGameState): { logs: string[] } {
+export function resolveChronoTacticalPhase(next: KrampusGameState): {
+  logs: string[];
+  killFeed: ChronoKillFeedEntry[];
+} {
   const r = next.round;
   const activeTeams = getActiveTeamIds(next.teams);
   const activeEvent = r.chronoActiveEvent;
   const logs: string[] = [];
+  const killFeed: ChronoKillFeedEntry[] = [];
 
   const quotas: Partial<Record<TeamId, number>> = { ...(r.chronoQuotas || {}) };
   const shieldInv: Partial<Record<TeamId, number>> = { ...(r.chronoShieldInventory || {}) };
@@ -596,6 +784,7 @@ export function resolveChronoTacticalPhase(next: KrampusGameState): { logs: stri
     ...(r.chronoShieldsActivated || {}),
   };
   const effectiveShields: Partial<Record<TeamId, number>> = {};
+  const trueTraps: Partial<Record<TeamId, number>> = {};
 
   for (const tid of activeTeams) {
     const trapsBefore = Math.max(0, quotas[tid] ?? 0);
@@ -612,25 +801,56 @@ export function resolveChronoTacticalPhase(next: KrampusGameState): { logs: stri
     // 2. Event 2: MANDATORY_MAYHEM (had >= 3 traps before allocation and threw 0 traps -> -300 coins)
     if (activeEvent === 'MANDATORY_MAYHEM' && trapsBefore >= 3 && thrownSum === 0) {
       next.teams[tid].coins -= 300;
-      logs.push(
-        `🧨 กฎบังคับสาด! ${next.teams[tid].name} มีกับดัก ${trapsBefore} ลูกแต่ไม่ปาเลย โดนปรับ -300 ฿!`
-      );
+      const msg = `🧨 กฎบังคับสาด! ${next.teams[tid].name} มีกับดัก ${trapsBefore} ลูกแต่ไม่ปาเลย โดนหัก -300 ฿!`;
+      logs.push(msg);
+      killFeed.push({
+        id: `kf-mayhem-${tid}`,
+        kind: 'EVENT_PENALTY',
+        toTeamId: tid,
+        count: 300,
+        eventTitle: 'กฎบังคับสาด',
+        text: `${next.teams[tid].name} ไม่ยอมปาระเบิด โดนหัก -300 ฿!`,
+      });
     }
 
-    // 3. Event 3: MIRROR_CURSE (threw > 2 traps at the same target -> 1 trap bounces back onto self)
+    // 3. Event 3: MIRROR_CURSE (threw > 2 traps at the same target -> 1 True Trap bounces back onto self, bypassing shields!)
     if (activeEvent === 'MIRROR_CURSE') {
       for (const targetTid of activeTeams) {
         if (targetTid === tid) continue;
         const countOnTarget = teamAllocs[targetTid] ?? 0;
         if (countOnTarget > 2) {
           teamAllocs[targetTid] = countOnTarget - 1;
-          teamAllocs[tid] = (teamAllocs[tid] ?? 0) + 1;
-          logs.push(
-            `🪞 คำสาปสะท้อนกลับ! ${next.teams[tid].name} ปาใส่ ${next.teams[targetTid].name} ${countOnTarget} ลูก (>2) เด้งเข้าตัวเอง 1 ลูก!`
-          );
+          trueTraps[tid] = (trueTraps[tid] ?? 0) + 1;
+          const msg = `🪞 คำสาปสะท้อนกลับ! ${next.teams[tid].name} ปาใส่ ${next.teams[targetTid].name} ${countOnTarget} ลูก เด้งกลับเป็นระเบิดจริงทะลุโล่ 1 ลูก!`;
+          logs.push(msg);
+          killFeed.push({
+            id: `kf-mirror-${tid}-${targetTid}`,
+            kind: 'EVENT_PENALTY',
+            fromTeamId: targetTid,
+            toTeamId: tid,
+            count: 1,
+            eventTitle: 'คำสาปสะท้อนกลับ',
+            text: `ระเบิดจริงทะลุโล่ 1 ลูก สะท้อนใส่ ${next.teams[tid].name}!`,
+          });
         }
       }
       placedMap[tid] = teamAllocs;
+    }
+
+    // Record Attack rows in Kill Feed
+    for (const targetTid of activeTeams) {
+      if (targetTid === tid) continue;
+      const finalCount = placedMap[tid]?.[targetTid] ?? 0;
+      if (finalCount > 0) {
+        killFeed.push({
+          id: `kf-atk-${tid}-${targetTid}`,
+          kind: 'ATTACK',
+          fromTeamId: tid,
+          toTeamId: targetTid,
+          count: finalCount,
+          text: `${next.teams[tid].name} ปาระเบิด ${finalCount} ลูก ใส่ ${next.teams[targetTid].name}`,
+        });
+      }
     }
 
     // 4. Deduct activated shields and evaluate SHIELD_SHATTER / RICHEST_TARGET
@@ -638,8 +858,15 @@ export function resolveChronoTacticalPhase(next: KrampusGameState): { logs: stri
     if (activeEvent === 'RICHEST_TARGET' && isTeamRichestRank1(next.teams, tid)) {
       if (reqShields > 0) {
         logs.push(
-          `👑 หมายหัวคนรวย! ${next.teams[tid].name} (อันดับ #1) ถูกห้ามใช้โล่ในรอบนี้!`
+          `👑 หมายหัวคนรวย! ${next.teams[tid].name} (อันดับ 1) ถูกห้ามใช้โล่ในรอบนี้!`
         );
+        killFeed.push({
+          id: `kf-richest-${tid}`,
+          kind: 'EVENT_PENALTY',
+          toTeamId: tid,
+          eventTitle: 'หมายหัวคนรวย',
+          text: `${next.teams[tid].name} ถูกสาปห้ามยกโล่ป้องกัน!`,
+        });
       }
       reqShields = 0;
     }
@@ -649,10 +876,29 @@ export function resolveChronoTacticalPhase(next: KrampusGameState): { logs: stri
     if (activeEvent === 'SHIELD_SHATTER' && reqShields > 1) {
       effectiveShields[tid] = 0;
       logs.push(
-        `🔨 โล่เปราะบาง! ${next.teams[tid].name} ยกโล่ ${reqShields} ใบ (>1) โล่แตกสลายทั้งหมด (กันได้ 0)!`
+        `🔨 โล่เปราะบาง! ${next.teams[tid].name} ยกโล่ ${reqShields} ใบ โล่แตกสลายทั้งหมด!`
       );
+      killFeed.push({
+        id: `kf-shatter-${tid}`,
+        kind: 'SHATTER',
+        fromTeamId: tid,
+        toTeamId: tid,
+        count: reqShields,
+        eventTitle: 'โล่เปราะบาง',
+        text: `${next.teams[tid].name} ยกโล่ ${reqShields} ใบ โล่แตกสลายทั้งหมด!`,
+      });
     } else {
       effectiveShields[tid] = reqShields;
+      if (reqShields > 0) {
+        killFeed.push({
+          id: `kf-def-${tid}`,
+          kind: 'DEFENSE',
+          fromTeamId: tid,
+          toTeamId: tid,
+          count: reqShields,
+          text: `${next.teams[tid].name} ยกโล่ป้องกัน ${reqShields} ใบ`,
+        });
+      }
     }
   }
 
@@ -660,10 +906,25 @@ export function resolveChronoTacticalPhase(next: KrampusGameState): { logs: stri
   r.chronoShieldInventory = shieldInv;
   r.chronoTrapsPlaced = placedMap;
   r.chronoShields = effectiveShields;
-  r.chronoPhase = 'GAME2_2_TACTICAL_REVEAL';
+  r.chronoTrueTraps = trueTraps;
+  r.chronoKillFeed = killFeed;
   r.chronoEventLogs = logs;
 
-  return { logs };
+  const showReveal = r.chronoShowTacticalReveal !== false;
+  next.submissions = {};
+  if (showReveal) {
+    r.chronoPhase = 'GAME2_2_TACTICAL_REVEAL';
+  } else {
+    // Host toggled OFF Tactical Reveal -> skip directly to Question Standby
+    r.chronoPhase = 'YEAR_GUESS';
+    r.status = 'IDLE';
+    r.durationSeconds = 35;
+    r.timerStartedAt = null;
+    r.timerEndAt = null;
+    r.timerRemainingMs = 35000;
+  }
+
+  return { logs, killFeed };
 }
 
 /**
@@ -678,25 +939,19 @@ export function cleanupGameSpecificResources(
 ): KrampusGameState {
   const next = structuredClone(state);
 
-  // Reset per-team temporary game flags while strictly preserving Holy Coins, team profile, and roster
   for (const tid of TEAM_ORDER) {
     const team = next.teams[tid];
     if (!team) continue;
     next.teams[tid] = {
       ...team,
-      // Keep coins intact!
       coins: team.coins,
-      // Reset Game 1 Nice Shields back to default 3 when outside Game 1
       shields: targetStage === 'POLL_MINE' ? team.shields : INITIAL_TEAMS[tid].shields,
       candles: targetStage === 'POLL_MINE' ? team.shields : INITIAL_TEAMS[tid].candles,
-      // Reset Game 4 Killing Floor flag when outside Game 4
       isInKillingFloor: targetStage === 'TRIVIA_MURDER' ? team.isInKillingFloor : false,
-      // Reset Game 3 temporary curse flag so ONLY Holy Coins persists across games
       toyFactoryCurse: false,
     };
   }
 
-  // Strip Game 1, Game 2.2, Game 3, and Game 4 transient state from round
   next.round = {
     ...next.round,
     snakeDraftOrder: [],
@@ -715,10 +970,13 @@ export function cleanupGameSpecificResources(
     chronoSpinOrder: [],
     chronoSpinIndex: 0,
     chronoSpunWedges: {},
+    chronoSpinStatus: 'IDLE',
     chronoLastSpin: null,
     chronoActiveEvent: null,
     chronoUsedEvents: [],
     chronoEventLogs: [],
+    chronoTrueTraps: {},
+    chronoKillFeed: [],
     chronoFastFingerClaims: {},
     toyFactory: targetStage === 'QUIXORT' ? next.round.toyFactory : undefined,
     lastMan: targetStage === 'TRIVIA_MURDER' ? next.round.lastMan : undefined,

@@ -8,6 +8,7 @@ import {
   CHRONO_GACHA_EFFECTS,
   CHRONO_WHEEL_WEDGES,
   getChronoBrutalEventMeta,
+  isBrutalEventEligible,
 } from '../../logic/chronoLogic';
 import { ChronoSubRound, TeamId, YearUnit } from '../../types/game';
 import { SafeActionButton } from '../SafeActionButton';
@@ -56,6 +57,7 @@ export const Game2ChronoWorkspace: React.FC<Game2ChronoWorkspaceProps> = ({
     drawChronoBrutalEvent,
     startChronoTacticalAllocatePhase,
     revealChronoTacticalPhase,
+    toggleChronoShowTacticalReveal,
     launchChronoTrapGuessPhase,
     finishChronoGame,
     updateRoundConfig,
@@ -64,6 +66,7 @@ export const Game2ChronoWorkspace: React.FC<Game2ChronoWorkspaceProps> = ({
     lockRound,
     revealRound,
     resetRoundSubmissions,
+    adjustCoins,
   } = useGame();
 
   const { round, presets, teams } = state;
@@ -349,7 +352,20 @@ export const Game2ChronoWorkspace: React.FC<Game2ChronoWorkspaceProps> = ({
                         GAME 2.2 FLOW: กงล้อ 12 ช่อง ➔ อีเวนต์โหด ➔ ปาระเบิด/ยกโล่ ➔ ทายปี
                       </span>
                     </div>
-                    <div className="flex flex-wrap gap-1.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={toggleChronoShowTacticalReveal}
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-black border transition cursor-pointer ${
+                          round.chronoShowTacticalReveal !== false
+                            ? 'bg-emerald-950/90 text-emerald-300 border-emerald-400'
+                            : 'bg-slate-950 text-slate-400 border-slate-700'
+                        }`}
+                        title="เปิด/ปิดหน้าจอ Kill Feed สรุปกับดักบนจอใหญ่ก่อนเปิดคำถาม"
+                      >
+                        👁️ แสดง Kill Feed กับดักบนจอใหญ่:{' '}
+                        {round.chronoShowTacticalReveal !== false ? 'ON' : 'OFF (ข้ามไปคำถาม)'}
+                      </button>
                       <button
                         type="button"
                         onClick={() => updateRoundConfig({ chronoPhase: 'SPIN_WHEEL', status: 'IDLE' })}
@@ -538,21 +554,27 @@ export const Game2ChronoWorkspace: React.FC<Game2ChronoWorkspaceProps> = ({
                     )}
 
                     <div className="flex flex-wrap gap-1 pt-1">
-                      {CHRONO_BRUTAL_EVENTS.map((ev) => (
-                        <button
-                          key={ev.id}
-                          type="button"
-                          onClick={() => drawChronoBrutalEvent(ev.id)}
-                          className={`px-2 py-0.5 rounded text-[10px] font-bold border transition cursor-pointer ${
-                            round.chronoActiveEvent === ev.id
-                              ? 'bg-red-500 text-white border-white'
-                              : 'bg-slate-900 text-slate-300 border-slate-800 hover:border-red-400/60'
-                          }`}
-                          title={ev.ruleSummary}
-                        >
-                          {ev.icon} {ev.title.replace(/^\d+\.\s*/, '')}
-                        </button>
-                      ))}
+                      {CHRONO_BRUTAL_EVENTS.map((ev) => {
+                        const eligible = isBrutalEventEligible(state, ev.id);
+                        return (
+                          <button
+                            key={ev.id}
+                            type="button"
+                            onClick={() => drawChronoBrutalEvent(ev.id)}
+                            className={`px-2 py-0.5 rounded text-[10px] font-bold border transition cursor-pointer ${
+                              round.chronoActiveEvent === ev.id
+                                ? 'bg-red-500 text-white border-white'
+                                : eligible
+                                ? 'bg-slate-900 text-emerald-300 border-emerald-500/40 hover:border-red-400/60'
+                                : 'bg-slate-950 text-slate-500 border-slate-800 opacity-65'
+                            }`}
+                            title={`${ev.ruleSummary} (${eligible ? 'เข้าเงื่อนไขตอนนี้' : 'ไม่มีทีมเข้าเงื่อนไขตอนนี้ — ระบบสุ่มจะข้ามอัตโนมัติ'})`}
+                          >
+                            {ev.icon} {ev.title.replace(/^\d+\.\s*/, '')}
+                            {!eligible ? ' (ข้าม)' : ''}
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
                 </div>
@@ -620,21 +642,136 @@ export const Game2ChronoWorkspace: React.FC<Game2ChronoWorkspaceProps> = ({
                   </div>
                 )}
 
-                {chronoSub === 'CHRONO_SUB3_FAST_FINGER' &&
-                  round.chronoFastFingerClaims &&
-                  Object.keys(round.chronoFastFingerClaims).length > 0 && (
-                    <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                      <span className="text-slate-400 font-bold">ปีที่ถูกล็อกแล้ว:</span>
-                      {Object.entries(round.chronoFastFingerClaims).map(([yr, tid]) => (
-                        <span
-                          key={yr}
-                          className="px-2 py-0.5 rounded bg-emerald-950 border border-emerald-500/50 text-emerald-200 font-mono font-bold"
+                {chronoSub === 'CHRONO_SUB3_FAST_FINGER' && (
+                  <div className="rounded-xl bg-slate-950 border-2 border-amber-500/50 p-3 space-y-3">
+                    {/* Host Chair Display Mode Toggle */}
+                    <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-800">
+                      <div>
+                        <div className="text-xs font-black text-amber-300">
+                          🪑 โหมดแสดงเก้าอี้ดนตรี 10 ตัวบนจอใหญ่ (/display)
+                        </div>
+                        <div className="text-[11px] text-slate-400">
+                          ผู้เล่นวางมือถือแล้ววิ่งไปนั่งเก้าอี้ 1–10 หน้าห้อง (เรียงซ้ายไปขวา)
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1.5 bg-slate-900 p-1 rounded-xl border border-slate-700">
+                        <button
+                          type="button"
+                          onClick={() => updateRoundConfig({ offlineChairMode: 'full_row' })}
+                          className={`px-3 py-1.5 rounded-lg text-xs font-black transition cursor-pointer ${
+                            (round.offlineChairMode || 'full_row') === 'full_row'
+                              ? 'bg-amber-400 text-slate-950 shadow'
+                              : 'text-slate-300 hover:text-white'
+                          }`}
                         >
-                          {yr}: {teams[tid].icon} T{teams[tid].number}
-                        </span>
-                      ))}
+                          🪑 แสดงครบ 10 เก้าอี้
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => updateRoundConfig({ offlineChairMode: 'anchors_only' })}
+                          className={`px-3 py-1.5 rounded-lg text-xs font-black transition cursor-pointer ${
+                            round.offlineChairMode === 'anchors_only'
+                              ? 'bg-amber-400 text-slate-950 shadow'
+                              : 'text-slate-300 hover:text-white'
+                          }`}
+                        >
+                          🎯 แสดงแค่หัว-ท้าย
+                        </button>
+                      </div>
                     </div>
-                  )}
+
+                    {/* Quick Manual Award Panel (4 Teams) */}
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="font-black text-emerald-300">
+                          ⚡ แผงตัดสินเก้าอี้ดนตรีออฟไลน์ (Game 2.3 — กดแจก/หักเหรียญทันทีหลังตรวจเก้าอี้หน้าห้อง)
+                        </span>
+                        <span className="font-mono text-[11px] text-amber-300">
+                          เก้าอี้ที่ถูกต้อง: เก้าอี้ #{Math.max(1, round.targetYear - (round.yearMin ?? 1980) + 1)} ({round.targetYear})
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+                        {TEAM_ORDER.map((tid) => {
+                          const t = teams[tid];
+                          return (
+                            <div
+                              key={tid}
+                              className="p-2.5 rounded-xl bg-slate-900 border border-slate-800 space-y-2"
+                            >
+                              <div className="flex items-center justify-between gap-1">
+                                <span className="text-xs font-black text-white truncate">
+                                  {t.icon} T{t.number} {t.name}
+                                </span>
+                                <span className="text-xs font-mono font-bold text-amber-300 shrink-0">
+                                  {t.coins.toLocaleString()} ฿
+                                </span>
+                              </div>
+
+                              <div className="grid grid-cols-2 gap-1">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    adjustCoins(
+                                      tid,
+                                      500,
+                                      `${t.name} นั่งเก้าอี้ถูกในรอบ 2.3 (+500 ฿)`
+                                    )
+                                  }
+                                  className="py-1.5 px-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-black text-[10px] cursor-pointer transition"
+                                >
+                                  ✅ นั่งถูก (+500 ฿)
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    adjustCoins(
+                                      tid,
+                                      -200,
+                                      `${t.name} นั่งเก้าอี้ผิดในรอบ 2.3 (-200 ฿)`
+                                    )
+                                  }
+                                  className="py-1.5 px-1.5 rounded-lg bg-red-600 hover:bg-red-500 text-white font-black text-[10px] cursor-pointer transition"
+                                >
+                                  ❌ นั่งผิด (-200 ฿)
+                                </button>
+                              </div>
+
+                              <div className="grid grid-cols-2 gap-1">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    adjustCoins(
+                                      tid,
+                                      1000,
+                                      `${t.name} นั่งเก้าอี้ตรงปีเป๊ะในรอบ 2.3 (+1,000 ฿)`
+                                    )
+                                  }
+                                  className="py-1 px-1.5 rounded-lg bg-amber-950 hover:bg-amber-900 border border-amber-400/60 text-amber-300 font-bold text-[10px] cursor-pointer transition"
+                                >
+                                  🎯 ตรงเป๊ะ (+1,000 ฿)
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    adjustCoins(
+                                      tid,
+                                      400,
+                                      `${t.name} นั่งเก้าอี้ใกล้เคียง ≤2 ปีในรอบ 2.3 (+400 ฿)`
+                                    )
+                                  }
+                                  className="py-1 px-1.5 rounded-lg bg-emerald-950 hover:bg-emerald-900 border border-emerald-500/50 text-emerald-300 font-bold text-[10px] cursor-pointer transition"
+                                >
+                                  ✨ ≤2 ปี (+400 ฿)
+                                </button>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </div>
+                )}
 
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-800 text-xs">
                   <div className="flex items-center gap-1.5">

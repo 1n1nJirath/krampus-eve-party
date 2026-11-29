@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { DoorOpen, EyeOff, Gavel, Map, RotateCcw, Shuffle } from 'lucide-react';
 import { useGame } from '../../context/GameContext';
-import { getSuggestedSafeRange } from '../../data/initialData';
+import { getSuggestedSafeRange, TEAM_ORDER } from '../../data/initialData';
 import {
   canRevealCurrentRound,
   getNextGame1SubRound,
@@ -35,6 +35,9 @@ export const Game1DoorsWorkspace: React.FC<Game1DoorsWorkspaceProps> = ({
     lockRound,
     revealRound,
     resetRoundSubmissions,
+    adjustCoins,
+    adjustShields,
+    bailoutNiceShield,
   } = useGame();
 
   const { round, presets, teams } = state;
@@ -202,19 +205,19 @@ export const Game1DoorsWorkspace: React.FC<Game1DoorsWorkspaceProps> = ({
                   sub: 'SUB1_SURVIVAL' as EightDoorsSubRound,
                   tag: 'ด่านย่อยที่ 1',
                   title: 'Snake Draft 1 (1→4→1 • #1–#3)',
-                  subText: 'ถูก +300 ฿ / ผิด -1 🛡️ / ไม่เจอ -200 ฿',
+                  subText: 'ถูก +300 ฿ / ผิด -1 🔥 / ไม่เจอ -200 ฿',
                 },
                 {
                   sub: 'SUB2_SNAKE_DRAFT' as EightDoorsSubRound,
                   tag: 'ด่านย่อยที่ 2',
                   title: 'Snake Draft 2 (4→1→4 • #2–#4)',
-                  subText: 'ระวัง #1 คือกับดัก! ถูก +300 ฿ / พลาด -1 🛡️',
+                  subText: 'ระวัง #1 คือกับดัก! ถูก +300 ฿ / พลาด -1 🔥',
                 },
                 {
                   sub: 'SUB3_POLARITY' as EightDoorsSubRound,
-                  tag: 'ด่านย่อยที่ 3',
+                  tag: 'ด่านย่อยที่ 3 (เก้าอี้ 8 ตัว)',
                   title: `Polarity (#1 & #${round.choiceCount})`,
-                  subText: 'ถูก 1 อันดับ +300 ฿ / ถูกคู่ +700 ฿',
+                  subText: 'รอบเก้าอี้ดนตรี • นั่งถูก 1 ตัว +300 ฿ / ถูกคู่ +700 ฿',
                 },
               ] as const
             ).map((item) => {
@@ -422,6 +425,138 @@ export const Game1DoorsWorkspace: React.FC<Game1DoorsWorkspaceProps> = ({
                     ⏳ รอใส่ Ranking อีก {unrankedCount} ประตู (เลือก #1–#{round.choiceCount} ด้านล่างได้เลย)
                   </span>
                 )}
+              </div>
+
+              {/* Game 1 Fireballs (🔥 ลูกไฟ) & Offline Musical Chairs Quick Award Panel */}
+              <div className="rounded-xl bg-slate-950 border border-amber-500/40 p-3 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-black text-amber-300">
+                    {subRound === 'SUB3_POLARITY'
+                      ? '🪑 แผงตัดสินเก้าอี้ดนตรีออฟไลน์ (Game 1.3 — กดแจก/หักเหรียญทันทีตามเก้าอี้ที่ทีมวิ่งไปนั่ง)'
+                      : '🔥 แผงควบคุมลูกไฟประจำทีม (Game 1 Fireballs & จุดไฟคืนชีพ)'}
+                  </span>
+                  <span className="text-[10px] font-mono text-slate-400">
+                    {subRound === 'SUB3_POLARITY'
+                      ? 'ผู้เล่นวางมือถือ • ไม่มีปุ่มส่งคำตอบบน /play'
+                      : 'ลูกไฟ 🔥 ใช้เฉพาะในเกมที่ 1 เท่านั้น'}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+                  {TEAM_ORDER.map((tid) => {
+                    const t = teams[tid];
+                    return (
+                      <div
+                        key={tid}
+                        className="p-2.5 rounded-xl bg-slate-900 border border-slate-800 space-y-2"
+                      >
+                        <div className="flex items-center justify-between gap-1">
+                          <span className="text-xs font-black text-white truncate">
+                            {t.icon} T{t.number} {t.name}
+                          </span>
+                          <span className="text-xs font-mono font-bold text-amber-300 shrink-0">
+                            {t.coins.toLocaleString()} ฿
+                          </span>
+                        </div>
+
+                        {/* Fireball HP Controls */}
+                        <div className="flex items-center justify-between gap-1 bg-slate-950 rounded-lg px-2 py-1 border border-slate-800">
+                          <span className="text-[11px] font-bold text-orange-300">
+                            {t.shields > 0 ? '🔥'.repeat(t.shields) : '💨 0 🔥'}
+                          </span>
+                          <div className="flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => adjustShields(tid, -1)}
+                              className="px-2 py-0.5 rounded bg-red-950 hover:bg-red-900 border border-red-500/50 text-red-200 font-mono text-[10px] font-black cursor-pointer"
+                            >
+                              -1 🔥
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => adjustShields(tid, 1)}
+                              className="px-2 py-0.5 rounded bg-emerald-950 hover:bg-emerald-900 border border-emerald-500/50 text-emerald-200 font-mono text-[10px] font-black cursor-pointer"
+                            >
+                              +1 🔥
+                            </button>
+                          </div>
+                        </div>
+
+                        {t.shields <= 0 && subRound !== 'SUB3_POLARITY' && (
+                          <button
+                            type="button"
+                            onClick={() => bailoutNiceShield(tid)}
+                            className="w-full py-1 px-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-[10px] cursor-pointer transition"
+                          >
+                            🔥 จุดไฟคืนชีพ: แลก 500 ฿ รับ 2 🔥
+                          </button>
+                        )}
+
+                        {/* Game 1.3 Offline Musical Chairs Quick Award Buttons */}
+                        {subRound === 'SUB3_POLARITY' && (
+                          <div className="space-y-1 pt-1 border-t border-slate-800">
+                            <div className="grid grid-cols-2 gap-1">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  adjustCoins(
+                                    tid,
+                                    500,
+                                    `${t.name} นั่งเก้าอี้ถูกในรอบ 1.3 (+500 ฿)`
+                                  )
+                                }
+                                className="py-1.5 px-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-black text-[10px] cursor-pointer transition"
+                              >
+                                ✅ นั่งถูก (+500 ฿)
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  adjustCoins(
+                                    tid,
+                                    -200,
+                                    `${t.name} นั่งเก้าอี้ผิดในรอบ 1.3 (-200 ฿)`
+                                  )
+                                }
+                                className="py-1.5 px-1.5 rounded-lg bg-red-600 hover:bg-red-500 text-white font-black text-[10px] cursor-pointer transition"
+                              >
+                                ❌ นั่งผิด (-200 ฿)
+                              </button>
+                            </div>
+                            <div className="grid grid-cols-2 gap-1">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  adjustCoins(
+                                    tid,
+                                    300,
+                                    `${t.name} นั่งเก้าอี้ถูก 1 อันดับในรอบ 1.3 (+300 ฿)`
+                                  )
+                                }
+                                className="py-1 px-1.5 rounded-lg bg-emerald-950 hover:bg-emerald-900 border border-emerald-500/50 text-emerald-300 font-bold text-[10px] cursor-pointer transition"
+                              >
+                                +300 ฿ (1 ตัว)
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  adjustCoins(
+                                    tid,
+                                    700,
+                                    `${t.name} เหมาถูกทั้ง #1 & #8 ในรอบ 1.3 (+700 ฿)`
+                                  )
+                                }
+                                className="py-1 px-1.5 rounded-lg bg-amber-950 hover:bg-amber-900 border border-amber-400/60 text-amber-300 font-bold text-[10px] cursor-pointer transition"
+                              >
+                                +700 ฿ (ถูกคู่)
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
 
               {/* 8-12 Doors Live Grid (Host Secret Rank View + Quick Rank Selector) */}

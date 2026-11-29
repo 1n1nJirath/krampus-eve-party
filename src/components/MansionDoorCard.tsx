@@ -150,7 +150,7 @@ export const MansionDoorDisplayCard: React.FC<MansionDoorDisplayProps> = ({
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-red-600 text-white border border-red-300 text-xs md:text-sm font-black shadow-[0_0_15px_rgba(239,68,68,0.65)]">
                 <Skull className="w-4 h-4 shrink-0" />
                 <span>
-                  {subRound === 'SUB3_POLARITY' ? 'ประตูหลอก (0 ฿)' : 'ประตูกับดัก (-1 🛡️)'}
+                  {subRound === 'SUB3_POLARITY' ? 'ประตูหลอก (0 ฿)' : 'ประตูกับดัก (-1 🔥)'}
                 </span>
               </span>
             )}

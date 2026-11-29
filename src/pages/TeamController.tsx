@@ -678,11 +678,13 @@ export const TeamController: React.FC = () => {
             <div className="text-right">
               <div className="font-manor-score text-lg font-extrabold text-[#E5B86C] flex items-center justify-end gap-1 leading-tight">
                 <span>{team.coins.toLocaleString()}</span>
-                <span className="text-sm">🪙</span>
+                <span className="text-sm">฿</span>
               </div>
-              <div className="text-[11px] text-[#D8C6B5] font-bold">
-                {team.shields > 0 ? `เกราะ ${'🛡️'.repeat(team.shields)}` : '👹 NAUGHTY LIST'}
-              </div>
+              {round.gameStage === 'POLL_MINE' && (
+                <div className="text-[11px] text-[#D8C6B5] font-bold">
+                  {team.shields > 0 ? `ลูกไฟ ${'🔥'.repeat(team.shields)}` : '🔥 ไฟมอดดับ (0)'}
+                </div>
+              )}
             </div>
           </div>
         </div>
@@ -745,7 +747,19 @@ export const TeamController: React.FC = () => {
             </span>
             <CountdownTimer size="sm" />
           </div>
-          {round.status === 'IDLE' &&
+          {round.gameStage === 'TIMEJINX' &&
+          round.chronoSubRound === 'CHRONO_SUB2_TRAP' &&
+          round.chronoPhase !== 'YEAR_GUESS' ? (
+            <p className="font-manor-display text-sm md:text-base font-bold text-[#352D45] leading-snug">
+              {round.chronoPhase === 'SPIN_WHEEL'
+                ? '🎡 เฟสที่ 1: หมุนกงล้อเสบียงนรก 12 ช่อง (ซ่อนโจทย์จนกว่าจะวางกับดักเสร็จ)'
+                : round.chronoPhase === 'GAME2_2_EVENT'
+                ? '⚠️ เฟสที่ 2: กฎนรกประจำรอบ (ซ่อนโจทย์จนกว่าจะวางกับดักเสร็จ)'
+                : round.chronoPhase === 'GAME2_2_TACTICAL_REVEAL'
+                ? '💥 เฟสที่ 4: สรุปผลระเบิด & โล่ป้องกัน (รอเปิดโจทย์คำถาม...)'
+                : '💣 เฟสที่ 3: ปาระเบิดใส่คู่แข่ง & 🛡️ ยกโล่ป้องกันตัว (ซ่อนโจทย์จนกว่าจะวางกับดักเสร็จ)'}
+            </p>
+          ) : round.status === 'IDLE' &&
           round.gameStage !== 'LOBBY' &&
           round.gameStage !== 'WORLD_MAP' ? (
             <p className="font-manor-display text-sm md:text-base font-bold text-[#352D45] leading-snug">
@@ -916,40 +930,47 @@ export const TeamController: React.FC = () => {
           )}
 
         {/* ==========================================================
-            GAME 1: THE DOORS OF DOOM (3 SUB-ROUNDS ON MOBILE + NAUGHTY LIST BAILOUT)
+            GAME 1: THE DOORS OF DOOM (3 SUB-ROUNDS ON MOBILE + FIREBALL BAILOUT)
         ========================================================== */}
-        {round.status !== 'IDLE' && isEightDoorsGame && team.shields <= 0 && (
+        {round.status !== 'IDLE' &&
+          isEightDoorsGame &&
+          subRound !== 'SUB3_POLARITY' &&
+          team.shields <= 0 && (
           <div className="flex-1 flex flex-col items-center justify-center rounded-3xl bg-gradient-to-b from-red-950 via-red-900/80 to-black border-4 border-red-500 p-6 text-center shadow-[0_0_40px_rgba(239,68,68,0.5)] gap-4">
             <div className="w-20 h-20 rounded-full bg-red-600/30 border-2 border-red-400 flex items-center justify-center text-5xl">
-              👹
+              🔥
             </div>
             <div>
               <span className="px-3 py-1 rounded-full bg-red-600 text-white text-xs font-black uppercase tracking-widest">
-                NAUGHTY LIST • เกราะเด็กดีหมด!
+                FIREBALL OUT • ลูกไฟมอดดับ!
               </span>
               <h3 className="text-2xl font-black text-white mt-2">
-                ทีมของคุณติดบัญชีดำ (0 🛡️)
+                ลูกไฟประจำทีมหมดเกลี้ยง (0 🔥)
               </h3>
               <p className="text-sm text-red-200 mt-1">
-                ปุ่มเล่นเกมถูกล็อกชั่วคราว! ต้องจ่ายค่าไถ่เกราะเด็กดี +2 ดวง (สามารถติดลบได้) เพื่อกลับเข้าเล่นต่อ
+                ปุ่มเล่นเกมถูกล็อกชั่วคราว! ต้องจุดไฟคืนชีพ +2 ดวง (สามารถติดลบได้) เพื่อกลับเข้าเล่นต่อ
               </p>
             </div>
             <div className="px-4 py-2 rounded-xl bg-black/60 border border-red-500/40 text-xs font-mono text-amber-300">
-              ยอดเงินปัจจุบัน: {team.coins.toLocaleString()} ฿ → หลังไถ่: {(team.coins - 500).toLocaleString()} ฿
+              ยอดเงินปัจจุบัน: {team.coins.toLocaleString()} ฿ → หลังแลก: {(team.coins - 500).toLocaleString()} ฿
             </div>
             <SafeActionButton
               type="button"
               disabled={isAnyActionPending}
-              loadingText="กำลังไถ่เกราะเด็กดี..."
+              loadingText="กำลังจุดไฟคืนชีพ..."
               onClick={() => bailoutNiceShield(selectedTeamId)}
               className="w-full py-4 rounded-2xl bg-gradient-to-r from-amber-500 via-amber-400 to-amber-500 text-slate-950 font-black text-lg shadow-xl active:scale-95 transition flex items-center justify-center gap-2 disabled:opacity-60"
             >
-              🛡️ ไถ่เกราะเด็กดี +2 ดวง (ราคา 500 ฿)
+              🔥 จุดไฟคืนชีพ: แลก 500 ฿ รับ 2 🔥
             </SafeActionButton>
           </div>
         )}
 
-        {round.status !== 'IDLE' && isEightDoorsGame && team.shields > 0 && !mySubmission && !pendingSubmission && (() => {
+        {round.status !== 'IDLE' &&
+          isEightDoorsGame &&
+          (team.shields > 0 || subRound === 'SUB3_POLARITY') &&
+          !mySubmission &&
+          !pendingSubmission && (() => {
           const suggested = getSuggestedSafeRange(round.choiceCount, subRound);
           const safeMin = round.safeRankMin ?? suggested.min;
           const safeMax = round.safeRankMax ?? suggested.max;
@@ -988,7 +1009,7 @@ export const TeamController: React.FC = () => {
               ) : (
               <>
                 <div className="rounded-xl bg-emerald-950/70 border-2 border-emerald-400 px-3 py-2 text-center text-xs font-black text-emerald-200">
-                  🎯 ตาคุณเลือกแล้ว! (คิว {snakeIdx + 1}/{snakeOrder.length}) — หาอันดับ #{safeMin}–#{safeMax} (+300 ฿ / พลาด -1 🛡️)
+                  🎯 ตาคุณเลือกแล้ว! (คิว {snakeIdx + 1}/{snakeOrder.length}) — หาอันดับ #{safeMin}–#{safeMax} (+300 ฿ / พลาด -1 🔥)
                 </div>
                 <div className="grid grid-cols-2 gap-2.5">
                   {round.choices.slice(0, round.choiceCount).map((choice) => {
@@ -1138,7 +1159,7 @@ export const TeamController: React.FC = () => {
                         : '👑 คุณชนะการประมูล! เลือกเปิดประตู 1 บาน'}
                     </div>
                     <div className="text-xs text-slate-200 mt-0.5">
-                      ค้นหาประตูอันดับ #{safeMin}–#{safeMax} ({round.cowardFreePick ? 'ได้ 0 ฿' : 'ถูกได้ +700 ฿'} / ผิดเสียเกราะ -1 🛡️)
+                      ค้นหาประตูอันดับ #{safeMin}–#{safeMax} ({round.cowardFreePick ? 'ได้ 0 ฿' : 'ถูกได้ +700 ฿'} / ผิดเสียลูกไฟ -1 🔥)
                     </div>
                   </div>
 
@@ -1246,112 +1267,27 @@ export const TeamController: React.FC = () => {
                 </>
               )
             ) : (
-              /* ด่านย่อยที่ 3: วัดใจขั้วตรงข้าม + เก้าอี้ 12 ตัว */
-              <>
-                <div className="rounded-xl bg-amber-950/70 border border-amber-400/60 px-3 py-2 text-center text-[11px] font-black text-amber-200">
-                  🪑 เก้าอี้ 12 ตัวหน้ากระดาน: กลุ่มไหนมั่นใจมานั่งก่อนได้เลย (1 ที่นั่ง/กลุ่ม ห้ามซ้ำ) • ถูก 1 อันดับ +300 ฿ / ถูก 2 อันดับ +700 ฿
+              /* ด่านย่อยที่ 3 (Game 1.3): โหมดออฟไลน์เก้าอี้ดนตรี 8 ตัว (Read-Only Offline Screen) */
+              <div className="flex-1 flex flex-col items-center justify-center rounded-3xl bg-gradient-to-b from-purple-950/95 via-slate-900 to-slate-950 border-4 border-amber-400 p-6 text-center shadow-[0_0_40px_rgba(245,158,11,0.3)] gap-5 my-2">
+                <div className="text-6xl animate-bounce">🪑</div>
+                <div className="px-4 py-1.5 rounded-full bg-amber-400 text-slate-950 font-mono font-black text-xs uppercase tracking-wider">
+                  GAME 1.3 • OFFLINE MUSICAL CHAIRS (8 CHAIRS)
                 </div>
-                <div className="grid grid-cols-2 gap-2.5">
-                  <button
-                    type="button"
-                    onClick={() => setActivePolaritySlot('RANK1')}
-                    className={`p-3 rounded-2xl border-2 text-center transition ${
-                      activePolaritySlot === 'RANK1'
-                        ? 'bg-emerald-950 border-emerald-400 shadow-[0_0_15px_rgba(16,185,129,0.4)]'
-                        : 'bg-slate-900 border-slate-700'
-                    }`}
-                  >
-                    <div className="text-xs font-extrabold text-emerald-300">
-                      1. ประตูอันดับ #1 (มากสุด)
-                    </div>
-                    <div className="text-3xl font-mono font-black text-white mt-1">
-                      {draftRank1Door || '?'}
-                    </div>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setActivePolaritySlot('RANK8')}
-                    className={`p-3 rounded-2xl border-2 text-center transition ${
-                      activePolaritySlot === 'RANK8'
-                        ? 'bg-red-950 border-red-400 shadow-[0_0_15px_rgba(239,68,68,0.4)]'
-                        : 'bg-slate-900 border-slate-700'
-                    }`}
-                  >
-                    <div className="text-xs font-extrabold text-red-300">
-                      2. ประตูอันดับ #{round.choiceCount} (น้อยสุด)
-                    </div>
-                    <div className="text-3xl font-mono font-black text-white mt-1">
-                      {draftRank8Door || '?'}
-                    </div>
-                  </button>
+                <div className="w-full rounded-2xl bg-black/70 border-2 border-white/20 p-5">
+                  <div className="text-xs font-bold text-amber-300 uppercase mb-1.5">
+                    คำถามประจำรอบนี้
+                  </div>
+                  <h2 className="text-xl md:text-2xl font-black text-white leading-snug">
+                    {round.questionText}
+                  </h2>
                 </div>
-
-                <div className="text-center text-xs font-bold text-amber-300">
-                  กำลังเลือกช่อง:{' '}
-                  {activePolaritySlot === 'RANK1'
-                    ? '🌟 อันดับ #1 (คนเลือกเยอะสุด)'
-                    : `💀 อันดับ #${round.choiceCount} (คนเลือกน้อยสุด)`}
+                <div className="w-full rounded-2xl bg-emerald-500 text-slate-950 border-4 border-white px-5 py-4 font-black text-lg md:text-xl shadow-[0_0_30px_rgba(16,185,129,0.5)] leading-snug">
+                  🏃‍♂️ รอบออฟไลน์! วางมือถือแล้ววิ่งไปนั่งเก้าอี้หน้าห้องได้เลย
                 </div>
-
-                <div className="grid grid-cols-2 gap-2">
-                  {round.choices.slice(0, round.choiceCount).map((choice) => {
-                    const isPicked1 = draftRank1Door === choice.key;
-                    const isPicked8 = draftRank8Door === choice.key;
-                    const rank = choice.rank ?? round.choiceCount;
-                    const isSafe = rank === 1 || rank === round.choiceCount;
-                    return (
-                      <MobileMansionDoorButton
-                        key={choice.key}
-                        doorKey={choice.key}
-                        label={choice.label}
-                        isOpened={Boolean(choice.isOpened)}
-                        rank={choice.rank}
-                        isSafe={isSafe}
-                        isSelected={isPicked1 || isPicked8}
-                        selectedBadgeText={
-                          isPicked1
-                            ? '★ อันดับ #1'
-                            : isPicked8
-                            ? `💀 อันดับ #${round.choiceCount}`
-                            : undefined
-                        }
-                        selectedVariant={isPicked1 ? 'EMERALD' : isPicked8 ? 'CRIMSON' : 'GOLD'}
-                        onClick={() => {
-                          if (activePolaritySlot === 'RANK1') {
-                            if (draftRank8Door === choice.key) setDraftRank8Door(null);
-                            setDraftRank1Door(choice.key);
-                            if (!draftRank8Door) setActivePolaritySlot('RANK8');
-                          } else {
-                            if (draftRank1Door === choice.key) setDraftRank1Door(null);
-                            setDraftRank8Door(choice.key);
-                          }
-                        }}
-                      />
-                    );
-                  })}
-                </div>
-
-                <SafeActionButton
-                  type="button"
-                  disabled={!draftRank1Door || !draftRank8Door}
-                  loadingText="กำลังส่งคำตอบ..."
-                  onClick={() => {
-                    if (draftRank1Door && draftRank8Door) {
-                      submitTeamAnswer(selectedTeamId, draftRank1Door, draftRank8Door);
-                    }
-                  }}
-                  className={`w-full py-4 rounded-2xl font-black text-base uppercase transition-all shadow-xl flex items-center justify-center gap-2 ${
-                    draftRank1Door && draftRank8Door
-                      ? 'bg-gradient-to-r from-amber-500 to-amber-400 text-slate-950 active:scale-95'
-                      : 'bg-slate-800 text-slate-500 cursor-not-allowed'
-                  }`}
-                >
-                  {draftRank1Door && draftRank8Door
-                    ? `ยืนยันส่งคู่ [ #1 = ${draftRank1Door} | #${round.choiceCount} = ${draftRank8Door} ]`
-                    : `กรุณาเลือกประตูทั้งอันดับ #1 และ #${round.choiceCount}`}
-                </SafeActionButton>
-              </>
+                <p className="text-xs font-bold text-slate-300">
+                  ดูตัวเลือกเก้าอี้ 1 (A) ถึง เก้าอี้ {round.choiceCount} ({DOOR_LABELS[round.choiceCount - 1] || 'H'}) เรียงซ้ายไปขวาบนจอใหญ่ (/display)
+                </p>
+              </div>
             )}
           </div>
           );
@@ -1442,7 +1378,9 @@ export const TeamController: React.FC = () => {
         {(round.status !== 'IDLE' ||
           (round.gameStage === 'TIMEJINX' &&
             round.chronoSubRound === 'CHRONO_SUB2_TRAP' &&
-            (round.chronoPhase === 'SPIN_WHEEL' || round.chronoPhase === 'GAME2_2_EVENT'))) &&
+            (round.chronoPhase === 'SPIN_WHEEL' ||
+              round.chronoPhase === 'GAME2_2_EVENT' ||
+              round.chronoPhase === 'GAME2_2_TACTICAL_REVEAL'))) &&
           round.inputMode === 'MODE_B_YEAR' &&
           !mySubmission &&
           !pendingSubmission && (() => {
@@ -1507,13 +1445,23 @@ export const TeamController: React.FC = () => {
             return (
             <div className="flex-1 flex flex-col justify-between gap-3">
               {chronoSub === 'CHRONO_SUB2_TRAP' && chronoPhase === 'SPIN_WHEEL' ? (
-                /* Sub2 Phase 1: 12-Wedge Gacha Wheel Spin */
+                /* Sub2 Phase 1: 12-Wedge Gacha Wheel Spin (Anti-Spoiler: Hold inventory while SPINNING) */
                 <div className="flex-1 flex flex-col items-center justify-center rounded-3xl bg-slate-900/95 border-2 border-amber-400 p-6 text-center gap-4 my-auto">
                   <div className="text-5xl">🎡</div>
                   <div className="inline-block px-3 py-0.5 rounded-full bg-amber-400 text-black font-mono font-black text-xs uppercase">
                     GAME 2.2 • 12-WEDGE GACHA WHEEL
                   </div>
-                  {mySpunWedge ? (
+                  {round.chronoSpinStatus === 'SPINNING' &&
+                  round.chronoLastSpin?.teamId === selectedTeamId ? (
+                    <>
+                      <h3 className="text-2xl font-black text-amber-300 animate-pulse">
+                        🎡 กำลังหมุนวงล้อลุ้นชะตา...
+                      </h3>
+                      <p className="text-xs text-slate-300">
+                        จับตาดูผลบนจอใหญ่ (/display) — ระบบจะส่งเสบียงเข้ากระเป๋าทันทีเมื่อวงล้อหยุด!
+                      </p>
+                    </>
+                  ) : mySpunWedge ? (
                     <>
                       <h3 className="text-2xl font-black text-emerald-300">
                         “{mySpunWedge.name}”
@@ -1522,21 +1470,22 @@ export const TeamController: React.FC = () => {
                         💣 กับดัก {mySpunWedge.traps} ลูก • 🛡️ โล่ {mySpunWedge.shields} ใบ
                       </div>
                       <p className="text-xs text-slate-300">
-                        บริหารเสบียงชุดนี้ให้ดีตลอดทั้ง 3 ข้อของด่านย่อย 2.2!
+                        บริหารเสบียงชุดนี้ให้ดีตลอดทั้ง 3 รอบของด่านย่อย 2.2!
                       </p>
                     </>
-                  ) : currentSpinTid === selectedTeamId ? (
+                  ) : currentSpinTid === selectedTeamId &&
+                    round.chronoSpinStatus !== 'SPINNING' ? (
                     <>
                       <h3 className="text-2xl font-black text-white">
                         ถึงคิวทีมคุณหมุนกงล้อเสบียงนรก!
                       </h3>
                       <p className="text-xs text-slate-300">
-                        สุ่มรับเสบียงระเบิดเวลา 💣 และโล่ป้องกัน 🛡️ สำหรับใช้ตลอด 3 ข้อ
+                        สุ่มรับเสบียงระเบิดเวลา 💣 และโล่ป้องกัน 🛡️ สำหรับใช้ตลอด 3 รอบ
                       </p>
                       <SafeActionButton
                         type="button"
                         disabled={isAnyActionPending}
-                        loadingText="กำลังหมุนกงล้อ..."
+                        loadingText="🎡 กำลังหมุนวงล้อลุ้นชะตา..."
                         onClick={() => spinChronoWheel(selectedTeamId)}
                         className="w-full py-5 rounded-2xl bg-gradient-to-r from-amber-500 via-yellow-400 to-amber-500 text-slate-950 font-black text-xl uppercase shadow-[0_0_30px_rgba(245,158,11,0.6)] active:scale-95"
                       >
@@ -1546,7 +1495,11 @@ export const TeamController: React.FC = () => {
                   ) : (
                     <>
                       <h3 className="text-xl font-black text-amber-300">
-                        {currentSpinTid
+                        {round.chronoSpinStatus === 'SPINNING' && round.chronoLastSpin
+                          ? `🎡 ${teams[round.chronoLastSpin.teamId].icon} ${
+                              teams[round.chronoLastSpin.teamId].name
+                            } กำลังหมุนวงล้อลุ้นชะตา...`
+                          : currentSpinTid
                           ? `รอคิวของ ${teams[currentSpinTid].icon} ${teams[currentSpinTid].name} หมุนกงล้อ...`
                           : 'หมุนกงล้อครบทุกทีมแล้ว!'}
                       </h3>
@@ -1731,51 +1684,44 @@ export const TeamController: React.FC = () => {
                         draftShieldsToActivate
                       )
                     }
-                    className="w-full py-4 rounded-2xl bg-gradient-to-r from-amber-500 via-amber-400 to-amber-500 text-slate-950 font-black text-lg shadow-xl active:scale-95 flex items-center justify-center gap-2 disabled:opacity-60"
+                    className={`w-full py-4 rounded-2xl font-black text-lg shadow-xl active:scale-95 flex items-center justify-center gap-2 disabled:opacity-60 ${
+                      myQuota <= 0 && maxShieldsThisRound <= 0
+                        ? 'bg-gradient-to-r from-purple-500 via-indigo-400 to-purple-500 text-white'
+                        : 'bg-gradient-to-r from-amber-500 via-amber-400 to-amber-500 text-slate-950'
+                    }`}
                   >
-                    💣 ยืนยันปาระเบิด {usedQuota} ลูก & 🛡️ ยกโล่ {draftShieldsToActivate} ใบ
+                    {myQuota <= 0 && maxShieldsThisRound <= 0
+                      ? '🙏 สวดมนต์ภาวนา (ยืนยันพร้อมลุย)'
+                      : `💣 ยืนยันปาระเบิด ${usedQuota} ลูก & 🛡️ ยกโล่ ${draftShieldsToActivate} ใบ`}
                   </SafeActionButton>
                 </>
               ) : chronoSub === 'CHRONO_SUB3_FAST_FINGER' ? (
-                /* Sub3: สงครามแย่งปี (Exclusive Realtime Lock) */
-                <>
-                  <div className="rounded-xl bg-red-950/70 border-2 border-red-400 px-3 py-2 text-center text-xs font-black text-red-100">
-                    ⚡ 🪑 เก้าอี้หน้ากระดานเหมือนเดิม + ใครไวใครได้! แตะเลือก 1 ปี (ล็อกทันที) — ตรงเป๊ะ +1,000 ฿ / ห่าง ≤2 ปี +400 ฿
+                /* Sub3 (Game 2.3): โหมดออฟไลน์เก้าอี้ดนตรี 10 ตัว (Read-Only Offline Screen) */
+                <div className="flex-1 flex flex-col items-center justify-center rounded-3xl bg-gradient-to-b from-emerald-950/95 via-slate-900 to-slate-950 border-4 border-amber-400 p-6 text-center shadow-[0_0_40px_rgba(245,158,11,0.3)] gap-5 my-2">
+                  <div className="text-6xl animate-bounce">🪑</div>
+                  <div className="px-4 py-1.5 rounded-full bg-amber-400 text-slate-950 font-mono font-black text-xs uppercase tracking-wider">
+                    GAME 2.3 • OFFLINE MUSICAL CHAIRS (10 CHAIRS)
                   </div>
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 my-auto">
-                    {allYears.map((yr) => {
-                      const claimTid = round.chronoFastFingerClaims?.[String(yr)];
-                      const claimTeam = claimTid ? teams[claimTid] : null;
-                      return (
-                        <SafeActionButton
-                          key={yr}
-                          type="button"
-                          disabled={Boolean(claimTid) || isAnyActionPending}
-                          loadingText="กำลังแย่งล็อก..."
-                          onClick={() => claimChronoYear(selectedTeamId, yr)}
-                          className={`p-3 rounded-2xl border-2 text-center transition-all flex flex-col items-center justify-center ${
-                            claimTeam
-                              ? 'bg-slate-950 border-red-500/60 opacity-60 cursor-not-allowed'
-                              : 'bg-slate-900 hover:bg-amber-500/20 border-amber-400/70 active:scale-95'
-                          }`}
-                        >
-                          <div className="font-mono font-black text-2xl text-white">
-                            {unitLabel} {yr}
-                          </div>
-                          {claimTeam ? (
-                            <div className="text-xs font-extrabold text-amber-300 mt-0.5 truncate">
-                              🔒 {claimTeam.icon} {claimTeam.name}
-                            </div>
-                          ) : (
-                            <div className="text-[11px] font-bold text-emerald-300 mt-0.5">
-                              แตะเพื่อแย่งล็อก!
-                            </div>
-                          )}
-                        </SafeActionButton>
-                      );
-                    })}
+                  <div className="w-full rounded-2xl bg-black/70 border-2 border-white/20 p-5 space-y-2">
+                    <div className="text-xs font-bold text-amber-300 uppercase">
+                      คำถามประจำรอบนี้
+                    </div>
+                    <h2 className="text-xl md:text-2xl font-black text-white leading-snug">
+                      {round.questionText}
+                    </h2>
+                    <div className="pt-2">
+                      <span className="inline-block px-4 py-1.5 rounded-xl bg-amber-400/20 border-2 border-amber-400 font-mono font-black text-xl text-amber-300">
+                        {unitLabel ? `${unitLabel} ` : ''}{minY} — {maxY}
+                      </span>
+                    </div>
                   </div>
-                </>
+                  <div className="w-full rounded-2xl bg-emerald-500 text-slate-950 border-4 border-white px-5 py-4 font-black text-lg md:text-xl shadow-[0_0_30px_rgba(16,185,129,0.5)] leading-snug">
+                    🏃‍♂️ รอบออฟไลน์! วางมือถือแล้ววิ่งไปนั่งเก้าอี้หน้าห้องได้เลย
+                  </div>
+                  <p className="text-xs font-bold text-slate-300">
+                    ดูลำดับเก้าอี้ปีที่ 1 ถึง 10 เรียงซ้ายไปขวาบนหน้าจอใหญ่ (/display)
+                  </p>
+                </div>
               ) : (
                 /* Sub1 & Sub2 จังหวะที่ 2: Timeline Slider */
                 <>

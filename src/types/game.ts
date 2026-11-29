@@ -81,12 +81,26 @@ export interface ChronoWheelWedge {
   accentColor: string;
 }
 
+export type ChronoSpinStatus = 'IDLE' | 'SPINNING' | 'SETTLED';
+
 export interface ChronoSpinResult {
   teamId: TeamId;
   targetWedgeIndex: number;
   gachaEffect: ChronoGachaEffectId;
   spinId: string;
   timestamp: number;
+  durationMs?: number;
+  status?: ChronoSpinStatus;
+}
+
+export interface ChronoKillFeedEntry {
+  id: string;
+  kind: 'ATTACK' | 'DEFENSE' | 'SHATTER' | 'EVENT_PENALTY';
+  fromTeamId?: TeamId;
+  toTeamId?: TeamId;
+  count?: number;
+  eventTitle?: string;
+  text: string;
 }
 
 export type YearUnit = 'AD' | 'BE';
@@ -325,6 +339,8 @@ export interface RoundConfig {
   chronoSpinIndex?: number;
   /** Game 2.2: Map of teams that have already spun the wheel -> their won wedge index (0..11) */
   chronoSpunWedges?: Partial<Record<TeamId, number>>;
+  /** Game 2.2: Anti-spoiler spin lifecycle status ('IDLE' | 'SPINNING' | 'SETTLED') */
+  chronoSpinStatus?: ChronoSpinStatus;
   /** Game 2.2: Latest authoritative wheel spin result for /display animation */
   chronoLastSpin?: ChronoSpinResult | null;
   /** Game 2.2: Host-forced Gacha animation override ('AUTO' or null = Weighted RNG) */
@@ -335,6 +351,14 @@ export interface RoundConfig {
   chronoUsedEvents?: ChronoBrutalEventId[];
   /** Game 2.2: Summary logs from the pre-tactical event & tactical reveal */
   chronoEventLogs?: string[];
+  /** Game 2.2: True traps (e.g. reflected by MIRROR_CURSE) that bypass shields */
+  chronoTrueTraps?: Partial<Record<TeamId, number>>;
+  /** Game 2.2: Structured Esports-style Tactical Kill Feed entries */
+  chronoKillFeed?: ChronoKillFeedEntry[];
+  /** Game 2.2: Host toggle to show/skip Tactical Kill Feed Reveal screen (default true) */
+  chronoShowTacticalReveal?: boolean;
+  /** Game 2.3: Host toggle for Offline Physical Musical Chairs display ('full_row' | 'anchors_only') */
+  offlineChairMode?: 'full_row' | 'anchors_only';
   chronoFastFingerClaims?: Record<string, TeamId>;
   toyFactory?: ToyFactoryState;
   lastMan?: LastManStandingState;
@@ -519,6 +543,7 @@ export type PlayerActionType =
   | 'BAILOUT_SHIELD'
   | 'SNAKE_PICK'
   | 'SPIN_WHEEL'
+  | 'SETTLE_WHEEL_SPIN'
   | 'PLACE_CHRONO_TRAPS'
   | 'CLAIM_CHRONO_YEAR'
   | 'SELECT_TOY_DATASET'

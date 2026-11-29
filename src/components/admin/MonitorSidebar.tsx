@@ -496,21 +496,26 @@ export const MonitorSidebar: React.FC = () => {
                             {t.coins.toLocaleString()} ฿
                           </span>
                         )}
-                        <span className="text-slate-600">•</span>
                         {lmsState ? (
-                          <span className="text-rose-300 font-bold">
-                            {lmsState.isGhost ? '👻 ผี' : `❤️${lmsState.hearts}/4`} • ขั้น{' '}
-                            {lmsState.step}
-                          </span>
-                        ) : (
-                          <span
-                            className={
-                              t.shields <= 0 ? 'text-red-400 font-bold' : 'text-sky-300'
-                            }
-                          >
-                            {t.shields <= 0 ? '💔 0🛡️' : `🛡️×${t.shields}`}
-                          </span>
-                        )}
+                          <>
+                            <span className="text-slate-600">•</span>
+                            <span className="text-rose-300 font-bold">
+                              {lmsState.isGhost ? '👻 ผี' : `❤️${lmsState.hearts}/4`} • ขั้น{' '}
+                              {lmsState.step}
+                            </span>
+                          </>
+                        ) : isEightDoors ? (
+                          <>
+                            <span className="text-slate-600">•</span>
+                            <span
+                              className={
+                                t.shields <= 0 ? 'text-red-400 font-bold' : 'text-orange-300 font-bold'
+                              }
+                            >
+                              {t.shields <= 0 ? '💨 0🔥' : `🔥×${t.shields}`}
+                            </span>
+                          </>
+                        ) : null}
                       </div>
                     </div>
                   </div>
@@ -589,26 +594,28 @@ export const MonitorSidebar: React.FC = () => {
                 {/* Collapsible Override & Answer Editor Panel */}
                 {isOpen && (
                   <div className="mt-2 pt-2 border-t border-slate-800 space-y-2 text-[11px]">
-                    {/* Top Row: Shields, LMS Hearts, Killing Floor, Clear Submission */}
+                    {/* Top Row: Fireballs (Game 1), LMS Hearts, Killing Floor, Clear Submission */}
                     <div className="flex flex-wrap items-center justify-between gap-1.5">
-                      <div className="flex items-center gap-1">
-                        <span className="text-slate-400">🛡️:</span>
-                        <button
-                          type="button"
-                          onClick={() => adjustShields(tid, -1)}
-                          className="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-red-300 font-bold"
-                        >
-                          -
-                        </button>
-                        <span className="font-mono font-bold text-white">{t.shields}</span>
-                        <button
-                          type="button"
-                          onClick={() => adjustShields(tid, 1)}
-                          className="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-emerald-300 font-bold"
-                        >
-                          +
-                        </button>
-                      </div>
+                      {isEightDoors && (
+                        <div className="flex items-center gap-1">
+                          <span className="text-slate-400">🔥 ลูกไฟ:</span>
+                          <button
+                            type="button"
+                            onClick={() => adjustShields(tid, -1)}
+                            className="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-red-300 font-bold"
+                          >
+                            -1 🔥
+                          </button>
+                          <span className="font-mono font-bold text-white">{t.shields}</span>
+                          <button
+                            type="button"
+                            onClick={() => adjustShields(tid, 1)}
+                            className="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-emerald-300 font-bold"
+                          >
+                            +1 🔥
+                          </button>
+                        </div>
+                      )}
 
                       {lmsState && (
                         <>
@@ -745,7 +752,7 @@ export const MonitorSidebar: React.FC = () => {
                             onClick={() => bailoutNiceShield(tid)}
                             className="w-full py-1 rounded bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-[10px]"
                           >
-                            🛡️ กด Bailout ไถ่เกราะ (-500 ฿ ➔ +2 🛡️)
+                            🔥 จุดไฟคืนชีพ: แลก 500 ฿ รับ 2 🔥
                           </button>
                         )}
 

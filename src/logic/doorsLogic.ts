@@ -139,7 +139,7 @@ export function applyBailoutToState(next: KrampusGameState, tid: TeamId, now: nu
     timestamp: now,
     teamId: tid,
     delta: -500,
-    reason: `${team.name} ไถ่เกราะเด็กดี +2 🛡️ (Naughty List Bailout)`,
+    reason: `${team.name} จุดไฟคืนชีพ +2 🔥 (แลก 500 ฿)`,
     prevBalances,
     prevShields,
   });
@@ -207,7 +207,7 @@ export function applySnakePickToState(
   } else {
     team.shields = Math.max(0, team.shields - 1);
     team.candles = team.shields;
-    reason = `${team.name} เปิดประตู ${doorKey} (#${rank}) พลาด! เสียเกราะ -1 🛡️`;
+    reason = `${team.name} เปิดประตู ${doorKey} (#${rank}) พลาด! เสียลูกไฟ -1 🔥`;
   }
 
   next.transactions.unshift({

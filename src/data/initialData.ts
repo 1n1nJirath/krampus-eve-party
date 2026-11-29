@@ -61,7 +61,8 @@ export function getChronoTrapsReceived(round: RoundConfig, targetTid: TeamId): n
 export function getChronoNetTraps(round: RoundConfig, targetTid: TeamId): number {
   const received = getChronoTrapsReceived(round, targetTid);
   const shield = round.chronoShields?.[targetTid] ?? 0;
-  return Math.max(0, received - shield);
+  const trueTraps = round.chronoTrueTraps?.[targetTid] ?? 0;
+  return Math.max(0, received - shield) + trueTraps;
 }
 
 export function getChronoSliderStep(netTraps: number): 1 | 2 | 5 | 10 {
@@ -234,7 +235,7 @@ export const DEFAULT_PRESETS: QuestionPreset[] = [
     inputMode: 'MODE_A_CHOICE',
     eightDoorsSubRound: 'SUB1_SURVIVAL',
     title: 'THE DOORS OF DOOM • ด่านย่อยที่ 1 (Snake Draft 1)',
-    subtitle: 'เปิดทางรอดแบบสลับคิว (1-2-3-4-4-3-2-1 ทีมละ 2 บาน) — หาประตูอันดับ 1-3 (ถูก +300 ฿ / พลาด -1 🛡️ / เปิดครบ 8 บานไม่เจอคำตอบ -200 ฿)',
+    subtitle: 'เปิดทางรอดแบบสลับคิว (1-2-3-4-4-3-2-1 ทีมละ 2 บาน) — หาประตูอันดับ 1-3 (ถูก +300 ฿ / พลาด -1 🔥 / เปิดครบ 8 บานไม่เจอคำตอบ -200 ฿)',
     questionText: 'เหตุผลยอดฮิตที่ทำให้มาสาย (นัดเพื่อน/เข้าเรียน)?',
     choiceCount: 8,
     choices: [
@@ -259,7 +260,7 @@ export const DEFAULT_PRESETS: QuestionPreset[] = [
     inputMode: 'MODE_A_CHOICE',
     eightDoorsSubRound: 'SUB2_SNAKE_DRAFT',
     title: 'THE DOORS OF DOOM • ด่านย่อยที่ 2 (Snake Draft 2)',
-    subtitle: 'สลับคิวย้อนกลับ (4-3-2-1-1-2-3-4 ทีมละ 2 บาน) — หาประตูอันดับ 2-4 (ถูก +300 ฿ / พลาด -1 🛡️ / เปิดครบ 8 บานไม่เจอคำตอบ -200 ฿)',
+    subtitle: 'สลับคิวย้อนกลับ (4-3-2-1-1-2-3-4 ทีมละ 2 บาน) — หาประตูอันดับ 2-4 (ถูก +300 ฿ / พลาด -1 🔥 / เปิดครบ 8 บานไม่เจอคำตอบ -200 ฿)',
     questionText: 'พฤติกรรมเวลาไปกินบุฟเฟต์ (หมูกระทะ/ชาบู) กับเพื่อน?',
     choiceCount: 8,
     choices: [
@@ -283,8 +284,8 @@ export const DEFAULT_PRESETS: QuestionPreset[] = [
     gameStage: 'POLL_MINE',
     inputMode: 'MODE_A_CHOICE',
     eightDoorsSubRound: 'SUB3_POLARITY',
-    title: 'THE DOORS OF DOOM • ด่านย่อยที่ 3 (วัดใจขั้วตรงข้าม)',
-    subtitle: 'เก้าอี้ 12 ตัวหน้ากระดาน (1 ที่นั่ง/กลุ่ม ห้ามซ้ำ) + เลือกประตูอันดับ #1 และ #8 — ถูก 1 อันดับ +300 ฿ / ถูก 2 อันดับ +700 ฿',
+    title: 'THE DOORS OF DOOM • ด่านย่อยที่ 3 (เก้าอี้ดนตรี 8 ตัว • วัดใจขั้วตรงข้าม)',
+    subtitle: '🏃‍♂️ รอบออฟไลน์! วิ่งไปนั่งเก้าอี้ 1 (A) ถึง เก้าอี้ 8 (H) หน้าห้อง — ทายอันดับ #1 (มากสุด) หรือ #8 (น้อยสุด)',
     questionText: 'แอปที่เปิดบ่อยที่สุด บนมือถือในหนึ่งวันของเด็กมหาลัย?',
     choiceCount: 8,
     choices: [
