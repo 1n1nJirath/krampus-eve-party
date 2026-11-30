@@ -115,6 +115,17 @@ describe('Suite 4: Game 3 — THE TOY FACTORY CHAOS', () => {
         isWindowFocused: true,
       })
     ).toBe(false);
+
+    // When Host clicks "👁️ ปลดล็อกให้ผู้เล่นดูการ์ดตัวเอง" (game3CardsUnlocked = true), items mount even after 20s timer expires
+    expect(
+      shouldMountToyFactoryItems({
+        phase: 'ACTION',
+        nowMs: 45000,
+        prepEndsAt: tf.prepEndsAt,
+        bufferEndsAt: tf.bufferEndsAt,
+        game3CardsUnlocked: true,
+      })
+    ).toBe(true);
   });
 
   it('applyToyFactoryShuffle enforces spectator-only, >15s remaining, 1/round & 1/game quota, and marks changedOnShuffle', () => {

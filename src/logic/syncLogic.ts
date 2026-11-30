@@ -9,6 +9,7 @@ import {
   PendingPlayerAction,
   PlayerActionEvent,
   RoundConfig,
+  Team,
   TeamId,
   ToyFactoryDataset,
 } from '../types/game';
@@ -27,6 +28,7 @@ import {
   applyChronoTrapsToState,
   applyChronoWheelSpinToState,
   settleChronoWheelSpinToState,
+  snapAndValidateChronoYear,
 } from './chronoLogic';
 import {
   applyAdminSnakePickOverride,
@@ -225,12 +227,29 @@ export function applyPlayerAction(
         rejectReason = 'MISSING_VALUE';
         break;
       }
+      let finalSubmittedValue: string | number = payload.value as string | number;
+      if (
+        next.round.gameStage === 'TIMEJINX' &&
+        next.round.chronoSubRound === 'CHRONO_SUB2_TRAP' &&
+        (next.round.chronoPhase || 'YEAR_GUESS') === 'YEAR_GUESS'
+      ) {
+        const validation = snapAndValidateChronoYear(
+          next.round,
+          teamId,
+          Number(payload.value)
+        );
+        if (!force && !validation.isValid) {
+          rejectReason = 'INVALID_TRAPPED_YEAR_PARITY_OR_STEP';
+          break;
+        }
+        finalSubmittedValue = validation.snappedYear;
+      }
       const elapsedMs = next.round.timerStartedAt
         ? Math.max(0, hostNow - next.round.timerStartedAt)
         : 0;
       next.submissions[teamId] = {
         teamId,
-        value: payload.value as string | number,
+        value: finalSubmittedValue,
         secondaryValue:
           typeof payload.secondaryValue === 'string' ? payload.secondaryValue : undefined,
         submittedAt: hostNow,
@@ -527,9 +546,11 @@ export interface CompactSyncState
     | 'lastManPart2Questions'
     | 'transactions'
     | 'round'
+    | 'teams'
     | 'teamSessionTokens'
     | 'securityWarnings'
   > {
+  teams: Record<TeamId, Partial<Team> & Pick<Team, 'id' | 'coins' | 'shields'>>;
   round: CompactRoundConfig;
   transactions: CompactTransaction[];
   /** Only included if Host actually edited/added Toy Factory datasets vs initialData.ts */
@@ -663,6 +684,7 @@ export function stripStaticDataForSync(state: KrampusGameState): CompactSyncStat
             assignments: (state.round.toyFactory.assignments || []).map((a) => {
               const hideRealValue =
                 !isRevealed &&
+                !state.round.toyFactory?.game3CardsUnlocked &&
                 (a.isMystery ||
                   (state.round.toyFactory?.phase !== 'PREP_10S' &&
                     state.round.toyFactory?.phase !== 'SHUFFLE_BUFFER_10S'));
@@ -704,6 +726,70 @@ export function stripStaticDataForSync(state: KrampusGameState): CompactSyncStat
     }
   }
 
+  // Compact Game 2.2 Tactical Reveal: omit verbose legacy chronoKillFeed & Host-only gacha override to stay well under < 3 KB
+  delete compactRound.chronoForcedGachaEffect;
+  delete compactRound.chronoKillFeed;
+  if (compactRound.chronoPhase !== 'SPIN_WHEEL') {
+    delete compactRound.chronoLastSpin;
+  }
+  if (compactRound.chronoPhase !== 'GAME2_2_EVENT') {
+    delete compactRound.chronoEventLogs;
+  }
+  if (compactRound.chronoPhase !== 'GAME2_2_TACTICAL_REVEAL') {
+    if (!compactRound.chronoRawAttacks?.length) delete compactRound.chronoRawAttacks;
+    if (!compactRound.chronoEventEffects?.length) delete compactRound.chronoEventEffects;
+    if (
+      compactRound.chronoTeamSummaries &&
+      Object.keys(compactRound.chronoTeamSummaries).length === 0
+    ) {
+      delete compactRound.chronoTeamSummaries;
+    }
+  }
+
+  if (state.round.gameStage === 'TIMEJINX' || state.round.inputMode !== 'MODE_A_CHOICE') {
+    delete compactRound.choices;
+  }
+
+  // Strip default/empty round fields that rehydrateStateFromLocal restores from baseRound
+  if (
+    compactRound.quixortRule ===
+    (preset?.quixortRule || 'เรียงลำดับให้ถูกต้องภายในเวลาที่กำหนด')
+  ) {
+    delete compactRound.quixortRule;
+  }
+  if (!compactRound.quixortItems?.length) delete compactRound.quixortItems;
+  if (!compactRound.snakeDraftOrder?.length) delete compactRound.snakeDraftOrder;
+  if (!compactRound.snakeDraftPicks?.length) delete compactRound.snakeDraftPicks;
+  if (!compactRound.subRound2LockedTeamId) delete compactRound.subRound2LockedTeamId;
+  if (!compactRound.auctionWinnerTeamId) delete compactRound.auctionWinnerTeamId;
+  if (!compactRound.lastOpenedDoorKey) delete compactRound.lastOpenedDoorKey;
+  if (!compactRound.cowardFreePick) delete compactRound.cowardFreePick;
+  if (!compactRound.auctionWinningBid) delete compactRound.auctionWinningBid;
+  if (
+    compactRound.chronoFastFingerClaims &&
+    Object.keys(compactRound.chronoFastFingerClaims).length === 0
+  ) {
+    delete compactRound.chronoFastFingerClaims;
+  }
+  if (compactRound.chronoTrueTraps && Object.keys(compactRound.chronoTrueTraps).length === 0) {
+    delete compactRound.chronoTrueTraps;
+  }
+  if (!compactRound.chronoEventEffects?.length) {
+    delete compactRound.chronoEventEffects;
+  }
+  if (state.round.gameStage !== 'POLL_MINE') {
+    delete compactRound.eightDoorsSubRound;
+    delete compactRound.auctionIteration;
+  }
+  if (state.round.inputMode !== 'MODE_D_SECRET') {
+    delete compactRound.modeDSubType;
+    delete compactRound.uniqueRule;
+    delete compactRound.wagerMultiplier;
+  }
+  if (state.round.gameStage !== 'QUIXORT') {
+    delete compactRound.activeTeamId;
+  }
+
   if (preset) {
     if (compactRound.title === preset.title) delete compactRound.title;
     if (compactRound.subtitle === preset.subtitle) delete compactRound.subtitle;
@@ -742,6 +828,26 @@ export function stripStaticDataForSync(state: KrampusGameState): CompactSyncStat
     SYNC_MAX_PROCESSED_ACTION_IDS
   );
 
+  // 4b. Compact teams: omit static strings (name, motto, color, icon) when unchanged from INITIAL_TEAMS
+  const compactTeams = {} as CompactSyncState['teams'];
+  for (const tid of TEAM_ORDER) {
+    const t = state.teams[tid];
+    const def = INITIAL_TEAMS[tid];
+    compactTeams[tid] = {
+      id: t.id,
+      coins: t.coins,
+      shields: t.shields,
+      ...(t.name !== def.name ? { name: t.name } : {}),
+      ...(t.motto !== def.motto ? { motto: t.motto } : {}),
+      ...(t.color !== def.color ? { color: t.color } : {}),
+      ...(t.icon !== def.icon ? { icon: t.icon } : {}),
+      ...(t.isInKillingFloor ? { isInKillingFloor: true } : {}),
+      ...(t.isRegistered ? { isRegistered: true } : {}),
+      ...(t.roster && t.roster.length > 0 ? { roster: t.roster } : {}),
+      ...(t.toyFactoryCurse ? { toyFactoryCurse: true } : {}),
+    };
+  }
+
   const compact: CompactSyncState = {
     version: state.version,
     stateVersion: state.stateVersion,
@@ -761,7 +867,7 @@ export function stripStaticDataForSync(state: KrampusGameState): CompactSyncStat
     ...(state.imageOverlayCaption ? { imageOverlayCaption: state.imageOverlayCaption } : {}),
     ...(state.soundboardCue ? { soundboardCue: state.soundboardCue } : {}),
     krampusAlertMessage: state.krampusAlertMessage,
-    teams: state.teams,
+    teams: compactTeams,
     round: compactRound,
     submissions: state.submissions,
     buzzerQueue: state.buzzerQueue,

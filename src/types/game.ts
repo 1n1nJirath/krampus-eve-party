@@ -103,6 +103,26 @@ export interface ChronoKillFeedEntry {
   text: string;
 }
 
+export interface ChronoRawAttack {
+  fromTeamId: string;
+  toTeamId: string;
+  count: number;
+}
+
+export interface ChronoTacticalEventEffect {
+  type: 'REFLECT' | 'FINE' | 'SHATTER';
+  teamId: string;
+  value: number;
+  label: string;
+}
+
+export interface ChronoTeamTacticalSummary {
+  rawIncomingTraps: number;
+  shieldsActivated: number;
+  effectiveShields: number;
+  netTrapsReceived: number;
+}
+
 export type YearUnit = 'AD' | 'BE';
 
 export type ToyFactoryPhase =
@@ -256,6 +276,8 @@ export interface ToyFactoryState {
   shuffleUsedThisRound: boolean;
   revealSlots: ToyFactoryRevealSlot[];
   mysterySpotlightActive?: boolean;
+  /** Game 3: Host toggle to unlock and reveal assigned player cards on /play after timer/round ends */
+  game3CardsUnlocked?: boolean;
 }
 
 export type RoundStatus = 'IDLE' | 'ACTIVE' | 'LOCKED' | 'REVEALED';
@@ -355,10 +377,22 @@ export interface RoundConfig {
   chronoTrueTraps?: Partial<Record<TeamId, number>>;
   /** Game 2.2: Structured Esports-style Tactical Kill Feed entries */
   chronoKillFeed?: ChronoKillFeedEntry[];
+  /** Game 2.2: Pre-shield raw trap throws submitted per (fromTeamId, toTeamId) pair */
+  chronoRawAttacks?: ChronoRawAttack[];
+  /** Game 2.2: Brutal event effects triggered during Tactical Reveal (REFLECT | FINE | SHATTER) */
+  chronoEventEffects?: ChronoTacticalEventEffect[];
+  /** Game 2.2: Per-team tactical clash summary (rawIncomingTraps, shieldsActivated, effectiveShields, netTrapsReceived) */
+  chronoTeamSummaries?: Record<string, ChronoTeamTacticalSummary>;
   /** Game 2.2: Host toggle to show/skip Tactical Kill Feed Reveal screen (default true) */
   chronoShowTacticalReveal?: boolean;
   /** Game 2.3: Host toggle for Offline Physical Musical Chairs display ('full_row' | 'anchors_only') */
   offlineChairMode?: 'full_row' | 'anchors_only';
+  /** Game 2.3: Seat-Assignment map (chair index '1'..'10' or year string -> TeamId) for Offline Musical Chairs */
+  offlineChairAssignments?: Record<string, TeamId>;
+  /** Game 2.2: Tracks whether the Rules/Demo modal is open and blocking wheel spins */
+  isDemoOpen?: boolean;
+  /** Game 2.2: Timestamp/nonce when the current Brutal Event was drawn (triggers 3x3 Roulette animation on /display) */
+  chronoEventDrawnAt?: number;
   chronoFastFingerClaims?: Record<string, TeamId>;
   toyFactory?: ToyFactoryState;
   lastMan?: LastManStandingState;

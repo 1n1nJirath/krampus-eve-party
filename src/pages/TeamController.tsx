@@ -19,6 +19,7 @@ import { useGame, storeTeamSessionToken } from '../context/GameContext';
 import {
   BLACK_MARKET_ITEMS,
   CURSE_CATALOG,
+  DOOR_LABELS,
   TEAM_ORDER,
   getActiveTeamIds,
   getChronoNetTraps,
@@ -27,13 +28,20 @@ import {
   getSuggestedSafeRange,
 } from '../data/initialData';
 import {
+  computeTeamRoundCoinDelta,
+  getAnswerOutcomeFeedbackStyle,
+  shouldShowQuestionOnPlayerScreen,
+} from '../logic/adminFlowLogic';
+import {
   isToyFactoryPeekWindowOpen,
   shouldMountToyFactoryItems,
 } from '../logic/toyFactoryLogic';
 import {
   CHRONO_WHEEL_WEDGES,
+  computeChronoSliderBounds,
   getChronoBrutalEventMeta,
   isTeamRichestRank1,
+  snapChronoYearToGrid,
 } from '../logic/chronoLogic';
 import { LastManShopItemId, TeamId } from '../types/game';
 import { CountdownTimer } from '../components/CountdownTimer';
@@ -229,12 +237,23 @@ export const TeamController: React.FC = () => {
     setDraftRank1Door(null);
     setDraftRank8Door(null);
     setActivePolaritySlot('RANK1');
-    const minY = round.yearMin ?? (round.yearUnit === 'BE' ? 2520 : 1980);
-    const maxY = round.yearMax ?? (round.yearUnit === 'BE' ? 2569 : 2026);
-    setDraftSliderYear(Math.round((minY + maxY) / 2));
+    const bounds = computeChronoSliderBounds(
+      round,
+      selectedTeamId || 'team1'
+    );
+    setDraftSliderYear(bounds.defaultYear);
     setDraftTrapAllocations({});
     setDraftShieldsToActivate(0);
-  }, [round.id, round.eightDoorsSubRound, round.auctionIteration, round.chronoSubRound, round.chronoPhase, round.status]);
+  }, [
+    round.id,
+    round.presetId,
+    round.eightDoorsSubRound,
+    round.auctionIteration,
+    round.chronoSubRound,
+    round.chronoPhase,
+    round.status,
+    selectedTeamId,
+  ]);
 
   const handleSelectTeam = (tid: TeamId) => {
     setSelectedTeamId(tid);
@@ -739,39 +758,43 @@ export const TeamController: React.FC = () => {
           </div>
         )}
 
-        {/* Compact Question & Timer Card (Hidden question text while Standby IDLE!) */}
-        <div className="rounded-2xl bg-[#EFE2D2] text-[#352D45] border-[3px] border-[#352D45] shadow-[0_5px_0_#352D45] p-3.5">
-          <div className="flex items-center justify-between gap-2 mb-1.5">
-            <span className="px-2.5 py-0.5 rounded-full bg-[#B94B50] border border-[#352D45] text-[#EFE2D2] font-manor-display text-[11px] font-bold truncate">
-              {round.title}
-            </span>
-            <CountdownTimer size="sm" />
+        {/* Compact Question & Timer Card (Strictly hidden on LOBBY, WORLD_MAP, FINALE, and before Host starts!) */}
+        {round.gameStage !== 'LOBBY' &&
+          round.gameStage !== 'WORLD_MAP' &&
+          round.gameStage !== 'FINALE' && (
+          <div className="rounded-2xl bg-[#EFE2D2] text-[#352D45] border-[3px] border-[#352D45] shadow-[0_5px_0_#352D45] p-3.5">
+            <div className="flex items-center justify-between gap-2 mb-1.5">
+              <span className="px-2.5 py-0.5 rounded-full bg-[#B94B50] border border-[#352D45] text-[#EFE2D2] font-manor-display text-[11px] font-bold truncate">
+                {round.title}
+              </span>
+              <CountdownTimer size="sm" />
+            </div>
+            {round.gameStage === 'TIMEJINX' &&
+            round.chronoSubRound === 'CHRONO_SUB2_TRAP' &&
+            round.chronoPhase !== 'YEAR_GUESS' ? (
+              <p className="font-manor-display text-sm md:text-base font-bold text-[#352D45] leading-snug">
+                {round.chronoPhase === 'SPIN_WHEEL'
+                  ? '🎡 เฟสที่ 1: หมุนกงล้อเสบียงนรก 12 ช่อง'
+                  : round.chronoPhase === 'GAME2_2_EVENT'
+                  ? '⚠️ เฟสที่ 2: กฎพิเศษประจำรอบนี้'
+                  : round.chronoPhase === 'GAME2_2_TACTICAL_REVEAL'
+                  ? '💥 เฟสที่ 4: สรุปผลระเบิด & โล่ป้องกัน (รอเปิดโจทย์คำถาม...)'
+                  : '💣 เฟสที่ 3: ปาระเบิดใส่คู่แข่ง & 🛡️ ยกโล่ป้องกันตัว'}
+              </p>
+            ) : !shouldShowQuestionOnPlayerScreen(round) ? (
+              <p className="font-manor-display text-sm md:text-base font-bold text-[#352D45] leading-snug">
+                ⏸️ เตรียมพร้อมรอสัญญาณเริ่มเกมจาก Host...
+              </p>
+            ) : (
+              <>
+                <p className="font-manor-display text-sm md:text-base font-bold text-[#352D45] leading-snug">
+                  {round.questionText}
+                </p>
+                <p className="text-xs text-[#77718B] font-bold mt-1">{round.subtitle}</p>
+              </>
+            )}
           </div>
-          {round.gameStage === 'TIMEJINX' &&
-          round.chronoSubRound === 'CHRONO_SUB2_TRAP' &&
-          round.chronoPhase !== 'YEAR_GUESS' ? (
-            <p className="font-manor-display text-sm md:text-base font-bold text-[#352D45] leading-snug">
-              {round.chronoPhase === 'SPIN_WHEEL'
-                ? '🎡 เฟสที่ 1: หมุนกงล้อเสบียงนรก 12 ช่อง (ซ่อนโจทย์จนกว่าจะวางกับดักเสร็จ)'
-                : round.chronoPhase === 'GAME2_2_EVENT'
-                ? '⚠️ เฟสที่ 2: กฎนรกประจำรอบ (ซ่อนโจทย์จนกว่าจะวางกับดักเสร็จ)'
-                : round.chronoPhase === 'GAME2_2_TACTICAL_REVEAL'
-                ? '💥 เฟสที่ 4: สรุปผลระเบิด & โล่ป้องกัน (รอเปิดโจทย์คำถาม...)'
-                : '💣 เฟสที่ 3: ปาระเบิดใส่คู่แข่ง & 🛡️ ยกโล่ป้องกันตัว (ซ่อนโจทย์จนกว่าจะวางกับดักเสร็จ)'}
-            </p>
-          ) : round.status === 'IDLE' &&
-          round.gameStage !== 'LOBBY' &&
-          round.gameStage !== 'WORLD_MAP' ? (
-            <p className="font-manor-display text-sm md:text-base font-bold text-[#352D45] leading-snug">
-              ⏸️ เตรียมพร้อมรอสัญญาณเริ่มเกมจาก Host...
-            </p>
-          ) : (
-            <p className="font-manor-display text-sm md:text-base font-bold text-[#352D45] leading-snug">
-              {round.questionText}
-            </p>
-          )}
-          <p className="text-xs text-[#77718B] font-bold mt-1">{round.subtitle}</p>
-        </div>
+        )}
 
         {/* Waiting / Ready Overlay if in LOBBY, WORLD_MAP, or Round is IDLE */}
         {(round.gameStage === 'LOBBY' || round.gameStage === 'WORLD_MAP') && (
@@ -837,55 +860,98 @@ export const TeamController: React.FC = () => {
           )}
 
         {/* ==========================================================
-            ALREADY SUBMITTED STATE
+            ALREADY SUBMITTED STATE + UNIVERSAL REVEAL OUTCOME FEEDBACK
         ========================================================== */}
         {round.status !== 'IDLE' &&
           round.inputMode !== 'MODE_C_BUZZER' &&
           !(round.gameStage === 'TRIVIA_MURDER' && round.lastMan) &&
-          mySubmission && (
-            <div className="flex-1 flex flex-col items-center justify-center rounded-3xl bg-gradient-to-b from-emerald-950/80 to-slate-950 border-2 border-emerald-400 p-6 text-center shadow-[0_0_30px_rgba(16,185,129,0.25)] my-2">
-              <CheckCircle2 className="w-16 h-16 text-emerald-400 mb-3" />
-              <div className="text-xs font-mono uppercase tracking-widest text-emerald-300 font-bold">
-                LOCKED IN • ส่งคำตอบสำเร็จ
-              </div>
-              <h2 className="text-2xl font-black text-white mt-1">
-                บันทึกคำตอบของ Team {team.number} แล้ว!
-              </h2>
+          mySubmission && (() => {
+            const roundDelta = isRevealed ? computeTeamRoundCoinDelta(state, selectedTeamId) : 0;
+            const outcomeStyle = getAnswerOutcomeFeedbackStyle(roundDelta);
+            const isTacticalAllocateLock =
+              round.gameStage === 'TIMEJINX' &&
+              round.chronoSubRound === 'CHRONO_SUB2_TRAP' &&
+              (round.chronoPhase === 'TRAP_PLACEMENT' ||
+                round.chronoPhase === 'GAME2_2_TACTICAL_ALLOCATE');
+            const isZeroAllocationPray =
+              isTacticalAllocateLock &&
+              Number(mySubmission.value) === 0 &&
+              !mySubmission.secondaryValue;
 
-              <div className="my-4 px-6 py-4 rounded-2xl bg-black/60 border border-white/10 w-full">
-                <div className="text-xs text-slate-300 mb-1">ข้อมูลที่ส่ง:</div>
-                <div className="text-2xl md:text-3xl font-mono font-black text-amber-300">
-                  {(round.inputMode === 'MODE_D_SECRET' ||
-                    (isEightDoorsGame && subRound === 'SUB2_AUCTION')) &&
-                  !isRevealed
-                    ? '🔒 เก็บเป็นความลับ'
-                    : isEightDoorsGame && subRound === 'SUB3_POLARITY'
-                    ? `อันดับ #1 = [ ${mySubmission.value} ] • อันดับ #8 = [ ${mySubmission.secondaryValue} ]`
-                    : isEightDoorsGame &&
-                      subRound === 'SUB2_DOOR_AND_BET' &&
-                      round.auctionWinnerTeamId !== selectedTeamId
-                    ? String(mySubmission.value) === 'SAFE'
-                      ? '🛡️ ทายว่ารอด (ถูก)'
-                      : '💀 ทายว่าพัง (ผิด)'
-                    : String(mySubmission.value)}
-                </div>
-                {mySubmission.secondaryValue &&
-                  isRevealed &&
-                  !(isEightDoorsGame && subRound === 'SUB3_POLARITY') && (
-                    <div className="text-sm font-bold text-amber-200 mt-1">
-                      ({mySubmission.secondaryValue})
-                    </div>
-                  )}
-                <div className="text-xs font-mono text-slate-300 mt-2">
-                  ความเร็ว: {(mySubmission.elapsedMs / 1000).toFixed(3)} วินาที ({mySubmission.elapsedMs} ms)
-                </div>
-              </div>
+            return (
+              <div
+                className={`flex-1 flex flex-col items-center justify-center rounded-3xl p-6 text-center my-2 transition-all ${
+                  isRevealed
+                    ? outcomeStyle.containerClass
+                    : 'bg-gradient-to-b from-emerald-950/80 to-slate-950 border-2 border-emerald-400 shadow-[0_0_30px_rgba(16,185,129,0.25)]'
+                }`}
+              >
+                {isRevealed ? (
+                  <div
+                    className={`px-4 py-1.5 rounded-full font-mono font-black text-base border-2 mb-3 shadow ${outcomeStyle.badgeClass}`}
+                  >
+                    {outcomeStyle.badgeText}
+                  </div>
+                ) : isZeroAllocationPray ? (
+                  <div className="text-5xl mb-3 animate-bounce">🙏</div>
+                ) : (
+                  <CheckCircle2 className="w-16 h-16 text-emerald-400 mb-3" />
+                )}
 
-              <p className="text-xs text-slate-300">
-                รอดูผลเฉลยพร้อมกันบนจอ Projector ใหญ่!
-              </p>
-            </div>
-          )}
+                <div className="text-xs font-mono uppercase tracking-widest text-emerald-300 font-bold">
+                  {isRevealed
+                    ? 'ROUND RESULT • ผลคะแนนรอบนี้'
+                    : 'LOCKED IN • ส่งคำตอบสำเร็จ'}
+                </div>
+
+                <h2 className="text-2xl font-black text-white mt-1">
+                  {isZeroAllocationPray
+                    ? '🙏 พนมมือสวดมนต์เรียบร้อย... รอลุ้นชะตากรรมจากกับดักเพื่อน!'
+                    : `บันทึกคำตอบของ Team ${team.number} แล้ว!`}
+                </h2>
+
+                <div className="my-4 px-6 py-4 rounded-2xl bg-black/60 border border-white/10 w-full">
+                  <div className="text-xs text-slate-300 mb-1">ข้อมูลที่ส่ง:</div>
+                  <div className="text-2xl md:text-3xl font-mono font-black text-amber-300">
+                    {isZeroAllocationPray
+                      ? '🙏 0 💣 / 0 🛡️ (สวดมนต์ภาวนา)'
+                      : (round.inputMode === 'MODE_D_SECRET' ||
+                          (isEightDoorsGame && subRound === 'SUB2_AUCTION')) &&
+                        !isRevealed
+                      ? '🔒 เก็บเป็นความลับ'
+                      : isEightDoorsGame && subRound === 'SUB3_POLARITY'
+                      ? `เก้าอี้ [ ${mySubmission.value} ]${
+                          mySubmission.secondaryValue ? ` & [ ${mySubmission.secondaryValue} ]` : ''
+                        }`
+                      : isEightDoorsGame &&
+                        subRound === 'SUB2_DOOR_AND_BET' &&
+                        round.auctionWinnerTeamId !== selectedTeamId
+                      ? String(mySubmission.value) === 'SAFE'
+                        ? '🛡️ ทายว่ารอด (ถูก)'
+                        : '💀 ทายว่าพัง (ผิด)'
+                      : String(mySubmission.value)}
+                  </div>
+                  {mySubmission.secondaryValue &&
+                    isRevealed &&
+                    !(isEightDoorsGame && subRound === 'SUB3_POLARITY') && (
+                      <div className="text-sm font-bold text-amber-200 mt-1">
+                        ({mySubmission.secondaryValue})
+                      </div>
+                    )}
+                  <div className="text-xs font-mono text-slate-300 mt-2">
+                    ความเร็ว: {(mySubmission.elapsedMs / 1000).toFixed(3)} วินาที (
+                    {mySubmission.elapsedMs} ms)
+                  </div>
+                </div>
+
+                <p className="text-xs text-slate-300">
+                  {isRevealed
+                    ? 'ผลคะแนนถูกอัปเดตเข้ายอดเหรียญศักดิ์สิทธิ์ (฿) เรียบร้อยแล้ว'
+                    : 'รอดูผลเฉลยพร้อมกันบนจอ Projector ใหญ่!'}
+                </p>
+              </div>
+            );
+          })()}
 
         {/* ==========================================================
             OPTIMISTIC PENDING SUBMISSION CARD (2s Auto-Retry until Host ACK)
@@ -985,6 +1051,33 @@ export const TeamController: React.FC = () => {
           const minNextBid = highestBid > 0 ? highestBid + 50 : 50;
           const cannotAffordBid = team.coins < minNextBid;
 
+          // Requirement 2C: Game 1.3 Offline Musical Chairs card renders across ACTIVE, LOCKED, and REVEALED (never blank/black!)
+          if (subRound === 'SUB3_POLARITY') {
+            return (
+              <div className="flex-1 flex flex-col items-center justify-center rounded-3xl bg-gradient-to-b from-purple-950/95 via-slate-900 to-slate-950 border-4 border-amber-400 p-6 text-center shadow-[0_0_40px_rgba(245,158,11,0.3)] gap-5 my-2">
+                <div className="text-6xl animate-bounce">🪑</div>
+                <div className="px-4 py-1.5 rounded-full bg-amber-400 text-slate-950 font-mono font-black text-xs uppercase tracking-wider">
+                  GAME 1.3 • OFFLINE MUSICAL CHAIRS (8 CHAIRS)
+                </div>
+                <div className="w-full rounded-2xl bg-black/75 border-2 border-white/20 p-5">
+                  <div className="text-xs font-bold text-amber-300 uppercase mb-1.5">
+                    คำถามประจำรอบนี้
+                  </div>
+                  <h2 className="text-xl md:text-2xl font-black text-white leading-snug">
+                    {round.questionText}
+                  </h2>
+                </div>
+                <div className="w-full rounded-2xl bg-emerald-500 text-slate-950 border-4 border-white px-5 py-4 font-black text-lg md:text-xl shadow-[0_0_30px_rgba(16,185,129,0.5)] leading-snug">
+                  🏃‍♂️ รอบออฟไลน์! ดูโจทย์แล้ววิ่งไปนั่งเก้าอี้หน้าห้องได้เลย
+                </div>
+                <p className="text-xs font-bold text-slate-300">
+                  ดูตัวเลือกเก้าอี้ 1 (A) ถึง เก้าอี้ {round.choiceCount} (
+                  {DOOR_LABELS[round.choiceCount - 1] || 'H'}) เรียงซ้ายไปขวาบนจอใหญ่ (/display)
+                </p>
+              </div>
+            );
+          }
+
           return (
           <div className="flex-1 flex flex-col justify-between gap-3">
             {!isRoundActive ? (
@@ -1005,6 +1098,15 @@ export const TeamController: React.FC = () => {
                   <p className="text-xs text-slate-300">
                     คิวที่ {Math.min(snakeIdx + 1, snakeOrder.length)}/{snakeOrder.length} • โซนปลอดภัย: อันดับ #{safeMin}–#{safeMax} (+300 ฿/บาน • เปิดครบ 8 บานไม่เจอ -200 ฿)
                   </p>
+                  { isRevealed && (() => {
+                    const delta = computeTeamRoundCoinDelta(state, selectedTeamId);
+                    const style = getAnswerOutcomeFeedbackStyle(delta);
+                    return (
+                      <div className={`mt-2 px-4 py-1.5 rounded-full font-mono font-black text-sm border-2 ${style.badgeClass}`}>
+                        {style.badgeText}
+                      </div>
+                    );
+                  })()}
                 </div>
               ) : (
               <>
@@ -1390,26 +1492,14 @@ export const TeamController: React.FC = () => {
             const maxY = round.yearMax ?? (round.yearUnit === 'BE' ? 2569 : 2026);
             const unitLabel = maxY < 1000 ? '' : round.yearUnit === 'BE' ? 'พ.ศ.' : 'ค.ศ.';
             const netTraps = chronoSub === 'CHRONO_SUB2_TRAP' ? getChronoNetTraps(round, selectedTeamId) : 0;
-            const isParityTrap = chronoSub === 'CHRONO_SUB2_TRAP' && netTraps === 1;
-            const step = chronoSub === 'CHRONO_SUB2_TRAP' ? getChronoSliderStep(netTraps) : 1;
-            const parityBit = draftParity === 'EVEN' ? 0 : 1;
-            const sliderMin = isParityTrap
-              ? minY % 2 === parityBit
-                ? minY
-                : minY + 1
-              : step > 1
-              ? Math.ceil(minY / step) * step
-              : minY;
-            const sliderMax = isParityTrap
-              ? maxY % 2 === parityBit
-                ? maxY
-                : maxY - 1
-              : step > 1
-              ? Math.floor(maxY / step) * step
-              : maxY;
-            const clampedSliderYear = Math.min(
+            const sliderBounds = computeChronoSliderBounds(round, selectedTeamId, netTraps);
+            const { lockedParity, step, sliderMin, sliderMax } = sliderBounds;
+            const lockedParityText = lockedParity === 'EVEN' ? 'เลขคู่' : 'เลขคี่';
+            const clampedSliderYear = snapChronoYearToGrid(
+              draftSliderYear,
+              sliderMin,
               sliderMax,
-              Math.max(sliderMin, Math.round((draftSliderYear - sliderMin) / step) * step + sliderMin)
+              step
             );
 
             const myQuota = round.chronoQuotas?.[selectedTeamId] ?? 0;
@@ -1445,13 +1535,22 @@ export const TeamController: React.FC = () => {
             return (
             <div className="flex-1 flex flex-col justify-between gap-3">
               {chronoSub === 'CHRONO_SUB2_TRAP' && chronoPhase === 'SPIN_WHEEL' ? (
-                /* Sub2 Phase 1: 12-Wedge Gacha Wheel Spin (Anti-Spoiler: Hold inventory while SPINNING) */
+                /* Sub2 Phase 1: 12-Wedge Gacha Wheel Spin (Anti-Spoiler + Demo Lock Gate + Pill Separation) */
                 <div className="flex-1 flex flex-col items-center justify-center rounded-3xl bg-slate-900/95 border-2 border-amber-400 p-6 text-center gap-4 my-auto">
                   <div className="text-5xl">🎡</div>
                   <div className="inline-block px-3 py-0.5 rounded-full bg-amber-400 text-black font-mono font-black text-xs uppercase">
                     GAME 2.2 • 12-WEDGE GACHA WHEEL
                   </div>
-                  {round.chronoSpinStatus === 'SPINNING' &&
+                  {round.isDemoOpen ? (
+                    <>
+                      <h3 className="text-xl font-black text-amber-300">
+                        📖 รอ Host อธิบายกติกาและปิดหน้าต่าง Demo ก่อนหมุนกงล้อ...
+                      </h3>
+                      <p className="text-xs text-slate-300">
+                        ปุ่มหมุนวงล้อจะปลดล็อกทันทีเมื่อ Host ปิดหน้าต่างอธิบายกติกา
+                      </p>
+                    </>
+                  ) : round.chronoSpinStatus === 'SPINNING' &&
                   round.chronoLastSpin?.teamId === selectedTeamId ? (
                     <>
                       <h3 className="text-2xl font-black text-amber-300 animate-pulse">
@@ -1466,8 +1565,14 @@ export const TeamController: React.FC = () => {
                       <h3 className="text-2xl font-black text-emerald-300">
                         “{mySpunWedge.name}”
                       </h3>
-                      <div className="px-5 py-3 rounded-2xl bg-black/75 border-2 border-emerald-400 text-2xl font-mono font-black text-amber-300">
-                        💣 กับดัก {mySpunWedge.traps} ลูก • 🛡️ โล่ {mySpunWedge.shields} ใบ
+                      {/* Requirement 7: Separate Traps and Shields into two distinct side-by-side stat pills with whitespace-nowrap */}
+                      <div className="flex flex-wrap items-center justify-center gap-3 w-full">
+                        <span className="px-4 py-2.5 rounded-2xl bg-red-950/90 border-2 border-red-400 text-lg md:text-xl font-mono font-black text-amber-300 whitespace-nowrap shadow">
+                          💣 กับดัก: {mySpunWedge.traps} อัน
+                        </span>
+                        <span className="px-4 py-2.5 rounded-2xl bg-sky-950/90 border-2 border-sky-400 text-lg md:text-xl font-mono font-black text-sky-200 whitespace-nowrap shadow">
+                          🛡️ โล่: {mySpunWedge.shields} อัน
+                        </span>
                       </div>
                       <p className="text-xs text-slate-300">
                         บริหารเสบียงชุดนี้ให้ดีตลอดทั้ง 3 รอบของด่านย่อย 2.2!
@@ -1484,10 +1589,10 @@ export const TeamController: React.FC = () => {
                       </p>
                       <SafeActionButton
                         type="button"
-                        disabled={isAnyActionPending}
+                        disabled={isAnyActionPending || Boolean(round.isDemoOpen)}
                         loadingText="🎡 กำลังหมุนวงล้อลุ้นชะตา..."
                         onClick={() => spinChronoWheel(selectedTeamId)}
-                        className="w-full py-5 rounded-2xl bg-gradient-to-r from-amber-500 via-yellow-400 to-amber-500 text-slate-950 font-black text-xl uppercase shadow-[0_0_30px_rgba(245,158,11,0.6)] active:scale-95"
+                        className="w-full py-5 rounded-2xl bg-gradient-to-r from-amber-500 via-yellow-400 to-amber-500 text-slate-950 font-black text-xl uppercase shadow-[0_0_30px_rgba(245,158,11,0.6)] active:scale-95 disabled:opacity-50"
                       >
                         🎰 กดหมุนกงล้อ 12 ช่องทันที!
                       </SafeActionButton>
@@ -1510,20 +1615,22 @@ export const TeamController: React.FC = () => {
                   )}
                 </div>
               ) : chronoSub === 'CHRONO_SUB2_TRAP' && chronoPhase === 'GAME2_2_EVENT' ? (
-                /* Sub2 Phase 2: Brutal Pre-Tactical Event Warning Card */
+                /* Sub2 Phase 2: Brutal Pre-Tactical Event Warning Card (Requirement 9: Clean wording, only Event Title & rule description) */
                 <div className="flex-1 flex flex-col items-center justify-center rounded-3xl bg-gradient-to-b from-red-950 to-slate-950 border-2 border-red-500 p-6 text-center gap-3 my-auto">
                   <div className="text-5xl">{activeBrutalEvent?.icon || '⚠️'}</div>
-                  <div className="inline-block px-3 py-0.5 rounded-full bg-red-600 text-white font-mono font-black text-xs uppercase">
-                    BRUTAL PRE-TACTICAL EVENT
-                  </div>
                   <h3 className="text-2xl font-black text-amber-300">
                     {activeBrutalEvent?.title || 'กฎพิเศษประจำข้อนี้'}
                   </h3>
                   <p className="text-sm font-bold text-white bg-black/60 border border-red-400/50 rounded-2xl p-4">
                     {activeBrutalEvent?.ruleSummary}
                   </p>
-                  <div className="text-xs font-mono text-amber-200">
-                    คลังเสบียงปัจจุบันของคุณ: 💣 {myQuota} ลูก • 🛡️ {myShieldInv} ใบ
+                  <div className="flex flex-wrap items-center justify-center gap-2 text-xs font-mono">
+                    <span className="px-3 py-1 rounded-xl bg-red-950/90 border border-red-400 text-amber-200 whitespace-nowrap font-bold">
+                      💣 กับดัก: {myQuota} อัน
+                    </span>
+                    <span className="px-3 py-1 rounded-xl bg-sky-950/90 border border-sky-400 text-sky-200 whitespace-nowrap font-bold">
+                      🛡️ โล่: {myShieldInv} อัน
+                    </span>
                   </div>
                 </div>
               ) : chronoSub === 'CHRONO_SUB2_TRAP' &&
@@ -1542,15 +1649,42 @@ export const TeamController: React.FC = () => {
                     <div className="text-xl font-black text-rose-300">
                       โดนกับดักสุทธิ: {netTraps} ลูก (
                       {netTraps === 0
-                        ? 'เลื่อนได้ปกติทีละ 1 ปี'
+                        ? 'เลื่อนได้ปกติทีละ 1'
                         : netTraps === 1
-                        ? 'บังคับเลือกปีคู่/คี่'
-                        : `เลื่อนได้ทีละ ${step} ปี`}
+                        ? `🔒 ล็อกเฉพาะ${lockedParityText}เท่านั้น!`
+                        : `🔒 บังคับทีละ ${step} (หาร ${step} ลงตัว)`}
                       )
                     </div>
                   </div>
                   <p className="text-xs text-slate-300">
-                    เตรียมพร้อม! รอ Host กดเปิดแถบเลื่อนทายปี...
+                    เตรียมพร้อม! รอ Host กดเปิดแถบเลื่อนคำตอบ...
+                  </p>
+                </div>
+              ) : chronoSub === 'CHRONO_SUB3_FAST_FINGER' ? (
+                /* Sub3 (Game 2.3): โหมดออฟไลน์เก้าอี้ดนตรี 10 ตัว (Read-Only Offline Screen across ACTIVE/LOCKED/REVEALED) */
+                <div className="flex-1 flex flex-col items-center justify-center rounded-3xl bg-gradient-to-b from-emerald-950/95 via-slate-900 to-slate-950 border-4 border-amber-400 p-6 text-center shadow-[0_0_40px_rgba(245,158,11,0.3)] gap-5 my-2">
+                  <div className="text-6xl animate-bounce">🪑</div>
+                  <div className="px-4 py-1.5 rounded-full bg-amber-400 text-slate-950 font-mono font-black text-xs uppercase tracking-wider">
+                    GAME 2.3 • OFFLINE MUSICAL CHAIRS (10 CHAIRS)
+                  </div>
+                  <div className="w-full rounded-2xl bg-black/70 border-2 border-white/20 p-5 space-y-2">
+                    <div className="text-xs font-bold text-amber-300 uppercase">
+                      คำถามประจำรอบนี้
+                    </div>
+                    <h2 className="text-xl md:text-2xl font-black text-white leading-snug">
+                      {round.questionText}
+                    </h2>
+                    <div className="pt-2">
+                      <span className="inline-block px-4 py-1.5 rounded-xl bg-amber-400/20 border-2 border-amber-400 font-mono font-black text-xl text-amber-300">
+                        {minY} — {maxY}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="w-full rounded-2xl bg-emerald-500 text-slate-950 border-4 border-white px-5 py-4 font-black text-lg md:text-xl shadow-[0_0_30px_rgba(16,185,129,0.5)] leading-snug">
+                    🏃‍♂️ รอบออฟไลน์! ดูโจทย์แล้ววิ่งไปนั่งเก้าอี้หน้าห้องได้เลย
+                  </div>
+                  <p className="text-xs font-bold text-slate-300">
+                    ดูลำดับเก้าอี้ที่ 1 ถึง 10 เรียงซ้ายไปขวาบนหน้าจอใหญ่ (/display)
                   </p>
                 </div>
               ) : !isRoundActive ? (
@@ -1561,7 +1695,36 @@ export const TeamController: React.FC = () => {
               ) : chronoSub === 'CHRONO_SUB2_TRAP' &&
                 (chronoPhase === 'TRAP_PLACEMENT' ||
                   chronoPhase === 'GAME2_2_TACTICAL_ALLOCATE') ? (
-                /* Sub2 Phase 3: Tactical Allocate (Throw Traps + Activate Shields) */
+                /* Sub2 Phase 3: Tactical Allocate (Throw Traps + Activate Shields OR Requirement 12 Empty-Inventory Pray Button) */
+                myQuota <= 0 && maxShieldsThisRound <= 0 ? (
+                  <div className="flex-1 flex flex-col items-center justify-center rounded-3xl bg-slate-900/95 border-2 border-amber-500/60 p-6 text-center gap-5 my-auto">
+                    {activeBrutalEvent && (
+                      <div className="w-full rounded-xl bg-red-950/80 border border-red-400 px-3 py-1.5 text-center text-[11px] font-black text-amber-200">
+                        {activeBrutalEvent.icon} {activeBrutalEvent.title}: {activeBrutalEvent.ruleSummary}
+                      </div>
+                    )}
+                    <div className="text-6xl animate-pulse">🙏</div>
+                    <div className="w-full rounded-2xl bg-black/70 border-2 border-amber-400/50 p-5 space-y-2">
+                      <div className="text-base md:text-lg font-black text-amber-300">
+                        🎒 ทรัพยากรหมดเกลี้ยง! ไม่เหลือกับดักหรือโล่ให้ใช้แล้ว
+                      </div>
+                      <p className="text-xs text-slate-300">
+                        {isShieldBlockedByRichestEvent && myShieldInv > 0
+                          ? `คุณมีโล่ ${myShieldInv} ใบ แต่ติดกฎ "หมายหัวคนรวย" ห้ามยกโล่ในรอบนี้!`
+                          : 'กดปุ่มสวดมนต์ภาวนาด้านล่างเพื่อยืนยันความพร้อมในรอบนี้'}
+                      </p>
+                    </div>
+                    <SafeActionButton
+                      type="button"
+                      disabled={isAnyActionPending}
+                      loadingText="กำลังส่งคำภาวนา..."
+                      onClick={() => placeChronoTraps(selectedTeamId, {}, 0)}
+                      className="w-full py-5 rounded-2xl bg-amber-600 hover:bg-amber-500 text-white font-black text-xl shadow-[0_0_30px_rgba(245,158,11,0.55)] border-2 border-amber-300 active:scale-95 flex items-center justify-center gap-2 disabled:opacity-60"
+                    >
+                      🙏 สวดมนต์ภาวนา
+                    </SafeActionButton>
+                  </div>
+                ) : (
                 <>
                   {activeBrutalEvent && (
                     <div className="rounded-xl bg-red-950/80 border border-red-400 px-3 py-1.5 text-center text-[11px] font-black text-amber-200">
@@ -1570,8 +1733,13 @@ export const TeamController: React.FC = () => {
                   )}
 
                   <div className="rounded-2xl bg-amber-950/70 border-2 border-amber-400 p-3 text-center space-y-2">
-                    <div className="text-sm font-black text-amber-300">
-                      💣 คลังระเบิดคงเหลือ: {remainingQuota} / {myQuota} ลูก • 🛡️ คลังโล่: {myShieldInv} ใบ
+                    <div className="flex flex-wrap items-center justify-center gap-2 text-xs font-black">
+                      <span className="px-3 py-1 rounded-xl bg-red-950/90 border border-red-400 text-amber-300 whitespace-nowrap">
+                        💣 กับดักคงเหลือ: {remainingQuota} / {myQuota} อัน
+                      </span>
+                      <span className="px-3 py-1 rounded-xl bg-sky-950/90 border border-sky-400 text-sky-200 whitespace-nowrap">
+                        🛡️ โล่ในคลัง: {myShieldInv} อัน
+                      </span>
                     </div>
 
                     {/* Shield Activation Control */}
@@ -1684,96 +1852,39 @@ export const TeamController: React.FC = () => {
                         draftShieldsToActivate
                       )
                     }
-                    className={`w-full py-4 rounded-2xl font-black text-lg shadow-xl active:scale-95 flex items-center justify-center gap-2 disabled:opacity-60 ${
-                      myQuota <= 0 && maxShieldsThisRound <= 0
-                        ? 'bg-gradient-to-r from-purple-500 via-indigo-400 to-purple-500 text-white'
-                        : 'bg-gradient-to-r from-amber-500 via-amber-400 to-amber-500 text-slate-950'
-                    }`}
+                    className="w-full py-4 rounded-2xl bg-gradient-to-r from-amber-500 via-amber-400 to-amber-500 text-slate-950 font-black text-lg shadow-xl active:scale-95 flex items-center justify-center gap-2 disabled:opacity-60"
                   >
-                    {myQuota <= 0 && maxShieldsThisRound <= 0
-                      ? '🙏 สวดมนต์ภาวนา (ยืนยันพร้อมลุย)'
-                      : `💣 ยืนยันปาระเบิด ${usedQuota} ลูก & 🛡️ ยกโล่ ${draftShieldsToActivate} ใบ`}
+                    {`✅ ยืนยัน (💣 ปาระเบิด ${usedQuota} อัน • 🛡️ ยกโล่ ${draftShieldsToActivate} อัน)`}
                   </SafeActionButton>
                 </>
-              ) : chronoSub === 'CHRONO_SUB3_FAST_FINGER' ? (
-                /* Sub3 (Game 2.3): โหมดออฟไลน์เก้าอี้ดนตรี 10 ตัว (Read-Only Offline Screen) */
-                <div className="flex-1 flex flex-col items-center justify-center rounded-3xl bg-gradient-to-b from-emerald-950/95 via-slate-900 to-slate-950 border-4 border-amber-400 p-6 text-center shadow-[0_0_40px_rgba(245,158,11,0.3)] gap-5 my-2">
-                  <div className="text-6xl animate-bounce">🪑</div>
-                  <div className="px-4 py-1.5 rounded-full bg-amber-400 text-slate-950 font-mono font-black text-xs uppercase tracking-wider">
-                    GAME 2.3 • OFFLINE MUSICAL CHAIRS (10 CHAIRS)
-                  </div>
-                  <div className="w-full rounded-2xl bg-black/70 border-2 border-white/20 p-5 space-y-2">
-                    <div className="text-xs font-bold text-amber-300 uppercase">
-                      คำถามประจำรอบนี้
-                    </div>
-                    <h2 className="text-xl md:text-2xl font-black text-white leading-snug">
-                      {round.questionText}
-                    </h2>
-                    <div className="pt-2">
-                      <span className="inline-block px-4 py-1.5 rounded-xl bg-amber-400/20 border-2 border-amber-400 font-mono font-black text-xl text-amber-300">
-                        {unitLabel ? `${unitLabel} ` : ''}{minY} — {maxY}
-                      </span>
-                    </div>
-                  </div>
-                  <div className="w-full rounded-2xl bg-emerald-500 text-slate-950 border-4 border-white px-5 py-4 font-black text-lg md:text-xl shadow-[0_0_30px_rgba(16,185,129,0.5)] leading-snug">
-                    🏃‍♂️ รอบออฟไลน์! วางมือถือแล้ววิ่งไปนั่งเก้าอี้หน้าห้องได้เลย
-                  </div>
-                  <p className="text-xs font-bold text-slate-300">
-                    ดูลำดับเก้าอี้ปีที่ 1 ถึง 10 เรียงซ้ายไปขวาบนหน้าจอใหญ่ (/display)
-                  </p>
-                </div>
+                )
               ) : (
-                /* Sub1 & Sub2 จังหวะที่ 2: Timeline Slider */
+                /* Sub1 & Sub2 จังหวะที่ 2: Unitless Timeline Slider + -1 / +1 Stepper Only (Requirement 5) */
                 <>
                   {chronoSub === 'CHRONO_SUB2_TRAP' && (
                     <div
-                      className={`rounded-xl px-3 py-2 text-center text-xs font-black border ${
+                      className={`rounded-2xl px-4 py-3 text-center text-xs md:text-sm font-black border-2 shadow-lg ${
                         netTraps >= 1
-                          ? 'bg-red-950/70 border-red-400 text-red-200'
+                          ? 'bg-red-950/95 border-red-400 text-amber-200 shadow-[0_0_25px_rgba(239,68,68,0.45)]'
                           : 'bg-emerald-950/70 border-emerald-400 text-emerald-200'
                       }`}
                     >
                       {netTraps === 1
-                        ? `⚠️ โดน 1 กับดัก! บังคับเลือกปีเลขคู่ หรือ เลขคี่ (ฝ่าสำเร็จรับรางวัล x2!)`
-                        : netTraps >= 2
-                        ? `⚠️ โดนกับดัก ${netTraps} ลูก! เลื่อนได้ทีละ ${step} ปี (ฝ่าสำเร็จรับรางวัล x2!)`
-                        : '🛡️ ปลอดภัยจากกับดัก! เลื่อนได้ปกติทีละ 1 ปี'}
-                    </div>
-                  )}
-
-                  {isParityTrap && (
-                    <div className="grid grid-cols-2 gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setDraftParity('EVEN')}
-                        className={`py-2.5 rounded-xl font-black text-sm border-2 transition ${
-                          draftParity === 'EVEN'
-                            ? 'bg-amber-400 text-black border-white'
-                            : 'bg-slate-900 text-slate-300 border-slate-700'
-                        }`}
-                      >
-                        🔢 บังคับปีเลขคู่ (Even)
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setDraftParity('ODD')}
-                        className={`py-2.5 rounded-xl font-black text-sm border-2 transition ${
-                          draftParity === 'ODD'
-                            ? 'bg-amber-400 text-black border-white'
-                            : 'bg-slate-900 text-slate-300 border-slate-700'
-                        }`}
-                      >
-                        🔣 บังคับปีเลขคี่ (Odd)
-                      </button>
+                        ? `💣 ติดกับดัก! ล็อกให้ตอบได้เฉพาะ [${lockedParityText}] เท่านั้น (ห้ามสลับ!)`
+                        : netTraps === 2
+                        ? `💣 ติดกับดัก 2 ลูก! ล็อกให้ตอบได้เฉพาะค่าที่หาร 5 ลงตัว`
+                        : netTraps >= 3
+                        ? `💣 ติดกับดัก ${netTraps} ลูก! ล็อกให้ตอบได้เฉพาะค่าที่หาร 10 ลงตัว`
+                        : '🛡️ ปลอดภัยจากกับดัก! เลื่อนเลือกตัวเลขได้อิสระ'}
                     </div>
                   )}
 
                   <div className="rounded-3xl bg-black/80 border-2 border-amber-500/60 p-5 text-center space-y-4 my-auto">
                     <div className="text-xs font-mono text-amber-400 uppercase">
-                      แถบเลื่อนเลือกปี ({unitLabel}) • ช่วง {minY} – {maxY} • ขยับทีละ {step} ปี
+                      แถบเลื่อนเลือกคำตอบ • ช่วง {minY} – {maxY}
                     </div>
                     <div className="text-5xl font-mono font-black text-white tracking-wider">
-                      {unitLabel} {clampedSliderYear}
+                      {clampedSliderYear}
                     </div>
 
                     <input
@@ -1797,18 +1908,18 @@ export const TeamController: React.FC = () => {
                         onClick={() =>
                           setDraftSliderYear(Math.max(sliderMin, clampedSliderYear - step))
                         }
-                        className="px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 font-mono font-black text-base text-white active:scale-95"
+                        className="px-6 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 font-mono font-black text-lg text-white active:scale-95"
                       >
-                        -{step} ปี
+                        -1
                       </button>
                       <button
                         type="button"
                         onClick={() =>
                           setDraftSliderYear(Math.min(sliderMax, clampedSliderYear + step))
                         }
-                        className="px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 font-mono font-black text-base text-white active:scale-95"
+                        className="px-6 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 font-mono font-black text-lg text-white active:scale-95"
                       >
-                        +{step} ปี
+                        +1
                       </button>
                     </div>
                   </div>
@@ -1819,7 +1930,7 @@ export const TeamController: React.FC = () => {
                     onClick={() => submitTeamAnswer(selectedTeamId, clampedSliderYear)}
                     className="w-full py-4 rounded-2xl bg-gradient-to-r from-amber-500 via-amber-400 to-amber-500 text-slate-950 font-black text-lg uppercase tracking-wider shadow-xl active:scale-95 flex items-center justify-center gap-2"
                   >
-                    ยืนยันปี {unitLabel} {clampedSliderYear}
+                    ยืนยันคำตอบ {clampedSliderYear}
                   </SafeActionButton>
                 </>
               )}
@@ -2026,7 +2137,7 @@ export const TeamController: React.FC = () => {
                   </div>
                 )}
 
-                {/* PREP_10S (20s Window) / ACTION / SHUFFLE_BUFFER_10S */}
+                {/* PREP_10S (20s Window) / ACTION / SHUFFLE_BUFFER_10S (Requirement 10: Scrollable Auto-Hide UI + Host Unlock) */}
                 {(tf.phase === 'PREP_10S' ||
                   tf.phase === 'ACTION' ||
                   tf.phase === 'SHUFFLE_BUFFER_10S') &&
@@ -2037,30 +2148,20 @@ export const TeamController: React.FC = () => {
                       tf.prepEndsAt,
                       tf.bufferEndsAt
                     );
-                    const canMountSecretItems = shouldMountToyFactoryItems({
-                      phase: tf.phase,
-                      nowMs: toyNowMs,
-                      prepEndsAt: tf.prepEndsAt,
-                      bufferEndsAt: tf.bufferEndsAt,
-                      isHoldingReveal: isHoldingToyReveal,
-                      isWindowFocused,
-                    });
+                    const isHostUnlocked = Boolean(tf.game3CardsUnlocked);
+                    const showAssignedCards = isPeekWindowOpen || isHostUnlocked;
                     const activePeekSeconds =
                       tf.phase === 'PREP_10S' ? prepRemainingSec : bufferRemainingSec;
 
                     return (
-                      <div
-                        className="flex-1 flex flex-col gap-3 select-none"
-                        onContextMenu={(e) => e.preventDefault()}
-                        style={{
-                          WebkitTouchCallout: 'none',
-                          WebkitUserSelect: 'none',
-                          userSelect: 'none',
-                        }}
-                      >
+                      <div className="flex-1 flex flex-col gap-3.5 overflow-y-auto pb-4">
                         {isHolding && (
                           <>
-                            {tf.phase === 'PREP_10S' && (
+                            {isHostUnlocked ? (
+                              <div className="rounded-2xl bg-emerald-500 text-slate-950 border-2 border-white p-3 text-center font-black shadow-lg">
+                                🔓 Host ปลดล็อกให้ดูการ์ดข้อมูลของทุกคนแล้ว!
+                              </div>
+                            ) : tf.phase === 'PREP_10S' ? (
                               <div
                                 className={`rounded-2xl border-2 border-black p-3 text-center font-black transition-all ${
                                   prepRemainingSec > 0
@@ -2069,11 +2170,10 @@ export const TeamController: React.FC = () => {
                                 }`}
                               >
                                 {prepRemainingSec > 0
-                                  ? `⏱️ เตรียมความพร้อม 20 วินาที! จำโพยของตัวเอง (${prepRemainingSec} วิ)`
-                                  : '🔒 หมดเวลาดูโพย 20 วินาทีแล้ว! ระบบซ่อนข้อมูลอัตโนมัติ'}
+                                  ? `⏱️ เวลาจดจำข้อมูล 20 วินาที! เลื่อนดูการ์ดด้านล่างได้เลย (${prepRemainingSec} วิ)`
+                                  : '🔒 หมดเวลาดูข้อมูลแล้ว! คุยกับเพื่อนร่วมทีมเพื่อเรียงลำดับได้เลย'}
                               </div>
-                            )}
-                            {tf.phase === 'SHUFFLE_BUFFER_10S' && (
+                            ) : tf.phase === 'SHUFFLE_BUFFER_10S' ? (
                               <div
                                 className={`rounded-2xl border-4 border-black p-3 text-center shadow-[0_0_20px_rgba(250,204,21,0.7)] ${
                                   bufferRemainingSec > 0
@@ -2087,93 +2187,75 @@ export const TeamController: React.FC = () => {
                                 <div className="text-xs font-extrabold mt-0.5">
                                   {bufferRemainingSec > 0
                                     ? `รีบเช็กข้อมูลใหม่ของตัวเองภายใน ${bufferRemainingSec} วินาที!`
-                                    : '🔒 หมดเวลา Buffer แล้ว! ระบบซ่อนข้อมูลอัตโนมัติ'}
+                                    : '🔒 หมดเวลาดูข้อมูลแล้ว! คุยกับเพื่อนร่วมทีมเพื่อเรียงลำดับได้เลย'}
                                 </div>
                               </div>
-                            )}
+                            ) : null}
 
-                            {isPeekWindowOpen ? (
-                              <>
-                                {/* Hold-to-Reveal Anti-Screenshot Button */}
-                                <button
-                                  type="button"
-                                  onContextMenu={(e) => e.preventDefault()}
-                                  onPointerDown={() => setIsHoldingToyReveal(true)}
-                                  onPointerUp={() => setIsHoldingToyReveal(false)}
-                                  onPointerLeave={() => setIsHoldingToyReveal(false)}
-                                  onPointerCancel={() => setIsHoldingToyReveal(false)}
-                                  onTouchStart={() => setIsHoldingToyReveal(true)}
-                                  onTouchEnd={() => setIsHoldingToyReveal(false)}
-                                  onTouchCancel={() => setIsHoldingToyReveal(false)}
-                                  className={`w-full py-4 px-4 rounded-2xl border-4 border-black font-black text-base shadow-[4px_4px_0px_#000] transition-all select-none ${
-                                    canMountSecretItems
-                                      ? 'bg-emerald-500 text-slate-950 scale-[0.99]'
-                                      : 'bg-amber-400 hover:bg-amber-300 text-slate-950 animate-pulse'
-                                  }`}
-                                >
-                                  {canMountSecretItems
-                                    ? `👁️ กำลังเปิดดูโพยลับ (${activePeekSeconds} วิ) — ปล่อยนิ้วเพื่อซ่อนทันที`
-                                    : `👆 กดค้างไว้เพื่อเปิดดูโพยลับ (Hold to Peek • ${activePeekSeconds} วิ)`}
-                                </button>
-
-                                {canMountSecretItems ? (
-                                  <div
-                                    className="space-y-2 overflow-y-auto max-h-[380px] pr-1 select-none"
-                                    onContextMenu={(e) => e.preventDefault()}
-                                  >
-                                    {tf.assignments.map((a, idx) => (
-                                      <div
-                                        key={`${a.itemId}-${idx}`}
-                                        className={`rounded-2xl p-3 border-2 transition-all ${
-                                          a.changedOnShuffle
-                                            ? 'bg-yellow-400/20 border-yellow-400 shadow-[0_0_15px_rgba(250,204,21,0.45)]'
-                                            : a.isMystery
-                                            ? 'bg-purple-950/70 border-purple-400'
-                                            : 'bg-slate-900 border-slate-700'
-                                        }`}
-                                      >
-                                        <div className="flex items-center justify-between gap-2">
-                                          <span className="text-sm font-black text-amber-300">
-                                            👤 {a.memberName}
-                                          </span>
-                                          {a.changedOnShuffle && (
-                                            <span className="px-2 py-0.5 rounded bg-yellow-400 text-black text-[10px] font-black">
-                                              🔄 สลับใหม่!
-                                            </span>
-                                          )}
-                                        </div>
-                                        <div className="mt-1 text-base font-black text-white">
-                                          {a.isMystery ? '❓ ??? (ตัวปริศนา)' : a.label}
-                                        </div>
-                                        {a.isMystery && (
-                                          <div className="mt-1 text-xs font-bold text-purple-200 bg-purple-900/60 rounded-lg px-2.5 py-1.5">
-                                            💡 คำใบ้: {a.mysteryClue || 'ไม่มีคำใบ้'}
-                                          </div>
-                                        )}
-                                      </div>
-                                    ))}
-                                  </div>
-                                ) : (
-                                  <div className="flex-1 flex flex-col items-center justify-center rounded-3xl bg-slate-950 border-2 border-amber-500/50 p-6 text-center gap-2">
-                                    <div className="text-4xl">🛡️</div>
-                                    <div className="text-base font-black text-amber-300">
-                                      โหมดป้องกันการแคปหน้าจอ (Anti-Screenshot Shield)
-                                    </div>
-                                    <p className="text-xs text-slate-300 leading-relaxed">
-                                      กดปุ่มสีทองด้านบนค้างไว้เพื่อดูข้อมูลของสมาชิกในทีม • ทันทีที่ปล่อยนิ้วหรือหมดเวลา 20 วินาที ข้อมูลจะถูกลบออกจากหน้าจอทันที!
-                                    </p>
+                            {showAssignedCards ? (
+                              <div className="space-y-3 overflow-y-auto pr-1">
+                                {!isHostUnlocked && activePeekSeconds > 0 && (
+                                  <div className="w-full bg-slate-900 rounded-full h-2.5 overflow-hidden border border-amber-400/50">
+                                    <div
+                                      className="bg-amber-400 h-full transition-all duration-200"
+                                      style={{
+                                        width: `${Math.min(
+                                          100,
+                                          (activePeekSeconds /
+                                            (tf.phase === 'PREP_10S' ? 20 : 10)) *
+                                            100
+                                        )}%`,
+                                      }}
+                                    />
                                   </div>
                                 )}
-                              </>
+                                {tf.assignments.map((a, idx) => (
+                                  <div
+                                    key={`${a.itemId}-${idx}`}
+                                    className={`rounded-2xl p-4 border-2 transition-all ${
+                                      a.changedOnShuffle
+                                        ? 'bg-yellow-400/20 border-yellow-400 shadow-[0_0_15px_rgba(250,204,21,0.45)]'
+                                        : a.isMystery
+                                        ? 'bg-purple-950/70 border-purple-400'
+                                        : 'bg-slate-900 border-slate-700'
+                                    }`}
+                                  >
+                                    <div className="flex items-center justify-between gap-2">
+                                      <span className="text-sm font-black text-amber-300">
+                                        👤 {a.memberName}
+                                      </span>
+                                      {a.changedOnShuffle && (
+                                        <span className="px-2 py-0.5 rounded bg-yellow-400 text-black text-[10px] font-black">
+                                          🔄 สลับใหม่!
+                                        </span>
+                                      )}
+                                    </div>
+                                    <div className="mt-1.5 text-lg font-black text-white">
+                                      {a.isMystery && !isHostUnlocked
+                                        ? '❓ ??? (ตัวปริศนา)'
+                                        : a.label}
+                                    </div>
+                                    {(!a.isMystery || isHostUnlocked) && a.realValue && (
+                                      <div className="mt-1 inline-block px-3 py-1 rounded-xl bg-emerald-950/80 border border-emerald-400/60 font-mono text-sm font-black text-emerald-300">
+                                        ข้อมูลลับ: {a.realValue}
+                                      </div>
+                                    )}
+                                    {a.isMystery && (
+                                      <div className="mt-1.5 text-xs font-bold text-purple-200 bg-purple-900/60 rounded-lg px-2.5 py-1.5">
+                                        💡 คำใบ้: {a.mysteryClue || 'ไม่มีคำใบ้'}
+                                      </div>
+                                    )}
+                                  </div>
+                                ))}
+                              </div>
                             ) : (
-                              /* Auto-Hidden & Completely Unmounted from DOM once 20s timer hits 0 or during ACTION phase */
                               <div className="flex-1 flex flex-col items-center justify-center rounded-3xl bg-slate-950 border-4 border-rose-500/80 p-6 text-center gap-3 shadow-xl">
                                 <Lock className="w-14 h-14 text-rose-400 animate-pulse" />
                                 <h3 className="text-xl font-black text-white">
-                                  🔒 ข้อมูลโพยลับถูกซ่อนแล้ว!
+                                  🔒 หมดเวลาดูข้อมูลแล้ว! คุยกับเพื่อนร่วมทีมเพื่อเรียงลำดับได้เลย
                                 </h3>
                                 <p className="text-sm font-bold text-amber-300 leading-relaxed">
-                                  หมดเวลาดูโพยแล้ว — ห้ามดูหน้าจอ! ใช้ความจำของคุณในการตอบคำถามเพื่อนทีมจัดเรียงเท่านั้น!
+                                  ใช้ความจำของคุณในการตอบคำถามเพื่อนทีมจัดเรียง (Host สามารถกดปลดล็อกให้ดูการ์ดได้หลังจบเวลา)
                                 </p>
                               </div>
                             )}
@@ -2241,20 +2323,66 @@ export const TeamController: React.FC = () => {
                     );
                   })()}
 
-                {/* REVEAL_JUDGE */}
-                {tf.phase === 'REVEAL_JUDGE' && (
-                  <div className="flex-1 flex flex-col items-center justify-center rounded-3xl bg-slate-900 border-2 border-amber-400/60 p-6 text-center gap-2">
-                    <div className="text-4xl">🔍</div>
-                    <h3 className="text-xl font-black text-amber-300">
-                      {round.status === 'REVEALED'
-                        ? 'สรุปผลรอบนี้เรียบร้อย!'
-                        : 'กำลังตรวจคำตอบทีละใบที่จอใหญ่!'}
-                    </h3>
-                    <p className="text-xs text-slate-300">
-                      ดูผลเฉลยและคะแนน Holy Coins บนจอโปรเจกเตอร์
-                    </p>
-                  </div>
-                )}
+                {/* REVEAL_JUDGE (With Universal Outcome Border & Host Card Unlock) */}
+                {tf.phase === 'REVEAL_JUDGE' && (() => {
+                  const tfDelta = isRevealed ? computeTeamRoundCoinDelta(state, selectedTeamId) : 0;
+                  const tfOutcome = getAnswerOutcomeFeedbackStyle(tfDelta);
+                  return (
+                    <div className="flex-1 flex flex-col gap-3 overflow-y-auto">
+                      <div
+                        className={`flex flex-col items-center justify-center rounded-3xl p-6 text-center gap-2 ${
+                          isRevealed
+                            ? tfOutcome.containerClass
+                            : 'bg-slate-900 border-2 border-amber-400/60'
+                        }`}
+                      >
+                        {isRevealed ? (
+                          <div
+                            className={`px-4 py-1.5 rounded-full font-mono font-black text-base border-2 shadow ${tfOutcome.badgeClass}`}
+                          >
+                            {tfOutcome.badgeText}
+                          </div>
+                        ) : (
+                          <div className="text-4xl">🔍</div>
+                        )}
+                        <h3 className="text-xl font-black text-amber-300">
+                          {isRevealed
+                            ? 'สรุปผลคะแนนรอบนี้เรียบร้อย!'
+                            : 'กำลังตรวจคำตอบทีละใบที่จอใหญ่!'}
+                        </h3>
+                        <p className="text-xs text-slate-300">
+                          ดูผลเฉลยและคะแนน Holy Coins บนจอโปรเจกเตอร์
+                        </p>
+                      </div>
+
+                      {Boolean(tf.game3CardsUnlocked) && tf.assignments.length > 0 && (
+                        <div className="space-y-2.5">
+                          <div className="text-xs font-black text-emerald-300 text-center">
+                            🔓 การ์ดข้อมูลจริงของสมาชิกในรอบนี้:
+                          </div>
+                          {tf.assignments.map((a, idx) => (
+                            <div
+                              key={`${a.itemId}-${idx}`}
+                              className="rounded-2xl p-3.5 bg-slate-900 border-2 border-emerald-400/60 flex items-center justify-between gap-3"
+                            >
+                              <div className="min-w-0">
+                                <div className="text-xs font-black text-amber-300">
+                                  👤 {a.memberName}
+                                </div>
+                                <div className="text-sm font-black text-white truncate">
+                                  {a.label}
+                                </div>
+                              </div>
+                              <span className="px-3 py-1 rounded-xl bg-emerald-950 border border-emerald-400 font-mono text-xs font-black text-emerald-300 shrink-0">
+                                {a.realValue || a.mysteryClue || '—'}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
               </div>
             );
           })()}
@@ -2438,19 +2566,30 @@ export const TeamController: React.FC = () => {
                   </div>
                 )}
 
-                {/* PART1_TRIVIA_REVEAL */}
-                {lms.phase === 'PART1_TRIVIA_REVEAL' && (
-                  <div className="flex-1 flex flex-col items-center justify-center rounded-3xl bg-slate-900 border-2 border-slate-700 p-6 text-center gap-2">
-                    <div className="text-4xl">{myState.inKillingFloor ? '💀' : '🛡️'}</div>
-                    <h3 className="text-xl font-black text-white">
-                      {myState.isGhost
-                        ? 'คุณเป็นวิญญาณ รอช่วงที่ 2!'
-                        : myState.inKillingFloor
-                        ? 'คุณร่วงลงลานประหาร!'
-                        : 'คุณรอดอยู่โซนปลอดภัย! (+250 ฿)'}
-                    </h3>
-                  </div>
-                )}
+                {/* PART1_TRIVIA_REVEAL (With Universal Outcome Border & Badge) */}
+                {lms.phase === 'PART1_TRIVIA_REVEAL' && (() => {
+                  const lmsDelta = computeTeamRoundCoinDelta(state, selectedTeamId);
+                  const lmsOutcome = getAnswerOutcomeFeedbackStyle(lmsDelta);
+                  return (
+                    <div
+                      className={`flex-1 flex flex-col items-center justify-center rounded-3xl p-6 text-center gap-2.5 ${lmsOutcome.containerClass}`}
+                    >
+                      <div
+                        className={`px-4 py-1.5 rounded-full font-mono font-black text-base border-2 shadow ${lmsOutcome.badgeClass}`}
+                      >
+                        {lmsOutcome.badgeText}
+                      </div>
+                      <div className="text-4xl">{myState.inKillingFloor ? '💀' : '🛡️'}</div>
+                      <h3 className="text-xl font-black text-white">
+                        {myState.isGhost
+                          ? 'คุณเป็นวิญญาณ รอช่วงที่ 2!'
+                          : myState.inKillingFloor
+                          ? 'คุณร่วงลงลานประหาร!'
+                          : `คุณรอดอยู่โซนปลอดภัย! (+${lmsDelta} ฿)`}
+                      </h3>
+                    </div>
+                  );
+                })()}
 
                 {/* PART1_MISERY_PULL */}
                 {lms.phase === 'PART1_MISERY_PULL' && (

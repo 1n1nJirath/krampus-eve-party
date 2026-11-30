@@ -64,7 +64,11 @@ import {
   SNAKE_DRAFT_TURN_SECONDS,
   undoLastTeamSnakePick,
 } from '../logic/doorsLogic';
-import { finishMainGameToLobby } from '../logic/adminFlowLogic';
+import {
+  applyOfflineChairRewardsToState,
+  closeLeaderboardToMansionMap,
+  finishMainGameToLobby,
+} from '../logic/adminFlowLogic';
 import {
   applyBrutalPreTacticalEvent,
   cleanupGameSpecificResources,
@@ -648,8 +652,12 @@ interface GameContextValue {
   ) => void;
   claimChronoYear: (teamId: TeamId, year: number) => void;
   finishChronoGame: () => void;
+  setChronoDemoOpen: (open: boolean) => void;
+  assignOfflineChair: (chairKey: string, teamId: TeamId | null) => void;
+  calculateAndAwardOfflineChairs: () => { summary: string[] };
   // Game 3: THE TOY FACTORY CHAOS
   startToyFactoryGame: () => void;
+  toggleGame3CardsUnlocked: (unlocked?: boolean) => void;
   selectToyFactoryDataset: (teamId: TeamId, datasetId: string) => void;
   startToyFactoryActionPhase: () => void;
   triggerToyFactoryShuffle: (spectatorTeamId: TeamId) => void;
@@ -720,6 +728,7 @@ interface GameContextValue {
   undoLastTransaction: () => void;
   autoApplyRoundScoring: (quixortOutcome?: 'PASS' | 'FAIL') => { summary: string[] };
   setShowLeaderboardOverlay: (show: boolean) => void;
+  closeLeaderboardAndReturnToMap: () => void;
   setDisplayMode: (mode: DisplayMode) => void;
   forceSyncAllScreens: () => void;
   toggleTeamTokenLock: (enabled: boolean) => void;
@@ -2427,6 +2436,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
           prev.round.gameStage !== 'TIMEJINX' ||
           prev.round.chronoSubRound !== subRound ||
           !options?.presetId;
+        const shouldOpenSub2Demo =
+          subRound === 'CHRONO_SUB2_TRAP' && phase === 'SPIN_WHEEL' && !isContinuingSub2;
 
         const nextState: KrampusGameState = {
           ...prev,
@@ -2455,8 +2466,14 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
             chronoEventLogs: [],
             chronoTrueTraps: {},
             chronoKillFeed: [],
+            chronoRawAttacks: [],
+            chronoEventEffects: [],
+            chronoTeamSummaries: {},
             chronoShowTacticalReveal: prev.round.chronoShowTacticalReveal ?? true,
             chronoFastFingerClaims: {},
+            offlineChairAssignments: {},
+            isDemoOpen: shouldOpenSub2Demo,
+            chronoEventDrawnAt: undefined,
             durationSeconds: duration,
             timerStartedAt: null,
             timerEndAt: null,
@@ -2474,6 +2491,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
             nextState
           );
           applyBrutalPreTacticalEvent(nextState, evId);
+          nextState.round.chronoEventDrawnAt = Date.now();
         }
 
         return nextState;
@@ -2484,6 +2502,9 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const spinChronoWheel = useCallback(
     (teamId: TeamId, forcedWedgeIndex?: number) => {
+      if (stateRef.current.round.isDemoOpen === true) {
+        return;
+      }
       soundFX.playSubmit();
       const isDisplay = clientRoleRef.current === 'DISPLAY';
       const isAdmin = clientRoleRef.current === 'HOST';
@@ -2495,6 +2516,20 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       });
     },
     [dispatchPlayerAction]
+  );
+
+  const setChronoDemoOpen = useCallback(
+    (open: boolean) => {
+      commitState((prev) => ({
+        ...prev,
+        round: {
+          ...prev.round,
+          isDemoOpen: open,
+          briefingOpen: open,
+        },
+      }));
+    },
+    [commitState]
   );
 
   const settleChronoWheelSpin = useCallback(() => {
@@ -2552,6 +2587,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
           forcedEventId ??
           drawUnusedBrutalEvent(next.round.chronoUsedEvents || [], Math.random(), next);
         applyBrutalPreTacticalEvent(next, evId);
+        next.round.chronoEventDrawnAt = Date.now();
         next.round.status = 'IDLE';
         next.round.timerStartedAt = null;
         next.round.timerEndAt = null;
@@ -2577,6 +2613,9 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         chronoShieldsActivated: {},
         chronoTrueTraps: {},
         chronoKillFeed: [],
+        chronoRawAttacks: [],
+        chronoEventEffects: [],
+        chronoTeamSummaries: {},
         durationSeconds: 25,
         timerStartedAt: now,
         timerEndAt: now + 25 * 1000,
@@ -3701,13 +3740,99 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const setShowLeaderboardOverlay = useCallback(
     (show: boolean) => {
-      commitState((prev) => ({
-        ...prev,
-        showLeaderboardOverlay: show,
-      }));
+      commitState((prev) => {
+        if (!show && prev.showLeaderboardOverlay && prev.round.gameStage !== 'FINALE') {
+          return closeLeaderboardToMansionMap(prev);
+        }
+        return {
+          ...prev,
+          showLeaderboardOverlay: show,
+        };
+      });
     },
     [commitState]
   );
+
+  const closeLeaderboardAndReturnToMap = useCallback(() => {
+    commitState((prev) => closeLeaderboardToMansionMap(prev));
+  }, [commitState]);
+
+  const toggleGame3CardsUnlocked = useCallback(
+    (unlocked?: boolean) => {
+      commitState((prev) => {
+        const tf = prev.round.toyFactory;
+        if (!tf) return prev;
+        const nextUnlocked =
+          typeof unlocked === 'boolean' ? unlocked : !tf.game3CardsUnlocked;
+        return {
+          ...prev,
+          round: {
+            ...prev.round,
+            toyFactory: {
+              ...tf,
+              game3CardsUnlocked: nextUnlocked,
+            },
+          },
+        };
+      });
+    },
+    [commitState]
+  );
+
+  const assignOfflineChair = useCallback(
+    (chairKey: string, teamId: TeamId | null) => {
+      commitState((prev) => {
+        const r = prev.round;
+        const isGame13 =
+          r.gameStage === 'POLL_MINE' && r.eightDoorsSubRound === 'SUB3_POLARITY';
+        if (isGame13) {
+          const nextMap = { ...(r.polarityChairs || {}) };
+          if (teamId) {
+            nextMap[chairKey] = teamId;
+          } else {
+            delete nextMap[chairKey];
+          }
+          return {
+            ...prev,
+            round: {
+              ...r,
+              polarityChairs: nextMap,
+            },
+          };
+        }
+
+        const nextMap = { ...(r.offlineChairAssignments || {}) };
+        if (teamId) {
+          // Ensure each team sits in at most 1 chair in Game 2.3
+          for (const [k, existingTid] of Object.entries(nextMap)) {
+            if (existingTid === teamId) {
+              delete nextMap[k];
+            }
+          }
+          nextMap[chairKey] = teamId;
+        } else {
+          delete nextMap[chairKey];
+        }
+        return {
+          ...prev,
+          round: {
+            ...r,
+            offlineChairAssignments: nextMap,
+            chronoFastFingerClaims: nextMap,
+          },
+        };
+      });
+    },
+    [commitState]
+  );
+
+  const calculateAndAwardOfflineChairs = useCallback(() => {
+    const now = getAuthoritativeNow();
+    const { summary } = applyOfflineChairRewardsToState(stateRef.current, now);
+    commitState((prev) => applyOfflineChairRewardsToState(prev, now).nextState);
+    soundFX.playCoinChange(true);
+    return { summary };
+  }, [commitState, getAuthoritativeNow]);
 
   const setShowQrOverlay = useCallback(
     (show: boolean) => {
@@ -4985,7 +5110,11 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         placeChronoTraps,
         claimChronoYear,
         finishChronoGame,
+        setChronoDemoOpen,
+        assignOfflineChair,
+        calculateAndAwardOfflineChairs,
         startToyFactoryGame,
+        toggleGame3CardsUnlocked,
         selectToyFactoryDataset,
         startToyFactoryActionPhase,
         triggerToyFactoryShuffle,
@@ -5039,6 +5168,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         undoLastTransaction,
         autoApplyRoundScoring,
         setShowLeaderboardOverlay,
+        closeLeaderboardAndReturnToMap,
         setDisplayMode,
         forceSyncAllScreens,
         toggleTeamTokenLock,

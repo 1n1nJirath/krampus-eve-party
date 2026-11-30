@@ -6,10 +6,17 @@ import {
   INITIAL_GAME_STATE,
 } from '../data/initialData';
 import {
+  applyOfflineChairRewardsToState,
   canRevealCurrentRound,
+  closeLeaderboardToMansionMap,
+  computeTeamRoundCoinDelta,
   deriveLiveScreenPhase,
+  getAnswerOutcomeFeedbackStyle,
   getNextChronoPreset,
   getNextGame1SubRound,
+  scoreGame13ChairAssignment,
+  scoreGame23ChairAssignment,
+  shouldShowQuestionOnPlayerScreen,
   stageToAdminTab,
 } from '../logic/adminFlowLogic';
 import { applyToyDatasetSelection } from '../logic/toyFactoryLogic';
@@ -182,5 +189,121 @@ describe('Suite 7: Admin Flow & Strict Standby Gatekeeping', () => {
     state.round.status = 'ACTIVE';
     expect(applyToyDatasetSelection(state, 'team1', 'tf-1', 2000)).toBe(true);
     expect(state.round.toyFactory.phase).toBe('PREP_10S');
+  });
+
+  it('shouldShowQuestionOnPlayerScreen hides questions on LOBBY, WORLD_MAP, STANDBY, and Game 2.2 pre-question phases', () => {
+    const r = structuredClone(INITIAL_GAME_STATE.round);
+    r.gameStage = 'LOBBY';
+    r.status = 'ACTIVE';
+    expect(shouldShowQuestionOnPlayerScreen(r)).toBe(false);
+
+    r.gameStage = 'WORLD_MAP';
+    expect(shouldShowQuestionOnPlayerScreen(r)).toBe(false);
+
+    r.gameStage = 'POLL_MINE';
+    r.status = 'IDLE';
+    expect(shouldShowQuestionOnPlayerScreen(r)).toBe(false);
+
+    r.status = 'ACTIVE';
+    expect(shouldShowQuestionOnPlayerScreen(r)).toBe(true);
+
+    // Game 2.2 hides question during SPIN_WHEEL, GAME2_2_EVENT, and GAME2_2_TACTICAL_ALLOCATE
+    r.gameStage = 'TIMEJINX';
+    r.chronoSubRound = 'CHRONO_SUB2_TRAP';
+    r.chronoPhase = 'SPIN_WHEEL';
+    expect(shouldShowQuestionOnPlayerScreen(r)).toBe(false);
+    r.chronoPhase = 'GAME2_2_EVENT';
+    expect(shouldShowQuestionOnPlayerScreen(r)).toBe(false);
+    r.chronoPhase = 'GAME2_2_TACTICAL_ALLOCATE';
+    expect(shouldShowQuestionOnPlayerScreen(r)).toBe(false);
+    r.chronoPhase = 'YEAR_GUESS';
+    r.status = 'ACTIVE';
+    expect(shouldShowQuestionOnPlayerScreen(r)).toBe(true);
+  });
+
+  it('getAnswerOutcomeFeedbackStyle & computeTeamRoundCoinDelta return emerald (>0), rose (<0), or slate (0) feedback', () => {
+    const pos = getAnswerOutcomeFeedbackStyle(300);
+    expect(pos.outcome).toBe('POSITIVE');
+    expect(pos.badgeText).toBe('✅ +300 ฿');
+    expect(pos.containerClass).toContain('border-emerald-500');
+
+    const neg = getAnswerOutcomeFeedbackStyle(-200);
+    expect(neg.outcome).toBe('NEGATIVE');
+    expect(neg.badgeText).toBe('❌ -200 ฿');
+    expect(neg.containerClass).toContain('border-rose-500');
+
+    const zero = getAnswerOutcomeFeedbackStyle(0);
+    expect(zero.outcome).toBe('NEUTRAL');
+    expect(zero.badgeText).toBe('➖ 0 ฿');
+    expect(zero.containerClass).toContain('border-slate-500');
+
+    const s = structuredClone(INITIAL_GAME_STATE);
+    s.round.gameStage = 'TIMEJINX';
+    s.round.chronoSubRound = 'CHRONO_SUB1_CLASSIC';
+    s.round.targetYear = 2000;
+    s.submissions.team1 = { teamId: 'team1', value: 2000, submittedAt: 1, elapsedMs: 1, locked: true };
+    s.submissions.team2 = { teamId: 'team2', value: 2002, submittedAt: 1, elapsedMs: 1, locked: true };
+    s.submissions.team3 = { teamId: 'team3', value: 2005, submittedAt: 1, elapsedMs: 1, locked: true };
+    expect(computeTeamRoundCoinDelta(s, 'team1')).toBe(600);
+    expect(computeTeamRoundCoinDelta(s, 'team2')).toBe(0);
+    expect(computeTeamRoundCoinDelta(s, 'team3')).toBe(-500);
+  });
+
+  it('closeLeaderboardToMansionMap closes leaderboard overlay and transitions to WORLD_MAP', () => {
+    const s = structuredClone(INITIAL_GAME_STATE);
+    s.showLeaderboardOverlay = true;
+    s.round.gameStage = 'LOBBY';
+    const next = closeLeaderboardToMansionMap(s);
+    expect(next.showLeaderboardOverlay).toBe(false);
+    expect(next.round.gameStage).toBe('WORLD_MAP');
+    expect(next.round.status).toBe('IDLE');
+  });
+
+  it('scoreGame13ChairAssignment, scoreGame23ChairAssignment, and applyOfflineChairRewardsToState calculate chair matrix rewards accurately', () => {
+    const s1 = structuredClone(INITIAL_GAME_STATE);
+    s1.round.gameStage = 'POLL_MINE';
+    s1.round.eightDoorsSubRound = 'SUB3_POLARITY';
+    s1.round.choiceCount = 8;
+    // Let A = rank #1, H = rank #8, B..G = rank #2..#7
+    s1.round.choices = s1.round.choices.map((c, idx) => ({
+      ...c,
+      rank: idx + 1,
+    }));
+    // team1 sits on A (#1) -> +300
+    // team2 sits on both A (#1) & H (#8) -> +700
+    // team3 sits on C (#3) -> 0
+    s1.round.offlineChairAssignments = {
+      A: 'team1',
+      C: 'team3',
+    };
+    expect(scoreGame13ChairAssignment(s1.round, 'team1').delta).toBe(300);
+    expect(scoreGame13ChairAssignment(s1.round, 'team3').delta).toBe(0);
+    expect(scoreGame13ChairAssignment(s1.round, 'team4').delta).toBe(0);
+
+    s1.round.offlineChairAssignments = { A: 'team2', H: 'team2' };
+    expect(scoreGame13ChairAssignment(s1.round, 'team2').delta).toBe(700);
+
+    // Game 2.3 (10 chairs: 2012..2021, targetYear = 2016)
+    const s2 = structuredClone(INITIAL_GAME_STATE);
+    s2.round.gameStage = 'TIMEJINX';
+    s2.round.chronoSubRound = 'CHRONO_SUB3_FAST_FINGER';
+    s2.round.yearMin = 2012;
+    s2.round.yearMax = 2021;
+    s2.round.targetYear = 2016;
+    s2.round.offlineChairAssignments = {
+      '2016': 'team1', // exact -> +1000
+      '2018': 'team2', // diff 2 -> +400
+      '2012': 'team3', // diff 4 -> -400
+    };
+    expect(scoreGame23ChairAssignment(s2.round, 'team1').delta).toBe(1000);
+    expect(scoreGame23ChairAssignment(s2.round, 'team2').delta).toBe(400);
+    expect(scoreGame23ChairAssignment(s2.round, 'team3').delta).toBe(-400);
+    expect(scoreGame23ChairAssignment(s2.round, 'team4').delta).toBe(0);
+
+    const applied = applyOfflineChairRewardsToState(s2, 5000);
+    expect(applied.nextState.teams.team1.coins).toBe(2000);
+    expect(applied.nextState.teams.team2.coins).toBe(1400);
+    expect(applied.nextState.teams.team3.coins).toBe(600);
+    expect(applied.nextState.round.status).toBe('REVEALED');
   });
 });

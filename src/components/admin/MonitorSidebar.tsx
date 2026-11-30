@@ -17,10 +17,12 @@ import {
   DEFAULT_LAST_MAN_PART1_QUESTIONS,
   DEFAULT_LAST_MAN_PART2_QUESTIONS,
   DEFAULT_TOY_FACTORY_DATASETS,
+  getChronoNetTraps,
   getSuggestedSafeRange,
   TEAM_ORDER,
 } from '../../data/initialData';
 import { deriveLiveScreenPhase } from '../../logic/adminFlowLogic';
+import { getDeterministicLockedParity } from '../../logic/chronoLogic';
 import { TeamId } from '../../types/game';
 import { CountdownTimer } from '../CountdownTimer';
 import { SafeActionButton } from '../SafeActionButton';
@@ -469,6 +471,12 @@ export const MonitorSidebar: React.FC = () => {
             const placedByTeam = round.chronoTrapsPlaced?.[tid] || {};
             const placedSum = Object.values(placedByTeam).reduce((acc, v) => acc + (v || 0), 0);
             const trapQuota = round.chronoQuotas?.[tid] ?? 0;
+            const chronoNetTraps =
+              isChrono && chronoSub === 'CHRONO_SUB2_TRAP' ? getChronoNetTraps(round, tid) : 0;
+            const chronoLockedParity =
+              isChrono && chronoSub === 'CHRONO_SUB2_TRAP' && chronoNetTraps >= 1
+                ? getDeterministicLockedParity(round, tid)
+                : null;
 
             return (
               <div
@@ -513,6 +521,19 @@ export const MonitorSidebar: React.FC = () => {
                               }
                             >
                               {t.shields <= 0 ? '💨 0🔥' : `🔥×${t.shields}`}
+                            </span>
+                          </>
+                        ) : chronoLockedParity ? (
+                          <>
+                            <span className="text-slate-600">•</span>
+                            <span className="px-1.5 py-0.2 rounded bg-red-600 text-white border border-yellow-300 font-black text-[10px]">
+                              {chronoNetTraps === 1
+                                ? chronoLockedParity === 'EVEN'
+                                  ? '🔒 คู่'
+                                  : '🔒 คี่'
+                                : chronoNetTraps === 2
+                                ? '🔒 ทีละ 5'
+                                : '🔒 ทีละ 10'}
                             </span>
                           </>
                         ) : null}

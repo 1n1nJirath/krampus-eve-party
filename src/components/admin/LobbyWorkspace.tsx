@@ -57,6 +57,7 @@ export const LobbyWorkspace: React.FC<LobbyWorkspaceProps> = ({
     updateTeamProfile,
     setGameStage,
     setShowLeaderboardOverlay,
+    closeLeaderboardAndReturnToMap,
     startMansionGame,
     switchEightDoorsSubRound,
     switchChronoSubRound,
@@ -107,11 +108,11 @@ export const LobbyWorkspace: React.FC<LobbyWorkspaceProps> = ({
             <SafeActionButton
               type="button"
               showSpinner={false}
-              onClick={() => setShowLeaderboardOverlay(false)}
+              onClick={closeLeaderboardAndReturnToMap}
               className="px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs flex items-center gap-1.5 shadow-lg shrink-0"
             >
               <X className="w-4 h-4" />
-              <span>ปิด Popup ตารางคะแนนสะสม</span>
+              <span>🗺️ ปิดตารางคะแนน & กลับสู่แผนที่คฤหาสน์</span>
             </SafeActionButton>
           </div>
 

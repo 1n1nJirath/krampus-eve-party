@@ -52,9 +52,12 @@ import { PhaseBriefingModal, getPhaseBriefingKey } from '../components/PhaseBrie
 import { SafeActionButton } from '../components/SafeActionButton';
 import { MansionDoorDisplayCard } from '../components/MansionDoorCard';
 import { ChronoWheel12 } from '../components/ChronoWheel12';
+import { ChronoBrutalEventGrid3x3 } from '../components/ChronoBrutalEventGrid3x3';
+import { ChronoTacticalRevealBoard } from '../components/ChronoTacticalRevealBoard';
 import {
   CHRONO_WHEEL_WEDGES,
   getChronoBrutalEventMeta,
+  getDeterministicLockedParity,
 } from '../logic/chronoLogic';
 import { useScreenWakeLock } from '../utils/useScreenWakeLock';
 import { DisplayMode, GameStage, TeamId } from '../types/game';
@@ -98,8 +101,15 @@ const STAGE_META: Record<GameStage, { badge: string; name: string; color: string
 };
 
 export const ProjectorDisplay: React.FC = () => {
-  const { state, syncStalled, requestManualSync, spinChronoWheel, settleChronoWheelSpin } =
-    useGame();
+  const {
+    state,
+    syncStalled,
+    requestManualSync,
+    spinChronoWheel,
+    settleChronoWheelSpin,
+    setChronoDemoOpen,
+    closeLeaderboardAndReturnToMap,
+  } = useGame();
   useScreenWakeLock(true);
   const {
     round,
@@ -176,6 +186,10 @@ export const ProjectorDisplay: React.FC = () => {
     round.gameStage === 'TIMEJINX' &&
     round.chronoSubRound === 'CHRONO_SUB2_TRAP' &&
     round.chronoPhase === 'SPIN_WHEEL';
+  const isGame22TacticalReveal =
+    round.gameStage === 'TIMEJINX' &&
+    round.chronoSubRound === 'CHRONO_SUB2_TRAP' &&
+    round.chronoPhase === 'GAME2_2_TACTICAL_REVEAL';
   const isSpecialGame22View =
     round.gameStage === 'TIMEJINX' &&
     round.chronoSubRound === 'CHRONO_SUB2_TRAP' &&
@@ -353,7 +367,9 @@ export const ProjectorDisplay: React.FC = () => {
     <div
       data-display-mode={effectiveDisplayMode}
       className={`${
-        isGame22SpinWheel ? 'h-screen w-screen' : 'min-h-screen'
+        isGame22SpinWheel || isGame22TacticalReveal || isEightDoorsGame
+          ? 'h-screen w-screen'
+          : 'min-h-screen'
       } flex flex-col justify-between bg-[#0b0912] text-[#EFE2D2] relative overflow-hidden select-none ${
         effectiveDisplayMode === 'tv' ? 'display-overscan-safe' : ''
       }`}
@@ -432,6 +448,9 @@ export const ProjectorDisplay: React.FC = () => {
           onStartGame={() => {
             setDismissedPhases((prev) => ({ ...prev, [activePhaseKey]: true }));
             setForceBriefing(false);
+            if (round.isDemoOpen) {
+              setChronoDemoOpen(false);
+            }
           }}
         />
       )}
@@ -753,6 +772,12 @@ export const ProjectorDisplay: React.FC = () => {
             ? `relative z-10 flex-1 min-h-0 w-full h-full flex items-center justify-center overflow-hidden ${
                 effectiveDisplayMode === 'tv' ? 'p-8' : 'p-3'
               }`
+            : isGame22TacticalReveal
+            ? `relative z-10 flex-1 min-h-0 w-full h-full flex flex-col overflow-hidden ${
+                effectiveDisplayMode === 'tv' ? 'p-6' : 'px-5 py-2.5'
+              }`
+            : isEightDoorsGame
+            ? 'relative z-10 flex-1 min-h-0 flex flex-col justify-between px-5 lg:px-8 py-2 max-w-[1800px] w-full mx-auto gap-2 overflow-hidden'
             : 'relative z-10 flex-1 flex flex-col justify-between px-6 lg:px-10 py-4 max-w-[1800px] w-full mx-auto gap-4'
         }
       >
@@ -1090,12 +1115,28 @@ export const ProjectorDisplay: React.FC = () => {
         {!(round.gameStage === 'TRIVIA_MURDER' && round.lastMan) &&
           round.gameStage !== 'FINALE' &&
           !isSpecialGame22View && (
-            <div className="relative rounded-3xl bg-[#352D45]/95 border-[3px] border-[#D8C6B5] shadow-[0_7px_0_#1e1828,0_14px_35px_rgba(0,0,0,0.75)] p-5 md:p-6 text-center">
-              <div className="inline-flex items-center gap-2 px-5 py-1.5 rounded-full bg-[#B94B50] border-2 border-[#EFE2D2]/80 text-[#EFE2D2] font-manor-display text-base md:text-xl font-bold mb-2 shadow">
-                <Sparkles className="w-5 h-5 text-[#E5B86C] shrink-0" />
+            <div
+              className={`relative rounded-3xl bg-[#352D45]/95 border-[3px] border-[#D8C6B5] shadow-[0_7px_0_#1e1828,0_14px_35px_rgba(0,0,0,0.75)] text-center ${
+                isEightDoorsGame ? 'px-4 py-2.5' : 'p-5 md:p-6'
+              }`}
+            >
+              <div
+                className={`inline-flex items-center gap-2 rounded-full bg-[#B94B50] border-2 border-[#EFE2D2]/80 text-[#EFE2D2] font-manor-display font-bold shadow ${
+                  isEightDoorsGame
+                    ? 'px-3.5 py-0.5 text-xs md:text-sm mb-1'
+                    : 'px-5 py-1.5 text-base md:text-xl mb-2'
+                }`}
+              >
+                <Sparkles className="w-4 h-4 text-[#E5B86C] shrink-0" />
                 <span>{round.subtitle}</span>
               </div>
-              <h2 className="font-manor-display text-2xl md:text-4xl lg:text-5xl font-bold text-[#EFE2D2] leading-tight tracking-tight drop-shadow-[0_3px_0_#1e1828]">
+              <h2
+                className={`font-manor-display font-bold text-[#EFE2D2] leading-tight tracking-tight drop-shadow-[0_3px_0_#1e1828] ${
+                  isEightDoorsGame
+                    ? 'text-xl md:text-2xl lg:text-3xl'
+                    : 'text-2xl md:text-4xl lg:text-5xl'
+                }`}
+              >
                 {round.questionText}
               </h2>
             </div>
@@ -1130,7 +1171,7 @@ export const ProjectorDisplay: React.FC = () => {
           }
 
           return (
-          <div className="flex-1 flex flex-col justify-between gap-4">
+          <div className="flex-1 min-h-0 flex flex-col justify-between gap-2">
             {/* Live Sub-Round Status Banner (Snake Draft Turn / Polarity 12 Chairs / Auction Live Leader) */}
             {(subRound === 'SUB1_SURVIVAL' || subRound === 'SUB2_SNAKE_DRAFT') && snakeOrder.length > 0 && (
               <div className="rounded-2xl bg-slate-900/95 border-2 border-amber-400/70 px-5 py-2.5 flex flex-wrap items-center justify-between gap-3 shadow-lg">
@@ -1329,7 +1370,7 @@ export const ProjectorDisplay: React.FC = () => {
             )}
 
             {/* 4 Team Status Cards for THE DOORS OF DOOM (Adapts to Sub-Round 1 / 2 / 3) */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
               {TEAM_ORDER.map((tid) => {
                 const team = teams[tid];
                 const sub = submissions[tid];
@@ -1349,7 +1390,7 @@ export const ProjectorDisplay: React.FC = () => {
                 return (
                   <div
                     key={tid}
-                    className={`rounded-2xl p-4 border-2 transition-all duration-300 flex flex-col justify-between ${
+                    className={`rounded-2xl p-2.5 border-2 transition-all duration-300 flex flex-col justify-between ${
                       isAuctionWinner || isCurrentSnakeTurn || isLiveAuctionLeader
                         ? 'bg-gradient-to-b from-amber-950/90 to-slate-950 border-amber-400 shadow-[0_0_25px_rgba(234,179,8,0.45)]'
                         : hasSubmitted
@@ -2288,7 +2329,7 @@ export const ProjectorDisplay: React.FC = () => {
           const chronoPhase = round.chronoPhase || 'YEAR_GUESS';
           const minY = round.yearMin ?? (round.yearUnit === 'BE' ? 2520 : 1980);
           const maxY = round.yearMax ?? (round.yearUnit === 'BE' ? 2569 : 2026);
-          const unitLabel = maxY < 1000 ? '' : round.yearUnit === 'BE' ? 'พ.ศ.' : 'ค.ศ.';
+          const unitLabel = '';
           const span = Math.max(1, maxY - minY);
           const targetPct = Math.min(100, Math.max(0, ((round.targetYear - minY) / span) * 100));
           const isRevealed = round.status === 'REVEALED';
@@ -2330,208 +2371,25 @@ export const ProjectorDisplay: React.FC = () => {
                   onTriggerSpin={(tid) => spinChronoWheel(tid)}
                   onSettleSpin={settleChronoWheelSpin}
                   displayMode={effectiveDisplayMode}
+                  isDemoOpen={Boolean(round.isDemoOpen)}
                 />
               </div>
             ) : chronoSub === 'CHRONO_SUB2_TRAP' && chronoPhase === 'GAME2_2_EVENT' ? (
-              /* B. GAME 2.2 PHASE 2: BRUTAL PRE-TACTICAL EVENT SPOTLIGHT */
-              <div className="flex-1 rounded-3xl bg-gradient-to-b from-red-950 via-slate-950 to-black border-4 border-red-500 shadow-[0_0_65px_rgba(239,68,68,0.55)] p-8 flex flex-col items-center justify-center text-center gap-5">
-                <div className="inline-flex items-center gap-2 px-5 py-1.5 rounded-full bg-red-600 text-white border-2 border-yellow-300 font-mono font-black text-sm md:text-base uppercase tracking-widest animate-pulse">
-                  <span>⚠️ BRUTAL PRE-TACTICAL EVENT • กฎพิเศษประจำรอบนี้</span>
-                </div>
-                <div className="text-7xl md:text-8xl">
-                  {activeBrutalEvent?.icon || '👹'}
-                </div>
-                <h2 className="text-4xl md:text-6xl font-black text-amber-300 tracking-tight">
-                  {activeBrutalEvent?.title || 'กฎนรกของครามปุส!'}
-                </h2>
-                <p className="text-2xl md:text-3xl font-extrabold text-white max-w-4xl leading-snug bg-black/70 border-2 border-red-400/60 rounded-3xl px-8 py-5 shadow-xl">
-                  {activeBrutalEvent?.ruleSummary}
-                </p>
-                {round.chronoEventLogs && round.chronoEventLogs.length > 0 && (
-                  <div className="w-full max-w-3xl rounded-2xl bg-amber-950/70 border-2 border-amber-400 p-4 space-y-1.5 text-lg md:text-xl font-black text-amber-200">
-                    {round.chronoEventLogs.map((log, idx) => (
-                      <div key={idx}>{log}</div>
-                    ))}
-                  </div>
-                )}
-              </div>
+              /* B. GAME 2.2 PHASE 2: 3x3 GRID ROULETTE ANIMATION FOR BRUTAL EVENTS */
+              <ChronoBrutalEventGrid3x3
+                activeEventId={round.chronoActiveEvent}
+                drawnAt={round.chronoEventDrawnAt}
+                eventLogs={round.chronoEventLogs}
+                displayMode={effectiveDisplayMode}
+              />
             ) : chronoSub === 'CHRONO_SUB2_TRAP' &&
               chronoPhase === 'GAME2_2_TACTICAL_REVEAL' ? (
-              /* C. GAME 2.2 PHASE 4: ESPORTS/FPS-STYLE LIVE BATTLE KILL FEED & NET DAMAGE SUMMARY */
-              <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-5">
-                {/* Left/Main Column: Tactical Battle Kill Feed */}
-                <div className="lg:col-span-7 rounded-3xl bg-gradient-to-b from-slate-950 via-red-950/35 to-slate-950 border-4 border-red-500/80 shadow-[0_0_45px_rgba(239,68,68,0.25)] p-5 flex flex-col justify-between">
-                  <div>
-                    <div className="flex items-center justify-between gap-3 border-b-2 border-slate-800 pb-3 mb-4">
-                      <div className="flex items-center gap-2.5">
-                        <span className="px-3 py-1 rounded-full bg-red-600 text-white font-mono font-black text-xs md:text-sm uppercase tracking-wider">
-                          ⚔️ TACTICAL KILL FEED
-                        </span>
-                        <h3 className="text-xl md:text-2xl font-black text-white">
-                          บันทึกการปาระเบิด & โล่ป้องกัน
-                        </h3>
-                      </div>
-                      {activeBrutalEvent && (
-                        <span className="px-3 py-1 rounded-full bg-amber-400 text-black font-black text-xs">
-                          {activeBrutalEvent.icon} {activeBrutalEvent.title.replace(/^\d+\.\s*/, '')}
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="space-y-2.5 max-h-[54vh] overflow-y-auto pr-1">
-                      {(round.chronoKillFeed || []).length === 0 ? (
-                        <div className="rounded-2xl bg-slate-900/90 border-2 border-slate-700 p-8 text-center">
-                          <div className="text-4xl mb-2">🕊️</div>
-                          <div className="text-xl md:text-2xl font-black text-emerald-300">
-                            สงบศึกชั่วคราว! ไม่มีทีมใดปาระเบิดหรือยกโล่ในรอบนี้
-                          </div>
-                        </div>
-                      ) : (
-                        (round.chronoKillFeed || []).map((entry) => {
-                          const fromTeam = entry.fromTeamId ? teams[entry.fromTeamId] : null;
-                          const toTeam = entry.toTeamId ? teams[entry.toTeamId] : null;
-
-                          if (entry.kind === 'ATTACK' && fromTeam && toTeam) {
-                            return (
-                              <div
-                                key={entry.id}
-                                className="flex items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-gradient-to-r from-red-950/90 via-orange-950/75 to-slate-950 border-2 border-red-500 shadow-lg"
-                              >
-                                <span className="px-3 py-1 rounded-xl bg-black/75 border border-white/20 text-base md:text-lg font-black text-white truncate">
-                                  {fromTeam.icon} T{fromTeam.number} {fromTeam.name}
-                                </span>
-                                <span className="px-3.5 py-1 rounded-full bg-red-600 text-white font-mono font-black text-base md:text-xl border-2 border-yellow-300 shrink-0 shadow">
-                                  💣 x{entry.count} ➔
-                                </span>
-                                <span className="px-3 py-1 rounded-xl bg-black/75 border border-red-400/60 text-base md:text-lg font-black text-amber-300 truncate">
-                                  {toTeam.icon} T{toTeam.number} {toTeam.name}
-                                </span>
-                              </div>
-                            );
-                          }
-
-                          if (entry.kind === 'DEFENSE' && fromTeam) {
-                            return (
-                              <div
-                                key={entry.id}
-                                className="flex items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-gradient-to-r from-emerald-950/90 via-teal-950/75 to-slate-950 border-2 border-emerald-400 shadow-lg"
-                              >
-                                <span className="px-3 py-1 rounded-xl bg-black/75 border border-emerald-400/50 text-base md:text-lg font-black text-white truncate">
-                                  {fromTeam.icon} T{fromTeam.number} {fromTeam.name}
-                                </span>
-                                <span className="px-4 py-1 rounded-full bg-emerald-400 text-slate-950 font-mono font-black text-base md:text-lg border-2 border-white shrink-0">
-                                  🛡️ x{entry.count} BLOCKED!
-                                </span>
-                              </div>
-                            );
-                          }
-
-                          if (entry.kind === 'SHATTER' && fromTeam) {
-                            return (
-                              <div
-                                key={entry.id}
-                                className="flex items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-gradient-to-r from-amber-950/90 via-red-950/80 to-slate-950 border-2 border-amber-400 shadow-lg"
-                              >
-                                <span className="px-3 py-1 rounded-xl bg-black/75 border border-amber-400/50 text-base md:text-lg font-black text-white truncate">
-                                  {fromTeam.icon} T{fromTeam.number} {fromTeam.name}
-                                </span>
-                                <span className="px-4 py-1 rounded-full bg-amber-500 text-slate-950 font-mono font-black text-base md:text-lg border-2 border-white shrink-0">
-                                  🔨 โล่ x{entry.count} แตกสลาย!
-                                </span>
-                              </div>
-                            );
-                          }
-
-                          return (
-                            <div
-                              key={entry.id}
-                              className="flex items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-gradient-to-r from-purple-950/95 via-amber-950/70 to-slate-950 border-2 border-amber-400 shadow-lg"
-                            >
-                              <span className="px-3 py-1 rounded-xl bg-purple-600 text-white font-black text-sm md:text-base shrink-0">
-                                💀 {entry.eventTitle || 'กฎนรก'}
-                              </span>
-                              <span className="text-base md:text-lg font-black text-amber-200 text-right">
-                                ➔ {entry.text}
-                              </span>
-                            </div>
-                          );
-                        })
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="pt-3 border-t border-slate-800 text-xs md:text-sm font-bold text-slate-300 flex items-center justify-between">
-                    <span>💡 โล่ 1 ใบ หักล้างระเบิดปกติได้ 1 ลูก (ยกเว้นระเบิดสะท้อนกลับทะลุโล่)</span>
-                    <span className="text-amber-300 font-black">รอ Host เปิดคำถามข้อนี้...</span>
-                  </div>
-                </div>
-
-                {/* Right Column: Net Damage Summary (4 Compact Team Cards) */}
-                <div className="lg:col-span-5 rounded-3xl bg-slate-950/95 border-4 border-amber-400 shadow-[0_0_45px_rgba(245,158,11,0.2)] p-5 flex flex-col justify-between gap-3">
-                  <div className="border-b-2 border-slate-800 pb-2.5">
-                    <span className="px-3 py-0.5 rounded-full bg-amber-400 text-black font-mono font-black text-xs uppercase">
-                      🎯 NET DAMAGE SUMMARY
-                    </span>
-                    <h3 className="text-xl md:text-2xl font-black text-white mt-1">
-                      สรุปกับดักสุทธิสำหรับคำถามข้อนี้
-                    </h3>
-                  </div>
-
-                  <div className="flex-1 flex flex-col justify-between gap-2.5">
-                    {TEAM_ORDER.map((tid) => {
-                      const t = teams[tid];
-                      const trapsRecv = getChronoTrapsReceived(round, tid);
-                      const effShield = round.chronoShields?.[tid] ?? 0;
-                      const trueTraps = round.chronoTrueTraps?.[tid] ?? 0;
-                      const netTraps = getChronoNetTraps(round, tid);
-                      const step = getChronoSliderStep(netTraps);
-                      const remTraps = round.chronoQuotas?.[tid] ?? 0;
-                      const remShields = round.chronoShieldInventory?.[tid] ?? 0;
-
-                      return (
-                        <div
-                          key={tid}
-                          className={`rounded-2xl p-3.5 border-2 flex items-center justify-between gap-3 ${
-                            netTraps > 0
-                              ? 'bg-red-950/80 border-red-500 shadow-[0_0_20px_rgba(239,68,68,0.3)]'
-                              : 'bg-emerald-950/60 border-emerald-400/80'
-                          }`}
-                        >
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-2">
-                              <span className="text-2xl">{t.icon}</span>
-                              <span className="font-black text-base md:text-lg text-white truncate">
-                                T{t.number} {t.name}
-                              </span>
-                            </div>
-                            <div className="text-xs font-mono text-slate-300 mt-1">
-                              โดนปา {trapsRecv} 💣 • โล่กัน {effShield} 🛡️
-                              {trueTraps > 0 ? ` • สะท้อนทะลุโล่ ${trueTraps} 🪞` : ''} • เหลือในคลัง 💣{remTraps} 🛡️{remShields}
-                            </div>
-                          </div>
-
-                          <div className="shrink-0 text-right">
-                            {netTraps === 0 ? (
-                              <span className="inline-block px-3.5 py-1.5 rounded-xl bg-emerald-400 text-slate-950 font-black text-sm md:text-base border-2 border-white shadow">
-                                🛡️ รอดปลอดภัย!
-                              </span>
-                            ) : (
-                              <div className="px-3.5 py-1.5 rounded-xl bg-red-600 text-white border-2 border-yellow-300 shadow">
-                                <div className="font-black text-sm md:text-base">
-                                  โดนกับดักสุทธิ: {netTraps} อัน
-                                </div>
-                                <div className="text-[11px] font-mono text-amber-200 font-bold">
-                                  {netTraps === 1 ? 'บังคับคู่/คี่' : `สเกลทีละ ${step}`}
-                                </div>
-                              </div>
-                            )}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              </div>
+              /* C. GAME 2.2 PHASE 4: TWO-COLUMN RAW ATTACK KILL FEED + SHIELD CLASH SUMMARY */
+              <ChronoTacticalRevealBoard
+                round={round}
+                teams={teams}
+                displayMode={effectiveDisplayMode}
+              />
             ) : (
             /* D. TIMELINE / TACTICAL ALLOCATE / YEAR GUESS BANNER */
             <div className="flex flex-col items-center justify-center py-4 px-6 rounded-3xl bg-gradient-to-r from-slate-950 via-emerald-950/50 to-slate-950 border-4 border-black shadow-[8px_8px_0px_#000]">
@@ -2566,7 +2424,7 @@ export const ProjectorDisplay: React.FC = () => {
                     💣 เลือกปาระเบิดใส่คู่แข่ง & 🛡️ ยกโล่ป้องกันตัว!
                   </div>
                   <div className="text-sm md:text-base text-slate-200 mt-1">
-                    1 ลูก = บังคับเลขคู่/คี่ • 2 ลูก = ทีละ 5 ปี • 3+ ลูก = ทีละ 10 ปี (โล่ 1 ใบหักล้างระเบิดได้ 1 ลูก!)
+                    1 ลูก = 🔒 ล็อกเฉพาะเลขคู่หรือเลขคี่ • 2 ลูก = ทีละ 5 ปี (หาร 5 ลงตัว) • 3+ ลูก = ทีละ 10 ปี (หาร 10 ลงตัว)
                   </div>
                 </div>
               ) : chronoSub === 'CHRONO_SUB2_TRAP' &&
@@ -2768,6 +2626,8 @@ export const ProjectorDisplay: React.FC = () => {
                 const trapsRecv = getChronoTrapsReceived(round, tid);
                 const netTraps = getChronoNetTraps(round, tid);
                 const step = getChronoSliderStep(netTraps);
+                const lockedParity = getDeterministicLockedParity(round, tid);
+                const parityLabel = lockedParity === 'EVEN' ? '🔒 คู่' : '🔒 คี่';
                 const spunIdx = round.chronoSpunWedges?.[tid];
                 const spunWedge =
                   typeof spunIdx === 'number' ? CHRONO_WHEEL_WEDGES[spunIdx] : null;
@@ -2875,7 +2735,7 @@ export const ProjectorDisplay: React.FC = () => {
                             </div>
                             {chronoSub === 'CHRONO_SUB2_TRAP' && netTraps >= 1 && (
                               <div className="text-xs font-bold text-amber-300 mt-1">
-                                🔥 ติดกับดัก {netTraps === 1 ? 'คู่/คี่' : `Step ${step} ปี`} (ลุ้นโบนัส x2!)
+                                🔥 ติดกับดัก {netTraps === 1 ? parityLabel : `ทีละ ${step} ปี`} (ลุ้นโบนัส x2!)
                               </div>
                             )}
                           </div>
@@ -3627,7 +3487,7 @@ export const ProjectorDisplay: React.FC = () => {
       {showLeaderboardOverlay && round.gameStage !== 'FINALE' && (
         <div className="fixed inset-0 z-40 bg-black/92 backdrop-blur-xl flex flex-col items-center justify-center p-6 overflow-y-auto">
           <div className="max-w-5xl w-full rounded-3xl bg-gradient-to-b from-slate-900 via-slate-950 to-black border-4 border-amber-400 shadow-[0_0_80px_rgba(234,179,8,0.35)] p-8">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-5 mb-6">
+            <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-5 mb-6">
               <div>
                 <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400/50 text-amber-300 text-xs font-extrabold uppercase tracking-widest mb-2">
                   <Crown className="w-4 h-4" /> CUMULATIVE SCOREBOARD • คะแนนสะสมรวม
@@ -3636,6 +3496,13 @@ export const ProjectorDisplay: React.FC = () => {
                   สรุปอันดับเหรียญสะสมหลังจบเกม ({(state.clearedStages || []).length}/4 ด่าน)
                 </h2>
               </div>
+              <button
+                type="button"
+                onClick={closeLeaderboardAndReturnToMap}
+                className="px-6 py-3 rounded-2xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-base md:text-lg border-2 border-white shadow-lg cursor-pointer transition active:scale-95"
+              >
+                🗺️ กลับสู่แผนที่คฤหาสน์
+              </button>
             </div>
 
             <div className="space-y-4">

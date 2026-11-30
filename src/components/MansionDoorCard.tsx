@@ -65,13 +65,13 @@ export const MansionDoorDisplayCard: React.FC<MansionDoorDisplayProps> = ({
 
   return (
     <div
-      className={`door-perspective relative rounded-t-[2.2rem] rounded-b-2xl min-h-[205px] flex flex-col select-none transition-all duration-500 ${
+      className={`door-perspective relative rounded-t-[1.8rem] rounded-b-2xl min-h-[142px] xl:min-h-[162px] flex flex-col select-none transition-all duration-500 ${
         justSwungDanger ? 'animate-door-danger-shake' : ''
       } ${isJustOpened ? 'scale-[1.03] z-10' : ''}`}
     >
       {/* OUTER STONE & IRON ARCHWAY FRAME */}
       <div
-        className={`relative flex-1 rounded-t-[2.2rem] rounded-b-2xl border-4 overflow-hidden flex flex-col justify-between p-3.5 transition-all duration-500 ${
+        className={`relative flex-1 rounded-t-[1.8rem] rounded-b-2xl border-4 overflow-hidden flex flex-col justify-between p-2.5 xl:p-3 transition-all duration-500 ${
           isOpened
             ? isSafe
               ? 'border-amber-300 shadow-[0_0_45px_rgba(245,158,11,0.6),0_8px_0_#000]'
@@ -165,7 +165,7 @@ export const MansionDoorDisplayCard: React.FC<MansionDoorDisplayProps> = ({
         ============================================================ */}
         <div
           aria-hidden={isOpened}
-          className={`door-leaf absolute inset-0 z-20 rounded-t-[2rem] rounded-b-xl p-3.5 flex flex-col justify-between overflow-hidden ${
+          className={`door-leaf absolute inset-0 z-20 rounded-t-[1.6rem] rounded-b-xl p-2.5 xl:p-3 flex flex-col justify-between overflow-hidden ${
             isOpened ? 'door-leaf-open pointer-events-none' : 'door-leaf-closed'
           }`}
           style={{

@@ -23,6 +23,7 @@ interface ChronoWheel12Props {
   onSettleSpin?: () => void;
   displayMode?: DisplayMode;
   compact?: boolean;
+  isDemoOpen?: boolean;
 }
 
 function degToRad(deg: number): number {
@@ -94,6 +95,7 @@ export const ChronoWheel12: React.FC<ChronoWheel12Props> = ({
   onSettleSpin,
   displayMode = 'projector',
   compact = false,
+  isDemoOpen = false,
 }) => {
   const wheelGroupRef = useRef<SVGGElement | null>(null);
   const arrowGroupRef = useRef<SVGGElement | null>(null);
@@ -118,7 +120,7 @@ export const ChronoWheel12: React.FC<ChronoWheel12Props> = ({
 
   // Spacebar shortcut on /display to trigger wheel spin for the active turn team
   useEffect(() => {
-    if (!onTriggerSpin || !currentTurnTeamId || isAnimating || spinStatus === 'SPINNING') {
+    if (!onTriggerSpin || !currentTurnTeamId || isAnimating || spinStatus === 'SPINNING' || isDemoOpen) {
       return;
     }
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -131,7 +133,7 @@ export const ChronoWheel12: React.FC<ChronoWheel12Props> = ({
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [onTriggerSpin, currentTurnTeamId, isAnimating, spinStatus]);
+  }, [onTriggerSpin, currentTurnTeamId, isAnimating, spinStatus, isDemoOpen]);
 
   useEffect(() => {
     return () => {
@@ -442,7 +444,7 @@ export const ChronoWheel12: React.FC<ChronoWheel12Props> = ({
     settledSpin !== null ? CHRONO_WHEEL_WEDGES[settledSpin.targetWedgeIndex] : null;
   const settledTeam = settledSpin ? teams[settledSpin.teamId] : null;
   const turnTeam = currentTurnTeamId ? teams[currentTurnTeamId] : null;
-  const isWheelBusy = isAnimating || spinStatus === 'SPINNING';
+  const isWheelBusy = isAnimating || spinStatus === 'SPINNING' || isDemoOpen;
 
   // Strict Fit-to-Viewport sizing: centered inside 100vh with zero vertical clipping
   const wheelViewportClass = compact
@@ -495,7 +497,11 @@ export const ChronoWheel12: React.FC<ChronoWheel12Props> = ({
                 : 'bg-gradient-to-r from-red-600 via-amber-500 to-red-600 hover:from-red-500 hover:to-amber-400 text-white border-yellow-200 shadow-lg'
             } ${isTvMode ? 'text-base md:text-xl' : 'text-sm md:text-base'}`}
           >
-            {isWheelBusy ? '🎡 กำลังหมุน...' : '🎡 หมุนวงล้อ (Space)'}
+            {isDemoOpen
+              ? '📖 รอปิดหน้าต่างกติกา/Demo...'
+              : isWheelBusy
+              ? '🎡 กำลังหมุน...'
+              : '🎡 หมุนวงล้อ (Space)'}
           </button>
         )}
       </div>
@@ -668,19 +674,28 @@ export const ChronoWheel12: React.FC<ChronoWheel12Props> = ({
             </div>
 
             <div
-              className={`font-black text-white tracking-tight ${
-                isTvMode ? 'text-4xl md:text-6xl' : 'text-3xl md:text-5xl'
+              className={`font-black text-white tracking-tight whitespace-nowrap ${
+                isTvMode ? 'text-3xl md:text-5xl' : 'text-2xl md:text-4xl'
               }`}
             >
               “{settledWedge.name}”
             </div>
 
-            <div
-              className={`font-mono font-black text-amber-300 mt-4 bg-black rounded-2xl py-3 px-6 border-2 border-amber-400 ${
-                isTvMode ? 'text-2xl md:text-4xl' : 'text-xl md:text-3xl'
-              }`}
-            >
-              💣 กับดัก {settledWedge.traps} ลูก • 🛡️ โล่ {settledWedge.shields} ใบ
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
+              <span
+                className={`inline-flex items-center gap-2 font-mono font-black text-amber-300 bg-black rounded-2xl py-2.5 px-5 border-2 border-amber-400 whitespace-nowrap ${
+                  isTvMode ? 'text-xl md:text-3xl' : 'text-lg md:text-2xl'
+                }`}
+              >
+                💣 กับดัก: {settledWedge.traps} อัน
+              </span>
+              <span
+                className={`inline-flex items-center gap-2 font-mono font-black text-sky-300 bg-black rounded-2xl py-2.5 px-5 border-2 border-sky-400 whitespace-nowrap ${
+                  isTvMode ? 'text-xl md:text-3xl' : 'text-lg md:text-2xl'
+                }`}
+              >
+                🛡️ โล่: {settledWedge.shields} อัน
+              </span>
             </div>
           </div>
         </div>

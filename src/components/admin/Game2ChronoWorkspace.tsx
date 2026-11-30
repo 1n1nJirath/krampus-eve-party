@@ -1,13 +1,19 @@
 import React, { useEffect, useState } from 'react';
 import { Clock, EyeOff, Map, RotateCcw, Sparkles, Zap } from 'lucide-react';
 import { useGame } from '../../context/GameContext';
-import { getActiveTeamIds, TEAM_ORDER } from '../../data/initialData';
+import {
+  getActiveTeamIds,
+  getChronoNetTraps,
+  getChronoSliderStep,
+  TEAM_ORDER,
+} from '../../data/initialData';
 import { canRevealCurrentRound, getNextChronoPreset } from '../../logic/adminFlowLogic';
 import {
   CHRONO_BRUTAL_EVENTS,
   CHRONO_GACHA_EFFECTS,
   CHRONO_WHEEL_WEDGES,
   getChronoBrutalEventMeta,
+  getDeterministicLockedParity,
   isBrutalEventEligible,
 } from '../../logic/chronoLogic';
 import { ChronoSubRound, TeamId, YearUnit } from '../../types/game';
@@ -53,6 +59,7 @@ export const Game2ChronoWorkspace: React.FC<Game2ChronoWorkspaceProps> = ({
     getAuthoritativeNow,
     switchChronoSubRound,
     spinChronoWheel,
+    setChronoDemoOpen,
     setChronoForcedGachaEffect,
     drawChronoBrutalEvent,
     startChronoTacticalAllocatePhase,
@@ -66,7 +73,8 @@ export const Game2ChronoWorkspace: React.FC<Game2ChronoWorkspaceProps> = ({
     lockRound,
     revealRound,
     resetRoundSubmissions,
-    adjustCoins,
+    assignOfflineChair,
+    calculateAndAwardOfflineChairs,
   } = useGame();
 
   const { round, presets, teams } = state;
@@ -427,6 +435,20 @@ export const Game2ChronoWorkspace: React.FC<Game2ChronoWorkspaceProps> = ({
                   {/* A. SPIN_WHEEL PHASE: GACHA ENGINE SELECTOR GRID (11 EFFECTS + AUTO RNG) */}
                   {isSpinPhase && (
                     <div className="space-y-3">
+                      {round.isDemoOpen && (
+                        <div className="rounded-xl bg-amber-950/90 border-2 border-amber-400 p-3 flex flex-wrap items-center justify-between gap-2">
+                          <div className="text-xs font-black text-amber-200">
+                            📖 หน้าต่างอธิบายกติกา/Demo เปิดอยู่ — ล็อกปุ่มหมุนวงล้อทั้งหมดชั่วคราว
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setChronoDemoOpen(false)}
+                            className="px-3.5 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs border border-white shadow cursor-pointer transition"
+                          >
+                            ✅ ปิดหน้าต่าง Demo & ปลดล็อกให้หมุนวงล้อ
+                          </button>
+                        </div>
+                      )}
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex items-center gap-2">
                           <span className="px-2.5 py-0.5 rounded-full bg-indigo-950 border border-indigo-400 text-indigo-200 font-mono text-[11px] font-black">
@@ -444,8 +466,9 @@ export const Game2ChronoWorkspace: React.FC<Game2ChronoWorkspaceProps> = ({
                               <button
                                 key={tid}
                                 type="button"
+                                disabled={Boolean(round.isDemoOpen)}
                                 onClick={() => spinChronoWheel(tid)}
-                                className={`px-2.5 py-1 rounded-xl text-xs font-black border transition cursor-pointer ${
+                                className={`px-2.5 py-1 rounded-xl text-xs font-black border transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
                                   isTurn
                                     ? 'bg-amber-400 text-slate-950 border-white shadow animate-pulse'
                                     : hasSpun
@@ -611,7 +634,7 @@ export const Game2ChronoWorkspace: React.FC<Game2ChronoWorkspaceProps> = ({
                   <div className="text-xs text-slate-400 mt-1">{round.subtitle}</div>
                 </div>
 
-                {/* Sub2 Trap & Shield Inventory Status */}
+                {/* Sub2 Trap & Shield Inventory Status + Locked Parity Badge */}
                 {chronoSub === 'CHRONO_SUB2_TRAP' && (
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                     {TEAM_ORDER.map((tid) => {
@@ -622,19 +645,42 @@ export const Game2ChronoWorkspace: React.FC<Game2ChronoWorkspaceProps> = ({
                         0
                       );
                       const activeShield = round.chronoShields?.[tid] ?? 0;
+                      const netTraps = getChronoNetTraps(round, tid);
+                      const lockedParity = getDeterministicLockedParity(round, tid);
+                      const step = getChronoSliderStep(netTraps);
                       return (
                         <div
                           key={tid}
                           className="p-2 rounded-xl bg-slate-950 border border-slate-800 text-xs"
                         >
-                          <div className="font-bold text-white truncate">
-                            {teams[tid].icon} {teams[tid].name}
+                          <div className="flex items-center justify-between gap-1">
+                            <div className="font-bold text-white truncate">
+                              {teams[tid].icon} {teams[tid].name}
+                            </div>
+                            {netTraps >= 1 && (
+                              <span
+                                className="px-1.5 py-0.5 rounded bg-red-600 text-white font-mono text-[10px] font-black border border-yellow-300 shrink-0"
+                                title={
+                                  netTraps === 1
+                                    ? `ติดกับดักสุทธิ 1 ลูก: ล็อกเฉพาะปีเลข${
+                                        lockedParity === 'EVEN' ? 'คู่' : 'คี่'
+                                      }`
+                                    : `ติดกับดักสุทธิ ${netTraps} ลูก: บังคับทีละ ${step} ปี (หาร ${step} ลงตัว)`
+                                }
+                              >
+                                {netTraps === 1
+                                  ? lockedParity === 'EVEN'
+                                    ? '🔒 คู่'
+                                    : '🔒 คี่'
+                                  : `🔒 ทีละ ${step}`}
+                              </span>
+                            )}
                           </div>
                           <div className="text-[11px] font-mono text-amber-300 mt-0.5">
                             คลัง: 💣{quota} 🛡️{shieldInv}
                           </div>
                           <div className="text-[11px] font-mono text-rose-300">
-                            โดนปา: {trapsOnMe} | ยกโล่: {activeShield}
+                            โดนปา: {trapsOnMe} | ยกโล่: {activeShield} | สุทธิ: {netTraps}
                           </div>
                         </div>
                       );
@@ -680,94 +726,121 @@ export const Game2ChronoWorkspace: React.FC<Game2ChronoWorkspaceProps> = ({
                       </div>
                     </div>
 
-                    {/* Quick Manual Award Panel (4 Teams) */}
-                    <div className="space-y-2">
-                      <div className="flex items-center justify-between text-xs">
+                    {/* Spatial 10-Chair Seat-Assignment Matrix (Game 2.3) */}
+                    <div className="space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                         <span className="font-black text-emerald-300">
-                          ⚡ แผงตัดสินเก้าอี้ดนตรีออฟไลน์ (Game 2.3 — กดแจก/หักเหรียญทันทีหลังตรวจเก้าอี้หน้าห้อง)
+                          🪑 แผงระบุทีมนั่งเก้าอี้ดนตรี 10 ตัว (Game 2.3 — จิ้มเลือกทีมตามเก้าอี้จริงหน้าห้อง แล้วกดคำนวณคะแนนอัตโนมัติ)
                         </span>
                         <span className="font-mono text-[11px] text-amber-300">
-                          เก้าอี้ที่ถูกต้อง: เก้าอี้ #{Math.max(1, round.targetYear - (round.yearMin ?? 1980) + 1)} ({round.targetYear})
+                          เก้าอี้ที่ถูกต้อง: เก้าอี้ #{Math.max(1, round.targetYear - (round.yearMin ?? 1980) + 1)} ({round.targetYear}) • ตรงเป๊ะ +1,000 ฿ • ±1–2 ปี +400 ฿ • เกิน 2 ปี -200 ฿
                         </span>
                       </div>
 
-                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
-                        {TEAM_ORDER.map((tid) => {
-                          const t = teams[tid];
+                      <div className="grid grid-cols-2 sm:grid-cols-5 lg:grid-cols-10 gap-2">
+                        {Array.from({ length: 10 }, (_, idx) => {
+                          const minY = round.yearMin ?? 1980;
+                          const yr = minY + idx;
+                          const chairKey = String(yr);
+                          const assignedTid = round.offlineChairAssignments?.[chairKey] || null;
+                          const diff = Math.abs(yr - round.targetYear);
+                          const isExact = diff === 0;
+                          const isNear = diff > 0 && diff <= 2;
+
                           return (
                             <div
-                              key={tid}
-                              className="p-2.5 rounded-xl bg-slate-900 border border-slate-800 space-y-2"
+                              key={chairKey}
+                              className={`p-2 rounded-xl border flex flex-col justify-between gap-2 ${
+                                isExact
+                                  ? 'bg-amber-950/70 border-amber-400'
+                                  : isNear
+                                  ? 'bg-emerald-950/50 border-emerald-500/60'
+                                  : 'bg-slate-900 border-slate-800'
+                              }`}
                             >
-                              <div className="flex items-center justify-between gap-1">
-                                <span className="text-xs font-black text-white truncate">
-                                  {t.icon} T{t.number} {t.name}
-                                </span>
-                                <span className="text-xs font-mono font-bold text-amber-300 shrink-0">
-                                  {t.coins.toLocaleString()} ฿
-                                </span>
+                              <div className="text-center">
+                                <div className="text-[10px] font-mono font-black text-amber-300">
+                                  🪑 เก้าอี้ {idx + 1}
+                                </div>
+                                <div className="font-mono font-black text-sm text-white mt-0.5">
+                                  {yr}
+                                </div>
+                                <div className="text-[10px] font-mono font-bold text-slate-400">
+                                  {isExact ? '🎯 +1,000 ฿' : isNear ? `✨ ±${diff} (+400)` : `ห่าง ${diff}`}
+                                </div>
                               </div>
 
-                              <div className="grid grid-cols-2 gap-1">
+                              <div className="grid grid-cols-5 gap-0.5 pt-1 border-t border-slate-800">
+                                {TEAM_ORDER.map((tid) => {
+                                  const active = assignedTid === tid;
+                                  return (
+                                    <button
+                                      key={tid}
+                                      type="button"
+                                      onClick={() =>
+                                        assignOfflineChair(chairKey, active ? null : tid)
+                                      }
+                                      className={`py-1 rounded font-mono font-black text-[10px] border cursor-pointer transition ${
+                                        active
+                                          ? 'bg-amber-400 text-slate-950 border-white shadow'
+                                          : 'bg-slate-950 text-slate-300 border-slate-700 hover:border-amber-400/60'
+                                      }`}
+                                    >
+                                      T{teams[tid].number}
+                                    </button>
+                                  );
+                                })}
                                 <button
                                   type="button"
-                                  onClick={() =>
-                                    adjustCoins(
-                                      tid,
-                                      500,
-                                      `${t.name} นั่งเก้าอี้ถูกในรอบ 2.3 (+500 ฿)`
-                                    )
-                                  }
-                                  className="py-1.5 px-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-black text-[10px] cursor-pointer transition"
+                                  onClick={() => assignOfflineChair(chairKey, null)}
+                                  className={`py-1 rounded font-bold text-[9px] border cursor-pointer transition ${
+                                    !assignedTid
+                                      ? 'bg-slate-700 text-white border-slate-500'
+                                      : 'bg-slate-950 text-slate-400 border-slate-800 hover:text-white'
+                                  }`}
                                 >
-                                  ✅ นั่งถูก (+500 ฿)
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    adjustCoins(
-                                      tid,
-                                      -200,
-                                      `${t.name} นั่งเก้าอี้ผิดในรอบ 2.3 (-200 ฿)`
-                                    )
-                                  }
-                                  className="py-1.5 px-1.5 rounded-lg bg-red-600 hover:bg-red-500 text-white font-black text-[10px] cursor-pointer transition"
-                                >
-                                  ❌ นั่งผิด (-200 ฿)
-                                </button>
-                              </div>
-
-                              <div className="grid grid-cols-2 gap-1">
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    adjustCoins(
-                                      tid,
-                                      1000,
-                                      `${t.name} นั่งเก้าอี้ตรงปีเป๊ะในรอบ 2.3 (+1,000 ฿)`
-                                    )
-                                  }
-                                  className="py-1 px-1.5 rounded-lg bg-amber-950 hover:bg-amber-900 border border-amber-400/60 text-amber-300 font-bold text-[10px] cursor-pointer transition"
-                                >
-                                  🎯 ตรงเป๊ะ (+1,000 ฿)
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    adjustCoins(
-                                      tid,
-                                      400,
-                                      `${t.name} นั่งเก้าอี้ใกล้เคียง ≤2 ปีในรอบ 2.3 (+400 ฿)`
-                                    )
-                                  }
-                                  className="py-1 px-1.5 rounded-lg bg-emerald-950 hover:bg-emerald-900 border border-emerald-500/50 text-emerald-300 font-bold text-[10px] cursor-pointer transition"
-                                >
-                                  ✨ ≤2 ปี (+400 ฿)
+                                  ว่าง
                                 </button>
                               </div>
                             </div>
                           );
                         })}
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                        <div className="flex flex-wrap items-center gap-2 text-xs">
+                          {TEAM_ORDER.map((tid) => {
+                            const minY = round.yearMin ?? 1980;
+                            const seatedYears = Array.from({ length: 10 }, (_, i) => minY + i).filter(
+                              (yr) => round.offlineChairAssignments?.[String(yr)] === tid
+                            );
+                            return (
+                              <span
+                                key={tid}
+                                className="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-800 text-slate-200 font-bold"
+                              >
+                                {teams[tid].icon} T{teams[tid].number}:{' '}
+                                <span className="text-amber-300 font-mono">
+                                  {seatedYears.length > 0 ? seatedYears.join(', ') : 'ไม่ได้นั่ง'}
+                                </span>
+                              </span>
+                            );
+                          })}
+                        </div>
+
+                        <SafeActionButton
+                          type="button"
+                          loadingText="กำลังคำนวณคะแนน..."
+                          onClick={() => {
+                            const res = calculateAndAwardOfflineChairs();
+                            if (res?.summary && res.summary.length > 0) {
+                              onShowFeedback(res.summary);
+                            }
+                          }}
+                          className="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs border-2 border-white shadow-lg cursor-pointer transition"
+                        >
+                          💰 คำนวณและแจกคะแนนอัตโนมัติ (Calculate & Award)
+                        </SafeActionButton>
                       </div>
                     </div>
                   </div>

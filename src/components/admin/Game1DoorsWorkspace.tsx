@@ -38,6 +38,8 @@ export const Game1DoorsWorkspace: React.FC<Game1DoorsWorkspaceProps> = ({
     adjustCoins,
     adjustShields,
     bailoutNiceShield,
+    assignOfflineChair,
+    calculateAndAwardOfflineChairs,
   } = useGame();
 
   const { round, presets, teams } = state;
@@ -427,136 +429,187 @@ export const Game1DoorsWorkspace: React.FC<Game1DoorsWorkspaceProps> = ({
                 )}
               </div>
 
-              {/* Game 1 Fireballs (🔥 ลูกไฟ) & Offline Musical Chairs Quick Award Panel */}
-              <div className="rounded-xl bg-slate-950 border border-amber-500/40 p-3 space-y-2.5">
+              {/* Game 1 Fireballs (🔥 ลูกไฟ) & Offline Musical Chairs Spatial Seat-Assignment Matrix */}
+              <div className="rounded-xl bg-slate-950 border border-amber-500/40 p-3 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-xs font-black text-amber-300">
                     {subRound === 'SUB3_POLARITY'
-                      ? '🪑 แผงตัดสินเก้าอี้ดนตรีออฟไลน์ (Game 1.3 — กดแจก/หักเหรียญทันทีตามเก้าอี้ที่ทีมวิ่งไปนั่ง)'
+                      ? '🪑 แผงระบุทีมนั่งเก้าอี้ดนตรี 8 ตัว (Game 1.3 — จิ้มเลือกทีมตามเก้าอี้จริงหน้าห้อง แล้วกดคำนวณคะแนนอัตโนมัติ)'
                       : '🔥 แผงควบคุมลูกไฟประจำทีม (Game 1 Fireballs & จุดไฟคืนชีพ)'}
                   </span>
                   <span className="text-[10px] font-mono text-slate-400">
                     {subRound === 'SUB3_POLARITY'
-                      ? 'ผู้เล่นวางมือถือ • ไม่มีปุ่มส่งคำตอบบน /play'
+                      ? 'อันดับ #1 หรือ #8: นั่งถูก 1 ตัว +300 ฿ • เหมาถูกคู่ +700 ฿ • นั่งตัวอื่น -200 ฿'
                       : 'ลูกไฟ 🔥 ใช้เฉพาะในเกมที่ 1 เท่านั้น'}
                   </span>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
-                  {TEAM_ORDER.map((tid) => {
-                    const t = teams[tid];
-                    return (
-                      <div
-                        key={tid}
-                        className="p-2.5 rounded-xl bg-slate-900 border border-slate-800 space-y-2"
-                      >
-                        <div className="flex items-center justify-between gap-1">
-                          <span className="text-xs font-black text-white truncate">
-                            {t.icon} T{t.number} {t.name}
-                          </span>
-                          <span className="text-xs font-mono font-bold text-amber-300 shrink-0">
-                            {t.coins.toLocaleString()} ฿
-                          </span>
-                        </div>
-
-                        {/* Fireball HP Controls */}
-                        <div className="flex items-center justify-between gap-1 bg-slate-950 rounded-lg px-2 py-1 border border-slate-800">
-                          <span className="text-[11px] font-bold text-orange-300">
-                            {t.shields > 0 ? '🔥'.repeat(t.shields) : '💨 0 🔥'}
-                          </span>
-                          <div className="flex items-center gap-1">
-                            <button
-                              type="button"
-                              onClick={() => adjustShields(tid, -1)}
-                              className="px-2 py-0.5 rounded bg-red-950 hover:bg-red-900 border border-red-500/50 text-red-200 font-mono text-[10px] font-black cursor-pointer"
-                            >
-                              -1 🔥
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => adjustShields(tid, 1)}
-                              className="px-2 py-0.5 rounded bg-emerald-950 hover:bg-emerald-900 border border-emerald-500/50 text-emerald-200 font-mono text-[10px] font-black cursor-pointer"
-                            >
-                              +1 🔥
-                            </button>
-                          </div>
-                        </div>
-
-                        {t.shields <= 0 && subRound !== 'SUB3_POLARITY' && (
-                          <button
-                            type="button"
-                            onClick={() => bailoutNiceShield(tid)}
-                            className="w-full py-1 px-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-[10px] cursor-pointer transition"
+                {subRound === 'SUB3_POLARITY' ? (
+                  <div className="space-y-3">
+                    <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2">
+                      {round.choices.slice(0, 8).map((choice, idx) => {
+                        const assignedTid = round.offlineChairAssignments?.[choice.key] || null;
+                        const rank = choice.rank ?? 0;
+                        const isTargetSeat = rank === 1 || (rank > 0 && rank === round.choiceCount) || rank === 8;
+                        return (
+                          <div
+                            key={choice.key}
+                            className={`p-2 rounded-xl border flex flex-col justify-between gap-2 ${
+                              isTargetSeat
+                                ? 'bg-emerald-950/60 border-emerald-400'
+                                : 'bg-slate-900 border-slate-800'
+                            }`}
                           >
-                            🔥 จุดไฟคืนชีพ: แลก 500 ฿ รับ 2 🔥
-                          </button>
-                        )}
-
-                        {/* Game 1.3 Offline Musical Chairs Quick Award Buttons */}
-                        {subRound === 'SUB3_POLARITY' && (
-                          <div className="space-y-1 pt-1 border-t border-slate-800">
-                            <div className="grid grid-cols-2 gap-1">
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  adjustCoins(
-                                    tid,
-                                    500,
-                                    `${t.name} นั่งเก้าอี้ถูกในรอบ 1.3 (+500 ฿)`
-                                  )
-                                }
-                                className="py-1.5 px-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-black text-[10px] cursor-pointer transition"
-                              >
-                                ✅ นั่งถูก (+500 ฿)
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  adjustCoins(
-                                    tid,
-                                    -200,
-                                    `${t.name} นั่งเก้าอี้ผิดในรอบ 1.3 (-200 ฿)`
-                                  )
-                                }
-                                className="py-1.5 px-1.5 rounded-lg bg-red-600 hover:bg-red-500 text-white font-black text-[10px] cursor-pointer transition"
-                              >
-                                ❌ นั่งผิด (-200 ฿)
-                              </button>
+                            <div>
+                              <div className="flex items-center justify-between gap-1">
+                                <span className="text-[10px] font-mono font-black text-amber-300">
+                                  🪑 เก้าอี้ {idx + 1} ({choice.key})
+                                </span>
+                                {rank > 0 && (
+                                  <span
+                                    className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-black ${
+                                      isTargetSeat
+                                        ? 'bg-emerald-400 text-slate-950'
+                                        : 'bg-slate-800 text-slate-300'
+                                    }`}
+                                  >
+                                    #{rank}
+                                  </span>
+                                )}
+                              </div>
+                              <div className="text-[11px] font-bold text-white line-clamp-2 mt-1">
+                                {choice.label}
+                              </div>
                             </div>
-                            <div className="grid grid-cols-2 gap-1">
+
+                            <div className="grid grid-cols-5 gap-1 pt-1 border-t border-slate-800">
+                              {TEAM_ORDER.map((tid) => {
+                                const active = assignedTid === tid;
+                                return (
+                                  <button
+                                    key={tid}
+                                    type="button"
+                                    onClick={() =>
+                                      assignOfflineChair(choice.key, active ? null : tid)
+                                    }
+                                    className={`py-1 rounded font-mono font-black text-[10px] border cursor-pointer transition ${
+                                      active
+                                        ? 'bg-amber-400 text-slate-950 border-white shadow'
+                                        : 'bg-slate-950 text-slate-300 border-slate-700 hover:border-amber-400/60'
+                                    }`}
+                                  >
+                                    T{teams[tid].number}
+                                  </button>
+                                );
+                              })}
                               <button
                                 type="button"
-                                onClick={() =>
-                                  adjustCoins(
-                                    tid,
-                                    300,
-                                    `${t.name} นั่งเก้าอี้ถูก 1 อันดับในรอบ 1.3 (+300 ฿)`
-                                  )
-                                }
-                                className="py-1 px-1.5 rounded-lg bg-emerald-950 hover:bg-emerald-900 border border-emerald-500/50 text-emerald-300 font-bold text-[10px] cursor-pointer transition"
+                                onClick={() => assignOfflineChair(choice.key, null)}
+                                className={`py-1 rounded font-bold text-[10px] border cursor-pointer transition ${
+                                  !assignedTid
+                                    ? 'bg-slate-700 text-white border-slate-500'
+                                    : 'bg-slate-950 text-slate-400 border-slate-800 hover:text-white'
+                                }`}
                               >
-                                +300 ฿ (1 ตัว)
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  adjustCoins(
-                                    tid,
-                                    700,
-                                    `${t.name} เหมาถูกทั้ง #1 & #8 ในรอบ 1.3 (+700 ฿)`
-                                  )
-                                }
-                                className="py-1 px-1.5 rounded-lg bg-amber-950 hover:bg-amber-900 border border-amber-400/60 text-amber-300 font-bold text-[10px] cursor-pointer transition"
-                              >
-                                +700 ฿ (ถูกคู่)
+                                ว่าง
                               </button>
                             </div>
                           </div>
-                        )}
+                        );
+                      })}
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                      <div className="flex flex-wrap items-center gap-2 text-xs">
+                        {TEAM_ORDER.map((tid) => {
+                          const seatedKeys = round.choices
+                            .slice(0, 8)
+                            .filter((c) => round.offlineChairAssignments?.[c.key] === tid)
+                            .map((c) => c.key);
+                          return (
+                            <span
+                              key={tid}
+                              className="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-800 text-slate-200 font-bold"
+                            >
+                              {teams[tid].icon} T{teams[tid].number}:{' '}
+                              <span className="text-amber-300 font-mono">
+                                {seatedKeys.length > 0 ? seatedKeys.join(', ') : 'ไม่ได้นั่ง'}
+                              </span>
+                            </span>
+                          );
+                        })}
                       </div>
-                    );
-                  })}
-                </div>
+
+                      <SafeActionButton
+                        type="button"
+                        loadingText="กำลังคำนวณคะแนน..."
+                        onClick={() => {
+                          const res = calculateAndAwardOfflineChairs();
+                          if (res?.summary && res.summary.length > 0) {
+                            onShowFeedback(res.summary);
+                          }
+                        }}
+                        className="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs border-2 border-white shadow-lg cursor-pointer transition"
+                      >
+                        💰 คำนวณและแจกคะแนนอัตโนมัติ (Calculate & Award)
+                      </SafeActionButton>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+                    {TEAM_ORDER.map((tid) => {
+                      const t = teams[tid];
+                      return (
+                        <div
+                          key={tid}
+                          className="p-2.5 rounded-xl bg-slate-900 border border-slate-800 space-y-2"
+                        >
+                          <div className="flex items-center justify-between gap-1">
+                            <span className="text-xs font-black text-white truncate">
+                              {t.icon} T{t.number} {t.name}
+                            </span>
+                            <span className="text-xs font-mono font-bold text-amber-300 shrink-0">
+                              {t.coins.toLocaleString()} ฿
+                            </span>
+                          </div>
+
+                          {/* Fireball HP Controls */}
+                          <div className="flex items-center justify-between gap-1 bg-slate-950 rounded-lg px-2 py-1 border border-slate-800">
+                            <span className="text-[11px] font-bold text-orange-300">
+                              {t.shields > 0 ? '🔥'.repeat(t.shields) : '💨 0 🔥'}
+                            </span>
+                            <div className="flex items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={() => adjustShields(tid, -1)}
+                                className="px-2 py-0.5 rounded bg-red-950 hover:bg-red-900 border border-red-500/50 text-red-200 font-mono text-[10px] font-black cursor-pointer"
+                              >
+                                -1 🔥
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => adjustShields(tid, 1)}
+                                className="px-2 py-0.5 rounded bg-emerald-950 hover:bg-emerald-900 border border-emerald-500/50 text-emerald-200 font-mono text-[10px] font-black cursor-pointer"
+                              >
+                                +1 🔥
+                              </button>
+                            </div>
+                          </div>
+
+                          {t.shields <= 0 && (
+                            <button
+                              type="button"
+                              onClick={() => bailoutNiceShield(tid)}
+                              className="w-full py-1 px-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-[10px] cursor-pointer transition"
+                            >
+                              🔥 จุดไฟคืนชีพ: แลก 500 ฿ รับ 2 🔥
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
 
               {/* 8-12 Doors Live Grid (Host Secret Rank View + Quick Rank Selector) */}

@@ -26,6 +26,7 @@ export const Game3ToyFactoryWorkspace: React.FC<Game3ToyFactoryWorkspaceProps> =
     nextToyFactoryRound,
     updateToyFactoryDataset,
     finishToyFactoryGame,
+    toggleGame3CardsUnlocked,
     startLastManStandingGame,
     updateRoundConfig,
     startTimer,
@@ -364,15 +365,30 @@ export const Game3ToyFactoryWorkspace: React.FC<Game3ToyFactoryWorkspaceProps> =
                       </div>
                     )}
                   </div>
-                  <SafeActionButton
-                    type="button"
-                    showSpinner={false}
-                    onClick={finishToyFactoryGame}
-                    className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-500/40 text-xs font-bold flex items-center gap-1"
-                  >
-                    <Map className="w-3 h-3" />
-                    <span>กลับ World Map</span>
-                  </SafeActionButton>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={toggleGame3CardsUnlocked}
+                      className={`px-3 py-1 rounded-lg text-xs font-black border cursor-pointer transition ${
+                        tf.game3CardsUnlocked
+                          ? 'bg-emerald-500 text-slate-950 border-white shadow'
+                          : 'bg-slate-950 hover:bg-slate-800 text-amber-300 border-amber-400/60'
+                      }`}
+                    >
+                      {tf.game3CardsUnlocked
+                        ? '👁️ เปิดการ์ดผู้เล่นค้างไว้อยู่ (กดเพื่อซ่อน)'
+                        : '👁️ ปลดล็อกให้ผู้เล่นดูการ์ดตัวเอง'}
+                    </button>
+                    <SafeActionButton
+                      type="button"
+                      showSpinner={false}
+                      onClick={finishToyFactoryGame}
+                      className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-500/40 text-xs font-bold flex items-center gap-1"
+                    >
+                      <Map className="w-3 h-3" />
+                      <span>กลับ World Map</span>
+                    </SafeActionButton>
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">

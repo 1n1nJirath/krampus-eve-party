@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   computeChronoRankings,
+  createRoundFromPreset,
+  DEFAULT_PRESETS,
   getChronoNetTraps,
   getChronoSliderStep,
   INITIAL_GAME_STATE,
@@ -15,12 +17,15 @@ import {
   CHRONO_GACHA_EFFECTS,
   CHRONO_WHEEL_WEDGES,
   cleanupGameSpecificResources,
+  computeChronoSliderBounds,
   drawUnusedBrutalEvent,
+  getDeterministicLockedParity,
   getEligibleBrutalEvents,
   isBrutalEventEligible,
   resolveChronoTacticalPhase,
   selectWeightedGachaEffect,
   settleChronoWheelSpinToState,
+  snapAndValidateChronoYear,
 } from '../logic/chronoLogic';
 import {
   computeFinaleSharedRanking,
@@ -57,9 +62,143 @@ describe('Suite 3: Game 2 — THE CHRONO CRUSH (12-Wedge Wheel + 11 Gacha Effect
     expect(quotas).toEqual({ team3: 3, team1: 2, team4: 1, team2: 0 });
 
     expect(getChronoSliderStep(0)).toBe(1);
-    expect(getChronoSliderStep(1)).toBe(2);  // 1 trap = Even/Odd parity
-    expect(getChronoSliderStep(2)).toBe(5);  // 2 traps = 5-yr step
-    expect(getChronoSliderStep(3)).toBe(10); // 3 traps = 10-yr step
+    expect(getChronoSliderStep(1)).toBe(2);  // 1 trap = Strict locked EVEN or ODD parity (step = 2)
+    expect(getChronoSliderStep(2)).toBe(5);  // 2 traps = 5-yr step (divisible by 5)
+    expect(getChronoSliderStep(3)).toBe(10); // 3+ traps = 10-yr step (divisible by 10)
+  });
+
+  it('enforces Deterministic Parity Lock (EVEN | ODD) for 1 trap, 5-year/10-year multiples for 2/3+ traps, and PLAYER_ACTION validation', () => {
+    const state = makeChronoState();
+    state.round.chronoSubRound = 'CHRONO_SUB2_TRAP';
+    state.round.chronoPhase = 'YEAR_GUESS';
+    state.round.presetId = 'tj-4'; // roundIndex = 4
+    state.round.yearMin = 1995;
+    state.round.yearMax = 2015; // raw midpoint = 2005 (ODD)
+
+    // Deterministic parity per (roundIndex=4, teamId):
+    // team1 (4+1=5 -> ODD), team2 (4+2=6 -> EVEN), team3 (4+3=7 -> ODD), team4 (4+4=8 -> EVEN)
+    expect(getDeterministicLockedParity(state.round, 'team1')).toBe('ODD');
+    expect(getDeterministicLockedParity(state.round, 'team2')).toBe('EVEN');
+    expect(getDeterministicLockedParity(state.round, 'team3')).toBe('ODD');
+    expect(getDeterministicLockedParity(state.round, 'team4')).toBe('EVEN');
+
+    // Next round (tj-5 -> roundIndex=5) flips parities deterministically
+    expect(getDeterministicLockedParity('tj-5', 'team1')).toBe('EVEN');
+    expect(getDeterministicLockedParity('tj-5', 'team2')).toBe('ODD');
+
+    // Case A: team2 hit by 1 trap -> locked to EVEN years only, step = 2
+    // Since raw midpoint 2005 is ODD, defaultYear MUST snap to an EVEN year (2004 or 2006)
+    state.round.chronoTrapsPlaced = { team1: { team2: 1, team3: 2, team4: 3 } };
+    state.round.chronoShields = { team1: 0, team2: 0, team3: 0, team4: 0 };
+
+    const boundsTeam2 = computeChronoSliderBounds(state.round, 'team2');
+    expect(boundsTeam2.lockedParity).toBe('EVEN');
+    expect(boundsTeam2.step).toBe(2);
+    expect(boundsTeam2.sliderMin).toBe(1996);
+    expect(boundsTeam2.sliderMax).toBe(2014);
+    expect(boundsTeam2.defaultYear % 2).toBe(0); // snapped away from 2005 (ODD) to an EVEN year
+
+    // Validation for team2 (1 trap, EVEN, step=2):
+    expect(snapAndValidateChronoYear(state.round, 'team2', 2004).isValid).toBe(true);
+    expect(snapAndValidateChronoYear(state.round, 'team2', 2005).isValid).toBe(false); // ODD rejected!
+
+    // Case B: team3 hit by 2 traps -> step = 5 (multiples of 5: 1995, 2000, 2005, 2010, 2015)
+    const boundsTeam3 = computeChronoSliderBounds(state.round, 'team3');
+    expect(boundsTeam3.lockedParity).toBeNull();
+    expect(boundsTeam3.step).toBe(5);
+    expect(boundsTeam3.sliderMin).toBe(1995);
+    expect(boundsTeam3.sliderMax).toBe(2015);
+    expect(boundsTeam3.defaultYear % 5).toBe(0);
+
+    expect(snapAndValidateChronoYear(state.round, 'team3', 2000).isValid).toBe(true);
+    expect(snapAndValidateChronoYear(state.round, 'team3', 2005).isValid).toBe(true);
+    expect(snapAndValidateChronoYear(state.round, 'team3', 2003).isValid).toBe(false); // not divisible by 5!
+
+    // Case C: team4 hit by 3 traps -> step = 10 (multiples of 10: 2000, 2010)
+    const boundsTeam4 = computeChronoSliderBounds(state.round, 'team4');
+    expect(boundsTeam4.lockedParity).toBeNull();
+    expect(boundsTeam4.step).toBe(10);
+    expect(boundsTeam4.sliderMin).toBe(2000);
+    expect(boundsTeam4.sliderMax).toBe(2010);
+    expect(boundsTeam4.defaultYear % 10).toBe(0);
+
+    expect(snapAndValidateChronoYear(state.round, 'team4', 2000).isValid).toBe(true);
+    expect(snapAndValidateChronoYear(state.round, 'team4', 2010).isValid).toBe(true);
+    expect(snapAndValidateChronoYear(state.round, 'team4', 2005).isValid).toBe(false); // not divisible by 10!
+
+    // Server-side PLAYER_ACTION validation on /admin rejects tampered wrong-parity or wrong-step submissions
+    const tamperedOddOnEvenTeam = applyPlayerAction(
+      state,
+      {
+        type: 'SUBMIT_ANSWER',
+        teamId: 'team2',
+        payload: { value: 2005 }, // team2 has 1 trap and is locked EVEN!
+      },
+      3000
+    );
+    expect(tamperedOddOnEvenTeam.status).toBe('REJECTED');
+    expect(tamperedOddOnEvenTeam.reason).toBe('INVALID_TRAPPED_YEAR_PARITY_OR_STEP');
+    expect(tamperedOddOnEvenTeam.nextState.submissions.team2).toBeUndefined();
+
+    const validEvenOnEvenTeam = applyPlayerAction(
+      state,
+      {
+        type: 'SUBMIT_ANSWER',
+        teamId: 'team2',
+        payload: { value: 2006 },
+      },
+      3100
+    );
+    expect(validEvenOnEvenTeam.status).toBe('APPLIED');
+    expect(validEvenOnEvenTeam.nextState.submissions.team2?.value).toBe(2006);
+
+    const tamperedStepOn2TrapTeam = applyPlayerAction(
+      state,
+      {
+        type: 'SUBMIT_ANSWER',
+        teamId: 'team3',
+        payload: { value: 2003 }, // not divisible by 5!
+      },
+      3200
+    );
+    expect(tamperedStepOn2TrapTeam.status).toBe('REJECTED');
+    expect(tamperedStepOn2TrapTeam.reason).toBe('INVALID_TRAPPED_YEAR_PARITY_OR_STEP');
+
+    const validStepOn2TrapTeam = applyPlayerAction(
+      state,
+      {
+        type: 'SUBMIT_ANSWER',
+        teamId: 'team3',
+        payload: { value: 2005 }, // divisible by 5!
+      },
+      3300
+    );
+    expect(validStepOn2TrapTeam.status).toBe('APPLIED');
+    expect(validStepOn2TrapTeam.nextState.submissions.team3?.value).toBe(2005);
+
+    const tamperedStepOn3TrapTeam = applyPlayerAction(
+      state,
+      {
+        type: 'SUBMIT_ANSWER',
+        teamId: 'team4',
+        payload: { value: 2005 }, // team4 has 3 traps -> must be divisible by 10!
+      },
+      3400
+    );
+    expect(tamperedStepOn3TrapTeam.status).toBe('REJECTED');
+    expect(tamperedStepOn3TrapTeam.reason).toBe('INVALID_TRAPPED_YEAR_PARITY_OR_STEP');
+
+    const validStepOn3TrapTeam = applyPlayerAction(
+      state,
+      {
+        type: 'SUBMIT_ANSWER',
+        teamId: 'team4',
+        payload: { value: 2010 }, // divisible by 10!
+      },
+      3500
+    );
+    expect(validStepOn3TrapTeam.status).toBe('APPLIED');
+    expect(validStepOn3TrapTeam.nextState.submissions.team4?.value).toBe(2010);
   });
 
   it('applyChronoTrapsToState rejects exceeding quota and ignores self-traps', () => {
@@ -73,6 +212,12 @@ describe('Suite 3: Game 2 — THE CHRONO CRUSH (12-Wedge Wheel + 11 Gacha Effect
       applyChronoTrapsToState(state, 'team1', { team1: 2, team2: 2, team3: 1 }, 2000)
     ).toBe(true);
     expect(state.round.chronoTrapsPlaced?.team1).toEqual({ team2: 2, team3: 1 });
+
+    // Empty-Inventory "Pray Button" (0 traps & 0 shields): team4 can lock in { traps: {}, shields: 0 }
+    state.round.chronoQuotas = { team1: 3, team2: 2, team3: 1, team4: 0 };
+    state.round.chronoShieldInventory = { team1: 1, team2: 1, team3: 1, team4: 0 };
+    expect(applyChronoTrapsToState(state, 'team4', {}, 2100, false, 0)).toBe(true);
+    expect(state.submissions.team4?.locked).toBe(true);
   });
 
   it('applyChronoClaimToState enforces first-come-first-served year lock', () => {
@@ -146,6 +291,13 @@ describe('Suite 3: Game 2 — THE CHRONO CRUSH (12-Wedge Wheel + 11 Gacha Effect
     expect(
       applyChronoWheelSpinToState(state, 'team2', 2000, { forcedWedgeIndex: 11 }).ok
     ).toBe(false);
+
+    // Demo Modal Gate: when isDemoOpen === true, spinning is blocked across all sources
+    state.round.isDemoOpen = true;
+    expect(
+      applyChronoWheelSpinToState(state, 'team1', 2000, { forcedWedgeIndex: 11, force: true }).ok
+    ).toBe(false);
+    state.round.isDemoOpen = false;
 
     // Phase 1: Team 1 starts spinning with deferSettle=true (Anti-Spoiler SPINNING state)
     const spinStart = applyPlayerAction(
@@ -428,5 +580,80 @@ describe('Suite 3: Game 2 — THE CHRONO CRUSH (12-Wedge Wheel + 11 Gacha Effect
 
     const finaleTwoWay = computeFinaleSharedRanking(twoWayState);
     expect(finaleTwoWay.map((e) => e.ordinalLabel)).toEqual(['1ST ร่วม', '1ST ร่วม', '3RD', '4TH']);
+  });
+
+  it('separates pre-shield rawAttacks from post-shield teamSummaries & eventEffects (even on 100% shield block) and stays < 3 KB', () => {
+    // 1. 100% Shield Block: team1 throws 2 at team3, team2 throws 3 at team3; team3 raises 5 shields (blocks 100%)
+    const s = makeChronoState();
+    s.round.presetId = 'tj-4';
+    s.round.chronoSubRound = 'CHRONO_SUB2_TRAP';
+    s.round.chronoPhase = 'GAME2_2_TACTICAL_ALLOCATE';
+    s.round.chronoQuotas = { team1: 5, team2: 5, team3: 4, team4: 4 };
+    s.round.chronoShieldInventory = { team1: 2, team2: 2, team3: 6, team4: 3 };
+
+    applyChronoTrapsToState(s, 'team1', { team3: 2, team4: 1 }, 3000, false, 0);
+    applyChronoTrapsToState(s, 'team2', { team3: 3 }, 3100, false, 1);
+    applyChronoTrapsToState(s, 'team3', {}, 3200, false, 5); // blocks all 5 incoming traps!
+    applyChronoTrapsToState(s, 'team4', {}, 3300, false, 0);
+
+    const res = resolveChronoTacticalPhase(s);
+
+    // rawAttacks MUST preserve exact pre-shield throw counts per (fromTeamId, toTeamId) pair!
+    expect(res.rawAttacks).toEqual([
+      { fromTeamId: 'team1', toTeamId: 'team3', count: 2 },
+      { fromTeamId: 'team1', toTeamId: 'team4', count: 1 },
+      { fromTeamId: 'team2', toTeamId: 'team3', count: 3 },
+    ]);
+    expect(s.round.chronoRawAttacks).toEqual(res.rawAttacks);
+
+    // team3 blocked all 5 incoming traps -> netTrapsReceived === 0, while rawIncomingTraps === 5
+    expect(res.teamSummaries.team3).toEqual({
+      rawIncomingTraps: 5,
+      shieldsActivated: 5,
+      effectiveShields: 5,
+      netTrapsReceived: 0,
+    });
+    expect(res.teamSummaries.team4).toEqual({
+      rawIncomingTraps: 1,
+      shieldsActivated: 0,
+      effectiveShields: 0,
+      netTrapsReceived: 1,
+    });
+
+    // 2. Event Effects: SHATTER, FINE, and REFLECT
+    const sShatter = makeChronoState();
+    const tj5 = DEFAULT_PRESETS.find((p) => p.id === 'tj-5')!;
+    sShatter.round = {
+      ...createRoundFromPreset(tj5),
+      chronoSubRound: 'CHRONO_SUB2_TRAP',
+      chronoPhase: 'GAME2_2_TACTICAL_ALLOCATE',
+      chronoActiveEvent: 'SHIELD_SHATTER',
+      chronoQuotas: { team1: 4, team2: 4, team3: 4, team4: 4 },
+      chronoShieldInventory: { team1: 3, team2: 3, team3: 3, team4: 3 },
+      status: 'ACTIVE',
+      timerStartedAt: 1000,
+    };
+    // Full 12-attack all-out war + team2 shatters 2 shields
+    applyChronoTrapsToState(sShatter, 'team1', { team2: 2, team3: 1, team4: 1 }, 4000, false, 1);
+    applyChronoTrapsToState(sShatter, 'team2', { team1: 1, team3: 1, team4: 1 }, 4100, false, 2); // >1 -> shatters!
+    applyChronoTrapsToState(sShatter, 'team3', { team1: 1, team2: 1, team4: 1 }, 4200, false, 1);
+    applyChronoTrapsToState(sShatter, 'team4', { team1: 1, team2: 1, team3: 1 }, 4300, false, 1);
+
+    const resWar = resolveChronoTacticalPhase(sShatter);
+    expect(resWar.rawAttacks).toHaveLength(12);
+    expect(resWar.eventEffects).toEqual([
+      expect.objectContaining({ type: 'SHATTER', teamId: 'team2', value: 2 }),
+    ]);
+    expect(resWar.teamSummaries.team2).toEqual({
+      rawIncomingTraps: 4,
+      shieldsActivated: 2,
+      effectiveShields: 0,
+      netTrapsReceived: 4,
+    });
+
+    // 3. Verify Low-Egress STATE_SYNC payload stays strictly < 3 KB (< 3072 bytes) even with all 12 rawAttacks!
+    const strippedWar = stripStaticDataForSync(sShatter);
+    const warBytes = new TextEncoder().encode(JSON.stringify(strippedWar)).length;
+    expect(warBytes).toBeLessThan(3072);
   });
 });

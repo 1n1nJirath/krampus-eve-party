@@ -43,10 +43,17 @@ export function shouldMountToyFactoryItems(params: {
   nowMs: number;
   prepEndsAt: number | null | undefined;
   bufferEndsAt: number | null | undefined;
-  isHoldingReveal: boolean;
-  isWindowFocused: boolean;
+  isHoldingReveal?: boolean;
+  isWindowFocused?: boolean;
+  game3CardsUnlocked?: boolean;
 }): boolean {
-  if (!params.isHoldingReveal || !params.isWindowFocused) {
+  if (params.game3CardsUnlocked) {
+    return true;
+  }
+  if (params.isWindowFocused === false) {
+    return false;
+  }
+  if (params.isHoldingReveal === false) {
     return false;
   }
   return isToyFactoryPeekWindowOpen(

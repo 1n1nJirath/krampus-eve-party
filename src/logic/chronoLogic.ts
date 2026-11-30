@@ -1,13 +1,23 @@
-import { getActiveTeamIds, INITIAL_TEAMS, TEAM_ORDER } from '../data/initialData';
+import {
+  getActiveTeamIds,
+  getChronoNetTraps,
+  getChronoSliderStep,
+  INITIAL_TEAMS,
+  TEAM_ORDER,
+} from '../data/initialData';
 import {
   ChronoBrutalEventId,
   ChronoGachaEffectId,
   ChronoKillFeedEntry,
+  ChronoRawAttack,
   ChronoSpinResult,
+  ChronoTacticalEventEffect,
+  ChronoTeamTacticalSummary,
   ChronoWheelWedge,
   GameStage,
   GameState,
   KrampusGameState,
+  RoundConfig,
   TeamId,
 } from '../types/game';
 import { computeSharedTeamsRanking } from './adminFlowLogic';
@@ -273,6 +283,207 @@ export function selectWeightedGachaEffect(
 export function selectWheelWedgeIndex(rngValue: number = Math.random()): number {
   const clamped = Math.max(0, Math.min(0.999999, rngValue));
   return Math.floor(clamped * CHRONO_WHEEL_WEDGES.length);
+}
+
+// ============================================================================
+// 2B. GAME 2.2 — DETERMINISTIC PARITY LOCK & SLIDER SNAPPING / VALIDATION
+// ============================================================================
+export type ChronoParityLock = 'EVEN' | 'ODD';
+
+/**
+ * Resolves a deterministic round index from a `RoundConfig` or explicit numeric/string identifier
+ * so `(roundIndex, teamId)` always produces the exact same locked parity on `/admin`, `/display`, and `/play`
+ * with zero extra fields in `STATE_SYNC`.
+ */
+export function resolveChronoRoundIndex(
+  roundOrIndex?: RoundConfig | number | string | null
+): number {
+  if (typeof roundOrIndex === 'number' && Number.isFinite(roundOrIndex)) {
+    return Math.max(0, Math.trunc(roundOrIndex));
+  }
+  const key =
+    typeof roundOrIndex === 'string'
+      ? roundOrIndex
+      : roundOrIndex?.presetId || roundOrIndex?.id || '0';
+  const match = String(key).match(/(\d+)/);
+  if (match) {
+    return parseInt(match[1], 10);
+  }
+  let hash = 0;
+  const str = String(key);
+  for (let i = 0; i < str.length; i++) {
+    hash = (hash * 31 + str.charCodeAt(i)) | 0;
+  }
+  return Math.abs(hash);
+}
+
+/**
+ * Pure deterministic parity lock (`'EVEN' | 'ODD'`) for a trapped team per `(roundIndex, teamId)`.
+ * - Guarantees a balanced mix of `'EVEN'` and `'ODD'` across teams and rounds.
+ * - Requires zero extra fields in `STATE_SYNC` (< 3 KB payload preserved).
+ */
+export function getDeterministicLockedParity(
+  roundOrIndex: RoundConfig | number | string | null | undefined,
+  teamId: TeamId
+): ChronoParityLock {
+  const roundIdx = resolveChronoRoundIndex(roundOrIndex);
+  const teamNum =
+    teamId === 'team1'
+      ? 1
+      : teamId === 'team2'
+      ? 2
+      : teamId === 'team3'
+      ? 3
+      : 4;
+  return (roundIdx + teamNum) % 2 === 0 ? 'EVEN' : 'ODD';
+}
+
+export interface ChronoSliderBounds {
+  lockedParity: ChronoParityLock | null;
+  step: 1 | 2 | 5 | 10;
+  sliderMin: number;
+  sliderMax: number;
+  defaultYear: number;
+}
+
+/**
+ * Computes the constrained slider bounds (`sliderMin`, `sliderMax`, `step`) and snapped default year
+ * for a team in Game 2.2 based on their `netTrapsReceived`:
+ * - `0` traps: `lockedParity = null`, `step = 1`
+ * - `1` trap: `lockedParity = 'EVEN' | 'ODD'`, `step = 2` (strictly locked to even-only or odd-only years, no toggle!)
+ * - `2` traps: `lockedParity = null`, `step = 5` (multiples of 5, e.g., 1995, 2000, 2005...)
+ * - `3+` traps: `lockedParity = null`, `step = 10` (multiples of 10, e.g., 1990, 2000, 2010...)
+ */
+export function computeChronoSliderBounds(
+  round: RoundConfig,
+  teamId: TeamId,
+  netTrapsOverride?: number
+): ChronoSliderBounds {
+  const minY = round.yearMin ?? (round.yearUnit === 'BE' ? 2520 : 1980);
+  const maxY = round.yearMax ?? (round.yearUnit === 'BE' ? 2569 : 2026);
+  const isSub2Trap =
+    round.gameStage === 'TIMEJINX' && round.chronoSubRound === 'CHRONO_SUB2_TRAP';
+  const netTraps =
+    typeof netTrapsOverride === 'number'
+      ? netTrapsOverride
+      : isSub2Trap
+      ? getChronoNetTraps(round, teamId)
+      : 0;
+
+  if (netTraps <= 0) {
+    const mid = Math.round((minY + maxY) / 2);
+    return {
+      lockedParity: null,
+      step: 1,
+      sliderMin: minY,
+      sliderMax: maxY,
+      defaultYear: Math.min(maxY, Math.max(minY, mid)),
+    };
+  }
+
+  if (netTraps === 1) {
+    const lockedParity = getDeterministicLockedParity(round, teamId);
+    const step = 2;
+    const parityBit = lockedParity === 'EVEN' ? 0 : 1;
+    const sliderMin = Math.abs(minY % 2) === parityBit ? minY : minY + 1;
+    const stepsCount = sliderMaxSteps(sliderMin, maxY, step);
+    const sliderMax = sliderMin + stepsCount * step;
+    const rawMid = Math.round((minY + maxY) / 2);
+    const defaultYear = snapChronoYearToGrid(rawMid, sliderMin, sliderMax, step);
+
+    return {
+      lockedParity,
+      step,
+      sliderMin,
+      sliderMax,
+      defaultYear,
+    };
+  }
+
+  // netTraps === 2 -> step = 5 (หาร 5 ลงตัว) | netTraps >= 3 -> step = 10 (หาร 10 ลงตัว)
+  const step = getChronoSliderStep(netTraps); // 5 or 10
+  const firstMultiple = Math.ceil(minY / step) * step;
+  const lastMultiple = Math.floor(maxY / step) * step;
+  const sliderMin = firstMultiple <= maxY ? firstMultiple : minY;
+  const sliderMax =
+    lastMultiple >= sliderMin
+      ? lastMultiple
+      : sliderMin + sliderMaxSteps(sliderMin, maxY, step) * step;
+
+  const rawMid = Math.round((minY + maxY) / 2);
+  const defaultYear = snapChronoYearToGrid(rawMid, sliderMin, sliderMax, step);
+
+  return {
+    lockedParity: null,
+    step,
+    sliderMin,
+    sliderMax,
+    defaultYear,
+  };
+}
+
+function sliderMaxSteps(sliderMin: number, maxY: number, step: number): number {
+  if (maxY <= sliderMin) return 0;
+  return Math.floor((maxY - sliderMin) / step);
+}
+
+export function snapChronoYearToGrid(
+  year: number,
+  sliderMin: number,
+  sliderMax: number,
+  step: number
+): number {
+  if (sliderMax <= sliderMin) return sliderMin;
+  const clamped = Math.min(sliderMax, Math.max(sliderMin, Math.round(year)));
+  const index = Math.round((clamped - sliderMin) / step);
+  const snapped = sliderMin + index * step;
+  return Math.min(sliderMax, Math.max(sliderMin, snapped));
+}
+
+/**
+ * Pure helper to snap and validate any candidate year for `(round, teamId)` in Game 2.
+ * Ensures the returned year always satisfies the team's deterministic parity lock and step grid.
+ */
+export function snapAndValidateChronoYear(
+  round: RoundConfig,
+  teamId: TeamId,
+  candidateYear: number,
+  netTrapsOverride?: number
+): {
+  snappedYear: number;
+  isValid: boolean;
+  lockedParity: ChronoParityLock | null;
+  step: 1 | 2 | 5 | 10;
+} {
+  const bounds = computeChronoSliderBounds(round, teamId, netTrapsOverride);
+  const numericYear = Number(candidateYear);
+  if (!Number.isFinite(numericYear)) {
+    return {
+      snappedYear: bounds.defaultYear,
+      isValid: false,
+      lockedParity: bounds.lockedParity,
+      step: bounds.step,
+    };
+  }
+  const intYear = Math.trunc(numericYear);
+  const snappedYear = snapChronoYearToGrid(
+    intYear,
+    bounds.sliderMin,
+    bounds.sliderMax,
+    bounds.step
+  );
+  const inRange = intYear >= bounds.sliderMin && intYear <= bounds.sliderMax;
+  const onStepGrid = (intYear - bounds.sliderMin) % bounds.step === 0;
+  const matchesParity =
+    bounds.lockedParity === null ||
+    (bounds.lockedParity === 'EVEN' ? intYear % 2 === 0 : Math.abs(intYear % 2) === 1);
+
+  return {
+    snappedYear,
+    isValid: inRange && onStepGrid && matchesParity && intYear === snappedYear,
+    lockedParity: bounds.lockedParity,
+    step: bounds.step,
+  };
 }
 
 // ============================================================================
@@ -544,6 +755,10 @@ export function applyChronoWheelSpinToState(
   if (r.gameStage !== 'TIMEJINX' || r.chronoSubRound !== 'CHRONO_SUB2_TRAP') {
     return { ok: false };
   }
+  // Requirement 6: Block wheel spinning when the Game 2.2 Demo/Rules modal is open (`isDemoOpen === true`)
+  if (r.isDemoOpen === true) {
+    return { ok: false };
+  }
 
   // If a previous spin was still SPINNING for another team, settle it first before validating turn
   if (r.chronoSpinStatus === 'SPINNING' && r.chronoLastSpin) {
@@ -748,6 +963,9 @@ export function applyBrutalPreTacticalEvent(
   r.chronoTrapsPlaced = {};
   r.chronoTrueTraps = {};
   r.chronoKillFeed = [];
+  r.chronoRawAttacks = [];
+  r.chronoEventEffects = [];
+  r.chronoTeamSummaries = {};
   r.chronoEventLogs = logs;
   r.chronoPhase = 'GAME2_2_EVENT';
 
@@ -768,12 +986,17 @@ export function applyBrutalPreTacticalEvent(
 export function resolveChronoTacticalPhase(next: KrampusGameState): {
   logs: string[];
   killFeed: ChronoKillFeedEntry[];
+  rawAttacks: ChronoRawAttack[];
+  eventEffects: ChronoTacticalEventEffect[];
+  teamSummaries: Record<string, ChronoTeamTacticalSummary>;
 } {
   const r = next.round;
   const activeTeams = getActiveTeamIds(next.teams);
   const activeEvent = r.chronoActiveEvent;
   const logs: string[] = [];
   const killFeed: ChronoKillFeedEntry[] = [];
+  const rawAttacks: ChronoRawAttack[] = [];
+  const eventEffects: ChronoTacticalEventEffect[] = [];
 
   const quotas: Partial<Record<TeamId, number>> = { ...(r.chronoQuotas || {}) };
   const shieldInv: Partial<Record<TeamId, number>> = { ...(r.chronoShieldInventory || {}) };
@@ -783,8 +1006,25 @@ export function resolveChronoTacticalPhase(next: KrampusGameState): {
   const activatedShields: Partial<Record<TeamId, number>> = {
     ...(r.chronoShieldsActivated || {}),
   };
+  const resolvedActivatedShields: Partial<Record<TeamId, number>> = {};
   const effectiveShields: Partial<Record<TeamId, number>> = {};
   const trueTraps: Partial<Record<TeamId, number>> = {};
+
+  // 0. Snapshot exact pre-shield (and pre-reflection) raw trap throws per (fromTeamId, toTeamId) pair
+  for (const tid of activeTeams) {
+    const submittedAllocs = placedMap[tid] || {};
+    for (const targetTid of activeTeams) {
+      if (targetTid === tid) continue;
+      const rawCount = Math.max(0, Math.floor(Number(submittedAllocs[targetTid] ?? 0)));
+      if (rawCount > 0) {
+        rawAttacks.push({
+          fromTeamId: tid,
+          toTeamId: targetTid,
+          count: rawCount,
+        });
+      }
+    }
+  }
 
   for (const tid of activeTeams) {
     const trapsBefore = Math.max(0, quotas[tid] ?? 0);
@@ -803,6 +1043,12 @@ export function resolveChronoTacticalPhase(next: KrampusGameState): {
       next.teams[tid].coins -= 300;
       const msg = `🧨 กฎบังคับสาด! ${next.teams[tid].name} มีกับดัก ${trapsBefore} ลูกแต่ไม่ปาเลย โดนหัก -300 ฿!`;
       logs.push(msg);
+      eventEffects.push({
+        type: 'FINE',
+        teamId: tid,
+        value: 300,
+        label: `🧨 กฎบังคับสาด: ${next.teams[tid].name} ไม่ปากับดักเลย โดนปรับ -300 ฿`,
+      });
       killFeed.push({
         id: `kf-mayhem-${tid}`,
         kind: 'EVENT_PENALTY',
@@ -823,6 +1069,12 @@ export function resolveChronoTacticalPhase(next: KrampusGameState): {
           trueTraps[tid] = (trueTraps[tid] ?? 0) + 1;
           const msg = `🪞 คำสาปสะท้อนกลับ! ${next.teams[tid].name} ปาใส่ ${next.teams[targetTid].name} ${countOnTarget} ลูก เด้งกลับเป็นระเบิดจริงทะลุโล่ 1 ลูก!`;
           logs.push(msg);
+          eventEffects.push({
+            type: 'REFLECT',
+            teamId: tid,
+            value: 1,
+            label: `🪞 คำสาปสะท้อนกลับ: ${next.teams[tid].name} โดนเด้งใส่ตัวเอง 💣 x1`,
+          });
           killFeed.push({
             id: `kf-mirror-${tid}-${targetTid}`,
             kind: 'EVENT_PENALTY',
@@ -837,7 +1089,7 @@ export function resolveChronoTacticalPhase(next: KrampusGameState): {
       placedMap[tid] = teamAllocs;
     }
 
-    // Record Attack rows in Kill Feed
+    // Record Attack rows in legacy Kill Feed
     for (const targetTid of activeTeams) {
       if (targetTid === tid) continue;
       const finalCount = placedMap[tid]?.[targetTid] ?? 0;
@@ -871,6 +1123,7 @@ export function resolveChronoTacticalPhase(next: KrampusGameState): {
       reqShields = 0;
     }
 
+    resolvedActivatedShields[tid] = reqShields;
     shieldInv[tid] = Math.max(0, shieldsBefore - reqShields);
 
     if (activeEvent === 'SHIELD_SHATTER' && reqShields > 1) {
@@ -878,6 +1131,12 @@ export function resolveChronoTacticalPhase(next: KrampusGameState): {
       logs.push(
         `🔨 โล่เปราะบาง! ${next.teams[tid].name} ยกโล่ ${reqShields} ใบ โล่แตกสลายทั้งหมด!`
       );
+      eventEffects.push({
+        type: 'SHATTER',
+        teamId: tid,
+        value: reqShields,
+        label: `🔨 โล่เปราะบาง: ${next.teams[tid].name} กางโล่ ${reqShields} อัน โล่แตกสลาย!`,
+      });
       killFeed.push({
         id: `kf-shatter-${tid}`,
         kind: 'SHATTER',
@@ -902,12 +1161,38 @@ export function resolveChronoTacticalPhase(next: KrampusGameState): {
     }
   }
 
+  // 5. Build post-shield per-team clash summary (rawIncomingTraps, shieldsActivated, effectiveShields, netTrapsReceived)
+  const teamSummaries: Record<string, ChronoTeamTacticalSummary> = {};
+  for (const tid of TEAM_ORDER) {
+    let placedIncoming = 0;
+    for (const fromTid of TEAM_ORDER) {
+      if (fromTid === tid) continue;
+      placedIncoming += Math.max(0, placedMap[fromTid]?.[tid] ?? 0);
+    }
+    const reflectedOntoTeam = Math.max(0, trueTraps[tid] ?? 0);
+    const rawIncomingTraps = placedIncoming + reflectedOntoTeam;
+    const shieldsAct = Math.max(0, resolvedActivatedShields[tid] ?? 0);
+    const effShield = Math.max(0, effectiveShields[tid] ?? 0);
+    const netTrapsReceived = Math.max(0, placedIncoming - effShield) + reflectedOntoTeam;
+
+    teamSummaries[tid] = {
+      rawIncomingTraps,
+      shieldsActivated: shieldsAct,
+      effectiveShields: effShield,
+      netTrapsReceived,
+    };
+  }
+
   r.chronoQuotas = quotas;
   r.chronoShieldInventory = shieldInv;
   r.chronoTrapsPlaced = placedMap;
+  r.chronoShieldsActivated = resolvedActivatedShields;
   r.chronoShields = effectiveShields;
   r.chronoTrueTraps = trueTraps;
   r.chronoKillFeed = killFeed;
+  r.chronoRawAttacks = rawAttacks;
+  r.chronoEventEffects = eventEffects;
+  r.chronoTeamSummaries = teamSummaries;
   r.chronoEventLogs = logs;
 
   const showReveal = r.chronoShowTacticalReveal !== false;
@@ -924,7 +1209,7 @@ export function resolveChronoTacticalPhase(next: KrampusGameState): {
     r.timerRemainingMs = 35000;
   }
 
-  return { logs, killFeed };
+  return { logs, killFeed, rawAttacks, eventEffects, teamSummaries };
 }
 
 /**
@@ -977,6 +1262,9 @@ export function cleanupGameSpecificResources(
     chronoEventLogs: [],
     chronoTrueTraps: {},
     chronoKillFeed: [],
+    chronoRawAttacks: [],
+    chronoEventEffects: [],
+    chronoTeamSummaries: {},
     chronoFastFingerClaims: {},
     toyFactory: targetStage === 'QUIXORT' ? next.round.toyFactory : undefined,
     lastMan: targetStage === 'TRIVIA_MURDER' ? next.round.lastMan : undefined,
