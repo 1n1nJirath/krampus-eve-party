@@ -61,6 +61,8 @@ import { Game2CinemaDisplay } from '../components/Game2CinemaDisplay';
 import { Game22EventExplainStage } from '../components/Game22EventExplainStage';
 import { Game13AmphitheaterDisplay } from '../components/Game13AmphitheaterDisplay';
 import { Game23ChairsDisplay } from '../components/Game23ChairsDisplay';
+import { Game3ToyFactoryDisplay } from '../components/Game3ToyFactoryDisplay';
+import { SaboteurPopUpOverlay } from '../components/SaboteurPopUpOverlay';
 import { ChronoTacticalRevealBoard } from '../components/ChronoTacticalRevealBoard';
 import { Dice3DCube } from '../components/Dice3DCube';
 import { DarevoteTrollWheel } from '../components/DarevoteTrollWheel';
@@ -235,7 +237,7 @@ export const ProjectorDisplay: React.FC = () => {
       round.chronoPhase === 'GAME2_2_TACTICAL_ALLOCATE' ||
       round.chronoPhase === 'GAME2_2_TACTICAL_REVEAL' ||
       round.chronoPhase === 'TRAP_PLACEMENT');
-  const isSpecialGame3View =
+  const isGame3ToyConveyor =
     round.gameStage === 'QUIXORT' &&
     Boolean(round.toyFactory) &&
     !(round.status === 'IDLE' && round.toyFactory!.phase === 'TOPIC_SELECT');
@@ -250,7 +252,7 @@ export const ProjectorDisplay: React.FC = () => {
     round.status === 'IDLE' &&
     !round.questionPreviewOpen &&
     !isSpecialGame22View &&
-    !isSpecialGame3View &&
+    !isGame3ToyConveyor &&
     !isSpecialGame4View;
   const isGame2CinemaAuditorium =
     round.gameStage === 'TIMEJINX' &&
@@ -468,6 +470,7 @@ export const ProjectorDisplay: React.FC = () => {
     !isGame2CinemaAuditorium &&
     !isGame13Amphitheater &&
     !isGame23ChairsAuditorium &&
+    !isGame3ToyConveyor &&
     !isStandbyPrep;
   const hideBottomLeaderboard =
     round.gameStage === 'LOBBY' ||
@@ -587,7 +590,8 @@ export const ProjectorDisplay: React.FC = () => {
         round.gameStage !== 'WORLD_MAP' &&
         !isGame2CinemaAuditorium &&
         !isGame13Amphitheater &&
-        !isGame23ChairsAuditorium && (
+        !isGame23ChairsAuditorium &&
+        !isGame3ToyConveyor && (
         <div
           className={`pointer-events-none fixed z-20 transition-all duration-500 ${
             isKrampusProminentScreen
@@ -672,7 +676,10 @@ export const ProjectorDisplay: React.FC = () => {
       ============================================================ */}
       <div
         className={
-          isGame2CinemaAuditorium || isGame13Amphitheater || isGame23ChairsAuditorium
+          isGame2CinemaAuditorium ||
+          isGame13Amphitheater ||
+          isGame23ChairsAuditorium ||
+          isGame3ToyConveyor
             ? 'fixed top-2 left-1/2 -translate-x-1/2 z-40 flex items-center gap-2 opacity-0 hover:opacity-100 focus-within:opacity-100 transition-opacity'
             : 'fixed top-3 right-4 z-30 flex items-center gap-2'
         }
@@ -846,7 +853,8 @@ export const ProjectorDisplay: React.FC = () => {
           round.gameStage === 'WORLD_MAP' ||
           isGame2CinemaAuditorium ||
           isGame13Amphitheater ||
-          isGame23ChairsAuditorium
+          isGame23ChairsAuditorium ||
+          isGame3ToyConveyor
             ? 'relative z-10 flex-1 flex flex-col w-full h-screen overflow-hidden'
             : isGame22SpinWheel
             ? `relative z-10 flex-1 min-h-0 w-full h-full flex items-center justify-center overflow-hidden ${
@@ -1295,7 +1303,8 @@ export const ProjectorDisplay: React.FC = () => {
           !isEightDoorsGame &&
           !isSpecialGame22View &&
           !isGame2CinemaAuditorium &&
-          !isGame23ChairsAuditorium && (
+          !isGame23ChairsAuditorium &&
+          !isGame3ToyConveyor && (
             <div
               className={`display-surface-card relative rounded-2xl border-[3px] shrink-0 ${
                 effectiveDisplayMode === 'projector'
@@ -3287,311 +3296,15 @@ export const ProjectorDisplay: React.FC = () => {
         {/* ==========================================================
             GAME 3: THE TOY FACTORY CHAOS (สายพานคัดแยกของเล่นผีสิง)
         ========================================================== */}
-        {round.gameStage === 'QUIXORT' &&
-          round.toyFactory &&
-          (() => {
-            const tf = round.toyFactory;
-            const datasets = state.toyFactoryDatasets || [];
-            const activeDs = datasets.find((d) => d.id === tf.selectedDatasetId) || null;
-            const activePairing = tf.pairings[tf.roundIndex - 1] || tf.pairings[0];
-            const sortingTeamId = activePairing?.sortingTeamId || 'team1';
-            const holdingTeamId = activePairing?.holdingTeamId || 'team2';
-            const spectatorTeamIds = TEAM_ORDER.filter(
-              (tid) => tid !== sortingTeamId && tid !== holdingTeamId
-            );
-            const sortingTeam = teams[sortingTeamId];
-            const holdingTeam = teams[holdingTeamId];
-            const prepSec = tf.prepEndsAt
-              ? Math.max(0, Math.ceil((tf.prepEndsAt - toyNowMs) / 1000))
-              : 0;
-            const bufferSec = tf.bufferEndsAt
-              ? Math.max(0, Math.ceil((tf.bufferEndsAt - toyNowMs) / 1000))
-              : 0;
-            const errorsCount = tf.revealSlots.filter((s) => s.verdict === 'WRONG').length;
-
-            return (
-              <div className="flex-1 flex flex-col justify-between gap-4 relative">
-                {/* 60s Prep or Shuffle Buffer Giant Overlay */}
-                {tf.phase === 'PREP_10S' && (
-                  <div className="rounded-3xl bg-gradient-to-br from-[#F6C76A] via-[#E5B153] to-[#C89D54] text-[#120D0D] border-4 border-[#FFF6EA] shadow-[0_12px_40px_rgba(246,199,106,0.4)] p-6 text-center">
-                    <div className="text-sm font-mono font-black uppercase tracking-widest">
-                      PREPARE TIME (60 วิ) • เตรียมตัวจำคำตอบลับ
-                    </div>
-                    <div className="text-7xl font-black my-1 font-mono">{prepSec}</div>
-                    <div className="text-xl font-black">
-                      {getDisplayTeamLabel(holdingTeam, holdingTeamId)} กำลังจำข้อมูลลับบนมือถือ!
-                    </div>
-                  </div>
-                )}
-
-                {tf.phase === 'SHUFFLE_BUFFER_10S' && (
-                  <div className="rounded-3xl bg-gradient-to-br from-[#7A1624] via-[#4A0E17] to-[#2B0910] text-[#FFF6EA] border-4 border-[#F6C76A] shadow-[0_0_50px_rgba(239,68,68,0.75)] p-6 text-center animate-pulse">
-                    <div className="inline-block px-5 py-1.5 rounded-full bg-[#F6C76A] text-[#120D0D] font-black text-base mb-2 shadow">
-                      ⚡ SHUFFLE!{' '}
-                      {tf.lastShuffleTeamId
-                        ? `${getDisplayTeamLabel(teams[tf.lastShuffleTeamId], tf.lastShuffleTeamId)} เป็นคนกดสลับ!`
-                        : 'มีทีมกดปุ่มสลับคนถือข้อมูลแล้ว!'}
-                    </div>
-                    <div className="text-8xl font-black font-mono text-[#F6C76A] my-1">
-                      {bufferSec}
-                    </div>
-                    <div className="text-2xl md:text-3xl font-black text-[#FFF6EA]">
-                      หยุดถาม! ให้เวลา {getDisplayTeamLabel(holdingTeam, holdingTeamId)} จำข้อมูลใหม่{' '}
-                      {tf.shuffleDurationSeconds || GAME3_SHUFFLE_DURATION} วินาที
-                    </div>
-                  </div>
-                )}
-
-                {/* 4-Role Clear Assignment Banner */}
-                <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-                  <div className="rounded-2xl bg-[#2B1B24]/95 border-2 border-[#C89D54] shadow-lg p-3 flex items-center gap-2.5">
-                    <span className="text-3xl">🎯</span>
-                    <div className="min-w-0">
-                      <div className="text-[11px] font-mono font-black text-[#F6C76A] uppercase">
-                        1. ทีมเลือกหมวด (ROUND {tf.roundIndex}/{tf.pairings.length})
-                      </div>
-                      <div className="text-lg font-black text-[#FFF6EA] truncate">
-                        {getDisplayTeamLabel(sortingTeam, sortingTeamId)}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="rounded-2xl bg-[#2A1912]/95 border-2 border-[#C89D54] shadow-lg p-3 flex items-center gap-2.5">
-                    <span className="text-3xl">🃏</span>
-                    <div className="min-w-0">
-                      <div className="text-[11px] font-mono font-black text-amber-300 uppercase">
-                        2. ทีมถือคำตอบ (จำ 60 วิ)
-                      </div>
-                      <div className="text-lg font-black text-[#FFF6EA] truncate">
-                        {getDisplayTeamLabel(holdingTeam, holdingTeamId)}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="rounded-2xl bg-[#16271C]/95 border-2 border-[#C89D54] shadow-lg p-3 flex items-center gap-2.5">
-                    <span className="text-3xl">🔀</span>
-                    <div className="min-w-0">
-                      <div className="text-[11px] font-mono font-black text-emerald-300 uppercase">
-                        3. ทีมต้องไปเรียงหน้าเวที
-                      </div>
-                      <div className="text-lg font-black text-[#FFF6EA] truncate">
-                        {getDisplayTeamLabel(sortingTeam, sortingTeamId)}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="rounded-2xl bg-[#3B151D]/95 border-2 border-[#C89D54] shadow-lg p-3 flex items-center gap-2.5">
-                    <span className="text-3xl">😈</span>
-                    <div className="min-w-0">
-                      <div className="text-[11px] font-mono font-black text-rose-300 uppercase">
-                        4. ทีมแกล้ง / กด SHUFFLE
-                      </div>
-                      <div className="text-lg font-black text-[#FFF6EA] truncate">
-                        {spectatorTeamIds
-                          .map((tid) => getDisplayTeamLabel(teams[tid], tid))
-                          .join(' • ')}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* TOPIC_SELECT / ACTION Status Area */}
-                {(tf.phase === 'TOPIC_SELECT' || tf.phase === 'ACTION') && (
-                  <div className="flex-1 rounded-3xl bg-[#1E1418]/92 border-[3px] border-[#C89D54] shadow-[0_14px_40px_rgba(0,0,0,0.65)] p-6 flex flex-col items-center justify-center text-center gap-4">
-                    {tf.phase === 'TOPIC_SELECT' ? (
-                      <>
-                        <div className="text-4xl">🎁</div>
-                        <div className="text-2xl md:text-3xl font-black text-[#F6C76A]">
-                          {getDisplayTeamLabel(sortingTeam, sortingTeamId)} กำลังเลือกหมวดของเล่นผีสิง...
-                        </div>
-                        <div className="flex flex-col gap-2.5 w-full max-w-3xl mx-auto mt-1 text-left">
-                          {datasets.map((ds, dIdx) => {
-                            const used = tf.usedDatasetIds.includes(ds.id);
-                            return (
-                              <div
-                                key={ds.id}
-                                className={`px-4 py-3 rounded-2xl border-2 flex items-center justify-between gap-3 transition ${
-                                  used
-                                    ? 'bg-[#120D0D]/60 border-[#4A3D5E]/40 text-[#9485A8] opacity-55 line-through'
-                                    : 'bg-[#3B2430]/95 border-[#C89D54] text-[#FFF6EA] shadow-md'
-                                }`}
-                              >
-                                <div className="flex items-center gap-3 min-w-0">
-                                  <span className="w-8 h-8 rounded-xl bg-[#F6C76A] text-[#120D0D] font-mono font-black text-sm flex items-center justify-center shrink-0">
-                                    #{dIdx + 1}
-                                  </span>
-                                  <div className="min-w-0">
-                                    <div className="text-base md:text-lg font-black truncate">
-                                      {ds.title}
-                                    </div>
-                                    <div className="text-xs font-bold text-[#F6C76A]/90 truncate">
-                                      {ds.direction}
-                                    </div>
-                                  </div>
-                                </div>
-                                {used && (
-                                  <span className="px-2.5 py-1 rounded-lg bg-[#120D0D] text-[#B8A9C9] text-xs font-black shrink-0">
-                                    ใช้แล้ว
-                                  </span>
-                                )}
-                              </div>
-                            );
-                          })}
-                        </div>
-                      </>
-                    ) : (
-                      <>
-                        {activeDs?.imageUrl ? (
-                          <img
-                            src={activeDs.imageUrl}
-                            alt={activeDs.title}
-                            className="max-h-44 rounded-2xl border-2 border-[#C89D54] object-contain shadow-xl"
-                          />
-                        ) : (
-                          <div className="text-5xl animate-bounce">⚙️</div>
-                        )}
-                        <div className="text-3xl font-black text-[#F6C76A]">
-                          {getDisplayTeamLabel(sortingTeam, sortingTeamId)} กำลังเรียงลำดับหน้าเวที!
-                        </div>
-                        <div className="text-base font-bold text-[#F3E8D2] max-w-2xl">
-                          ข้อมูลทั้งหมดถูกซ่อนเป็นความลับบนมือถือของ{' '}
-                          <span className="text-amber-300 font-black">
-                            {getDisplayTeamLabel(holdingTeam, holdingTeamId)}
-                          </span>{' '}
-                          • ทีมแกล้งสามารถกดปุ่ม{' '}
-                          <span className="text-rose-400 font-black">SHUFFLE!</span>{' '}
-                          ({tf.shuffleDurationSeconds || GAME3_SHUFFLE_DURATION} วิ) ได้ก่อน 15 วินาทีสุดท้าย
-                        </div>
-                        {tf.lastShuffleTeamId && (
-                          <div className="px-4 py-1.5 rounded-full bg-[#4A0E17] border-2 border-[#F6C76A] text-[#F6C76A] text-sm font-black">
-                            ⚡ รอบนี้ {getDisplayTeamLabel(teams[tf.lastShuffleTeamId], tf.lastShuffleTeamId)} กด SHUFFLE สลับการ์ดไปแล้ว!
-                          </div>
-                        )}
-                      </>
-                    )}
-                  </div>
-                )}
-
-                {/* REVEAL_JUDGE Left-to-Right Cards */}
-                {tf.phase === 'REVEAL_JUDGE' && (
-                  <div className="flex-1 flex flex-col justify-between gap-4">
-                    {activeDs?.imageUrl && (
-                      <div className="flex justify-center">
-                        <img
-                          src={activeDs.imageUrl}
-                          alt={activeDs.title}
-                          className="max-h-36 rounded-2xl border-2 border-[#C89D54] object-contain shadow-lg"
-                        />
-                      </div>
-                    )}
-                    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-                      {tf.revealSlots.map((slot, idx) => {
-                        const isCorrect = slot.verdict === 'CORRECT';
-                        const isWrong = slot.verdict === 'WRONG';
-                        const isSpotlight = Boolean(slot.isMystery && tf.mysterySpotlightActive);
-                        return (
-                          <div
-                            key={`${slot.itemId}-${idx}`}
-                            className={`rounded-2xl border-[3px] transition-all flex flex-col justify-between text-center ${
-                              tf.revealSlots.length > 6 ? 'p-3 min-h-[140px]' : 'p-4 min-h-[170px]'
-                            } ${
-                              isCorrect
-                                ? 'bg-emerald-950/90 border-emerald-400 shadow-[0_0_25px_rgba(16,185,129,0.45)]'
-                                : isWrong
-                                ? 'bg-[#4A0E17]/95 border-red-400 shadow-[0_0_25px_rgba(239,68,68,0.45)]'
-                                : isSpotlight
-                                ? 'bg-[#3B2430] border-[#F6C76A] shadow-[0_0_35px_rgba(246,199,106,0.75)] scale-[1.03]'
-                                : 'bg-[#2B1B24]/95 border-[#C89D54]/60'
-                            }`}
-                          >
-                            <div className="text-xs font-mono font-black text-[#F6C76A]">
-                              ลำดับที่ #{idx + 1}
-                            </div>
-
-                            {slot.revealed ? (
-                              <div className="my-auto space-y-1">
-                                {slot.isMystery && (
-                                  <div className="inline-block px-2 py-0.5 rounded bg-[#F6C76A] text-[#120D0D] text-[10px] font-black">
-                                    ✨ ตัวปริศนา ???
-                                  </div>
-                                )}
-                                <div className="text-base font-black text-[#FFF6EA] leading-tight">
-                                  {slot.label}
-                                </div>
-                                <div className="text-sm font-mono font-extrabold text-[#F6C76A]">
-                                  ({slot.realValue})
-                                </div>
-                              </div>
-                            ) : (
-                              <div className="my-auto space-y-1">
-                                <div className="text-4xl font-black text-[#F6C76A]">
-                                  {slot.isMystery ? '❓' : '🎁'}
-                                </div>
-                                <div className="text-xs font-black text-[#FFF6EA] mt-1">
-                                  {slot.isMystery
-                                    ? `... ${activeDs?.unitLabel || 'หน่วย'}`
-                                    : 'รอตรวจคำตอบ'}
-                                </div>
-                              </div>
-                            )}
-
-                            <div className="mt-2">
-                              {isCorrect && (
-                                <span className="inline-block px-2.5 py-1 rounded-lg bg-emerald-500 text-black text-xs font-black">
-                                  ✓ ถูก!
-                                </span>
-                              )}
-                              {isWrong && (
-                                <span className="inline-block px-2.5 py-1 rounded-lg bg-red-500 text-white text-xs font-black">
-                                  ✗ ผิด (-100 ฿)
-                                </span>
-                              )}
-                              {!slot.verdict && (
-                                <span className="inline-block px-2 py-0.5 rounded bg-[#120D0D]/80 text-[#C8B9DC] text-[11px] font-bold">
-                                  {isSpotlight ? '🔍 กำลังเปิดไฟ...' : 'ยังไม่ตัดสิน'}
-                                </span>
-                              )}
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-
-                    {round.status === 'REVEALED' && (
-                      <div className="rounded-3xl bg-[#1E1418]/95 border-[3px] border-[#F6C76A] p-4 flex flex-wrap items-center justify-around gap-4 text-center shadow-xl">
-                        <div>
-                          <div className="text-xs font-bold text-[#C8B9DC]">จำนวนข้อผิด</div>
-                          <div className="text-2xl font-black text-[#FFF6EA]">
-                            {errorsCount} ข้อ
-                          </div>
-                        </div>
-                        <div>
-                          <div className="text-xs font-bold text-emerald-300">
-                            ทีมเรียง ({getDisplayTeamLabel(sortingTeam, sortingTeamId)})
-                          </div>
-                          <div className="text-2xl font-black text-[#F6C76A]">
-                            {errorsCount === 0
-                              ? '+800 ฿ (Perfect!)'
-                              : `-${errorsCount * 100} ฿`}
-                          </div>
-                        </div>
-                        <div>
-                          <div className="text-xs font-bold text-amber-300">
-                            ทีมถือ ({getDisplayTeamLabel(holdingTeam, holdingTeamId)})
-                          </div>
-                          <div className="text-2xl font-black text-[#FFF6EA]">
-                            {errorsCount === 0
-                              ? '+300 ฿'
-                              : '0 ฿ • 💀 ติดคำสาป (-1 ❤️ เกม 4)'}
-                          </div>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-            );
-          })()}
+        {round.gameStage === 'QUIXORT' && round.toyFactory && (
+          <Game3ToyFactoryDisplay
+            round={round}
+            teams={teams}
+            datasets={state.toyFactoryDatasets || []}
+            toyNowMs={toyNowMs}
+            getAuthoritativeNow={getAuthoritativeNow}
+          />
+        )}
 
         {/* ==========================================================
             MODE D: WAGERING / SECRET NUMBER (1-10, Quixort Bet, Bribe)
@@ -4060,6 +3773,9 @@ export const ProjectorDisplay: React.FC = () => {
           </div>
         </div>
       )}
+
+      {/* Dramatic Saboteur / Prankster Pop-Up ("ทีมที่แกล้งเด้งใหญ่ๆ") */}
+      <SaboteurPopUpOverlay state={state} />
 
       {/* Tiny unobtrusive safety watermark when running Demo Rehearsal Mode */}
       {state.gameMode === 'demo' && (

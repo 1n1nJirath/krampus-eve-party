@@ -81,7 +81,49 @@ export const CountdownTimer: React.FC<CountdownTimerProps> = ({
 
     tick();
     const interval = setInterval(tick, 100);
-    return () => {
+    if (showFullScreenWarning) {
+    return (
+      <>
+        {isUrgent && (
+          <div
+            aria-hidden="true"
+            className={`pointer-events-none fixed inset-0 z-40 ${
+              isCriticalFinal5 ? 'animate-final-5s-vignette' : 'animate-red-alert-10s'
+            }`}
+          />
+        )}
+        <div
+          aria-label={`เหลือเวลา ${displaySeconds} วินาที`}
+          className={`select-none flex items-center gap-2 font-black tabular-nums leading-none transition-all duration-300 ${
+            isEnded
+              ? 'text-[#FF6B7B]'
+              : isCriticalFinal5
+              ? 'text-[#FF4D5E] animate-pulse scale-110'
+              : isUrgent
+              ? 'text-[#FF7B89] animate-pulse'
+              : round.status === 'ACTIVE'
+              ? 'text-[#F6C76A]'
+              : 'text-[#F3E8D2]/75'
+          }`}
+          style={{
+            fontSize: 'clamp(2.6rem, 4.4vw, 5.8rem)',
+            textShadow: isUrgent
+              ? '0 0 28px rgba(239,68,68,0.9), 0 4px 12px rgba(0,0,0,0.95)'
+              : '0 0 24px rgba(246,199,106,0.55), 0 4px 12px rgba(0,0,0,0.95)',
+          }}
+        >
+          <span>{displaySeconds}</span>
+          {round.status === 'LOCKED' && (
+            <span className="text-xs font-sans uppercase tracking-widest px-2 py-0.5 bg-red-600 text-white rounded-full">
+              LOCKED
+            </span>
+          )}
+        </div>
+      </>
+    );
+  }
+
+  return () => {
       clearInterval(interval);
     };
   }, [
@@ -112,6 +154,48 @@ export const CountdownTimer: React.FC<CountdownTimerProps> = ({
     md: 'text-3xl px-4 py-2 rounded-xl',
     lg: 'text-5xl md:text-6xl px-6 py-3 rounded-2xl',
   }[size];
+
+  if (showFullScreenWarning) {
+    return (
+      <>
+        {isUrgent && (
+          <div
+            aria-hidden="true"
+            className={`pointer-events-none fixed inset-0 z-40 ${
+              isCriticalFinal5 ? 'animate-final-5s-vignette' : 'animate-red-alert-10s'
+            }`}
+          />
+        )}
+        <div
+          aria-label={`เหลือเวลา ${displaySeconds} วินาที`}
+          className={`select-none flex items-center gap-2 font-black tabular-nums leading-none transition-all duration-300 ${
+            isEnded
+              ? 'text-[#FF6B7B]'
+              : isCriticalFinal5
+              ? 'text-[#FF4D5E] animate-pulse scale-110'
+              : isUrgent
+              ? 'text-[#FF7B89] animate-pulse'
+              : round.status === 'ACTIVE'
+              ? 'text-[#F6C76A]'
+              : 'text-[#F3E8D2]/75'
+          }`}
+          style={{
+            fontSize: 'clamp(2.6rem, 4.4vw, 5.8rem)',
+            textShadow: isUrgent
+              ? '0 0 28px rgba(239,68,68,0.9), 0 4px 12px rgba(0,0,0,0.95)'
+              : '0 0 24px rgba(246,199,106,0.55), 0 4px 12px rgba(0,0,0,0.95)',
+          }}
+        >
+          <span>{displaySeconds}</span>
+          {round.status === 'LOCKED' && (
+            <span className="text-xs font-sans uppercase tracking-widest px-2 py-0.5 bg-red-600 text-white rounded-full">
+              LOCKED
+            </span>
+          )}
+        </div>
+      </>
+    );
+  }
 
   return (
     <>

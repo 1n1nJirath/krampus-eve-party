@@ -5516,30 +5516,33 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   const resetAllGameData = useCallback(() => {
-    commitState((prev) => {
-      const activeMode: GameMode = prev.gameMode === 'demo' ? 'demo' : 'live';
-      const bank = getQuestionsForMode(activeMode);
-      return {
-        ...INITIAL_GAME_STATE,
-        gameMode: activeMode,
-        displayMode: prev.displayMode || 'projector',
-        teams: structuredClone(INITIAL_TEAMS),
-        presets: structuredClone(bank.presets),
-        toyFactoryDatasets: structuredClone(bank.toyFactoryDatasets),
-        lastManPart1Questions: structuredClone(bank.lastManPart1Questions),
-        lastManPart2Questions: structuredClone(bank.lastManPart2Questions),
-        round: {
-          ...createRoundFromPreset(bank.presets[0]),
-          gameStage: 'LOBBY',
-          title: 'THE KRAMPUS EVE - มหากาพย์การเอาชีวิตรอดในคืนคริสต์มาสอีฟ',
-          subtitle: 'รอ Sub-GM ประจำกลุ่มลงทะเบียนเข้าสู่คฤหาสน์ครามปุส...',
-        },
-        teamSessionTokens: prev.teamSessionTokens ? createInitialTeamSessionTokens() : undefined,
-        securityWarnings: [],
-        serverTimestamp: Date.now(),
-      };
-    });
-  }, [commitState]);
+    const prev = stateRef.current;
+    const activeMode: GameMode = prev.gameMode === 'demo' ? 'demo' : 'live';
+    const bank = getQuestionsForMode(activeMode);
+    const nextRaw: KrampusGameState = {
+      ...INITIAL_GAME_STATE,
+      gameMode: activeMode,
+      displayMode: prev.displayMode || 'projector',
+      teams: structuredClone(INITIAL_TEAMS),
+      presets: structuredClone(bank.presets),
+      toyFactoryDatasets: structuredClone(bank.toyFactoryDatasets),
+      lastManPart1Questions: structuredClone(bank.lastManPart1Questions),
+      lastManPart2Questions: structuredClone(bank.lastManPart2Questions),
+      round: {
+        ...createRoundFromPreset(bank.presets[0]),
+        gameStage: 'LOBBY',
+        title: 'THE KRAMPUS EVE - มหากาพย์การเอาชีวิตรอดในคืนคริสต์มาสอีฟ',
+        subtitle: 'รอ Sub-GM ประจำกลุ่มลงทะเบียนเข้าสู่คฤหาสน์ครามปุส...',
+      },
+      teamSessionTokens: prev.teamSessionTokens ? createInitialTeamSessionTokens() : undefined,
+      securityWarnings: [],
+      serverTimestamp: Date.now(),
+    };
+    const stamped = stampNextState(prev, nextRaw, Date.now());
+    stateRef.current = stamped;
+    setState(stamped);
+    broadcastAuthoritativeState(stamped);
+  }, [broadcastAuthoritativeState]);
 
   return (
     <GameContext.Provider

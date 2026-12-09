@@ -2478,16 +2478,30 @@ export const TeamController: React.FC = () => {
                     </span>
                   </div>
                   <div className="grid grid-cols-2 gap-1.5 text-[11px]">
-                    <div className="rounded-xl bg-[#16271C] border border-[#C89D54]/50 px-2.5 py-1.5">
-                      <div className="text-emerald-300 font-bold">🎯 เลือกหมวด & 🔀 เรียง</div>
+                    <div className="rounded-xl bg-sky-950/70 border border-sky-400/50 px-2.5 py-1.5">
+                      <div className="text-sky-300 font-bold">🎯 กลุ่มเลือกหมวด</div>
                       <div className="font-black text-[#FFF6EA] truncate">
                         {getDisplayTeamLabel(teams[sortingTeamId], sortingTeamId)}
                       </div>
                     </div>
                     <div className="rounded-xl bg-[#2A1912] border border-[#C89D54]/50 px-2.5 py-1.5">
-                      <div className="text-amber-300 font-bold">🃏 ถือคำตอบ</div>
+                      <div className="text-amber-300 font-bold">🃏 กลุ่มถือคำตอบ</div>
                       <div className="font-black text-[#FFF6EA] truncate">
                         {getDisplayTeamLabel(teams[holdingTeamId], holdingTeamId)}
+                      </div>
+                    </div>
+                    <div className="rounded-xl bg-[#16271C] border border-emerald-500/50 px-2.5 py-1.5">
+                      <div className="text-emerald-300 font-bold">🧩 กลุ่มต้องไปเรียงหน้าเวที</div>
+                      <div className="font-black text-[#FFF6EA] truncate">
+                        {getDisplayTeamLabel(teams[sortingTeamId], sortingTeamId)}
+                      </div>
+                    </div>
+                    <div className="rounded-xl bg-rose-950/70 border border-rose-500/50 px-2.5 py-1.5">
+                      <div className="text-rose-300 font-bold">😈 กลุ่มแกล้ง (SHUFFLE)</div>
+                      <div className="font-black text-[#FFF6EA] truncate">
+                        {TEAM_ORDER.filter((t) => t !== sortingTeamId && t !== holdingTeamId)
+                          .map((t) => getDisplayTeamLabel(teams[t], t))
+                          .join(', ')}
                       </div>
                     </div>
                   </div>

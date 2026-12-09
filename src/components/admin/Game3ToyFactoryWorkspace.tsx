@@ -215,17 +215,20 @@ export const Game3ToyFactoryWorkspace: React.FC<Game3ToyFactoryWorkspaceProps> =
             {/* Active Pairing & 4-Role Badges + Shuffle Duration Toggle */}
             <div className="rounded-2xl bg-slate-900 border border-purple-500/40 p-3 flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-2 text-xs">
-                <span className="px-2.5 py-1 rounded-lg bg-sky-950 border border-sky-400/50 text-sky-200 font-black">
-                  🎯 เลือกหมวด: {teams[pair.sortingTeamId].icon} {teams[pair.sortingTeamId].name}
+                <span className="px-2.5 py-1.5 rounded-xl bg-sky-950 border border-sky-400/50 text-sky-200 font-black inline-flex items-center gap-1.5">
+                  <img src={`/art/char-${((teams[pair.sortingTeamId].number - 1) % 4) + 1}.png`} alt="" className="w-5 h-5 object-contain" />
+                  🎯 กลุ่มเลือกหมวด: Team {teams[pair.sortingTeamId].number}
                 </span>
-                <span className="px-2.5 py-1 rounded-lg bg-amber-950 border border-amber-500/50 text-amber-200 font-black">
-                  🃏 ถือคำตอบ: {teams[pair.holdingTeamId].icon} {teams[pair.holdingTeamId].name}
+                <span className="px-2.5 py-1.5 rounded-xl bg-amber-950 border border-amber-500/50 text-amber-200 font-black inline-flex items-center gap-1.5">
+                  <img src={`/art/char-${((teams[pair.holdingTeamId].number - 1) % 4) + 1}.png`} alt="" className="w-5 h-5 object-contain" />
+                  🃏 กลุ่มถือคำตอบ: Team {teams[pair.holdingTeamId].number}
                 </span>
-                <span className="px-2.5 py-1 rounded-lg bg-emerald-950 border border-emerald-500/50 text-emerald-200 font-black">
-                  🔀 เรียงลำดับ: {teams[pair.sortingTeamId].icon} {teams[pair.sortingTeamId].name}
+                <span className="px-2.5 py-1.5 rounded-xl bg-emerald-950 border border-emerald-500/50 text-emerald-200 font-black inline-flex items-center gap-1.5">
+                  <img src={`/art/char-${((teams[pair.sortingTeamId].number - 1) % 4) + 1}.png`} alt="" className="w-5 h-5 object-contain" />
+                  🧩 กลุ่มต้องไปเรียงหน้าเวที: Team {teams[pair.sortingTeamId].number}
                 </span>
-                <span className="px-2.5 py-1 rounded-lg bg-rose-950 border border-rose-500/50 text-rose-200 font-black">
-                  😈 แกล้ง/ปั่นป่วน:{' '}
+                <span className="px-2.5 py-1.5 rounded-xl bg-rose-950 border border-rose-500/50 text-rose-200 font-black inline-flex items-center gap-1.5">
+                  😈 กลุ่มแกล้ง (SHUFFLE):{' '}
                   {TEAM_ORDER.filter(
                     (tid) => tid !== pair.sortingTeamId && tid !== pair.holdingTeamId
                   )
@@ -523,7 +526,13 @@ export const Game3ToyFactoryWorkspace: React.FC<Game3ToyFactoryWorkspaceProps> =
                         <div className="min-w-0">
                           <div className="text-sm font-black text-white leading-snug">
                             {slot.isMystery ? `❓ [${slot.label}]` : slot.label}{' '}
-                            <span className="text-amber-300 font-mono">({slot.realValue})</span>
+                            {slot.realValue ? (
+                              <span className="text-amber-300 font-mono">({slot.realValue})</span>
+                            ) : (
+                              <span className="text-amber-300 font-mono">
+                                (... {activeDs?.unitLabel || 'หน่วย'})
+                              </span>
+                            )}
                           </div>
                           <div className="text-[11px] text-slate-300 mt-0.5">
                             👤 คนถือ: {slot.holderName}
@@ -537,7 +546,7 @@ export const Game3ToyFactoryWorkspace: React.FC<Game3ToyFactoryWorkspaceProps> =
                             type="button"
                             showSpinner={false}
                             onClick={() => revealToyFactoryMystery(slot.index)}
-                            className="px-3 py-2 rounded-lg bg-amber-400 text-black font-black text-xs"
+                            className="min-h-[48px] px-4 py-2.5 rounded-xl bg-amber-400 text-black font-black text-sm"
                           >
                             🔦 เปิด ???
                           </SafeActionButton>
@@ -546,7 +555,7 @@ export const Game3ToyFactoryWorkspace: React.FC<Game3ToyFactoryWorkspaceProps> =
                           type="button"
                           showSpinner={false}
                           onClick={() => judgeToyFactorySlot(slot.index, 'CORRECT')}
-                          className={`px-3.5 py-2 rounded-lg font-black text-xs ${
+                          className={`min-h-[48px] min-w-[84px] px-4 py-2.5 rounded-xl font-black text-sm ${
                             slot.verdict === 'CORRECT'
                               ? 'bg-emerald-500 text-black shadow'
                               : 'bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-emerald-500/40'
@@ -558,7 +567,7 @@ export const Game3ToyFactoryWorkspace: React.FC<Game3ToyFactoryWorkspaceProps> =
                           type="button"
                           showSpinner={false}
                           onClick={() => judgeToyFactorySlot(slot.index, 'WRONG')}
-                          className={`px-3.5 py-2 rounded-lg font-black text-xs ${
+                          className={`min-h-[48px] min-w-[84px] px-4 py-2.5 rounded-xl font-black text-sm ${
                             slot.verdict === 'WRONG'
                               ? 'bg-red-600 text-white shadow'
                               : 'bg-slate-800 hover:bg-slate-700 text-red-300 border border-red-500/40'

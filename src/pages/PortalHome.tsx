@@ -1,12 +1,14 @@
 import React, { useState } from 'react';
-import { Monitor, Sliders, Smartphone, QrCode, Sparkles, Coins, ShieldAlert } from 'lucide-react';
+import { Monitor, Sliders, Smartphone, QrCode, Sparkles, RotateCcw, AlertTriangle, CheckCircle2 } from 'lucide-react';
 import { useGame } from '../context/GameContext';
 import { TEAM_ORDER } from '../data/initialData';
 import { QrCodeModal } from '../components/QrCodeModal';
 
 export const PortalHome: React.FC = () => {
-  const { state, connectionMode } = useGame();
+  const { state, connectionMode, resetAllGameData } = useGame();
   const [qrOpen, setQrOpen] = useState(false);
+  const [resetModalOpen, setResetModalOpen] = useState(false);
+  const [resetDoneBanner, setResetDoneBanner] = useState(false);
 
   const navigateClient = (e: React.MouseEvent<HTMLAnchorElement>, path: string) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
@@ -40,11 +42,25 @@ export const PortalHome: React.FC = () => {
           <p className="text-slate-300 max-w-2xl mx-auto text-sm md:text-base">
             ระบบเว็บแอปพลิเคชัน Realtime Party Game สไตล์ Jackbox Games สำหรับควบคุมการส่งคำตอบ จับเวลาระดับมิลลิวินาที และบริหารเหรียญศักดิ์สิทธิ์ของทั้ง 4 ทีม
           </p>
-          <div className="pt-1">
+          <div className="pt-1 flex flex-wrap items-center justify-center gap-3">
             <span className="px-3 py-1 rounded-full bg-emerald-950/90 border border-emerald-500/40 text-emerald-300 font-mono text-xs font-bold">
               ● สถานะการเชื่อมต่อ: {connectionMode} (พร้อมใช้งานทันที)
             </span>
+            <button
+              type="button"
+              onClick={() => setResetModalOpen(true)}
+              className="px-4 py-1.5 rounded-full bg-[#4A0E17] hover:bg-[#6A1622] border-2 border-[#C89D54] text-[#F3E8D2] font-black text-xs flex items-center gap-1.5 shadow-lg transition cursor-pointer active:scale-95"
+            >
+              <RotateCcw className="w-3.5 h-3.5 text-[#F6C76A]" />
+              <span>🔄 Reset Game for All (รีเซ็ตเกมทั้งหมด)</span>
+            </button>
           </div>
+          {resetDoneBanner && (
+            <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-emerald-900/80 border border-emerald-400 text-emerald-100 text-xs font-black">
+              <CheckCircle2 className="w-4 h-4 text-emerald-300" />
+              <span>รีเซ็ตข้อมูลเกมทั้งหมดกลับสู่ค่าเริ่มต้นเรียบร้อยแล้ว!</span>
+            </div>
+          )}
         </div>
 
         {/* Main 3 Role Cards */}
@@ -156,6 +172,53 @@ export const PortalHome: React.FC = () => {
       </div>
 
       <QrCodeModal isOpen={qrOpen} onClose={() => setQrOpen(false)} />
+
+      {/* Reset Game for All Confirmation Modal */}
+      {resetModalOpen && (
+        <div
+          onClick={() => setResetModalOpen(false)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-lg rounded-3xl bg-[#1A1112] border-4 border-[#C89D54] p-6 md:p-8 text-center shadow-[0_24px_70px_rgba(0,0,0,0.9)] space-y-5"
+          >
+            <div className="w-16 h-16 rounded-full bg-[#4A0E17] border-2 border-[#F6C76A] flex items-center justify-center mx-auto">
+              <AlertTriangle className="w-8 h-8 text-[#F6C76A]" />
+            </div>
+            <h2
+              className="text-2xl md:text-3xl font-black text-[#F6C76A]"
+              style={{ fontFamily: "'Noto Serif Thai', 'IBM Plex Sans Thai Looped', serif" }}
+            >
+              Reset Game for All
+            </h2>
+            <p className="rounded-2xl bg-[#F3E8D2] text-[#1E1610] border-2 border-[#C89D54] p-4 text-base md:text-lg font-extrabold leading-relaxed">
+              ยืนยันการรีเซ็ตข้อมูลเกมทั้งหมดหรือไม่? คะแนน สถานะทีม และรอบการเล่นทั้งหมดจะถูกรีเซ็ตเริ่มต้นใหม่
+            </p>
+            <div className="flex items-center justify-center gap-3 pt-1">
+              <button
+                type="button"
+                onClick={() => setResetModalOpen(false)}
+                className="px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-[#F3E8D2] font-bold text-sm cursor-pointer"
+              >
+                ยกเลิก
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  resetAllGameData();
+                  setResetModalOpen(false);
+                  setResetDoneBanner(true);
+                  setTimeout(() => setResetDoneBanner(false), 4500);
+                }}
+                className="px-6 py-2.5 rounded-xl bg-[#B8333D] hover:bg-[#D2383F] border-2 border-[#F6C76A] text-white font-black text-sm cursor-pointer shadow-lg"
+              >
+                🔄 ยืนยันรีเซ็ตเกมทั้งหมด
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

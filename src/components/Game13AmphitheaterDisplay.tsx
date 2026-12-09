@@ -31,20 +31,28 @@ function formatMMSS(sec: number): string {
 }
 
 /**
- * Bespoke styled monogram crest for text-only items (e.g. myCourseVille, CUNEX)
- * or choices without an external logoUrl so all 12 wooden doors look balanced.
+ * Enlarged 1:1 square App Logo or Bespoke Styled Monogram Crest
+ * (for text-only items like myCourseVille and CUNEX) so all 12 doors look bold and balanced.
  */
 const ChoiceEmblem: React.FC<{ choice: DoorChoice }> = ({ choice }) => {
   const [imgFailed, setImgFailed] = useState(false);
 
+  const squareSizeStyle: React.CSSProperties = {
+    width: 'clamp(64px, 4.8vw, 106px)',
+    height: 'clamp(64px, 4.8vw, 106px)',
+  };
+
   if (choice.logoUrl && !imgFailed) {
     return (
-      <div className="w-12 h-12 xl:w-14 xl:h-14 rounded-2xl bg-[#FFF6EA]/95 p-1.5 shadow-[0_6px_16px_rgba(0,0,0,0.65)] ring-2 ring-[#C89D54]/85 flex items-center justify-center shrink-0">
+      <div
+        className="aspect-square rounded-2xl bg-[#FFF6EA]/95 p-2 shadow-[0_8px_20px_rgba(0,0,0,0.7)] ring-2 ring-[#C89D54] flex items-center justify-center shrink-0"
+        style={squareSizeStyle}
+      >
         <img
           src={choice.logoUrl}
           alt={choice.label}
           onError={() => setImgFailed(true)}
-          className="w-full h-full object-contain"
+          className="w-full h-full aspect-square object-contain"
         />
       </div>
     );
@@ -91,14 +99,14 @@ const ChoiceEmblem: React.FC<{ choice: DoorChoice }> = ({ choice }) => {
 
   return (
     <div
-      className="w-12 h-12 xl:w-14 xl:h-14 rounded-2xl ring-2 ring-[#C89D54] shadow-[0_6px_16px_rgba(0,0,0,0.7),inset_0_1px_0_rgba(255,255,255,0.25)] flex items-center justify-center shrink-0"
-      style={{ background: bgGrad }}
+      className="aspect-square rounded-2xl ring-2 ring-[#C89D54] shadow-[0_8px_20px_rgba(0,0,0,0.75),inset_0_1px_0_rgba(255,255,255,0.25)] flex items-center justify-center shrink-0"
+      style={{ ...squareSizeStyle, background: bgGrad }}
     >
       <span
         className="font-black tracking-tight leading-none"
         style={{
           color: textColor,
-          fontSize: mono.length >= 4 ? '0.8rem' : mono.length === 3 ? '0.95rem' : '1.15rem',
+          fontSize: mono.length >= 4 ? '1rem' : mono.length === 3 ? '1.25rem' : '1.5rem',
           fontFamily: "'Noto Serif Thai', 'IBM Plex Sans Thai Looped', serif",
           textShadow: '0 2px 6px rgba(0,0,0,0.65)',
         }}
@@ -199,17 +207,12 @@ export const Game13AmphitheaterDisplay: React.FC<Game13AmphitheaterDisplayProps>
     const isWrongPicked = doorRevealed && !isWinner && hasAssignedTeam;
     const isUnselectedMiddle = doorRevealed && !isWinner && !hasAssignedTeam;
 
-    // 3D Hinge Swing Angle: Winning & Wrong Picked swing wide open (-105deg), Unselected Middle swings partway (-64deg)
-    const swingAngleDeg = !doorRevealed
-      ? 0
-      : isWinner || isWrongPicked
-      ? -105
-      : -64;
+    const swingAngleDeg = !doorRevealed ? 0 : -105;
 
     return (
       <div
         key={choice.key}
-        className="relative h-full min-w-0 flex flex-col items-center justify-end"
+        className="relative w-full h-full min-w-0 flex flex-col items-center justify-end"
         style={{ perspective: '1100px' }}
       >
         {/* Outer Arched Stone/Wood Doorway Frame */}
@@ -234,11 +237,9 @@ export const Game13AmphitheaterDisplay: React.FC<Game13AmphitheaterDisplayProps>
               : '1.5px solid rgba(200,157,84,0.45)',
           }}
         >
-          {/* ===============================================================
-              INTERIOR DOORWAY RECESS (REVEALED WHEN 3D DOOR LEAF SWINGS OPEN)
-          =============================================================== */}
+          {/* INTERIOR DOORWAY RECESS — Interior reveal content mounted ONLY when doorRevealed */}
           <div
-            className="relative w-full h-full overflow-hidden flex flex-col items-center justify-between pt-2.5 pb-1.5 px-1.5"
+            className="relative w-full h-full overflow-hidden flex flex-col items-center justify-between pt-3 pb-2 px-2"
             style={{
               borderRadius: '44% 44% 4px 4px / 26% 26% 4px 4px',
               background: isWinner
@@ -248,8 +249,8 @@ export const Game13AmphitheaterDisplay: React.FC<Game13AmphitheaterDisplayProps>
                 : 'radial-gradient(ellipse 80% 70% at 50% 50%, rgba(36,24,30,0.9) 0%, #10090C 100%)',
             }}
           >
-            {/* 1. WINNING DOOR INTERIOR (#1 or #12) */}
-            {isWinner && (
+            {/* 1. WINNING DOOR INTERIOR (#1 or #12 — Clean Rank Plaque, NO มากสุด/น้อยสุด) */}
+            {doorRevealed && isWinner && (
               <>
                 <div
                   aria-hidden="true"
@@ -259,26 +260,26 @@ export const Game13AmphitheaterDisplay: React.FC<Game13AmphitheaterDisplayProps>
                       'radial-gradient(ellipse 70% 75% at 50% 30%, rgba(255,226,138,0.48) 0%, transparent 72%)',
                   }}
                 />
-                <div className="relative z-10 px-2.5 py-0.5 rounded-full bg-[#F6C76A] text-[#1A0F0A] font-black text-[11px] xl:text-xs shadow">
-                  {isRank1 ? '★ อันดับ #1 มากสุด' : `★ อันดับ #${rank} น้อยสุด`}
+                <div className="relative z-10 px-3 py-0.5 rounded-full bg-[#F6C76A] text-[#1A0F0A] font-black text-xs xl:text-sm shadow">
+                  ★ อันดับ #{rank}
                 </div>
 
                 {hasAssignedTeam ? (
                   <div className="relative z-10 flex-1 flex flex-col items-center justify-end w-full min-h-0">
-                    <div className="flex items-end justify-center gap-0.5 w-full">
+                    <div className="flex items-end justify-center gap-1 w-full">
                       {assignedTeams.map((tid) => {
                         const team = teams[tid];
                         const score = teamScores[tid];
                         const isDouble = Boolean(score && score.delta >= 700);
                         return (
                           <div key={tid} className="flex flex-col items-center">
-                            <span className="px-1.5 py-0.5 rounded-full bg-[#1A0F0A]/90 border border-[#F6C76A] text-[#FFE28A] font-black text-[9px] xl:text-[11px] whitespace-nowrap shadow">
+                            <span className="px-2 py-0.5 rounded-full bg-[#1A0F0A]/90 border border-[#F6C76A] text-[#FFE28A] font-black text-[10px] xl:text-xs whitespace-nowrap shadow">
                               {getDisplayTeamLabel(team, tid)} · {isDouble ? '+700 ฿ โบนัสคู่!' : '+300 ฿'}
                             </span>
                             <img
                               src={getTeamCharSrc(team, tid)}
                               alt={getDisplayTeamLabel(team, tid)}
-                              className="mn-bob h-20 xl:h-24 w-auto object-contain mt-0.5"
+                              className="mn-bob h-20 xl:h-24 w-auto object-contain mt-1"
                               style={{
                                 filter: 'drop-shadow(0 0 18px rgba(255, 210, 95, 0.95))',
                               }}
@@ -289,12 +290,12 @@ export const Game13AmphitheaterDisplay: React.FC<Game13AmphitheaterDisplayProps>
                     </div>
                   </div>
                 ) : (
-                  <div className="relative z-10 my-auto text-center px-1">
-                    <div className="text-sm xl:text-base font-black text-[#FFE28A] leading-tight">
+                  <div className="relative z-10 my-auto text-center px-2 space-y-1">
+                    <div className="text-sm xl:text-base font-black text-[#FFE28A] leading-snug">
                       {choice.label}
                     </div>
-                    <div className="text-[11px] font-bold text-[#F3E8D2]/80 mt-0.5">
-                      ไม่มีทีมเลือกประตูนี้
+                    <div className="text-[11px] font-bold text-[#F3E8D2]/80">
+                      ไม่มีทีมเลือก
                     </div>
                   </div>
                 )}
@@ -302,9 +303,9 @@ export const Game13AmphitheaterDisplay: React.FC<Game13AmphitheaterDisplayProps>
             )}
 
             {/* 2. WRONG DOOR PICKED BY A TEAM (#2–#11 with team assigned -> KRAMPUS AMBUSH!) */}
-            {isWrongPicked && (
+            {doorRevealed && isWrongPicked && (
               <>
-                <div className="relative z-10 px-2.5 py-0.5 rounded-full bg-[#4A0E17] border border-[#FF7B89] text-[#FFE4E6] font-black text-[11px] xl:text-xs shadow">
+                <div className="relative z-10 px-3 py-0.5 rounded-full bg-[#4A0E17] border border-[#FF7B89] text-[#FFE4E6] font-black text-xs xl:text-sm shadow">
                   อันดับ #{rank || '-'}
                 </div>
 
@@ -320,7 +321,7 @@ export const Game13AmphitheaterDisplay: React.FC<Game13AmphitheaterDisplayProps>
                       filter: 'drop-shadow(0 0 18px rgba(239, 68, 68, 0.85))',
                     }}
                   />
-                  <div className="flex flex-wrap items-center justify-center gap-1 mt-0.5">
+                  <div className="flex flex-wrap items-center justify-center gap-1 mt-1">
                     {assignedTeams.map((tid) => {
                       const team = teams[tid];
                       const delta = teamScores[tid]?.delta ?? -150;
@@ -328,7 +329,7 @@ export const Game13AmphitheaterDisplay: React.FC<Game13AmphitheaterDisplayProps>
                       return (
                         <span
                           key={tid}
-                          className="px-1.5 py-0.5 rounded-full bg-[#1A080C]/90 border border-[#FF6B7B]/75 text-[#FF9AA2] font-black tabular-nums text-[9px] xl:text-[11px] whitespace-nowrap"
+                          className="px-2 py-0.5 rounded-full bg-[#1A080C]/90 border border-[#FF6B7B]/75 text-[#FF9AA2] font-black tabular-nums text-[10px] xl:text-xs whitespace-nowrap"
                         >
                           {getDisplayTeamLabel(team, tid)} · {deltaText}
                         </span>
@@ -339,32 +340,36 @@ export const Game13AmphitheaterDisplay: React.FC<Game13AmphitheaterDisplayProps>
               </>
             )}
 
-            {/* 3. UNSELECTED MIDDLE DOOR (#2–#11 no team assigned -> Clean Rank Reveal) */}
-            {isUnselectedMiddle && (
-              <div className="relative z-10 my-auto flex flex-col items-center justify-center text-center gap-1 px-1 opacity-85">
-                <span className="text-xl xl:text-2xl font-black tabular-nums text-[#F6C76A]/85">
+            {/* 3. UNSELECTED MIDDLE DOOR (#2–#11 no team assigned -> Clean Vertical Stack) */}
+            {doorRevealed && isUnselectedMiddle && (
+              <div className="relative z-10 w-full h-full flex flex-col items-center justify-center text-center gap-2 px-2">
+                <span className="text-lg xl:text-2xl font-black tabular-nums text-[#F6C76A]">
                   อันดับ #{rank || '-'}
                 </span>
-                <span className="text-xs xl:text-sm font-bold text-[#F3E8D2]/75 line-clamp-2 leading-snug">
+                <span className="text-xs xl:text-sm font-bold text-[#F3E8D2]/85 line-clamp-2 leading-snug">
                   {choice.label}
+                </span>
+                <span className="text-[11px] font-semibold text-[#CDBFB0]/70">
+                  ไม่มีทีมเลือก
                 </span>
               </div>
             )}
 
-            {/* ===============================================================
-                FRONT 3D GOTHIC ARCHED OAK DOOR LEAF (SWINGS OPEN ON REVEAL)
-            =============================================================== */}
+            {/* FRONT 3D GOTHIC ARCHED OAK DOOR LEAF — Full 100% Width & Height Coverage When Closed */}
             <div
-              className="absolute inset-0 z-20 flex flex-col items-center justify-between px-2 pt-3 pb-3.5"
+              className="absolute inset-0 w-full h-full z-20 flex flex-col items-center justify-between px-3 pt-3.5 pb-3"
               style={{
                 borderRadius: '44% 44% 4px 4px / 26% 26% 4px 4px',
                 transformOrigin: 'left center',
                 transformStyle: 'preserve-3d',
                 transform: `rotateY(${swingAngleDeg}deg)`,
-                transition: 'transform 850ms cubic-bezier(0.22, 1, 0.36, 1)',
+                opacity: doorRevealed ? 0 : 1,
+                pointerEvents: doorRevealed ? 'none' : 'auto',
+                transition:
+                  'transform 850ms cubic-bezier(0.22, 1, 0.36, 1), opacity 320ms ease 260ms',
                 backfaceVisibility: 'hidden',
                 background:
-                  'repeating-linear-gradient(90deg, #6B3A22 0px, #6B3A22 26px, #582E1A 26px, #582E1A 29px)',
+                  'repeating-linear-gradient(90deg, #6B3A22 0px, #6B3A22 28px, #582E1A 28px, #582E1A 31px)',
                 boxShadow:
                   'inset 0 0 0 3px rgba(24,12,8,0.45), inset 0 12px 24px rgba(0,0,0,0.35), 4px 0 16px rgba(0,0,0,0.6)',
               }}
@@ -372,16 +377,16 @@ export const Game13AmphitheaterDisplay: React.FC<Game13AmphitheaterDisplayProps>
               {/* Wrought-Iron Horizontal Door Straps */}
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-x-0 top-[28%] h-2 bg-[#1E1310]/85 shadow"
+                className="pointer-events-none absolute inset-x-0 top-[24%] h-2 bg-[#1E1310]/85 shadow"
               />
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-x-0 bottom-[22%] h-2 bg-[#1E1310]/85 shadow"
+                className="pointer-events-none absolute inset-x-0 bottom-[18%] h-2 bg-[#1E1310]/85 shadow"
               />
               {/* Antique Brass Door Handle / Ring */}
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute right-2.5 top-[54%] w-3.5 h-3.5 rounded-full bg-gradient-to-br from-[#F6C76A] to-[#8C5E1F] ring-1 ring-[#2A180D] shadow"
+                className="pointer-events-none absolute right-2.5 top-[52%] w-3.5 h-3.5 rounded-full bg-gradient-to-br from-[#F6C76A] to-[#8C5E1F] ring-1 ring-[#2A180D] shadow"
               />
 
               {/* Top Antique Brass Number Crest */}
@@ -396,14 +401,14 @@ export const Game13AmphitheaterDisplay: React.FC<Game13AmphitheaterDisplayProps>
                 {idx + 1} ({choice.key})
               </div>
 
-              {/* Center App Logo / Bespoke Monogram + Bold Thai Looped Title */}
-              <div className="relative z-10 my-auto py-1 flex flex-col items-center gap-1.5 text-center w-full">
+              {/* Center Enlarged 1:1 Icon + Generous Vertical Gap + Bold Cream Label */}
+              <div className="relative z-10 my-auto flex flex-col items-center justify-center gap-4 text-center w-full px-2">
                 <ChoiceEmblem choice={choice} />
                 <div
-                  className="font-extrabold text-[#FFF8EE] leading-snug line-clamp-2 px-1"
+                  className="font-extrabold text-[#F3E8D2] leading-snug line-clamp-2 px-1"
                   style={{
-                    fontSize: 'clamp(0.85rem, 1.15vw, 1.38rem)',
-                    textShadow: '0 2px 6px rgba(0,0,0,0.95), 0 0 12px rgba(24,12,8,0.85)',
+                    fontSize: 'clamp(0.9rem, 1.22vw, 1.48rem)',
+                    textShadow: '0 2px 6px rgba(0,0,0,0.95), 0 0 14px rgba(24,12,8,0.9)',
                   }}
                 >
                   {choice.label}
@@ -442,7 +447,7 @@ export const Game13AmphitheaterDisplay: React.FC<Game13AmphitheaterDisplayProps>
         }}
       />
 
-      {/* MAIN CONTENT STACK (Zero Boxes, Zero Clipped Bars) */}
+      {/* MAIN CONTENT STACK */}
       <div className="relative z-10 w-full h-full flex flex-col justify-between px-[3.2vw] pt-[2vh] pb-[2.4vh] gap-2">
         {/* TOP BOXLESS HEADER + LARGE CIRCULAR COUNTDOWN TIMER */}
         <header className="flex items-start justify-between gap-4 shrink-0">
@@ -473,6 +478,10 @@ export const Game13AmphitheaterDisplay: React.FC<Game13AmphitheaterDisplayProps>
             >
               {round.questionText || round.title}
             </h1>
+
+            <p className="text-xs md:text-base font-bold text-[#F6C76A]/95">
+              เปิดถูก #1 หรือ #{count} รับ +300 ฿ · ถูกคู่ +700 ฿
+            </p>
           </div>
 
           {/* Top-Right Large Circular Gold Countdown Timer (MM:SS) */}
@@ -530,75 +539,41 @@ export const Game13AmphitheaterDisplay: React.FC<Game13AmphitheaterDisplayProps>
           </div>
         </header>
 
-        {/* 2-TIER STAGGERED 12-DOOR GALLERY (6 TOP + 6 BOTTOM) */}
+        {/* 2-TIER STAGGERED 12-DOOR GALLERY (6 TOP + 6 BOTTOM — NO DIRECTIONAL HINTS) */}
         <section
           aria-label="ประตูวัดใจ 12 บาน"
-          className="flex-1 min-h-0 w-full max-w-[94vw] mx-auto flex flex-col justify-center gap-2.5 xl:gap-3.5 py-1"
+          className="flex-1 min-h-0 w-full max-w-[95vw] mx-auto flex flex-col justify-center gap-3.5 xl:gap-5 py-1"
         >
-          {/* Top-Left Ornate Crimson/Brass Ribbon: ⬅ ซ้ายห้อง (#1 มากสุด) */}
-          <div className="flex items-center justify-between">
-            <div
-              className="inline-flex items-center gap-2 px-4 py-1 rounded-r-full rounded-l-md font-black text-xs md:text-sm xl:text-base text-[#FFE28A] shadow-lg"
-              style={{
-                background: 'linear-gradient(90deg, #6E1725 0%, #4A0E17 75%, rgba(74,14,23,0.2) 100%)',
-                borderLeft: '4px solid #F6C76A',
-                borderTop: '1px solid rgba(200,157,84,0.65)',
-                borderBottom: '1px solid rgba(200,157,84,0.65)',
-              }}
-            >
-              <span>⬅ ซ้ายห้อง (#1 มากสุด)</span>
-            </div>
-            <span className="text-xs md:text-sm font-bold text-[#F3E8D2]/85 drop-shadow">
-              เปิดถูก #1 หรือ #{count} รับ <strong className="text-[#F6C76A]">+300 ฿</strong> · ถูกคู่{' '}
-              <strong className="text-[#F6C76A]">+700 ฿</strong>
-            </span>
-          </div>
-
           {/* ROW 1: Doors 1 (A) – 6 (F) */}
           <div
-            className="flex-1 min-h-0 grid gap-3 xl:gap-4 pr-[3vw]"
+            className="flex-1 min-h-0 grid gap-3 xl:gap-4 pr-[4vw]"
             style={{ gridTemplateColumns: `repeat(${row1.length}, minmax(0, 1fr))` }}
           >
             {row1.map((choice, i) => renderDoor(choice, i))}
           </div>
 
-          {/* ROW 2 (Staggered Right): Doors 7 (G) – 12 (L) */}
+          {/* ROW 2 (Staggered Right): Doors 7 (G) – 12 (L) with clear right margin for Krampus */}
           {row2.length > 0 && (
             <div
-              className="flex-1 min-h-0 grid gap-3 xl:gap-4 pl-[3vw] pr-[6.5vw]"
+              className="flex-1 min-h-0 grid gap-3 xl:gap-4 pl-[2vw] pr-[11.5vw]"
               style={{ gridTemplateColumns: `repeat(${row2.length}, minmax(0, 1fr))` }}
             >
               {row2.map((choice, i) => renderDoor(choice, half + i))}
             </div>
           )}
-
-          {/* Bottom-Right Ornate Crimson/Brass Ribbon: ขวาห้อง (#12 น้อยสุด) ➡ */}
-          <div className="flex items-center justify-end pr-[7.5vw]">
-            <div
-              className="inline-flex items-center gap-2 px-4 py-1 rounded-l-full rounded-r-md font-black text-xs md:text-sm xl:text-base text-[#FFE28A] shadow-lg"
-              style={{
-                background: 'linear-gradient(270deg, #6E1725 0%, #4A0E17 75%, rgba(74,14,23,0.2) 100%)',
-                borderRight: '4px solid #F6C76A',
-                borderTop: '1px solid rgba(200,157,84,0.65)',
-                borderBottom: '1px solid rgba(200,157,84,0.65)',
-              }}
-            >
-              <span>ขวาห้อง (#{count} น้อยสุด) ➡</span>
-            </div>
-          </div>
         </section>
       </div>
 
-      {/* FREE-STANDING KRAMPUS MASCOT IN BOTTOM-RIGHT CORNER (NO CIRCULAR BORDER) */}
+      {/* FREE-STANDING KRAMPUS MASCOT IN BOTTOM-RIGHT CORNER (CLEANLY SEPARATED FROM DOOR 12) */}
       <div
         className="fixed bottom-2 right-3 z-30 flex flex-col items-end pointer-events-none"
-        style={{ width: 'clamp(6.8rem, 10vw, 13rem)' }}
+        style={{ width: 'clamp(6.5rem, 9.5vw, 12.5rem)' }}
       >
         <div
-          className="mb-0.5 px-2 font-bold text-[#F6C76A] text-right -rotate-2 whitespace-nowrap"
+          className="mb-1 px-1 font-bold text-[#F6C76A] text-right -rotate-2 whitespace-nowrap"
           style={{
             fontFamily: "'Mali', 'IBM Plex Sans Thai Looped', cursive",
-            fontSize: 'clamp(0.85rem, 1.25vw, 1.7rem)',
+            fontSize: 'clamp(0.8rem, 1.15vw, 1.5rem)',
             textShadow: '0 2px 8px rgba(0,0,0,0.95)',
           }}
         >
@@ -607,7 +582,7 @@ export const Game13AmphitheaterDisplay: React.FC<Game13AmphitheaterDisplayProps>
         <img
           src={MANOR_ASSETS.characters.krampusHost}
           alt="ครามปุส"
-          className="mn-float w-24 md:w-28 xl:w-36 h-auto object-contain drop-shadow-[0_12px_22px_rgba(0,0,0,0.9)]"
+          className="mn-float w-20 md:w-24 xl:w-32 h-auto object-contain drop-shadow-[0_12px_22px_rgba(0,0,0,0.9)]"
         />
       </div>
     </div>
