@@ -23,7 +23,6 @@ export const QrCodeModal: React.FC<QrCodeModalProps> = ({ isOpen, onClose }) => 
   if (!isOpen) return null;
 
   const baseUrl = customOrigin.replace(/\/$/, '');
-  const mainPlayUrl = `${baseUrl}/play`;
 
   const copyLink = (url: string) => {
     navigator.clipboard.writeText(url).catch(() => {});
@@ -68,94 +67,99 @@ export const QrCodeModal: React.FC<QrCodeModalProps> = ({ isOpen, onClose }) => 
           </div>
         </div>
 
-        {/* Main Universal QR + 4 Direct Team QR Codes */}
-        <div className="grid grid-cols-1 lg:grid-cols-5 gap-5 items-stretch">
-          {/* Universal /play QR */}
-          <div className="lg:col-span-1 flex flex-col items-center justify-between p-4 rounded-2xl bg-gradient-to-b from-amber-950/40 to-slate-950 border-2 border-amber-500/60">
-            <div className="text-center mb-3">
-              <span className="px-2.5 py-0.5 rounded-full bg-amber-500 text-slate-950 font-extrabold text-xs">
-                รวมทุกทีม
-              </span>
-              <h3 className="font-bold text-base text-amber-300 mt-1.5">หน้าเลือกทีม (/play)</h3>
+        {/* Warning when opened on non-Host tab without teamSessionTokens */}
+        {!TEAM_ORDER.every((tid) => Boolean(state.teamSessionTokens?.[tid])) && (
+          <div className="mb-5 rounded-2xl bg-amber-950/60 border border-amber-500/60 p-4 flex flex-wrap items-center justify-between gap-3">
+            <div className="text-sm font-bold text-amber-200">
+              ⚠️ หน้านี้ยังไม่มีรหัส Token ของเครื่อง Host — กรุณาเปิด QR Code จากหน้า <code className="px-1.5 py-0.5 rounded bg-black/40 text-amber-300">/admin</code> เพื่อซิงก์ Token ประจำทีมให้ตรงกัน
             </div>
-            <div className="p-3 bg-white rounded-2xl shadow-lg">
-              <QRCodeSVG value={mainPlayUrl} size={135} level="M" />
-            </div>
-            <div className="w-full mt-3 flex flex-col gap-1.5">
-              <button
-                onClick={() => copyLink(mainPlayUrl)}
-                className="w-full py-1.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-mono text-slate-200 flex items-center justify-center gap-1.5 border border-slate-700"
-              >
-                {copiedUrl === mainPlayUrl ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-                คัดลอกลิงก์รวม
-              </button>
-              <a
-                href="/play"
-                target="_blank"
-                rel="noreferrer"
-                className="w-full py-1.5 px-3 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 text-xs font-bold flex items-center justify-center gap-1 border border-amber-500/40"
-              >
-                เปิดแท็บทดสอบ <ExternalLink className="w-3 h-3" />
-              </a>
-            </div>
+            <a
+              href="/admin"
+              className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs shrink-0"
+            >
+              ไปที่หน้า /admin →
+            </a>
           </div>
+        )}
 
-          {/* 4 Individual Team QR Cards */}
-          <div className="lg:col-span-4 grid grid-cols-2 sm:grid-cols-4 gap-4">
-            {TEAM_ORDER.map((tid) => {
-              const team = state.teams[tid];
-              const token = state.teamSessionTokens?.[tid];
-              const tokenQuery = token ? `&token=${encodeURIComponent(token)}` : '';
-              const teamUrl = `${baseUrl}/play?team=${team.number}${tokenQuery}`;
-              const relativeTeamUrl = `/play?team=${team.number}${tokenQuery}`;
-              return (
-                <div
-                  key={tid}
-                  className="flex flex-col items-center justify-between p-4 rounded-2xl bg-slate-950/90 border border-slate-800 hover:border-slate-600 transition"
-                >
-                  <div className="text-center mb-2">
-                    <div className="text-2xl mb-0.5">{team.icon}</div>
-                    <div className="font-extrabold text-sm text-white line-clamp-1">{team.name}</div>
-                    <div className="text-xs font-mono text-amber-400">Team {team.number}</div>
-                    {token && (
-                      <div className="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-950/90 border border-emerald-500/40 text-[10px] font-mono text-emerald-300">
-                        <span>🔑 {token}</span>
-                      </div>
-                    )}
+        {/* 4 Direct Team QR Codes (Strictly token-locked per team) */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-stretch">
+          {TEAM_ORDER.map((tid) => {
+            const team = state.teams[tid];
+            const token = state.teamSessionTokens?.[tid];
+            const teamUrl = token
+              ? `${baseUrl}/play?team=${tid}&token=${encodeURIComponent(token)}`
+              : '';
+            const relativeTeamUrl = token
+              ? `/play?team=${tid}&token=${encodeURIComponent(token)}`
+              : '';
+            return (
+              <div
+                key={tid}
+                className="flex flex-col items-center justify-between p-4 rounded-2xl bg-slate-950/90 border border-slate-800 hover:border-slate-600 transition"
+              >
+                <div className="text-center mb-2">
+                  <div className="text-2xl mb-0.5">{team.icon}</div>
+                  <div className="font-extrabold text-sm text-white line-clamp-1">
+                    {team.isRegistered ? team.name : `Team ${team.number} (รอลงทะเบียน)`}
                   </div>
+                  <div className="text-xs font-mono text-amber-400">
+                    Team {team.number} ({tid})
+                  </div>
+                  {token ? (
+                    <div className="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-950/90 border border-emerald-500/40 text-[10px] font-mono text-emerald-300">
+                      <span>🔑 {token}</span>
+                    </div>
+                  ) : (
+                    <div className="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-red-950/90 border border-red-500/40 text-[10px] font-bold text-red-300">
+                      <span>🔒 ต้องเปิดจาก /admin</span>
+                    </div>
+                  )}
+                </div>
+
+                {teamUrl ? (
                   <div className="p-2.5 bg-white rounded-xl shadow">
-                    <QRCodeSVG value={teamUrl} size={120} level="M" />
+                    <QRCodeSVG value={teamUrl} size={135} level="M" />
                   </div>
-                  <div className="w-full mt-3 flex flex-col gap-1.5">
-                    <button
-                      onClick={() => copyLink(teamUrl)}
-                      className="w-full py-1.5 px-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-xs font-mono text-slate-300 flex items-center justify-center gap-1 border border-slate-800"
-                    >
-                      {copiedUrl === teamUrl ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-                      คัดลอกลิงก์ + Token
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => rotateTeamSessionToken(tid)}
-                      className="w-full py-1.5 px-2 rounded-lg bg-amber-950/70 hover:bg-amber-900/80 border border-amber-500/40 text-amber-200 text-xs font-bold flex items-center justify-center gap-1 transition"
-                      title="สุ่ม Token ใหม่ทันที (ลิงก์/QR เดิมจะถูกยกเลิก)"
-                    >
-                      <RefreshCw className="w-3 h-3" />
-                      <span>🔄 Rotate Token</span>
-                    </button>
+                ) : (
+                  <div className="w-[155px] h-[155px] rounded-xl bg-slate-900 border border-dashed border-slate-700 flex items-center justify-center p-3 text-center text-xs text-slate-400 font-bold">
+                    เปิด QR จากหน้า /admin เพื่อแสดงรหัส Token
+                  </div>
+                )}
+
+                <div className="w-full mt-3 flex flex-col gap-1.5">
+                  <button
+                    disabled={!teamUrl}
+                    onClick={() => teamUrl && copyLink(teamUrl)}
+                    className="w-full py-1.5 px-2 rounded-lg bg-slate-900 hover:bg-slate-800 disabled:opacity-40 text-xs font-mono text-slate-300 flex items-center justify-center gap-1 border border-slate-800"
+                  >
+                    {copiedUrl === teamUrl ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                    คัดลอกลิงก์ + Token
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!token}
+                    onClick={() => rotateTeamSessionToken(tid)}
+                    className="w-full py-1.5 px-2 rounded-lg bg-amber-950/70 hover:bg-amber-900/80 disabled:opacity-40 border border-amber-500/40 text-amber-200 text-xs font-bold flex items-center justify-center gap-1 transition"
+                    title="สุ่ม Token ใหม่ทันที (ลิงก์/QR เดิมจะถูกยกเลิก)"
+                  >
+                    <RefreshCw className="w-3 h-3" />
+                    <span>🔄 Rotate Token</span>
+                  </button>
+                  {relativeTeamUrl && (
                     <a
                       href={relativeTeamUrl}
                       target="_blank"
                       rel="noreferrer"
-                      className="w-full py-1.5 px-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-white flex items-center justify-center gap-1"
+                      className="w-full py-1.5 px-2 rounded-lg bg-emerald-950/60 hover:bg-emerald-900/70 border border-emerald-500/30 text-emerald-200 text-xs font-bold flex items-center justify-center gap-1 transition"
                     >
-                      เปิดจอมือถือ {team.number} <ExternalLink className="w-3 h-3" />
+                      เปิดแท็บทดสอบ <ExternalLink className="w-3 h-3" />
                     </a>
-                  </div>
+                  )}
                 </div>
-              );
-            })}
-          </div>
+              </div>
+            );
+          })}
         </div>
       </div>
     </div>
