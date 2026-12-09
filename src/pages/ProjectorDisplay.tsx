@@ -62,6 +62,8 @@ import { Game22EventExplainStage } from '../components/Game22EventExplainStage';
 import { Game13AmphitheaterDisplay } from '../components/Game13AmphitheaterDisplay';
 import { Game23ChairsDisplay } from '../components/Game23ChairsDisplay';
 import { Game3ToyFactoryDisplay } from '../components/Game3ToyFactoryDisplay';
+import { Game4Part2StaircaseDisplay } from '../components/Game4Part2StaircaseDisplay';
+import { Game4CastleBackdrop } from '../components/Game4CastleBackdrop';
 import { SaboteurPopUpOverlay } from '../components/SaboteurPopUpOverlay';
 import { ChronoTacticalRevealBoard } from '../components/ChronoTacticalRevealBoard';
 import { Dice3DCube } from '../components/Dice3DCube';
@@ -241,6 +243,10 @@ export const ProjectorDisplay: React.FC = () => {
     round.gameStage === 'QUIXORT' &&
     Boolean(round.toyFactory) &&
     !(round.status === 'IDLE' && round.toyFactory!.phase === 'TOPIC_SELECT');
+  const isGame4Part2Staircase =
+    round.gameStage === 'TRIVIA_MURDER' &&
+    Boolean(round.lastMan) &&
+    (round.lastMan!.phase.startsWith('PART2_') || round.lastMan!.phase === 'CHAMPION');
   const isSpecialGame4View =
     round.gameStage === 'TRIVIA_MURDER' &&
     Boolean(round.lastMan) &&
@@ -471,6 +477,7 @@ export const ProjectorDisplay: React.FC = () => {
     !isGame13Amphitheater &&
     !isGame23ChairsAuditorium &&
     !isGame3ToyConveyor &&
+    !isGame4Part2Staircase &&
     !isStandbyPrep;
   const hideBottomLeaderboard =
     round.gameStage === 'LOBBY' ||
@@ -591,7 +598,8 @@ export const ProjectorDisplay: React.FC = () => {
         !isGame2CinemaAuditorium &&
         !isGame13Amphitheater &&
         !isGame23ChairsAuditorium &&
-        !isGame3ToyConveyor && (
+        !isGame3ToyConveyor &&
+        !isGame4Part2Staircase && (
         <div
           className={`pointer-events-none fixed z-20 transition-all duration-500 ${
             isKrampusProminentScreen
@@ -614,6 +622,7 @@ export const ProjectorDisplay: React.FC = () => {
       {showPhaseBriefing && activePhaseKey && (
         <PhaseBriefingModal
           phaseKey={activePhaseKey}
+          round={round}
           onStartGame={() => {
             setDismissedPhases((prev) => ({ ...prev, [activePhaseKey]: true }));
             setForceBriefing(false);
@@ -679,7 +688,8 @@ export const ProjectorDisplay: React.FC = () => {
           isGame2CinemaAuditorium ||
           isGame13Amphitheater ||
           isGame23ChairsAuditorium ||
-          isGame3ToyConveyor
+          isGame3ToyConveyor ||
+          isGame4Part2Staircase
             ? 'fixed top-2 left-1/2 -translate-x-1/2 z-40 flex items-center gap-2 opacity-0 hover:opacity-100 focus-within:opacity-100 transition-opacity'
             : 'fixed top-3 right-4 z-30 flex items-center gap-2'
         }
@@ -854,7 +864,8 @@ export const ProjectorDisplay: React.FC = () => {
           isGame2CinemaAuditorium ||
           isGame13Amphitheater ||
           isGame23ChairsAuditorium ||
-          isGame3ToyConveyor
+          isGame3ToyConveyor ||
+          isGame4Part2Staircase
             ? 'relative z-10 flex-1 flex flex-col w-full h-screen overflow-hidden'
             : isGame22SpinWheel
             ? `relative z-10 flex-1 min-h-0 w-full h-full flex items-center justify-center overflow-hidden ${
@@ -1756,26 +1767,29 @@ export const ProjectorDisplay: React.FC = () => {
               (lms.phase === 'PART1_BLACK_MARKET' || lms.phase === 'PART1_MINIGAME');
 
             return (
-              <div className="flex-1 flex flex-col justify-between gap-3.5">
+              <div
+                className="relative flex-1 flex flex-col justify-between gap-4 px-2 py-1"
+                style={{ textShadow: '0 4px 16px rgba(0,0,0,0.88)' }}
+              >
+                {!isPart2 && <Game4CastleBackdrop />}
+
                 {/* Flashing Mandatory Curse Reminder Banner */}
                 {showCurseReminder && (
-                  <div className="rounded-2xl bg-[#4A0E17] border-[3px] border-[#F6C76A] px-5 py-2.5 text-center shadow-[0_0_28px_rgba(246,199,106,0.55)] animate-pulse">
-                    <span className="text-base md:text-xl font-black text-[#F6C76A]">
+                  <div className="relative z-10 text-center animate-pulse py-1">
+                    <span className="text-lg md:text-2xl font-black text-[#F6C76A]">
                       ⚠️ แจ้งเตือน: ถึงเวลาสุ่มคำสาป! กดสุ่มคำสาปก่อนไปขั้นถัดไป
                     </span>
                   </div>
                 )}
 
-                {/* Concise Combat Action Alerts (Replaces verbose Kill Feed) */}
+                {/* Concise Combat Action Alerts (Boxless) */}
                 {combatAlerts.length > 0 && (
-                  <div className="flex flex-wrap items-center justify-center gap-2">
+                  <div className="relative z-10 flex flex-wrap items-center justify-center gap-5">
                     {combatAlerts.map((entry, idx) => (
                       <div
                         key={entry.id}
-                        className={`rounded-full px-4 py-1.5 flex items-center gap-2 border-2 text-xs md:text-sm font-black shadow ${
-                          idx === 0
-                            ? 'bg-[#4A0E17] border-[#F6C76A] text-[#FFF6EA]'
-                            : 'bg-[#1E1610]/90 border-[#C89D54]/50 text-[#F3E8D2]/85'
+                        className={`flex items-center gap-2 text-sm md:text-base font-black ${
+                          idx === 0 ? 'text-[#F6C76A]' : 'text-[#E6D8C6]/80'
                         }`}
                       >
                         <span>{entry.icon}</span>
@@ -1785,9 +1799,9 @@ export const ProjectorDisplay: React.FC = () => {
                   </div>
                 )}
 
-                {/* Part 1 Top Status Strip: Safe Zone vs Killing Floor (Anonymized Team N) */}
+                {/* Part 1 Top Status Strip: Boxless Safe Zone vs Killing Floor (Anonymized Team N) */}
                 {!isPart2 && (
-                  <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                  <div className="relative z-10 grid grid-cols-2 lg:grid-cols-4 gap-4 pb-2 border-b border-[#C89D54]/25">
                     {active.map((tid) => {
                       const ts = lms.teamStates[tid];
                       const t = teams[tid];
@@ -1795,50 +1809,43 @@ export const ProjectorDisplay: React.FC = () => {
                       return (
                         <div
                           key={tid}
-                          className={`rounded-2xl p-3.5 border-[3px] transition-all ${
-                            ts.isGhost
-                              ? 'bg-[#120D0D]/90 border-slate-700 opacity-70'
-                              : ts.inKillingFloor
-                              ? 'bg-[#4A0E17]/95 border-red-400 shadow-[0_0_22px_rgba(239,68,68,0.45)]'
-                              : 'bg-[#16271C]/95 border-emerald-400 shadow-[0_0_18px_rgba(16,185,129,0.25)]'
+                          className={`flex flex-col gap-1 transition-all ${
+                            ts.isGhost ? 'opacity-55' : ''
                           }`}
                         >
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="font-manor-display font-bold text-lg md:text-xl text-[#FFF6EA] truncate">
+                          <div className="flex items-baseline justify-between gap-2">
+                            <span
+                              className={`font-manor-display font-bold text-xl md:text-2xl truncate ${
+                                ts.isGhost
+                                  ? 'text-purple-300'
+                                  : ts.inKillingFloor
+                                  ? 'text-rose-300'
+                                  : 'text-[#FFF6EA]'
+                              }`}
+                            >
                               {getDisplayTeamLabel(t, tid)}
                             </span>
-                            <span className="font-mono text-sm md:text-base font-black text-[#F6C76A] shrink-0">
+                            <span className="font-mono text-base md:text-lg font-black text-[#F6C76A] shrink-0">
                               {t.coins.toLocaleString()} ฿
                             </span>
                           </div>
-                          <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs md:text-sm font-black">
-                            <span className="px-2.5 py-0.5 rounded-lg bg-[#120D0D] text-rose-300 border border-rose-500/50">
+                          <div className="flex flex-wrap items-center gap-2.5 text-sm md:text-base font-black">
+                            <span className="text-rose-300">
                               {ts.isGhost ? '👻 วิญญาณ' : `❤️ ${ts.hearts}/4`}
                             </span>
                             {!ts.isGhost && (
                               <span
-                                className={`px-2.5 py-0.5 rounded-lg ${
-                                  ts.inKillingFloor
-                                    ? 'bg-red-600 text-white'
-                                    : 'bg-emerald-400 text-[#120D0D]'
-                                }`}
+                                className={
+                                  ts.inKillingFloor ? 'text-rose-400' : 'text-emerald-300'
+                                }
                               >
                                 {ts.inKillingFloor ? '💀 ลานประหาร' : '🛡️ ปลอดภัย'}
                               </span>
                             )}
-                            {ts.mirrorShield && (
-                              <span className="px-2 py-0.5 rounded-lg bg-cyan-400 text-black">
-                                🪞 โล่
-                              </span>
-                            )}
-                            {ts.jetpacks > 0 && (
-                              <span className="px-2 py-0.5 rounded-lg bg-[#F6C76A] text-[#120D0D]">
-                                🚀 x{ts.jetpacks}
-                              </span>
-                            )}
+                            {ts.mirrorShield && <span className="text-cyan-300">🪞 โล่</span>}
                           </div>
                           {curse && (
-                            <div className="mt-2 text-xs font-black text-[#F6C76A] bg-[#2B1B24] border border-[#C89D54] rounded-lg px-2.5 py-1 truncate">
+                            <div className="text-xs font-black text-[#F6C76A] truncate">
                               {curse.icon} คำสาป: {curse.name}
                             </div>
                           )}
@@ -1850,8 +1857,16 @@ export const ProjectorDisplay: React.FC = () => {
 
                 {/* KRAMPUS_TWIST */}
                 {lms.phase === 'KRAMPUS_TWIST' && (
-                  <div className="flex-1 rounded-3xl bg-[#1E1418]/95 border-[3px] border-[#C89D54] p-10 flex flex-col items-center justify-center text-center gap-6 shadow-2xl">
-                    <div className="text-7xl animate-bounce">👹</div>
+                  <div className="relative z-10 flex-1 flex flex-col items-center justify-center text-center gap-6 px-6">
+                    <img
+                      src={MANOR_ASSETS.characters.krampusHost}
+                      onError={(e) => {
+                        e.currentTarget.src = '/art/krampus.png';
+                      }}
+                      alt="Krampus"
+                      className="h-36 md:h-44 w-auto object-contain animate-bounce"
+                      style={{ filter: 'drop-shadow(0 8px 24px rgba(0,0,0,0.9))' }}
+                    />
                     <h2 className="font-manor-display text-4xl md:text-6xl font-bold text-[#F6C76A] tracking-tight">
                       ประกาศหักมุมจาก KRAMPUS!
                     </h2>
@@ -1862,36 +1877,41 @@ export const ProjectorDisplay: React.FC = () => {
                   </div>
                 )}
 
-                {/* PART1_TRIVIA / PART1_TRIVIA_REVEAL / PART1_MISERY_PULL (Sin Wager 5Q x 60s) */}
+                {/* PART1_TRIVIA / PART1_TRIVIA_REVEAL / PART1_MISERY_PULL (Boxless Gothic Stage) */}
                 {(lms.phase === 'PART1_TRIVIA' ||
                   lms.phase === 'PART1_TRIVIA_REVEAL' ||
                   lms.phase === 'PART1_MISERY_PULL') && (
-                  <div className="flex-1 flex flex-col justify-between gap-4">
+                  <div className="relative z-10 flex-1 flex flex-col justify-center gap-8 max-w-6xl mx-auto w-full">
                     {lms.phase === 'PART1_MISERY_PULL' && (
-                      <div className="rounded-2xl bg-[#7A1624] border-[3px] border-[#F6C76A] p-4 text-center animate-pulse shadow-2xl">
-                        <div className="text-2xl md:text-3xl font-black text-[#FFF6EA]">
-                          😈 ลากเพื่อนตกนรก! {getDisplayTeamLabel(teams[lms.miseryPullTeamId || 'team1'], lms.miseryPullTeamId || 'team1')} เลือกดึง 1 ทีมลงลานประหาร!
+                      <div className="text-center animate-pulse">
+                        <div className="text-2xl md:text-4xl font-black text-[#FCA5A5]">
+                          😈 ลากเพื่อนตกนรก!{' '}
+                          {getDisplayTeamLabel(
+                            teams[lms.miseryPullTeamId || 'team1'],
+                            lms.miseryPullTeamId || 'team1'
+                          )}{' '}
+                          เลือกดึง 1 ทีมลงลานประหาร!
                         </div>
                       </div>
                     )}
 
-                    <div className="rounded-3xl bg-[#1E1418]/95 border-[3px] border-[#C89D54] p-6 md:p-8 text-center space-y-3 shadow-2xl">
-                      <div className="inline-block px-4 py-1 rounded-full bg-[#4A0E17] border border-[#C89D54] text-[#F6C76A] text-xs md:text-sm font-black uppercase tracking-wider">
-                        เกมที่ 4 · พาร์ทที่ 1 · ข้อที่ {lms.part1Round} (60 วิ)
+                    <div className="text-center space-y-3">
+                      <div className="text-[#F6C76A] text-sm md:text-lg font-black uppercase tracking-wider">
+                        ห้อง 4 · ลานประหาร · ข้อที่ {lms.part1Round}
                       </div>
                       {p1Q.imageUrl && (
                         <img
                           src={p1Q.imageUrl}
                           alt="Trivia"
-                          className="max-h-44 mx-auto rounded-2xl border-2 border-[#C89D54]/60 object-contain"
+                          className="max-h-44 mx-auto object-contain drop-shadow-2xl"
                         />
                       )}
-                      <div className="font-manor-display text-2xl md:text-4xl font-bold text-[#FFF6EA] leading-tight">
+                      <div className="font-manor-display text-3xl md:text-5xl font-bold text-[#FFF6EA] leading-tight">
                         {p1Q.questionText}
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-x-10 gap-y-6 pt-2">
                       {p1Q.choices.map((c) => {
                         const isRev = lms.phase !== 'PART1_TRIVIA';
                         const isCorrect = c.key === p1Q.correctKey;
@@ -1901,38 +1921,34 @@ export const ProjectorDisplay: React.FC = () => {
                         return (
                           <div
                             key={c.key}
-                            className={`rounded-2xl p-5 border-[3px] transition-all flex items-center justify-between gap-4 ${
-                              isRev
-                                ? isCorrect
-                                  ? 'bg-emerald-950/95 border-emerald-400 shadow-[0_0_30px_rgba(16,185,129,0.5)]'
-                                  : 'bg-[#120D0D]/80 border-[#4A3D5E]/50 opacity-60'
-                                : 'bg-[#F3E8D2] border-[#C89D54] text-[#1E1610]'
+                            className={`flex items-center justify-between gap-4 py-2 transition-all ${
+                              isRev && !isCorrect ? 'opacity-40' : ''
                             }`}
                           >
-                            <div className="flex items-center gap-3.5">
+                            <div className="flex items-center gap-4">
                               <span
-                                className={`w-12 h-12 rounded-xl font-mono font-black text-2xl flex items-center justify-center shrink-0 ${
+                                className={`w-12 h-12 rounded-full font-mono font-black text-2xl flex items-center justify-center shrink-0 ${
                                   isRev && isCorrect
-                                    ? 'bg-emerald-400 text-[#120D0D]'
-                                    : 'bg-[#4A0E17] text-[#F6C76A] border border-[#C89D54]'
+                                    ? 'bg-emerald-400 text-[#120D0D] shadow-[0_0_24px_rgba(52,211,153,0.9)]'
+                                    : 'bg-[#4A0E17]/90 text-[#F6C76A] ring-2 ring-[#C89D54]'
                                 }`}
                               >
                                 {c.key}
                               </span>
                               <span
-                                className={`text-xl md:text-2xl font-black leading-snug ${
-                                  isRev ? 'text-[#FFF6EA]' : 'text-[#1E1610]'
+                                className={`text-2xl md:text-3xl font-black leading-snug ${
+                                  isRev && isCorrect ? 'text-emerald-300' : 'text-[#FFF6EA]'
                                 }`}
                               >
                                 {c.label}
                               </span>
                             </div>
                             {isRev && pickers.length > 0 && (
-                              <div className="flex flex-wrap gap-1.5 shrink-0">
+                              <div className="flex flex-wrap gap-2 shrink-0">
                                 {pickers.map((tid) => (
                                   <span
                                     key={tid}
-                                    className="px-2.5 py-1 rounded-lg bg-[#2B1B24] border border-[#C89D54] text-sm font-black text-[#F6C76A]"
+                                    className="text-base font-black text-[#F6C76A]"
                                   >
                                     T{teams[tid].number}
                                   </span>
@@ -1946,29 +1962,30 @@ export const ProjectorDisplay: React.FC = () => {
                   </div>
                 )}
 
-                {/* PART1_BLACK_MARKET (Redesigned Aged Parchment / Gothic Cards + Permanent Curse Legend) */}
+                {/* PART1_BLACK_MARKET (Boxless Minimalist Market + Curse Guide) */}
                 {lms.phase === 'PART1_BLACK_MARKET' && (
-                  <div className="flex-1 flex flex-col justify-between gap-3">
-                    <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-2.5">
+                  <div className="relative z-10 flex-1 flex flex-col justify-between gap-6 py-2">
+                    <div className="text-center">
+                      <h2 className="font-manor-display text-3xl md:text-5xl font-bold text-[#F6C76A]">
+                        ตลาดมืด (Black Market · 25 วิ)
+                      </h2>
+                    </div>
+                    <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
                       {BLACK_MARKET_ITEMS.map((item) => {
                         const rStock = lms.roundStock[item.id] ?? 0;
                         const gStock =
                           item.id === 'HELL_CHAINS'
                             ? lms.gameStock.HELL_CHAINS
-                            : item.id === 'JETPACK'
-                            ? lms.gameStock.JETPACK
                             : 99;
                         const left = Math.min(rStock, gStock);
                         return (
                           <div
                             key={item.id}
-                            className={`rounded-2xl p-3 border-[3px] flex flex-col justify-between text-center transition ${
-                              left > 0
-                                ? 'bg-[#F3E8D2] border-[#C89D54] text-[#1E1610] shadow-lg'
-                                : 'bg-[#1E1610]/70 border-slate-800 text-slate-400 opacity-45'
+                            className={`flex flex-col items-center text-center gap-2 transition ${
+                              left > 0 ? '' : 'opacity-35'
                             }`}
                           >
-                            <div className="h-11 flex items-center justify-center mb-1">
+                            <div className="h-14 flex items-center justify-center">
                               <img
                                 src={GAME4_ASSETS.marketIcons[item.id]}
                                 alt=""
@@ -1977,45 +1994,40 @@ export const ProjectorDisplay: React.FC = () => {
                                   const sib = e.currentTarget.nextElementSibling as HTMLElement | null;
                                   if (sib) sib.style.display = 'inline';
                                 }}
-                                className="h-10 w-10 object-contain"
+                                className="h-12 w-12 object-contain drop-shadow-[0_0_14px_rgba(246,199,106,0.55)]"
                               />
-                              <span className="text-3xl hidden">{item.icon}</span>
+                              <span className="text-4xl hidden">{item.icon}</span>
                             </div>
-                            <div className="font-black text-sm leading-tight">
+                            <div className="font-black text-lg md:text-xl text-[#FFF6EA]">
                               {item.name}
                             </div>
-                            <div className="text-[11px] font-bold opacity-85 line-clamp-2 mt-1">
+                            <div className="text-xs md:text-sm font-bold text-[#E6D8C6]/85 line-clamp-2">
                               {item.description}
                             </div>
-                            <div className="mt-2 pt-1.5 border-t border-[#C89D54]/50 flex items-center justify-between text-xs font-mono font-black">
-                              <span className="px-2 py-0.5 rounded bg-[#4A0E17] text-[#F6C76A]">
-                                {item.price} ฿
-                              </span>
-                              <span>x{left}</span>
+                            <div className="flex items-center gap-3 text-sm md:text-base font-mono font-black">
+                              <span className="text-[#F6C76A]">{item.price} ฿</span>
+                              <span className="text-emerald-300">เหลือ x{left}</span>
                             </div>
                           </div>
                         );
                       })}
                     </div>
 
-                    {/* Permanent Curse Legend Panel */}
-                    <div className="rounded-2xl bg-[#1E1418]/95 border-2 border-[#C89D54]/80 p-3.5">
+                    {/* Boxless Permanent Curse Legend */}
+                    <div className="pt-3 border-t border-[#C89D54]/25">
                       <div className="text-xs font-mono font-black text-[#F6C76A] uppercase tracking-wider mb-2">
                         📜 คู่มือคำสาปหน้างาน (Curse Guide)
                       </div>
-                      <div className="grid grid-cols-1 md:grid-cols-5 gap-2">
+                      <div className="grid grid-cols-1 md:grid-cols-5 gap-3">
                         {(Object.keys(CURSE_CATALOG) as Array<keyof typeof CURSE_CATALOG>).map((cid) => {
                           const c = CURSE_CATALOG[cid];
                           return (
-                            <div
-                              key={cid}
-                              className="rounded-xl bg-[#2B1B24] border border-[#C89D54]/40 p-2 text-xs"
-                            >
+                            <div key={cid} className="text-xs">
                               <div className="font-black text-[#F6C76A] flex items-center gap-1">
                                 <span>{c.icon}</span>
                                 <span className="truncate">{c.name}</span>
                               </div>
-                              <div className="text-[11px] text-[#F3E8D2]/85 mt-0.5 leading-snug">
+                              <div className="text-[11px] text-[#E6D8C6]/85 mt-0.5 leading-snug">
                                 {c.desc}
                               </div>
                             </div>
@@ -2026,10 +2038,46 @@ export const ProjectorDisplay: React.FC = () => {
                   </div>
                 )}
 
-                {/* PART1_MINIGAME / PART1_MINIGAME_REVEAL */}
+                {/* PART1_MINIGAME / PART1_MINIGAME_REVEAL (4 Rounds: 1=Death Dice, 2=Poisoned Wine, 3=Amidakuji, 4=Dare Vote) */}
                 {(lms.phase === 'PART1_MINIGAME' || lms.phase === 'PART1_MINIGAME_REVEAL') && (
-                  <div className="flex-1 flex flex-col justify-between gap-4">
-                    {lms.part1Round === 1 && (() => {
+                  <div className="relative z-10 flex-1 flex flex-col justify-between gap-4">
+                    {lms.part1Round === 1 && (
+                      <div className="flex-1 flex flex-col justify-center text-center space-y-6">
+                        <div className="flex flex-col items-center gap-3">
+                          <div className="text-2xl md:text-4xl font-black text-[#F6C76A]">
+                            🎲 ลูกเต๋ามรณะของ KRAMPUS
+                          </div>
+                          <Dice3DCube
+                            value={lms.krampusDiceRoll}
+                            size={104}
+                            isKrampus
+                            label={lms.krampusDiceRoll ? `Krampus ทอยได้ ${lms.krampusDiceRoll}` : 'รอทอยลูกเต๋า'}
+                          />
+                        </div>
+                        <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
+                          {active.map((tid) => {
+                            const roll = lms.teamDiceRolls[tid];
+                            return (
+                              <div
+                                key={tid}
+                                className="flex flex-col items-center gap-2"
+                              >
+                                <div className="text-lg font-black text-[#FFF6EA]">
+                                  {getDisplayTeamLabel(teams[tid], tid)}
+                                </div>
+                                <Dice3DCube
+                                  value={roll}
+                                  size={74}
+                                  label={roll ? `ได้ ${roll} แต้ม` : 'รอทอย'}
+                                />
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+
+                    {lms.part1Round === 2 && (() => {
                       const teamBadgesByChalice: Record<number, string[]> = { 1: [], 2: [], 3: [], 4: [] };
                       active.forEach((tid) => {
                         const pick = lms.chalicePicks[tid];
@@ -2047,45 +2095,22 @@ export const ProjectorDisplay: React.FC = () => {
                       );
                     })()}
 
-                    {lms.part1Round === 2 && (
-                      <div className="flex-1 rounded-3xl bg-[#1E1418]/95 border-[3px] border-[#C89D54] p-8 flex flex-col justify-center text-center space-y-6">
-                        <div className="font-manor-display text-4xl md:text-5xl font-bold text-[#F6C76A]">
-                          🤝 หักหลังแบ่งสมบัติ (SPLIT OR STEAL)
-                        </div>
-                        <div className="grid grid-cols-2 md:grid-cols-4 gap-5">
-                          {active.map((tid) => {
-                            const pick = lms.splitStealPicks[tid];
-                            if (!pick && lms.phase !== 'PART1_MINIGAME_REVEAL') return null;
-                            return (
-                              <div
-                                key={tid}
-                                className="rounded-3xl bg-[#2B1B24] border-[3px] border-[#C89D54] p-6"
-                              >
-                                <div className="text-2xl font-black text-[#FFF6EA]">
-                                  {getDisplayTeamLabel(teams[tid], tid)}
-                                </div>
-                                <div className="mt-3 text-xl font-black text-[#F6C76A]">
-                                  {lms.phase === 'PART1_MINIGAME_REVEAL'
-                                    ? pick === 'STEAL'
-                                      ? '🗡️ แทงข้างหลัง!'
-                                      : '🤝 จับมือ'
-                                    : '🔒 เลือกแล้ว'}
-                                </div>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      </div>
+                    {lms.part1Round === 3 && lms.amidakuji && (
+                      <AmidakujiBoard
+                        amidakuji={lms.amidakuji}
+                        isRevealed={lms.phase === 'PART1_MINIGAME_REVEAL'}
+                        teams={teams}
+                      />
                     )}
 
-                    {lms.part1Round === 3 && (
-                      <div className="flex-1 rounded-3xl bg-[#1E1418]/95 border-[3px] border-[#C89D54] p-6 flex flex-col justify-center text-center space-y-5">
-                        <div className="font-manor-display text-3xl md:text-5xl font-bold text-[#F6C76A]">
-                          🎭 ท้าทายความกล้า (Krampus Dare)
+                    {lms.part1Round === 4 && (
+                      <div className="flex-1 flex flex-col justify-center text-center space-y-6">
+                        <div className="font-manor-display text-4xl md:text-6xl font-bold text-[#F6C76A]">
+                          ⚖️ โหวตประหาร vs ปล่อยรอด
                         </div>
                         {lms.dareTieBreakerActive ? (
                           <div className="space-y-4">
-                            <div className="inline-block px-5 py-1.5 rounded-full bg-[#4A0E17] border-2 border-[#F6C76A] text-[#FFF6EA] font-black text-base animate-pulse">
+                            <div className="text-[#FCA5A5] font-black text-xl animate-pulse">
                               ⚖️ ผลโหวตเสมอ! คนบนลานประหารสุ่มกงล้อ รอด / ไม่รอด รายกลุ่ม!
                             </div>
                             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
@@ -2103,68 +2128,73 @@ export const ProjectorDisplay: React.FC = () => {
                             </div>
                           </div>
                         ) : (
-                          <div className="text-2xl md:text-3xl font-black text-[#FFF6EA]">
+                          <div className="text-2xl md:text-4xl font-black text-[#FFF6EA]">
                             {lms.phase === 'PART1_MINIGAME_REVEAL'
-                              ? `ผลโหวต: 💚 รอด ${
+                              ? `ผลโหวต: 💚 ปล่อยรอด ${
                                   Object.values(lms.dareVotes).filter((v) => v === 'SPARE').length
-                                } เสียง vs 💀 ไม่รอด ${
+                                } เสียง vs 💀 ประหาร ${
                                   Object.values(lms.dareVotes).filter((v) => v === 'EXECUTE').length
                                 } เสียง`
-                              : 'ทีมโซนปลอดภัยกำลังโหวตว่าจะไว้ชีวิต (รอด) หรือประหาร (ไม่รอด)!'}
+                              : 'ทุกทีมโหวตว่าจะ ปล่อยรอด (SPARE) หรือ ประหาร (EXECUTE)!'}
                           </div>
                         )}
                       </div>
                     )}
 
-                    {lms.part1Round === 4 && (
-                      <div className="flex-1 rounded-3xl bg-[#1E1418]/95 border-[3px] border-[#C89D54] p-8 flex flex-col justify-center text-center space-y-6">
-                        <div className="flex flex-col items-center gap-3">
-                          <div className="text-2xl md:text-3xl font-black text-[#F6C76A]">
-                            🎲 ลูกเต๋าแห่งชะตากรรมของ KRAMPUS
-                          </div>
-                          <Dice3DCube
-                            value={lms.krampusDiceRoll}
-                            size={104}
-                            isKrampus
-                            label={lms.krampusDiceRoll ? `Krampus ทอยได้ ${lms.krampusDiceRoll}` : 'รอทอยลูกเต๋า'}
-                          />
+                    {lms.part1Round === 5 && (
+                      <div className="flex-1 flex flex-col justify-center items-center text-center space-y-6">
+                        <div className="font-manor-display text-4xl md:text-6xl font-bold text-[#F6C76A]">
+                          🤝 หักหลังแบ่งสมบัติ (Split or Steal)
                         </div>
-                        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                        <div className="text-lg md:text-2xl font-bold text-[#E6D8C6]">
+                          {lms.phase === 'PART1_MINIGAME_REVEAL'
+                            ? 'เปิดเผยคำตัดสินของทีมบนลานประหาร!'
+                            : 'จับมือรอดไปด้วยกัน (+150 ฿) หรือแทงข้างหลัง (+300 ฿) — ถ้าหักหลังกันหมด โดน -1 ❤️ ทุกคน!'}
+                        </div>
+                        <div className="grid grid-cols-2 md:grid-cols-4 gap-8 pt-2">
                           {active.map((tid) => {
-                            const roll = lms.teamDiceRolls[tid];
+                            const pick = lms.splitStealPicks?.[tid];
+                            const isRev = lms.phase === 'PART1_MINIGAME_REVEAL';
                             return (
-                              <div
-                                key={tid}
-                                className="rounded-3xl bg-[#2B1B24] border-2 border-[#C89D54] p-4 flex flex-col items-center gap-2"
-                              >
-                                <div className="text-base font-black text-[#FFF6EA]">
+                              <div key={tid} className="flex flex-col items-center gap-2">
+                                <span className="text-xl md:text-2xl font-black text-[#FFF6EA]">
                                   {getDisplayTeamLabel(teams[tid], tid)}
-                                </div>
-                                <Dice3DCube
-                                  value={roll}
-                                  size={74}
-                                  label={roll ? `ได้ ${roll} แต้ม` : 'รอทอย'}
-                                />
+                                </span>
+                                <span
+                                  className={`text-2xl md:text-3xl font-black ${
+                                    !isRev
+                                      ? pick
+                                        ? 'text-[#F6C76A]'
+                                        : 'text-slate-400'
+                                      : pick === 'STEAL'
+                                      ? 'text-rose-400'
+                                      : pick === 'SPLIT'
+                                      ? 'text-emerald-300'
+                                      : 'text-slate-400'
+                                  }`}
+                                >
+                                  {!isRev
+                                    ? pick
+                                      ? '🔒 เลือกแล้ว'
+                                      : '⏳ รอตัดสินใจ'
+                                    : pick === 'STEAL'
+                                    ? '🗡️ STEAL!'
+                                    : pick === 'SPLIT'
+                                    ? '🤝 SPLIT'
+                                    : '—'}
+                                </span>
                               </div>
                             );
                           })}
                         </div>
                       </div>
                     )}
-
-                    {lms.part1Round === 5 && lms.amidakuji && (
-                      <AmidakujiBoard
-                        amidakuji={lms.amidakuji}
-                        isRevealed={lms.phase === 'PART1_MINIGAME_REVEAL'}
-                        teams={teams}
-                      />
-                    )}
                   </div>
                 )}
 
                 {/* PART1_GREED_TAX */}
                 {lms.phase === 'PART1_GREED_TAX' && (
-                  <div className="flex-1 rounded-3xl bg-[#1E1418]/95 border-[3px] border-[#C89D54] p-10 flex flex-col items-center justify-center text-center gap-6">
+                  <div className="relative z-10 flex-1 flex flex-col items-center justify-center text-center gap-6">
                     <div className="text-7xl">💸</div>
                     <h2 className="font-manor-display text-4xl md:text-6xl font-bold text-[#F6C76A]">
                       ภาษีคนงกของ KRAMPUS!
@@ -2172,21 +2202,21 @@ export const ProjectorDisplay: React.FC = () => {
                     <p className="text-xl md:text-2xl font-bold text-[#FFF6EA]">
                       ทีมใดถือเงินสดเกิน 1,000 ฿ ถูกหักเงินครึ่งหนึ่ง (50%) ทันที!
                     </p>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 w-full max-w-3xl">
+                    <div className="flex flex-col gap-3 w-full max-w-2xl">
                       {lms.greedTaxReport.length === 0 ? (
-                        <div className="col-span-2 text-emerald-300 font-black text-2xl">
+                        <div className="text-emerald-300 font-black text-2xl">
                           ✨ ไม่มีทีมไหนถือเงินเกิน 1,000 ฿ — รอดภาษีทั้งหมด!
                         </div>
                       ) : (
                         lms.greedTaxReport.map((r) => (
                           <div
                             key={r.teamId}
-                            className="rounded-2xl bg-[#2B1B24] border-2 border-red-400 p-4 flex items-center justify-between text-xl"
+                            className="flex items-center justify-between text-2xl py-1 border-b border-rose-400/25"
                           >
                             <span className="font-black text-[#FFF6EA]">
                               {getDisplayTeamLabel(teams[r.teamId], r.teamId)}
                             </span>
-                            <span className="font-mono font-black text-red-300">
+                            <span className="font-mono font-black text-rose-300">
                               {r.before} ฿ → {r.after} ฿
                             </span>
                           </div>
@@ -2196,174 +2226,15 @@ export const ProjectorDisplay: React.FC = () => {
                   </div>
                 )}
 
-                {/* PART2: 25-STEP ESCAPE LADDER (60s Timer, Speed Ranking Reveal, ZERO Hints) */}
+                {/* PART2: BOXLESS SIDE-VIEW 25-STEP STAIRCASE RACE */}
                 {isPart2 && (
-                  <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4">
-                    {/* Left: Animated 25-Step Escape Ladder */}
-                    <div className="display-surface-card lg:col-span-5 rounded-3xl bg-[#1E1418]/95 border-[3px] border-[#C89D54] p-5 flex flex-col justify-between">
-                      <div className="flex items-center justify-between mb-3">
-                        <h3 className="font-manor-display text-2xl font-bold text-[#F6C76A]">
-                          🪜 บันไดหนีตาย 25 ขั้น
-                        </h3>
-                        <span className="px-3 py-1 rounded-xl bg-[#4A0E17] border border-[#C89D54] text-[#FFF6EA] text-sm font-black flex items-center gap-1.5">
-                          {!krampusAngryFailed ? (
-                            <img
-                              src="/assets/art/krampus-angry.webp"
-                              alt="Krampus Pursuer"
-                              onError={() => setKrampusAngryFailed(true)}
-                              className="w-6 h-6 object-contain"
-                            />
-                          ) : (
-                            <span>👹</span>
-                          )}
-                          <span>Krampus: {lms.krampusStep}</span>
-                        </span>
-                      </div>
-
-                      <div className="space-y-4 my-auto">
-                        {active.map((tid) => {
-                          const ts = lms.teamStates[tid];
-                          const pct = Math.min(100, Math.max(0, (ts.step / 25) * 100));
-                          const krampusPct = Math.min(100, (lms.krampusStep / 25) * 100);
-                          return (
-                            <div key={tid} className="space-y-1.5">
-                              <div className="flex items-center justify-between text-base md:text-lg font-black">
-                                <span className={ts.isGhost ? 'text-purple-300' : 'text-[#FFF6EA]'}>
-                                  {ts.isGhost ? '👻' : '🏃'} {getDisplayTeamLabel(teams[tid], tid)}
-                                </span>
-                                <span className="font-mono text-xl text-[#F6C76A]">
-                                  ขั้น {ts.step} / 25
-                                </span>
-                              </div>
-                              <div className="h-8 rounded-full bg-[#120D0D] border-2 border-[#C89D54]/60 relative overflow-visible">
-                                <div className="absolute inset-0 rounded-full overflow-hidden">
-                                  <div
-                                    className={`h-full transition-all duration-700 ${
-                                      ts.isGhost ? 'bg-purple-600' : 'bg-emerald-500'
-                                    }`}
-                                    style={{ width: `${pct}%` }}
-                                  />
-                                </div>
-                                <div
-                                  className="absolute top-0 bottom-0 w-1.5 bg-red-500 shadow-[0_0_12px_#ef4444] transition-all duration-700"
-                                  style={{ left: `${krampusPct}%` }}
-                                />
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </div>
-
-                    {/* Right: Question-First / Choices / Speed-Ranked Reveal (No Hints!) */}
-                    <div className="display-surface-card lg:col-span-7 rounded-3xl bg-[#1E1418]/95 border-[3px] border-[#C89D54] p-6 flex flex-col justify-between gap-4">
-                      {lms.phase === 'CHAMPION' ? (
-                        <div className="flex-1 flex flex-col items-center justify-center text-center gap-4">
-                          <div className="text-8xl animate-bounce">🏆</div>
-                          <div className="text-base font-mono font-black text-[#F6C76A] uppercase tracking-widest">
-                            THE KRAMPUS EVE CHAMPION!
-                          </div>
-                          <div className="font-manor-display text-4xl md:text-6xl font-bold text-[#FFF6EA]">
-                            {getDisplayTeamLabel(teams[lms.winnerTeamId || 'team1'], lms.winnerTeamId || 'team1')}
-                          </div>
-                          <div className="text-2xl font-bold text-emerald-300">
-                            วิ่งทะลุประตูขั้นที่ 25 สำเร็จเป็นทีมแรก!
-                          </div>
-                        </div>
-                      ) : (
-                        <>
-                          <div className="space-y-3">
-                            <div className="inline-block px-4 py-1 rounded-full bg-[#4A0E17] border border-[#C89D54] text-[#F6C76A] text-xs md:text-sm font-black">
-                              ข้อที่ {lms.part2QuestionIndex + 1} • 60 วินาที •{' '}
-                              {lms.phase === 'PART2_CLUE'
-                                ? 'อ่านโจทย์ก่อนเริ่มจับเวลา'
-                                : lms.phase === 'PART2_QUESTION'
-                                ? 'ตอบให้ถูกและเร็วที่สุด!'
-                                : 'เฉลยอันดับความไว & การปีนบันได!'}
-                            </div>
-                            {p2Q.imageUrl && (
-                              <img
-                                src={p2Q.imageUrl}
-                                alt="Question"
-                                className="max-h-40 mx-auto rounded-2xl border border-[#C89D54]/60 object-contain"
-                              />
-                            )}
-                            <div className="font-manor-display text-2xl md:text-4xl font-bold text-[#FFF6EA] leading-tight">
-                              {p2Q.questionText}
-                            </div>
-                          </div>
-
-                          <div className="space-y-2.5">
-                            {p2Q.choices.map((c) => {
-                              const isRev = lms.phase === 'PART2_REVEAL';
-                              const isCorrect = c.key === p2Q.correctKey;
-                              const colorBadge =
-                                c.key === 'A'
-                                  ? 'bg-red-700 text-white'
-                                  : c.key === 'B'
-                                  ? 'bg-blue-700 text-white'
-                                  : c.key === 'D'
-                                  ? 'bg-emerald-700 text-white'
-                                  : 'bg-[#F6C76A] text-[#120D0D]';
-                              return (
-                                <div
-                                  key={c.key}
-                                  className={`rounded-2xl p-3.5 border-[3px] flex items-center gap-3.5 ${
-                                    isRev && isCorrect
-                                      ? 'bg-emerald-950 border-emerald-400 shadow-[0_0_25px_rgba(16,185,129,0.45)]'
-                                      : 'bg-[#F3E8D2] border-[#C89D54] text-[#1E1610]'
-                                  }`}
-                                >
-                                  <span
-                                    className={`w-11 h-11 rounded-xl font-mono font-black text-xl flex items-center justify-center shrink-0 ${colorBadge}`}
-                                  >
-                                    {c.key}
-                                  </span>
-                                  <span
-                                    className={`font-black text-lg md:text-xl ${
-                                      isRev && isCorrect ? 'text-white' : 'text-[#1E1610]'
-                                    }`}
-                                  >
-                                    {c.label}
-                                  </span>
-                                </div>
-                              );
-                            })}
-                          </div>
-
-                          {/* Speed-Ranked Elapsed Time + Steps Climbed Breakdown */}
-                          {lms.phase === 'PART2_REVEAL' && lms.part2RevealBreakdown && (
-                            <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 pt-1">
-                              {lms.part2RevealBreakdown.map((entry, idx) => (
-                                <div
-                                  key={entry.teamId}
-                                  className={`rounded-xl p-2.5 border-2 text-center ${
-                                    entry.isCorrect
-                                      ? 'bg-emerald-950/90 border-emerald-400 text-white'
-                                      : 'bg-[#2B1B24] border-[#4A3D5E] text-[#CDBFB0]'
-                                  }`}
-                                >
-                                  <div className="text-xs font-black text-[#F6C76A]">
-                                    #{idx + 1} {getDisplayTeamLabel(teams[entry.teamId], entry.teamId)}
-                                  </div>
-                                  <div className="font-mono text-sm font-black mt-0.5">
-                                    {entry.answeredInMs !== null
-                                      ? `${(entry.answeredInMs / 1000).toFixed(2)} วิ`
-                                      : 'ไม่ตอบ'}
-                                  </div>
-                                  <div className="text-xs font-black text-emerald-300">
-                                    {entry.stepsClimbed > 0
-                                      ? `+${entry.stepsClimbed} ขั้น`
-                                      : `${entry.stepsClimbed} ขั้น`}
-                                  </div>
-                                </div>
-                              ))}
-                            </div>
-                          )}
-                        </>
-                      )}
-                    </div>
-                  </div>
+                  <Game4Part2StaircaseDisplay
+                    round={round}
+                    lms={lms}
+                    teams={teams}
+                    question={p2Q}
+                    getAuthoritativeNow={getAuthoritativeNow}
+                  />
                 )}
               </div>
             );

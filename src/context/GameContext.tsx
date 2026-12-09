@@ -144,6 +144,7 @@ export function storeTeamSessionToken(teamId: TeamId, token: string): void {
   if (!clean || typeof window === 'undefined') return;
   try {
     sessionStorage.setItem(`${TEAM_TOKEN_SESSION_PREFIX}${teamId}`, clean);
+    localStorage.setItem(`${TEAM_TOKEN_SESSION_PREFIX}${teamId}`, clean);
   } catch {
     // ignore storage errors
   }
@@ -152,7 +153,11 @@ export function storeTeamSessionToken(teamId: TeamId, token: string): void {
 export function getStoredTeamSessionToken(teamId: TeamId): string | undefined {
   if (typeof window === 'undefined') return undefined;
   try {
-    return sessionStorage.getItem(`${TEAM_TOKEN_SESSION_PREFIX}${teamId}`) || undefined;
+    return (
+      sessionStorage.getItem(`${TEAM_TOKEN_SESSION_PREFIX}${teamId}`) ||
+      localStorage.getItem(`${TEAM_TOKEN_SESSION_PREFIX}${teamId}`) ||
+      undefined
+    );
   } catch {
     return undefined;
   }
@@ -4394,7 +4399,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       lms.dareVotes = {};
       lms.krampusDiceRoll = null;
       lms.teamDiceRolls = {};
-      if (lms.part1Round === 5) {
+      if (lms.part1Round === 3) {
         const { rungs, outcomes } = generateAmidakujiState();
         lms.amidakuji = {
           rungs,
@@ -4405,14 +4410,14 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       } else {
         lms.amidakuji = undefined;
       }
-      const durSec = lms.part1Round === 3 ? 15 : 30;
+      const durSec = lms.part1Round === 4 ? 15 : lms.part1Round === 5 ? 20 : 30;
       const mgNames = [
         '',
-        'มินิเกม 1: ถ้วยยาพิษ (Poison Chalice)',
-        'มินิเกม 2: หักหลังแบ่งสมบัติ (Split or Steal)',
-        'มินิเกม 3: ท้าทายความกล้า (Krampus Dare • 15 วิ)',
-        'มินิเกม 4: ทอยเต๋าวัดดวง (Death Dice)',
-        'มินิเกม 5: Krampus Amidakuji (บันไดสุ่มชะตา 30 วิ)',
+        'มินิเกม 1: ลูกเต๋ามรณะ (Death Dice)',
+        'มินิเกม 2: ไวน์อาบยาพิษ (Poisoned Wine)',
+        'มินิเกม 3: บันไดผี 6 เส้น (Krampus Amidakuji • 30 วิ)',
+        'มินิเกม 4: โหวตประหาร vs ปล่อยรอด (Dare Vote • 15 วิ)',
+        'มินิเกม 5: หักหลังแบ่งสมบัติ (Split or Steal • 20 วิ)',
       ];
       return {
         ...prev,
@@ -4481,7 +4486,20 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       };
 
       if (nLms.part1Round === 1) {
-        // Poison Chalice
+        // Round 1: Death Dice
+        const kRoll = nLms.krampusDiceRoll ?? Math.floor(Math.random() * 6) + 1;
+        nLms.krampusDiceRoll = kRoll;
+        kfTeams.forEach((tid) => {
+          const tRoll = nLms.teamDiceRolls[tid] ?? Math.floor(Math.random() * 6) + 1;
+          nLms.teamDiceRolls[tid] = tRoll;
+          if (tRoll < kRoll) {
+            hurt(tid, `ทอยได้ ${tRoll} แพ้ Krampus (${kRoll})`);
+          } else {
+            survive(tid, 150);
+          }
+        });
+      } else if (nLms.part1Round === 2) {
+        // Round 2: Poisoned Wine
         const poisoned =
           nLms.poisonedChalices.length > 0
             ? nLms.poisonedChalices
@@ -4495,22 +4513,40 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
             survive(tid, 150);
           }
         });
-      } else if (nLms.part1Round === 2) {
-        // Split or Steal
-        const stealers = kfTeams.filter((tid) => nLms.splitStealPicks[tid] === 'STEAL');
-        const splitters = kfTeams.filter((tid) => nLms.splitStealPicks[tid] !== 'STEAL');
-        if (stealers.length > 0 && splitters.length > 0) {
-          stealers.forEach((tid) => survive(tid, 300));
-          splitters.forEach((tid) => hurt(tid, 'โดนแทงข้างหลัง'));
-        } else if (stealers.length > 1 && splitters.length === 0) {
-          stealers.forEach((tid) => hurt(tid, 'แทงกันเองตายหมู่'));
-        } else if (stealers.length === 1 && splitters.length === 0) {
-          survive(stealers[0], 300);
-        } else {
-          splitters.forEach((tid) => survive(tid, 150));
-        }
-      } else if (nLms.part1Round === 3) {
-        // Krampus Dare vote — if tied and tie-breaker hasn't started yet, activate per-team Troll Wheel!
+      } else if (nLms.part1Round === 3 && nLms.amidakuji) {
+        // Round 3: Krampus Amidakuji (6 lanes, 5 rows)
+        const allRungs = getCombinedAmidakujiRungs(
+          nLms.amidakuji.rungs,
+          nLms.amidakuji.teamRungs
+        );
+        const usedLanes = new Set<number>(
+          Object.values(nLms.amidakuji.lanePicks || {}).filter(
+            (n): n is number => typeof n === 'number'
+          )
+        );
+        kfTeams.forEach((tid) => {
+          let chosenLane = nLms.amidakuji!.lanePicks?.[tid];
+          if (!chosenLane) {
+            const avail = [1, 2, 3, 4, 5, 6].filter((l) => !usedLanes.has(l));
+            const pool = avail.length > 0 ? avail : [1, 2, 3, 4, 5, 6];
+            chosenLane = pool[Math.floor(Math.random() * pool.length)];
+            usedLanes.add(chosenLane);
+            nLms.amidakuji!.lanePicks = {
+              ...(nLms.amidakuji!.lanePicks || {}),
+              [tid]: chosenLane,
+            };
+          }
+          const traced = traceAmidakujiPath(chosenLane, allRungs, nLms.amidakuji!.outcomes);
+          if (traced.outcome === 'EXECUTE') {
+            hurt(tid, `ตกบันไดช่อง ${chosenLane} ➔ ${traced.endLane}`);
+          } else if (traced.outcome === 'JACKPOT_300') {
+            survive(tid, 300);
+          } else {
+            survive(tid, 150);
+          }
+        });
+      } else if (nLms.part1Round === 4) {
+        // Round 4: Dare Vote — if tied and tie-breaker hasn't started yet, activate per-team Troll Wheel!
         if (isLmsDareVoteTied(nLms) && !nLms.dareTieBreakerActive) {
           nLms.dareTieBreakerActive = true;
           nLms.dareTieBreakResults = {};
@@ -4542,51 +4578,22 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
             }
           });
         }
-      } else if (nLms.part1Round === 4) {
-        // Death Dice
-        const kRoll = nLms.krampusDiceRoll ?? Math.floor(Math.random() * 6) + 1;
-        nLms.krampusDiceRoll = kRoll;
-        kfTeams.forEach((tid) => {
-          const tRoll = nLms.teamDiceRolls[tid] ?? Math.floor(Math.random() * 6) + 1;
-          nLms.teamDiceRolls[tid] = tRoll;
-          if (tRoll < kRoll) {
-            hurt(tid, `ทอยได้ ${tRoll} แพ้ Krampus (${kRoll})`);
-          } else {
-            survive(tid, 150);
-          }
-        });
-      } else if (nLms.part1Round === 5 && nLms.amidakuji) {
-        // Krampus Amidakuji (6 lanes, 5 rows)
-        const allRungs = getCombinedAmidakujiRungs(
-          nLms.amidakuji.rungs,
-          nLms.amidakuji.teamRungs
-        );
-        const usedLanes = new Set<number>(
-          Object.values(nLms.amidakuji.lanePicks || {}).filter(
-            (n): n is number => typeof n === 'number'
-          )
-        );
-        kfTeams.forEach((tid) => {
-          let chosenLane = nLms.amidakuji!.lanePicks?.[tid];
-          if (!chosenLane) {
-            const avail = [1, 2, 3, 4, 5, 6].filter((l) => !usedLanes.has(l));
-            const pool = avail.length > 0 ? avail : [1, 2, 3, 4, 5, 6];
-            chosenLane = pool[Math.floor(Math.random() * pool.length)];
-            usedLanes.add(chosenLane);
-            nLms.amidakuji!.lanePicks = {
-              ...(nLms.amidakuji!.lanePicks || {}),
-              [tid]: chosenLane,
-            };
-          }
-          const traced = traceAmidakujiPath(chosenLane, allRungs, nLms.amidakuji!.outcomes);
-          if (traced.outcome === 'EXECUTE') {
-            hurt(tid, `ตกบันไดช่อง ${chosenLane} ➔ ${traced.endLane}`);
-          } else if (traced.outcome === 'JACKPOT_300') {
-            survive(tid, 300);
-          } else {
-            survive(tid, 150);
-          }
-        });
+      } else if (nLms.part1Round === 5) {
+        // Round 5: Split or Steal
+        const stealers = kfTeams.filter((tid) => nLms.splitStealPicks?.[tid] === 'STEAL');
+        if (stealers.length === 0) {
+          kfTeams.forEach((tid) => survive(tid, 150));
+        } else if (stealers.length === kfTeams.length && kfTeams.length > 1) {
+          kfTeams.forEach((tid) => hurt(tid, 'หักหลังกันเอง (STEAL ทุกคน)'));
+        } else {
+          kfTeams.forEach((tid) => {
+            if (nLms.splitStealPicks?.[tid] === 'STEAL') {
+              survive(tid, 300);
+            } else {
+              hurt(tid, 'โดนแทงข้างหลัง (เลือก SPLIT)');
+            }
+          });
+        }
       }
 
       // Clear Killing Floor after minigame
@@ -4682,8 +4689,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     commitState((prev) => {
       const lms = prev.round.lastMan ? structuredClone(prev.round.lastMan) : null;
       if (!lms) return prev;
-      // After Round 2 -> trigger GREED TAX if not yet shown
-      if (lms.part1Round === 2 && lms.phase === 'PART1_MINIGAME_REVEAL') {
+      // After Round 5 -> trigger GREED TAX before Part 2
+      if (lms.part1Round >= 5 && lms.phase === 'PART1_MINIGAME_REVEAL') {
         const next = structuredClone(prev);
         const nLms = next.round.lastMan!;
         const report: Array<{ teamId: TeamId; before: number; after: number; lost: number }> = [];

@@ -251,7 +251,7 @@ describe('Suite 5: Game 4 — THE LAST MAN STANDING', () => {
     expect(applyLmsBuyItem(state, 'team1', 'MIRROR_SHIELD', undefined, 1100)).toBe(true);
     expect(applyLmsBuyItem(state, 'team2', 'SNIPER_SHOT', 'team1', 1200)).toBe(true);
     expect(applyLmsBuyItem(state, 'team1', 'CURSE_BOX', 'team3', 1300)).toBe(true);
-    expect(applyLmsBuyItem(state, 'team4', 'JETPACK', undefined, 1400)).toBe(true);
+    expect(applyLmsBuyItem(state, 'team4', 'HELL_CHAINS', undefined, 1400)).toBe(true);
 
     const feed = state.round.lastMan!.killFeed;
     expect(feed).toHaveLength(5);

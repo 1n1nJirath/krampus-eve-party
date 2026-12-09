@@ -972,32 +972,6 @@ export const BLACK_MARKET_ITEMS: BlackMarketItemMeta[] = [
     maxPerGame: 2,
     description: 'ลากทุกทีมที่รอดอยู่โซนปลอดภัยลงมาลานประหารพร้อมกันทั้งหมด!',
   },
-  {
-    id: 'EXECUTIONER_BRIBE',
-    name: 'สินบนเพชฌฆาต',
-    icon: '💰',
-    price: 200,
-    maxPerRound: 1,
-    onlyKillingFloorBuyer: true,
-    description: '(เฉพาะทีมบนลานประหาร) จ่ายเงินหนีกลับขึ้นโซนปลอดภัยทันที!',
-  },
-  {
-    id: 'REVIVE_POTION',
-    name: 'ยาชุบชีวิต',
-    icon: '🧪',
-    price: 250,
-    maxPerRound: 1,
-    description: 'เติมหัวใจให้ทีมตัวเองทันที +1 ดวง (สูงสุด 4 ดวง)',
-  },
-  {
-    id: 'JETPACK',
-    name: 'พลุไอพ่นหนีตาย',
-    icon: '🚀',
-    price: 200,
-    maxPerRound: 2,
-    maxPerGame: 2,
-    description: 'เก็บเข้ากระเป๋าไว้กดใช้ช่วงที่ 2 เพื่อพุ่งข้าม +3 ขั้นทันที!',
-  },
 ];
 
 export const CURSE_CATALOG: Record<LastManCurseId, { name: string; icon: string; desc: string }> = {

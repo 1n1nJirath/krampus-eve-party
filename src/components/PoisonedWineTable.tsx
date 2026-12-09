@@ -75,7 +75,7 @@ export const PoisonedWineTable: React.FC<PoisonedWineTableProps> = ({
               )}
 
               <div className="text-xs font-mono font-black text-[#F6C76A] uppercase tracking-wider">
-                แก้วที่ {num} • Team {num}
+                แก้วที่ {num}
               </div>
 
               {/* Custom Canva-cutout Goblet or Ornate SVG Chalice */}

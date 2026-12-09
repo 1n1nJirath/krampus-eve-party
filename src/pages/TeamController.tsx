@@ -16,7 +16,7 @@ import {
   AlertTriangle,
   X,
 } from 'lucide-react';
-import { useGame, storeTeamSessionToken } from '../context/GameContext';
+import { useGame, storeTeamSessionToken, getStoredTeamSessionToken } from '../context/GameContext';
 import {
   BLACK_MARKET_ITEMS,
   CURSE_CATALOG,
@@ -95,7 +95,8 @@ export const TeamController: React.FC = () => {
   const { round, teams, submissions, buzzerQueue } = state;
 
   // Read ?team=1..4 & ?token=XXXXXX from URL query parameter or localStorage
-  const [selectedTeamId, setSelectedTeamId] = useState<TeamId | null>(() => {
+  // Strict team-lock: players cannot switch from Team A to Team B by editing ?team= in the URL.
+  const initialUrlAuth = useMemo(() => {
     const params = new URLSearchParams(window.location.search);
     const tParam = params.get('team');
     const urlToken = params.get('token');
@@ -105,7 +106,21 @@ export const TeamController: React.FC = () => {
     else if (tParam === '3' || tParam === 'team3') resolvedTid = 'team3';
     else if (tParam === '4' || tParam === 'team4') resolvedTid = 'team4';
 
+    let saved: TeamId | null = null;
+    try {
+      const raw = localStorage.getItem('krampus_selected_team') as TeamId | null;
+      if (raw && TEAM_ORDER.includes(raw)) saved = raw;
+    } catch {
+      // ignore
+    }
+
     if (resolvedTid) {
+      const hasTokenForTarget = Boolean(urlToken?.trim()) || Boolean(getStoredTeamSessionToken(resolvedTid));
+      const lockedToOtherTeam = Boolean(saved && saved !== resolvedTid && getStoredTeamSessionToken(saved));
+      if (!hasTokenForTarget || (lockedToOtherTeam && !urlToken?.trim())) {
+        return { resolvedTeamId: saved, deniedTarget: resolvedTid };
+      }
+
       try {
         localStorage.setItem('krampus_selected_team', resolvedTid);
       } catch {
@@ -113,7 +128,6 @@ export const TeamController: React.FC = () => {
       }
       if (urlToken) {
         storeTeamSessionToken(resolvedTid, urlToken);
-        // Clean token from the visible address bar so onlookers cannot copy it
         params.delete('token');
         const cleanQuery = params.toString();
         const cleanUrl = `${window.location.pathname}${cleanQuery ? `?${cleanQuery}` : ''}${window.location.hash}`;
@@ -123,13 +137,14 @@ export const TeamController: React.FC = () => {
           // ignore
         }
       }
-      return resolvedTid;
+      return { resolvedTeamId: resolvedTid, deniedTarget: null as TeamId | null };
     }
 
-    const saved = localStorage.getItem('krampus_selected_team') as TeamId | null;
-    if (saved && TEAM_ORDER.includes(saved)) return saved;
-    return null;
-  });
+    return { resolvedTeamId: saved, deniedTarget: null as TeamId | null };
+  }, []);
+
+  const [accessDeniedTarget, setAccessDeniedTarget] = useState<TeamId | null>(initialUrlAuth.deniedTarget);
+  const [selectedTeamId, setSelectedTeamId] = useState<TeamId | null>(initialUrlAuth.resolvedTeamId);
 
   // Sub-GM Registration form state
   const [isEditingRegistration, setIsEditingRegistration] = useState<boolean>(false);
@@ -226,10 +241,12 @@ export const TeamController: React.FC = () => {
   const [lmsPendingTargetItem, setLmsPendingTargetItem] = useState<LastManShopItemId | null>(null);
   const [lmsShopBusy, setLmsShopBusy] = useState<boolean>(false);
   const [lmsPoisonPicks, setLmsPoisonPicks] = useState<number[]>([]);
+  const [pendingChalicePick, setPendingChalicePick] = useState<number | null>(null);
   const [pendingAmidakujiLane, setPendingAmidakujiLane] = useState<number | null>(null);
 
   useEffect(() => {
     setLmsPoisonPicks([]);
+    setPendingChalicePick(null);
     setPendingAmidakujiLane(null);
   }, [round.id, round.lastMan?.part1Round, round.lastMan?.phase]);
   const isToyFactoryActive = round.gameStage === 'QUIXORT' && Boolean(round.toyFactory);
@@ -419,6 +436,41 @@ export const TeamController: React.FC = () => {
     },
     { cooldownMs: 500, preventDefault: true, stopPropagation: true }
   );
+
+  // ==============================================================
+  // 0. STRICT TEAM-LINK LOCK SCREEN (Prevent URL switching Team A -> Team B)
+  // ==============================================================
+  if (accessDeniedTarget && state.gameMode !== 'demo') {
+    const ownTeamLabel = selectedTeamId ? `Team ${teams[selectedTeamId]?.number ?? ''}` : null;
+    const targetNum = teams[accessDeniedTarget]?.number ?? accessDeniedTarget.replace('team', '');
+    return (
+      <div className="min-h-[100dvh] w-full bg-[#120D0D] text-[#FFF6EA] flex flex-col items-center justify-center p-6 text-center select-none">
+        <div className="max-w-md w-full rounded-3xl bg-[#1E1418] border-[3px] border-[#C89D54] p-7 shadow-2xl space-y-4">
+          <div className="text-5xl">🔒</div>
+          <h1 className="font-manor-display text-2xl font-black text-[#F6C76A]">
+            ไม่มีสิทธิ์เข้าถึงหน้าจอ Team {targetNum}
+          </h1>
+          <p className="text-sm font-bold text-[#F3E8D2]/90 leading-relaxed">
+            ระบบล็อกสิทธิ์การเข้าเล่นไว้เฉพาะทีมของคุณเท่านั้น ไม่สามารถเปลี่ยนลิงก์ข้ามทีมได้ กรุณาเข้าผ่าน QR Code หรือลิงก์ที่มี Token ของทีมตัวเอง
+          </p>
+          {selectedTeamId && ownTeamLabel && (
+            <button
+              type="button"
+              onClick={() => {
+                const url = new URL(window.location.href);
+                url.searchParams.set('team', String(teams[selectedTeamId].number));
+                window.history.replaceState({}, '', url.toString());
+                setAccessDeniedTarget(null);
+              }}
+              className="w-full min-h-[48px] py-3 rounded-2xl bg-[#C89D54] hover:bg-[#F6C76A] text-[#120D0D] font-black text-base cursor-pointer transition"
+            >
+              ↩️ กลับไปหน้าจอ {ownTeamLabel} ของคุณ
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  }
 
   // ==============================================================
   // 1. SUB-GM REGISTRATION & SLOT SELECTION SCREEN (/play)
@@ -3234,7 +3286,41 @@ export const TeamController: React.FC = () => {
                 {/* PART1_MINIGAME */}
                 {lms.phase === 'PART1_MINIGAME' && (
                   <div className="flex-1 flex flex-col justify-center gap-3">
-                    {lms.part1Round === 1 && !myState.inKillingFloor && !myState.isGhost && (() => {
+                    {/* Round 1: Death Dice */}
+                    {lms.part1Round === 1 && myState.inKillingFloor && !myState.isGhost && (
+                      <div className="rounded-3xl bg-[#2B1B24] border-2 border-[#C89D54] p-5 text-center space-y-4">
+                        <h3 className="text-lg font-black text-[#F6C76A]">
+                          🎲 ทอยเต๋า 3 มิติแข่ง Krampus!
+                        </h3>
+                        <div className="flex justify-center">
+                          <Dice3DCube
+                            value={lms.teamDiceRolls[selectedTeamId]}
+                            size={96}
+                            label={
+                              lms.teamDiceRolls[selectedTeamId]
+                                ? `ทีมคุณทอยได้ ${lms.teamDiceRolls[selectedTeamId]} แต้ม`
+                                : 'กดปุ่มด้านล่างเพื่อทอยลูกเต๋า'
+                            }
+                          />
+                        </div>
+                        {!lms.teamDiceRolls[selectedTeamId] && (
+                          <SafeActionButton
+                            type="button"
+                            disabled={isAnyActionPending}
+                            loadingText="กำลังทอยเต๋า..."
+                            onClick={() =>
+                              lmsMinigameAction(selectedTeamId, { subType: 'DEATH_DICE' })
+                            }
+                            className="w-full min-h-[52px] py-4 rounded-2xl bg-[#F6C76A] hover:bg-[#C89D54] text-[#120D0D] font-black text-xl border-2 border-white flex items-center justify-center gap-2 disabled:opacity-60"
+                          >
+                            🎲 กดทอยลูกเต๋า!
+                          </SafeActionButton>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Round 2: Poisoned Wine */}
+                    {lms.part1Round === 2 && (!myState.inKillingFloor || myState.isGhost) && (() => {
                       const isPoisonConfirmed = Boolean(lms.poisonConfirmedTeams?.[selectedTeamId]);
                       return (
                         <div className="rounded-3xl bg-[#2B1B24] border-2 border-[#C89D54] p-5 text-center space-y-3">
@@ -3299,179 +3385,76 @@ export const TeamController: React.FC = () => {
                       );
                     })()}
 
-                    {lms.part1Round === 1 && myState.inKillingFloor && !myState.isGhost && (
-                      <div className="rounded-3xl bg-[#4A0E17] border-2 border-[#C89D54] p-5 text-center space-y-3">
-                        <h3 className="text-lg font-black text-[#FFF6EA]">
-                          เลือกหยิบแก้วไวน์ดื่มเอาชีวิตรอด!
-                        </h3>
-                        <div className="grid grid-cols-2 gap-2.5">
-                          {[1, 2, 3, 4].map((num) => {
-                            const picked = lms.chalicePicks[selectedTeamId] === num;
-                            return (
-                              <SafeActionButton
-                                key={num}
-                                type="button"
-                                disabled={isAnyActionPending}
-                                showSpinner={false}
-                                onClick={() =>
-                                  lmsMinigameAction(selectedTeamId, {
-                                    subType: 'CHALICE_PICK',
-                                    chalice: num,
-                                  })
-                                }
-                                className={`min-h-[52px] py-4 rounded-2xl border-2 font-black text-base ${
-                                  picked
-                                    ? 'bg-[#F6C76A] border-white text-[#120D0D]'
-                                    : 'bg-[#1E1418] border-[#C89D54]/60 text-[#FFF6EA]'
-                                }`}
-                              >
-                                ดื่มแก้ว #{num}
-                              </SafeActionButton>
-                            );
-                          })}
+                    {lms.part1Round === 2 && myState.inKillingFloor && !myState.isGhost && (() => {
+                      const pickedChalice = lms.chalicePicks[selectedTeamId];
+                      return (
+                        <div className="rounded-3xl bg-[#4A0E17] border-2 border-[#C89D54] p-5 text-center space-y-3">
+                          <h3 className="text-lg font-black text-[#FFF6EA]">
+                            เลือกหยิบแก้วไวน์ดื่มเอาชีวิตรอด!
+                          </h3>
+                          {pickedChalice ? (
+                            <div className="rounded-2xl bg-emerald-950/80 border-2 border-emerald-400 p-4 space-y-1">
+                              <div className="text-lg font-black text-emerald-300">
+                                ✅ เลือกแก้วที่ {pickedChalice} แล้ว!
+                              </div>
+                              <div className="text-xs text-[#F3E8D2]">
+                                รอเปิดเฉลยแก้วมรณะบนจอใหญ่...
+                              </div>
+                            </div>
+                          ) : (
+                            <div className="grid grid-cols-2 gap-2.5">
+                              {[1, 2, 3, 4].map((num) => (
+                                <button
+                                  key={num}
+                                  type="button"
+                                  disabled={isAnyActionPending}
+                                  onClick={() => setPendingChalicePick(num)}
+                                  className="min-h-[52px] py-4 rounded-2xl border-2 font-black text-base bg-[#1E1418] border-[#C89D54]/60 text-[#FFF6EA] hover:border-[#F6C76A] cursor-pointer"
+                                >
+                                  ดื่มแก้ว #{num}
+                                </button>
+                              ))}
+                            </div>
+                          )}
+
+                          {pendingChalicePick !== null && !pickedChalice && (
+                            <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
+                              <div className="max-w-sm w-full rounded-3xl bg-[#2B1B24] border-[3px] border-[#F6C76A] p-5 text-center space-y-4">
+                                <div className="text-xl font-black text-[#FFF6EA]">
+                                  ยืนยันเลือกแก้วที่ {pendingChalicePick}?
+                                </div>
+                                <div className="grid grid-cols-2 gap-2.5">
+                                  <button
+                                    type="button"
+                                    onClick={() => setPendingChalicePick(null)}
+                                    className="min-h-[48px] rounded-xl bg-slate-800 text-slate-200 font-black text-sm cursor-pointer"
+                                  >
+                                    เลือกใหม่
+                                  </button>
+                                  <SafeActionButton
+                                    type="button"
+                                    onClick={() => {
+                                      const chalice = pendingChalicePick;
+                                      setPendingChalicePick(null);
+                                      lmsMinigameAction(selectedTeamId, {
+                                        subType: 'CHALICE_PICK',
+                                        chalice,
+                                      });
+                                    }}
+                                    className="min-h-[48px] rounded-xl bg-emerald-500 text-[#120D0D] font-black text-sm"
+                                  >
+                                    ✅ ยืนยัน
+                                  </SafeActionButton>
+                                </div>
+                              </div>
+                            </div>
+                          )}
                         </div>
-                      </div>
-                    )}
+                      );
+                    })()}
 
-                    {lms.part1Round === 2 && myState.inKillingFloor && !myState.isGhost && (
-                      <div className="rounded-3xl bg-slate-900 border-2 border-amber-400 p-5 text-center space-y-3">
-                        <h3 className="text-lg font-black text-amber-300">
-                          🤝 หักหลังแบ่งสมบัติ (Split or Steal)
-                        </h3>
-                        <div className="grid grid-cols-1 gap-3">
-                          <SafeActionButton
-                            type="button"
-                            disabled={isAnyActionPending}
-                            loadingText="กำลังส่งคำตอบ..."
-                            onClick={() =>
-                              lmsMinigameAction(selectedTeamId, {
-                                subType: 'SPLIT_STEAL',
-                                choice: 'SPLIT',
-                              })
-                            }
-                            className={`py-4 rounded-2xl border-2 font-black text-base flex items-center justify-center gap-2 disabled:opacity-60 ${
-                              lms.splitStealPicks[selectedTeamId] === 'SPLIT'
-                                ? 'bg-emerald-500 text-black border-white'
-                                : 'bg-emerald-950 text-emerald-200 border-emerald-500'
-                            }`}
-                          >
-                            🤝 จับมือรอดไปด้วยกัน (SPLIT)
-                          </SafeActionButton>
-                          <SafeActionButton
-                            type="button"
-                            disabled={isAnyActionPending}
-                            loadingText="กำลังส่งคำตอบ..."
-                            onClick={() =>
-                              lmsMinigameAction(selectedTeamId, {
-                                subType: 'SPLIT_STEAL',
-                                choice: 'STEAL',
-                              })
-                            }
-                            className={`py-4 rounded-2xl border-2 font-black text-base flex items-center justify-center gap-2 disabled:opacity-60 ${
-                              lms.splitStealPicks[selectedTeamId] === 'STEAL'
-                                ? 'bg-red-600 text-white border-yellow-300'
-                                : 'bg-red-950 text-red-200 border-red-500'
-                            }`}
-                          >
-                            🗡️ แทงข้างหลัง! (STEAL +300 ฿)
-                          </SafeActionButton>
-                        </div>
-                      </div>
-                    )}
-
-                    {lms.part1Round === 3 && lms.dareTieBreakerActive && myState.inKillingFloor && !myState.isGhost && (
-                      <DarevoteTrollWheel
-                        teamLabel={`${getDisplayTeamLabel(team, selectedTeamId)} • วงล้อชี้ชะตา (Tie-Breaker)`}
-                        settledResult={lms.dareTieBreakResults?.[selectedTeamId]}
-                        canSpin={!lms.dareTieBreakResults?.[selectedTeamId] && !isAnyActionPending}
-                        onSpinComplete={(res) =>
-                          lmsMinigameAction(selectedTeamId, {
-                            subType: 'DARE_TIE_SPIN',
-                            result: res,
-                          })
-                        }
-                      />
-                    )}
-
-                    {lms.part1Round === 3 && !lms.dareTieBreakerActive && !myState.inKillingFloor && (
-                      <div className="rounded-3xl bg-slate-900 border-2 border-rose-500 p-5 text-center space-y-3">
-                        <h3 className="text-lg font-black text-white">
-                          🎭 โหวตชี้ชะตาทีมบนลานประหาร!
-                        </h3>
-                        <div className="grid grid-cols-2 gap-3">
-                          <SafeActionButton
-                            type="button"
-                            disabled={isAnyActionPending}
-                            showSpinner={false}
-                            onClick={() =>
-                              lmsMinigameAction(selectedTeamId, {
-                                subType: 'DARE_VOTE',
-                                vote: 'SPARE',
-                              })
-                            }
-                            className={`py-4 rounded-2xl border-2 font-black disabled:opacity-60 ${
-                              lms.dareVotes[selectedTeamId] === 'SPARE'
-                                ? 'bg-emerald-500 text-black border-white'
-                                : 'bg-emerald-950 text-emerald-200 border-emerald-500'
-                            }`}
-                          >
-                            💚 ไว้ชีวิต
-                          </SafeActionButton>
-                          <SafeActionButton
-                            type="button"
-                            disabled={isAnyActionPending}
-                            showSpinner={false}
-                            onClick={() =>
-                              lmsMinigameAction(selectedTeamId, {
-                                subType: 'DARE_VOTE',
-                                vote: 'EXECUTE',
-                              })
-                            }
-                            className={`py-4 rounded-2xl border-2 font-black disabled:opacity-60 ${
-                              lms.dareVotes[selectedTeamId] === 'EXECUTE'
-                                ? 'bg-red-600 text-white border-yellow-300'
-                                : 'bg-red-950 text-red-200 border-red-500'
-                            }`}
-                          >
-                            💀 ประหาร (-1 ❤️)
-                          </SafeActionButton>
-                        </div>
-                      </div>
-                    )}
-
-                    {lms.part1Round === 4 && myState.inKillingFloor && !myState.isGhost && (
-                      <div className="rounded-3xl bg-[#2B1B24] border-2 border-[#C89D54] p-5 text-center space-y-4">
-                        <h3 className="text-lg font-black text-[#F6C76A]">
-                          🎲 ทอยเต๋า 3 มิติแข่ง Krampus!
-                        </h3>
-                        <div className="flex justify-center">
-                          <Dice3DCube
-                            value={lms.teamDiceRolls[selectedTeamId]}
-                            size={96}
-                            label={
-                              lms.teamDiceRolls[selectedTeamId]
-                                ? `ทีมคุณทอยได้ ${lms.teamDiceRolls[selectedTeamId]} แต้ม`
-                                : 'กดปุ่มด้านล่างเพื่อทอยลูกเต๋า'
-                            }
-                          />
-                        </div>
-                        {!lms.teamDiceRolls[selectedTeamId] && (
-                          <SafeActionButton
-                            type="button"
-                            disabled={isAnyActionPending}
-                            loadingText="กำลังทอยเต๋า..."
-                            onClick={() =>
-                              lmsMinigameAction(selectedTeamId, { subType: 'DEATH_DICE' })
-                            }
-                            className="w-full min-h-[52px] py-4 rounded-2xl bg-[#F6C76A] hover:bg-[#C89D54] text-[#120D0D] font-black text-xl border-2 border-white flex items-center justify-center gap-2 disabled:opacity-60"
-                          >
-                            🎲 กดทอยลูกเต๋า!
-                          </SafeActionButton>
-                        )}
-                      </div>
-                    )}
-
-                    {lms.part1Round === 5 && lms.amidakuji && myState.inKillingFloor && !myState.isGhost && (() => {
+                    {/* Round 3: Amidakuji */}
+                    {lms.part1Round === 3 && lms.amidakuji && myState.inKillingFloor && !myState.isGhost && (() => {
                       const pickedLane = lms.amidakuji.lanePicks?.[selectedTeamId];
                       return (
                         <div className="rounded-3xl bg-[#2B1B24] border-2 border-[#C89D54] p-5 text-center space-y-3">
@@ -3539,7 +3522,7 @@ export const TeamController: React.FC = () => {
                       );
                     })()}
 
-                    {lms.part1Round === 5 && lms.amidakuji && (!myState.inKillingFloor || myState.isGhost) && (() => {
+                    {lms.part1Round === 3 && lms.amidakuji && (!myState.inKillingFloor || myState.isGhost) && (() => {
                       const myRung = lms.amidakuji.teamRungs?.[selectedTeamId];
                       const otherTeamRungs = { ...(lms.amidakuji.teamRungs || {}) };
                       delete otherTeamRungs[selectedTeamId];
@@ -3605,9 +3588,116 @@ export const TeamController: React.FC = () => {
                       );
                     })()}
 
-                    {lms.part1Round < 5 && ((lms.part1Round !== 1 && lms.part1Round !== 3 && !myState.inKillingFloor) ||
-                      (lms.part1Round === 3 && myState.inKillingFloor) ||
-                      myState.isGhost) && (
+                    {/* Round 4: Dare Vote + Tie Breaker */}
+                    {lms.part1Round === 4 && lms.dareTieBreakerActive && myState.inKillingFloor && !myState.isGhost && (
+                      <DarevoteTrollWheel
+                        teamLabel={`${getDisplayTeamLabel(team, selectedTeamId)} • วงล้อชี้ชะตา (Tie-Breaker)`}
+                        settledResult={lms.dareTieBreakResults?.[selectedTeamId]}
+                        canSpin={!lms.dareTieBreakResults?.[selectedTeamId] && !isAnyActionPending}
+                        onSpinComplete={(res) =>
+                          lmsMinigameAction(selectedTeamId, {
+                            subType: 'DARE_TIE_SPIN',
+                            result: res,
+                          })
+                        }
+                      />
+                    )}
+
+                    {lms.part1Round === 4 && !lms.dareTieBreakerActive && (
+                      <div className="rounded-3xl bg-slate-900 border-2 border-rose-500 p-5 text-center space-y-3">
+                        <h3 className="text-lg font-black text-white">
+                          ⚖️ โหวตชี้ชะตาทีมบนลานประหาร!
+                        </h3>
+                        <div className="grid grid-cols-2 gap-3">
+                          <SafeActionButton
+                            type="button"
+                            disabled={isAnyActionPending}
+                            showSpinner={false}
+                            onClick={() =>
+                              lmsMinigameAction(selectedTeamId, {
+                                subType: 'DARE_VOTE',
+                                vote: 'SPARE',
+                              })
+                            }
+                            className={`py-4 rounded-2xl border-2 font-black disabled:opacity-60 ${
+                              lms.dareVotes[selectedTeamId] === 'SPARE'
+                                ? 'bg-emerald-500 text-black border-white'
+                                : 'bg-emerald-950 text-emerald-200 border-emerald-500'
+                            }`}
+                          >
+                            💚 ไว้ชีวิต (SPARE)
+                          </SafeActionButton>
+                          <SafeActionButton
+                            type="button"
+                            disabled={isAnyActionPending}
+                            showSpinner={false}
+                            onClick={() =>
+                              lmsMinigameAction(selectedTeamId, {
+                                subType: 'DARE_VOTE',
+                                vote: 'EXECUTE',
+                              })
+                            }
+                            className={`py-4 rounded-2xl border-2 font-black disabled:opacity-60 ${
+                              lms.dareVotes[selectedTeamId] === 'EXECUTE'
+                                ? 'bg-red-600 text-white border-yellow-300'
+                                : 'bg-red-950 text-red-200 border-red-500'
+                            }`}
+                          >
+                            💀 ประหาร (EXECUTE)
+                          </SafeActionButton>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Round 5: Split or Steal */}
+                    {lms.part1Round === 5 && myState.inKillingFloor && !myState.isGhost && (
+                      <div className="rounded-3xl bg-slate-900 border-2 border-amber-400 p-5 text-center space-y-3">
+                        <h3 className="text-lg font-black text-amber-300">
+                          🤝 หักหลังแบ่งสมบัติ (Split or Steal)
+                        </h3>
+                        <div className="grid grid-cols-1 gap-3">
+                          <SafeActionButton
+                            type="button"
+                            disabled={isAnyActionPending}
+                            loadingText="กำลังส่งคำตอบ..."
+                            onClick={() =>
+                              lmsMinigameAction(selectedTeamId, {
+                                subType: 'SPLIT_STEAL',
+                                choice: 'SPLIT',
+                              })
+                            }
+                            className={`py-4 rounded-2xl border-2 font-black text-base flex items-center justify-center gap-2 disabled:opacity-60 ${
+                              lms.splitStealPicks[selectedTeamId] === 'SPLIT'
+                                ? 'bg-emerald-500 text-black border-white'
+                                : 'bg-emerald-950 text-emerald-200 border-emerald-500'
+                            }`}
+                          >
+                            🤝 จับมือรอดไปด้วยกัน (SPLIT)
+                          </SafeActionButton>
+                          <SafeActionButton
+                            type="button"
+                            disabled={isAnyActionPending}
+                            loadingText="กำลังส่งคำตอบ..."
+                            onClick={() =>
+                              lmsMinigameAction(selectedTeamId, {
+                                subType: 'SPLIT_STEAL',
+                                choice: 'STEAL',
+                              })
+                            }
+                            className={`py-4 rounded-2xl border-2 font-black text-base flex items-center justify-center gap-2 disabled:opacity-60 ${
+                              lms.splitStealPicks[selectedTeamId] === 'STEAL'
+                                ? 'bg-red-600 text-white border-yellow-300'
+                                : 'bg-red-950 text-red-200 border-red-500'
+                            }`}
+                          >
+                            🗡️ แทงข้างหลัง! (STEAL +300 ฿)
+                          </SafeActionButton>
+                        </div>
+                      </div>
+                    )}
+
+                    {(((lms.part1Round === 1 || lms.part1Round === 5) && (!myState.inKillingFloor || myState.isGhost)) ||
+                      (lms.part1Round === 4 && lms.dareTieBreakerActive && (!myState.inKillingFloor || myState.isGhost))) && (
                       <div className="rounded-3xl bg-slate-900 border border-slate-700 p-6 text-center text-sm font-bold text-slate-300">
                         👀 ดูเหตุการณ์สดบนหน้าเวทีและจอใหญ่!
                       </div>

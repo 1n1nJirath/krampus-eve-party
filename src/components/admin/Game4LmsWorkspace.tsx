@@ -329,7 +329,7 @@ export const Game4LmsWorkspace: React.FC<Game4LmsWorkspaceProps> = ({ onGoToFina
                 return {
                   label: '3. ⚖️ เฉลยมินิเกม & ตัดสิน ❤️',
                   sublabel:
-                    lms.part1Round === 4 && lms.krampusDiceRoll === null
+                    lms.part1Round === 1 && lms.krampusDiceRoll === null
                       ? 'อย่าลืมทอยเต๋า Krampus ก่อนกด!'
                       : 'อัปเดตหัวใจและเคลียร์ลานประหาร',
                   onClick: revealLastManMinigame,
@@ -344,15 +344,15 @@ export const Game4LmsWorkspace: React.FC<Game4LmsWorkspaceProps> = ({ onGoToFina
             })();
 
             const step4Config =
-              lms.part1Round === 2 && lms.phase === 'PART1_MINIGAME_REVEAL'
+              lms.part1Round >= 5 && lms.phase === 'PART1_MINIGAME_REVEAL'
                 ? {
                     label: '4. 💸 เก็บภาษีคนงก (>1,000 ฿)',
-                    sublabel: 'หัก 50% ทีมที่ถือเงินเกิน 1,000 ฿',
+                    sublabel: 'หัก 50% ทีมที่ถือเงินเกิน 1,000 ฿ ก่อนเข้าช่วง 2',
                     onClick: advanceFromLastManMinigame,
                   }
-                : lms.part1Round < 4
+                : lms.part1Round < 5
                 ? {
-                    label: `4. ⏭️ รอบที่ ${lms.part1Round + 1}/4 (Standby)`,
+                    label: `4. ⏭️ รอบที่ ${lms.part1Round + 1}/5 (Standby)`,
                     sublabel: 'โหลดคำถามรอบถัดไปในโหมดซ่อนโจทย์',
                     onClick: advanceFromLastManMinigame,
                   }
@@ -367,7 +367,7 @@ export const Game4LmsWorkspace: React.FC<Game4LmsWorkspaceProps> = ({ onGoToFina
                 {/* Round Selector Pills */}
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap gap-1.5">
-                    {[1, 2, 3, 4].map((rNum) => (
+                    {[1, 2, 3, 4, 5].map((rNum) => (
                       <SafeActionButton
                         key={rNum}
                         type="button"
@@ -379,7 +379,7 @@ export const Game4LmsWorkspace: React.FC<Game4LmsWorkspaceProps> = ({ onGoToFina
                             : 'bg-slate-900 text-slate-300 border-slate-800 hover:border-slate-600'
                         }`}
                       >
-                        รอบ {rNum}/4 (Standby)
+                        รอบ {rNum}/5 (Standby)
                       </SafeActionButton>
                     ))}
                   </div>
@@ -422,7 +422,7 @@ export const Game4LmsWorkspace: React.FC<Game4LmsWorkspaceProps> = ({ onGoToFina
                           label: '⚡ บังคับเฉลยเลย (Override)',
                           onClick: revealLastManPart1Trivia,
                         }
-                      : lms.phase === 'PART1_MINIGAME' && lms.part1Round === 4
+                      : lms.phase === 'PART1_MINIGAME' && lms.part1Round === 1
                       ? {
                           label: `🎲 Krampus ทอยเต๋า (${lms.krampusDiceRoll ?? '?'})`,
                           onClick: rollKrampusDeathDice,
@@ -437,7 +437,7 @@ export const Game4LmsWorkspace: React.FC<Game4LmsWorkspaceProps> = ({ onGoToFina
                     <div className="flex items-center gap-2">
                       <EyeOff className="w-4 h-4 text-amber-400" />
                       <span className="text-xs font-mono font-black text-amber-300 uppercase">
-                        HOST PREVIEW • คำถามช่วงที่ 1 รอบ {lms.part1Round}/4
+                        HOST PREVIEW • คำถามช่วงที่ 1 รอบ {lms.part1Round}/5
                       </span>
                     </div>
 
@@ -458,12 +458,12 @@ export const Game4LmsWorkspace: React.FC<Game4LmsWorkspaceProps> = ({ onGoToFina
                       >
                         ⚔️ มินิเกม
                       </SafeActionButton>
-                      {lms.phase === 'PART1_MINIGAME' && lms.part1Round === 4 && (
+                      {lms.phase === 'PART1_MINIGAME' && lms.part1Round === 1 && (
                         <SafeActionButton
                           type="button"
                           showSpinner={false}
                           onClick={rollKrampusDeathDice}
-                          className="px-2 py-0.5 rounded bg-orange-500 text-black font-black"
+                          className="min-h-[48px] px-3 py-1.5 rounded-lg bg-orange-500 text-black font-black"
                         >
                           🎲 ทอยเต๋า ({lms.krampusDiceRoll ?? '?'})
                         </SafeActionButton>

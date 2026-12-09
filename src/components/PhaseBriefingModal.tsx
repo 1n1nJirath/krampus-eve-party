@@ -210,15 +210,22 @@ export function getPhaseBriefingKey(round: RoundConfig): PhaseBriefingKey | null
   return null;
 }
 
+import { Game4RulesOverlay } from './Game4RulesOverlay';
+
 interface PhaseBriefingModalProps {
   phaseKey: PhaseBriefingKey;
+  round?: RoundConfig;
   onStartGame: () => void;
 }
 
 export const PhaseBriefingModal: React.FC<PhaseBriefingModalProps> = ({
   phaseKey,
+  round,
   onStartGame,
 }) => {
+  if (phaseKey === 'TRIVIA_MURDER:PART1' || phaseKey === 'TRIVIA_MURDER:PART2') {
+    return <Game4RulesOverlay round={round} onClose={onStartGame} />;
+  }
   const [showDemoAnswer, setShowDemoAnswer] = useState(false);
   const spec = BRIEFING_DATA[phaseKey];
 
