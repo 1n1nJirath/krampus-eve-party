@@ -11,6 +11,29 @@ interface LobbyWorkspaceProps {
   onJumpToGameTab: (tab: AdminTabId) => void;
 }
 
+const DEMO_12_NAMES_BY_TEAM: Record<'team1' | 'team2' | 'team3' | 'team4', { name: string; motto: string; names: string[] }> = {
+  team1: {
+    name: 'แก๊งเด็กดื้อไม่กลัวแพะ',
+    motto: 'ตอบไวไม่กลัวคำสาป!',
+    names: ['บอส', 'แพรว', 'เจมส์', 'มิ้นท์', 'ต้น', 'พลอย', 'กาย', 'เฟิร์น', 'นัท', 'ใบเตย', 'โอ๊ต', 'มายด์'],
+  },
+  team2: {
+    name: 'ซานต้าส่งมาป่วน',
+    motto: 'ของขวัญไม่ต้อง ขอแค่รอด!',
+    names: ['ภูมิ', 'น้ำฝน', 'เบสท์', 'ไอซ์', 'กันต์', 'เนย', 'พีท', 'กิ๊ฟ', 'เต้', 'ปอ', 'อาร์ม', 'ฟ้า'],
+  },
+  team3: {
+    name: 'กวางเรนเดียร์สายดริฟต์',
+    motto: 'ซิ่งทุกด่าน แซงทุกโค้ง!',
+    names: ['วิน', 'จูน', 'แทค', 'แบม', 'ปอนด์', 'มาย', 'เค', 'นิว', 'ซัน', 'อิง', 'ตัง', 'บีม'],
+  },
+  team4: {
+    name: 'ภาคีคุกกี้กล่องแดง',
+    motto: 'เปิดกล่องเมื่อไหร่ เจอแต่เรื่อง!',
+    names: ['แม็กซ์', 'พิม', 'โน้ต', 'ขิง', 'ฟลุ๊ค', 'แจน', 'ไทม์', 'ออม', 'ริว', 'ฝ้าย', 'เซน', 'เกด'],
+  },
+};
+
 const WORLD_STAGES: Array<{
   stage: GameStage;
   tab: AdminTabId;
@@ -199,6 +222,32 @@ export const LobbyWorkspace: React.FC<LobbyWorkspaceProps> = ({
             >
               <QrCode className="w-3.5 h-3.5" />
               <span>เปิด QR Code</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                const depts = ['CS', 'Math', 'Chem', 'Bio', 'Phys', 'Stat'];
+                TEAM_ORDER.forEach((tid) => {
+                  const preset = DEMO_12_NAMES_BY_TEAM[tid];
+                  updateTeamProfile(tid, {
+                    name: preset.name,
+                    motto: preset.motto,
+                    isRegistered: true,
+                    roster: preset.names,
+                    members: preset.names.map((nick, idx) => ({
+                      id: `${tid}-demo-${idx + 1}`,
+                      name: nick,
+                      department: depts[idx % depts.length],
+                      year: String((idx % 4) + 1),
+                    })),
+                  });
+                });
+              }}
+              className="px-3 py-2 rounded-xl bg-amber-950/70 hover:bg-amber-900/80 text-amber-200 border border-amber-500/50 text-xs font-extrabold flex items-center gap-1.5 transition cursor-pointer"
+              title="เติมชื่อทีมและสมาชิก Demo 12 คนต่อกลุ่มให้ครบทั้ง 4 ทีม"
+            >
+              <span>🧪 เติมชื่อ Demo 12 คน/กลุ่ม</span>
             </button>
 
             <button
