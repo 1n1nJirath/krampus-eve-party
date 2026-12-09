@@ -2,6 +2,7 @@ import {
   ChoiceOption,
   ClientRole,
   CoinTransaction,
+  GameMode,
   KrampusGameState,
   LastManPart1Question,
   LastManPart2Question,
@@ -11,18 +12,22 @@ import {
   RoundConfig,
   Team,
   TeamId,
+  TeamMember,
   ToyFactoryDataset,
 } from '../types/game';
 import {
+  compactMembersForWire,
+  hydrateMembersFromWire,
+  WireTeamMember,
+} from './rosterLogic';
+import {
+  createInitialLastManState,
   createRoundFromPreset,
-  DEFAULT_LAST_MAN_PART1_QUESTIONS,
-  DEFAULT_LAST_MAN_PART2_QUESTIONS,
-  DEFAULT_PRESETS,
-  DEFAULT_TOY_FACTORY_DATASETS,
   INITIAL_GAME_STATE,
   INITIAL_TEAMS,
   TEAM_ORDER,
 } from '../data/initialData';
+import { getQuestionsForMode } from './questionModeLogic';
 import {
   applyChronoClaimToState,
   applyChronoTrapsToState,
@@ -35,6 +40,7 @@ import {
   applyBailoutToState,
   applySnakePickToState,
 } from './doorsLogic';
+import { areAllActiveTeamsSubmitted } from './adminFlowLogic';
 import {
   applyLmsBuyItem,
   applyLmsMinigameAction,
@@ -256,6 +262,13 @@ export function applyPlayerAction(
         elapsedMs,
         locked: true,
       };
+      // Auto-stop timer immediately when all active teams have submitted in simultaneous rounds
+      if (areAllActiveTeamsSubmitted(next)) {
+        next.round.timerStartedAt = null;
+        next.round.timerEndAt = null;
+        next.round.timerRemainingMs = 0;
+        next.round.isTimerRunning = false;
+      }
       ok = true;
       break;
     }
@@ -282,6 +295,10 @@ export function applyPlayerAction(
     }
 
     case 'REGISTER_TEAM': {
+      if (next.isProfileLocked) {
+        rejectReason = 'PROFILE_LOCKED';
+        break;
+      }
       const currentTeam = next.teams?.[teamId];
       if (!currentTeam) {
         rejectReason = 'TEAM_NOT_FOUND';
@@ -289,14 +306,27 @@ export function applyPlayerAction(
       }
       const incomingName = typeof payload.name === 'string' ? payload.name.trim() : '';
       const incomingIcon = typeof payload.icon === 'string' ? payload.icon : '';
+      const incomingMembers = Array.isArray(payload.members)
+        ? (payload.members as TeamMember[]).map((m, idx) => ({
+            id: m.id || `${teamId}-m-${idx + 1}`,
+            name: String(m.name || '').trim(),
+            dept: String(m.dept || '').trim(),
+            year: String(m.year || '').trim(),
+          })).filter((m) => Boolean(m.name))
+        : currentTeam.members;
+      const incomingRoster =
+        incomingMembers && incomingMembers.length > 0
+          ? incomingMembers.map((m) => m.name)
+          : Array.isArray(payload.roster)
+          ? (payload.roster as string[])
+          : currentTeam.roster;
       next.teams[teamId] = {
         ...currentTeam,
         name: incomingName || currentTeam.name,
         icon: incomingIcon || currentTeam.icon,
         motto: payload.motto !== undefined ? String(payload.motto) : currentTeam.motto,
-        roster: Array.isArray(payload.roster)
-          ? (payload.roster as string[])
-          : currentTeam.roster,
+        roster: incomingRoster,
+        ...(incomingMembers ? { members: incomingMembers } : {}),
         isRegistered: true,
       };
       ok = true;
@@ -421,7 +451,8 @@ export function applyPlayerAction(
       ok = applyLmsMinigameAction(
         next,
         teamId,
-        payload as Parameters<typeof applyLmsMinigameAction>[2]
+        payload as Parameters<typeof applyLmsMinigameAction>[2],
+        hostNow
       );
       break;
     }
@@ -477,6 +508,15 @@ export function isPendingActionConfirmed(
     if (pending.type === 'PRESS_BUZZER') {
       return state.buzzerQueue.some((b) => b.teamId === pending.teamId);
     }
+    if (pending.type === 'SNAKE_PICK') {
+      const targetKey = String(pending.payload?.doorKey || '');
+      return Boolean(
+        targetKey &&
+          (state.round.snakeDraftPicks || []).some(
+            (p) => p.teamId === pending.teamId && p.doorKey === targetKey
+          )
+      );
+    }
   }
 
   return false;
@@ -521,7 +561,7 @@ export const SYNC_BACKOFF_DELAYS_MS = [3000, 6000, 12000] as const;
 export const HOST_REQUEST_STATE_THROTTLE_MS = 2000;
 export const HOST_ECONOMY_DEBOUNCE_MS = 180;
 export const SYNC_MAX_TRANSACTIONS = 10;
-export const SYNC_MAX_KILL_FEED = 10;
+export const SYNC_MAX_KILL_FEED = 25;
 export const SYNC_MAX_PROCESSED_ACTION_IDS = 12;
 
 export type CompactTransaction = Omit<CoinTransaction, 'prevBalances' | 'prevShields'>;
@@ -549,8 +589,15 @@ export interface CompactSyncState
     | 'teams'
     | 'teamSessionTokens'
     | 'securityWarnings'
+    | 'defaultRosters'
   > {
-  teams: Record<TeamId, Partial<Team> & Pick<Team, 'id' | 'coins' | 'shields'>>;
+  teams: Record<
+    TeamId,
+    Omit<Partial<Team>, 'members'> &
+      Pick<Team, 'id' | 'coins' | 'shields'> & {
+        m?: WireTeamMember[];
+      }
+  >;
   round: CompactRoundConfig;
   transactions: CompactTransaction[];
   /** Only included if Host actually edited/added Toy Factory datasets vs initialData.ts */
@@ -561,16 +608,21 @@ export interface CompactSyncState
   lastManPart2QuestionOverrides?: LastManPart2Question[];
 }
 
-const DEFAULT_PRESET_BY_ID = new Map(DEFAULT_PRESETS.map((p) => [p.id, p]));
-const DEFAULT_TOY_DATASET_JSON_BY_ID = new Map(
-  DEFAULT_TOY_FACTORY_DATASETS.map((d) => [d.id, JSON.stringify(d)])
-);
-const DEFAULT_LMS_P1_JSON_BY_ID = new Map(
-  DEFAULT_LAST_MAN_PART1_QUESTIONS.map((q) => [q.id, JSON.stringify(q)])
-);
-const DEFAULT_LMS_P2_JSON_BY_ID = new Map(
-  DEFAULT_LAST_MAN_PART2_QUESTIONS.map((q) => [q.id, JSON.stringify(q)])
-);
+function buildBankLookupMaps(mode: GameMode) {
+  const bank = getQuestionsForMode(mode);
+  return {
+    bank,
+    presetById: new Map(bank.presets.map((p) => [p.id, p])),
+    toyDatasetJsonById: new Map(bank.toyFactoryDatasets.map((d) => [d.id, JSON.stringify(d)])),
+    lmsP1JsonById: new Map(bank.lastManPart1Questions.map((q) => [q.id, JSON.stringify(q)])),
+    lmsP2JsonById: new Map(bank.lastManPart2Questions.map((q) => [q.id, JSON.stringify(q)])),
+  };
+}
+
+const BANK_MAPS_BY_MODE = {
+  live: buildBankLookupMaps('live'),
+  demo: buildBankLookupMaps('demo'),
+} as const;
 
 function choicesMatchPresetStatic(
   currentChoices: ChoiceOption[] | undefined,
@@ -616,15 +668,17 @@ function sanitizeChoiceForSync(choice: ChoiceOption, isRevealed: boolean): Choic
  * Reduces payload size from ~35-50 KB down to ~1.5-2.5 KB (90%+ egress reduction).
  */
 export function stripStaticDataForSync(state: KrampusGameState): CompactSyncState {
+  const activeMode: GameMode = state.gameMode === 'demo' ? 'demo' : 'live';
+  const modeMaps = BANK_MAPS_BY_MODE[activeMode];
   const isRevealed = state.round.status === 'REVEALED';
   const lmsPhase = state.round.lastMan?.phase;
   const isLmsP1Revealed = isRevealed || lmsPhase === 'PART1_TRIVIA_REVEAL';
   const isLmsP2Revealed = isRevealed || lmsPhase === 'PART2_REVEAL' || lmsPhase === 'CHAMPION';
   const isLmsMinigameRevealed = isRevealed || lmsPhase === 'PART1_MINIGAME_REVEAL';
 
-  // 1. Diff custom-edited datasets/question banks against defaults (omit if unchanged, sanitize secrets if unrevealed)
+  // 1. Diff custom-edited datasets/question banks against active mode defaults (omit if unchanged, sanitize secrets if unrevealed)
   const toyFactoryDatasetOverrides = (state.toyFactoryDatasets || [])
-    .filter((d) => DEFAULT_TOY_DATASET_JSON_BY_ID.get(d.id) !== JSON.stringify(d))
+    .filter((d) => modeMaps.toyDatasetJsonById.get(d.id) !== JSON.stringify(d))
     .map((d) =>
       isRevealed
         ? d
@@ -637,7 +691,7 @@ export function stripStaticDataForSync(state: KrampusGameState): CompactSyncStat
           }
     );
   const lastManPart1QuestionOverrides = (state.lastManPart1Questions || [])
-    .filter((q) => DEFAULT_LMS_P1_JSON_BY_ID.get(q.id) !== JSON.stringify(q))
+    .filter((q) => modeMaps.lmsP1JsonById.get(q.id) !== JSON.stringify(q))
     .map((q) =>
       isLmsP1Revealed
         ? q
@@ -647,7 +701,7 @@ export function stripStaticDataForSync(state: KrampusGameState): CompactSyncStat
           } as LastManPart1Question)
     );
   const lastManPart2QuestionOverrides = (state.lastManPart2Questions || [])
-    .filter((q) => DEFAULT_LMS_P2_JSON_BY_ID.get(q.id) !== JSON.stringify(q))
+    .filter((q) => modeMaps.lmsP2JsonById.get(q.id) !== JSON.stringify(q))
     .map((q) =>
       isLmsP2Revealed
         ? q
@@ -657,25 +711,78 @@ export function stripStaticDataForSync(state: KrampusGameState): CompactSyncStat
           } as LastManPart2Question)
     );
 
-  // 2. Compact round: strip static preset strings & choices if unchanged from DEFAULT_PRESETS
-  const preset = state.round.presetId ? DEFAULT_PRESET_BY_ID.get(state.round.presetId) : undefined;
+  // 2. Compact round: strip static preset strings & choices if unchanged from active mode presets
+  const preset = state.round.presetId ? modeMaps.presetById.get(state.round.presetId) : undefined;
   const compactRound: CompactRoundConfig = {
     ...state.round,
     ...(state.round.lastMan
-      ? {
-          lastMan: {
-            ...state.round.lastMan,
-            killFeed: (state.round.lastMan.killFeed || []).slice(0, SYNC_MAX_KILL_FEED),
-            ...(isLmsMinigameRevealed
-              ? {}
-              : {
-                  poisonedChalices: [],
-                  chalicePicks: {},
-                  splitStealPicks: {},
-                  dareVotes: {},
-                }),
-          },
-        }
+      ? (() => {
+          const lms = state.round.lastMan;
+          const compactTeamStates = {} as typeof lms.teamStates;
+          for (const tid of TEAM_ORDER) {
+            const ts = lms.teamStates[tid];
+            if (!ts) continue;
+            compactTeamStates[tid] = {
+              hearts: ts.hearts,
+              ...(ts.isGhost ? { isGhost: true } : {}),
+              ...(ts.inKillingFloor ? { inKillingFloor: true } : {}),
+              ...(ts.mirrorShield ? { mirrorShield: true } : {}),
+              ...(ts.activeCurse ? { activeCurse: ts.activeCurse } : {}),
+              ...(ts.jetpacks > 0 ? { jetpacks: ts.jetpacks } : {}),
+              ...(ts.step > 0 ? { step: ts.step } : {}),
+            } as (typeof lms.teamStates)[TeamId];
+          }
+          const compactLms: Partial<typeof lms> & Pick<typeof lms, 'phase' | 'part1Round' | 'part2QuestionIndex' | 'krampusStep' | 'roundStock' | 'gameStock' | 'killFeed' | 'teamStates'> = {
+            phase: lms.phase,
+            part1Round: lms.part1Round,
+            part2QuestionIndex: lms.part2QuestionIndex,
+            krampusStep: lms.krampusStep,
+            ...(lms.winnerTeamId ? { winnerTeamId: lms.winnerTeamId } : {}),
+            ...(lms.miseryPullTeamId ? { miseryPullTeamId: lms.miseryPullTeamId } : {}),
+            ...(lms.miseryEndsAt ? { miseryEndsAt: lms.miseryEndsAt } : {}),
+            roundStock: lms.roundStock,
+            gameStock: lms.gameStock,
+            killFeed: (lms.killFeed || []).slice(0, SYNC_MAX_KILL_FEED),
+            ...(isLmsMinigameRevealed && lms.poisonedChalices?.length
+              ? { poisonedChalices: lms.poisonedChalices }
+              : {}),
+            ...(isLmsMinigameRevealed && lms.chalicePicks && Object.keys(lms.chalicePicks).length
+              ? { chalicePicks: lms.chalicePicks }
+              : {}),
+            ...(isLmsMinigameRevealed &&
+            lms.splitStealPicks &&
+            Object.keys(lms.splitStealPicks).length
+              ? { splitStealPicks: lms.splitStealPicks }
+              : {}),
+            ...(isLmsMinigameRevealed && lms.dareVotes && Object.keys(lms.dareVotes).length
+              ? { dareVotes: lms.dareVotes }
+              : {}),
+            ...(lms.krampusDiceRoll !== null && lms.krampusDiceRoll !== undefined
+              ? { krampusDiceRoll: lms.krampusDiceRoll }
+              : {}),
+            ...(lms.teamDiceRolls && Object.keys(lms.teamDiceRolls).length
+              ? { teamDiceRolls: lms.teamDiceRolls }
+              : {}),
+            ...(lms.greedTaxReport?.length ? { greedTaxReport: lms.greedTaxReport } : {}),
+            ...(lms.part2StartSteps && Object.keys(lms.part2StartSteps).length
+              ? { part2StartSteps: lms.part2StartSteps }
+              : {}),
+            ...(lms.poisonConfirmedTeams && Object.keys(lms.poisonConfirmedTeams).length
+              ? { poisonConfirmedTeams: lms.poisonConfirmedTeams }
+              : {}),
+            ...(lms.dareTieBreakerActive ? { dareTieBreakerActive: true } : {}),
+            ...(lms.dareTieBreakResults && Object.keys(lms.dareTieBreakResults).length
+              ? { dareTieBreakResults: lms.dareTieBreakResults }
+              : {}),
+            ...(lms.amidakuji ? { amidakuji: lms.amidakuji } : {}),
+            ...(lms.part2RevealBreakdown?.length
+              ? { part2RevealBreakdown: lms.part2RevealBreakdown }
+              : {}),
+            ...(lms.curseRolledThisRound ? { curseRolledThisRound: true } : {}),
+            teamStates: compactTeamStates,
+          };
+          return { lastMan: compactLms as typeof lms };
+        })()
       : {}),
     ...(state.round.toyFactory
       ? {
@@ -746,9 +853,79 @@ export function stripStaticDataForSync(state: KrampusGameState): CompactSyncStat
     }
   }
 
-  if (state.round.gameStage === 'TIMEJINX' || state.round.inputMode !== 'MODE_A_CHOICE') {
+  if (
+    state.round.gameStage === 'TIMEJINX' ||
+    state.round.inputMode !== 'MODE_A_CHOICE' ||
+    (state.round.gameStage === 'TRIVIA_MURDER' &&
+      Boolean(state.round.lastMan) &&
+      !lastManPart1QuestionOverrides.length &&
+      !lastManPart2QuestionOverrides.length)
+  ) {
     delete compactRound.choices;
   }
+
+  if (state.round.gameStage !== 'TIMEJINX') {
+    delete compactRound.chronoSubRound;
+    delete compactRound.chronoPhase;
+    delete compactRound.chronoTrapsPlaced;
+    delete compactRound.chronoShields;
+    delete compactRound.chronoQuotas;
+    delete compactRound.chronoShieldInventory;
+    delete compactRound.chronoShieldsActivated;
+    delete compactRound.chronoSpinOrder;
+    delete compactRound.chronoSpinIndex;
+    delete compactRound.chronoSpunWedges;
+    delete compactRound.chronoSpinStatus;
+    delete compactRound.chronoActiveEvent;
+    delete compactRound.chronoUsedEvents;
+    delete compactRound.chronoUsedAnimations;
+    delete compactRound.chronoSpinSpeed;
+    delete compactRound.chronoShowTacticalReveal;
+    delete compactRound.yearUnit;
+    delete compactRound.yearMin;
+    delete compactRound.yearMax;
+  } else if (state.round.chronoSubRound !== 'CHRONO_SUB2_TRAP') {
+    delete compactRound.chronoPhase;
+    delete compactRound.chronoTrapsPlaced;
+    delete compactRound.chronoShields;
+    delete compactRound.chronoQuotas;
+    delete compactRound.chronoShieldInventory;
+    delete compactRound.chronoShieldsActivated;
+    delete compactRound.chronoSpinOrder;
+    delete compactRound.chronoSpinIndex;
+    delete compactRound.chronoSpunWedges;
+    delete compactRound.chronoSpinStatus;
+    delete compactRound.chronoActiveEvent;
+    delete compactRound.chronoUsedEvents;
+    delete compactRound.chronoUsedAnimations;
+    delete compactRound.chronoSpinSpeed;
+    delete compactRound.chronoShowTacticalReveal;
+  }
+
+  if (!compactRound.correctChoices?.length) delete (compactRound as Partial<CompactRoundConfig>).correctChoices;
+  if (!compactRound.trapChoices?.length) delete (compactRound as Partial<CompactRoundConfig>).trapChoices;
+  if (compactRound.chairAssignments && Object.keys(compactRound.chairAssignments).length > 0) {
+    // Unified chairAssignments supersedes legacy single-owner chair maps on the wire
+    delete compactRound.polarityChairs;
+    delete compactRound.offlineChairAssignments;
+    delete compactRound.chronoFastFingerClaims;
+  } else {
+    delete compactRound.chairAssignments;
+    if (compactRound.polarityChairs && Object.keys(compactRound.polarityChairs).length === 0) {
+      delete compactRound.polarityChairs;
+    }
+    if (
+      compactRound.offlineChairAssignments &&
+      Object.keys(compactRound.offlineChairAssignments).length === 0
+    ) {
+      delete compactRound.offlineChairAssignments;
+    }
+  }
+  if (!compactRound.offlineChairsAwarded) {
+    delete compactRound.offlineChairsAwarded;
+  }
+  // Host-only delta snapshot omitted from Realtime wire payload
+  delete compactRound.offlineChairsAwardedDelta;
 
   // Strip default/empty round fields that rehydrateStateFromLocal restores from baseRound
   if (
@@ -763,6 +940,12 @@ export function stripStaticDataForSync(state: KrampusGameState): CompactSyncStat
   if (!compactRound.subRound2LockedTeamId) delete compactRound.subRound2LockedTeamId;
   if (!compactRound.auctionWinnerTeamId) delete compactRound.auctionWinnerTeamId;
   if (!compactRound.lastOpenedDoorKey) delete compactRound.lastOpenedDoorKey;
+  if (!compactRound.doorZoomPaused) delete compactRound.doorZoomPaused;
+  if (!compactRound.questionPreviewOpen) delete compactRound.questionPreviewOpen;
+  if (!compactRound.chronoUsedAnimations?.length) delete compactRound.chronoUsedAnimations;
+  if (!compactRound.chronoSpinSpeed || compactRound.chronoSpinSpeed === 'normal') {
+    delete compactRound.chronoSpinSpeed;
+  }
   if (!compactRound.cowardFreePick) delete compactRound.cowardFreePick;
   if (!compactRound.auctionWinningBid) delete compactRound.auctionWinningBid;
   if (
@@ -833,6 +1016,7 @@ export function stripStaticDataForSync(state: KrampusGameState): CompactSyncStat
   for (const tid of TEAM_ORDER) {
     const t = state.teams[tid];
     const def = INITIAL_TEAMS[tid];
+    const wireMembers = compactMembersForWire(t.members);
     compactTeams[tid] = {
       id: t.id,
       coins: t.coins,
@@ -843,7 +1027,11 @@ export function stripStaticDataForSync(state: KrampusGameState): CompactSyncStat
       ...(t.icon !== def.icon ? { icon: t.icon } : {}),
       ...(t.isInKillingFloor ? { isInKillingFloor: true } : {}),
       ...(t.isRegistered ? { isRegistered: true } : {}),
-      ...(t.roster && t.roster.length > 0 ? { roster: t.roster } : {}),
+      ...(wireMembers && wireMembers.length > 0
+        ? { m: wireMembers }
+        : t.roster && JSON.stringify(t.roster) !== JSON.stringify(def.roster || [])
+        ? { roster: t.roster }
+        : {}),
       ...(t.toyFactoryCurse ? { toyFactoryCurse: true } : {}),
     };
   }
@@ -861,7 +1049,21 @@ export function stripStaticDataForSync(state: KrampusGameState): CompactSyncStat
     soundEnabled: state.soundEnabled,
     bgmEnabled: state.bgmEnabled ?? true,
     ...(state.displayMode === 'tv' ? { displayMode: 'tv' as const } : {}),
+    ...(state.displayZoom && state.displayZoom !== 'auto'
+      ? { displayZoom: state.displayZoom }
+      : {}),
+    ...(activeMode === 'demo' ? { gameMode: 'demo' as const } : {}),
+    ...(state.isProfileLocked ? { isProfileLocked: true } : {}),
+    ...(state.storySlideIndex !== null && state.storySlideIndex !== undefined
+      ? { storySlideIndex: state.storySlideIndex }
+      : {}),
     showLeaderboardOverlay: state.showLeaderboardOverlay,
+    ...(state.leaderboardReturnPhase
+      ? { leaderboardReturnPhase: state.leaderboardReturnPhase }
+      : {}),
+    ...(state.isEndOfGameLeaderboard
+      ? { isEndOfGameLeaderboard: state.isEndOfGameLeaderboard }
+      : {}),
     ...(state.showQrOverlay ? { showQrOverlay: state.showQrOverlay } : {}),
     ...(state.imageOverlayUrl ? { imageOverlayUrl: state.imageOverlayUrl } : {}),
     ...(state.imageOverlayCaption ? { imageOverlayCaption: state.imageOverlayCaption } : {}),
@@ -918,27 +1120,54 @@ export function rehydrateStateFromLocal(
           : typeof t.candles === 'number'
           ? t.candles
           : 3;
+      const wireMembers = (t as { m?: WireTeamMember[] }).m;
+      const hydratedMembers = wireMembers
+        ? hydrateMembersFromWire(tid, wireMembers, t.roster)
+        : (t as Partial<Team>).members;
+      const hydratedRoster =
+        hydratedMembers && hydratedMembers.length > 0
+          ? hydratedMembers.map((m) => m.name)
+          : t.roster || INITIAL_TEAMS[tid].roster;
+      const { m: _omittedWire, ...restTeam } = t as Partial<Team> & { m?: WireTeamMember[] };
       nextTeams[tid] = {
         ...INITIAL_TEAMS[tid],
-        ...t,
+        ...restTeam,
+        roster: hydratedRoster,
+        ...(hydratedMembers ? { members: hydratedMembers } : {}),
         shields,
         candles: shields,
       };
     }
   }
 
-  // 2. Rehydrate round from preset defaults if presetId is present
+  // 2. Rehydrate round from preset defaults if presetId is present (aware of 'live' vs 'demo' mode)
+  const activeMode: GameMode = raw.gameMode === 'demo' ? 'demo' : 'live';
+  const modeMaps = BANK_MAPS_BY_MODE[activeMode];
+  const modeBank = modeMaps.bank;
   const rawRound = (raw.round || {}) as Partial<CompactRoundConfig & RoundConfig>;
-  const matchedPreset = rawRound.presetId ? DEFAULT_PRESET_BY_ID.get(rawRound.presetId) : undefined;
-  const baseRound = createRoundFromPreset(matchedPreset || DEFAULT_PRESETS[0]);
+  const matchedPreset = rawRound.presetId ? modeMaps.presetById.get(rawRound.presetId) : undefined;
+  const baseRound = createRoundFromPreset(matchedPreset || modeBank.presets[0]);
   const isRevealed = rawRound.status === 'REVEALED';
   const lmsPhase = rawRound.lastMan?.phase;
   const isLmsP1Revealed = isRevealed || lmsPhase === 'PART1_TRIVIA_REVEAL';
   const isLmsP2Revealed = isRevealed || lmsPhase === 'PART2_REVEAL' || lmsPhase === 'CHAMPION';
 
   const openedSet = new Set(rawRound.openedDoorKeys || []);
+  const lmsAutoChoices: ChoiceOption[] | undefined =
+    rawRound.gameStage === 'TRIVIA_MURDER' && rawRound.lastMan && !Array.isArray(rawRound.choices)
+      ? rawRound.lastMan.phase.startsWith('PART2_') || rawRound.lastMan.phase === 'CHAMPION'
+        ? modeBank.lastManPart2Questions[
+            (rawRound.lastMan.part2QuestionIndex || 0) % modeBank.lastManPart2Questions.length
+          ]?.choices.map((c) => ({ key: c.key, label: c.label }))
+        : modeBank.lastManPart1Questions[
+            Math.max(0, (rawRound.lastMan.part1Round || 1) - 1) %
+              modeBank.lastManPart1Questions.length
+          ]?.choices.map((c) => ({ key: c.key, label: c.label }))
+      : undefined;
   const rawChoicesList: ChoiceOption[] = Array.isArray(rawRound.choices)
     ? rawRound.choices
+    : lmsAutoChoices
+    ? lmsAutoChoices
     : matchedPreset?.choices
     ? matchedPreset.choices.map((c) => ({
         ...c,
@@ -963,10 +1192,10 @@ export function rehydrateStateFromLocal(
   // 3. Rehydrate datasets & question banks (support both compact overrides & legacy full arrays,
   // while keeping secret answer keys sanitized on non-host clients until revealed)
   const rawToyFactoryDatasets = raw.toyFactoryDatasetOverrides
-    ? mergeById(DEFAULT_TOY_FACTORY_DATASETS, raw.toyFactoryDatasetOverrides)
+    ? mergeById(modeBank.toyFactoryDatasets, raw.toyFactoryDatasetOverrides)
     : raw.toyFactoryDatasets && raw.toyFactoryDatasets.length > 0
     ? raw.toyFactoryDatasets
-    : DEFAULT_TOY_FACTORY_DATASETS;
+    : modeBank.toyFactoryDatasets;
   const toyFactoryDatasets = isRevealed
     ? rawToyFactoryDatasets
     : rawToyFactoryDatasets.map((d) => ({
@@ -975,10 +1204,10 @@ export function rehydrateStateFromLocal(
       }));
 
   const rawLastManPart1Questions = raw.lastManPart1QuestionOverrides
-    ? mergeById(DEFAULT_LAST_MAN_PART1_QUESTIONS, raw.lastManPart1QuestionOverrides)
+    ? mergeById(modeBank.lastManPart1Questions, raw.lastManPart1QuestionOverrides)
     : raw.lastManPart1Questions && raw.lastManPart1Questions.length > 0
     ? raw.lastManPart1Questions
-    : DEFAULT_LAST_MAN_PART1_QUESTIONS;
+    : modeBank.lastManPart1Questions;
   const lastManPart1Questions = isLmsP1Revealed
     ? rawLastManPart1Questions
     : rawLastManPart1Questions.map((q) => ({
@@ -987,10 +1216,10 @@ export function rehydrateStateFromLocal(
       }));
 
   const rawLastManPart2Questions = raw.lastManPart2QuestionOverrides
-    ? mergeById(DEFAULT_LAST_MAN_PART2_QUESTIONS, raw.lastManPart2QuestionOverrides)
+    ? mergeById(modeBank.lastManPart2Questions, raw.lastManPart2QuestionOverrides)
     : raw.lastManPart2Questions && raw.lastManPart2Questions.length > 0
     ? raw.lastManPart2Questions
-    : DEFAULT_LAST_MAN_PART2_QUESTIONS;
+    : modeBank.lastManPart2Questions;
   const lastManPart2Questions = isLmsP2Revealed
     ? rawLastManPart2Questions
     : rawLastManPart2Questions.map((q) => ({
@@ -1035,7 +1264,14 @@ export function rehydrateStateFromLocal(
     soundEnabled: raw.soundEnabled ?? INITIAL_GAME_STATE.soundEnabled,
     bgmEnabled: raw.bgmEnabled ?? INITIAL_GAME_STATE.bgmEnabled ?? true,
     displayMode: raw.displayMode === 'tv' ? 'tv' : 'projector',
+    displayZoom: raw.displayZoom || 'auto',
+    gameMode: activeMode,
+    isProfileLocked: Boolean(raw.isProfileLocked),
+    storySlideIndex:
+      typeof raw.storySlideIndex === 'number' ? raw.storySlideIndex : null,
     showLeaderboardOverlay: Boolean(raw.showLeaderboardOverlay),
+    leaderboardReturnPhase: raw.leaderboardReturnPhase ?? null,
+    isEndOfGameLeaderboard: Boolean(raw.isEndOfGameLeaderboard),
     showQrOverlay: Boolean(raw.showQrOverlay),
     imageOverlayUrl: raw.imageOverlayUrl ?? null,
     imageOverlayCaption: raw.imageOverlayCaption ?? null,
@@ -1045,7 +1281,7 @@ export function rehydrateStateFromLocal(
     submissions: raw.submissions || {},
     buzzerQueue: raw.buzzerQueue || [],
     transactions,
-    presets: DEFAULT_PRESETS,
+    presets: modeBank.presets,
     toyFactoryDatasets,
     lastManPart1Questions,
     lastManPart2Questions,
@@ -1053,6 +1289,44 @@ export function rehydrateStateFromLocal(
     round: {
       ...baseRound,
       ...restRound,
+      ...(restRound.lastMan
+        ? (() => {
+            const baseLms = createInitialLastManState(nextTeams);
+            const inLms = restRound.lastMan;
+            const mergedTeamStates = { ...baseLms.teamStates };
+            for (const tid of TEAM_ORDER) {
+              if (inLms.teamStates?.[tid]) {
+                mergedTeamStates[tid] = {
+                  hearts: inLms.teamStates[tid].hearts ?? baseLms.teamStates[tid].hearts,
+                  isGhost: Boolean(inLms.teamStates[tid].isGhost),
+                  inKillingFloor: Boolean(inLms.teamStates[tid].inKillingFloor),
+                  mirrorShield: Boolean(inLms.teamStates[tid].mirrorShield),
+                  activeCurse: inLms.teamStates[tid].activeCurse ?? null,
+                  jetpacks: inLms.teamStates[tid].jetpacks ?? 0,
+                  step: inLms.teamStates[tid].step ?? 0,
+                };
+              }
+            }
+            return {
+              lastMan: {
+                ...baseLms,
+                ...inLms,
+                winnerTeamId: inLms.winnerTeamId ?? null,
+                miseryPullTeamId: inLms.miseryPullTeamId ?? null,
+                miseryEndsAt: inLms.miseryEndsAt ?? null,
+                poisonedChalices: inLms.poisonedChalices || [],
+                chalicePicks: inLms.chalicePicks || {},
+                splitStealPicks: inLms.splitStealPicks || {},
+                dareVotes: inLms.dareVotes || {},
+                krampusDiceRoll: inLms.krampusDiceRoll ?? null,
+                teamDiceRolls: inLms.teamDiceRolls || {},
+                greedTaxReport: inLms.greedTaxReport || [],
+                killFeed: inLms.killFeed || [],
+                teamStates: mergedTeamStates,
+              },
+            };
+          })()
+        : {}),
       title: restRound.title ?? baseRound.title,
       subtitle: restRound.subtitle ?? baseRound.subtitle,
       questionText: restRound.questionText ?? baseRound.questionText,
@@ -1063,6 +1337,10 @@ export function rehydrateStateFromLocal(
       safeRankMax: isRevealed ? restRound.safeRankMax ?? baseRound.safeRankMax : undefined,
       targetYear: isRevealed ? restRound.targetYear ?? baseRound.targetYear : 0,
       timerEndAt: derivedTimerEndAt,
+      isTimerRunning:
+        typeof restRound.isTimerRunning === 'boolean'
+          ? restRound.isTimerRunning
+          : restRound.status === 'ACTIVE' && typeof derivedTimerEndAt === 'number',
       eightDoorsSubRound: restRound.eightDoorsSubRound || 'SUB1_SURVIVAL',
       auctionIteration: restRound.auctionIteration || 1,
     },

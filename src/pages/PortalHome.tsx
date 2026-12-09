@@ -8,6 +8,13 @@ export const PortalHome: React.FC = () => {
   const { state, connectionMode } = useGame();
   const [qrOpen, setQrOpen] = useState(false);
 
+  const navigateClient = (e: React.MouseEvent<HTMLAnchorElement>, path: string) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    window.history.pushState({}, '', path);
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  };
+
   return (
     <div className="min-h-screen bg-[#070a12] text-slate-100 flex flex-col justify-between p-6 relative overflow-hidden">
       <div
@@ -45,6 +52,7 @@ export const PortalHome: React.FC = () => {
           {/* 1. Projector Display */}
           <a
             href="/display"
+            onClick={(e) => navigateClient(e, '/display')}
             className="group rounded-3xl bg-gradient-to-b from-slate-900 to-slate-950 border-2 border-amber-500/60 hover:border-amber-300 p-6 shadow-2xl transition-all hover:-translate-y-1 flex flex-col justify-between"
           >
             <div>
@@ -69,6 +77,7 @@ export const PortalHome: React.FC = () => {
           {/* 2. GM Admin Control Panel */}
           <a
             href="/admin"
+            onClick={(e) => navigateClient(e, '/admin')}
             className="group rounded-3xl bg-gradient-to-b from-red-950/70 to-slate-950 border-2 border-red-500/60 hover:border-amber-400 p-6 shadow-2xl transition-all hover:-translate-y-1 flex flex-col justify-between"
           >
             <div>

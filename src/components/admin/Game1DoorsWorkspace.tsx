@@ -1,12 +1,14 @@
 import React, { useEffect, useState } from 'react';
-import { DoorOpen, EyeOff, Gavel, Map, RotateCcw, Shuffle } from 'lucide-react';
+import { DoorOpen, EyeOff, Gavel, Lock, Map, RotateCcw, Shuffle, Trash2, Unlock, Zap } from 'lucide-react';
 import { useGame } from '../../context/GameContext';
 import { getSuggestedSafeRange, TEAM_ORDER } from '../../data/initialData';
 import {
   canRevealCurrentRound,
   getNextGame1SubRound,
+  getNormalizedChairAssignments,
+  scoreGame13ChairAssignment,
 } from '../../logic/adminFlowLogic';
-import { EightDoorsSubRound } from '../../types/game';
+import { EightDoorsSubRound, TeamId } from '../../types/game';
 import { SafeActionButton } from '../SafeActionButton';
 import { RoundStepperBar } from './RoundStepperBar';
 
@@ -31,15 +33,20 @@ export const Game1DoorsWorkspace: React.FC<Game1DoorsWorkspaceProps> = ({
     toggleDoorOpened,
     shuffleDoors,
     loadPreset,
+    openQuestionPreview,
     startTimer,
+    advanceGame1SnakeTurn,
     lockRound,
     revealRound,
     resetRoundSubmissions,
     adjustCoins,
     adjustShields,
     bailoutNiceShield,
-    assignOfflineChair,
+    toggleOfflineChairTeam,
+    clearAllOfflineChairs,
     calculateAndAwardOfflineChairs,
+    setGame1DoorRevealMode,
+    revealAllDoors,
   } = useGame();
 
   const { round, presets, teams } = state;
@@ -127,7 +134,7 @@ export const Game1DoorsWorkspace: React.FC<Game1DoorsWorkspaceProps> = ({
   };
 
   const activeStep: 1 | 2 | 3 | 4 =
-    !isOnAir || round.status === 'IDLE'
+    !isOnAir || round.status === 'IDLE' || Boolean(round.doorZoomPaused)
       ? 2
       : round.status === 'REVEALED'
       ? 4
@@ -140,7 +147,7 @@ export const Game1DoorsWorkspace: React.FC<Game1DoorsWorkspaceProps> = ({
         <div className="flex items-center gap-2">
           <DoorOpen className="w-5 h-5 text-amber-400" />
           <h2 className="text-base md:text-lg font-black text-white">
-            เกมที่ 1: The 8 Doors of Krampus
+            เกมที่ 1: The Doors of Doom ({round.choiceCount} ประตู)
           </h2>
           {isOnAir && (
             <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400 text-emerald-300 text-[10px] font-mono font-black">
@@ -217,7 +224,7 @@ export const Game1DoorsWorkspace: React.FC<Game1DoorsWorkspaceProps> = ({
                 },
                 {
                   sub: 'SUB3_POLARITY' as EightDoorsSubRound,
-                  tag: 'ด่านย่อยที่ 3 (เก้าอี้ 8 ตัว)',
+                  tag: `ด่านย่อยที่ 3 (เก้าอี้ ${round.choiceCount} ตัว)`,
                   title: `Polarity (#1 & #${round.choiceCount})`,
                   subText: 'รอบเก้าอี้ดนตรี • นั่งถูก 1 ตัว +300 ฿ / ถูกคู่ +700 ฿',
                 },
@@ -250,17 +257,33 @@ export const Game1DoorsWorkspace: React.FC<Game1DoorsWorkspaceProps> = ({
               activeStep={activeStep}
               briefingOpen={Boolean(round.briefingOpen)}
               onToggleBriefing={() => updateRoundConfig({ briefingOpen: !round.briefingOpen })}
+              previewAction={
+                round.doorZoomPaused
+                  ? undefined
+                  : {
+                      label: round.questionPreviewOpen
+                        ? '👁️ กำลังเปิดคำถาม (ยังไม่จับเวลา)'
+                        : '👁️ เปิดคำถาม (ยังไม่จับเวลา)',
+                      active: Boolean(round.questionPreviewOpen && round.status === 'IDLE'),
+                      disabled: round.status !== 'IDLE',
+                      onClick: openQuestionPreview,
+                    }
+              }
               step1={{
                 label: '1. โหลด / Standby',
                 sublabel: 'ซ่อนโจทย์ • ล็อกปุ่ม /play',
                 onClick: () => switchEightDoorsSubRound(subRound),
               }}
               step2={{
-                label: '2. ▶️ เปิดโจทย์ & ปลดล็อก',
-                sublabel: 'ขึ้นจอ /display • เริ่มจับเวลา',
-                disabled: round.status === 'ACTIVE',
+                label: round.doorZoomPaused
+                  ? `2. ⏭️ ให้กลุ่มถัดไปตอบ (${currentSnakeTeam ? `Team ${currentSnakeTeam.number}` : 'Next'})`
+                  : '2. ▶️ เปิดโจทย์ & ปลดล็อก',
+                sublabel: round.doorZoomPaused
+                  ? `ปิดซูมประตู ${round.lastOpenedDoorKey || ''} • เริ่มจับเวลา 90 วิให้ทีมถัดไป`
+                  : 'ขึ้นจอ /display • เริ่มจับเวลา',
+                disabled: round.status === 'ACTIVE' && !round.doorZoomPaused,
                 loadingText: 'กำลังเริ่ม...',
-                onClick: () => startTimer(),
+                onClick: () => (round.doorZoomPaused ? advanceGame1SnakeTurn() : startTimer()),
               }}
               step3={{
                 label:
@@ -298,6 +321,34 @@ export const Game1DoorsWorkspace: React.FC<Game1DoorsWorkspaceProps> = ({
                   : undefined
               }
             />
+          )}
+
+          {/* Prominent Next-Team Banner when paused on Door Zoom Reveal */}
+          {isOnAir && round.doorZoomPaused && (
+            <div className="rounded-2xl bg-emerald-950/85 border-2 border-emerald-400 p-4 flex flex-wrap items-center justify-between gap-3 shadow-lg">
+              <div>
+                <div className="text-sm font-black text-emerald-300">
+                  🚪 กำลังซูมเฉลยประตู {round.lastOpenedDoorKey || ''} บนจอหลัก (หยุดเวลาชั่วคราว)
+                </div>
+                <p className="text-xs text-slate-200 mt-0.5">
+                  กดปุ่มด้านขวาเพื่อปิดหน้าซูมและเปิดให้{' '}
+                  <span className="font-black text-amber-300">
+                    {currentSnakeTeam
+                      ? `Team ${currentSnakeTeam.number} (${currentSnakeTeam.name})`
+                      : 'กลุ่มถัดไป'}
+                  </span>{' '}
+                  เริ่มตอบ (90 วินาที)
+                </p>
+              </div>
+              <SafeActionButton
+                type="button"
+                showSpinner={false}
+                onClick={advanceGame1SnakeTurn}
+                className="px-5 py-2.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-black text-sm border-2 border-white shadow-lg transition shrink-0 animate-pulse"
+              >
+                ⏭️ เปิดให้กลุ่มถัดไปตอบ (Next Team)
+              </SafeActionButton>
+            </div>
           )}
 
           {/* Special Sub2 Auction banner (legacy support if entered) */}
@@ -341,6 +392,16 @@ export const Game1DoorsWorkspace: React.FC<Game1DoorsWorkspaceProps> = ({
                       คิว {snakeIdx + 1}/{snakeOrder.length}: {currentSnakeTeam.icon}{' '}
                       {currentSnakeTeam.name}
                     </span>
+                  )}
+                  {round.doorZoomPaused && (
+                    <SafeActionButton
+                      type="button"
+                      showSpinner={false}
+                      onClick={advanceGame1SnakeTurn}
+                      className="px-3 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs border border-white shadow animate-pulse"
+                    >
+                      ⏭️ กลุ่มถัดไป (Next Team)
+                    </SafeActionButton>
                   )}
                 </div>
               </div>
@@ -402,7 +463,7 @@ export const Game1DoorsWorkspace: React.FC<Game1DoorsWorkspaceProps> = ({
                 </div>
               </div>
 
-              {/* Quick Preset Selector + Unranked Notice */}
+              {/* Quick Preset Selector + Door Reveal Mode Selector */}
               <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-800">
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span className="text-xs text-slate-400 font-bold">เลือกข้อโพล:</span>
@@ -429,132 +490,270 @@ export const Game1DoorsWorkspace: React.FC<Game1DoorsWorkspaceProps> = ({
                 )}
               </div>
 
+              {/* Host-Selectable Reveal Mode ('instant' vs 'after_all') + Reveal All Button */}
+              {(subRound === 'SUB1_SURVIVAL' || subRound === 'SUB2_SNAKE_DRAFT') && (
+                <div className="rounded-xl bg-slate-950 border border-indigo-500/40 p-3 flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-xs font-black text-indigo-300">
+                      🎛️ โหมดการเฉลยประตู:
+                    </span>
+                    <div className="inline-flex rounded-xl bg-slate-900 border border-slate-700 p-0.5">
+                      <button
+                        type="button"
+                        onClick={() => setGame1DoorRevealMode('instant')}
+                        className={`px-3 py-1 rounded-lg text-xs font-black flex items-center gap-1 transition cursor-pointer ${
+                          (round.doorRevealMode || 'instant') === 'instant'
+                            ? 'bg-amber-400 text-slate-950 shadow'
+                            : 'text-slate-300 hover:text-white'
+                        }`}
+                      >
+                        <Zap className="w-3.5 h-3.5" />
+                        <span>เฉลยทันทีที่เลือก (Instant)</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setGame1DoorRevealMode('after_all')}
+                        className={`px-3 py-1 rounded-lg text-xs font-black flex items-center gap-1 transition cursor-pointer ${
+                          round.doorRevealMode === 'after_all'
+                            ? 'bg-indigo-500 text-white shadow'
+                            : 'text-slate-300 hover:text-white'
+                        }`}
+                      >
+                        <Lock className="w-3.5 h-3.5" />
+                        <span>รอเลือกครบแล้วค่อยกดเฉลย (After All)</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {round.doorRevealMode === 'after_all' && (
+                    <SafeActionButton
+                      type="button"
+                      loadingText="กำลังเปิดเฉลยทั้งหมด..."
+                      disabled={
+                        round.status === 'REVEALED' ||
+                        !(round.snakeDraftPicks && round.snakeDraftPicks.length > 0)
+                      }
+                      onClick={() => {
+                        const res = revealAllDoors();
+                        if (res?.summary && res.summary.length > 0) {
+                          onShowFeedback(res.summary);
+                        }
+                      }}
+                      className="px-4 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-40 text-slate-950 font-black text-xs border-2 border-white shadow-lg flex items-center gap-1.5 cursor-pointer transition"
+                    >
+                      <Unlock className="w-3.5 h-3.5" />
+                      <span>
+                        เปิดเฉลยทั้งหมด (Reveal All •{' '}
+                        {(round.snakeDraftPicks || []).filter((p) => p.applied === false).length} บาน)
+                      </span>
+                    </SafeActionButton>
+                  )}
+                </div>
+              )}
+
               {/* Game 1 Fireballs (🔥 ลูกไฟ) & Offline Musical Chairs Spatial Seat-Assignment Matrix */}
               <div className="rounded-xl bg-slate-950 border border-amber-500/40 p-3 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-xs font-black text-amber-300">
                     {subRound === 'SUB3_POLARITY'
-                      ? '🪑 แผงระบุทีมนั่งเก้าอี้ดนตรี 8 ตัว (Game 1.3 — จิ้มเลือกทีมตามเก้าอี้จริงหน้าห้อง แล้วกดคำนวณคะแนนอัตโนมัติ)'
+                      ? `🪑 แผงระบุทีมนั่งเก้าอี้ดนตรี ${round.choiceCount} ตัว (Game 1.3 — จิ้มเลือกทีมตามเก้าอี้จริงหน้าห้อง แล้วกดคำนวณคะแนนอัตโนมัติ)`
                       : '🔥 แผงควบคุมลูกไฟประจำทีม (Game 1 Fireballs & จุดไฟคืนชีพ)'}
                   </span>
                   <span className="text-[10px] font-mono text-slate-400">
                     {subRound === 'SUB3_POLARITY'
-                      ? 'อันดับ #1 หรือ #8: นั่งถูก 1 ตัว +300 ฿ • เหมาถูกคู่ +700 ฿ • นั่งตัวอื่น -200 ฿'
+                      ? `อันดับ #1 หรือ #${round.choiceCount}: นั่งถูก 1 ตัว +300 ฿ • เหมาถูกคู่ +700 ฿`
                       : 'ลูกไฟ 🔥 ใช้เฉพาะในเกมที่ 1 เท่านั้น'}
                   </span>
                 </div>
 
                 {subRound === 'SUB3_POLARITY' ? (
-                  <div className="space-y-3">
-                    <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2">
-                      {round.choices.slice(0, 8).map((choice, idx) => {
-                        const assignedTid = round.offlineChairAssignments?.[choice.key] || null;
-                        const rank = choice.rank ?? 0;
-                        const isTargetSeat = rank === 1 || (rank > 0 && rank === round.choiceCount) || rank === 8;
-                        return (
-                          <div
-                            key={choice.key}
-                            className={`p-2 rounded-xl border flex flex-col justify-between gap-2 ${
-                              isTargetSeat
-                                ? 'bg-emerald-950/60 border-emerald-400'
-                                : 'bg-slate-900 border-slate-800'
-                            }`}
-                          >
-                            <div>
-                              <div className="flex items-center justify-between gap-1">
-                                <span className="text-[10px] font-mono font-black text-amber-300">
-                                  🪑 เก้าอี้ {idx + 1} ({choice.key})
-                                </span>
-                                {rank > 0 && (
-                                  <span
-                                    className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-black ${
-                                      isTargetSeat
-                                        ? 'bg-emerald-400 text-slate-950'
-                                        : 'bg-slate-800 text-slate-300'
-                                    }`}
-                                  >
-                                    #{rank}
-                                  </span>
-                                )}
-                              </div>
-                              <div className="text-[11px] font-bold text-white line-clamp-2 mt-1">
-                                {choice.label}
-                              </div>
-                            </div>
+                  (() => {
+                    const normalizedChairs = getNormalizedChairAssignments(round);
+                    const totalSelectedCount = Object.values(normalizedChairs).reduce(
+                      (sum, list) => sum + list.length,
+                      0
+                    );
+                    const activeTeamPillCls: Record<TeamId, string> = {
+                      team1: 'bg-rose-500 text-white border-white ring-2 ring-rose-300 shadow scale-[1.03]',
+                      team2: 'bg-emerald-400 text-slate-950 border-white ring-2 ring-emerald-200 shadow scale-[1.03]',
+                      team3: 'bg-amber-400 text-slate-950 border-white ring-2 ring-amber-200 shadow scale-[1.03]',
+                      team4: 'bg-sky-400 text-slate-950 border-white ring-2 ring-sky-200 shadow scale-[1.03]',
+                    };
 
-                            <div className="grid grid-cols-5 gap-1 pt-1 border-t border-slate-800">
-                              {TEAM_ORDER.map((tid) => {
-                                const active = assignedTid === tid;
-                                return (
-                                  <button
-                                    key={tid}
-                                    type="button"
-                                    onClick={() =>
-                                      assignOfflineChair(choice.key, active ? null : tid)
-                                    }
-                                    className={`py-1 rounded font-mono font-black text-[10px] border cursor-pointer transition ${
-                                      active
-                                        ? 'bg-amber-400 text-slate-950 border-white shadow'
-                                        : 'bg-slate-950 text-slate-300 border-slate-700 hover:border-amber-400/60'
-                                    }`}
-                                  >
-                                    T{teams[tid].number}
-                                  </button>
-                                );
-                              })}
+                    return (
+                      <div className="space-y-3">
+                        {/* Quick Controls: 8 vs 12 Chair Count + Clear All */}
+                        <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-800">
+                          <div className="flex items-center gap-2 text-xs">
+                            <span className="text-slate-300 font-bold">จำนวนเก้าอี้หน้าห้อง:</span>
+                            {[8, 12].map((cnt) => (
                               <button
+                                key={cnt}
                                 type="button"
-                                onClick={() => assignOfflineChair(choice.key, null)}
-                                className={`py-1 rounded font-bold text-[10px] border cursor-pointer transition ${
-                                  !assignedTid
-                                    ? 'bg-slate-700 text-white border-slate-500'
-                                    : 'bg-slate-950 text-slate-400 border-slate-800 hover:text-white'
+                                onClick={() => updateRoundConfig({ choiceCount: cnt })}
+                                className={`px-2.5 py-1 rounded-lg font-mono font-black text-xs border cursor-pointer transition ${
+                                  round.choiceCount === cnt
+                                    ? 'bg-amber-400 text-slate-950 border-white shadow'
+                                    : 'bg-slate-900 text-slate-300 border-slate-700 hover:border-amber-400/60'
                                 }`}
                               >
-                                ว่าง
+                                {cnt} ตัว (A–{cnt === 8 ? 'H' : 'L'})
                               </button>
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-
-                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                      <div className="flex flex-wrap items-center gap-2 text-xs">
-                        {TEAM_ORDER.map((tid) => {
-                          const seatedKeys = round.choices
-                            .slice(0, 8)
-                            .filter((c) => round.offlineChairAssignments?.[c.key] === tid)
-                            .map((c) => c.key);
-                          return (
-                            <span
-                              key={tid}
-                              className="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-800 text-slate-200 font-bold"
-                            >
-                              {teams[tid].icon} T{teams[tid].number}:{' '}
-                              <span className="text-amber-300 font-mono">
-                                {seatedKeys.length > 0 ? seatedKeys.join(', ') : 'ไม่ได้นั่ง'}
-                              </span>
+                            ))}
+                            <span className="text-[11px] text-emerald-300 font-bold ml-1">
+                              • กดเลือกทีมได้ตลอดทั้งระหว่างเล่นและหลังกด Reveal (รองรับหลายทีมต่อเก้าอี้)
                             </span>
-                          );
-                        })}
-                      </div>
+                          </div>
 
-                      <SafeActionButton
-                        type="button"
-                        loadingText="กำลังคำนวณคะแนน..."
-                        onClick={() => {
-                          const res = calculateAndAwardOfflineChairs();
-                          if (res?.summary && res.summary.length > 0) {
-                            onShowFeedback(res.summary);
-                          }
-                        }}
-                        className="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs border-2 border-white shadow-lg cursor-pointer transition"
-                      >
-                        💰 คำนวณและแจกคะแนนอัตโนมัติ (Calculate & Award)
-                      </SafeActionButton>
-                    </div>
-                  </div>
+                          <button
+                            type="button"
+                            onClick={clearAllOfflineChairs}
+                            disabled={totalSelectedCount === 0}
+                            className="px-3 py-1 rounded-lg bg-red-950/70 hover:bg-red-900 disabled:opacity-40 text-red-200 border border-red-500/50 text-xs font-black flex items-center gap-1 cursor-pointer transition"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            <span>ล้างการเลือกทั้งหมด (Clear All)</span>
+                          </button>
+                        </div>
+
+                        {/* Dynamic Chair Cards (Matches Active Question Choices A–H / A–L) */}
+                        <div
+                          className={`grid grid-cols-2 sm:grid-cols-4 gap-2 ${
+                            round.choiceCount > 8 ? 'lg:grid-cols-6' : 'lg:grid-cols-4 xl:grid-cols-8'
+                          }`}
+                        >
+                          {round.choices.slice(0, round.choiceCount).map((choice, idx) => {
+                            const seatedTeams = normalizedChairs[idx] || [];
+                            const rank = choice.rank ?? 0;
+                            const isTargetSeat =
+                              rank === 1 || (rank > 0 && rank === round.choiceCount);
+                            const hasAnyTeam = seatedTeams.length > 0;
+
+                            return (
+                              <div
+                                key={choice.key}
+                                className={`p-2.5 rounded-xl border-2 flex flex-col justify-between gap-2 transition ${
+                                  hasAnyTeam
+                                    ? 'bg-slate-900 border-amber-400 ring-1 ring-amber-400/50 shadow-md'
+                                    : isTargetSeat
+                                    ? 'bg-emerald-950/50 border-emerald-500/70'
+                                    : 'bg-slate-900 border-slate-800'
+                                }`}
+                              >
+                                <div>
+                                  <div className="flex items-center justify-between gap-1">
+                                    <span className="text-[10px] font-mono font-black text-amber-300">
+                                      🪑 เก้าอี้ {idx + 1} ({choice.key})
+                                    </span>
+                                    {rank > 0 && (
+                                      <span
+                                        className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-black ${
+                                          isTargetSeat
+                                            ? 'bg-emerald-400 text-slate-950'
+                                            : 'bg-slate-800 text-slate-300'
+                                        }`}
+                                      >
+                                        #{rank}
+                                      </span>
+                                    )}
+                                  </div>
+                                  <div className="text-[11px] font-bold text-white mt-1 leading-snug break-words">
+                                    {choice.label}
+                                  </div>
+                                </div>
+
+                                {/* Multi-Toggle Team Pills (100% Interactive Across Active & Reveal Phases) */}
+                                <div className="grid grid-cols-4 gap-1 pt-1.5 border-t border-slate-800">
+                                  {TEAM_ORDER.map((tid) => {
+                                    const active = seatedTeams.includes(tid);
+                                    return (
+                                      <button
+                                        key={tid}
+                                        type="button"
+                                        onClick={() => toggleOfflineChairTeam(idx, tid)}
+                                        className={`py-1.5 rounded-lg font-mono font-black text-[11px] border cursor-pointer transition ${
+                                          active
+                                            ? activeTeamPillCls[tid]
+                                            : 'bg-slate-950 text-slate-300 border-slate-700 hover:border-amber-400/70 hover:text-white'
+                                        }`}
+                                      >
+                                        T{teams[tid].number}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+
+                        {/* 4-Team Live Score Preview Strip + Award / Recalculate Controls */}
+                        <div className="rounded-xl bg-slate-900 border border-slate-800 p-2.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                          <div className="flex flex-wrap items-center gap-2 text-xs">
+                            <span className="text-[11px] font-mono font-black text-slate-400 uppercase">
+                              พรีวิวคะแนนสด:
+                            </span>
+                            {TEAM_ORDER.map((tid) => {
+                              const preview = scoreGame13ChairAssignment(round, tid);
+                              const deltaCls =
+                                preview.delta > 0
+                                  ? 'text-emerald-300 border-emerald-500/50 bg-emerald-950/60'
+                                  : preview.delta < 0
+                                  ? 'text-rose-300 border-rose-500/50 bg-rose-950/60'
+                                  : 'text-slate-200 border-slate-700 bg-slate-950';
+                              return (
+                                <span
+                                  key={tid}
+                                  className={`px-2.5 py-1 rounded-lg border font-bold ${deltaCls}`}
+                                >
+                                  {teams[tid].icon} T{teams[tid].number} ({preview.chairCount} เก้าอี้
+                                  {preview.chairs.length > 0 ? `: ${preview.chairs.join(',')}` : ''}):{' '}
+                                  <span className="font-mono font-black">
+                                    {preview.delta > 0 ? `+${preview.delta}` : preview.delta} ฿
+                                  </span>
+                                </span>
+                              );
+                            })}
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-2 shrink-0">
+                            <SafeActionButton
+                              type="button"
+                              disabled={Boolean(round.offlineChairsAwarded)}
+                              loadingText="กำลังคำนวณคะแนน..."
+                              onClick={() => {
+                                const res = calculateAndAwardOfflineChairs();
+                                if (res?.summary && res.summary.length > 0) {
+                                  onShowFeedback(res.summary);
+                                }
+                              }}
+                              className="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:bg-slate-800 disabled:text-emerald-300 disabled:border-emerald-500/40 text-slate-950 font-black text-xs border-2 border-white shadow-lg cursor-pointer transition"
+                            >
+                              {round.offlineChairsAwarded
+                                ? '✅ แจกคะแนนข้อนี้แล้ว'
+                                : '💰 คำนวณและแจกคะแนนตามจริง (Calculate & Award)'}
+                            </SafeActionButton>
+
+                            {round.offlineChairsAwarded && (
+                              <SafeActionButton
+                                type="button"
+                                loadingText="กำลังคำนวณใหม่..."
+                                onClick={() => {
+                                  const res = calculateAndAwardOfflineChairs({ allowReaward: true });
+                                  if (res?.summary && res.summary.length > 0) {
+                                    onShowFeedback(res.summary);
+                                  }
+                                }}
+                                className="px-3 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs border border-white shadow cursor-pointer transition"
+                              >
+                                ✏️ แก้ไขและคำนวณใหม่
+                              </SafeActionButton>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })()
                 ) : (
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
                     {TEAM_ORDER.map((tid) => {
@@ -618,6 +817,9 @@ export const Game1DoorsWorkspace: React.FC<Game1DoorsWorkspaceProps> = ({
                   const rank = choice.rank ?? 0;
                   const isUnranked = rank <= 0;
                   const isSafe = !isUnranked && rank >= safeMin && rank <= safeMax;
+                  const deferredPick = !choice.isOpened
+                    ? (round.snakeDraftPicks || []).find((p) => p.doorKey === choice.key)
+                    : undefined;
                   return (
                     <div
                       key={choice.key}
@@ -626,6 +828,8 @@ export const Game1DoorsWorkspace: React.FC<Game1DoorsWorkspaceProps> = ({
                           ? isSafe
                             ? 'bg-emerald-950/70 border-emerald-400'
                             : 'bg-red-950/60 border-red-500'
+                          : deferredPick
+                          ? 'bg-indigo-950/70 border-indigo-400'
                           : isUnranked
                           ? 'bg-slate-950 border-amber-500/50'
                           : isSafe
@@ -662,7 +866,7 @@ export const Game1DoorsWorkspace: React.FC<Game1DoorsWorkspaceProps> = ({
                             )}
                           </select>
                         </div>
-                        <div className="text-xs text-white font-semibold mt-1.5 line-clamp-2">
+                        <div className="text-xs text-white font-semibold mt-1.5">
                           {choice.label}
                         </div>
                       </div>
@@ -672,6 +876,8 @@ export const Game1DoorsWorkspace: React.FC<Game1DoorsWorkspaceProps> = ({
                           className={`px-1.5 py-0.5 rounded text-[10px] font-black ${
                             choice.isOpened
                               ? 'bg-amber-400 text-slate-950'
+                              : deferredPick
+                              ? 'bg-indigo-500 text-white'
                               : isUnranked
                               ? 'bg-amber-950/80 text-amber-300'
                               : isSafe
@@ -681,6 +887,8 @@ export const Game1DoorsWorkspace: React.FC<Game1DoorsWorkspaceProps> = ({
                         >
                           {choice.isOpened
                             ? 'เปิดแล้ว'
+                            : deferredPick
+                            ? `🔒 เลือกโดย T${teams[deferredPick.teamId]?.number}`
                             : isUnranked
                             ? 'ยังไม่ตั้ง Rank'
                             : isSafe

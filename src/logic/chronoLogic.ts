@@ -11,6 +11,7 @@ import {
   ChronoKillFeedEntry,
   ChronoRawAttack,
   ChronoSpinResult,
+  ChronoSpinSpeed,
   ChronoTacticalEventEffect,
   ChronoTeamTacticalSummary,
   ChronoWheelWedge,
@@ -156,52 +157,52 @@ export interface GachaEffectMeta {
 
 export const CHRONO_GACHA_EFFECTS: readonly GachaEffectMeta[] = [
   {
-    id: 'NORMAL',
-    weight: 17,
-    title: '1. Normal',
-    subtitle: 'หมุนปกติ สมูทเข้าเป้า',
-    badge: '17%',
-    durationMs: 3400,
+    id: 'FALSE_STOP_BOUNCE',
+    weight: 16,
+    title: '1. False Stop Bounce',
+    subtitle: 'เหมือนจะหยุดแล้วแต่เด้งต่อเรื่อยๆ ชวนลุ้นสุดขีด!',
+    badge: '16%',
+    durationMs: 7600,
   },
   {
-    id: 'SPEEDSTER',
+    id: 'DROP_AND_REPLACE',
+    weight: 14,
+    title: '2. Drop & Replace',
+    subtitle: 'หมุนเสร็จกำลังจะประกาศ — วงล้อหล่นเปลี่ยนผลเป็นอีกอัน!',
+    badge: '14%',
+    durationMs: 8000,
+  },
+  {
+    id: 'ARROW_TROLL',
     weight: 12,
-    title: '2. Speedster',
-    subtitle: 'หมุนติดเทอร์โบ เบรกล้อตาย',
+    title: '3. Arrow Troll',
+    subtitle: 'ลูกศรหมุนหนีไปหยุดที่ช่องใหม่ — ล็อกผลตรงจุดที่ลูกศรหยุดทันที!',
     badge: '12%',
-    durationMs: 1900,
+    durationMs: 7200,
   },
   {
     id: 'BOUNCE',
-    weight: 12,
-    title: '3. Bounce',
+    weight: 10,
+    title: '4. Bounce',
     subtitle: 'เลยเป้า 2 ช่อง แล้วเด้งสปริงกลับ',
-    badge: '12%',
-    durationMs: 3900,
+    badge: '10%',
+    durationMs: 6800,
   },
   {
     id: 'SLIDE',
     weight: 10,
-    title: '4. Slide',
+    title: '5. Slide',
     subtitle: 'หยุดก่อน 3 ช่อง แล้วสไลด์ไหลเข้าเป้า',
     badge: '10%',
-    durationMs: 4100,
+    durationMs: 7000,
   },
   {
     id: 'TEASE',
     weight: 10,
-    title: '5. Tease',
+    title: '6. Tease',
     subtitle: 'ค้างหมิ่นเหม่ตรงเส้นแบ่ง แล้วดีดเข้าเป้า',
     badge: '10%',
-    durationMs: 4300,
-  },
-  {
-    id: 'SNAIL',
-    weight: 8,
-    title: '6. Snail',
-    subtitle: 'คลานช้าบีบหัวใจสุดขีดกว่าจะหยุด',
-    badge: '8%',
-    durationMs: 5400,
+    durationMs: 7200,
   },
   {
     id: 'GLITCH',
@@ -209,72 +210,119 @@ export const CHRONO_GACHA_EFFECTS: readonly GachaEffectMeta[] = [
     title: '7. Glitch',
     subtitle: 'กระตุก RGB Warp 3 ช่องแล้ววาร์ปเข้าเป้า',
     badge: '8%',
-    durationMs: 3700,
+    durationMs: 6600,
   },
   {
     id: 'FAKE_OUT',
-    weight: 6,
+    weight: 8,
     title: '8. Fake Out',
     subtitle: 'หยุดหลอก 1 วิ (ครามปุสขำ) แล้วดีดเข้าเป้าจริง',
-    badge: '6%',
-    durationMs: 4600,
-  },
-  {
-    id: 'ARROW_TROLL',
-    weight: 6,
-    title: '9. Arrow Troll',
-    subtitle: 'เข็มชี้เดินไปเกี่ยวลากวงล้อกลับมาหาตัว!',
-    badge: '6%',
-    durationMs: 4700,
+    badge: '8%',
+    durationMs: 7400,
   },
   {
     id: 'ARROW_CHASE',
-    weight: 5,
-    title: '10. Arrow Chase',
+    weight: 6,
+    title: '9. Arrow Chase',
     subtitle: 'เข็มวิ่งหนีรอบขอบล้อ จนวงล้อต้องหมุนไล่จับ!',
-    badge: '5%',
-    durationMs: 4900,
+    badge: '6%',
+    durationMs: 7800,
   },
   {
     id: 'WEDGE_EXPAND',
     weight: 6,
-    title: '11. Wedge Expand',
+    title: '10. Wedge Expand',
     subtitle: 'ช่องเป้าหมายอยู่ไกลลิบ พองขยายเบียดช่องอื่นจนเข้าใต้เข็ม!',
     badge: '6%',
-    durationMs: 4800,
+    durationMs: 7600,
   },
 ] as const;
 
-export function getGachaSpinDurationMs(effect: ChronoGachaEffectId): number {
-  return CHRONO_GACHA_EFFECTS.find((e) => e.id === effect)?.durationMs ?? 3600;
+export function getSpinSpeedMultiplier(speed?: ChronoSpinSpeed): number {
+  if (speed === 'fast') return 0.68;
+  if (speed === 'suspense') return 1.45;
+  return 1.0;
+}
+
+export function getGachaSpinDurationMs(
+  effect: ChronoGachaEffectId,
+  speed?: ChronoSpinSpeed
+): number {
+  const base = CHRONO_GACHA_EFFECTS.find((e) => e.id === effect)?.durationMs ?? 5000;
+  return Math.round(base * getSpinSpeedMultiplier(speed));
 }
 
 /**
- * Pure deterministic Weighted Randomizer for the 11 Gacha Wheel animations.
+ * Pure deterministic Weighted Randomizer for the 10 dramatic Gacha Wheel animations.
  * - If `forcedEffect` is a valid effect ID (and not `'AUTO'`), returns `forcedEffect` immediately.
- * - Otherwise uses `rngValue` in `[0, 1)` against the 100% cumulative weight table.
+ * - Excludes any `usedAnimations` already played in the current round so animations never repeat.
  */
 export function selectWeightedGachaEffect(
   rngValue: number = Math.random(),
-  forcedEffect?: ChronoGachaEffectId | 'AUTO' | null
+  forcedEffect?: ChronoGachaEffectId | 'AUTO' | null,
+  usedAnimations: ChronoGachaEffectId[] = []
 ): ChronoGachaEffectId {
   if (forcedEffect && forcedEffect !== 'AUTO') {
     const valid = CHRONO_GACHA_EFFECTS.find((e) => e.id === forcedEffect);
     if (valid) return valid.id;
   }
 
-  const totalWeight = CHRONO_GACHA_EFFECTS.reduce((sum, e) => sum + e.weight, 0);
+  const usedSet = new Set(usedAnimations);
+  const candidates = CHRONO_GACHA_EFFECTS.filter((e) => !usedSet.has(e.id));
+  const pool = candidates.length > 0 ? candidates : CHRONO_GACHA_EFFECTS;
+
+  const totalWeight = pool.reduce((sum, e) => sum + e.weight, 0);
   const clampedRng = Math.max(0, Math.min(0.999999, rngValue));
   const roll = clampedRng * totalWeight;
 
   let cumulative = 0;
-  for (const effect of CHRONO_GACHA_EFFECTS) {
+  for (const effect of pool) {
     cumulative += effect.weight;
     if (roll < cumulative) {
       return effect.id;
     }
   }
-  return 'NORMAL';
+  return pool[0].id;
+}
+
+/**
+ * Event Timing Rule for Game 2.2:
+ * - First 2 questions (e.g. tj-4, tj-5 / demo-tj-4, demo-tj-5): Resolve Event BEFORE placing/answering.
+ * - Final question (e.g. tj-6 / demo-tj-6): Resolve Event AFTER placing/answering.
+ */
+export function shouldSpinChronoEventBeforeQuestion(round: RoundConfig): boolean {
+  const pid = round.presetId || '';
+  if (pid.endsWith('-6')) {
+    return false;
+  }
+  return true;
+}
+
+/**
+ * Returns the exact enforced phase sequence for Game 2.2 sub-rounds:
+ * - 2.2.1 & 2.2.2: Spin Wheel -> Event -> Bomb/Shield Placement -> Kill Feed -> Answer
+ * - 2.2.3 (final): Spin Wheel -> Bomb/Shield Placement FIRST -> Event AFTER -> Kill Feed -> Answer
+ */
+export function getChronoSub2PhaseSequence(
+  round: RoundConfig
+): Array<'SPIN_WHEEL' | 'GAME2_2_EVENT' | 'GAME2_2_TACTICAL_ALLOCATE' | 'GAME2_2_TACTICAL_REVEAL' | 'YEAR_GUESS'> {
+  return shouldSpinChronoEventBeforeQuestion(round)
+    ? ['SPIN_WHEEL', 'GAME2_2_EVENT', 'GAME2_2_TACTICAL_ALLOCATE', 'GAME2_2_TACTICAL_REVEAL', 'YEAR_GUESS']
+    : ['SPIN_WHEEL', 'GAME2_2_TACTICAL_ALLOCATE', 'GAME2_2_EVENT', 'GAME2_2_TACTICAL_REVEAL', 'YEAR_GUESS'];
+}
+
+/**
+ * Returns the starting phase when continuing to the next Game 2.2 question
+ * after teams have already spun the 12-wedge wheel:
+ * - 2.2.1 & 2.2.2: start at `GAME2_2_EVENT` (Event before Bombs)
+ * - 2.2.3: start at `GAME2_2_TACTICAL_ALLOCATE` (Bombs before Event)
+ */
+export function getInitialContinuingSub2Phase(
+  round: RoundConfig
+): 'GAME2_2_EVENT' | 'GAME2_2_TACTICAL_ALLOCATE' {
+  return shouldSpinChronoEventBeforeQuestion(round)
+    ? 'GAME2_2_EVENT'
+    : 'GAME2_2_TACTICAL_ALLOCATE';
 }
 
 /**
@@ -501,7 +549,7 @@ export const CHRONO_BRUTAL_EVENTS: readonly ChronoBrutalEventMeta[] = [
   {
     id: 'HOARDER_TAX',
     icon: '💸',
-    title: '1. ภาษีคนตุนของ (Hoarder’s Tax)',
+    title: 'ภาษีคนตุนของ (Hoarder’s Tax)',
     ruleSummary:
       'ทีมที่มีไอเทมรวมในกระเป๋าเกิน 8 ชิ้น ถูกครามปุสริบของทันที 2 ชิ้น (ริบกับดักก่อน ถ้าไม่พอจะริบโล่แทน)!',
     timing: 'IMMEDIATE',
@@ -509,7 +557,7 @@ export const CHRONO_BRUTAL_EVENTS: readonly ChronoBrutalEventMeta[] = [
   {
     id: 'MANDATORY_MAYHEM',
     icon: '🧨',
-    title: '2. กฎบังคับสาด (Mandatory Mayhem)',
+    title: 'กฎบังคับสาด (Mandatory Mayhem)',
     ruleSummary:
       'ทีมที่มีกับดักตั้งแต่ 3 ลูกขึ้นไป หากไม่ปาเลยในรอบนี้ ถูกหักเงิน 300 เหรียญทันที!',
     timing: 'TACTICAL_RULE',
@@ -517,7 +565,7 @@ export const CHRONO_BRUTAL_EVENTS: readonly ChronoBrutalEventMeta[] = [
   {
     id: 'MIRROR_CURSE',
     icon: '🪞',
-    title: '3. คำสาปสะท้อนกลับ (Mirror Curse)',
+    title: 'คำสาปสะท้อนกลับ (Mirror Curse)',
     ruleSummary:
       'หากทีมใดปาระเบิดใส่เป้าหมายเดียวกันเกิน 2 ลูกในรอบนี้ จะมีระเบิดจริง 1 ลูกสะท้อนกลับมาโดนตัวเองแบบทะลุโล่!',
     timing: 'TACTICAL_RULE',
@@ -525,7 +573,7 @@ export const CHRONO_BRUTAL_EVENTS: readonly ChronoBrutalEventMeta[] = [
   {
     id: 'SHIELD_SHATTER',
     icon: '🔨',
-    title: '4. โล่เปราะบาง (Shield Shatter)',
+    title: 'โล่เปราะบาง (Shield Shatter)',
     ruleSummary:
       'ในรอบนี้ยกโล่ได้สูงสุดแค่ 1 ใบ! หากทีมใดโลภเปิดโล่เกิน 1 ใบ โล่ที่ยกจะแตกสลายทั้งหมด!',
     timing: 'TACTICAL_RULE',
@@ -533,7 +581,7 @@ export const CHRONO_BRUTAL_EVENTS: readonly ChronoBrutalEventMeta[] = [
   {
     id: 'RICHEST_TARGET',
     icon: '👑',
-    title: '5. หมายหัวคนรวย (Richest Target)',
+    title: 'หมายหัวคนรวย (Richest Target)',
     ruleSummary:
       'ทีมที่รวยเป็นอันดับ 1 ในปัจจุบัน (รวมถึงอันดับ 1 ร่วม) ห้ามยกโล่ป้องกันตัวในรอบนี้เด็ดขาด!',
     timing: 'TACTICAL_RULE',
@@ -541,7 +589,7 @@ export const CHRONO_BRUTAL_EVENTS: readonly ChronoBrutalEventMeta[] = [
   {
     id: 'KRAMPUS_REDISTRIBUTION',
     icon: '⚖️',
-    title: '6. ปล้นคนรวยแจกคนจน (Krampus Redistribution)',
+    title: 'ปล้นคนรวยแจกคนจน (Krampus Redistribution)',
     ruleSummary:
       'หากทีมที่ถือของเยอะสุดกับน้อยสุดห่างกันตั้งแต่ 5 ชิ้นขึ้นไป ทีมของเยอะสุดต้องโอนของ 2 ชิ้นให้ทีมของน้อยสุดทันที!',
     timing: 'IMMEDIATE',
@@ -549,7 +597,7 @@ export const CHRONO_BRUTAL_EVENTS: readonly ChronoBrutalEventMeta[] = [
   {
     id: 'DOUBLE_BLOOD',
     icon: '🩸',
-    title: '7. คืนเลือดเดือด (Double Blood)',
+    title: 'คืนเลือดเดือด (Double Blood)',
     ruleSummary:
       'ทีมที่โดนกับดักทะลุโล่แล้วทายพลาดในข้อนี้ จะโดนหักเหรียญเป็น 2 เท่า!',
     timing: 'QUESTION_MODIFIER',
@@ -557,7 +605,7 @@ export const CHRONO_BRUTAL_EVENTS: readonly ChronoBrutalEventMeta[] = [
   {
     id: 'TRAP_SWAP',
     icon: '🔄',
-    title: '8. สลับกระเป๋ากับดัก (Trap Swap)',
+    title: 'สลับกระเป๋ากับดัก (Trap Swap)',
     ruleSummary:
       'ทีมที่ถือกับดักเหลือเยอะที่สุด กับ ทีมที่ถือกับดักเหลือน้อยที่สุด ต้องสลับจำนวนกับดักกันเดี๋ยวนี้!',
     timing: 'IMMEDIATE',
@@ -684,8 +732,12 @@ export function settleChronoWheelSpinToState(next: KrampusGameState): boolean {
   const lastSpin = r.chronoLastSpin;
   if (!lastSpin) return false;
 
-  const { teamId, targetWedgeIndex } = lastSpin;
-  const wedge = CHRONO_WHEEL_WEDGES[targetWedgeIndex] || CHRONO_WHEEL_WEDGES[0];
+  const { teamId, targetWedgeIndex, secondaryWedgeIndex, gachaEffect } = lastSpin;
+  const awardedWedgeIndex =
+    gachaEffect === 'DROP_AND_REPLACE' && typeof secondaryWedgeIndex === 'number'
+      ? secondaryWedgeIndex
+      : targetWedgeIndex;
+  const wedge = CHRONO_WHEEL_WEDGES[awardedWedgeIndex] || CHRONO_WHEEL_WEDGES[0];
   const activeTeams = getActiveTeamIds(next.teams);
   const spinOrder =
     r.chronoSpinOrder && r.chronoSpinOrder.length > 0 ? r.chronoSpinOrder : activeTeams;
@@ -694,7 +746,7 @@ export function settleChronoWheelSpinToState(next: KrampusGameState): boolean {
   r.chronoSpinOrder = spinOrder;
   r.chronoSpunWedges = {
     ...(r.chronoSpunWedges || {}),
-    [teamId]: targetWedgeIndex,
+    [teamId]: awardedWedgeIndex,
   };
   r.chronoQuotas = {
     ...(r.chronoQuotas || {}),
@@ -791,13 +843,22 @@ export function applyChronoWheelSpinToState(
 
   const effectiveForced =
     options?.forcedEffect !== undefined ? options.forcedEffect : r.chronoForcedGachaEffect;
-  const gachaEffect = selectWeightedGachaEffect(options?.rngEffect, effectiveForced);
-  const durationMs = getGachaSpinDurationMs(gachaEffect);
+  const usedAnimations = r.chronoUsedAnimations || [];
+  const gachaEffect = selectWeightedGachaEffect(options?.rngEffect, effectiveForced, usedAnimations);
+  const durationMs = getGachaSpinDurationMs(gachaEffect, r.chronoSpinSpeed);
+  const secondaryWedgeIndex =
+    gachaEffect === 'DROP_AND_REPLACE'
+      ? (targetWedgeIndex + 3) % CHRONO_WHEEL_WEDGES.length
+      : undefined;
+  const lockedArrowDeg = gachaEffect === 'ARROW_TROLL' ? 60 : undefined;
 
   r.chronoSpinOrder = spinOrder;
+  r.chronoUsedAnimations = Array.from(new Set([...usedAnimations, gachaEffect]));
   const spinResult: ChronoSpinResult = {
     teamId,
     targetWedgeIndex,
+    ...(typeof secondaryWedgeIndex === 'number' ? { secondaryWedgeIndex } : {}),
+    ...(typeof lockedArrowDeg === 'number' ? { lockedArrowDeg } : {}),
     gachaEffect,
     spinId: `spin-${teamId}-${now}-${Math.random().toString(36).slice(2, 6)}`,
     timestamp: now,
@@ -1469,4 +1530,97 @@ export function applyChronoClaimToState(
     locked: true,
   };
   return true;
+}
+
+// ============================================================================
+// 5. GAME 2.3 — OFFLINE CHRONO MUSICAL CHAIRS (UNLIMITED MULTI-CHAIR SCORING)
+// ============================================================================
+
+export interface ChronoChairBreakDownItem {
+  chairIndex: number;
+  year: number;
+  diff: number;
+  delta: number;
+}
+
+export interface OfflineChronoTeamScore {
+  teamId: TeamId;
+  chairCount: number;
+  years: number[];
+  perChairBreakdown: ChronoChairBreakDownItem[];
+  coinDelta: number;
+}
+
+/**
+ * Pure per-chair accuracy formula for Game 2.3 (Chrono Musical Chairs):
+ * - Exact match (`diff === 0`): `+1,000 ฿`
+ * - Close (`1 <= diff <= 2`): `+400 ฿`
+ * - Far (`diff >= 3`): `-Math.min(1000, diff * 100) ฿`
+ */
+export function calculateSingleChronoChairDelta(
+  year: number,
+  correctYear: number
+): { diff: number; delta: number; label: string } {
+  const diff = Math.abs(year - correctYear);
+  if (diff === 0) {
+    return { diff, delta: 1000, label: '🎯 ตรงเป๊ะ! (+1,000 ฿)' };
+  }
+  if (diff <= 2) {
+    return { diff, delta: 400, label: `✨ ห่าง ${diff} ปี (+400 ฿)` };
+  }
+  const penalty = Math.min(1000, diff * 100);
+  return {
+    diff,
+    delta: -penalty,
+    label: `💥 ห่าง ${diff} ปี (-${penalty.toLocaleString()} ฿)`,
+  };
+}
+
+/**
+ * Evaluates EVERY occupied chair individually (`year = startYear + chairIndex`)
+ * and sums the Chrono accuracy deltas across all chairs occupied by each team.
+ * - Supports unlimited chairs per team (`0..10`) and multiple teams sharing the same chair.
+ * - Teams with 0 chairs selected receive `coinDelta = 0`.
+ */
+export function calculateOfflineChronoScores(
+  chairAssignments: Record<number, string[]> | undefined,
+  startYear: number,
+  correctYear: number
+): Record<TeamId, OfflineChronoTeamScore> {
+  const result: Record<TeamId, OfflineChronoTeamScore> = {
+    team1: { teamId: 'team1', chairCount: 0, years: [], perChairBreakdown: [], coinDelta: 0 },
+    team2: { teamId: 'team2', chairCount: 0, years: [], perChairBreakdown: [], coinDelta: 0 },
+    team3: { teamId: 'team3', chairCount: 0, years: [], perChairBreakdown: [], coinDelta: 0 },
+    team4: { teamId: 'team4', chairCount: 0, years: [], perChairBreakdown: [], coinDelta: 0 },
+  };
+
+  if (!chairAssignments) {
+    return result;
+  }
+
+  const sortedIndices = Object.keys(chairAssignments)
+    .map((k) => Number(k))
+    .filter((idx) => Number.isInteger(idx) && idx >= 0)
+    .sort((a, b) => a - b);
+
+  for (const chairIndex of sortedIndices) {
+    const rawTeams = chairAssignments[chairIndex];
+    if (!Array.isArray(rawTeams) || rawTeams.length === 0) continue;
+
+    const year = startYear + chairIndex;
+    const { diff, delta } = calculateSingleChronoChairDelta(year, correctYear);
+    const uniqueTeams = Array.from(new Set(rawTeams));
+
+    for (const rawTid of uniqueTeams) {
+      if (rawTid === 'team1' || rawTid === 'team2' || rawTid === 'team3' || rawTid === 'team4') {
+        const entry = result[rawTid];
+        entry.chairCount += 1;
+        entry.years.push(year);
+        entry.perChairBreakdown.push({ chairIndex, year, diff, delta });
+        entry.coinDelta += delta;
+      }
+    }
+  }
+
+  return result;
 }

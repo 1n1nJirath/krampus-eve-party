@@ -3,10 +3,9 @@ import { EyeOff, Flame, Skull } from 'lucide-react';
 import { useGame } from '../../context/GameContext';
 import {
   CURSE_CATALOG,
-  DEFAULT_LAST_MAN_PART1_QUESTIONS,
-  DEFAULT_LAST_MAN_PART2_QUESTIONS,
   getActiveTeamIds,
 } from '../../data/initialData';
+import { getQuestionsForMode } from '../../logic/questionModeLogic';
 import { SafeActionButton } from '../SafeActionButton';
 import { RoundStepperBar } from './RoundStepperBar';
 
@@ -29,6 +28,7 @@ export const Game4LmsWorkspace: React.FC<Game4LmsWorkspaceProps> = ({ onGoToFina
     advanceFromLastManMinigame,
     triggerLastManFreezeWarning,
     penalizeLastManCurseViolation,
+    rollRandomCursesForKillingFloor,
     startLastManPart2Escape,
     openLastManPart2Question,
     revealLastManPart2Question,
@@ -48,8 +48,9 @@ export const Game4LmsWorkspace: React.FC<Game4LmsWorkspaceProps> = ({ onGoToFina
   const isFreestyleOnAir =
     round.gameStage === 'TRIVIA_MURDER' && !round.lastMan && round.id.startsWith('free-');
   const lms = round.lastMan;
-  const p1List = state.lastManPart1Questions || DEFAULT_LAST_MAN_PART1_QUESTIONS;
-  const p2List = state.lastManPart2Questions || DEFAULT_LAST_MAN_PART2_QUESTIONS;
+  const fallbackBank = getQuestionsForMode(state.gameMode || 'live');
+  const p1List = state.lastManPart1Questions || fallbackBank.lastManPart1Questions;
+  const p2List = state.lastManPart2Questions || fallbackBank.lastManPart2Questions;
   const active = getActiveTeamIds(teams);
 
   const isPart2Phase = Boolean(
@@ -79,7 +80,7 @@ export const Game4LmsWorkspace: React.FC<Game4LmsWorkspaceProps> = ({ onGoToFina
           </h2>
           {isOnAir && lms && (
             <span className="px-2 py-0.5 rounded-full bg-rose-500/20 border border-rose-400 text-rose-200 text-[10px] font-mono font-black">
-              {lms.phase} • R{lms.part1Round}/4
+              {lms.phase} • R{lms.part1Round}/5
             </span>
           )}
         </div>
@@ -256,6 +257,26 @@ export const Game4LmsWorkspace: React.FC<Game4LmsWorkspaceProps> = ({ onGoToFina
               </SafeActionButton>
             </div>
           )}
+
+          {/* Mandatory Flashing Curse Reminder Banner */}
+          {!isPart2Phase &&
+            !lms.curseRolledThisRound &&
+            (lms.phase === 'PART1_BLACK_MARKET' || lms.phase === 'PART1_MINIGAME') &&
+            active.some((tid) => !lms.teamStates[tid].isGhost && lms.teamStates[tid].inKillingFloor) && (
+              <div className="rounded-2xl bg-[#4A0E17] border-2 border-[#F6C76A] p-3.5 flex flex-wrap items-center justify-between gap-3 shadow-[0_0_24px_rgba(246,199,106,0.45)] animate-pulse">
+                <div className="text-xs sm:text-sm font-black text-[#F6C76A]">
+                  ⚠️ แจ้งเตือน: ถึงเวลาสุ่มคำสาป! กดสุ่มคำสาปให้ทีมบนลานประหารก่อนไปขั้นถัดไป
+                </div>
+                <SafeActionButton
+                  type="button"
+                  showSpinner={false}
+                  onClick={rollRandomCursesForKillingFloor}
+                  className="min-h-[48px] px-4 py-2 rounded-xl bg-[#F6C76A] hover:bg-amber-300 text-[#120D0D] font-black text-xs shadow cursor-pointer shrink-0"
+                >
+                  🎲 สุ่มคำสาปให้ทีมบนลานประหาร
+                </SafeActionButton>
+              </div>
+            )}
 
           {/* ================= PART 1 TAB ================= */}
           {subTab === 'PART1' && (() => {
@@ -527,12 +548,12 @@ export const Game4LmsWorkspace: React.FC<Game4LmsWorkspaceProps> = ({ onGoToFina
                   onToggleBriefing={() => updateRoundConfig({ briefingOpen: !round.briefingOpen })}
                   step1={{
                     label: '1. รีสตาร์ท/เข้าช่วง 2 (Standby)',
-                    sublabel: 'แปลง 400 ฿ = +1 ขั้น • โชว์เฉพาะเบาะแส',
+                    sublabel: 'แปลง 400 ฿ = +1 ขั้น • เปิดคำถามก่อนจับเวลา',
                     onClick: startLastManPart2Escape,
                   }}
                   step2={{
-                    label: '2. ▶️ เปิดคำถาม + ปลดล็อก A/B/C',
-                    sublabel: 'ขึ้นตัวเลือก 3 สี & เริ่มจับเวลา',
+                    label: '2. ▶️ เริ่มจับเวลา 60 วิ + ปลดล็อกปุ่มตอบ',
+                    sublabel: 'ปลดล็อกปุ่มบนมือถือ & เริ่มจับเวลา 60 วิ',
                     disabled: !isClueStandby,
                     onClick: openLastManPart2Question,
                   }}
@@ -557,8 +578,8 @@ export const Game4LmsWorkspace: React.FC<Game4LmsWorkspaceProps> = ({ onGoToFina
                           },
                         }
                       : {
-                          label: '4. ⏭️ ข้อถัดไป (Standby เบาะแส)',
-                          sublabel: 'โหลดเบาะแสข้อต่อไป & ล็อกปุ่ม A/B/C',
+                          label: '4. ⏭️ ข้อถัดไป (Standby เปิดโจทย์)',
+                          sublabel: 'โหลดคำถามข้อต่อไป & รอ Admin กดจับเวลา',
                           disabled: !isPart2Phase,
                           onClick: nextLastManPart2Question,
                         }
@@ -577,7 +598,7 @@ export const Game4LmsWorkspace: React.FC<Game4LmsWorkspaceProps> = ({ onGoToFina
                 <div className="rounded-2xl bg-slate-900 border border-slate-800 p-4 space-y-2.5">
                   <div className="flex items-center justify-between text-xs">
                     <span className="font-black text-white">
-                      🪜 สถานะบันไดหนีตาย (ข้อ {lms.part2QuestionIndex + 1}/{p2List.length})
+                      🪜 สถานะบันไดหนีตาย (เกมที่ 4 · พาร์ทที่ 2 · ข้อที่ {lms.part2QuestionIndex + 1})
                     </span>
                     <span className="px-2 py-0.5 rounded bg-red-950 border border-red-500/60 text-red-300 font-mono font-bold">
                       👹 Krampus อยู่ขั้น: {lms.krampusStep}/25

@@ -7,11 +7,13 @@ import { triggerHaptic } from '../utils/haptics';
 interface CountdownTimerProps {
   size?: 'sm' | 'md' | 'lg';
   autoLockOnZero?: boolean;
+  showFullScreenWarning?: boolean;
 }
 
 export const CountdownTimer: React.FC<CountdownTimerProps> = ({
   size = 'md',
   autoLockOnZero = false,
+  showFullScreenWarning = false,
 }) => {
   const { state, isHost, getAuthoritativeNow, lockRound } = useGame();
   const { round } = state;
@@ -25,8 +27,14 @@ export const CountdownTimer: React.FC<CountdownTimerProps> = ({
     soundFX.cancelScheduledCountdown();
   }, [round.id, round.status, round.timerEndAt, round.timerStartedAt]);
 
+  const isTimerRunning =
+    typeof round.isTimerRunning === 'boolean'
+      ? round.isTimerRunning
+      : round.status === 'ACTIVE' &&
+        (round.timerEndAt !== null || round.timerStartedAt !== null);
+
   useEffect(() => {
-    if (round.status !== 'ACTIVE' || (round.timerEndAt === null && round.timerStartedAt === null)) {
+    if (!isTimerRunning || (round.timerEndAt === null && round.timerStartedAt === null)) {
       soundFX.cancelScheduledCountdown();
       if (round.timerRemainingMs !== null) {
         setDisplaySeconds(Math.max(0, Math.ceil(round.timerRemainingMs / 1000)));
@@ -72,13 +80,14 @@ export const CountdownTimer: React.FC<CountdownTimerProps> = ({
     };
 
     tick();
-    const interval = setInterval(tick, 150);
+    const interval = setInterval(tick, 100);
     return () => {
       clearInterval(interval);
     };
   }, [
     round.id,
     round.status,
+    isTimerRunning,
     round.timerEndAt,
     round.timerStartedAt,
     round.timerRemainingMs,
@@ -106,11 +115,13 @@ export const CountdownTimer: React.FC<CountdownTimerProps> = ({
 
   return (
     <>
-      {/* Full-Screen Pulsing Crimson Vignette on /display during final 5 seconds */}
-      {size === 'lg' && isCriticalFinal5 && (
+      {/* Full-Screen Pulsing Crimson Alert on /display during final 10 seconds */}
+      {(size === 'lg' || showFullScreenWarning) && isUrgent && (
         <div
           aria-hidden="true"
-          className="pointer-events-none fixed inset-0 z-40 animate-final-5s-vignette"
+          className={`pointer-events-none fixed inset-0 z-40 ${
+            isCriticalFinal5 ? 'animate-final-5s-vignette' : 'animate-red-alert-10s'
+          }`}
         />
       )}
       <div

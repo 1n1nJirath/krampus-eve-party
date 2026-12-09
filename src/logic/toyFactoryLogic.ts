@@ -1,4 +1,4 @@
-import { DEFAULT_TOY_FACTORY_DATASETS } from '../data/initialData';
+import { getQuestionsForMode } from './questionModeLogic';
 import {
   KrampusGameState,
   TeamId,
@@ -7,10 +7,11 @@ import {
   ToyFactoryPhase,
 } from '../types/game';
 
-export const TOY_FACTORY_PREP_SECONDS = 20;
-export const TOY_FACTORY_PREP_MS = 20000;
-export const TOY_FACTORY_SHUFFLE_BUFFER_SECONDS = 10;
-export const TOY_FACTORY_SHUFFLE_BUFFER_MS = 10000;
+export const TOY_FACTORY_PREP_SECONDS = 60;
+export const TOY_FACTORY_PREP_MS = 60000;
+export const GAME3_SHUFFLE_DURATION = 30;
+export const TOY_FACTORY_SHUFFLE_BUFFER_SECONDS = GAME3_SHUFFLE_DURATION;
+export const TOY_FACTORY_SHUFFLE_BUFFER_MS = GAME3_SHUFFLE_DURATION * 1000;
 
 /**
  * Pure check for whether the Toy Factory item viewing timer window is currently open (> 0s left).
@@ -113,7 +114,8 @@ export function applyToyDatasetSelection(
   if (!currentPair || (!force && currentPair.sortingTeamId !== teamId)) return false;
   if (!force && tf.usedDatasetIds.includes(datasetId)) return false;
 
-  const datasets = next.toyFactoryDatasets || DEFAULT_TOY_FACTORY_DATASETS;
+  const datasets =
+    next.toyFactoryDatasets || getQuestionsForMode(next.gameMode || 'live').toyFactoryDatasets;
   const ds = datasets.find((d) => d.id === datasetId);
   if (!ds) return false;
 
@@ -164,7 +166,8 @@ export function applyToyFactoryShuffle(
       : next.round.durationSeconds * 1000;
   if (!force && remainingMs <= 15000) return false;
 
-  const datasets = next.toyFactoryDatasets || DEFAULT_TOY_FACTORY_DATASETS;
+  const datasets =
+    next.toyFactoryDatasets || getQuestionsForMode(next.gameMode || 'live').toyFactoryDatasets;
   const ds = datasets.find((d) => d.id === tf.selectedDatasetId);
   if (!ds) return false;
 
@@ -174,10 +177,12 @@ export function applyToyFactoryShuffle(
     ds.items,
     tf.assignments
   );
+  const bufferSec = tf.shuffleDurationSeconds === 60 ? 60 : GAME3_SHUFFLE_DURATION;
   tf.shuffleUsedThisRound = true;
   tf.shuffleUsedByTeams = [...tf.shuffleUsedByTeams, spectatorTeamId];
+  tf.lastShuffleTeamId = spectatorTeamId;
   tf.phase = 'SHUFFLE_BUFFER_10S';
-  tf.bufferEndsAt = now + 10000;
+  tf.bufferEndsAt = now + bufferSec * 1000;
 
   next.round.timerStartedAt = null;
   next.round.timerEndAt = null;

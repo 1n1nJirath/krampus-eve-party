@@ -1,12 +1,41 @@
 import React, { useState } from 'react';
 import { Cog, EyeOff, Map, Shuffle, Users } from 'lucide-react';
 import { useGame } from '../../context/GameContext';
+import { TEAM_ORDER } from '../../data/initialData';
 import { SafeActionButton } from '../SafeActionButton';
 import { RoundStepperBar } from './RoundStepperBar';
 
 interface Game3ToyFactoryWorkspaceProps {
   onAdvanceToGame4: () => void;
   onOpenTeamsSettings: () => void;
+}
+
+async function compressImageFileToSyncSafeDataUrl(file: File): Promise<string> {
+  const bitmap = await createImageBitmap(file);
+  const attempts: Array<{ maxW: number; quality: number }> = [
+    { maxW: 320, quality: 0.7 },
+    { maxW: 260, quality: 0.55 },
+    { maxW: 200, quality: 0.45 },
+    { maxW: 160, quality: 0.35 },
+  ];
+  for (const { maxW, quality } of attempts) {
+    const scale = Math.min(1, maxW / Math.max(1, bitmap.width));
+    const w = Math.max(1, Math.round(bitmap.width * scale));
+    const h = Math.max(1, Math.round(bitmap.height * scale));
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) break;
+    ctx.drawImage(bitmap, 0, 0, w, h);
+    const dataUrl = canvas.toDataURL('image/webp', quality);
+    if (dataUrl.length <= 1800) {
+      bitmap.close();
+      return dataUrl;
+    }
+  }
+  bitmap.close();
+  throw new Error('รูปภาพมีขนาดใหญ่เกินขีดจำกัด Realtime Sync (< 2 KB) แนะนำให้วางเป็น URL หรือ path /assets/...');
 }
 
 export const Game3ToyFactoryWorkspace: React.FC<Game3ToyFactoryWorkspaceProps> = ({
@@ -29,10 +58,12 @@ export const Game3ToyFactoryWorkspace: React.FC<Game3ToyFactoryWorkspaceProps> =
     toggleGame3CardsUnlocked,
     startLastManStandingGame,
     updateRoundConfig,
+    openQuestionPreview,
     startTimer,
     lockRound,
     revealRound,
     resetRoundSubmissions,
+    setGame3ShuffleDuration,
   } = useGame();
 
   const { round, teams } = state;
@@ -181,19 +212,46 @@ export const Game3ToyFactoryWorkspace: React.FC<Game3ToyFactoryWorkspaceProps> =
           </div>
         ) : (
           <div className="space-y-4">
-            {/* Active Pairing & Shuffle Status Strip */}
+            {/* Active Pairing & 4-Role Badges + Shuffle Duration Toggle */}
             <div className="rounded-2xl bg-slate-900 border border-purple-500/40 p-3 flex flex-wrap items-center justify-between gap-3">
-              <div className="flex flex-wrap items-center gap-3 text-xs">
-                <span className="px-2.5 py-1 rounded-lg bg-emerald-950 border border-emerald-500/50 text-emerald-200 font-black">
-                  🏃 ทีมเรียง: {teams[pair.sortingTeamId].icon} {teams[pair.sortingTeamId].name}
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                <span className="px-2.5 py-1 rounded-lg bg-sky-950 border border-sky-400/50 text-sky-200 font-black">
+                  🎯 เลือกหมวด: {teams[pair.sortingTeamId].icon} {teams[pair.sortingTeamId].name}
                 </span>
-                <span className="text-slate-500 font-bold">vs</span>
                 <span className="px-2.5 py-1 rounded-lg bg-amber-950 border border-amber-500/50 text-amber-200 font-black">
-                  📜 ทีมถือโพย: {teams[pair.holdingTeamId].icon} {teams[pair.holdingTeamId].name}
+                  🃏 ถือคำตอบ: {teams[pair.holdingTeamId].icon} {teams[pair.holdingTeamId].name}
+                </span>
+                <span className="px-2.5 py-1 rounded-lg bg-emerald-950 border border-emerald-500/50 text-emerald-200 font-black">
+                  🔀 เรียงลำดับ: {teams[pair.sortingTeamId].icon} {teams[pair.sortingTeamId].name}
+                </span>
+                <span className="px-2.5 py-1 rounded-lg bg-rose-950 border border-rose-500/50 text-rose-200 font-black">
+                  😈 แกล้ง/ปั่นป่วน:{' '}
+                  {TEAM_ORDER.filter(
+                    (tid) => tid !== pair.sortingTeamId && tid !== pair.holdingTeamId
+                  )
+                    .map((tid) => `Team ${teams[tid].number}`)
+                    .join(', ')}
                 </span>
               </div>
 
-              <div className="flex items-center gap-2 text-xs">
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                <div className="inline-flex items-center rounded-lg bg-slate-950 border border-slate-700 p-0.5 gap-0.5">
+                  <span className="px-1.5 text-[10px] font-bold text-slate-400">Shuffle:</span>
+                  {([30, 60] as const).map((sec) => (
+                    <button
+                      key={sec}
+                      type="button"
+                      onClick={() => setGame3ShuffleDuration(sec)}
+                      className={`px-2 py-0.5 rounded font-black text-[11px] ${
+                        (tf.shuffleDurationSeconds || 30) === sec
+                          ? 'bg-amber-400 text-slate-950'
+                          : 'text-slate-300 hover:text-white'
+                      }`}
+                    >
+                      {sec === 30 ? '30 วิ' : '1 นาที'}
+                    </button>
+                  ))}
+                </div>
                 <span
                   className={`px-2 py-0.5 rounded font-bold flex items-center gap-1 ${
                     tf.shuffleUsedThisRound
@@ -225,6 +283,14 @@ export const Game3ToyFactoryWorkspace: React.FC<Game3ToyFactoryWorkspaceProps> =
               activeStep={activeStep}
               briefingOpen={Boolean(round.briefingOpen)}
               onToggleBriefing={() => updateRoundConfig({ briefingOpen: !round.briefingOpen })}
+              previewAction={{
+                label: round.questionPreviewOpen
+                  ? '👁️ กำลังเปิดคำถาม (ยังไม่จับเวลา)'
+                  : '👁️ เปิดคำถาม (ยังไม่จับเวลา)',
+                active: Boolean(round.questionPreviewOpen && round.status === 'IDLE'),
+                disabled: round.status !== 'IDLE',
+                onClick: openQuestionPreview,
+              }}
               step1={{
                 label: '1. Standby / คู่ปัจจุบัน',
                 sublabel: isStandbyTopicSelect ? 'กำลัง Standby (ปุ่ม /play ล็อกอยู่)' : `รอบ ${tf.roundIndex}/4`,
@@ -241,7 +307,7 @@ export const Game3ToyFactoryWorkspace: React.FC<Game3ToyFactoryWorkspaceProps> =
                       ? '2. ⏳ รอทีมเรียงเลือกหัวข้อ...'
                       : '2. ▶️ ปลดล็อกให้เลือกหัวข้อ'
                     : tf.phase === 'PREP_10S'
-                    ? '2. ▶️ ครบ 20 วิ: เริ่มจับเวลาหลัก!'
+                    ? '2. ▶️ ครบ 60 วิ: เริ่มจับเวลาหลัก!'
                     : tf.phase === 'SHUFFLE_BUFFER_10S'
                     ? '2. ▶️ ครบ Buffer: เดินเวลาต่อ!'
                     : '2. ⏱️ กำลังเดินเวลาหลัก',
@@ -249,9 +315,9 @@ export const Game3ToyFactoryWorkspace: React.FC<Game3ToyFactoryWorkspaceProps> =
                   tf.phase === 'TOPIC_SELECT'
                     ? 'ปลดล็อกให้ทีมจัดเรียงจิ้มโจทย์บนมือถือ'
                     : tf.phase === 'PREP_10S'
-                    ? 'หลังทีมถือโพยเช็กข้อมูล 20 วิครบ (ซ่อนอัตโนมัติ)'
+                    ? 'หลังทีมถือโพยเช็กข้อมูล 60 วิครบ (ซ่อนอัตโนมัติ)'
                     : tf.phase === 'SHUFFLE_BUFFER_10S'
-                    ? 'หลังสลับคนถือโพย 10 วิครบ'
+                    ? 'หลังสลับคนถือโพย 20 วิครบ'
                     : 'ช่วงทีมจัดเรียงวิ่งล่าคำตอบ',
                 disabled:
                   isWaitingForDatasetPick ||
@@ -318,7 +384,7 @@ export const Game3ToyFactoryWorkspace: React.FC<Game3ToyFactoryWorkspaceProps> =
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                <div className="grid grid-cols-1 gap-2">
                   {datasets.map((ds) => {
                     const used = tf.usedDatasetIds.includes(ds.id);
                     return (
@@ -368,7 +434,7 @@ export const Game3ToyFactoryWorkspace: React.FC<Game3ToyFactoryWorkspaceProps> =
                   <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
-                      onClick={toggleGame3CardsUnlocked}
+                      onClick={() => toggleGame3CardsUnlocked()}
                       className={`px-3 py-1 rounded-lg text-xs font-black border cursor-pointer transition ${
                         tf.game3CardsUnlocked
                           ? 'bg-emerald-500 text-slate-950 border-white shadow'
@@ -417,43 +483,61 @@ export const Game3ToyFactoryWorkspace: React.FC<Game3ToyFactoryWorkspaceProps> =
             {tf.phase === 'REVEAL_JUDGE' && (
               <div className="rounded-2xl bg-slate-900 border border-amber-500/50 p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-xs font-black text-amber-300">
-                    📋 กดตรวจลำดับจากซ้ายไปขวา (ผิดสะสม: {wrongCount} จุด = -{wrongCount * 100} ฿)
+                  <span className="text-sm font-black text-amber-300">
+                    📋 ตรวจคำตอบเรียงจากบนลงล่าง (#1 ➔ #{tf.revealSlots.length}) • ผิดสะสม: {wrongCount} จุด (-{wrongCount * 100} ฿)
                   </span>
                   {activeDs && (
                     <span className="text-xs text-slate-300 font-bold">{activeDs.direction}</span>
                   )}
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                {activeDs?.imageUrl && (
+                  <div className="rounded-xl bg-slate-950 border border-slate-800 p-2 flex items-center gap-3">
+                    <img
+                      src={activeDs.imageUrl}
+                      alt={activeDs.title}
+                      className="w-16 h-12 rounded-lg object-cover border border-amber-400/50 shrink-0"
+                    />
+                    <div className="text-xs text-slate-300 font-bold truncate">
+                      🖼️ ภาพประกอบ: {activeDs.title}
+                    </div>
+                  </div>
+                )}
+
+                <div className="flex flex-col gap-2.5">
                   {tf.revealSlots.map((slot) => (
                     <div
                       key={slot.index}
-                      className={`p-2.5 rounded-xl border flex items-center justify-between gap-2 text-xs ${
+                      className={`p-3 rounded-xl border-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs ${
                         slot.verdict === 'CORRECT'
                           ? 'bg-emerald-950/60 border-emerald-400'
                           : slot.verdict === 'WRONG'
                           ? 'bg-red-950/60 border-red-500'
-                          : 'bg-slate-950 border-slate-800'
+                          : 'bg-slate-950 border-slate-700'
                       }`}
                     >
-                      <div className="min-w-0">
-                        <div className="font-black text-white truncate">
-                          #{slot.index + 1} {slot.isMystery ? `❓ [${slot.label}]` : slot.label}{' '}
-                          <span className="text-amber-300">({slot.realValue})</span>
-                        </div>
-                        <div className="text-[11px] text-slate-400">
-                          คนถือ: {slot.holderName}
-                          {slot.isMystery && slot.mysteryClue ? ` • ใบ้: ${slot.mysteryClue}` : ''}
+                      <div className="flex items-start gap-3 min-w-0">
+                        <span className="w-8 h-8 rounded-lg bg-amber-400 text-slate-950 font-mono font-black text-sm flex items-center justify-center shrink-0">
+                          #{slot.index + 1}
+                        </span>
+                        <div className="min-w-0">
+                          <div className="text-sm font-black text-white leading-snug">
+                            {slot.isMystery ? `❓ [${slot.label}]` : slot.label}{' '}
+                            <span className="text-amber-300 font-mono">({slot.realValue})</span>
+                          </div>
+                          <div className="text-[11px] text-slate-300 mt-0.5">
+                            👤 คนถือ: {slot.holderName}
+                            {slot.isMystery && slot.mysteryClue ? ` • 💡 ใบ้: ${slot.mysteryClue}` : ''}
+                          </div>
                         </div>
                       </div>
-                      <div className="flex items-center gap-1 shrink-0">
+                      <div className="flex items-center gap-2 shrink-0 justify-end">
                         {slot.isMystery && !slot.revealed && (
                           <SafeActionButton
                             type="button"
                             showSpinner={false}
                             onClick={() => revealToyFactoryMystery(slot.index)}
-                            className="px-2 py-1 rounded bg-amber-400 text-black font-black"
+                            className="px-3 py-2 rounded-lg bg-amber-400 text-black font-black text-xs"
                           >
                             🔦 เปิด ???
                           </SafeActionButton>
@@ -462,10 +546,10 @@ export const Game3ToyFactoryWorkspace: React.FC<Game3ToyFactoryWorkspaceProps> =
                           type="button"
                           showSpinner={false}
                           onClick={() => judgeToyFactorySlot(slot.index, 'CORRECT')}
-                          className={`px-2 py-1 rounded font-black ${
+                          className={`px-3.5 py-2 rounded-lg font-black text-xs ${
                             slot.verdict === 'CORRECT'
-                              ? 'bg-emerald-500 text-black'
-                              : 'bg-slate-800 text-emerald-300'
+                              ? 'bg-emerald-500 text-black shadow'
+                              : 'bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-emerald-500/40'
                           }`}
                         >
                           ✓ ถูก
@@ -474,10 +558,10 @@ export const Game3ToyFactoryWorkspace: React.FC<Game3ToyFactoryWorkspaceProps> =
                           type="button"
                           showSpinner={false}
                           onClick={() => judgeToyFactorySlot(slot.index, 'WRONG')}
-                          className={`px-2 py-1 rounded font-black ${
+                          className={`px-3.5 py-2 rounded-lg font-black text-xs ${
                             slot.verdict === 'WRONG'
-                              ? 'bg-red-600 text-white'
-                              : 'bg-slate-800 text-red-300'
+                              ? 'bg-red-600 text-white shadow'
+                              : 'bg-slate-800 hover:bg-slate-700 text-red-300 border border-red-500/40'
                           }`}
                         >
                           ✗ ผิด
@@ -517,7 +601,68 @@ export const Game3ToyFactoryWorkspace: React.FC<Game3ToyFactoryWorkspaceProps> =
                     placeholder="ทิศทางการเรียง"
                     className="px-2.5 py-1.5 rounded bg-slate-900 border border-slate-700 text-xs text-amber-300"
                   />
+                  <input
+                    type="text"
+                    value={ds.unitLabel || ''}
+                    onChange={(e) => updateToyFactoryDataset(ds.id, { unitLabel: e.target.value })}
+                    placeholder="หน่วย (เช่น ล้านดาวน์โหลด, คน)"
+                    className="px-2.5 py-1.5 rounded bg-slate-900 border border-slate-700 text-xs text-sky-300"
+                  />
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="text"
+                      value={ds.imageUrl || ''}
+                      onChange={(e) => updateToyFactoryDataset(ds.id, { imageUrl: e.target.value })}
+                      placeholder="URL รูปภาพประกอบ หรือกดอัปโหลดรูป"
+                      className="flex-1 min-w-0 px-2.5 py-1.5 rounded bg-slate-900 border border-slate-700 text-xs text-emerald-300"
+                    />
+                    <label className="px-2.5 py-1.5 rounded bg-emerald-700 hover:bg-emerald-600 text-white text-[11px] font-black cursor-pointer shrink-0">
+                      📷 อัปรูป
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={async (e) => {
+                          const file = e.target.files?.[0];
+                          e.target.value = '';
+                          if (!file) return;
+                          try {
+                            const dataUrl = await compressImageFileToSyncSafeDataUrl(file);
+                            updateToyFactoryDataset(ds.id, { imageUrl: dataUrl });
+                          } catch (err) {
+                            window.alert(
+                              err instanceof Error
+                                ? err.message
+                                : 'ไม่สามารถอัปโหลดรูปภาพได้'
+                            );
+                          }
+                        }}
+                      />
+                    </label>
+                    {ds.imageUrl && (
+                      <button
+                        type="button"
+                        onClick={() => updateToyFactoryDataset(ds.id, { imageUrl: '' })}
+                        className="px-2 py-1.5 rounded bg-red-900/70 hover:bg-red-800 text-red-200 text-[11px] font-black shrink-0"
+                        title="ลบรูปประกอบ"
+                      >
+                        ✕
+                      </button>
+                    )}
+                  </div>
                 </div>
+                {ds.imageUrl && (
+                  <div className="flex items-center gap-2 bg-slate-900/80 border border-slate-800 rounded-lg p-2">
+                    <img
+                      src={ds.imageUrl}
+                      alt={ds.title}
+                      className="h-12 w-16 rounded object-cover border border-emerald-500/40"
+                    />
+                    <span className="text-[11px] text-emerald-300 font-bold">
+                      ✓ มีภาพประกอบสำหรับข้อนี้ (แสดงบน /display และ /play)
+                    </span>
+                  </div>
+                )}
                 <div className="space-y-1">
                   {ds.items.map((item, iIdx) => (
                     <div key={item.id} className="flex flex-wrap items-center gap-1.5 text-[11px]">

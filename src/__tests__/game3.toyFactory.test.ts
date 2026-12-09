@@ -8,9 +8,12 @@ import {
   applyToyDatasetSelection,
   applyToyFactoryFinalize,
   applyToyFactoryShuffle,
+  GAME3_SHUFFLE_DURATION,
   isToyFactoryPeekWindowOpen,
   shouldMountToyFactoryItems,
   TOY_FACTORY_PREP_MS,
+  TOY_FACTORY_SHUFFLE_BUFFER_MS,
+  TOY_FACTORY_SHUFFLE_BUFFER_SECONDS,
 } from '../logic/toyFactoryLogic';
 import { KrampusGameState } from '../types/game';
 
@@ -57,19 +60,19 @@ describe('Suite 4: Game 3 — THE TOY FACTORY CHAOS', () => {
     const tf = state.round.toyFactory!;
     expect(tf.phase).toBe('PREP_10S');
     expect(tf.prepEndsAt).toBe(2000 + TOY_FACTORY_PREP_MS);
-    expect(TOY_FACTORY_PREP_MS).toBe(20000);
-    expect(tf.assignments).toHaveLength(6);
+    expect(TOY_FACTORY_PREP_MS).toBe(60000);
+    expect(tf.assignments).toHaveLength(12);
     expect(tf.assignments.filter((a) => a.isMystery)).toHaveLength(1);
   });
 
-  it('auto-hides and unmounts item data immediately when the 20s prep timer reaches 0 or Hold-to-Reveal / focus is lost', () => {
+  it('auto-hides and unmounts item data immediately when the 60s prep timer reaches 0 or Hold-to-Reveal / focus is lost', () => {
     const state = makeToyFactoryState();
     const dsId = DEFAULT_TOY_FACTORY_DATASETS[0].id;
     applyToyDatasetSelection(state, 'team1', dsId, 2000);
     const tf = state.round.toyFactory!;
 
-    // During 20s prep window (before 22000ms)
-    expect(isToyFactoryPeekWindowOpen(tf.phase, 21999, tf.prepEndsAt, tf.bufferEndsAt)).toBe(true);
+    // During 60s prep window (before 62000ms)
+    expect(isToyFactoryPeekWindowOpen(tf.phase, 61999, tf.prepEndsAt, tf.bufferEndsAt)).toBe(true);
     expect(
       shouldMountToyFactoryItems({
         phase: tf.phase,
@@ -103,12 +106,12 @@ describe('Suite 4: Game 3 — THE TOY FACTORY CHAOS', () => {
       })
     ).toBe(false);
 
-    // Exact moment 20s prep timer reaches 0 (22000ms) -> auto-hidden even if still holding button
-    expect(isToyFactoryPeekWindowOpen(tf.phase, 22000, tf.prepEndsAt, tf.bufferEndsAt)).toBe(false);
+    // Exact moment 60s prep timer reaches 0 (62000ms) -> auto-hidden even if still holding button
+    expect(isToyFactoryPeekWindowOpen(tf.phase, 62000, tf.prepEndsAt, tf.bufferEndsAt)).toBe(false);
     expect(
       shouldMountToyFactoryItems({
         phase: tf.phase,
-        nowMs: 22000,
+        nowMs: 62000,
         prepEndsAt: tf.prepEndsAt,
         bufferEndsAt: tf.bufferEndsAt,
         isHoldingReveal: true,
@@ -148,7 +151,14 @@ describe('Suite 4: Game 3 — THE TOY FACTORY CHAOS', () => {
     );
     expect(applyToyFactoryShuffle(state, 'team3', 20000)).toBe(true);
     const tf = state.round.toyFactory!;
+    expect(GAME3_SHUFFLE_DURATION).toBe(30);
+    expect(TOY_FACTORY_SHUFFLE_BUFFER_SECONDS).toBe(30);
+    expect(TOY_FACTORY_SHUFFLE_BUFFER_MS).toBe(30000);
     expect(tf.phase).toBe('SHUFFLE_BUFFER_10S');
+    expect(tf.bufferEndsAt).toBe(50000); // 20000 + 30s shuffle duration
+    expect(tf.lastShuffleTeamId).toBe('team3');
+    expect(isToyFactoryPeekWindowOpen(tf.phase, 49999, tf.prepEndsAt, tf.bufferEndsAt)).toBe(true);
+    expect(isToyFactoryPeekWindowOpen(tf.phase, 50000, tf.prepEndsAt, tf.bufferEndsAt)).toBe(false);
     expect(tf.shuffleUsedThisRound).toBe(true);
     expect(tf.shuffleUsedByTeams).toContain('team3');
     for (const a of tf.assignments) {

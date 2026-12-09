@@ -8,16 +8,22 @@ import {
 import {
   applyOfflineChairRewardsToState,
   canRevealCurrentRound,
+  clearSingleChair,
+  closeLeaderboardOverlay,
   closeLeaderboardToMansionMap,
   computeTeamRoundCoinDelta,
   deriveLiveScreenPhase,
+  finishMainGameToLobby,
   getAnswerOutcomeFeedbackStyle,
   getNextChronoPreset,
   getNextGame1SubRound,
+  getNormalizedChairAssignments,
+  openLeaderboardOverlay,
   scoreGame13ChairAssignment,
   scoreGame23ChairAssignment,
   shouldShowQuestionOnPlayerScreen,
   stageToAdminTab,
+  toggleTeamOnChair,
 } from '../logic/adminFlowLogic';
 import { applyToyDatasetSelection } from '../logic/toyFactoryLogic';
 
@@ -259,6 +265,39 @@ describe('Suite 7: Admin Flow & Strict Standby Gatekeeping', () => {
     expect(next.round.status).toBe('IDLE');
   });
 
+  it('Context-aware Leaderboard Return Navigation restores previousPhase mid-game vs routes to WORLD_MAP at end-of-game', () => {
+    // 1. Mid-Game Leaderboard Open -> Close returns directly to active phase without resetting round
+    const mid = structuredClone(INITIAL_GAME_STATE);
+    mid.round.gameStage = 'TIMEJINX';
+    mid.round.status = 'ACTIVE';
+    mid.round.questionText = 'Mid-game active question';
+    mid.round.timerEndAt = 99000;
+
+    const openedMid = openLeaderboardOverlay(mid);
+    expect(openedMid.showLeaderboardOverlay).toBe(true);
+    expect(openedMid.leaderboardReturnPhase).toBe('TIMEJINX');
+    expect(openedMid.isEndOfGameLeaderboard).toBe(false);
+
+    const closedMid = closeLeaderboardOverlay(openedMid);
+    expect(closedMid.showLeaderboardOverlay).toBe(false);
+    expect(closedMid.round.gameStage).toBe('TIMEJINX');
+    expect(closedMid.round.status).toBe('ACTIVE');
+    expect(closedMid.round.questionText).toBe('Mid-game active question');
+    expect(closedMid.round.timerEndAt).toBe(99000);
+    expect(closedMid.leaderboardReturnPhase).toBeNull();
+
+    // 2. End-of-Game Leaderboard -> Close routes to Staircase / Mansion Map Hub (WORLD_MAP)
+    const finished = finishMainGameToLobby(mid, 'TIMEJINX');
+    expect(finished.showLeaderboardOverlay).toBe(true);
+    expect(finished.isEndOfGameLeaderboard).toBe(true);
+    expect(finished.leaderboardReturnPhase).toBeNull();
+
+    const closedEnd = closeLeaderboardOverlay(finished);
+    expect(closedEnd.showLeaderboardOverlay).toBe(false);
+    expect(closedEnd.isEndOfGameLeaderboard).toBe(false);
+    expect(closedEnd.round.gameStage).toBe('WORLD_MAP');
+  });
+
   it('scoreGame13ChairAssignment, scoreGame23ChairAssignment, and applyOfflineChairRewardsToState calculate chair matrix rewards accurately', () => {
     const s1 = structuredClone(INITIAL_GAME_STATE);
     s1.round.gameStage = 'POLL_MINE';
@@ -305,5 +344,74 @@ describe('Suite 7: Admin Flow & Strict Standby Gatekeeping', () => {
     expect(applied.nextState.teams.team2.coins).toBe(1400);
     expect(applied.nextState.teams.team3.coins).toBe(600);
     expect(applied.nextState.round.status).toBe('REVEALED');
+  });
+
+  it('Game 1.3 (Polarity) supports multi-team chairAssignments across ACTIVE and REVEALED phases, double-award guard, and allowReaward override', () => {
+    const state = structuredClone(INITIAL_GAME_STATE);
+    state.round.gameStage = 'POLL_MINE';
+    state.round.eightDoorsSubRound = 'SUB3_POLARITY';
+    state.round.choiceCount = 8;
+    state.round.status = 'REVEALED'; // Host already clicked Step 3 (Reveal) before assigning chairs!
+    state.round.rewardsApplied = true;
+    state.round.offlineChairsAwarded = false;
+    state.round.choices = state.round.choices.slice(0, 8).map((c, idx) => ({
+      ...c,
+      rank: idx + 1, // Chair 0 ('A') = #1 Most Popular, Chair 7 ('H') = #8 Least Popular
+    }));
+
+    // Toggle teams onto chairs while already in REVEALED phase:
+    // Chair 0 (#1): shared by team1 AND team2
+    // Chair 7 (#8): occupied by team2 (so team2 hits BOTH #1 and #8 -> +700!)
+    // Chair 3 (#4): occupied by team3 (-> 0)
+    // team4 occupies 0 chairs (-> 0)
+    let chairs = toggleTeamOnChair(undefined, 0, 'team1');
+    chairs = toggleTeamOnChair(chairs, 0, 'team2');
+    chairs = toggleTeamOnChair(chairs, 7, 'team2');
+    chairs = toggleTeamOnChair(chairs, 3, 'team3');
+    state.round.chairAssignments = chairs;
+
+    expect(getNormalizedChairAssignments(state.round)).toEqual({
+      0: ['team1', 'team2'],
+      7: ['team2'],
+      3: ['team3'],
+    });
+
+    expect(scoreGame13ChairAssignment(state.round, 'team1')).toMatchObject({ delta: 300, chairs: ['A'], chairCount: 1 });
+    expect(scoreGame13ChairAssignment(state.round, 'team2')).toMatchObject({ delta: 700, chairs: ['A', 'H'], chairCount: 2 });
+    expect(scoreGame13ChairAssignment(state.round, 'team3')).toMatchObject({ delta: 0, chairs: ['D'], chairCount: 1 });
+    expect(scoreGame13ChairAssignment(state.round, 'team4')).toMatchObject({ delta: 0, chairs: [], chairCount: 0 });
+
+    // First Calculate & Award succeeds even though round.status === 'REVEALED' and rewardsApplied === true
+    const firstAward = applyOfflineChairRewardsToState(state, 6000);
+    expect(firstAward.entries).toHaveLength(4);
+    expect(firstAward.nextState.round.offlineChairsAwarded).toBe(true);
+    expect(firstAward.nextState.teams.team1.coins).toBe(1300);
+    expect(firstAward.nextState.teams.team2.coins).toBe(1700);
+    expect(firstAward.nextState.teams.team3.coins).toBe(1000);
+    expect(firstAward.nextState.teams.team4.coins).toBe(1000);
+    expect(computeTeamRoundCoinDelta(firstAward.nextState, 'team2')).toBe(700);
+
+    // Accidental second click without allowReaward is blocked (no double-awarding)
+    const duplicateClick = applyOfflineChairRewardsToState(firstAward.nextState, 6500);
+    expect(duplicateClick.entries).toHaveLength(0);
+    expect(duplicateClick.nextState.teams.team2.coins).toBe(1700);
+
+    // Host clicks "แก้ไขและคำนวณใหม่": removes team2 from Chair 0, clears Chair 3, puts team4 on Chair 7 (#8)
+    const editedState = structuredClone(firstAward.nextState);
+    let updatedChairs = toggleTeamOnChair(editedState.round.chairAssignments, 0, 'team2'); // unselect team2 from Chair 0
+    updatedChairs = clearSingleChair(updatedChairs, 3);
+    updatedChairs = toggleTeamOnChair(updatedChairs, 7, 'team4'); // team4 shares Chair 7 (#8) -> +300
+    editedState.round.chairAssignments = updatedChairs;
+
+    const reawarded = applyOfflineChairRewardsToState(editedState, 7000, { allowReaward: true });
+    expect(reawarded.entries).toHaveLength(4);
+    // team1 still on #1 -> 1000 + 300 = 1300
+    // team2 now only on #8 (reverted +700, applied +300) -> 1000 + 300 = 1300
+    // team3 -> 1000
+    // team4 now on #8 -> 1000 + 300 = 1300
+    expect(reawarded.nextState.teams.team1.coins).toBe(1300);
+    expect(reawarded.nextState.teams.team2.coins).toBe(1300);
+    expect(reawarded.nextState.teams.team3.coins).toBe(1000);
+    expect(reawarded.nextState.teams.team4.coins).toBe(1300);
   });
 });

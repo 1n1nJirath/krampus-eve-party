@@ -5,6 +5,7 @@ import {
   scoreChronoTeam,
   TEAM_ORDER,
 } from '../data/initialData';
+import { calculateOfflineChronoScores } from './chronoLogic';
 import {
   EightDoorsSubRound,
   GameStage,
@@ -187,8 +188,10 @@ export function canRevealCurrentRound(
     const allTurnsUsed =
       (r.snakeDraftOrder?.length ?? 0) > 0 &&
       (r.snakeDraftIndex ?? 0) >= (r.snakeDraftOrder?.length ?? 0);
+    const hasDeferredPicks =
+      (r.doorRevealMode || 'instant') === 'after_all' && (r.snakeDraftPicks?.length ?? 0) > 0;
 
-    if (isTimerExpired || allSafeOpened || allTurnsUsed) {
+    if (isTimerExpired || allSafeOpened || allTurnsUsed || hasDeferredPicks) {
       return { allowed: true, submittedCount, activeTeamCount };
     }
     const turnsDone = r.snakeDraftIndex ?? 0;
@@ -241,10 +244,256 @@ export function shouldShowQuestionOnPlayerScreen(round: RoundConfig): boolean {
   ) {
     return false;
   }
-  if (round.status === 'IDLE') {
+  if (round.status === 'IDLE' && !round.questionPreviewOpen) {
     return false;
   }
   return true;
+}
+
+/**
+ * Team Name Anonymization Rule:
+ * During active gameplay (Games 1–4), returns only `Team N`.
+ * Reveals full custom team name + icon ONLY on the Grand Leaderboard / Finale / Pre-Game Lobby.
+ */
+export function getDisplayTeamLabel(
+  team: Team | undefined,
+  options?: { revealIdentity?: boolean }
+): string {
+  if (!team) return 'Team ?';
+  if (options?.revealIdentity) {
+    return `${team.icon} ${team.name}`;
+  }
+  return `Team ${team.number}`;
+}
+
+/**
+ * Exclusive 1-Team-Per-Slot Chair Assignment for Game 1.3 & Game 2.3:
+ * Assigning `teamId` to `chairIndex` automatically clears any prior team on that slot
+ * (or toggles off if `teamId` was already the sole occupant).
+ */
+export function setExclusiveTeamOnChair(
+  current: Record<number, string[]> | undefined,
+  chairIndex: number,
+  teamId: TeamId
+): Record<number, TeamId[]> {
+  const next: Record<number, TeamId[]> = {};
+  if (current) {
+    for (const [k, list] of Object.entries(current)) {
+      const idx = Number(k);
+      if (!Number.isInteger(idx) || idx < 0 || !Array.isArray(list)) continue;
+      const valid = list.filter(
+        (t): t is TeamId => t === 'team1' || t === 'team2' || t === 'team3' || t === 'team4'
+      );
+      if (valid.length > 0) {
+        next[idx] = [valid[0]];
+      }
+    }
+  }
+  const existing = next[chairIndex] || [];
+  if (existing.includes(teamId)) {
+    delete next[chairIndex];
+  } else {
+    for (const key of Object.keys(next)) {
+      const idx = Number(key);
+      if (next[idx]?.includes(teamId)) {
+        delete next[idx];
+      }
+    }
+    next[chairIndex] = [teamId];
+  }
+  return next;
+}
+
+/**
+ * Assigns `teamId` exclusively to `chairIndex`, while allowing each team to occupy
+ * up to `maxChairsPerTeam` chairs (used in Game 1.3 Polarity where each team picks 2 answers).
+ */
+export function setTeamOnChairWithLimit(
+  current: Record<number, string[]> | undefined,
+  chairIndex: number,
+  teamId: TeamId,
+  maxChairsPerTeam: number = 2
+): Record<number, TeamId[]> {
+  const next: Record<number, TeamId[]> = {};
+  if (current) {
+    for (const [k, list] of Object.entries(current)) {
+      const idx = Number(k);
+      if (!Number.isInteger(idx) || idx < 0 || !Array.isArray(list)) continue;
+      const valid = list.filter(
+        (t): t is TeamId => t === 'team1' || t === 'team2' || t === 'team3' || t === 'team4'
+      );
+      if (valid.length > 0) {
+        next[idx] = [valid[0]];
+      }
+    }
+  }
+  const existing = next[chairIndex] || [];
+  if (existing.includes(teamId)) {
+    delete next[chairIndex];
+    return next;
+  }
+  const ownedIndices = Object.keys(next)
+    .map(Number)
+    .filter((idx) => next[idx]?.includes(teamId))
+    .sort((a, b) => a - b);
+  while (ownedIndices.length >= Math.max(1, maxChairsPerTeam)) {
+    const oldest = ownedIndices.shift();
+    if (oldest !== undefined) {
+      delete next[oldest];
+    }
+  }
+  next[chairIndex] = [teamId];
+  return next;
+}
+
+/**
+ * Pure check for whether all active teams have submitted in a simultaneous round
+ * (used to auto-stop the countdown timer immediately upon completion).
+ */
+export function areAllActiveTeamsSubmitted(state: KrampusGameState): boolean {
+  const active = getActiveTeamIds(state.teams);
+  if (active.length === 0) return false;
+  return active.every((tid) => Boolean(state.submissions?.[tid]));
+}
+
+export interface PlayerRulesSpec {
+  badge: string;
+  title: string;
+  goal: string;
+  howToPlay: string[];
+  penalty: string;
+}
+
+/**
+ * Context-aware rules for the toggleable `📜 กติกาเกมนี้` drawer on `/play`.
+ */
+export function getPlayerRulesForRound(round: RoundConfig): PlayerRulesSpec {
+  if (round.gameStage === 'POLL_MINE') {
+    const sub = round.eightDoorsSubRound || 'SUB1_SURVIVAL';
+    if (sub === 'SUB3_POLARITY') {
+      return {
+        badge: 'เกม 1.3 • เก้าอี้ดนตรี',
+        title: 'Polarity — เก้าอี้ดนตรีวัดใจ',
+        goal: 'ทายให้ถูกว่าตัวเลือกไหนคือ อันดับ #1 (นิยมสุด) หรือ #สุดท้าย (น้อยสุด)',
+        howToPlay: [
+          'อ่านคำถามบนจอแล้ววิ่งไปนั่งเก้าอี้หน้าห้องให้ตรงกับตัวเลือกที่ต้องการ (1 ทีม ต่อ 1 เก้าอี้)',
+          'นั่งถูก #1 หรือ #สุดท้าย รับ +300 ฿',
+          'ถ้านั่งถูกทั้ง 2 ขั้ว รับโบนัส +700 ฿',
+        ],
+        penalty: 'ไม่มีหักลูกไฟ 🔥 ในรอบนี้ แต่ถ้านั่งผิดเก้าอี้จะได้ 0 ฿',
+      };
+    }
+    if (sub === 'SUB2_SNAKE_DRAFT' || sub === 'SUB2_AUCTION' || sub === 'SUB2_DOOR_AND_BET') {
+      return {
+        badge: 'เกม 1.2 • Snake Draft 2',
+        title: 'ย้อนคิวล่าประตูอันดับกลาง (#3–#6)',
+        goal: 'เปิดประตูให้ตรงอันดับ #3–#6 เพื่อรับ +300 ฿ (ระวัง #1–#2 คือกับดัก!)',
+        howToPlay: [
+          'สลับคิวย้อนกลับ (4-3-2-1-1-2-3-4) มีเวลาเทิร์นละ 90 วินาที',
+          'แตะประตูบนมือถือแล้วกดยืนยันคำตอบ (เวลาจะหยุดทันทีเมื่อยืนยัน)',
+          'เปิดถูกอันดับปลอดภัยรับ +300 ฿ ทันที',
+        ],
+        penalty: 'เปิดพลาดหรือโดนอันดับ #1–#2 เสีย -1 🔥 • ไฟหมด 0 ต้องกดประกันตัว -500 ฿ แลก +2 🔥',
+      };
+    }
+    return {
+      badge: 'เกม 1.1 • Snake Draft 1',
+      title: 'เปิดประตูโพลยอดนิยม (#1–#4)',
+      goal: 'เปิดประตูให้ตรงอันดับยอดนิยม #1–#4 เพื่อสะสม Holy Coins',
+      howToPlay: [
+        'ผลัดกันเปิดประตูตามคิว (1-2-3-4-4-3-2-1) เทิร์นละ 90 วินาที',
+        'แตะเลือกประตูแล้วกดยืนยันคำตอบ (เวลาจะหยุดทันทีเมื่อยืนยัน)',
+        'เปิดถูกโซนปลอดภัยรับ +300 ฿ ทันที',
+      ],
+      penalty: 'เปิดพลาดเสีย -1 🔥 • ไฟหมด 0 ต้องกดประกันตัว -500 ฿ แลก +2 🔥 • ไม่เจอคำตอบเลย -200 ฿',
+    };
+  }
+
+  if (round.gameStage === 'TIMEJINX') {
+    const sub = round.chronoSubRound || 'CHRONO_SUB1_CLASSIC';
+    if (sub === 'CHRONO_SUB3_FAST_FINGER') {
+      return {
+        badge: 'เกม 2.3 • เก้าอี้ดนตรีกาลเวลา',
+        title: 'Chrono Musical Chairs (10 เก้าอี้)',
+        goal: 'วิ่งไปนั่งเก้าอี้ปีที่ใกล้เคียงคำตอบที่สุด (1 ทีม ต่อ 1 เก้าอี้)',
+        howToPlay: [
+          'อ่านคำถามแล้ววิ่งไปนั่งเก้าอี้ปีหน้าห้องให้ทันเวลา',
+          'ตรงเป๊ะ +1,000 ฿ • ห่าง 1–2 ปี +400 ฿',
+        ],
+        penalty: 'ห่างตั้งแต่ 3 ปีขึ้นไป หัก -100 ฿ ต่อปีที่ห่าง (สูงสุด -1,000 ฿)',
+      };
+    }
+    if (sub === 'CHRONO_SUB2_TRAP') {
+      return {
+        badge: 'เกม 2.2 • กงล้อ & กับดักเวลา',
+        title: 'The Krampus Wheel & Trap Placement',
+        goal: 'หมุนกงล้อสะสม 💣 ระเบิด & 🛡️ โล่ แล้วทายปีให้แม่นยำ',
+        howToPlay: [
+          'Host หมุนกงล้อให้ทีละทีม ดูไอเทมที่ได้แบบส่วนตัว (เห็นครั้งเดียว)',
+          'ปาระเบิดใส่คู่แข่ง & ยกโล่ป้องกัน (โดน 1 ลูก=คู่/คี่, 2 ลูก=หาร 5, 3+ ลูก=หาร 10)',
+          'หากโดนกับดักแล้วยังทายถูก (0 หรือ ±1 ปี) รับคะแนน Trap Breaker x2!',
+        ],
+        penalty: 'ห่าง ≥3 ปี หัก -100 ฿/ปี (หากติดอีเวนต์ Double Blood หัก x2!)',
+      };
+    }
+    return {
+      badge: 'เกม 2.1 • Classic Timeline',
+      title: 'ทายปีเหตุการณ์สำคัญ (60 วินาที)',
+      goal: 'เลื่อนแถบปีให้ใกล้เคียงคำตอบที่สุดเพื่อเก็บ +600 ฿',
+      howToPlay: [
+        'อ่านคำถามก่อน แล้วเลื่อนสไลเดอร์ตอบเมื่อ Host เปิดรับคำตอบ',
+        'ตรงเป๊ะ +600 ฿ • ห่าง ±1 ปี +300 ฿ • ห่าง ±2 ปี 0 ฿',
+      ],
+      penalty: 'ห่างตั้งแต่ 3 ปีขึ้นไป หัก -100 ฿ ต่อปีที่ห่าง (สูงสุด -1,000 ฿)',
+    };
+  }
+
+  if (round.gameStage === 'QUIXORT') {
+    return {
+      badge: 'เกม 3 • โรงงานของเล่นผีสิง',
+      title: 'The Toy Factory Chaos',
+      goal: 'เรียงลำดับข้อมูล 12 ชิ้นจากน้อยไปมากให้ถูกต้อง 0 ผิดพลาด!',
+      howToPlay: [
+        '🎯 ทีมเรียงเลือกหมวด ➔ 🃏 ทีมถือคำตอบจำข้อมูล 60 วินาที (มีตัวปริศนา ❓ 1 ชิ้น)',
+        '😈 ทีมป่วน (ผู้ชม) กด Shuffle ได้ 1 ครั้ง/เกม เพื่อสลับข้อมูลเป็นเวลา 30 วินาที (หรือ 1 นาที)',
+        'เรียงถูกหมด: ทีมเรียง +800 ฿ / ทีมถือ +300 ฿',
+      ],
+      penalty: 'เรียงผิดหัก -100 ฿/จุด + ทีมถือติดคำสาปโรงงาน (-1 ❤️ ในเกม 4)',
+    };
+  }
+
+  if (round.gameStage === 'TRIVIA_MURDER') {
+    const isP2 = round.lastMan?.phase?.startsWith('PART2_');
+    return {
+      badge: isP2 ? 'เกม 4.2 • บันไดหนีตาย 25 ขั้น' : 'เกม 4.1 • ลานประหารครามปุส',
+      title: isP2 ? 'The Final Escape (ไต่บันได 25 ขั้น)' : 'Trivia & ตลาดมืดลานประหาร',
+      goal: isP2
+        ? 'ทีมคนเป็นที่ไต่ถึงขั้นที่ 25 ก่อนคว้าแชมป์!'
+        : 'รักษาหัวใจ ❤️ เอาตัวรอดและสะสม ฿ ไปซื้อของตลาดมืด',
+      howToPlay: isP2
+        ? [
+            'อ่านเบาะแสก่อนเปิดโจทย์ (ใช้ 🚀 Jetpack พุ่ง +3 ขั้นได้)',
+            'ตอบถูกไวสุด +3 ขั้น • อันดับ 2 +2 ขั้น • ถูกคนอื่น +1 ขั้น',
+            'ครามปุสเดินไล่หลัง +1.5 ขั้น/ข้อ อย่าให้ไล่ทัน!',
+          ]
+        : [
+            'ตอบถูก +250 ฿ (รอดคนเดียว +500 ฿) • ตอบผิดร่วงลงลานประหาร',
+            'ใช้ Holy Coins ซื้อไอเทมแกล้ง/ป้องกันในตลาดมืด และรอดจากมินิเกม!',
+          ],
+      penalty: isP2 ? 'ไม่ตอบถอย -1 ขั้น • ครามปุสไล่ทันกลายเป็นวิญญาณ 👻' : 'แพ้มินิเกมเสีย -1 ❤️ (หมด 0 ❤️ เป็นวิญญาณ 👻)',
+    };
+  }
+
+  return {
+    badge: 'THE KRAMPUS EVE',
+    title: 'กติกาเอาชีวิตรอดในคฤหาสน์',
+    goal: 'สะสม Holy Coins ให้มากที่สุดตลอด 4 เกม!',
+    howToPlay: [
+      'Holy Coins สะสมข้ามทุกเกม แต่ไอเทมพิเศษ (🔥/💣/🛡️) รีเซ็ตเมื่อจบเกมนั้นๆ',
+      'ไม่มีตารางอันดับระหว่างเกม — จะเห็นเฉพาะเหรียญที่บวก/ลบในแต่ละข้อเท่านั้น',
+    ],
+    penalty: 'ทำผิดกติกาหรือตอบพลาดจะถูกหัก Holy Coins หรือเสียพลังชีวิตประจำด่าน',
+  };
 }
 
 export interface AnswerOutcomeBadgeStyle {
@@ -328,14 +577,9 @@ export function computeTeamRoundCoinDelta(
       return betCorrect ? 200 : -100;
     }
     if (subRound === 'SUB3_POLARITY') {
-      const chairMap = {
-        ...(r.polarityChairs || {}),
-        ...(r.offlineChairAssignments || {}),
-      };
-      const assignedChairs = Object.entries(chairMap)
-        .filter(([, tid]) => tid === teamId)
-        .map(([key]) => key);
-      if (assignedChairs.length > 0) {
+      const normalized = getNormalizedChairAssignments(r);
+      const hasAnyChair = Object.values(normalized).some((arr) => arr.includes(teamId));
+      if (hasAnyChair) {
         return scoreGame13ChairAssignment(r, teamId).delta;
       }
       if (!sub) return 0;
@@ -355,9 +599,9 @@ export function computeTeamRoundCoinDelta(
   // Game 2: The Chrono Crush
   if (r.gameStage === 'TIMEJINX' || r.inputMode === 'MODE_B_YEAR') {
     if (r.chronoSubRound === 'CHRONO_SUB3_FAST_FINGER') {
-      const chairAssign = r.offlineChairAssignments || r.chronoFastFingerClaims || {};
-      const hasChair = Object.values(chairAssign).includes(teamId);
-      if (hasChair) {
+      const normalized = getNormalizedChairAssignments(r);
+      const hasAnyChair = Object.values(normalized).some((arr) => arr.includes(teamId));
+      if (hasAnyChair) {
         return scoreGame23ChairAssignment(r, teamId).delta;
       }
     }
@@ -425,41 +669,167 @@ export function computeTeamRoundCoinDelta(
 export interface OfflineChairScoreEntry {
   teamId: TeamId;
   chairs: string[];
+  chairCount: number;
   delta: number;
   reason: string;
 }
 
 /**
- * Requirement 11A: Pure score calculator for Offline Game 1.3 (8 Musical Chairs: A..H).
- * - Each physical chair corresponds to door key `'A'..'H'`.
- * - If a team sits on Rank #1 OR Rank #8 (or `choiceCount`), they earn `+300 ฿` (or `+700 ฿` if assigned to both #1 and #8).
- * - If a team sits on a non-winning chair (#2..#7), they earn `0 ฿`.
+ * Pure immutable multi-team & multi-chair toggle helper (`Record<number, TeamId[]>`).
+ * - Toggling `teamId` on `chairIndex` NEVER removes other teams on that chair
+ *   and NEVER removes `teamId` from any other chair (unlimited chairs per team!).
+ */
+export function toggleTeamOnChair(
+  current: Record<number, string[]> | undefined,
+  chairIndex: number,
+  teamId: TeamId
+): Record<number, TeamId[]> {
+  const next: Record<number, TeamId[]> = {};
+  if (current) {
+    for (const [k, list] of Object.entries(current)) {
+      const idx = Number(k);
+      if (!Number.isInteger(idx) || idx < 0 || !Array.isArray(list)) continue;
+      const valid = list.filter(
+        (t): t is TeamId => t === 'team1' || t === 'team2' || t === 'team3' || t === 'team4'
+      );
+      if (valid.length > 0) {
+        next[idx] = Array.from(new Set(valid));
+      }
+    }
+  }
+
+  const existing = next[chairIndex] || [];
+  if (existing.includes(teamId)) {
+    const filtered = existing.filter((t) => t !== teamId);
+    if (filtered.length > 0) {
+      next[chairIndex] = filtered;
+    } else {
+      delete next[chairIndex];
+    }
+  } else {
+    next[chairIndex] = [...existing, teamId];
+  }
+  return next;
+}
+
+export function clearSingleChair(
+  current: Record<number, string[]> | undefined,
+  chairIndex: number
+): Record<number, TeamId[]> {
+  const next: Record<number, TeamId[]> = {};
+  if (!current) return next;
+  for (const [k, list] of Object.entries(current)) {
+    const idx = Number(k);
+    if (!Number.isInteger(idx) || idx < 0 || idx === chairIndex || !Array.isArray(list)) continue;
+    const valid = list.filter(
+      (t): t is TeamId => t === 'team1' || t === 'team2' || t === 'team3' || t === 'team4'
+    );
+    if (valid.length > 0) {
+      next[idx] = Array.from(new Set(valid));
+    }
+  }
+  return next;
+}
+
+/**
+ * Normalizes chair occupancy into `Record<number, TeamId[]>`, preferring `round.chairAssignments`
+ * and seamlessly falling back to legacy `polarityChairs` / `offlineChairAssignments` / `chronoFastFingerClaims`.
+ */
+export function getNormalizedChairAssignments(round: RoundConfig): Record<number, TeamId[]> {
+  if (round.chairAssignments && Object.keys(round.chairAssignments).length > 0) {
+    const clean: Record<number, TeamId[]> = {};
+    for (const [k, arr] of Object.entries(round.chairAssignments)) {
+      const idx = Number(k);
+      if (!Number.isInteger(idx) || idx < 0 || !Array.isArray(arr)) continue;
+      const valid = Array.from(
+        new Set(
+          arr.filter(
+            (t): t is TeamId => t === 'team1' || t === 'team2' || t === 'team3' || t === 'team4'
+          )
+        )
+      );
+      if (valid.length > 0) {
+        clean[idx] = valid;
+      }
+    }
+    return clean;
+  }
+
+  const normalized: Record<number, TeamId[]> = {};
+  if (round.gameStage === 'POLL_MINE') {
+    const legacy = {
+      ...(round.polarityChairs || {}),
+      ...(round.offlineChairAssignments || {}),
+    };
+    const activeChoices = round.choices.slice(0, round.choiceCount || 8);
+    for (const [doorKey, tid] of Object.entries(legacy)) {
+      if (!tid) continue;
+      const idx = activeChoices.findIndex((c) => c.key === doorKey);
+      const resolvedIdx = idx !== -1 ? idx : DOOR_LABELS.indexOf(doorKey as (typeof DOOR_LABELS)[number]);
+      if (resolvedIdx >= 0) {
+        normalized[resolvedIdx] = Array.from(new Set([...(normalized[resolvedIdx] || []), tid]));
+      }
+    }
+    return normalized;
+  }
+
+  if (round.gameStage === 'TIMEJINX') {
+    const legacy = {
+      ...(round.chronoFastFingerClaims || {}),
+      ...(round.offlineChairAssignments || {}),
+    };
+    const startYear = round.yearMin ?? 1980;
+    for (const [yrStr, tid] of Object.entries(legacy)) {
+      if (!tid) continue;
+      const yr = Number(yrStr);
+      if (Number.isFinite(yr)) {
+        const idx = yr - startYear;
+        if (idx >= 0) {
+          normalized[idx] = Array.from(new Set([...(normalized[idx] || []), tid]));
+        }
+      }
+    }
+  }
+  return normalized;
+}
+
+/**
+ * Pure score calculator for Offline Game 1.3 (Polarity Musical Chairs: 8 or 12 chairs).
+ * Supports multiple teams per chair and multiple chairs per team (`Record<number, string[]>`):
+ * - Evaluates every chair occupied by `teamId` against the active question's choices:
+ *   - `#1` Most Popular chair: `+300 ฿`
+ *   - `#lastRank` (`#8` or `#choiceCount`) Least Popular chair: `+300 ฿`
+ *   - Occupying BOTH `#1` and `#lastRank`: `+700 ฿` (Sweep bonus!)
+ *   - Occupying other chairs (`#2..#(lastRank-1)`) or 0 chairs: `0 ฿`
  */
 export function scoreGame13ChairAssignment(
   round: RoundConfig,
   teamId: TeamId
 ): OfflineChairScoreEntry {
-  const chairMap = {
-    ...(round.polarityChairs || {}),
-    ...(round.offlineChairAssignments || {}),
-  };
+  const normalized = getNormalizedChairAssignments(round);
   const lastRank = round.choiceCount || 8;
   const activeChoices = round.choices.slice(0, lastRank);
   const door1Key = activeChoices.find((c) => c.rank === 1)?.key || 'A';
   const doorLastKey =
     activeChoices.find((c) => c.rank === lastRank)?.key ||
-    activeChoices.find((c) => c.rank === 8)?.key ||
     DOOR_LABELS[lastRank - 1] ||
     'H';
 
-  const pickedKeys = Object.entries(chairMap)
-    .filter(([, tid]) => tid === teamId)
-    .map(([doorKey]) => doorKey);
+  const pickedKeys: string[] = [];
+  for (const [idxStr, teamsOnChair] of Object.entries(normalized)) {
+    const idx = Number(idxStr);
+    if (!teamsOnChair.includes(teamId)) continue;
+    const key = activeChoices[idx]?.key || DOOR_LABELS[idx];
+    if (key) {
+      pickedKeys.push(key);
+    }
+  }
 
   if (pickedKeys.length === 0) {
     return {
       teamId,
       chairs: [],
+      chairCount: 0,
       delta: 0,
       reason: 'ไม่ได้นั่งเก้าอี้ (0 ฿)',
     };
@@ -473,6 +843,7 @@ export function scoreGame13ChairAssignment(
     return {
       teamId,
       chairs: pickedKeys,
+      chairCount: pickedKeys.length,
       delta: 700,
       reason: `นั่งเก้าอี้ ${pickedKeys.join(', ')} ถูกทั้ง #1 และ #${lastRank}! (+700 ฿)`,
     };
@@ -482,6 +853,7 @@ export function scoreGame13ChairAssignment(
     return {
       teamId,
       chairs: pickedKeys,
+      chairCount: pickedKeys.length,
       delta: 300,
       reason: `นั่งเก้าอี้ ${pickedKeys.join(', ')} ตรงกับอันดับ ${hitLabel}! (+300 ฿)`,
     };
@@ -489,67 +861,72 @@ export function scoreGame13ChairAssignment(
   return {
     teamId,
     chairs: pickedKeys,
+    chairCount: pickedKeys.length,
     delta: 0,
     reason: `นั่งเก้าอี้ ${pickedKeys.join(', ')} ไม่ตรงกับ #1 หรือ #${lastRank} (0 ฿)`,
   };
 }
 
 /**
- * Requirement 11B: Pure score calculator for Offline Game 2.3 (10 Musical Chairs: minY..maxY).
- * - Each chair key in `round.offlineChairAssignments` (or `chronoFastFingerClaims`) is the year string (e.g. `'2015'`).
- * - Exact targetYear chair: `+1,000 ฿`
- * - Within `<= 2` years of targetYear: `+400 ฿`
- * - `>= 3` years away: `-100 ฿` per year diff (max `-1,000 ฿`)
+ * Pure score calculator for Offline Game 2.3 (10 Chrono Musical Chairs: startYear..startYear+9).
+ * Uses `calculateOfflineChronoScores` to evaluate EVERY occupied chair individually and sum all deltas!
  */
 export function scoreGame23ChairAssignment(
   round: RoundConfig,
   teamId: TeamId
 ): OfflineChairScoreEntry {
-  const chairMap = {
-    ...(round.chronoFastFingerClaims || {}),
-    ...(round.offlineChairAssignments || {}),
-  };
-  const assignedYears = Object.entries(chairMap)
-    .filter(([, tid]) => tid === teamId)
-    .map(([yrStr]) => Number(yrStr))
-    .filter((n) => Number.isFinite(n));
+  const normalized = getNormalizedChairAssignments(round);
+  const startYear = round.yearMin ?? (round.yearUnit === 'BE' ? 2520 : 1980);
+  const allScores = calculateOfflineChronoScores(normalized, startYear, round.targetYear);
+  const teamScore = allScores[teamId];
 
-  if (assignedYears.length === 0) {
+  if (!teamScore || teamScore.chairCount === 0) {
     return {
       teamId,
       chairs: [],
+      chairCount: 0,
       delta: 0,
       reason: 'ไม่ได้นั่งเก้าอี้ (0 ฿)',
     };
   }
 
-  // Pick the best chair if assigned multiple
-  const bestYear = assignedYears.reduce((best, yr) =>
-    Math.abs(yr - round.targetYear) < Math.abs(best - round.targetYear) ? yr : best
+  const parts = teamScore.perChairBreakdown.map(
+    (b) => `${b.year}(${b.delta >= 0 ? `+${b.delta}` : b.delta})`
   );
-  const scored = scoreChronoTeam(
-    { ...round, chronoSubRound: 'CHRONO_SUB3_FAST_FINGER' },
-    teamId,
-    bestYear,
-    0
-  );
+  const totalStr =
+    teamScore.coinDelta > 0
+      ? `+${teamScore.coinDelta.toLocaleString()} ฿`
+      : `${teamScore.coinDelta.toLocaleString()} ฿`;
 
   return {
     teamId,
-    chairs: assignedYears.map(String),
-    delta: scored.delta,
-    reason: `นั่งเก้าอี้ [${bestYear}] — ${scored.label}`,
+    chairs: teamScore.years.map(String),
+    chairCount: teamScore.chairCount,
+    delta: teamScore.coinDelta,
+    reason: `นั่ง ${teamScore.chairCount} เก้าอี้ [${parts.join(', ')}] รวม ${totalStr}`,
   };
 }
 
 /**
  * Pure state reducer that calculates and applies Holy Coins for all 4 teams
- * from the spatial seat-assignment matrix in Offline Game 1.3 or Game 2.3.
+ * from the multi-chair seat-assignment matrix in Offline Game 1.3 or Game 2.3.
+ * - Guards against accidental double-awarding via `round.offlineChairsAwarded`.
+ * - When `options.allowReaward === true` ("แก้ไขและคำนวณใหม่"), cleanly reverts the previous
+ *   `offlineChairsAwardedDelta` for this question before applying the newly calculated deltas!
  */
 export function applyOfflineChairRewardsToState(
   prev: KrampusGameState,
-  nowMs: number = Date.now()
+  nowMs: number = Date.now(),
+  options?: { allowReaward?: boolean }
 ): { nextState: KrampusGameState; entries: OfflineChairScoreEntry[]; summary: string[] } {
+  if (prev.round.offlineChairsAwarded && !options?.allowReaward) {
+    return {
+      nextState: prev,
+      entries: [],
+      summary: ['แจกคะแนนข้อนี้ไปแล้ว (กด "แก้ไขและคำนวณใหม่" หากต้องการปรับเปลี่ยน)'],
+    };
+  }
+
   const next = structuredClone(prev);
   const r = next.round;
   const isGame13 = r.gameStage === 'POLL_MINE' && r.eightDoorsSubRound === 'SUB3_POLARITY';
@@ -563,19 +940,29 @@ export function applyOfflineChairRewardsToState(
     team4: prev.teams.team4.coins,
   };
 
+  // If Host clicked "แก้ไขและคำนวณใหม่", revert previously awarded deltas for this question first
+  if (r.offlineChairsAwarded && options?.allowReaward && r.offlineChairsAwardedDelta) {
+    for (const tid of TEAM_ORDER) {
+      const oldDelta = r.offlineChairsAwardedDelta[tid] ?? 0;
+      next.teams[tid].coins -= oldDelta;
+    }
+  }
+
   const entries: OfflineChairScoreEntry[] = [];
   const summary: string[] = [];
+  const newAwardedDelta: Partial<Record<TeamId, number>> = {};
 
   for (const tid of TEAM_ORDER) {
     const entry = isGame13
       ? scoreGame13ChairAssignment(r, tid)
       : isGame23
       ? scoreGame23ChairAssignment(r, tid)
-      : { teamId: tid, chairs: [], delta: 0, reason: '0 ฿' };
+      : { teamId: tid, chairs: [], chairCount: 0, delta: 0, reason: '0 ฿' };
     entries.push(entry);
+    newAwardedDelta[tid] = entry.delta;
 
+    next.teams[tid].coins += entry.delta;
     if (entry.chairs.length > 0) {
-      next.teams[tid].coins += entry.delta;
       next.submissions[tid] = {
         teamId: tid,
         value: entry.chairs[0],
@@ -585,6 +972,8 @@ export function applyOfflineChairRewardsToState(
         locked: true,
       };
       summary.push(`${next.teams[tid].name}: ${entry.reason}`);
+    } else {
+      delete next.submissions[tid];
     }
   }
 
@@ -592,19 +981,29 @@ export function applyOfflineChairRewardsToState(
     next.round.choices = next.round.choices.map((c) => ({ ...c, isOpened: true }));
   }
 
+  next.round.offlineChairsAwarded = true;
+  next.round.offlineChairsAwardedDelta = newAwardedDelta;
   next.round.status = 'REVEALED';
   next.round.rewardsApplied = true;
   next.round.timerStartedAt = null;
   next.round.timerEndAt = null;
   next.round.timerRemainingMs = 0;
 
-  if (summary.length > 0) {
+  if (summary.length > 0 || options?.allowReaward) {
+    const compactTxParts = entries
+      .filter((e) => e.chairCount > 0 || e.delta !== 0)
+      .map((e) => {
+        const sign = e.delta > 0 ? `+${e.delta}` : `${e.delta}`;
+        return `T${next.teams[e.teamId].number} ${sign}฿ (${e.chairCount})`;
+      });
     next.transactions.unshift({
       id: `tx-chairs-${nowMs}`,
       timestamp: nowMs,
       teamId: 'ALL',
       delta: 0,
-      reason: `ตัดสินเก้าอี้ดนตรีออฟไลน์: ${summary.join(' • ')}`,
+      reason: `${options?.allowReaward ? 'แก้คะแนนเก้าอี้' : 'เก้าอี้ดนตรี'}: ${
+        compactTxParts.length > 0 ? compactTxParts.join(' • ') : '0฿'
+      }`,
       prevBalances,
     });
   }
@@ -613,10 +1012,27 @@ export function applyOfflineChairRewardsToState(
 }
 
 /**
+ * Context-aware Mid-Game Leaderboard Open:
+ * Records the current `round.gameStage` in `leaderboardReturnPhase` (`isEndOfGameLeaderboard = false`)
+ * so clicking Close (`ปิด`) returns directly to the active phase without resetting round progress.
+ */
+export function openLeaderboardOverlay(prev: KrampusGameState): KrampusGameState {
+  if (prev.showLeaderboardOverlay) {
+    return prev;
+  }
+  return {
+    ...prev,
+    showLeaderboardOverlay: true,
+    leaderboardReturnPhase: prev.round.gameStage,
+    isEndOfGameLeaderboard: false,
+  };
+}
+
+/**
  * Pure transition when a main game (Game 1, Game 2, or Game 3) finishes:
  * - Marks the completed game stage in `clearedStages`
  * - Returns `round.gameStage` back to `'LOBBY'` (does NOT auto-launch the next game)
- * - Triggers the Cumulative Scoreboard Popup (`showLeaderboardOverlay: true`) on `/display`
+ * - Triggers the End-of-Game Cumulative Scoreboard Popup (`showLeaderboardOverlay: true`, `isEndOfGameLeaderboard: true`)
  */
 export function finishMainGameToLobby(
   prev: KrampusGameState,
@@ -641,6 +1057,8 @@ export function finishMainGameToLobby(
     teams: nextTeams,
     clearedStages: Array.from(new Set([...(prev.clearedStages || []), completedStage])),
     showLeaderboardOverlay: true,
+    leaderboardReturnPhase: null,
+    isEndOfGameLeaderboard: true,
     submissions: {},
     buzzerQueue: [],
     round: {
@@ -674,15 +1092,33 @@ export function finishMainGameToLobby(
 }
 
 /**
- * Pure transition when closing/dismissing the Cumulative Leaderboard Overlay:
- * Requirement 3: Transitions the game state back to the Mansion Map / Stage Hub (`WORLD_MAP`)
- * so the Host can prepare and launch the next stage cleanly.
+ * Context-aware Leaderboard Close Navigation:
+ * - Mid-Game (`isEndOfGameLeaderboard === false` and `leaderboardReturnPhase` is set):
+ *   Restores `leaderboardReturnPhase` directly while preserving all active round state.
+ * - End-of-Game (`isEndOfGameLeaderboard === true` or no return phase):
+ *   Routes to the Staircase Hall / Mansion Map Hub (`WORLD_MAP`) so the Host can launch the next game.
  */
-export function closeLeaderboardToMansionMap(prev: KrampusGameState): KrampusGameState {
+export function closeLeaderboardOverlay(prev: KrampusGameState): KrampusGameState {
+  if (prev.isEndOfGameLeaderboard === false && prev.leaderboardReturnPhase) {
+    const returnPhase = prev.leaderboardReturnPhase;
+    return {
+      ...prev,
+      showLeaderboardOverlay: false,
+      leaderboardReturnPhase: null,
+      isEndOfGameLeaderboard: false,
+      round: {
+        ...prev.round,
+        gameStage: returnPhase,
+      },
+    };
+  }
+
   return {
     ...prev,
     roomLocked: true,
     showLeaderboardOverlay: false,
+    leaderboardReturnPhase: null,
+    isEndOfGameLeaderboard: false,
     showQrOverlay: false,
     round: {
       ...prev.round,
@@ -697,6 +1133,13 @@ export function closeLeaderboardToMansionMap(prev: KrampusGameState): KrampusGam
       subtitle: 'เลือกด่านบททดสอบทั้ง 4 ห้องแห่งคฤหาสน์ครามปุส',
     },
   };
+}
+
+/**
+ * Backwards-compatible alias for `closeLeaderboardOverlay`.
+ */
+export function closeLeaderboardToMansionMap(prev: KrampusGameState): KrampusGameState {
+  return closeLeaderboardOverlay(prev);
 }
 
 /**

@@ -30,7 +30,7 @@ const WORLD_STAGES: Array<{
     tab: 'GAME2',
     icon: '⏳',
     title: 'เกมที่ 2: The Chrono Crush',
-    desc: 'ทายปี 9 ข้อ (Classic / Time Trap / Fast Finger)',
+    desc: 'โรงหนังย้อนเวลา (Classic / Time Trap / Fast Finger)',
   },
   {
     stage: 'QUIXORT',
@@ -56,6 +56,8 @@ export const LobbyWorkspace: React.FC<LobbyWorkspaceProps> = ({
     state,
     updateTeamProfile,
     setGameStage,
+    setStorySlideIndex,
+    setProfileLocked,
     setShowLeaderboardOverlay,
     closeLeaderboardAndReturnToMap,
     startMansionGame,
@@ -76,7 +78,7 @@ export const LobbyWorkspace: React.FC<LobbyWorkspaceProps> = ({
     if (stage === 'POLL_MINE') {
       switchEightDoorsSubRound('SUB1_SURVIVAL');
     } else if (stage === 'TIMEJINX') {
-      switchChronoSubRound('CHRONO_SUB1_CLASSIC', { presetId: 'tj-1' });
+      switchChronoSubRound('CHRONO_SUB1_CLASSIC');
     } else if (stage === 'QUIXORT') {
       startToyFactoryGame();
     } else if (stage === 'TRIVIA_MURDER') {
@@ -199,6 +201,19 @@ export const LobbyWorkspace: React.FC<LobbyWorkspaceProps> = ({
               <span>เปิด QR Code</span>
             </button>
 
+            <button
+              type="button"
+              onClick={() => setProfileLocked(!state.isProfileLocked)}
+              className={`px-3 py-2 rounded-xl text-xs font-extrabold border transition flex items-center gap-1.5 ${
+                state.isProfileLocked
+                  ? 'bg-red-950 text-red-200 border-red-400'
+                  : 'bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-700'
+              }`}
+            >
+              {state.isProfileLocked ? <Lock className="w-3.5 h-3.5" /> : <Unlock className="w-3.5 h-3.5" />}
+              <span>{state.isProfileLocked ? 'ปลดล็อกแก้ไขทีม' : 'ล็อกชื่อ & สมาชิก'}</span>
+            </button>
+
             <SafeActionButton
               type="button"
               loadingText="กำลังเริ่มเกม..."
@@ -222,6 +237,40 @@ export const LobbyWorkspace: React.FC<LobbyWorkspaceProps> = ({
               <Sparkles className="w-4 h-4" />
               <span>🏰 เริ่มเข้าสู่คฤหาสน์ (Start Game)</span>
             </SafeActionButton>
+          </div>
+        </div>
+
+        {/* 3-Slide Story & Tutorial Synced Controls */}
+        <div className="rounded-xl bg-slate-950/90 border border-amber-500/40 p-3 flex flex-wrap items-center justify-between gap-2">
+          <div className="text-xs font-extrabold text-amber-300">
+            📖 Story &amp; Tutorial 3 สไลด์ (ซิงก์ขึ้น /display และ /play):
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {([0, 1, 2] as const).map((idx) => (
+              <button
+                key={idx}
+                type="button"
+                onClick={() =>
+                  setStorySlideIndex(state.storySlideIndex === idx ? null : idx)
+                }
+                className={`px-3 py-1.5 rounded-lg text-xs font-black border transition ${
+                  state.storySlideIndex === idx
+                    ? 'bg-amber-400 text-slate-950 border-white shadow'
+                    : 'bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-700'
+                }`}
+              >
+                สไลด์ {idx + 1}
+              </button>
+            ))}
+            {state.storySlideIndex !== null && state.storySlideIndex !== undefined && (
+              <button
+                type="button"
+                onClick={() => setStorySlideIndex(null)}
+                className="px-3 py-1.5 rounded-lg text-xs font-black bg-red-600 text-white border border-red-300"
+              >
+                ✕ ปิดสไลด์
+              </button>
+            )}
           </div>
         </div>
 

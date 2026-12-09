@@ -2,17 +2,34 @@ import {
   BLACK_MARKET_ITEMS,
   createInitialLastManState,
   CURSE_CATALOG,
-  DEFAULT_LAST_MAN_PART1_QUESTIONS,
-  DEFAULT_LAST_MAN_PART2_QUESTIONS,
   getActiveTeamIds,
   TEAM_ORDER,
 } from '../data/initialData';
+import { getQuestionsForMode } from './questionModeLogic';
+import {
+  canPlaceAmidakujiRung,
+  getCombinedAmidakujiRungs,
+} from './amidakuji';
 import {
   KrampusGameState,
   LastManCurseId,
   LastManShopItemId,
+  LastManStandingState,
+  Part2RevealBreakdownEntry,
   TeamId,
 } from '../types/game';
+
+export const LMS_MAX_KILL_FEED_ENTRIES = 12;
+export const LMS_PART1_DURATION_SECONDS = 60;
+export const LMS_PART2_DURATION_SECONDS = 60;
+export const LMS_SELL_SOUL_COINS = 500;
+
+export function isLmsDareVoteTied(lms: Pick<LastManStandingState, 'dareVotes'>): boolean {
+  const votes = Object.values(lms.dareVotes || {});
+  const spareCount = votes.filter((v) => v === 'SPARE').length;
+  const execCount = votes.filter((v) => v === 'EXECUTE').length;
+  return spareCount === execCount;
+}
 
 export function pushLmsFeed(next: KrampusGameState, now: number, icon: string, message: string) {
   const lms = next.round.lastMan;
@@ -25,7 +42,7 @@ export function pushLmsFeed(next: KrampusGameState, now: number, icon: string, m
       message,
     },
     ...(lms.killFeed || []),
-  ].slice(0, 20);
+  ].slice(0, LMS_MAX_KILL_FEED_ENTRIES);
 }
 
 export function applyLmsSoulSacrifice(next: KrampusGameState, teamId: TeamId, now: number): boolean {
@@ -35,9 +52,17 @@ export function applyLmsSoulSacrifice(next: KrampusGameState, teamId: TeamId, no
   if (!lms || !ts || !team || ts.isGhost || ts.hearts <= 1 || !lms.phase.startsWith('PART1_')) {
     return false;
   }
+  // Anti-exploit: limit Sell Soul to once per Part 1 round to prevent infinite Sell Soul + Revive loops
+  if (lms.soulSacrificeUsedRound?.[teamId] === lms.part1Round) {
+    return false;
+  }
   ts.hearts -= 1;
-  team.coins += 500;
-  pushLmsFeed(next, now, '💔', `${team.icon} ${team.name} ขายวิญญาณ -1 ❤️ แลกเงินสด +500 ฿!`);
+  team.coins += LMS_SELL_SOUL_COINS;
+  lms.soulSacrificeUsedRound = {
+    ...(lms.soulSacrificeUsedRound || {}),
+    [teamId]: lms.part1Round,
+  };
+  pushLmsFeed(next, now, '💔', `Team ${team.number} ➔ ขายวิญญาณ -1 ❤️ (+${LMS_SELL_SOUL_COINS} ฿)`);
   return true;
 }
 
@@ -75,7 +100,7 @@ export function applyLmsMiseryPull(
     next,
     now,
     '🪝',
-    `${actorTeam.icon} ${actorTeam.name} ลาก ${targetTeam.icon} ${targetTeam.name} ตกลงลานประหารด้วยกัน!`
+    `Team ${actorTeam.number} ➔ ลาก Team ${targetTeam.number} ลง`
   );
   return true;
 }
@@ -122,10 +147,10 @@ export function applyLmsBuyItem(
         tTs.mirrorShield = false;
         buyerTs.activeCurse = curse;
         icon = '🪞';
-        msg = `${tTeam.icon} ${tTeam.name} กางโล่กระจกสะท้อนกล่องคำสาป! ${buyerTeam.icon} ${buyerTeam.name} โดน ${curseMeta.icon} ${curseMeta.name} แทน!`;
+        msg = `Team ${tTeam.number} ➔ สะท้อนคำสาปใส่ Team ${buyerTeam.number}`;
       } else {
         tTs.activeCurse = curse;
-        msg = `${buyerTeam.icon} ${buyerTeam.name} ส่งกล่องคำสาปใส่ ${tTeam.icon} ${tTeam.name} -> ติด ${curseMeta.icon} ${curseMeta.name}!`;
+        msg = `Team ${buyerTeam.number} ➔ สาป Team ${tTeam.number} (${curseMeta.name})`;
       }
     }
   } else if (itemId === 'SNIPER_SHOT' && targetTeamId && targetTeamId !== teamId) {
@@ -138,19 +163,19 @@ export function applyLmsBuyItem(
         buyerTs.hearts = Math.max(0, buyerTs.hearts - 1);
         if (buyerTs.hearts <= 0) buyerTs.isGhost = true;
         icon = '🪞';
-        msg = `${tTeam.icon} ${tTeam.name} สะท้อนกระสุน! ${buyerTeam.icon} ${buyerTeam.name} โดนยิงเอง -1 ❤️!`;
+        msg = `Team ${tTeam.number} ➔ สะท้อนกระสุนใส่ Team ${buyerTeam.number}`;
       } else {
         tTs.hearts = Math.max(0, tTs.hearts - 1);
         if (tTs.hearts <= 0) tTs.isGhost = true;
-        msg = `${buyerTeam.icon} ${buyerTeam.name} จ้างมือปืนยิง ${tTeam.icon} ${tTeam.name} (-1 ❤️)${
-          tTs.isGhost ? ' 💀 กลายเป็นวิญญาณ!' : ''
+        msg = `Team ${buyerTeam.number} ➔ ยิง Team ${tTeam.number}${
+          tTs.isGhost ? ' (วิญญาณ)' : ''
         }`;
       }
     }
   } else if (itemId === 'MIRROR_SHIELD' && !buyerTs.mirrorShield) {
     ok = true;
     buyerTs.mirrorShield = true;
-    msg = `${buyerTeam.icon} ${buyerTeam.name} กางโล่กระจกสะท้อนรอบนี้!`;
+    msg = `Team ${buyerTeam.number} ➔ กางโล่กระจก`;
   } else if (itemId === 'HELL_CHAINS' && lms.gameStock.HELL_CHAINS > 0) {
     ok = true;
     lms.gameStock.HELL_CHAINS -= 1;
@@ -161,21 +186,21 @@ export function applyLmsBuyItem(
         next.teams[tid].isInKillingFloor = true;
       }
     });
-    msg = `${buyerTeam.icon} ${buyerTeam.name} ใช้โซ่ตรวนลากทุกทีมลงนรกยกแก๊ง!!`;
+    msg = `Team ${buyerTeam.number} ➔ ลากทุกทีมลงลานประหาร`;
   } else if (itemId === 'EXECUTIONER_BRIBE' && buyerTs.inKillingFloor) {
     ok = true;
     buyerTs.inKillingFloor = false;
     buyerTeam.isInKillingFloor = false;
-    msg = `${buyerTeam.icon} ${buyerTeam.name} ยัดสินบนเพชฌฆาตหนีขึ้นโซนปลอดภัย!`;
+    msg = `Team ${buyerTeam.number} ➔ จ่ายสินบนหนีขึ้นโซนปลอดภัย`;
   } else if (itemId === 'REVIVE_POTION' && buyerTs.hearts < 4) {
     ok = true;
     buyerTs.hearts = Math.min(4, buyerTs.hearts + 1);
-    msg = `${buyerTeam.icon} ${buyerTeam.name} ดื่มยาชุบชีวิต (+1 ❤️ -> ${buyerTs.hearts} ดวง)`;
+    msg = `Team ${buyerTeam.number} ➔ ใช้ยาชุบชีวิต (+1 ❤️)`;
   } else if (itemId === 'JETPACK' && lms.gameStock.JETPACK > 0) {
     ok = true;
     lms.gameStock.JETPACK -= 1;
     buyerTs.jetpacks += 1;
-    msg = `${buyerTeam.icon} ${buyerTeam.name} ซื้อพลุไอพ่นหนีตายเก็บเข้ากระเป๋า!`;
+    msg = `Team ${buyerTeam.number} ➔ ซื้อพลุไอพ่น 🚀`;
   }
 
   if (!ok) return false;
@@ -194,22 +219,62 @@ export function applyLmsMinigameAction(
     chalice?: number;
     choice?: 'SPLIT' | 'STEAL';
     vote?: 'SPARE' | 'EXECUTE';
-  }
+    confirm?: boolean;
+    result?: 'SURVIVE' | 'EXECUTE';
+    lane?: number;
+    row?: number;
+    gap?: number;
+  },
+  now: number = Date.now()
 ): boolean {
   const lms = next.round.lastMan;
   if (!lms || lms.phase !== 'PART1_MINIGAME') return false;
   if (payload.subType === 'POISON_SET' && Array.isArray(payload.chalices)) {
-    const nextSet = new Set(lms.poisonedChalices || []);
-    payload.chalices.forEach((c) => {
-      if (nextSet.size < 2 && c >= 1 && c <= 4) nextSet.add(c);
+    const valid = payload.chalices.filter((c) => c >= 1 && c <= 4).slice(0, 2);
+    if (valid.length === 0) return false;
+    const sources: Partial<Record<number, TeamId>> = { ...(lms.poisonSources || {}) };
+    // Clear previous chalices placed by this team so re-confirming updates cleanly
+    for (const k of [1, 2, 3, 4]) {
+      if (sources[k] === teamId) {
+        delete sources[k];
+      }
+    }
+    valid.forEach((c) => {
+      sources[c] = teamId;
     });
-    lms.poisonedChalices = Array.from(nextSet);
+    const combined = new Set<number>(Object.keys(sources).map(Number));
+    lms.poisonSources = sources;
+    lms.poisonedChalices = Array.from(combined).slice(0, 2);
+    lms.poisonConfirmedTeams = {
+      ...(lms.poisonConfirmedTeams || {}),
+      [teamId]: true,
+    };
+    const teamNum = next.teams[teamId]?.number || 1;
+    pushLmsFeed(
+      next,
+      now,
+      '☠️',
+      `Team ${teamNum} ➔ วางยาแก้ว #${valid.join(', #')}`
+    );
   } else if (payload.subType === 'CHALICE_PICK') {
     lms.chalicePicks = { ...lms.chalicePicks, [teamId]: Number(payload.chalice) };
   } else if (payload.subType === 'SPLIT_STEAL' && payload.choice) {
     lms.splitStealPicks = { ...lms.splitStealPicks, [teamId]: payload.choice };
   } else if (payload.subType === 'DARE_VOTE' && payload.vote) {
     lms.dareVotes = { ...lms.dareVotes, [teamId]: payload.vote };
+  } else if (payload.subType === 'DARE_TIE_SPIN') {
+    const outcome = payload.result || (Math.random() < 0.5 ? 'SURVIVE' : 'EXECUTE');
+    lms.dareTieBreakResults = {
+      ...(lms.dareTieBreakResults || {}),
+      [teamId]: outcome,
+    };
+    const teamNum = next.teams[teamId]?.number || 1;
+    pushLmsFeed(
+      next,
+      now,
+      outcome === 'SURVIVE' ? '💚' : '💀',
+      `Team ${teamNum} ➔ กงล้อตัดสิน: ${outcome === 'SURVIVE' ? 'รอด!' : 'ไม่รอด!'}`
+    );
   } else if (payload.subType === 'DEATH_DICE') {
     if (!lms.teamDiceRolls[teamId]) {
       lms.teamDiceRolls = {
@@ -217,6 +282,40 @@ export function applyLmsMinigameAction(
         [teamId]: Math.floor(Math.random() * 6) + 1,
       };
     }
+  } else if (payload.subType === 'AMIDAKUJI_PICK_LANE' && typeof payload.lane === 'number') {
+    const lane = Math.round(payload.lane);
+    if (lane < 1 || lane > 6 || !lms.amidakuji) return false;
+    const ts = lms.teamStates[teamId];
+    if (!ts || ts.isGhost || !ts.inKillingFloor) return false;
+    lms.amidakuji.lanePicks = {
+      ...(lms.amidakuji.lanePicks || {}),
+      [teamId]: lane,
+    };
+    const teamNum = next.teams[teamId]?.number || 1;
+    pushLmsFeed(next, now, '🪜', `Team ${teamNum} ➔ เลือกบันไดช่องที่ ${lane}`);
+  } else if (
+    payload.subType === 'AMIDAKUJI_PLACE_RUNG' &&
+    typeof payload.row === 'number' &&
+    typeof payload.gap === 'number'
+  ) {
+    if (!lms.amidakuji) return false;
+    const ts = lms.teamStates[teamId];
+    if (!ts || (ts.inKillingFloor && !ts.isGhost)) return false;
+    const otherTeamRungs = { ...(lms.amidakuji.teamRungs || {}) };
+    delete otherTeamRungs[teamId];
+    const existing = getCombinedAmidakujiRungs(lms.amidakuji.rungs, otherTeamRungs);
+    if (!canPlaceAmidakujiRung(existing, payload.row, payload.gap)) return false;
+    lms.amidakuji.teamRungs = {
+      ...otherTeamRungs,
+      [teamId]: { row: payload.row, gap: payload.gap, placedBy: teamId },
+    };
+    const teamNum = next.teams[teamId]?.number || 1;
+    pushLmsFeed(
+      next,
+      now,
+      '🌉',
+      `Team ${teamNum} ➔ วางสะพานขวางแถว ${payload.row + 1}`
+    );
   }
   return true;
 }
@@ -283,7 +382,9 @@ export function applyLmsUseJetpack(next: KrampusGameState, teamId: TeamId, now: 
 export function applyLmsPart1TriviaReveal(next: KrampusGameState, now: number): boolean {
   const lms = next.round.lastMan;
   if (!lms) return false;
-  const p1List = next.lastManPart1Questions || DEFAULT_LAST_MAN_PART1_QUESTIONS;
+  const p1List =
+    next.lastManPart1Questions ||
+    getQuestionsForMode(next.gameMode || 'live').lastManPart1Questions;
   const q = p1List[(lms.part1Round - 1) % p1List.length];
   const active = getActiveTeamIds(next.teams);
   const livingTeams = active.filter((tid) => !lms.teamStates[tid].isGhost);
@@ -314,7 +415,7 @@ export function applyLmsPart1TriviaReveal(next: KrampusGameState, now: number): 
       next,
       now,
       '😈',
-      `${next.teams[wrongLiving[0]].icon} ${next.teams[wrongLiving[0]].name} ตอบผิดทีมเดียว! มีสิทธิ์ลากเพื่อนตกนรก 1 ทีม (10 วิ)!`
+      `Team ${next.teams[wrongLiving[0]].number} ➔ ตอบผิดทีมเดียว! ลากเพื่อนได้ 1 ทีม`
     );
   } else {
     lms.phase = 'PART1_TRIVIA_REVEAL';
@@ -325,7 +426,7 @@ export function applyLmsPart1TriviaReveal(next: KrampusGameState, now: number): 
       next,
       now,
       '👑',
-      `${next.teams[correctLiving[0]].icon} ${next.teams[correctLiving[0]].name} รอดคนเดียวทั้งห้อง! รับโบนัส x2 (+500 ฿)`
+      `Team ${next.teams[correctLiving[0]].number} ➔ รอดทีมเดียวรับโบนัส x2 (+500 ฿)`
     );
   }
 
@@ -396,7 +497,7 @@ export function applyLmsStartPart2Escape(next: KrampusGameState, now: number): b
   const p2List =
     next.lastManPart2Questions && next.lastManPart2Questions.length > 0
       ? next.lastManPart2Questions
-      : DEFAULT_LAST_MAN_PART2_QUESTIONS;
+      : getQuestionsForMode(next.gameMode || 'live').lastManPart2Questions;
   const q = p2List[0];
 
   lms.phase = 'PART2_CLUE';
@@ -413,7 +514,7 @@ export function applyLmsStartPart2Escape(next: KrampusGameState, now: number): b
     title: 'ช่วงที่ 2 • บันไดหนีตาย 25 ขั้น (The Final Escape)',
     subtitle: 'ขั้นตอนที่ 1: อ่านเบาะแสตั้งต้นก่อนเปิดคำถาม!',
     questionText: q.clueText,
-    choiceCount: 3,
+    choiceCount: q.choices.length,
     choices: q.choices.map((c) => ({
       key: c.key,
       label: c.label,
@@ -434,7 +535,9 @@ export function applyLmsStartPart2Escape(next: KrampusGameState, now: number): b
 export function applyLmsPart2Reveal(next: KrampusGameState, now: number): boolean {
   const lms = next.round.lastMan;
   if (!lms) return false;
-  const p2List = next.lastManPart2Questions || DEFAULT_LAST_MAN_PART2_QUESTIONS;
+  const p2List =
+    next.lastManPart2Questions ||
+    getQuestionsForMode(next.gameMode || 'live').lastManPart2Questions;
   const q = p2List[lms.part2QuestionIndex % p2List.length];
   const active = getActiveTeamIds(next.teams);
 
@@ -446,9 +549,13 @@ export function applyLmsPart2Reveal(next: KrampusGameState, now: number): boolea
         (next.submissions[b]?.submittedAt || Infinity)
     );
 
+  const breakdown: Part2RevealBreakdownEntry[] = [];
+  const startedAt = next.round.timerStartedAt || 0;
+
   active.forEach((tid) => {
     const ts = lms.teamStates[tid];
     const sub = next.submissions[tid];
+    const isCorrect = correctTeams.includes(tid);
     const cRank = correctTeams.indexOf(tid);
     let delta = 0;
     if (cRank === 0) delta = 3;
@@ -457,6 +564,14 @@ export function applyLmsPart2Reveal(next: KrampusGameState, now: number): boolea
     else if (!sub) delta = -1;
     else delta = 0;
 
+    const answeredInMs = sub
+      ? typeof sub.elapsedMs === 'number' && sub.elapsedMs >= 0
+        ? sub.elapsedMs
+        : startedAt > 0 && sub.submittedAt >= startedAt
+        ? sub.submittedAt - startedAt
+        : null
+      : null;
+
     let nextStep = Math.max(0, ts.step + delta);
     if (ts.isGhost) {
       nextStep = Math.min(24.5, nextStep);
@@ -464,7 +579,22 @@ export function applyLmsPart2Reveal(next: KrampusGameState, now: number): boolea
       nextStep = Math.min(25, nextStep);
     }
     ts.step = nextStep;
+    breakdown.push({
+      teamId: tid,
+      isCorrect,
+      answeredInMs,
+      stepsClimbed: delta,
+    });
   });
+
+  breakdown.sort((a, b) => {
+    if (a.isCorrect !== b.isCorrect) return a.isCorrect ? -1 : 1;
+    if (a.answeredInMs !== null && b.answeredInMs !== null) {
+      return a.answeredInMs - b.answeredInMs;
+    }
+    return a.answeredInMs !== null ? -1 : 1;
+  });
+  lms.part2RevealBreakdown = breakdown;
 
   resolveGhostPossessions(next, now);
 

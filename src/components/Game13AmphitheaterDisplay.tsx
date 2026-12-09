@@ -1,0 +1,615 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { DoorChoice, RoundConfig, Team, TeamId } from '../types/game';
+import { TEAM_ORDER } from '../data/initialData';
+import {
+  getDisplayTeamLabel,
+  getNormalizedChairAssignments,
+  scoreGame13ChairAssignment,
+} from '../logic/adminFlowLogic';
+import { computeSecondsLeft } from '../logic/syncLogic';
+import { MANOR_ASSETS } from '../config/manorAssets';
+import { soundFX } from '../utils/sound';
+import '../styles/manorElements.css';
+
+interface Game13AmphitheaterDisplayProps {
+  round: RoundConfig;
+  teams: Record<TeamId, Team>;
+  getAuthoritativeNow: () => number;
+}
+
+function getTeamCharSrc(team: Team | undefined, tid: TeamId): string {
+  const n = team?.number ?? Number(tid.replace('team', ''));
+  const slot = ((Math.max(1, n) - 1) % 4) + 1;
+  return `/art/char-${slot}.png`;
+}
+
+function formatMMSS(sec: number): string {
+  const clamped = Math.max(0, Math.floor(sec));
+  const m = Math.floor(clamped / 60);
+  const s = clamped % 60;
+  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+}
+
+/**
+ * Bespoke styled monogram crest for text-only items (e.g. myCourseVille, CUNEX)
+ * or choices without an external logoUrl so all 12 wooden doors look balanced.
+ */
+const ChoiceEmblem: React.FC<{ choice: DoorChoice }> = ({ choice }) => {
+  const [imgFailed, setImgFailed] = useState(false);
+
+  if (choice.logoUrl && !imgFailed) {
+    return (
+      <div className="w-12 h-12 xl:w-14 xl:h-14 rounded-2xl bg-[#FFF6EA]/95 p-1.5 shadow-[0_6px_16px_rgba(0,0,0,0.65)] ring-2 ring-[#C89D54]/85 flex items-center justify-center shrink-0">
+        <img
+          src={choice.logoUrl}
+          alt={choice.label}
+          onError={() => setImgFailed(true)}
+          className="w-full h-full object-contain"
+        />
+      </div>
+    );
+  }
+
+  const lower = choice.label.toLowerCase();
+  let mono = choice.label.trim().slice(0, 2).toUpperCase();
+  let bgGrad = 'linear-gradient(135deg, #4A0E17 0%, #2B0810 100%)';
+  let textColor = '#F6C76A';
+
+  if (lower.includes('mycourseville') || lower.includes('courseville')) {
+    mono = 'mCV';
+    bgGrad = 'linear-gradient(135deg, #1E40AF 0%, #1E3A8A 55%, #0F172A 100%)';
+    textColor = '#93C5FD';
+  } else if (lower.includes('cunex') || lower.includes('cu nex')) {
+    mono = 'CU';
+    bgGrad = 'linear-gradient(135deg, #DB2777 0%, #9D174D 55%, #500724 100%)';
+    textColor = '#FBCFE8';
+  } else if (lower.includes('line')) {
+    mono = 'LINE';
+    bgGrad = 'linear-gradient(135deg, #16A34A 0%, #14532D 100%)';
+    textColor = '#DCFCE7';
+  } else if (lower.includes('youtube')) {
+    mono = 'YT';
+    bgGrad = 'linear-gradient(135deg, #DC2626 0%, #7F1D1D 100%)';
+    textColor = '#FEE2E2';
+  } else if (lower.includes('tiktok')) {
+    mono = 'TT';
+    bgGrad = 'linear-gradient(135deg, #18181B 0%, #3F3F46 100%)';
+    textColor = '#67E8F9';
+  } else if (lower.includes('ig') || lower.includes('instagram')) {
+    mono = 'IG';
+    bgGrad = 'linear-gradient(135deg, #C026D3 0%, #EA580C 100%)';
+    textColor = '#FFF7ED';
+  } else if (lower.includes('facebook')) {
+    mono = 'FB';
+    bgGrad = 'linear-gradient(135deg, #2563EB 0%, #1E3A8A 100%)';
+    textColor = '#DBEAFE';
+  } else if (lower.includes('chatgpt') || lower.includes('gpt')) {
+    mono = 'GPT';
+    bgGrad = 'linear-gradient(135deg, #0D9488 0%, #134E4A 100%)';
+    textColor = '#CCFBF1';
+  }
+
+  return (
+    <div
+      className="w-12 h-12 xl:w-14 xl:h-14 rounded-2xl ring-2 ring-[#C89D54] shadow-[0_6px_16px_rgba(0,0,0,0.7),inset_0_1px_0_rgba(255,255,255,0.25)] flex items-center justify-center shrink-0"
+      style={{ background: bgGrad }}
+    >
+      <span
+        className="font-black tracking-tight leading-none"
+        style={{
+          color: textColor,
+          fontSize: mono.length >= 4 ? '0.8rem' : mono.length === 3 ? '0.95rem' : '1.15rem',
+          fontFamily: "'Noto Serif Thai', 'IBM Plex Sans Thai Looped', serif",
+          textShadow: '0 2px 6px rgba(0,0,0,0.65)',
+        }}
+      >
+        {mono}
+      </span>
+    </div>
+  );
+};
+
+export const Game13AmphitheaterDisplay: React.FC<Game13AmphitheaterDisplayProps> = ({
+  round,
+  teams,
+  getAuthoritativeNow,
+}) => {
+  const [secondsLeft, setSecondsLeft] = useState<number>(round.durationSeconds);
+  const lastSecRef = useRef(-1);
+  const timeUpKeyRef = useRef<string | null>(null);
+
+  const isRevealed = round.status === 'REVEALED';
+  const isActive = round.status === 'ACTIVE';
+  const count = Math.max(2, round.choiceCount || 12);
+  const activeChoices = round.choices.slice(0, count);
+  const half = Math.ceil(activeChoices.length / 2);
+  const row1 = activeChoices.slice(0, half);
+  const row2 = activeChoices.slice(half);
+
+  const assignments = useMemo(() => getNormalizedChairAssignments(round), [round]);
+
+  // Precompute per-team Game 1.3 score & double-hit status for REVEAL delta badges
+  const teamScores = useMemo(() => {
+    const map: Partial<Record<TeamId, ReturnType<typeof scoreGame13ChairAssignment>>> = {};
+    for (const tid of TEAM_ORDER) {
+      map[tid] = scoreGame13ChairAssignment(round, tid);
+    }
+    return map;
+  }, [round]);
+
+  // Real-time authoritative countdown driven by timerEndAt
+  useEffect(() => {
+    lastSecRef.current = -1;
+    soundFX.cancelScheduledCountdown();
+    if (round.status !== 'ACTIVE' || (round.timerEndAt === null && round.timerStartedAt === null)) {
+      setSecondsLeft(
+        round.timerRemainingMs !== null
+          ? Math.max(0, Math.ceil(round.timerRemainingMs / 1000))
+          : round.durationSeconds
+      );
+      return;
+    }
+    const endAt =
+      typeof round.timerEndAt === 'number'
+        ? round.timerEndAt
+        : (round.timerStartedAt as number) + round.durationSeconds * 1000;
+
+    const tick = () => {
+      const left = computeSecondsLeft(endAt, getAuthoritativeNow());
+      setSecondsLeft(left);
+      if (left !== lastSecRef.current) {
+        lastSecRef.current = left;
+        if (left > 0 && left <= 10) soundFX.playCountdownTick(left);
+      }
+      if (left === 0) {
+        const key = `${round.id}:${endAt}`;
+        if (timeUpKeyRef.current !== key) {
+          timeUpKeyRef.current = key;
+          soundFX.playTimeUp();
+        }
+      }
+    };
+    tick();
+    const id = setInterval(tick, 120);
+    return () => clearInterval(id);
+  }, [
+    round.id,
+    round.status,
+    round.timerEndAt,
+    round.timerStartedAt,
+    round.timerRemainingMs,
+    round.durationSeconds,
+    getAuthoritativeNow,
+  ]);
+
+  const totalSec = Math.max(1, round.durationSeconds);
+  const ringRadius = 46;
+  const ringCircumference = 2 * Math.PI * ringRadius;
+  const ringDash = (ringCircumference * Math.min(secondsLeft, totalSec)) / totalSec;
+  const isUrgent = isActive && secondsLeft > 0 && secondsLeft <= 10;
+
+  const renderDoor = (choice: DoorChoice, idx: number) => {
+    const rank = choice.rank ?? 0;
+    const doorRevealed = isRevealed || Boolean(choice.isOpened);
+    const isRank1 = doorRevealed && rank === 1;
+    const isRankLast = doorRevealed && rank > 0 && rank === count;
+    const isWinner = isRank1 || isRankLast;
+    const assignedTeams = assignments[idx] || [];
+    const hasAssignedTeam = assignedTeams.length > 0;
+    const isWrongPicked = doorRevealed && !isWinner && hasAssignedTeam;
+    const isUnselectedMiddle = doorRevealed && !isWinner && !hasAssignedTeam;
+
+    // 3D Hinge Swing Angle: Winning & Wrong Picked swing wide open (-105deg), Unselected Middle swings partway (-64deg)
+    const swingAngleDeg = !doorRevealed
+      ? 0
+      : isWinner || isWrongPicked
+      ? -105
+      : -64;
+
+    return (
+      <div
+        key={choice.key}
+        className="relative h-full min-w-0 flex flex-col items-center justify-end"
+        style={{ perspective: '1100px' }}
+      >
+        {/* Outer Arched Stone/Wood Doorway Frame */}
+        <div
+          className="relative w-full h-full flex flex-col p-[6px] pb-0 transition-shadow duration-500"
+          style={{
+            borderRadius: '46% 46% 8px 8px / 28% 28% 8px 8px',
+            background: isWinner
+              ? 'linear-gradient(180deg, #6E4A1B 0%, #3C2412 100%)'
+              : isWrongPicked
+              ? 'linear-gradient(180deg, #5A141E 0%, #260A0F 100%)'
+              : 'linear-gradient(180deg, #43281A 0%, #25150E 100%)',
+            boxShadow: isWinner
+              ? '0 0 36px rgba(246,199,106,0.65), 0 14px 28px rgba(0,0,0,0.9)'
+              : isWrongPicked
+              ? '0 0 28px rgba(220,38,38,0.5), 0 14px 28px rgba(0,0,0,0.9)'
+              : '0 12px 24px rgba(0,0,0,0.85)',
+            border: isWinner
+              ? '2px solid #F6C76A'
+              : isWrongPicked
+              ? '2px solid rgba(255,107,123,0.75)'
+              : '1.5px solid rgba(200,157,84,0.45)',
+          }}
+        >
+          {/* ===============================================================
+              INTERIOR DOORWAY RECESS (REVEALED WHEN 3D DOOR LEAF SWINGS OPEN)
+          =============================================================== */}
+          <div
+            className="relative w-full h-full overflow-hidden flex flex-col items-center justify-between pt-2.5 pb-1.5 px-1.5"
+            style={{
+              borderRadius: '44% 44% 4px 4px / 26% 26% 4px 4px',
+              background: isWinner
+                ? 'radial-gradient(ellipse 85% 80% at 50% 45%, rgba(255,224,130,0.45) 0%, rgba(168,118,36,0.28) 48%, #1C100A 100%)'
+                : isWrongPicked
+                ? 'radial-gradient(ellipse 85% 80% at 50% 55%, rgba(168,24,42,0.65) 0%, rgba(74,14,23,0.45) 55%, #12060A 100%)'
+                : 'radial-gradient(ellipse 80% 70% at 50% 50%, rgba(36,24,30,0.9) 0%, #10090C 100%)',
+            }}
+          >
+            {/* 1. WINNING DOOR INTERIOR (#1 or #12) */}
+            {isWinner && (
+              <>
+                <div
+                  aria-hidden="true"
+                  className="mn-glow pointer-events-none absolute inset-0"
+                  style={{
+                    background:
+                      'radial-gradient(ellipse 70% 75% at 50% 30%, rgba(255,226,138,0.48) 0%, transparent 72%)',
+                  }}
+                />
+                <div className="relative z-10 px-2.5 py-0.5 rounded-full bg-[#F6C76A] text-[#1A0F0A] font-black text-[11px] xl:text-xs shadow">
+                  {isRank1 ? '★ อันดับ #1 มากสุด' : `★ อันดับ #${rank} น้อยสุด`}
+                </div>
+
+                {hasAssignedTeam ? (
+                  <div className="relative z-10 flex-1 flex flex-col items-center justify-end w-full min-h-0">
+                    <div className="flex items-end justify-center gap-0.5 w-full">
+                      {assignedTeams.map((tid) => {
+                        const team = teams[tid];
+                        const score = teamScores[tid];
+                        const isDouble = Boolean(score && score.delta >= 700);
+                        return (
+                          <div key={tid} className="flex flex-col items-center">
+                            <span className="px-1.5 py-0.5 rounded-full bg-[#1A0F0A]/90 border border-[#F6C76A] text-[#FFE28A] font-black text-[9px] xl:text-[11px] whitespace-nowrap shadow">
+                              {getDisplayTeamLabel(team, tid)} · {isDouble ? '+700 ฿ โบนัสคู่!' : '+300 ฿'}
+                            </span>
+                            <img
+                              src={getTeamCharSrc(team, tid)}
+                              alt={getDisplayTeamLabel(team, tid)}
+                              className="mn-bob h-20 xl:h-24 w-auto object-contain mt-0.5"
+                              style={{
+                                filter: 'drop-shadow(0 0 18px rgba(255, 210, 95, 0.95))',
+                              }}
+                            />
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ) : (
+                  <div className="relative z-10 my-auto text-center px-1">
+                    <div className="text-sm xl:text-base font-black text-[#FFE28A] leading-tight">
+                      {choice.label}
+                    </div>
+                    <div className="text-[11px] font-bold text-[#F3E8D2]/80 mt-0.5">
+                      ไม่มีทีมเลือกประตูนี้
+                    </div>
+                  </div>
+                )}
+              </>
+            )}
+
+            {/* 2. WRONG DOOR PICKED BY A TEAM (#2–#11 with team assigned -> KRAMPUS AMBUSH!) */}
+            {isWrongPicked && (
+              <>
+                <div className="relative z-10 px-2.5 py-0.5 rounded-full bg-[#4A0E17] border border-[#FF7B89] text-[#FFE4E6] font-black text-[11px] xl:text-xs shadow">
+                  อันดับ #{rank || '-'}
+                </div>
+
+                <div className="relative z-10 flex-1 flex flex-col items-center justify-end w-full min-h-0">
+                  <img
+                    src={MANOR_ASSETS.characters.krampusAngryCutout}
+                    onError={(e) => {
+                      e.currentTarget.src = MANOR_ASSETS.characters.krampusHost;
+                    }}
+                    alt="ครามปุสดักรอ!"
+                    className="mn-float h-20 xl:h-24 w-auto object-contain"
+                    style={{
+                      filter: 'drop-shadow(0 0 18px rgba(239, 68, 68, 0.85))',
+                    }}
+                  />
+                  <div className="flex flex-wrap items-center justify-center gap-1 mt-0.5">
+                    {assignedTeams.map((tid) => {
+                      const team = teams[tid];
+                      const delta = teamScores[tid]?.delta ?? -150;
+                      const deltaText = delta < 0 ? `${delta} ฿` : '0 ฿';
+                      return (
+                        <span
+                          key={tid}
+                          className="px-1.5 py-0.5 rounded-full bg-[#1A080C]/90 border border-[#FF6B7B]/75 text-[#FF9AA2] font-black tabular-nums text-[9px] xl:text-[11px] whitespace-nowrap"
+                        >
+                          {getDisplayTeamLabel(team, tid)} · {deltaText}
+                        </span>
+                      );
+                    })}
+                  </div>
+                </div>
+              </>
+            )}
+
+            {/* 3. UNSELECTED MIDDLE DOOR (#2–#11 no team assigned -> Clean Rank Reveal) */}
+            {isUnselectedMiddle && (
+              <div className="relative z-10 my-auto flex flex-col items-center justify-center text-center gap-1 px-1 opacity-85">
+                <span className="text-xl xl:text-2xl font-black tabular-nums text-[#F6C76A]/85">
+                  อันดับ #{rank || '-'}
+                </span>
+                <span className="text-xs xl:text-sm font-bold text-[#F3E8D2]/75 line-clamp-2 leading-snug">
+                  {choice.label}
+                </span>
+              </div>
+            )}
+
+            {/* ===============================================================
+                FRONT 3D GOTHIC ARCHED OAK DOOR LEAF (SWINGS OPEN ON REVEAL)
+            =============================================================== */}
+            <div
+              className="absolute inset-0 z-20 flex flex-col items-center justify-between px-2 pt-3 pb-3.5"
+              style={{
+                borderRadius: '44% 44% 4px 4px / 26% 26% 4px 4px',
+                transformOrigin: 'left center',
+                transformStyle: 'preserve-3d',
+                transform: `rotateY(${swingAngleDeg}deg)`,
+                transition: 'transform 850ms cubic-bezier(0.22, 1, 0.36, 1)',
+                backfaceVisibility: 'hidden',
+                background:
+                  'repeating-linear-gradient(90deg, #6B3A22 0px, #6B3A22 26px, #582E1A 26px, #582E1A 29px)',
+                boxShadow:
+                  'inset 0 0 0 3px rgba(24,12,8,0.45), inset 0 12px 24px rgba(0,0,0,0.35), 4px 0 16px rgba(0,0,0,0.6)',
+              }}
+            >
+              {/* Wrought-Iron Horizontal Door Straps */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-0 top-[28%] h-2 bg-[#1E1310]/85 shadow"
+              />
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-0 bottom-[22%] h-2 bg-[#1E1310]/85 shadow"
+              />
+              {/* Antique Brass Door Handle / Ring */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute right-2.5 top-[54%] w-3.5 h-3.5 rounded-full bg-gradient-to-br from-[#F6C76A] to-[#8C5E1F] ring-1 ring-[#2A180D] shadow"
+              />
+
+              {/* Top Antique Brass Number Crest */}
+              <div
+                className="relative z-10 px-3 py-0.5 rounded-full font-extrabold tabular-nums tracking-wide text-xs xl:text-sm shadow"
+                style={{
+                  background: 'linear-gradient(180deg, #3A2218 0%, #20120C 100%)',
+                  color: '#F6C76A',
+                  border: '1.5px solid rgba(246,199,106,0.8)',
+                }}
+              >
+                {idx + 1} ({choice.key})
+              </div>
+
+              {/* Center App Logo / Bespoke Monogram + Bold Thai Looped Title */}
+              <div className="relative z-10 my-auto py-1 flex flex-col items-center gap-1.5 text-center w-full">
+                <ChoiceEmblem choice={choice} />
+                <div
+                  className="font-extrabold text-[#FFF8EE] leading-snug line-clamp-2 px-1"
+                  style={{
+                    fontSize: 'clamp(0.85rem, 1.15vw, 1.38rem)',
+                    textShadow: '0 2px 6px rgba(0,0,0,0.95), 0 0 12px rgba(24,12,8,0.85)',
+                  }}
+                >
+                  {choice.label}
+                </div>
+              </div>
+
+              {/* Subtle Bottom Door Number */}
+              <div className="relative z-10 text-[11px] font-bold text-[#F3E8D2]/75 drop-shadow">
+                ประตู {idx + 1}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-20 w-full h-screen overflow-hidden select-none bg-[#120D0D] text-[#F3E8D2]"
+      style={{ fontFamily: "'IBM Plex Sans Thai Looped', sans-serif" }}
+    >
+      {/* Full-Bleed Candlelit Dark Gothic Hall Backdrop */}
+      <img
+        src={MANOR_ASSETS.backgrounds.game1Doors}
+        alt=""
+        aria-hidden="true"
+        className="absolute inset-0 w-full h-full object-cover object-center pointer-events-none"
+      />
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 pointer-events-none"
+        style={{
+          background:
+            'radial-gradient(ellipse 78% 68% at 50% 48%, rgba(22,12,18,0.52) 0%, rgba(16,9,13,0.82) 72%, rgba(10,6,9,0.94) 100%)',
+        }}
+      />
+
+      {/* MAIN CONTENT STACK (Zero Boxes, Zero Clipped Bars) */}
+      <div className="relative z-10 w-full h-full flex flex-col justify-between px-[3.2vw] pt-[2vh] pb-[2.4vh] gap-2">
+        {/* TOP BOXLESS HEADER + LARGE CIRCULAR COUNTDOWN TIMER */}
+        <header className="flex items-start justify-between gap-4 shrink-0">
+          <div
+            className="flex flex-col gap-1 max-w-[76vw]"
+            style={{ textShadow: '0 3px 10px rgba(0,0,0,0.95), 0 6px 24px rgba(0,0,0,0.95)' }}
+          >
+            <div className="flex flex-wrap items-center gap-3">
+              <span
+                className="font-bold tracking-wide text-[#F6C76A]"
+                style={{ fontSize: 'clamp(1rem, 1.55vw, 2rem)' }}
+              >
+                ห้อง 1 · ประตูวัดใจ {count} บาน
+              </span>
+              {round.status === 'IDLE' && round.questionPreviewOpen && (
+                <span className="text-xs md:text-sm font-extrabold text-[#F6C76A]/90">
+                  · 👁️ เปิดโจทย์แล้ว (รอเริ่มจับเวลา)
+                </span>
+              )}
+            </div>
+
+            <h1
+              className="font-bold text-[#F3E8D2] leading-tight"
+              style={{
+                fontFamily: "'Noto Serif Thai', 'IBM Plex Sans Thai Looped', serif",
+                fontSize: 'clamp(1.45rem, 2.7vw, 3.5rem)',
+              }}
+            >
+              {round.questionText || round.title}
+            </h1>
+          </div>
+
+          {/* Top-Right Large Circular Gold Countdown Timer (MM:SS) */}
+          <div
+            className="relative shrink-0 flex items-center justify-center transition-opacity duration-500"
+            style={{
+              width: 'clamp(5.2rem, 6.5rem, 9rem)',
+              height: 'clamp(5.2rem, 6.5rem, 9rem)',
+              opacity: isRevealed ? 0 : 1,
+            }}
+          >
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 112 112"
+              className="absolute inset-0 w-full h-full drop-shadow-[0_6px_18px_rgba(0,0,0,0.85)]"
+            >
+              <circle
+                cx="56"
+                cy="56"
+                r={ringRadius}
+                fill="rgba(18,13,13,0.52)"
+                stroke="rgba(243,232,210,0.25)"
+                strokeWidth="4"
+              />
+              <circle
+                cx="56"
+                cy="56"
+                r={ringRadius}
+                fill="none"
+                stroke={isUrgent ? '#FF7B7B' : '#C89D54'}
+                strokeWidth="7"
+                strokeLinecap="round"
+                strokeDasharray={`${ringDash.toFixed(1)} ${ringCircumference.toFixed(1)}`}
+                transform="rotate(-90 56 56)"
+                style={{
+                  transition: 'stroke-dasharray 140ms linear',
+                  filter: isUrgent
+                    ? 'drop-shadow(0 0 10px rgba(255,123,123,0.85))'
+                    : 'drop-shadow(0 0 10px rgba(200,157,84,0.8))',
+                }}
+              />
+            </svg>
+            <span
+              aria-label={`เหลือเวลา ${formatMMSS(secondsLeft)}`}
+              className={`relative font-black tabular-nums leading-none ${
+                isUrgent ? 'text-[#FF9A9A] animate-pulse' : 'text-[#F8F1E3]'
+              }`}
+              style={{
+                fontSize: 'clamp(1.35rem, 1.95vw, 2.5rem)',
+                textShadow: '0 3px 12px rgba(0,0,0,0.9)',
+              }}
+            >
+              {formatMMSS(secondsLeft)}
+            </span>
+          </div>
+        </header>
+
+        {/* 2-TIER STAGGERED 12-DOOR GALLERY (6 TOP + 6 BOTTOM) */}
+        <section
+          aria-label="ประตูวัดใจ 12 บาน"
+          className="flex-1 min-h-0 w-full max-w-[94vw] mx-auto flex flex-col justify-center gap-2.5 xl:gap-3.5 py-1"
+        >
+          {/* Top-Left Ornate Crimson/Brass Ribbon: ⬅ ซ้ายห้อง (#1 มากสุด) */}
+          <div className="flex items-center justify-between">
+            <div
+              className="inline-flex items-center gap-2 px-4 py-1 rounded-r-full rounded-l-md font-black text-xs md:text-sm xl:text-base text-[#FFE28A] shadow-lg"
+              style={{
+                background: 'linear-gradient(90deg, #6E1725 0%, #4A0E17 75%, rgba(74,14,23,0.2) 100%)',
+                borderLeft: '4px solid #F6C76A',
+                borderTop: '1px solid rgba(200,157,84,0.65)',
+                borderBottom: '1px solid rgba(200,157,84,0.65)',
+              }}
+            >
+              <span>⬅ ซ้ายห้อง (#1 มากสุด)</span>
+            </div>
+            <span className="text-xs md:text-sm font-bold text-[#F3E8D2]/85 drop-shadow">
+              เปิดถูก #1 หรือ #{count} รับ <strong className="text-[#F6C76A]">+300 ฿</strong> · ถูกคู่{' '}
+              <strong className="text-[#F6C76A]">+700 ฿</strong>
+            </span>
+          </div>
+
+          {/* ROW 1: Doors 1 (A) – 6 (F) */}
+          <div
+            className="flex-1 min-h-0 grid gap-3 xl:gap-4 pr-[3vw]"
+            style={{ gridTemplateColumns: `repeat(${row1.length}, minmax(0, 1fr))` }}
+          >
+            {row1.map((choice, i) => renderDoor(choice, i))}
+          </div>
+
+          {/* ROW 2 (Staggered Right): Doors 7 (G) – 12 (L) */}
+          {row2.length > 0 && (
+            <div
+              className="flex-1 min-h-0 grid gap-3 xl:gap-4 pl-[3vw] pr-[6.5vw]"
+              style={{ gridTemplateColumns: `repeat(${row2.length}, minmax(0, 1fr))` }}
+            >
+              {row2.map((choice, i) => renderDoor(choice, half + i))}
+            </div>
+          )}
+
+          {/* Bottom-Right Ornate Crimson/Brass Ribbon: ขวาห้อง (#12 น้อยสุด) ➡ */}
+          <div className="flex items-center justify-end pr-[7.5vw]">
+            <div
+              className="inline-flex items-center gap-2 px-4 py-1 rounded-l-full rounded-r-md font-black text-xs md:text-sm xl:text-base text-[#FFE28A] shadow-lg"
+              style={{
+                background: 'linear-gradient(270deg, #6E1725 0%, #4A0E17 75%, rgba(74,14,23,0.2) 100%)',
+                borderRight: '4px solid #F6C76A',
+                borderTop: '1px solid rgba(200,157,84,0.65)',
+                borderBottom: '1px solid rgba(200,157,84,0.65)',
+              }}
+            >
+              <span>ขวาห้อง (#{count} น้อยสุด) ➡</span>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      {/* FREE-STANDING KRAMPUS MASCOT IN BOTTOM-RIGHT CORNER (NO CIRCULAR BORDER) */}
+      <div
+        className="fixed bottom-2 right-3 z-30 flex flex-col items-end pointer-events-none"
+        style={{ width: 'clamp(6.8rem, 10vw, 13rem)' }}
+      >
+        <div
+          className="mb-0.5 px-2 font-bold text-[#F6C76A] text-right -rotate-2 whitespace-nowrap"
+          style={{
+            fontFamily: "'Mali', 'IBM Plex Sans Thai Looped', cursive",
+            fontSize: 'clamp(0.85rem, 1.25vw, 1.7rem)',
+            textShadow: '0 2px 8px rgba(0,0,0,0.95)',
+          }}
+        >
+          {isRevealed ? 'เปิดผิดบาน เจอข้าแน่~!' : 'เลือกบานให้ดีล่ะ~'}
+        </div>
+        <img
+          src={MANOR_ASSETS.characters.krampusHost}
+          alt="ครามปุส"
+          className="mn-float w-24 md:w-28 xl:w-36 h-auto object-contain drop-shadow-[0_12px_22px_rgba(0,0,0,0.9)]"
+        />
+      </div>
+    </div>
+  );
+};

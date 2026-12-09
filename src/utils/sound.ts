@@ -477,6 +477,61 @@ class SoundManager {
     this.scheduleTone(startPitch, 0.026, 'triangle', vol, 0, endPitch);
     this.scheduleTone(startPitch * 0.52, 0.022, 'square', vol * 0.45, 0.002, endPitch * 0.5);
   }
+
+  /**
+   * Game 3 (Toy Factory) Final 10s Secret-Info Suspense Cue (`remainingSeconds <= 10`):
+   * Rapid escalating heartbeat ("lub-dub") + tense pocket-watch clock tick before cards auto-lock.
+   */
+  public playPrepSuspensePulse(secondsLeft: number) {
+    if (!this.enabled || secondsLeft <= 0 || secondsLeft > 10) return;
+    const clamped = Math.max(1, Math.min(10, Math.round(secondsLeft)));
+    const urgency = (10 - clamped) / 9; // 0.0 at 10s -> 1.0 at 1s
+
+    // Crisp metallic pocket-watch tick on beat
+    const tickFreq = 920 + Math.round(urgency * 540);
+    const tickVol = 0.22 + urgency * 0.18;
+    this.scheduleTone(tickFreq, 0.042, 'triangle', tickVol, 0);
+    this.scheduleNoiseBurst(0.024, tickVol * 0.65, 0, 2800 + urgency * 900, 3.4);
+
+    // Primary rapid heartbeat ("Lub-Dub")
+    const heartVol = 0.34 + urgency * 0.2;
+    const lubGap = Math.max(0.11, 0.18 - urgency * 0.06);
+    this.scheduleTone(72 + urgency * 16, 0.11, 'sine', heartVol, 0.01, 36);
+    this.scheduleTone(60 + urgency * 14, 0.13, 'sine', heartVol * 0.82, lubGap, 32);
+
+    // Final 5 seconds: double-time second heartbeat + eerie synth tension pulse
+    if (clamped <= 5) {
+      const subUrgency = (6 - clamped) / 5;
+      this.scheduleTone(280 + subUrgency * 260, 0.32, 'sawtooth', 0.1 + subUrgency * 0.1, 0.04, 420 + subUrgency * 360);
+      this.scheduleTone(tickFreq * 1.15, 0.036, 'square', tickVol * 0.85, 0.48);
+      this.scheduleTone(76 + subUrgency * 14, 0.1, 'sine', heartVol * 0.88, 0.49, 38);
+      this.scheduleTone(64 + subUrgency * 12, 0.11, 'sine', heartVol * 0.72, 0.49 + lubGap, 34);
+    }
+  }
+
+  /**
+   * Game 2.2 Vertical Slot Machine Reel Mechanical Click:
+   * Crisp stepper-motor / casino ratchet click as each Brutal Event card crosses the center payline.
+   */
+  public playSlotReelClick(speedFactor: number = 0.5) {
+    if (!this.enabled) return;
+    const clamped = Math.max(0, Math.min(1, speedFactor));
+    const freq = 1220 + clamped * 460;
+    const vol = 0.18 + clamped * 0.14;
+    this.scheduleNoiseBurst(0.016, vol * 0.85, 0, 3100 + clamped * 700, 3.6);
+    this.scheduleTone(freq, 0.024, 'square', vol * 0.75, 0, 380 + clamped * 120);
+  }
+
+  /**
+   * Heavy mechanical brake lock-in clunk + cursed brass impact when the Slot Machine locks onto the chosen Brutal Event.
+   */
+  public playSlotLockClunk() {
+    if (!this.enabled) return;
+    this.scheduleNoiseBurst(0.09, 0.42, 0, 1400, 2.0);
+    this.scheduleTone(160, 0.18, 'square', 0.45, 0, 52);
+    this.scheduleTone(220, 0.42, 'sawtooth', 0.36, 0.06, 146.83);
+    this.scheduleTone(329.63, 0.45, 'triangle', 0.34, 0.08, 220);
+  }
 }
 
 export const soundFX = new SoundManager();

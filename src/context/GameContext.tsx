@@ -16,11 +16,15 @@ import {
   Chrono22Phase,
   ChronoBrutalEventId,
   ChronoGachaEffectId,
+  ChronoSpinSpeed,
   ChronoSubRound,
   ClientRole,
   CoinTransaction,
   DisplayMode,
+  DisplayZoomMode,
+  DoorRevealMode,
   EightDoorsSubRound,
+  GameMode,
   GameStage,
   HostCheckpoint,
   InputMode,
@@ -37,6 +41,7 @@ import {
   SoundboardSfxType,
   Team,
   TeamId,
+  TeamMember,
   ToyFactoryDataset,
 } from '../types/game';
 import {
@@ -45,6 +50,7 @@ import {
   createDefaultLastManRoundStock,
   createInitialLastManState,
   createRoundFromPreset,
+  CURSE_CATALOG,
   DEFAULT_LAST_MAN_PART1_QUESTIONS,
   DEFAULT_LAST_MAN_PART2_QUESTIONS,
   DEFAULT_PRESETS,
@@ -60,27 +66,51 @@ import {
 import { soundFX } from '../utils/sound';
 import { bgmEngine } from '../utils/bgm';
 import {
+  advanceSnakeDraftTurn,
   buildSnakeDraftOrder,
+  revealAllGame1Doors,
   SNAKE_DRAFT_TURN_SECONDS,
   undoLastTeamSnakePick,
 } from '../logic/doorsLogic';
 import {
   applyOfflineChairRewardsToState,
-  closeLeaderboardToMansionMap,
+  clearSingleChair,
+  closeLeaderboardOverlay,
   finishMainGameToLobby,
+  getNormalizedChairAssignments,
+  openLeaderboardOverlay,
+  setExclusiveTeamOnChair,
+  setTeamOnChairWithLimit,
+  toggleTeamOnChair,
 } from '../logic/adminFlowLogic';
 import {
   applyBrutalPreTacticalEvent,
   cleanupGameSpecificResources,
   drawUnusedBrutalEvent,
+  getInitialContinuingSub2Phase,
   resolveChronoTacticalPhase,
   settleChronoWheelSpinToState,
 } from '../logic/chronoLogic';
 import {
   applyLmsMiseryPull,
+  applyLmsPart1TriviaReveal,
+  applyLmsPart2Reveal,
+  isLmsDareVoteTied,
+  LMS_PART1_DURATION_SECONDS,
+  LMS_PART2_DURATION_SECONDS,
   pushLmsFeed,
   resolveGhostPossessions,
 } from '../logic/lastManLogic';
+import {
+  generateAmidakujiState,
+  getCombinedAmidakujiRungs,
+  traceAmidakujiPath,
+} from '../logic/amidakuji';
+import {
+  findDefaultGame1PresetForSubRound,
+  getChronoPresetsForSubRound,
+  getQuestionsForMode,
+} from '../logic/questionModeLogic';
 import {
   applyPlayerAction,
   CompactSyncState,
@@ -190,7 +220,11 @@ function normalizeGameState(raw: KrampusGameState): KrampusGameState {
       : typeof raw.serverTimestamp === 'number'
       ? raw.serverTimestamp
       : Date.now();
-  const baseRound = createRoundFromPreset(DEFAULT_PRESETS[0]);
+  const activeMode: GameMode = raw.gameMode === 'demo' ? 'demo' : 'live';
+  const modeBank = getQuestionsForMode(activeMode);
+  const isSameModeId = (id: string) =>
+    activeMode === 'demo' ? id.startsWith('demo-') : !id.startsWith('demo-');
+  const baseRound = createRoundFromPreset(modeBank.presets[0]);
   const rawRound = (raw.round || {}) as Partial<RoundConfig>;
   const mergedDuration = rawRound.durationSeconds ?? baseRound.durationSeconds;
   const derivedTimerEndAt =
@@ -203,16 +237,38 @@ function normalizeGameState(raw: KrampusGameState): KrampusGameState {
   return {
     ...INITIAL_GAME_STATE,
     ...raw,
+    gameMode: activeMode,
     version: stateVersion,
     stateVersion,
     updatedAt,
     serverTimestamp: updatedAt,
     teams: nextTeams,
-    presets: DEFAULT_PRESETS,
+    presets: modeBank.presets,
     toyFactoryDatasets:
-      raw.toyFactoryDatasets && raw.toyFactoryDatasets.length > 0
+      raw.toyFactoryDatasets &&
+      raw.toyFactoryDatasets.length > 0 &&
+      raw.toyFactoryDatasets.every((d) => isSameModeId(d.id)) &&
+      (activeMode !== 'live' ||
+        raw.toyFactoryDatasets.every((d) => (d.items?.length ?? 0) >= 12)) &&
+      !raw.toyFactoryDatasets.some(
+        (d) =>
+          d.title === 'ความสูงตึกและแลนด์มาร์กในไทย' ||
+          d.title === 'จำนวนแคลอรีเฉลี่ยของอาหารยอดนิยม (1 จาน/แก้ว)'
+      )
         ? raw.toyFactoryDatasets
-        : DEFAULT_TOY_FACTORY_DATASETS,
+        : modeBank.toyFactoryDatasets,
+    lastManPart1Questions:
+      raw.lastManPart1Questions &&
+      raw.lastManPart1Questions.length > 0 &&
+      raw.lastManPart1Questions.every((q) => isSameModeId(q.id))
+        ? raw.lastManPart1Questions
+        : modeBank.lastManPart1Questions,
+    lastManPart2Questions:
+      raw.lastManPart2Questions &&
+      raw.lastManPart2Questions.length > 0 &&
+      raw.lastManPart2Questions.every((q) => isSameModeId(q.id))
+        ? raw.lastManPart2Questions
+        : modeBank.lastManPart2Questions,
     round: {
       ...baseRound,
       ...rawRound,
@@ -276,7 +332,17 @@ export function computeRoundScoring(
 
     if (subRound === 'SUB1_SURVIVAL' || subRound === 'SUB2_SNAKE_DRAFT') {
       const picks = r.snakeDraftPicks || [];
+      const hasDeferred = picks.some((p) => p.applied === false);
+      if (hasDeferred) {
+        const cloned = structuredClone(prev);
+        const batchRes = revealAllGame1Doors(cloned, Date.now());
+        return { nextState: cloned, summary: batchRes.summary };
+      }
       if (picks.length > 0) {
+        const pickedDoorKeys = new Set(picks.map((p) => p.doorKey));
+        nextChoices = nextChoices.map((c) =>
+          pickedDoorKeys.has(c.key) ? { ...c, isOpened: true } : c
+        );
         for (const tid of TEAM_ORDER) {
           const teamPicks = picks.filter((p) => p.teamId === tid);
           if (teamPicks.length === 0) continue;
@@ -354,7 +420,29 @@ export function computeRoundScoring(
         }
       }
     } else if (subRound === 'SUB3_POLARITY') {
+      const normalizedChairs = getNormalizedChairAssignments(r);
+      if (Object.keys(normalizedChairs).length > 0 && !r.offlineChairsAwarded) {
+        const chairRes = applyOfflineChairRewardsToState(prev, Date.now());
+        return { nextState: chairRes.nextState, summary: chairRes.summary };
+      }
       nextChoices = nextChoices.map((c) => ({ ...c, isOpened: true }));
+      if (Object.keys(subs).length === 0) {
+        return {
+          summary: ['เปิดเฉลยเก้าอี้บนจอใหญ่แล้ว — เลือกทีมบนเก้าอี้แล้วกดคำนวณคะแนนได้ทันที'],
+          nextState: {
+            ...prev,
+            round: {
+              ...prev.round,
+              choices: nextChoices,
+              status: 'REVEALED',
+              rewardsApplied: Boolean(r.offlineChairsAwarded),
+              timerStartedAt: null,
+              timerEndAt: null,
+              briefingOpen: false,
+            },
+          },
+        };
+      }
       const lastRank = r.choiceCount || 8;
       const door1Key = nextChoices.slice(0, lastRank).find((c) => c.rank === 1)?.key || 'A';
       const doorLastKey =
@@ -415,6 +503,29 @@ export function computeRoundScoring(
       }
     }
   } else if (r.inputMode === 'MODE_B_YEAR') {
+    if (r.chronoSubRound === 'CHRONO_SUB3_FAST_FINGER') {
+      const normalizedChairs = getNormalizedChairAssignments(r);
+      if (Object.keys(normalizedChairs).length > 0 && !r.offlineChairsAwarded) {
+        const chairRes = applyOfflineChairRewardsToState(prev, Date.now());
+        return { nextState: chairRes.nextState, summary: chairRes.summary };
+      }
+      if (Object.keys(subs).length === 0) {
+        return {
+          summary: ['เปิดเฉลยปีบนจอใหญ่แล้ว — เลือกทีมบนเก้าอี้ 1–10 แล้วกดคำนวณคะแนนได้ทันที'],
+          nextState: {
+            ...prev,
+            round: {
+              ...prev.round,
+              status: 'REVEALED',
+              rewardsApplied: Boolean(r.offlineChairsAwarded),
+              timerStartedAt: null,
+              timerEndAt: null,
+              briefingOpen: false,
+            },
+          },
+        };
+      }
+    }
     const resolvedYears: Partial<Record<TeamId, number>> = {};
     let maxDiff = 0;
     for (const tid of TEAM_ORDER) {
@@ -593,7 +704,14 @@ interface GameContextValue {
   saveSupabaseConfig: (cfg: SupabaseConfig) => void;
 
   // Team Controller Actions
-  registerTeam: (teamId: TeamId, name: string, icon?: string, motto?: string, roster?: string[]) => void;
+  registerTeam: (
+    teamId: TeamId,
+    name: string,
+    icon?: string,
+    motto?: string,
+    roster?: string[],
+    members?: TeamMember[]
+  ) => void;
   submitTeamAnswer: (
     teamId: TeamId,
     value: string | number,
@@ -624,6 +742,8 @@ interface GameContextValue {
   bailoutNiceShield: (teamId: TeamId) => void;
   submitSnakeDraftPick: (teamId: TeamId, doorKey: string) => void;
   undoTeamSnakePick: (teamId: TeamId) => void;
+  setGame1DoorRevealMode: (mode: DoorRevealMode) => void;
+  revealAllDoors: () => { summary: string[] };
   finishEightDoorsGame: () => void;
   switchEightDoorsSubRound: (
     subRound: EightDoorsSubRound,
@@ -640,6 +760,10 @@ interface GameContextValue {
   spinChronoWheel: (teamId: TeamId, forcedWedgeIndex?: number) => void;
   settleChronoWheelSpin: () => void;
   setChronoForcedGachaEffect: (effect: ChronoGachaEffectId | 'AUTO' | null) => void;
+  setGame2SpinSpeed: (speed: ChronoSpinSpeed) => void;
+  setGame3ShuffleDuration: (seconds: 30 | 60) => void;
+  openQuestionPreview: () => void;
+  advanceGame1SnakeTurn: () => void;
   drawChronoBrutalEvent: (forcedEventId?: ChronoBrutalEventId) => void;
   startChronoTacticalAllocatePhase: () => void;
   revealChronoTacticalPhase: () => void;
@@ -654,7 +778,9 @@ interface GameContextValue {
   finishChronoGame: () => void;
   setChronoDemoOpen: (open: boolean) => void;
   assignOfflineChair: (chairKey: string, teamId: TeamId | null) => void;
-  calculateAndAwardOfflineChairs: () => { summary: string[] };
+  toggleOfflineChairTeam: (chairIndex: number, teamId: TeamId | null) => void;
+  clearAllOfflineChairs: () => void;
+  calculateAndAwardOfflineChairs: (options?: { allowReaward?: boolean }) => { summary: string[] };
   // Game 3: THE TOY FACTORY CHAOS
   startToyFactoryGame: () => void;
   toggleGame3CardsUnlocked: (unlocked?: boolean) => void;
@@ -683,6 +809,7 @@ interface GameContextValue {
   advanceFromLastManMinigame: () => void;
   triggerLastManFreezeWarning: () => void;
   penalizeLastManCurseViolation: (teamId: TeamId) => void;
+  rollRandomCursesForKillingFloor: () => void;
   startLastManPart2Escape: () => void;
   openLastManPart2Question: () => void;
   revealLastManPart2Question: () => void;
@@ -695,11 +822,24 @@ interface GameContextValue {
   lmsMinigameAction: (
     teamId: TeamId,
     payload: {
-      subType: 'POISON_SET' | 'CHALICE_PICK' | 'SPLIT_STEAL' | 'DARE_VOTE' | 'DEATH_DICE';
+      subType:
+        | 'POISON_SET'
+        | 'CHALICE_PICK'
+        | 'SPLIT_STEAL'
+        | 'DARE_VOTE'
+        | 'DARE_TIE_SPIN'
+        | 'DEATH_DICE'
+        | 'AMIDAKUJI_PICK_LANE'
+        | 'AMIDAKUJI_PLACE_RUNG';
       chalices?: number[];
       chalice?: number;
       choice?: 'SPLIT' | 'STEAL';
       vote?: 'SPARE' | 'EXECUTE';
+      confirm?: boolean;
+      result?: 'SURVIVE' | 'EXECUTE';
+      lane?: number;
+      row?: number;
+      gap?: number;
     }
   ) => void;
   lmsUseJetpack: (teamId: TeamId) => void;
@@ -725,11 +865,16 @@ interface GameContextValue {
   adjustCandles: (teamId: TeamId, delta: number) => void;
   toggleKillingFloor: (teamId: TeamId) => void;
   updateTeamProfile: (teamId: TeamId, patch: Partial<Team>) => void;
+  updateAllTeamProfiles: (updates: Partial<Record<TeamId, Partial<Team>>>) => void;
   undoLastTransaction: () => void;
   autoApplyRoundScoring: (quixortOutcome?: 'PASS' | 'FAIL') => { summary: string[] };
   setShowLeaderboardOverlay: (show: boolean) => void;
   closeLeaderboardAndReturnToMap: () => void;
   setDisplayMode: (mode: DisplayMode) => void;
+  setDisplayZoom: (zoom: DisplayZoomMode) => void;
+  setGameMode: (mode: GameMode) => void;
+  setStorySlideIndex: (index: number | null) => void;
+  setProfileLocked: (locked: boolean) => void;
   forceSyncAllScreens: () => void;
   toggleTeamTokenLock: (enabled: boolean) => void;
   rotateTeamSessionToken: (teamId: TeamId) => void;
@@ -1356,6 +1501,15 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
           'โทเคนประจำทีมไม่ถูกต้องหรือถูกเปลี่ยนใหม่ กรุณาสแกน QR Code ประจำทีมจาก Host อีกครั้ง'
         );
         triggerHaptic('ERROR');
+      } else if (payload.reason === 'PROFILE_LOCKED') {
+        setActionSyncError('ชื่อทีมและรายชื่อสมาชิกถูกล็อกแล้วเนื่องจากเกมเริ่มแล้ว');
+        triggerHaptic('ERROR');
+      } else if (payload.reason === 'ROUND_NOT_ACTIVE') {
+        setActionSyncError('ยังไม่เปิดให้ส่งคำตอบในจังหวะนี้ กรุณารอ Host กดเริ่มจับเวลา');
+        triggerHaptic('ERROR');
+      } else if (payload.reason) {
+        setActionSyncError(`ไม่สามารถดำเนินการได้ (${payload.reason})`);
+        triggerHaptic('ERROR');
       }
     },
     [clearPendingAction]
@@ -1956,13 +2110,21 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   // ==============================================================
 
   const registerTeam = useCallback(
-    (teamId: TeamId, name: string, icon?: string, motto?: string, roster?: string[]) => {
+    (
+      teamId: TeamId,
+      name: string,
+      icon?: string,
+      motto?: string,
+      roster?: string[],
+      members?: TeamMember[]
+    ) => {
       soundFX.playSubmit();
       dispatchPlayerAction('REGISTER_TEAM', teamId, {
         name: name.trim(),
         icon,
         motto,
         roster,
+        members,
       });
     },
     [dispatchPlayerAction]
@@ -2057,9 +2219,13 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         round.status = 'IDLE';
         round.timerStartedAt = null;
         round.timerEndAt = null;
+        round.questionPreviewOpen = false;
+        round.doorZoomPaused = false;
         round.briefingOpen = phaseChanged;
         return {
           ...prev,
+          isProfileLocked: prev.isProfileLocked || round.gameStage === 'POLL_MINE',
+          storySlideIndex: null,
           showLeaderboardOverlay: false,
           round,
           submissions: {},
@@ -2374,6 +2540,35 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     [commitState]
   );
 
+  const setGame1DoorRevealMode = useCallback(
+    (mode: DoorRevealMode) => {
+      commitState((prev) => ({
+        ...prev,
+        round: {
+          ...prev.round,
+          doorRevealMode: mode,
+        },
+      }));
+    },
+    [commitState]
+  );
+
+  const revealAllDoors = useCallback(() => {
+    const now = getAuthoritativeNow();
+    const previewClone = structuredClone(stateRef.current);
+    const previewRes = revealAllGame1Doors(previewClone, now);
+    soundFX.playReveal();
+    if (previewRes.summary.length > 0) {
+      soundFX.playCoinChange(true);
+    }
+    commitState((prev) => {
+      const next = structuredClone(prev);
+      revealAllGame1Doors(next, now);
+      return next;
+    });
+    return { summary: previewRes.summary };
+  }, [commitState, getAuthoritativeNow]);
+
   const finishEightDoorsGame = useCallback(() => {
     pushHostCheckpoint('ก่อนจบเกม 1 (8 Doors)');
     commitState((prev) => finishMainGameToLobby(prev, 'POLL_MINE'));
@@ -2386,14 +2581,10 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     ) => {
       if (!acquireActionLock('host:switchChronoSubRound', 400)) return;
       commitState((prev) => {
-        const defaultPresetId =
-          subRound === 'CHRONO_SUB1_CLASSIC'
-            ? 'tj-1'
-            : subRound === 'CHRONO_SUB2_TRAP'
-            ? 'tj-4'
-            : 'tj-7';
+        const subGroupPresets = getChronoPresetsForSubRound(prev.presets, subRound);
         const targetPreset =
-          prev.presets.find((p) => p.id === (options?.presetId || defaultPresetId)) ||
+          (options?.presetId ? prev.presets.find((p) => p.id === options.presetId) : undefined) ||
+          subGroupPresets[0] ||
           prev.presets.find((p) => p.gameStage === 'TIMEJINX');
 
         const baseRound = targetPreset
@@ -2421,7 +2612,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
           options?.phase ??
           (subRound === 'CHRONO_SUB2_TRAP'
             ? isContinuingSub2
-              ? 'GAME2_2_EVENT'
+              ? getInitialContinuingSub2Phase(baseRound)
               : 'SPIN_WHEEL'
             : 'YEAR_GUESS');
 
@@ -2463,6 +2654,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
             chronoForcedGachaEffect: prev.round.chronoForcedGachaEffect ?? 'AUTO',
             chronoActiveEvent: null,
             chronoUsedEvents: isContinuingSub2 ? prev.round.chronoUsedEvents ?? [] : [],
+            chronoUsedAnimations: isContinuingSub2 ? prev.round.chronoUsedAnimations ?? [] : [],
+            chronoSpinSpeed: prev.round.chronoSpinSpeed ?? 'normal',
             chronoEventLogs: [],
             chronoTrueTraps: {},
             chronoKillFeed: [],
@@ -2472,6 +2665,9 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
             chronoShowTacticalReveal: prev.round.chronoShowTacticalReveal ?? true,
             chronoFastFingerClaims: {},
             offlineChairAssignments: {},
+            chairAssignments: {},
+            offlineChairsAwarded: false,
+            offlineChairsAwardedDelta: {},
             isDemoOpen: shouldOpenSub2Demo,
             chronoEventDrawnAt: undefined,
             durationSeconds: duration,
@@ -2484,16 +2680,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
           },
         };
 
-        if (subRound === 'CHRONO_SUB2_TRAP' && phase === 'GAME2_2_EVENT') {
-          const evId = drawUnusedBrutalEvent(
-            nextState.round.chronoUsedEvents || [],
-            Math.random(),
-            nextState
-          );
-          applyBrutalPreTacticalEvent(nextState, evId);
-          nextState.round.chronoEventDrawnAt = Date.now();
-        }
-
+        // Do NOT auto-spin/auto-draw Brutal Event on phase entry; Admin explicitly triggers drawChronoBrutalEvent()
         return nextState;
       });
     },
@@ -2737,7 +2924,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
           inputMode: 'MODE_D_SECRET',
           modeDSubType: 'QUIXORT_BET',
           title: `THE TOY FACTORY CHAOS • รอบที่ 1/${pairings.length}`,
-          subtitle: 'เลือกชุดข้อมูล (1–5) เพื่อสุ่มจับคู่คนถือข้อมูลและเริ่มเตรียมตัว 20 วินาที!',
+          subtitle: 'เลือกชุดข้อมูล (1–5) เพื่อสุ่มจับคู่คนถือข้อมูลและเริ่มเตรียมตัว 60 วินาที!',
           questionText: 'สายพานคัดแยกของเล่นผีสิง — วิ่งล่าข้อมูล & ยืนเรียงหน้ากระดาน!',
           durationSeconds: durSec,
           timerStartedAt: null,
@@ -2757,6 +2944,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
             assignments: [],
             shuffleUsedByTeams: [],
             shuffleUsedThisRound: false,
+            shuffleDurationSeconds: 30,
+            lastShuffleTeamId: null,
             revealSlots: [],
             mysterySpotlightActive: false,
           },
@@ -2840,7 +3029,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     commitState((prev) => {
       const tf = prev.round.toyFactory;
       if (!tf) return prev;
-      const datasets = prev.toyFactoryDatasets || DEFAULT_TOY_FACTORY_DATASETS;
+      const datasets =
+        prev.toyFactoryDatasets || getQuestionsForMode(prev.gameMode || 'live').toyFactoryDatasets;
       const ds = datasets.find((d) => d.id === tf.selectedDatasetId);
       const items = ds?.items || [];
       const assignMap = new Map(tf.assignments.map((a) => [a.itemId, a.memberName]));
@@ -3020,7 +3210,9 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const updateToyFactoryDataset = useCallback(
     (datasetId: string, patch: Partial<ToyFactoryDataset>) => {
       commitState((prev) => {
-        const list = prev.toyFactoryDatasets || DEFAULT_TOY_FACTORY_DATASETS;
+        const list =
+          prev.toyFactoryDatasets ||
+          getQuestionsForMode(prev.gameMode || 'live').toyFactoryDatasets;
         return {
           ...prev,
           toyFactoryDatasets: list.map((ds) =>
@@ -3054,14 +3246,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
         let baseRound = prev.round;
         if (isFreshSubRound) {
-          const targetPresetId =
-            subRound === 'SUB1_SURVIVAL'
-              ? 'pm-1'
-              : subRound === 'SUB2_SNAKE_DRAFT' || subRound === 'SUB2_AUCTION'
-              ? 'pm-2'
-              : 'pm-3';
-          const matchedPreset = prev.presets.find((p) => p.id === targetPresetId);
-          if (matchedPreset && prev.round.presetId !== targetPresetId) {
+          const matchedPreset = findDefaultGame1PresetForSubRound(prev.presets, subRound);
+          if (matchedPreset && prev.round.presetId !== matchedPreset.id) {
             baseRound = createRoundFromPreset(matchedPreset);
           }
         }
@@ -3112,6 +3298,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
         return {
           ...prev,
+          isProfileLocked: true,
           showLeaderboardOverlay: false,
           submissions: {},
           buzzerQueue: [],
@@ -3127,6 +3314,14 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
             snakeDraftOrder: snakeOrder,
             snakeDraftIndex: 0,
             snakeDraftPicks: [],
+            polarityChairs: {},
+            offlineChairAssignments: {},
+            chairAssignments: {},
+            offlineChairsAwarded: false,
+            offlineChairsAwardedDelta: {},
+            doorZoomPaused: false,
+            questionPreviewOpen: false,
+            doorRevealMode: prev.round.doorRevealMode || 'instant',
             cowardFreePick: false,
             subRound2LockedTeamId:
               subRound === 'SUB1_SURVIVAL'
@@ -3312,8 +3507,11 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
             timerStartedAt: now,
             timerEndAt: now + durationSec * 1000,
             timerRemainingMs: durationSec * 1000,
+            isTimerRunning: true,
             status: 'ACTIVE',
             briefingOpen: false,
+            questionPreviewOpen: true,
+            doorZoomPaused: false,
           },
         };
       });
@@ -3336,6 +3534,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
           timerStartedAt: null,
           timerEndAt: null,
           timerRemainingMs: remaining,
+          isTimerRunning: false,
           status: 'LOCKED',
         },
       };
@@ -3372,6 +3571,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
           timerStartedAt: null,
           timerEndAt: null,
           timerRemainingMs: 0,
+          isTimerRunning: false,
           status: 'LOCKED',
         },
       };
@@ -3413,9 +3613,10 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         if (r.gameStage === 'POLL_MINE') {
           const subRound = r.eightDoorsSubRound || 'SUB1_SURVIVAL';
           if (subRound === 'SUB1_SURVIVAL' || subRound === 'SUB2_SNAKE_DRAFT') {
-            const pickedKeys = new Set(
-              TEAM_ORDER.map((tid) => prev.submissions[tid]?.value).filter(Boolean).map(String)
-            );
+            const pickedKeys = new Set([
+              ...TEAM_ORDER.map((tid) => prev.submissions[tid]?.value).filter(Boolean).map(String),
+              ...(r.snakeDraftPicks || []).map((p) => p.doorKey),
+            ]);
             nextState.round = {
               ...nextState.round,
               choices: nextState.round.choices.map((c) =>
@@ -3433,9 +3634,10 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (r.gameStage === 'POLL_MINE') {
         const subRound = r.eightDoorsSubRound || 'SUB1_SURVIVAL';
         if (subRound === 'SUB1_SURVIVAL' || subRound === 'SUB2_SNAKE_DRAFT') {
-          const pickedKeys = new Set(
-            TEAM_ORDER.map((tid) => prev.submissions[tid]?.value).filter(Boolean).map(String)
-          );
+          const pickedKeys = new Set([
+            ...TEAM_ORDER.map((tid) => prev.submissions[tid]?.value).filter(Boolean).map(String),
+            ...(r.snakeDraftPicks || []).map((p) => p.doorKey),
+          ]);
           nextChoices = nextChoices.map((c) =>
             pickedKeys.has(c.key) ? { ...c, isOpened: true } : c
           );
@@ -3480,6 +3682,12 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       buzzerQueue: [],
       round: {
         ...prev.round,
+        chairAssignments: {},
+        offlineChairAssignments: {},
+        polarityChairs: {},
+        chronoFastFingerClaims: {},
+        offlineChairsAwarded: false,
+        offlineChairsAwardedDelta: {},
         timerStartedAt: null,
         timerEndAt: null,
         timerRemainingMs: prev.round.durationSeconds * 1000,
@@ -3696,6 +3904,27 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     [commitState]
   );
 
+  const updateAllTeamProfiles = useCallback(
+    (updates: Partial<Record<TeamId, Partial<Team>>>) => {
+      commitState((prev) => {
+        const nextTeams = { ...prev.teams };
+        for (const tid of TEAM_ORDER) {
+          if (updates[tid]) {
+            nextTeams[tid] = {
+              ...nextTeams[tid],
+              ...updates[tid],
+            };
+          }
+        }
+        return {
+          ...prev,
+          teams: nextTeams,
+        };
+      });
+    },
+    [commitState]
+  );
+
   const undoLastTransaction = useCallback(() => {
     commitState((prev) => {
       if (prev.transactions.length === 0) return prev;
@@ -3741,20 +3970,24 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const setShowLeaderboardOverlay = useCallback(
     (show: boolean) => {
       commitState((prev) => {
-        if (!show && prev.showLeaderboardOverlay && prev.round.gameStage !== 'FINALE') {
-          return closeLeaderboardToMansionMap(prev);
+        if (show) {
+          return openLeaderboardOverlay(prev);
         }
-        return {
-          ...prev,
-          showLeaderboardOverlay: show,
-        };
+        if (prev.round.gameStage === 'FINALE' && !prev.leaderboardReturnPhase) {
+          return {
+            ...prev,
+            showLeaderboardOverlay: false,
+            isEndOfGameLeaderboard: false,
+          };
+        }
+        return closeLeaderboardOverlay(prev);
       });
     },
     [commitState]
   );
 
   const closeLeaderboardAndReturnToMap = useCallback(() => {
-    commitState((prev) => closeLeaderboardToMansionMap(prev));
+    commitState((prev) => closeLeaderboardOverlay(prev));
   }, [commitState]);
 
   const toggleGame3CardsUnlocked = useCallback(
@@ -3779,46 +4012,24 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     [commitState]
   );
 
-  const assignOfflineChair = useCallback(
-    (chairKey: string, teamId: TeamId | null) => {
+  const toggleOfflineChairTeam = useCallback(
+    (chairIndex: number, teamId: TeamId | null) => {
       commitState((prev) => {
         const r = prev.round;
-        const isGame13 =
+        const current = getNormalizedChairAssignments(r);
+        const isGame13Polarity =
           r.gameStage === 'POLL_MINE' && r.eightDoorsSubRound === 'SUB3_POLARITY';
-        if (isGame13) {
-          const nextMap = { ...(r.polarityChairs || {}) };
-          if (teamId) {
-            nextMap[chairKey] = teamId;
-          } else {
-            delete nextMap[chairKey];
-          }
-          return {
-            ...prev,
-            round: {
-              ...r,
-              polarityChairs: nextMap,
-            },
-          };
-        }
-
-        const nextMap = { ...(r.offlineChairAssignments || {}) };
-        if (teamId) {
-          // Ensure each team sits in at most 1 chair in Game 2.3
-          for (const [k, existingTid] of Object.entries(nextMap)) {
-            if (existingTid === teamId) {
-              delete nextMap[k];
-            }
-          }
-          nextMap[chairKey] = teamId;
-        } else {
-          delete nextMap[chairKey];
-        }
+        const nextChairs =
+          teamId === null
+            ? clearSingleChair(current, chairIndex)
+            : isGame13Polarity
+            ? setTeamOnChairWithLimit(current, chairIndex, teamId, 2)
+            : setExclusiveTeamOnChair(current, chairIndex, teamId);
         return {
           ...prev,
           round: {
             ...r,
-            offlineChairAssignments: nextMap,
-            chronoFastFingerClaims: nextMap,
+            chairAssignments: nextChairs,
           },
         };
       });
@@ -3826,13 +4037,62 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     [commitState]
   );
 
-  const calculateAndAwardOfflineChairs = useCallback(() => {
-    const now = getAuthoritativeNow();
-    const { summary } = applyOfflineChairRewardsToState(stateRef.current, now);
-    commitState((prev) => applyOfflineChairRewardsToState(prev, now).nextState);
-    soundFX.playCoinChange(true);
-    return { summary };
-  }, [commitState, getAuthoritativeNow]);
+  const clearAllOfflineChairs = useCallback(() => {
+    commitState((prev) => ({
+      ...prev,
+      round: {
+        ...prev.round,
+        chairAssignments: {},
+        offlineChairAssignments: {},
+        polarityChairs: {},
+        chronoFastFingerClaims: {},
+      },
+    }));
+  }, [commitState]);
+
+  const assignOfflineChair = useCallback(
+    (chairKey: string, teamId: TeamId | null) => {
+      commitState((prev) => {
+        const r = prev.round;
+        const isGame13 =
+          r.gameStage === 'POLL_MINE' && r.eightDoorsSubRound === 'SUB3_POLARITY';
+        const chairIndex = isGame13
+          ? Math.max(
+              0,
+              r.choices.slice(0, r.choiceCount).findIndex((c) => c.key === chairKey)
+            )
+          : Math.max(0, Number(chairKey) - (r.yearMin ?? 1980));
+        const current = getNormalizedChairAssignments(r);
+        const isGame13Polarity =
+          r.gameStage === 'POLL_MINE' && r.eightDoorsSubRound === 'SUB3_POLARITY';
+        const nextChairs =
+          teamId === null
+            ? clearSingleChair(current, chairIndex)
+            : isGame13Polarity
+            ? setTeamOnChairWithLimit(current, chairIndex, teamId, 2)
+            : setExclusiveTeamOnChair(current, chairIndex, teamId);
+        return {
+          ...prev,
+          round: {
+            ...r,
+            chairAssignments: nextChairs,
+          },
+        };
+      });
+    },
+    [commitState]
+  );
+
+  const calculateAndAwardOfflineChairs = useCallback(
+    (options?: { allowReaward?: boolean }) => {
+      const now = getAuthoritativeNow();
+      const { summary } = applyOfflineChairRewardsToState(stateRef.current, now, options);
+      commitState((prev) => applyOfflineChairRewardsToState(prev, now, options).nextState);
+      soundFX.playCoinChange(true);
+      return { summary };
+    },
+    [commitState, getAuthoritativeNow]
+  );
 
   const setShowQrOverlay = useCallback(
     (show: boolean) => {
@@ -3869,6 +4129,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       TEAM_ORDER.forEach((tid) => {
         nextTeams[tid] = { ...nextTeams[tid], isInKillingFloor: false };
       });
+      const modeBank = getQuestionsForMode(prev.gameMode || 'live');
       return {
         ...prev,
         roomLocked: true,
@@ -3879,11 +4140,11 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         lastManPart1Questions:
           prev.lastManPart1Questions && prev.lastManPart1Questions.length >= 4
             ? prev.lastManPart1Questions
-            : DEFAULT_LAST_MAN_PART1_QUESTIONS,
+            : modeBank.lastManPart1Questions,
         lastManPart2Questions:
           prev.lastManPart2Questions && prev.lastManPart2Questions.length >= 1
             ? prev.lastManPart2Questions
-            : DEFAULT_LAST_MAN_PART2_QUESTIONS,
+            : modeBank.lastManPart2Questions,
         round: {
           ...prev.round,
           id: `round-lms-${Date.now()}`,
@@ -3916,7 +4177,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         const p1List =
           prev.lastManPart1Questions && prev.lastManPart1Questions.length >= 4
             ? prev.lastManPart1Questions
-            : DEFAULT_LAST_MAN_PART1_QUESTIONS;
+            : getQuestionsForMode(prev.gameMode || 'live').lastManPart1Questions;
         const q = p1List[(rNum - 1) % p1List.length];
 
         lms.phase = 'PART1_TRIVIA';
@@ -3924,11 +4185,17 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         lms.miseryPullTeamId = null;
         lms.miseryEndsAt = null;
         lms.poisonedChalices = [];
+        lms.poisonConfirmedTeams = {};
+        lms.poisonSources = {};
         lms.chalicePicks = {};
         lms.splitStealPicks = {};
         lms.dareVotes = {};
+        lms.dareTieBreakerActive = false;
+        lms.dareTieBreakResults = {};
         lms.krampusDiceRoll = null;
         lms.teamDiceRolls = {};
+        lms.amidakuji = undefined;
+        lms.curseRolledThisRound = false;
         lms.roundStock = createDefaultLastManRoundStock();
         TEAM_ORDER.forEach((tid) => {
           lms.teamStates[tid].mirrorShield = false;
@@ -3944,8 +4211,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
             id: `lms-p1-r${rNum}-${now}`,
             gameStage: 'TRIVIA_MURDER',
             inputMode: 'MODE_A_CHOICE',
-            title: `ช่วงที่ 1 • รอบที่ ${rNum}/4: คำถามเอาชีวิตรอด`,
-            subtitle: 'เตรียมพร้อม! รอ Host กดเปิดโจทย์เพื่อเริ่มนับถอยหลัง 15 วินาที',
+            title: `ช่วงที่ 1 • รอบที่ ${rNum}/5: คำถามเอาชีวิตรอด`,
+            subtitle: 'เตรียมพร้อม! อ่านคำถามแล้วรอ Host กดเริ่มจับเวลา 60 วินาที',
             questionText: q.questionText,
             choiceCount: 4,
             choices: q.choices.map((c) => ({
@@ -3954,11 +4221,12 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
               isCorrect: c.key === q.correctKey,
             })),
             correctChoices: [q.correctKey],
-            durationSeconds: 15,
+            durationSeconds: LMS_PART1_DURATION_SECONDS,
             timerStartedAt: null,
             timerEndAt: null,
-            timerRemainingMs: 15 * 1000,
+            timerRemainingMs: LMS_PART1_DURATION_SECONDS * 1000,
             status: 'IDLE',
+            questionPreviewOpen: true,
             rewardsApplied: false,
             briefingOpen: false,
             lastMan: lms,
@@ -3982,7 +4250,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         const p1List =
           prev.lastManPart1Questions && prev.lastManPart1Questions.length >= 4
             ? prev.lastManPart1Questions
-            : DEFAULT_LAST_MAN_PART1_QUESTIONS;
+            : getQuestionsForMode(prev.gameMode || 'live').lastManPart1Questions;
         const q = p1List[(rNum - 1) % p1List.length];
 
         lms.phase = 'PART1_TRIVIA';
@@ -3990,11 +4258,17 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         lms.miseryPullTeamId = null;
         lms.miseryEndsAt = null;
         lms.poisonedChalices = [];
+        lms.poisonConfirmedTeams = {};
+        lms.poisonSources = {};
         lms.chalicePicks = {};
         lms.splitStealPicks = {};
         lms.dareVotes = {};
+        lms.dareTieBreakerActive = false;
+        lms.dareTieBreakResults = {};
         lms.krampusDiceRoll = null;
         lms.teamDiceRolls = {};
+        lms.amidakuji = undefined;
+        lms.curseRolledThisRound = false;
         lms.roundStock = createDefaultLastManRoundStock();
         TEAM_ORDER.forEach((tid) => {
           lms.teamStates[tid].mirrorShield = false;
@@ -4010,8 +4284,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
             id: `lms-p1-r${rNum}-${now}`,
             gameStage: 'TRIVIA_MURDER',
             inputMode: 'MODE_A_CHOICE',
-            title: `ช่วงที่ 1 • รอบที่ ${rNum}/4: คำถามเอาชีวิตรอด`,
-            subtitle: 'ตอบภายใน 15 วินาที! ตอบผิดร่วงลงลานประหาร!',
+            title: `ช่วงที่ 1 • รอบที่ ${rNum}/5: คำถามเอาชีวิตรอด`,
+            subtitle: 'ตอบภายใน 60 วินาที! ตอบถูก +250 ฿ (รอดทีมเดียว +500 ฿) • ตอบผิดร่วงลงลานประหาร!',
             questionText: q.questionText,
             choiceCount: 4,
             choices: q.choices.map((c) => ({
@@ -4020,11 +4294,12 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
               isCorrect: c.key === q.correctKey,
             })),
             correctChoices: [q.correctKey],
-            durationSeconds: 15,
+            durationSeconds: LMS_PART1_DURATION_SECONDS,
             timerStartedAt: now,
-            timerEndAt: now + 15 * 1000,
+            timerEndAt: now + LMS_PART1_DURATION_SECONDS * 1000,
             timerRemainingMs: null,
             status: 'ACTIVE',
+            questionPreviewOpen: false,
             rewardsApplied: false,
             briefingOpen: false,
             lastMan: lms,
@@ -4040,69 +4315,10 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const now = getAuthoritativeNow();
     soundFX.playReveal();
     commitState((prev) => {
-      const lms = prev.round.lastMan ? structuredClone(prev.round.lastMan) : null;
-      if (!lms) return prev;
-      const p1List = prev.lastManPart1Questions || DEFAULT_LAST_MAN_PART1_QUESTIONS;
-      const q = p1List[(lms.part1Round - 1) % p1List.length];
-      const active = getActiveTeamIds(prev.teams);
-      const nextTeams = { ...prev.teams };
-
-      const livingTeams = active.filter((tid) => !lms.teamStates[tid].isGhost);
-      const correctLiving = livingTeams.filter(
-        (tid) => String(prev.submissions[tid]?.value || '') === q.correctKey
-      );
-      const wrongLiving = livingTeams.filter(
-        (tid) => String(prev.submissions[tid]?.value || '') !== q.correctKey
-      );
-
-      const soleSurvivor = correctLiving.length === 1;
-      const reward = soleSurvivor ? 500 : 250;
-
-      correctLiving.forEach((tid) => {
-        nextTeams[tid] = { ...nextTeams[tid], coins: nextTeams[tid].coins + reward };
-      });
-      wrongLiving.forEach((tid) => {
-        lms.teamStates[tid].inKillingFloor = true;
-        nextTeams[tid] = { ...nextTeams[tid], isInKillingFloor: true };
-      });
-
-      const safeLiving = livingTeams.filter((tid) => !lms.teamStates[tid].inKillingFloor);
-      if (wrongLiving.length === 1 && safeLiving.length >= 1) {
-        lms.phase = 'PART1_MISERY_PULL';
-        lms.miseryPullTeamId = wrongLiving[0];
-        lms.miseryEndsAt = now + 10000;
-        pushLmsFeed(
-          lms ? { ...prev, round: { ...prev.round, lastMan: lms } } : prev,
-          now,
-          '😈',
-          `${nextTeams[wrongLiving[0]].icon} ${nextTeams[wrongLiving[0]].name} ตอบผิดทีมเดียว! มีสิทธิ์ลากเพื่อนตกนรก 1 ทีม (10 วิ)!`
-        );
-      } else {
-        lms.phase = 'PART1_TRIVIA_REVEAL';
-      }
-
-      if (soleSurvivor) {
-        pushLmsFeed(
-          { ...prev, round: { ...prev.round, lastMan: lms } },
-          now,
-          '👑',
-          `${nextTeams[correctLiving[0]].icon} ${nextTeams[correctLiving[0]].name} รอดคนเดียวทั้งห้อง! รับโบนัส x2 (+500 ฿)`
-        );
-      }
-
-      return {
-        ...prev,
-        teams: nextTeams,
-        round: {
-          ...prev.round,
-          status: 'REVEALED',
-          timerStartedAt: null,
-          timerEndAt: null,
-          timerRemainingMs: 0,
-          rewardsApplied: true,
-          lastMan: lms,
-        },
-      };
+      if (!prev.round.lastMan) return prev;
+      const next = structuredClone(prev);
+      applyLmsPart1TriviaReveal(next, now);
+      return next;
     });
   }, [commitState, getAuthoritativeNow]);
 
@@ -4178,6 +4394,17 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       lms.dareVotes = {};
       lms.krampusDiceRoll = null;
       lms.teamDiceRolls = {};
+      if (lms.part1Round === 5) {
+        const { rungs, outcomes } = generateAmidakujiState();
+        lms.amidakuji = {
+          rungs,
+          outcomes,
+          lanePicks: {},
+          teamRungs: {},
+        };
+      } else {
+        lms.amidakuji = undefined;
+      }
       const durSec = lms.part1Round === 3 ? 15 : 30;
       const mgNames = [
         '',
@@ -4185,6 +4412,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         'มินิเกม 2: หักหลังแบ่งสมบัติ (Split or Steal)',
         'มินิเกม 3: ท้าทายความกล้า (Krampus Dare • 15 วิ)',
         'มินิเกม 4: ทอยเต๋าวัดดวง (Death Dice)',
+        'มินิเกม 5: Krampus Amidakuji (บันไดสุ่มชะตา 30 วิ)',
       ];
       return {
         ...prev,
@@ -4282,19 +4510,39 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
           splitters.forEach((tid) => survive(tid, 150));
         }
       } else if (nLms.part1Round === 3) {
-        // Krampus Dare vote
-        const votes = Object.values(nLms.dareVotes || {});
-        const execCount = votes.filter((v) => v === 'EXECUTE').length;
-        const spareCount = votes.filter((v) => v === 'SPARE').length;
-        const executeAll = execCount > spareCount;
-        kfTeams.forEach((tid) => {
-          if (executeAll) {
-            hurt(tid, 'ถูกโหวตประหาร');
-          } else {
-            survive(tid, 150);
-          }
-        });
-      } else {
+        // Krampus Dare vote — if tied and tie-breaker hasn't started yet, activate per-team Troll Wheel!
+        if (isLmsDareVoteTied(nLms) && !nLms.dareTieBreakerActive) {
+          nLms.dareTieBreakerActive = true;
+          nLms.dareTieBreakResults = {};
+          next.round.status = 'ACTIVE';
+          next.round.title = '⚖️ ผลโหวตเสมอ! เปิดวงล้อชี้ชะตารายกลุ่ม!';
+          next.round.subtitle = 'แต่ละกลุ่มบนลานประหารหมุนกงล้อ รอด / ไม่รอด ด้วยตัวเอง!';
+          pushLmsFeed(next, now, '🎡', 'โหวตเสมอ! เปิดวงล้อชี้ชะตาบนลานประหาร');
+          return next;
+        }
+        if (nLms.dareTieBreakerActive) {
+          kfTeams.forEach((tid) => {
+            const res = nLms.dareTieBreakResults?.[tid] || 'EXECUTE';
+            if (res === 'EXECUTE') {
+              hurt(tid, 'หมุนวงล้อโดนประหาร');
+            } else {
+              survive(tid, 150);
+            }
+          });
+        } else {
+          const votes = Object.values(nLms.dareVotes || {});
+          const execCount = votes.filter((v) => v === 'EXECUTE').length;
+          const spareCount = votes.filter((v) => v === 'SPARE').length;
+          const executeAll = execCount > spareCount;
+          kfTeams.forEach((tid) => {
+            if (executeAll) {
+              hurt(tid, 'ถูกโหวตประหาร');
+            } else {
+              survive(tid, 150);
+            }
+          });
+        }
+      } else if (nLms.part1Round === 4) {
         // Death Dice
         const kRoll = nLms.krampusDiceRoll ?? Math.floor(Math.random() * 6) + 1;
         nLms.krampusDiceRoll = kRoll;
@@ -4303,6 +4551,38 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
           nLms.teamDiceRolls[tid] = tRoll;
           if (tRoll < kRoll) {
             hurt(tid, `ทอยได้ ${tRoll} แพ้ Krampus (${kRoll})`);
+          } else {
+            survive(tid, 150);
+          }
+        });
+      } else if (nLms.part1Round === 5 && nLms.amidakuji) {
+        // Krampus Amidakuji (6 lanes, 5 rows)
+        const allRungs = getCombinedAmidakujiRungs(
+          nLms.amidakuji.rungs,
+          nLms.amidakuji.teamRungs
+        );
+        const usedLanes = new Set<number>(
+          Object.values(nLms.amidakuji.lanePicks || {}).filter(
+            (n): n is number => typeof n === 'number'
+          )
+        );
+        kfTeams.forEach((tid) => {
+          let chosenLane = nLms.amidakuji!.lanePicks?.[tid];
+          if (!chosenLane) {
+            const avail = [1, 2, 3, 4, 5, 6].filter((l) => !usedLanes.has(l));
+            const pool = avail.length > 0 ? avail : [1, 2, 3, 4, 5, 6];
+            chosenLane = pool[Math.floor(Math.random() * pool.length)];
+            usedLanes.add(chosenLane);
+            nLms.amidakuji!.lanePicks = {
+              ...(nLms.amidakuji!.lanePicks || {}),
+              [tid]: chosenLane,
+            };
+          }
+          const traced = traceAmidakujiPath(chosenLane, allRungs, nLms.amidakuji!.outcomes);
+          if (traced.outcome === 'EXECUTE') {
+            hurt(tid, `ตกบันไดช่อง ${chosenLane} ➔ ${traced.endLane}`);
+          } else if (traced.outcome === 'JACKPOT_300') {
+            survive(tid, 300);
           } else {
             survive(tid, 150);
           }
@@ -4361,7 +4641,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const p2List =
         next.lastManPart2Questions && next.lastManPart2Questions.length > 0
           ? next.lastManPart2Questions
-          : DEFAULT_LAST_MAN_PART2_QUESTIONS;
+          : getQuestionsForMode(next.gameMode || 'live').lastManPart2Questions;
       const q = p2List[0];
 
       lms.phase = 'PART2_CLUE';
@@ -4378,7 +4658,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         title: 'ช่วงที่ 2 • บันไดหนีตาย 25 ขั้น (The Final Escape)',
         subtitle: 'ขั้นตอนที่ 1: อ่านเบาะแสตั้งต้นก่อนเปิดคำถาม!',
         questionText: q.clueText,
-        choiceCount: 3,
+        choiceCount: q.choices.length,
         choices: q.choices.map((c) => ({
           key: c.key,
           label: c.label,
@@ -4431,15 +4711,24 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return next;
       }
 
-      if (lms.part1Round >= 4) {
+      if (lms.part1Round >= 5) {
         return prev; // Admin clicks "เข้าสู่ช่วงที่ 2"
       }
 
       const nextRound = lms.part1Round + 1;
-      const p1List = prev.lastManPart1Questions || DEFAULT_LAST_MAN_PART1_QUESTIONS;
+      const p1List =
+        prev.lastManPart1Questions ||
+        getQuestionsForMode(prev.gameMode || 'live').lastManPart1Questions;
       const q = p1List[(nextRound - 1) % p1List.length];
       lms.phase = 'PART1_TRIVIA';
       lms.part1Round = nextRound;
+      lms.poisonedChalices = [];
+      lms.poisonConfirmedTeams = {};
+      lms.poisonSources = {};
+      lms.dareTieBreakerActive = false;
+      lms.dareTieBreakResults = {};
+      lms.amidakuji = undefined;
+      lms.curseRolledThisRound = false;
       lms.roundStock = createDefaultLastManRoundStock();
       TEAM_ORDER.forEach((tid) => {
         lms.teamStates[tid].mirrorShield = false;
@@ -4451,8 +4740,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         round: {
           ...prev.round,
           id: `lms-p1-r${nextRound}-${now}`,
-          title: `ช่วงที่ 1 • รอบที่ ${nextRound}/4: คำถามเอาชีวิตรอด`,
-          subtitle: 'เตรียมพร้อม! รอ Host กดเปิดโจทย์เพื่อเริ่มนับถอยหลัง 15 วินาที',
+          title: `ช่วงที่ 1 • รอบที่ ${nextRound}/5: คำถามเอาชีวิตรอด`,
+          subtitle: 'เตรียมพร้อม! อ่านคำถามแล้วรอ Host กดเริ่มจับเวลา 60 วินาที',
           questionText: q.questionText,
           choiceCount: 4,
           choices: q.choices.map((c) => ({
@@ -4461,11 +4750,12 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
             isCorrect: c.key === q.correctKey,
           })),
           correctChoices: [q.correctKey],
-          durationSeconds: 15,
+          durationSeconds: LMS_PART1_DURATION_SECONDS,
           timerStartedAt: null,
           timerEndAt: null,
-          timerRemainingMs: 15 * 1000,
+          timerRemainingMs: LMS_PART1_DURATION_SECONDS * 1000,
           status: 'IDLE',
+          questionPreviewOpen: true,
           rewardsApplied: false,
           briefingOpen: false,
           lastMan: lms,
@@ -4505,6 +4795,33 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     [commitState, getAuthoritativeNow]
   );
 
+  const rollRandomCursesForKillingFloor = useCallback(() => {
+    const now = getAuthoritativeNow();
+    soundFX.playReveal();
+    commitState((prev) => {
+      const next = structuredClone(prev);
+      const lms = next.round.lastMan;
+      if (!lms) return prev;
+      const curseKeys = Object.keys(CURSE_CATALOG) as Array<keyof typeof CURSE_CATALOG>;
+      const active = getActiveTeamIds(next.teams);
+      const kfTeams = active.filter(
+        (tid) => !lms.teamStates[tid].isGhost && lms.teamStates[tid].inKillingFloor
+      );
+      kfTeams.forEach((tid) => {
+        const picked = curseKeys[Math.floor(Math.random() * curseKeys.length)];
+        lms.teamStates[tid].activeCurse = picked;
+        pushLmsFeed(
+          next,
+          now,
+          CURSE_CATALOG[picked].icon,
+          `Team ${next.teams[tid].number} ➔ ติดคำสาป ${CURSE_CATALOG[picked].name}`
+        );
+      });
+      lms.curseRolledThisRound = true;
+      return next;
+    });
+  }, [commitState, getAuthoritativeNow]);
+
   const openLastManPart2Question = useCallback(() => {
     if (!acquireActionLock('host:openLastManPart2Question', 450)) return;
     const now = getAuthoritativeNow();
@@ -4513,21 +4830,35 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const next = structuredClone(prev);
       const lms = next.round.lastMan;
       if (!lms) return prev;
-      const p2List = next.lastManPart2Questions || DEFAULT_LAST_MAN_PART2_QUESTIONS;
+      const p2List =
+        next.lastManPart2Questions ||
+        getQuestionsForMode(next.gameMode || 'live').lastManPart2Questions;
       const q = p2List[lms.part2QuestionIndex % p2List.length];
       lms.phase = 'PART2_QUESTION';
+      lms.part2RevealBreakdown = [];
       next.submissions = {};
-      const durSec = q.durationSeconds || 60;
+      const durSec = q.durationSeconds || LMS_PART2_DURATION_SECONDS;
       next.round = {
         ...next.round,
         title: `ช่วงที่ 2 • ข้อที่ ${lms.part2QuestionIndex + 1}: บันไดหนีตาย 25 ขั้น`,
-        subtitle: 'กดปุ่มสี A / B / C ให้ไวที่สุด!',
+        subtitle:
+          q.choices.length >= 4
+            ? '60 วินาที • กดปุ่มสี A / B / C / D ให้ไวที่สุด!'
+            : '60 วินาที • กดปุ่มสี A / B / C ให้ไวที่สุด!',
         questionText: q.questionText,
+        choiceCount: q.choices.length,
+        choices: q.choices.map((c) => ({
+          key: c.key,
+          label: c.label,
+          isCorrect: c.key === q.correctKey,
+        })),
+        correctChoices: [q.correctKey],
         durationSeconds: durSec,
         timerStartedAt: now,
         timerEndAt: now + durSec * 1000,
         timerRemainingMs: null,
         status: 'ACTIVE',
+        questionPreviewOpen: false,
         rewardsApplied: false,
       };
       return next;
@@ -4539,86 +4870,9 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const now = getAuthoritativeNow();
     soundFX.playReveal();
     commitState((prev) => {
+      if (!prev.round.lastMan) return prev;
       const next = structuredClone(prev);
-      const lms = next.round.lastMan;
-      if (!lms) return prev;
-      const p2List = next.lastManPart2Questions || DEFAULT_LAST_MAN_PART2_QUESTIONS;
-      const q = p2List[lms.part2QuestionIndex % p2List.length];
-      const active = getActiveTeamIds(next.teams);
-
-      const correctTeams = active
-        .filter((tid) => String(next.submissions[tid]?.value || '') === q.correctKey)
-        .sort(
-          (a, b) =>
-            (next.submissions[a]?.submittedAt || Infinity) -
-            (next.submissions[b]?.submittedAt || Infinity)
-        );
-
-      active.forEach((tid) => {
-        const ts = lms.teamStates[tid];
-        const sub = next.submissions[tid];
-        const cRank = correctTeams.indexOf(tid);
-        let delta = 0;
-        if (cRank === 0) delta = 3;
-        else if (cRank === 1) delta = 2;
-        else if (cRank >= 2) delta = 1;
-        else if (!sub) delta = -1;
-        else delta = 0;
-
-        let nextStep = Math.max(0, ts.step + delta);
-        if (ts.isGhost) {
-          nextStep = Math.min(24.5, nextStep);
-        } else {
-          nextStep = Math.min(25, nextStep);
-        }
-        ts.step = nextStep;
-      });
-
-      // Check Ghost Possession
-      resolveGhostPossessions(next, now);
-
-      // Move Krampus +1.5 steps
-      lms.krampusStep = Math.min(25, lms.krampusStep + 1.5);
-      active.forEach((tid) => {
-        const ts = lms.teamStates[tid];
-        if (!ts.isGhost && ts.step < 25 && lms.krampusStep >= ts.step) {
-          ts.isGhost = true;
-          ts.hearts = 0;
-          ts.jetpacks = 0;
-          pushLmsFeed(
-            next,
-            now,
-            '💀',
-            `Krampus ไล่ทัน ${next.teams[tid].icon} ${next.teams[tid].name} ที่ขั้น ${ts.step}! กลายเป็นวิญญาณทันที!`
-          );
-        }
-        if (ts.isGhost && lms.krampusStep >= ts.step) {
-          ts.step = Math.min(24.5, lms.krampusStep + 1);
-        }
-      });
-
-      // Check Champion (living team >= 25)
-      const champion = active
-        .filter((tid) => !lms.teamStates[tid].isGhost && lms.teamStates[tid].step >= 25)
-        .sort((a, b) => (next.submissions[a]?.submittedAt || 0) - (next.submissions[b]?.submittedAt || 0))[0];
-
-      if (champion) {
-        lms.winnerTeamId = champion;
-        lms.phase = 'CHAMPION';
-        pushLmsFeed(
-          next,
-          now,
-          '🏆',
-          `${next.teams[champion].icon} ${next.teams[champion].name} วิ่งทะลุประตูขั้นที่ 25 คว้าแชมป์ THE KRAMPUS EVE!!`
-        );
-      } else {
-        lms.phase = 'PART2_REVEAL';
-      }
-
-      next.round.status = 'REVEALED';
-      next.round.timerStartedAt = null;
-      next.round.timerEndAt = null;
-      next.round.timerRemainingMs = 0;
+      applyLmsPart2Reveal(next, now);
       return next;
     });
   }, [commitState, getAuthoritativeNow]);
@@ -4630,30 +4884,34 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const next = structuredClone(prev);
       const lms = next.round.lastMan;
       if (!lms) return prev;
-      const p2List = next.lastManPart2Questions || DEFAULT_LAST_MAN_PART2_QUESTIONS;
+      const p2List =
+        next.lastManPart2Questions ||
+        getQuestionsForMode(next.gameMode || 'live').lastManPart2Questions;
       const nextIdx = (lms.part2QuestionIndex + 1) % p2List.length;
       const q = p2List[nextIdx];
       lms.part2QuestionIndex = nextIdx;
       lms.phase = 'PART2_CLUE';
+      lms.part2RevealBreakdown = [];
       next.submissions = {};
       next.round = {
         ...next.round,
         id: `lms-p2-q${nextIdx}-${now}`,
         title: `ช่วงที่ 2 • ข้อที่ ${nextIdx + 1}: บันไดหนีตาย 25 ขั้น`,
-        subtitle: 'ขั้นตอนที่ 1: อ่านเบาะแสตั้งต้นก่อนเปิดคำถาม!',
-        questionText: q.clueText,
-        choiceCount: 3,
+        subtitle: 'เตรียมพร้อม! อ่านคำถามแล้วรอ Host กดเริ่มจับเวลา 60 วินาที',
+        questionText: q.questionText,
+        choiceCount: q.choices.length,
         choices: q.choices.map((c) => ({
           key: c.key,
           label: c.label,
           isCorrect: c.key === q.correctKey,
         })),
         correctChoices: [q.correctKey],
-        durationSeconds: q.durationSeconds || 60,
+        durationSeconds: q.durationSeconds || LMS_PART2_DURATION_SECONDS,
         timerStartedAt: null,
         timerEndAt: null,
-        timerRemainingMs: null,
+        timerRemainingMs: (q.durationSeconds || LMS_PART2_DURATION_SECONDS) * 1000,
         status: 'IDLE',
+        questionPreviewOpen: true,
         rewardsApplied: false,
       };
       return next;
@@ -4663,7 +4921,9 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const updateLastManPart1Question = useCallback(
     (id: string, patch: Partial<LastManPart1Question>) => {
       commitState((prev) => {
-        const list = prev.lastManPart1Questions || DEFAULT_LAST_MAN_PART1_QUESTIONS;
+        const list =
+          prev.lastManPart1Questions ||
+          getQuestionsForMode(prev.gameMode || 'live').lastManPart1Questions;
         return {
           ...prev,
           lastManPart1Questions: list.map((q) => (q.id === id ? { ...q, ...patch } : q)),
@@ -4676,7 +4936,9 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const updateLastManPart2Question = useCallback(
     (id: string, patch: Partial<LastManPart2Question>) => {
       commitState((prev) => {
-        const list = prev.lastManPart2Questions || DEFAULT_LAST_MAN_PART2_QUESTIONS;
+        const list =
+          prev.lastManPart2Questions ||
+          getQuestionsForMode(prev.gameMode || 'live').lastManPart2Questions;
         return {
           ...prev,
           lastManPart2Questions: list.map((q) => (q.id === id ? { ...q, ...patch } : q)),
@@ -4816,10 +5078,14 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
           nextRound.status = 'IDLE';
           nextRound.timerStartedAt = null;
           nextRound.timerEndAt = null;
+          nextRound.questionPreviewOpen = false;
+          nextRound.doorZoomPaused = false;
           nextRound.briefingOpen = true;
           return {
             ...prev,
             roomLocked: true,
+            isProfileLocked: prev.isProfileLocked || stage === 'POLL_MINE',
+            storySlideIndex: null,
             showLeaderboardOverlay: false,
             submissions: {},
             buzzerQueue: [],
@@ -4830,12 +5096,16 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return {
           ...prev,
           roomLocked: true,
+          isProfileLocked: prev.isProfileLocked || stage === 'POLL_MINE',
+          storySlideIndex: null,
           round: {
             ...prev.round,
             gameStage: stage,
             status: 'IDLE',
             timerStartedAt: null,
             timerEndAt: null,
+            questionPreviewOpen: false,
+            doorZoomPaused: false,
             briefingOpen: true,
           },
         };
@@ -4981,6 +5251,198 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     [commitState]
   );
 
+  const setDisplayZoom = useCallback(
+    (zoom: DisplayZoomMode) => {
+      commitState((prev) => ({
+        ...prev,
+        displayZoom: zoom,
+      }));
+    },
+    [commitState]
+  );
+
+  const setStorySlideIndex = useCallback(
+    (index: number | null) => {
+      commitState((prev) => ({
+        ...prev,
+        storySlideIndex: index,
+      }));
+    },
+    [commitState]
+  );
+
+  const setProfileLocked = useCallback(
+    (locked: boolean) => {
+      commitState((prev) => ({
+        ...prev,
+        isProfileLocked: locked,
+      }));
+    },
+    [commitState]
+  );
+
+  const openQuestionPreview = useCallback(() => {
+    commitState((prev) => ({
+      ...prev,
+      round: {
+        ...prev.round,
+        status: 'IDLE',
+        briefingOpen: false,
+        questionPreviewOpen: true,
+        timerStartedAt: null,
+        timerEndAt: null,
+        isTimerRunning: false,
+      },
+    }));
+  }, [commitState]);
+
+  const advanceGame1SnakeTurn = useCallback(() => {
+    const now = getAuthoritativeNow();
+    commitState((prev) => {
+      const next = structuredClone(prev);
+      advanceSnakeDraftTurn(next, now);
+      return next;
+    });
+  }, [commitState, getAuthoritativeNow]);
+
+  const setGame2SpinSpeed = useCallback(
+    (speed: ChronoSpinSpeed) => {
+      commitState((prev) => ({
+        ...prev,
+        round: {
+          ...prev.round,
+          chronoSpinSpeed: speed,
+        },
+      }));
+    },
+    [commitState]
+  );
+
+  const setGame3ShuffleDuration = useCallback(
+    (seconds: 30 | 60) => {
+      commitState((prev) => {
+        if (!prev.round.toyFactory) return prev;
+        return {
+          ...prev,
+          round: {
+            ...prev.round,
+            toyFactory: {
+              ...prev.round.toyFactory,
+              shuffleDurationSeconds: seconds,
+            },
+          },
+        };
+      });
+    },
+    [commitState]
+  );
+
+  const setGameMode = useCallback(
+    (mode: GameMode) => {
+      const targetMode: GameMode = mode === 'demo' ? 'demo' : 'live';
+      commitState((prev) => {
+        if ((prev.gameMode || 'live') === targetMode) return prev;
+        const bank = getQuestionsForMode(targetMode);
+        let nextRound: RoundConfig = {
+          ...prev.round,
+          status: 'IDLE',
+          timerStartedAt: null,
+          timerEndAt: null,
+          rewardsApplied: false,
+          offlineChairsAwarded: false,
+          offlineChairsAwardedDelta: undefined,
+          chairAssignments: undefined,
+        };
+
+        if (prev.round.gameStage === 'POLL_MINE') {
+          const sub = prev.round.eightDoorsSubRound || 'SUB1_SURVIVAL';
+          const matched = findDefaultGame1PresetForSubRound(bank.presets, sub);
+          if (matched) {
+            nextRound = {
+              ...createRoundFromPreset(matched),
+              eightDoorsSubRound: sub,
+              status: 'IDLE',
+              briefingOpen: false,
+            };
+          }
+        } else if (prev.round.gameStage === 'TIMEJINX') {
+          const sub = prev.round.chronoSubRound || 'CHRONO_SUB1_CLASSIC';
+          const matched = getChronoPresetsForSubRound(bank.presets, sub)[0] || bank.game2Presets[0];
+          if (matched) {
+            nextRound = {
+              ...createRoundFromPreset(matched),
+              chronoSubRound: sub,
+              chronoPhase: sub === 'CHRONO_SUB2_TRAP' ? 'SPIN_WHEEL' : 'YEAR_GUESS',
+              status: 'IDLE',
+              briefingOpen: false,
+            };
+          }
+        } else if (prev.round.gameStage === 'QUIXORT' && prev.round.toyFactory) {
+          nextRound = {
+            ...nextRound,
+            toyFactory: {
+              ...prev.round.toyFactory,
+              usedDatasetIds: [],
+              selectedDatasetId: null,
+              phase: 'TOPIC_SELECT',
+              prepEndsAt: null,
+              bufferEndsAt: null,
+              assignments: [],
+              revealSlots: [],
+              mysterySpotlightActive: false,
+              game3CardsUnlocked: false,
+            },
+          };
+        } else if (prev.round.gameStage === 'TRIVIA_MURDER' && prev.round.lastMan) {
+          const lms = structuredClone(prev.round.lastMan);
+          if (lms.phase.startsWith('PART2_')) {
+            const q2 = bank.lastManPart2Questions[lms.part2QuestionIndex % bank.lastManPart2Questions.length];
+            lms.phase = 'PART2_CLUE';
+            nextRound = {
+              ...nextRound,
+              questionText: q2.clueText,
+              choiceCount: q2.choices.length,
+              choices: q2.choices.map((c) => ({
+                key: c.key,
+                label: c.label,
+                isCorrect: c.key === q2.correctKey,
+              })),
+              correctChoices: [q2.correctKey],
+              lastMan: lms,
+            };
+          } else {
+            const q1 = bank.lastManPart1Questions[(Math.max(1, lms.part1Round) - 1) % bank.lastManPart1Questions.length];
+            nextRound = {
+              ...nextRound,
+              questionText: q1.questionText,
+              choiceCount: q1.choices.length,
+              choices: q1.choices.map((c) => ({
+                key: c.key,
+                label: c.label,
+                isCorrect: c.key === q1.correctKey,
+              })),
+              correctChoices: [q1.correctKey],
+              lastMan: lms,
+            };
+          }
+        }
+
+        return {
+          ...prev,
+          gameMode: targetMode,
+          submissions: {},
+          buzzerQueue: [],
+          presets: structuredClone(bank.presets),
+          toyFactoryDatasets: structuredClone(bank.toyFactoryDatasets),
+          lastManPart1Questions: structuredClone(bank.lastManPart1Questions),
+          lastManPart2Questions: structuredClone(bank.lastManPart2Questions),
+          round: nextRound,
+        };
+      });
+    },
+    [commitState]
+  );
+
   const forceSyncAllScreens = useCallback(() => {
     if (clientRoleRef.current !== 'HOST') return;
     const prev = stateRef.current;
@@ -5054,13 +5516,29 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   const resetAllGameData = useCallback(() => {
-    commitState((prev) => ({
-      ...INITIAL_GAME_STATE,
-      teams: structuredClone(INITIAL_TEAMS),
-      teamSessionTokens: prev.teamSessionTokens ? createInitialTeamSessionTokens() : undefined,
-      securityWarnings: [],
-      serverTimestamp: Date.now(),
-    }));
+    commitState((prev) => {
+      const activeMode: GameMode = prev.gameMode === 'demo' ? 'demo' : 'live';
+      const bank = getQuestionsForMode(activeMode);
+      return {
+        ...INITIAL_GAME_STATE,
+        gameMode: activeMode,
+        displayMode: prev.displayMode || 'projector',
+        teams: structuredClone(INITIAL_TEAMS),
+        presets: structuredClone(bank.presets),
+        toyFactoryDatasets: structuredClone(bank.toyFactoryDatasets),
+        lastManPart1Questions: structuredClone(bank.lastManPart1Questions),
+        lastManPart2Questions: structuredClone(bank.lastManPart2Questions),
+        round: {
+          ...createRoundFromPreset(bank.presets[0]),
+          gameStage: 'LOBBY',
+          title: 'THE KRAMPUS EVE - มหากาพย์การเอาชีวิตรอดในคืนคริสต์มาสอีฟ',
+          subtitle: 'รอ Sub-GM ประจำกลุ่มลงทะเบียนเข้าสู่คฤหาสน์ครามปุส...',
+        },
+        teamSessionTokens: prev.teamSessionTokens ? createInitialTeamSessionTokens() : undefined,
+        securityWarnings: [],
+        serverTimestamp: Date.now(),
+      };
+    });
   }, [commitState]);
 
   return (
@@ -5096,6 +5574,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         bailoutNiceShield,
         submitSnakeDraftPick,
         undoTeamSnakePick,
+        setGame1DoorRevealMode,
+        revealAllDoors,
         finishEightDoorsGame,
         switchEightDoorsSubRound,
         switchChronoSubRound,
@@ -5112,6 +5592,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         finishChronoGame,
         setChronoDemoOpen,
         assignOfflineChair,
+        toggleOfflineChairTeam,
+        clearAllOfflineChairs,
         calculateAndAwardOfflineChairs,
         startToyFactoryGame,
         toggleGame3CardsUnlocked,
@@ -5138,6 +5620,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         advanceFromLastManMinigame,
         triggerLastManFreezeWarning,
         penalizeLastManCurseViolation,
+        rollRandomCursesForKillingFloor,
         startLastManPart2Escape,
         openLastManPart2Question,
         revealLastManPart2Question,
@@ -5165,11 +5648,20 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         adjustLmsStep,
         toggleKillingFloor,
         updateTeamProfile,
+        updateAllTeamProfiles,
         undoLastTransaction,
         autoApplyRoundScoring,
         setShowLeaderboardOverlay,
         closeLeaderboardAndReturnToMap,
         setDisplayMode,
+        setDisplayZoom,
+        setGameMode,
+        setStorySlideIndex,
+        setProfileLocked,
+        openQuestionPreview,
+        advanceGame1SnakeTurn,
+        setGame2SpinSpeed,
+        setGame3ShuffleDuration,
         forceSyncAllScreens,
         toggleTeamTokenLock,
         rotateTeamSessionToken,

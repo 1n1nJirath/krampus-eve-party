@@ -1,10 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Shield, Skull, Sparkles } from 'lucide-react';
+import { Lock } from 'lucide-react';
 import { soundFX } from '../utils/sound';
 
 export interface MansionDoorDisplayProps {
   doorKey: string;
   label: string;
+  logoUrl?: string;
   isOpened: boolean;
   rank?: number;
   isSafe: boolean;
@@ -13,29 +14,38 @@ export interface MansionDoorDisplayProps {
   choiceCount?: number;
   subRound: string;
   isJustOpened?: boolean;
-  pickedByBadges?: Array<{ id: string; icon: string; name: string; tag?: string }>;
+  pickedByBadges?: Array<{ id: string; icon: string; name: string; color?: string; tag?: string }>;
   playDoorSoundOnOpen?: boolean;
+  isProjectorMode?: boolean;
 }
 
 /**
- * 10-Foot TV/Projector Dark Christmas Mansion Door Card with 3D Swing-Open Reveal
+ * Design Draft 1 — Room 1 Arched Oak & Brass Door Card (6x2 Hall of Doors).
+ * Clean, calm, high-contrast typography without visual clutter.
  */
 export const MansionDoorDisplayCard: React.FC<MansionDoorDisplayProps> = ({
   doorKey,
   label,
+  logoUrl,
   isOpened,
   rank,
   isSafe,
   isRank1 = false,
   isRankLast = false,
-  choiceCount = 8,
+  choiceCount = 12,
   subRound,
   isJustOpened = false,
   pickedByBadges = [],
   playDoorSoundOnOpen = true,
+  isProjectorMode = false,
 }) => {
   const prevOpenedRef = useRef<boolean>(isOpened);
   const [justSwungDanger, setJustSwungDanger] = useState(false);
+  const [logoError, setLogoError] = useState(false);
+
+  useEffect(() => {
+    setLogoError(false);
+  }, [logoUrl]);
 
   useEffect(() => {
     if (!prevOpenedRef.current && isOpened) {
@@ -52,195 +62,190 @@ export const MansionDoorDisplayCard: React.FC<MansionDoorDisplayProps> = ({
     prevOpenedRef.current = isOpened;
   }, [isOpened, isSafe, playDoorSoundOnOpen]);
 
-  const safeRewardLabel =
-    subRound === 'SUB3_POLARITY'
-      ? isRank1
-        ? '🌟 อันดับ #1 (มากที่สุด)'
-        : isRankLast
-        ? `💀 อันดับ #${choiceCount} (น้อยที่สุด)`
-        : 'ประตูทั่วไป'
-      : subRound === 'SUB2_DOOR_AND_BET'
-      ? '✨ โซนปลอดภัย (+700 ฿)'
-      : '✨ โซนปลอดภัย (+300 ฿)';
+  const isPickedWhileClosed = !isOpened && pickedByBadges.length > 0;
+  const primaryTeamColor = pickedByBadges[0]?.color || (isSafe ? '#6EE7B7' : '#FCA5A5');
+  const rankColor = isSafe ? '#6EE7B7' : '#FF8A92';
+  const doorGlow = isSafe ? 'rgba(110,231,183,0.30)' : 'rgba(239,68,68,0.34)';
 
   return (
     <div
-      className={`door-perspective relative rounded-t-[1.8rem] rounded-b-2xl min-h-[142px] xl:min-h-[162px] flex flex-col select-none transition-all duration-500 ${
+      className={`relative flex flex-col items-center min-h-0 h-full select-none transition-all duration-500 ${
         justSwungDanger ? 'animate-door-danger-shake' : ''
-      } ${isJustOpened ? 'scale-[1.03] z-10' : ''}`}
+      } ${
+        isJustOpened
+          ? 'scale-[1.09] z-30 drop-shadow-[0_0_32px_rgba(246,199,106,0.75)]'
+          : ''
+      }`}
     >
-      {/* OUTER STONE & IRON ARCHWAY FRAME */}
+      {/* Arched Wooden Frame */}
       <div
-        className={`relative flex-1 rounded-t-[1.8rem] rounded-b-2xl border-4 overflow-hidden flex flex-col justify-between p-2.5 xl:p-3 transition-all duration-500 ${
-          isOpened
-            ? isSafe
-              ? 'border-amber-300 shadow-[0_0_45px_rgba(245,158,11,0.6),0_8px_0_#000]'
-              : 'border-red-500 shadow-[0_0_45px_rgba(239,68,68,0.65),0_8px_0_#000]'
-            : 'border-amber-500/70 hover:border-amber-300 shadow-[0_0_22px_rgba(245,158,11,0.22),0_7px_0_#000]'
+        className={`relative flex-1 w-full min-h-0 flex flex-col overflow-hidden transition-all duration-300 ${
+          isJustOpened ? 'ring-4 ring-[#F6C76A]' : ''
         }`}
         style={{
-          background: isOpened
-            ? isSafe
-              ? 'radial-gradient(circle at 50% 42%, rgba(251,191,36,0.38) 0%, rgba(6,78,59,0.92) 55%, rgba(4,24,20,0.98) 100%)'
-              : 'radial-gradient(circle at 50% 42%, rgba(220,38,38,0.45) 0%, rgba(69,10,10,0.95) 58%, rgba(15,4,6,0.99) 100%)'
-            : '#140d18',
+          borderRadius: '140px 140px 6px 6px',
+          padding: '10px 10px 0',
+          background: '#3A2318',
+          boxShadow: isProjectorMode
+            ? '0 10px 22px rgba(0,0,0,0.75)'
+            : '0 18px 30px rgba(0,0,0,0.55)',
         }}
       >
-        {/* ============================================================
-            DOORWAY INTERIOR (REVEALED WHEN DOOR SWINGS OPEN)
-        ============================================================ */}
-        <div className="relative z-10 flex-1 flex flex-col justify-between">
-          {/* Top Header inside Doorway: Door Key Badge + Picked Team Pills */}
-          <div className="flex items-start justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <span
-                className={`w-11 h-11 rounded-xl font-mono font-black text-2xl flex items-center justify-center border-2 shadow-md ${
-                  isSafe
-                    ? 'bg-gradient-to-b from-amber-300 to-amber-500 text-black border-white'
-                    : 'bg-gradient-to-b from-red-500 to-red-800 text-white border-red-200'
-                }`}
-              >
-                {doorKey}
-              </span>
-              {pickedByBadges.length > 0 && (
-                <div className="flex flex-wrap gap-1">
-                  {pickedByBadges.map((b) => (
-                    <span
-                      key={b.id}
-                      className="px-2 py-0.5 rounded-lg bg-black/85 border border-amber-400/70 text-[11px] font-extrabold text-white flex items-center gap-1 shadow"
-                    >
-                      <span>{b.icon}</span>
-                      <span className="truncate max-w-[78px]">{b.name}</span>
-                      {b.tag && <span className="text-amber-300 font-black">{b.tag}</span>}
-                    </span>
-                  ))}
-                </div>
-              )}
-            </div>
+        {/* Closed Arched Wood Leaf */}
+        {!isOpened ? (
+          <div
+            className="relative flex-1 w-full min-h-0 overflow-hidden flex flex-col items-center justify-center px-2"
+            style={{
+              borderRadius: '128px 128px 2px 2px',
+              background: isPickedWhileClosed
+                ? 'repeating-linear-gradient(90deg, #5c321e 0 36px, #4d2918 36px 39px)'
+                : 'repeating-linear-gradient(90deg, #7A4429 0 36px, #6A3A22 36px 39px)',
+              boxShadow: 'inset 0 0 0 3px rgba(0,0,0,0.28)',
+            }}
+          >
+            {/* Horizontal Wooden Beams */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0"
+              style={{ top: '34%', height: '10px', background: '#2A1A14' }}
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0"
+              style={{ top: '78%', height: '10px', background: '#2A1A14' }}
+            />
+            {/* Brass Doorknob */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute right-3.5"
+              style={{
+                top: '56%',
+                width: '14px',
+                height: '14px',
+                borderRadius: '999px',
+                background: '#C9973F',
+                boxShadow: 'inset -2px -2px 0 rgba(0,0,0,0.35)',
+              }}
+            />
+            {/* Soft Dark Vignette for High-Contrast Readability */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -inset-x-2"
+              style={{
+                top: '16%',
+                height: '62%',
+                background:
+                  'radial-gradient(ellipse at 50% 50%, rgba(20,10,8,0.76) 0%, rgba(20,10,8,0.48) 48%, rgba(20,10,8,0) 76%)',
+              }}
+            />
 
-            {/* Revealed Rank Medal inside Doorway */}
-            {isOpened && typeof rank === 'number' && (
-              <div
-                className={`px-3 py-1 rounded-2xl font-mono font-black text-2xl md:text-3xl border-2 shadow-xl flex items-center gap-1 ${
-                  isSafe
-                    ? 'bg-gradient-to-b from-yellow-300 via-amber-400 to-amber-500 text-black border-white shadow-[0_0_25px_rgba(250,204,21,0.75)]'
-                    : 'bg-gradient-to-b from-red-600 to-red-900 text-white border-red-300 shadow-[0_0_20px_rgba(239,68,68,0.7)]'
-                }`}
-              >
-                <span>#{rank}</span>
+            {isPickedWhileClosed && (
+              <div className="relative z-10 mb-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#F6C76A] text-[#2B2238] text-[10px] font-black shadow">
+                <Lock className="w-3 h-3 shrink-0" />
+                <span>เลือกแล้ว</span>
               </div>
             )}
-          </div>
 
-          {/* Center Portal Light Burst / Krampus Trap Emblem + Answer Text */}
-          <div className="my-2 px-2.5 py-2 rounded-xl bg-black/75 border-2 border-white/20 backdrop-blur-sm">
-            <div className="display-choice-text font-black text-lg md:text-xl leading-snug text-white drop-shadow-[0_2px_4px_rgba(0,0,0,0.95)]">
-              {label}
+            <div
+              className="relative z-10 text-center flex flex-col items-center justify-center gap-1"
+              style={{ textShadow: '0 2px 0 rgba(0,0,0,0.65), 0 3px 12px rgba(0,0,0,0.9)' }}
+            >
+              <div className="font-mono font-black text-2xl xl:text-4xl leading-none text-[#F6C76A]">
+                {doorKey}
+              </div>
+              {logoUrl && !logoError && (
+                <img
+                  src={logoUrl}
+                  alt=""
+                  onError={() => setLogoError(true)}
+                  className="w-8 h-8 xl:w-10 xl:h-10 rounded-xl object-contain bg-[#FFF6EA] p-1 border border-[#F6C76A]/70 shadow mt-0.5"
+                />
+              )}
+              <div className="font-manor-display font-semibold text-xs sm:text-sm xl:text-base leading-snug text-[#FFF6EA] break-words px-1">
+                {label}
+              </div>
             </div>
           </div>
+        ) : (
+          /* Opened Doorway Interior (Design Draft 1 #140B10 + Glow + Team Bar) */
+          <div
+            className="relative flex-1 w-full min-h-0 overflow-hidden flex flex-col items-center justify-center gap-1.5 px-2 pb-3"
+            style={{
+              borderRadius: '128px 128px 2px 2px',
+              background: '#140B10',
+            }}
+          >
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0"
+              style={{
+                background: `radial-gradient(ellipse at 50% 72%, ${doorGlow} 0%, rgba(0,0,0,0) 72%)`,
+              }}
+            />
 
-          {/* Bottom Outcome Banner inside Doorway */}
-          <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-white/20">
-            {isSafe ? (
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-400 text-black text-xs md:text-sm font-black shadow-[0_0_15px_rgba(52,211,153,0.6)]">
-                <Sparkles className="w-4 h-4 shrink-0" />
-                <span>{safeRewardLabel}</span>
+            {typeof rank === 'number' && rank > 0 ? (
+              <span
+                className="relative z-10 font-mono font-black text-3xl xl:text-5xl leading-none"
+                style={{
+                  color: rankColor,
+                  textShadow: '0 3px 12px rgba(0,0,0,0.75)',
+                }}
+              >
+                #{rank}
               </span>
             ) : (
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-red-600 text-white border border-red-300 text-xs md:text-sm font-black shadow-[0_0_15px_rgba(239,68,68,0.65)]">
-                <Skull className="w-4 h-4 shrink-0" />
-                <span>
-                  {subRound === 'SUB3_POLARITY' ? 'ประตูหลอก (0 ฿)' : 'ประตูกับดัก (-1 🔥)'}
-                </span>
-              </span>
-            )}
-            <span className="text-[11px] font-mono font-bold text-amber-200/90 uppercase">
-              {isSafe ? 'HOLY PORTAL' : 'KRAMPUS TRAP'}
-            </span>
-          </div>
-        </div>
-
-        {/* ============================================================
-            3D SWINGING MANSION DOOR LEAF (CLOSED -> SWINGS OPEN -106deg)
-        ============================================================ */}
-        <div
-          aria-hidden={isOpened}
-          className={`door-leaf absolute inset-0 z-20 rounded-t-[1.6rem] rounded-b-xl p-2.5 xl:p-3 flex flex-col justify-between overflow-hidden ${
-            isOpened ? 'door-leaf-open pointer-events-none' : 'door-leaf-closed'
-          }`}
-          style={{
-            background:
-              'linear-gradient(135deg, #3c2218 0%, #27150e 45%, #1b0e0a 100%)',
-            boxShadow:
-              'inset 0 2px 0 rgba(251,191,36,0.35), inset 0 -6px 16px rgba(0,0,0,0.85)',
-          }}
-        >
-          {/* Subtle Carved Gothic Wood Grain & Recessed Door Panels */}
-          <div
-            className="pointer-events-none absolute inset-2.5 rounded-t-[1.6rem] rounded-b-lg border-2 border-amber-500/30"
-            style={{
-              backgroundImage:
-                'repeating-linear-gradient(90deg, rgba(0,0,0,0.18) 0px, rgba(0,0,0,0.18) 2px, transparent 2px, transparent 10px)',
-            }}
-          />
-          {/* Left Heavy Iron Hinges */}
-          <div className="pointer-events-none absolute left-0 top-7 w-3.5 h-5 rounded-r bg-gradient-to-r from-zinc-700 to-zinc-500 border border-black shadow" />
-          <div className="pointer-events-none absolute left-0 bottom-7 w-3.5 h-5 rounded-r bg-gradient-to-r from-zinc-700 to-zinc-500 border border-black shadow" />
-
-          {/* Glowing Brass Ring Knocker / Doorknob on Right Edge */}
-          <div className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 flex flex-col items-center">
-            <div className="w-4 h-4 rounded-full bg-gradient-to-br from-yellow-200 via-amber-400 to-amber-700 border-2 border-black shadow-[0_0_12px_rgba(251,191,36,0.8)]" />
-            <div className="w-5 h-5 -mt-1.5 rounded-full border-[3px] border-amber-400 shadow-[0_2px_4px_rgba(0,0,0,0.9)]" />
-          </div>
-
-          {/* Door Top Arch Header: Brass Letter Plaque A-H & Team Picks */}
-          <div className="relative z-10 flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <span className="w-12 h-12 rounded-2xl bg-gradient-to-b from-amber-300 via-amber-400 to-amber-600 text-slate-950 border-[3px] border-black font-mono font-black text-2xl md:text-3xl flex items-center justify-center shadow-[0_4px_0_#000,0_0_18px_rgba(245,158,11,0.5)]">
+              <span className="relative z-10 font-mono font-black text-xl text-[#F6C76A]">
                 {doorKey}
               </span>
-              <div className="flex flex-col">
-                <span className="text-[10px] font-mono font-black uppercase tracking-widest text-amber-300/90">
-                  MANSION DOOR {doorKey}
-                </span>
-                <span className="text-xs font-extrabold text-amber-100/90">
-                  🚪 ประตูปิดตาย • รอเปิดพิสูจน์
-                </span>
-              </div>
-            </div>
+            )}
+
+            {logoUrl && !logoError && (
+              <img
+                src={logoUrl}
+                alt=""
+                onError={() => setLogoError(true)}
+                className="relative z-10 w-7 h-7 xl:w-9 xl:h-9 rounded-lg object-contain bg-[#FFF6EA] p-1"
+              />
+            )}
+
+            <span className="relative z-10 font-manor-display font-medium text-xs xl:text-sm leading-snug text-[#E6D8C6] text-center break-words">
+              {label}
+            </span>
+
+            <span
+              className="relative z-10 text-[10px] xl:text-xs font-black px-2 py-0.5 rounded-full"
+              style={{
+                background: isSafe ? 'rgba(110,231,183,0.18)' : 'rgba(255,138,146,0.18)',
+                color: rankColor,
+              }}
+            >
+              {subRound === 'SUB3_POLARITY'
+                ? isRank1
+                  ? '🌟 #1'
+                  : isRankLast
+                  ? `💀 #${choiceCount}`
+                  : 'ทั่วไป'
+                : isSafe
+                ? '✓ รอด (+300 ฿)'
+                : '✗ พลาด (-1 🔥)'}
+            </span>
 
             {pickedByBadges.length > 0 && (
-              <div className="flex flex-wrap justify-end gap-1">
-                {pickedByBadges.map((b) => (
-                  <span
-                    key={b.id}
-                    className="px-2 py-0.5 rounded-lg bg-black/85 border border-amber-400 text-xs font-black text-amber-200 flex items-center gap-1 shadow"
-                  >
-                    <span>{b.icon}</span>
-                    {b.tag && <span>{b.tag}</span>}
-                  </span>
-                ))}
-              </div>
+              <div
+                aria-hidden="true"
+                className="absolute inset-x-3 bottom-0 h-2.5 rounded-t-md"
+                style={{ background: primaryTeamColor }}
+              />
             )}
           </div>
-
-          {/* High-Contrast 10-Foot Parchment/Brass Nameplate for Answer Text */}
-          <div className="relative z-10 my-auto mr-5 px-3.5 py-2.5 rounded-xl bg-[#110c16]/95 border-2 border-amber-400/70 shadow-[0_4px_12px_rgba(0,0,0,0.85)]">
-            <div className="display-choice-text font-black text-lg md:text-xl leading-snug text-white">
-              {label}
-            </div>
-          </div>
-
-          {/* Bottom Iron Trim & Status */}
-          <div className="relative z-10 flex items-center justify-between text-[11px] font-mono font-bold text-amber-300/80 pt-1">
-            <span className="flex items-center gap-1">
-              <Shield className="w-3.5 h-3.5 text-amber-400" />
-              <span>KRAMPUS MANOR</span>
-            </span>
-            <span>? RANK HIDDEN ?</span>
-          </div>
-        </div>
+        )}
       </div>
+
+      {/* Snow Drift Base */}
+      <div
+        aria-hidden="true"
+        className="w-[106%] h-2.5 -mt-0.5 rounded-full bg-[#EDE3E8]/85 shadow-[0_4px_8px_rgba(0,0,0,0.35)] shrink-0"
+      />
     </div>
   );
 };
@@ -248,10 +253,13 @@ export const MansionDoorDisplayCard: React.FC<MansionDoorDisplayProps> = ({
 export interface MobileMansionDoorButtonProps {
   doorKey: string;
   label: string;
+  logoUrl?: string;
   isOpened: boolean;
   rank?: number;
   isSafe?: boolean;
   isSelected?: boolean;
+  isPickedLocked?: boolean;
+  pickedByLabel?: string;
   selectedBadgeText?: string;
   selectedVariant?: 'GOLD' | 'EMERALD' | 'CRIMSON';
   disabled?: boolean;
@@ -259,21 +267,28 @@ export interface MobileMansionDoorButtonProps {
 }
 
 /**
- * Mobile /play Interactive 3D Mansion Door Button
+ * Mobile /play Full-Width Row Choice Button (Design Draft 1 #3B2430 + #F6C76A).
  */
 export const MobileMansionDoorButton: React.FC<MobileMansionDoorButtonProps> = ({
   doorKey,
   label,
+  logoUrl,
   isOpened,
   rank,
   isSafe = false,
   isSelected = false,
+  isPickedLocked = false,
+  pickedByLabel,
   selectedBadgeText,
-  selectedVariant = 'GOLD',
   disabled = false,
   onClick,
 }) => {
   const prevOpenedRef = useRef<boolean>(isOpened);
+  const [logoError, setLogoError] = useState(false);
+
+  useEffect(() => {
+    setLogoError(false);
+  }, [logoUrl]);
 
   useEffect(() => {
     if (!prevOpenedRef.current && isOpened) {
@@ -282,89 +297,68 @@ export const MobileMansionDoorButton: React.FC<MobileMansionDoorButtonProps> = (
     prevOpenedRef.current = isOpened;
   }, [isOpened, isSafe]);
 
-  const activeBorderCls = isSelected
-    ? selectedVariant === 'EMERALD'
-      ? 'border-emerald-400 shadow-[0_0_22px_rgba(16,185,129,0.55)] scale-[1.02]'
-      : selectedVariant === 'CRIMSON'
-      ? 'border-red-400 shadow-[0_0_22px_rgba(239,68,68,0.55)] scale-[1.02]'
-      : 'border-amber-300 shadow-[0_0_24px_rgba(250,204,21,0.6)] scale-[1.02]'
-    : 'border-amber-600/60 hover:border-amber-400';
-
   return (
     <button
       type="button"
-      disabled={disabled || isOpened}
+      disabled={disabled || isOpened || isPickedLocked}
       onClick={onClick}
-      className={`door-perspective relative rounded-t-3xl rounded-b-2xl min-h-[108px] text-left transition-all active:scale-95 overflow-hidden border-2 p-3 flex flex-col justify-between ${
+      className={`w-full min-h-[64px] rounded-2xl px-4 py-3 text-left transition-all active:scale-[0.98] flex items-center gap-3 touch-manipulation ${
         isOpened
           ? isSafe
-            ? 'bg-emerald-950/75 border-emerald-500/60 opacity-85 cursor-not-allowed'
-            : 'bg-red-950/75 border-red-500/60 opacity-85 cursor-not-allowed'
-          : activeBorderCls
+            ? 'bg-emerald-950/75 ring-2 ring-emerald-400/70 opacity-80 cursor-not-allowed'
+            : 'bg-red-950/75 ring-2 ring-red-400/70 opacity-80 cursor-not-allowed'
+          : isPickedLocked
+          ? 'bg-[#2B2238] ring-2 ring-[#F6C76A]/60 opacity-75 cursor-not-allowed'
+          : isSelected
+          ? 'bg-[#4A2535] ring-2 ring-[#F6C76A] shadow-[0_0_20px_rgba(246,199,106,0.35)]'
+          : 'bg-[#3B2430] ring-2 ring-[#4A3D5E] hover:ring-[#F6C76A]/80'
       }`}
-      style={
-        !isOpened
-          ? {
-              background: isSelected
-                ? selectedVariant === 'EMERALD'
-                  ? 'linear-gradient(145deg, #064e3b 0%, #1e140f 100%)'
-                  : selectedVariant === 'CRIMSON'
-                  ? 'linear-gradient(145deg, #7f1d1d 0%, #1e140f 100%)'
-                  : 'linear-gradient(145deg, #5c341d 0%, #27150e 100%)'
-                : 'linear-gradient(145deg, #382015 0%, #1d100b 100%)',
-            }
-          : undefined
-      }
     >
-      {/* Top Row: Brass Door Plaque + Opened Rank or Knocker */}
-      <div className="flex items-center justify-between gap-2 w-full">
+      <span
+        className={`w-10 h-10 rounded-xl font-mono font-black text-xl flex items-center justify-center shrink-0 ${
+          isOpened
+            ? isSafe
+              ? 'bg-emerald-400 text-[#2B2238]'
+              : 'bg-red-500 text-white'
+            : 'bg-[#2B2238] text-[#F6C76A] ring-1 ring-[#F6C76A]/50'
+        }`}
+      >
+        {doorKey}
+      </span>
+
+      {logoUrl && !logoError && (
+        <img
+          src={logoUrl}
+          alt=""
+          onError={() => setLogoError(true)}
+          className="w-9 h-9 rounded-xl object-contain bg-[#FFF6EA] p-1 shrink-0"
+        />
+      )}
+
+      <div className="flex-1 min-w-0 font-manor-display font-medium text-base text-[#FFF6EA] leading-snug break-words">
+        {label}
+      </div>
+
+      {isOpened ? (
         <span
-          className={`w-10 h-10 rounded-xl font-mono font-black text-xl flex items-center justify-center border-2 shrink-0 shadow ${
-            isOpened
-              ? isSafe
-                ? 'bg-emerald-400 text-slate-950 border-white'
-                : 'bg-red-600 text-white border-red-200'
-              : isSelected
-              ? 'bg-amber-300 text-slate-950 border-white'
-              : 'bg-gradient-to-b from-amber-300 to-amber-600 text-slate-950 border-black'
+          className={`px-2.5 py-1 rounded-lg font-mono font-black text-xs shrink-0 ${
+            isSafe
+              ? 'bg-emerald-500/25 text-[#6EE7B7]'
+              : 'bg-red-500/25 text-[#FF8A92]'
           }`}
         >
-          {doorKey}
+          {typeof rank === 'number' ? `#${rank}` : 'เปิดแล้ว'}
         </span>
-
-        {isOpened ? (
-          <span
-            className={`px-2 py-0.5 rounded-lg font-mono font-black text-xs border ${
-              isSafe
-                ? 'bg-emerald-500/30 border-emerald-300 text-emerald-200'
-                : 'bg-red-600/30 border-red-300 text-red-200'
-            }`}
-          >
-            {typeof rank === 'number' ? `#${rank} ${isSafe ? '✓ รอด' : '✗ กับดัก'}` : 'เปิดแล้ว'}
-          </span>
-        ) : selectedBadgeText ? (
-          <span
-            className={`px-2 py-0.5 rounded-lg font-black text-[10px] border ${
-              selectedVariant === 'EMERALD'
-                ? 'bg-emerald-400 text-slate-950 border-white'
-                : selectedVariant === 'CRIMSON'
-                ? 'bg-red-500 text-white border-white'
-                : 'bg-amber-400 text-slate-950 border-white'
-            }`}
-          >
-            {selectedBadgeText}
-          </span>
-        ) : (
-          <span className="w-3.5 h-3.5 rounded-full bg-amber-400 border border-black shadow-[0_0_8px_rgba(251,191,36,0.85)]" />
-        )}
-      </div>
-
-      {/* Door Nameplate Text */}
-      <div className="mt-2 px-2.5 py-1.5 rounded-xl bg-black/80 border border-amber-400/40 w-full">
-        <div className="text-xs sm:text-sm font-extrabold text-white line-clamp-2 leading-snug">
-          {label}
-        </div>
-      </div>
+      ) : isPickedLocked ? (
+        <span className="px-2.5 py-1 rounded-lg bg-[#F6C76A] text-[#2B2238] font-black text-[11px] flex items-center gap-1 shrink-0">
+          <Lock className="w-3 h-3 shrink-0" />
+          <span>{pickedByLabel || 'เลือกแล้ว'}</span>
+        </span>
+      ) : selectedBadgeText ? (
+        <span className="px-2.5 py-1 rounded-lg bg-[#F6C76A] text-[#2B2238] font-black text-[11px] shrink-0">
+          {selectedBadgeText}
+        </span>
+      ) : null}
     </button>
   );
 };

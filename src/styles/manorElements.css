@@ -1,0 +1,57 @@
+/* ==========================================================
+   THE KRAMPUS EVE — Reusable Draft 1 Motion & FX Utilities
+   Import in any screen or global stylesheet to use Manor
+   ambient animations (snow, film grain, torch glow, bobbing).
+   ========================================================== */
+
+@keyframes mn-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+@keyframes mn-snow { from { transform: translateY(-60px); } to { transform: translateY(1140px); } }
+@keyframes mn-glow { 0%, 100% { opacity: 0.7; } 50% { opacity: 1; } }
+@keyframes mn-pulse { 0%, 100% { opacity: 0.55; transform: scale(1); } 50% { opacity: 1; transform: scale(1.12); } }
+@keyframes mn-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+@keyframes mn-bob-x { 0%, 100% { transform: translate(-50%, 0); } 45% { transform: translate(-50%, -16px); } 60% { transform: translate(-50%, 2px); } }
+@keyframes mn-step-bob { 0%, 100% { transform: translate(-50%, -100%); } 50% { transform: translate(-50%, calc(-100% - 8px)); } }
+@keyframes mn-lurk { 0%, 100% { transform: translate(-50%, -100%) rotate(-4deg); } 50% { transform: translate(-50%, calc(-100% - 10px)) rotate(4deg); } }
+@keyframes mn-march { to { stroke-dashoffset: -48; } }
+@keyframes mn-flicker { 0%, 100% { opacity: 0.9; } 18% { opacity: 1; } 22% { opacity: 0.82; } 48% { opacity: 0.97; } 74% { opacity: 0.88; } }
+@keyframes mn-beam { 0%, 100% { opacity: 0.55; } 30% { opacity: 0.7; } 55% { opacity: 0.5; } 80% { opacity: 0.66; } }
+@keyframes mn-grain { 0% { transform: translate(0, 0); } 25% { transform: translate(-6px, 4px); } 50% { transform: translate(5px, -3px); } 75% { transform: translate(-3px, -5px); } 100% { transform: translate(0, 0); } }
+@keyframes mn-belt { from { background-position: 0 0; } to { background-position: -56px 0; } }
+@keyframes mn-gift { 0%, 100% { transform: translateY(0) rotate(-1deg); } 50% { transform: translateY(-6px) rotate(1deg); } }
+@keyframes mn-lamp { 0%, 100% { opacity: 0.55; } 45% { opacity: 0.85; } 55% { opacity: 0.7; } }
+@keyframes mn-warn { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
+@keyframes mn-urgent { 0%, 100% { color: #fff6ea; } 50% { color: #ff9a9a; } }
+
+.mn-float { animation: mn-float 3.4s ease-in-out infinite; }
+.mn-snow {
+  position: absolute;
+  top: 0;
+  border-radius: 999px;
+  background: #fff6ea;
+  animation-name: mn-snow;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+.mn-glow { animation: mn-glow 1.8s ease-in-out infinite; }
+.mn-pulse { animation: mn-pulse 1.8s ease-in-out infinite; }
+.mn-bob { animation: mn-bob 2.6s ease-in-out infinite; }
+.mn-bob-x { animation: mn-bob-x 1.6s ease-in-out infinite; }
+.mn-step-bob { animation: mn-step-bob 2.2s ease-in-out infinite; }
+.mn-lurk { animation: mn-lurk 1.3s ease-in-out infinite; }
+.mn-march { animation: mn-march 1.4s linear infinite; }
+.mn-flicker { animation: mn-flicker 0.9s steps(6) infinite; }
+.mn-beam { animation: mn-beam 1.3s ease-in-out infinite; }
+.mn-grain { animation: mn-grain 0.5s steps(4) infinite; }
+.mn-belt { animation: mn-belt 1.1s linear infinite; }
+.mn-gift { animation: mn-gift 2.2s ease-in-out infinite; }
+.mn-lamp { animation: mn-lamp 3s ease-in-out infinite; }
+.mn-warn { animation: mn-warn 1.1s ease-in-out infinite; }
+.mn-urgent { animation: mn-urgent 0.8s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .mn-float, .mn-snow, .mn-glow, .mn-pulse, .mn-bob, .mn-bob-x,
+  .mn-step-bob, .mn-lurk, .mn-march, .mn-flicker, .mn-beam,
+  .mn-grain, .mn-belt, .mn-gift, .mn-lamp, .mn-warn, .mn-urgent {
+    animation: none !important;
+  }
+}

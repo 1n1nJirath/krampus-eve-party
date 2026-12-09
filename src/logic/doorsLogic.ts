@@ -7,8 +7,8 @@ export const BAILOUT_SHIELDS_RESTORED = 2;
 export const FIRST_CORRECT_DOOR_REWARD = 300;
 export const SECOND_CORRECT_DOOR_REWARD = 500; // Cumulative total = +800 (300 + 500)
 export const WRONG_DOOR_SHIELD_PENALTY = 1;
-export const SNAKE_DRAFT_TURN_SECONDS = 45;
-export const SNAKE_DRAFT_TURN_MS = 45000;
+export const SNAKE_DRAFT_TURN_SECONDS = 90;
+export const SNAKE_DRAFT_TURN_MS = 90000;
 
 export interface BailoutOptions {
   /**
@@ -146,6 +146,16 @@ export function applyBailoutToState(next: KrampusGameState, tid: TeamId, now: nu
   return true;
 }
 
+export function isDoorPickedOrOpened(round: KrampusGameState['round'], doorKey: string): boolean {
+  const choice = round.choices.slice(0, round.choiceCount).find((c) => c.key === doorKey);
+  if (!choice) return true;
+  if (choice.isOpened) return true;
+  if ((round.doorRevealMode || 'instant') === 'after_all') {
+    return (round.snakeDraftPicks || []).some((p) => p.doorKey === doorKey);
+  }
+  return false;
+}
+
 export function applySnakePickToState(
   next: KrampusGameState,
   tid: TeamId,
@@ -155,7 +165,7 @@ export function applySnakePickToState(
   const r = next.round;
   const isSnakeSub =
     r.eightDoorsSubRound === 'SUB1_SURVIVAL' || r.eightDoorsSubRound === 'SUB2_SNAKE_DRAFT';
-  if (r.gameStage !== 'POLL_MINE' || !isSnakeSub || r.status !== 'ACTIVE') {
+  if (r.gameStage !== 'POLL_MINE' || !isSnakeSub || r.status !== 'ACTIVE' || r.doorZoomPaused) {
     return false;
   }
   const reverseStart = r.eightDoorsSubRound === 'SUB2_SNAKE_DRAFT';
@@ -167,7 +177,7 @@ export function applySnakePickToState(
   if (idx >= order.length || order[idx] !== tid) return false;
 
   const doorIdx = r.choices.slice(0, r.choiceCount).findIndex((c) => c.key === doorKey);
-  if (doorIdx === -1 || r.choices[doorIdx].isOpened) return false;
+  if (doorIdx === -1 || isDoorPickedOrOpened(r, doorKey)) return false;
 
   const door = r.choices[doorIdx];
   const rank = door.rank ?? 0;
@@ -175,14 +185,40 @@ export function applySnakePickToState(
   const safeMin = r.safeRankMin ?? suggested.min;
   const safeMax = r.safeRankMax ?? suggested.max;
   const isSafe = rank >= 1 && rank >= safeMin && rank <= safeMax;
+  const revealMode = r.doorRevealMode || 'instant';
 
+  const picks = [...(r.snakeDraftPicks || [])];
+  r.snakeDraftOrder = order;
+
+  // Mode 2: 'after_all' — keep doors closed & defer coins/fireballs until Host clicks Reveal All
+  if (revealMode === 'after_all') {
+    picks.push({ teamId: tid, doorKey, rank, isSafe, applied: false });
+    r.snakeDraftPicks = picks;
+
+    const nextIdx = idx + 1;
+    r.snakeDraftIndex = nextIdx;
+    const allTurnsUsed = nextIdx >= order.length;
+
+    if (allTurnsUsed) {
+      r.status = 'LOCKED';
+      r.timerStartedAt = null;
+      r.timerEndAt = null;
+      r.timerRemainingMs = 0;
+    } else {
+      r.durationSeconds = SNAKE_DRAFT_TURN_SECONDS;
+      r.timerStartedAt = now;
+      r.timerEndAt = now + SNAKE_DRAFT_TURN_MS;
+      r.timerRemainingMs = SNAKE_DRAFT_TURN_MS;
+    }
+    return true;
+  }
+
+  // Mode 1: 'instant' — swing door open immediately & apply coins/fireballs
   r.choices[doorIdx] = { ...door, isOpened: true };
   r.lastOpenedDoorKey = doorKey;
 
-  const picks = [...(r.snakeDraftPicks || [])];
-  picks.push({ teamId: tid, doorKey, rank, isSafe });
+  picks.push({ teamId: tid, doorKey, rank, isSafe, applied: true });
   r.snakeDraftPicks = picks;
-  r.snakeDraftOrder = order;
 
   const team = next.teams[tid];
   const prevBalances = {
@@ -250,19 +286,137 @@ export function applySnakePickToState(
         timestamp: now,
         teamId: 'ALL',
         delta: -200,
-        reason: 'เปิดครบ 8 บานไม่เจอคำตอบ: หัก -200 ฿ ทีมที่เปิดไม่เจอเลย!',
+        reason: `เปิดครบคิวไม่เจอคำตอบครบ: หัก -200 ฿ ทีมที่เปิดไม่เจอเลย!`,
         prevBalances,
         prevShields,
       });
     }
   } else {
-    // Reset selection timer to 45 seconds for the next turn/pick
+    // Auto-stop turn timer immediately upon confirmation and pause for Door Zoom Reveal -> Host "Next Team"
     r.durationSeconds = SNAKE_DRAFT_TURN_SECONDS;
-    r.timerStartedAt = now;
-    r.timerEndAt = now + SNAKE_DRAFT_TURN_MS;
-    r.timerRemainingMs = SNAKE_DRAFT_TURN_MS;
+    r.timerStartedAt = null;
+    r.timerEndAt = null;
+    r.timerRemainingMs = 0;
+    if (revealMode === 'instant') {
+      r.doorZoomPaused = true;
+    }
   }
   return true;
+}
+
+/**
+ * Host action: clears the door zoom reveal pause and starts the 90s timer for the next Snake Draft team.
+ */
+export function advanceSnakeDraftTurn(next: KrampusGameState, now: number = Date.now()): boolean {
+  const r = next.round;
+  if (r.gameStage !== 'POLL_MINE' || r.status !== 'ACTIVE') return false;
+  r.doorZoomPaused = false;
+  r.lastOpenedDoorKey = null;
+  r.durationSeconds = SNAKE_DRAFT_TURN_SECONDS;
+  r.timerStartedAt = now;
+  r.timerEndAt = now + SNAKE_DRAFT_TURN_MS;
+  r.timerRemainingMs = SNAKE_DRAFT_TURN_MS;
+  return true;
+}
+
+/**
+ * Batch reveals all picked doors in Game 1 ('after_all' mode) and applies deferred coin/fireball outcomes.
+ * Idempotent: picks with `applied !== false` are not double-scored.
+ */
+export function revealAllGame1Doors(
+  next: KrampusGameState,
+  now: number = Date.now()
+): { revealedCount: number; summary: string[] } {
+  const r = next.round;
+  const summary: string[] = [];
+  if (r.gameStage !== 'POLL_MINE') {
+    return { revealedCount: 0, summary };
+  }
+
+  const prevBalances = {
+    team1: next.teams.team1.coins,
+    team2: next.teams.team2.coins,
+    team3: next.teams.team3.coins,
+    team4: next.teams.team4.coins,
+  };
+  const prevShields = {
+    team1: next.teams.team1.shields,
+    team2: next.teams.team2.shields,
+    team3: next.teams.team3.shields,
+    team4: next.teams.team4.shields,
+  };
+
+  const picks = (r.snakeDraftPicks || []).map((p) => ({ ...p }));
+  let revealedCount = 0;
+
+  for (const pick of picks) {
+    const doorIdx = r.choices.findIndex((c) => c.key === pick.doorKey);
+    if (doorIdx !== -1 && !r.choices[doorIdx].isOpened) {
+      r.choices[doorIdx] = { ...r.choices[doorIdx], isOpened: true };
+      r.lastOpenedDoorKey = pick.doorKey;
+      revealedCount += 1;
+    }
+
+    if (pick.applied === false) {
+      pick.applied = true;
+      const team = next.teams[pick.teamId];
+      if (team) {
+        if (pick.isSafe) {
+          team.coins += 300;
+          summary.push(`${team.name} เปิดประตู ${pick.doorKey} (#${pick.rank}) โซนปลอดภัย +300 ฿`);
+        } else {
+          team.shields = Math.max(0, team.shields - 1);
+          team.candles = team.shields;
+          summary.push(`${team.name} เปิดประตู ${pick.doorKey} (#${pick.rank}) พลาด! เสียลูกไฟ -1 🔥`);
+        }
+      }
+    }
+  }
+
+  r.snakeDraftPicks = picks;
+
+  const suggested = getSuggestedSafeRange(r.choiceCount, r.eightDoorsSubRound);
+  const safeMin = r.safeRankMin ?? suggested.min;
+  const safeMax = r.safeRankMax ?? suggested.max;
+  const activeDoors = r.choices.slice(0, r.choiceCount);
+  const safeDoors = activeDoors.filter((c) => {
+    const cr = c.rank ?? 0;
+    return cr >= 1 && cr >= safeMin && cr <= safeMax;
+  });
+  const allSafeOpened = safeDoors.length > 0 && safeDoors.every((c) => c.isOpened);
+  const orderLen = r.snakeDraftOrder?.length || 0;
+  const allTurnsUsed = orderLen > 0 && (r.snakeDraftIndex ?? 0) >= orderLen;
+
+  if (!r.rewardsApplied && allTurnsUsed && !allSafeOpened) {
+    const activeTeams = getActiveTeamIds(next.teams);
+    for (const activeTid of activeTeams) {
+      const hasFoundAny = picks.some((p) => p.teamId === activeTid && p.isSafe);
+      if (!hasFoundAny) {
+        next.teams[activeTid].coins -= 200;
+      }
+    }
+  }
+
+  if (summary.length > 0) {
+    next.transactions.unshift({
+      id: `tx-batch-${now}-${Math.random().toString(36).slice(2, 6)}`,
+      timestamp: now,
+      teamId: 'ALL',
+      delta: 0,
+      reason: `เฉลยประตูพร้อมกัน: ${summary.join(' • ')}`,
+      prevBalances,
+      prevShields,
+    });
+  }
+
+  r.status = 'REVEALED';
+  r.rewardsApplied = true;
+  r.timerStartedAt = null;
+  r.timerEndAt = null;
+  r.timerRemainingMs = 0;
+  r.briefingOpen = false;
+
+  return { revealedCount, summary };
 }
 
 /**
@@ -282,7 +436,7 @@ export function applyAdminSnakePickOverride(
   if (r.gameStage !== 'POLL_MINE' || !isSnakeSub) return false;
 
   const doorIdx = r.choices.slice(0, r.choiceCount).findIndex((c) => c.key === doorKey);
-  if (doorIdx === -1 || r.choices[doorIdx].isOpened) return false;
+  if (doorIdx === -1 || isDoorPickedOrOpened(r, doorKey)) return false;
 
   const reverseStart = r.eightDoorsSubRound === 'SUB2_SNAKE_DRAFT';
   const order =
@@ -332,11 +486,13 @@ export function applyAdminSnakePickOverride(
   }
 
   const team = next.teams[tid];
-  if (oldPick.isSafe) {
-    team.coins -= 300;
-  } else {
-    team.shields = Math.min(5, team.shields + 1);
-    team.candles = team.shields;
+  if (oldPick.applied !== false) {
+    if (oldPick.isSafe) {
+      team.coins -= 300;
+    } else {
+      team.shields = Math.min(5, team.shields + 1);
+      team.candles = team.shields;
+    }
   }
 
   const newDoor = r.choices[doorIdx];
@@ -345,10 +501,17 @@ export function applyAdminSnakePickOverride(
   const safeMin = r.safeRankMin ?? suggested.min;
   const safeMax = r.safeRankMax ?? suggested.max;
   const newIsSafe = newRank >= 1 && newRank >= safeMin && newRank <= safeMax;
+  const deferReveal = (r.doorRevealMode || 'instant') === 'after_all' && r.status !== 'REVEALED';
+
+  if (deferReveal) {
+    picks[lastPickIdx] = { teamId: tid, doorKey, rank: newRank, isSafe: newIsSafe, applied: false };
+    r.snakeDraftPicks = picks;
+    return true;
+  }
 
   r.choices[doorIdx] = { ...newDoor, isOpened: true };
   r.lastOpenedDoorKey = doorKey;
-  picks[lastPickIdx] = { teamId: tid, doorKey, rank: newRank, isSafe: newIsSafe };
+  picks[lastPickIdx] = { teamId: tid, doorKey, rank: newRank, isSafe: newIsSafe, applied: true };
   r.snakeDraftPicks = picks;
 
   if (newIsSafe) {
@@ -382,12 +545,14 @@ export function undoLastTeamSnakePick(next: KrampusGameState, tid: TeamId): bool
     r.choices[doorIdx] = { ...r.choices[doorIdx], isOpened: false };
   }
 
-  const team = next.teams[tid];
-  if (removed.isSafe) {
-    team.coins -= 300;
-  } else {
-    team.shields = Math.min(5, team.shields + 1);
-    team.candles = team.shields;
+  if (removed.applied !== false) {
+    const team = next.teams[tid];
+    if (removed.isSafe) {
+      team.coins -= 300;
+    } else {
+      team.shields = Math.min(5, team.shields + 1);
+      team.candles = team.shields;
+    }
   }
 
   const reverseStart = r.eightDoorsSubRound === 'SUB2_SNAKE_DRAFT';

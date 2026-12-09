@@ -35,6 +35,8 @@ export type EightDoorsSubRound =
   | 'SUB2_DOOR_AND_BET'
   | 'SUB3_POLARITY';
 
+export type DoorRevealMode = 'instant' | 'after_all';
+
 export type ChronoSubRound =
   | 'CHRONO_SUB1_CLASSIC'
   | 'CHRONO_SUB2_TRAP'
@@ -49,17 +51,18 @@ export type Chrono22Phase =
   | 'TRAP_PLACEMENT';
 
 export type ChronoGachaEffectId =
-  | 'NORMAL'
-  | 'SPEEDSTER'
+  | 'FALSE_STOP_BOUNCE'
+  | 'DROP_AND_REPLACE'
+  | 'ARROW_TROLL'
   | 'BOUNCE'
   | 'SLIDE'
   | 'TEASE'
-  | 'SNAIL'
   | 'GLITCH'
   | 'FAKE_OUT'
-  | 'ARROW_TROLL'
   | 'ARROW_CHASE'
   | 'WEDGE_EXPAND';
+
+export type ChronoSpinSpeed = 'fast' | 'normal' | 'suspense';
 
 export type ChronoBrutalEventId =
   | 'HOARDER_TAX'
@@ -86,11 +89,15 @@ export type ChronoSpinStatus = 'IDLE' | 'SPINNING' | 'SETTLED';
 export interface ChronoSpinResult {
   teamId: TeamId;
   targetWedgeIndex: number;
+  /** Optional secondary wedge revealed after DROP_AND_REPLACE crashes the primary wheel */
+  secondaryWedgeIndex?: number;
   gachaEffect: ChronoGachaEffectId;
   spinId: string;
   timestamp: number;
   durationMs?: number;
   status?: ChronoSpinStatus;
+  /** Non-zero needle angle locked in at end of ARROW_TROLL (resets only on next team's spin) */
+  lockedArrowDeg?: number;
 }
 
 export interface ChronoKillFeedEntry {
@@ -165,6 +172,28 @@ export type LastManCurseId =
   | 'PA_THONG_KO'
   | 'FREEZE_STATUE';
 
+export type AmidakujiOutcome = 'EXECUTE' | 'SAFE_150' | 'JACKPOT_300';
+
+export interface AmidakujiRung {
+  row: number; // 0..4
+  gap: number; // 0..4 (between lane gap+1 and gap+2)
+  placedBy?: TeamId;
+}
+
+export interface AmidakujiState {
+  rungs: AmidakujiRung[];
+  outcomes: AmidakujiOutcome[];
+  lanePicks: Partial<Record<TeamId, number>>;
+  teamRungs: Partial<Record<TeamId, AmidakujiRung>>;
+}
+
+export interface Part2RevealBreakdownEntry {
+  teamId: TeamId;
+  isCorrect: boolean;
+  answeredInMs: number | null;
+  stepsClimbed: number;
+}
+
 export interface LastManPart1Question {
   id: string;
   questionText: string;
@@ -178,8 +207,8 @@ export interface LastManPart2Question {
   clueText: string;
   imageUrl?: string;
   questionText: string;
-  choices: Array<{ key: 'A' | 'B' | 'C'; label: string }>;
-  correctKey: 'A' | 'B' | 'C';
+  choices: Array<{ key: 'A' | 'B' | 'C' | 'D'; label: string }>;
+  correctKey: 'A' | 'B' | 'C' | 'D';
   durationSeconds: number;
 }
 
@@ -224,6 +253,15 @@ export interface LastManStandingState {
   greedTaxReport: Array<{ teamId: TeamId; before: number; after: number; lost: number }>;
   teamStates: Record<TeamId, LastManTeamState>;
   part2StartSteps?: Partial<Record<TeamId, number>>;
+  // Game 4 Overhaul fields
+  poisonConfirmedTeams?: Partial<Record<TeamId, boolean>>;
+  poisonSources?: Partial<Record<number, TeamId>>;
+  dareTieBreakerActive?: boolean;
+  dareTieBreakResults?: Partial<Record<TeamId, 'SURVIVE' | 'EXECUTE'>>;
+  soulSacrificeUsedRound?: Partial<Record<TeamId, number>>;
+  amidakuji?: AmidakujiState;
+  part2RevealBreakdown?: Part2RevealBreakdownEntry[];
+  curseRolledThisRound?: boolean;
 }
 
 export interface ToyFactoryItem {
@@ -238,6 +276,10 @@ export interface ToyFactoryDataset {
   id: string;
   title: string;
   direction: string;
+  /** Explicit metric unit appended to the mystery card (e.g. 'ล้านดาวน์โหลด', 'คน', 'สถานี', 'ตร.ม.') */
+  unitLabel?: string;
+  /** Optional illustrative image URL shown on /display for this topic */
+  imageUrl?: string;
   items: ToyFactoryItem[];
 }
 
@@ -278,9 +320,20 @@ export interface ToyFactoryState {
   mysterySpotlightActive?: boolean;
   /** Game 3: Host toggle to unlock and reveal assigned player cards on /play after timer/round ends */
   game3CardsUnlocked?: boolean;
+  /** Game 3: Configurable Shuffle phase timer in seconds (30 or 60) */
+  shuffleDurationSeconds?: 30 | 60;
+  /** Game 3: Which team is currently controlling/triggering the shuffle */
+  lastShuffleTeamId?: TeamId | null;
 }
 
 export type RoundStatus = 'IDLE' | 'ACTIVE' | 'LOCKED' | 'REVEALED';
+
+export interface TeamMember {
+  id: string;
+  name: string;
+  dept: string;
+  year: string;
+}
 
 export interface Team {
   id: TeamId;
@@ -295,17 +348,19 @@ export interface Team {
   isInKillingFloor: boolean; // Trivia Murder Party penalty state
   isRegistered?: boolean;    // Sub-GM registration status for Lobby
   roster?: string[];         // 4-10 member nicknames for Game 3 (Toy Factory Chaos)
+  members?: TeamMember[];    // Structured members (Name + Dept + Year) for Lobby & Admin
   toyFactoryCurse?: boolean; // Curse from Game 3: -1 heart in Game 4
 }
 
 export interface ChoiceOption {
-  key: string;         // 'A' | 'B' | 'C' | 'D' | 'E' | 'F' | 'G' | 'H'
+  key: string;         // 'A' | 'B' | 'C' | 'D' | 'E' | 'F' | 'G' | 'H' .. 'L'
   label: string;       // Option text
-  rank?: number;       // 8 Doors rank (1 = #1 most popular ... 8 = #8 least popular)
+  logoUrl?: string;    // Optional app/brand logo URL rendered next to label
+  rank?: number;       // 8/12 Doors rank (1 = #1 most popular ... 12 = #12 least popular)
   votes?: number;      // Optional survey percentage or vote count
   isCorrect?: boolean; // Whether choosing this is correct / safe
   isTrap?: boolean;    // Whether choosing this triggers Krampus penalty
-  isOpened?: boolean;  // For The 8 Doors of Krampus: whether this door is revealed on the persistent board
+  isOpened?: boolean;  // For The Doors of Doom: whether this door is revealed on the persistent board
 }
 
 export interface RoundConfig {
@@ -331,7 +386,10 @@ export interface RoundConfig {
     doorKey: string;
     rank: number;
     isSafe: boolean;
+    applied?: boolean;
   }>;
+  /** Game 1: Controls whether picked doors open immediately ('instant') or stay closed until Host clicks Reveal All ('after_all') */
+  doorRevealMode?: DoorRevealMode;
   cowardFreePick?: boolean;               // true เมื่อประมูล 0 ฿ (Coward's Tax): เปิดฟรีแต่ไม่ได้เงินรางวัล
   polarityChairs?: Record<string, TeamId>; // สำหรับบันทึกการนั่งเก้าอี้หน้ากระดาน (12 ตัว)
 
@@ -387,8 +445,22 @@ export interface RoundConfig {
   chronoShowTacticalReveal?: boolean;
   /** Game 2.3: Host toggle for Offline Physical Musical Chairs display ('full_row' | 'anchors_only') */
   offlineChairMode?: 'full_row' | 'anchors_only';
-  /** Game 2.3: Seat-Assignment map (chair index '1'..'10' or year string -> TeamId) for Offline Musical Chairs */
+  /** Legacy single-team seat map preserved for backwards compatibility */
   offlineChairAssignments?: Record<string, TeamId>;
+  /** Unified multi-team & multi-chair occupancy map (`chairIndex 0..N-1 -> TeamId[]`) for Game 1.3 & Game 2.3 */
+  chairAssignments?: Record<number, TeamId[]>;
+  /** Tracks whether offline chair scores have been awarded for the current question */
+  offlineChairsAwarded?: boolean;
+  /** Host-only snapshot of last awarded offline chair deltas per team so "แก้ไขและคำนวณใหม่" recalculates without double-awarding */
+  offlineChairsAwardedDelta?: Partial<Record<TeamId, number>>;
+  /** Game 2.2: Non-repeating gacha animations already used in the current Game 2.2 round */
+  chronoUsedAnimations?: ChronoGachaEffectId[];
+  /** Game 2.2: Host-configurable wheel spin speed ('fast' | 'normal' | 'suspense') */
+  chronoSpinSpeed?: ChronoSpinSpeed;
+  /** Game 2.2: Tracks whether the Host has paused for a door zoom reveal in Game 1 */
+  doorZoomPaused?: boolean;
+  /** Question-First Reveal Flow: true when Host has revealed the question on /display & /play before starting timer */
+  questionPreviewOpen?: boolean;
   /** Game 2.2: Tracks whether the Rules/Demo modal is open and blocking wheel spins */
   isDemoOpen?: boolean;
   /** Game 2.2: Timestamp/nonce when the current Brutal Event was drawn (triggers 3x3 Roulette animation on /display) */
@@ -409,6 +481,7 @@ export interface RoundConfig {
   timerStartedAt: number | null;
   timerEndAt: number | null;
   timerRemainingMs: number | null; // Used when paused or locked
+  isTimerRunning?: boolean;
   status: RoundStatus;
   rewardsApplied: boolean;
   briefingOpen?: boolean; // Controls whether Rules & Demo modal is visible before round start
@@ -474,6 +547,10 @@ export interface QuestionPreset {
 
 export type DisplayMode = 'tv' | 'projector';
 
+export type DisplayZoomMode = 'auto' | '1x' | '1.25x' | '1.5x' | '2x';
+
+export type GameMode = 'live' | 'demo';
+
 export interface SecurityWarningEntry {
   id: string;
   timestamp: number;
@@ -514,7 +591,21 @@ export interface KrampusGameState {
   /** Controls Main BGM on /display independently from SFX (soundEnabled) */
   bgmEnabled?: boolean;
   displayMode?: DisplayMode;
+  /** Manual 4K /display zoom override ('auto' | '1x' | '1.25x' | '1.5x' | '2x') */
+  displayZoom?: DisplayZoomMode;
+  /** Active event question bank mode: 'live' (actual party) vs 'demo' (rehearsal/technical check) */
+  gameMode?: GameMode;
+  /** Locks Sub-GM profile/roster editing on /play once Game 1 starts */
+  isProfileLocked?: boolean;
+  /** Active 3-slide Story & Overall Rules tutorial index (0 | 1 | 2 | null) */
+  storySlideIndex?: number | null;
+  /** Configurable prefilled rosters per team */
+  defaultRosters?: Record<TeamId, string[]>;
   showLeaderboardOverlay: boolean;
+  /** Phase to return to when Host closes a mid-game Leaderboard overlay */
+  leaderboardReturnPhase?: GameStage | null;
+  /** True when Leaderboard was opened by finishing a game stage (Close routes to WORLD_MAP / Staircase Hub) */
+  isEndOfGameLeaderboard?: boolean;
   showQrOverlay?: boolean;
   /** Optional full-screen clue/answer image overlay URL shown on /display */
   imageOverlayUrl?: string | null;

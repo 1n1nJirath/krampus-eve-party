@@ -3,31 +3,92 @@
 @tailwind utilities;
 
 :root {
-  --manor-cranberry: #B94B50;
-  --manor-pine: #536B59;
-  --manor-lavender: #77718B;
-  --manor-cream: #D8C6B5;
-  --manor-paper: #EFE2D2;
-  --manor-rose: #A66B78;
-  --manor-ink: #352D45;
-  --manor-amber: #E5B86C;
-  --manor-snow: #D9D6DD;
+  --krampus-bg: #2B2238;
+  --krampus-card: #3B2430;
+  --krampus-ring: #4A3D5E;
+  --krampus-velvet: #3B2430;
+  --krampus-parchment: #FFF6EA;
+  --krampus-muted: #CDBFB0;
+  --krampus-ink: #2B2238;
+  --krampus-brass: #F6C76A;
+  --manor-cranberry: #3B2430;
+  --manor-pine: #10b981;
+  --manor-lavender: #4A3D5E;
+  --manor-cream: #E6D8C6;
+  --manor-paper: #FFF6EA;
+  --manor-rose: #ef4444;
+  --manor-ink: #2B2238;
+  --manor-amber: #F6C76A;
+  --manor-snow: #FFF6EA;
 }
 
 @layer base {
   body {
-    background-color: #070a12;
-    color: #f1f5f9;
-    font-family: 'Nunito Sans', 'Prompt', system-ui, -apple-system, sans-serif;
+    background-color: #2B2238;
+    color: #FFF6EA;
+    font-family: 'IBM Plex Sans Thai Looped', system-ui, -apple-system, sans-serif;
   }
 }
 
+/* Design Draft 1: Gentle Snowfall & Storybook Surfaces */
+@keyframes kr-snowfall {
+  0% {
+    transform: translateY(-8vh) translateX(0);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.75;
+  }
+  85% {
+    opacity: 0.55;
+  }
+  100% {
+    transform: translateY(108vh) translateX(28px);
+    opacity: 0;
+  }
+}
+
+.kr-snow {
+  position: absolute;
+  top: -12px;
+  border-radius: 9999px;
+  background: #FFF6EA;
+  pointer-events: none;
+  animation: kr-snowfall linear infinite;
+}
+
+.kr-card {
+  background: #3B2430;
+  box-shadow: inset 0 0 0 2px #4A3D5E, 0 10px 28px rgba(12, 6, 18, 0.45);
+}
+
+.kr-speech-bubble {
+  background: #3B2430;
+  border-radius: 18px 18px 18px 4px;
+  box-shadow: inset 0 0 0 2px #4A3D5E, 0 8px 20px rgba(12, 6, 18, 0.4);
+}
+
+/* Universal 16:9 4K Proportional Display Stage */
+.display-4k-stage {
+  font-size: var(--display-root-size, clamp(13px, 1.05vw, 42px));
+}
+
+/* Mobile /play dedicated dynamic-viewport scroll container (prevents overscroll-contain deadlock on iOS Safari & Android Chrome) */
+.play-scroll-viewport {
+  height: 100vh;
+  height: 100dvh;
+  min-height: 100dvh;
+  overflow-x: clip;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+}
+
 .font-manor-display {
-  font-family: 'Fredoka', 'Prompt', sans-serif;
+  font-family: 'Noto Serif Thai', 'IBM Plex Sans Thai Looped', serif;
 }
 
 .font-manor-score {
-  font-family: 'Baloo 2', 'Prompt', sans-serif;
+  font-family: 'IBM Plex Sans Thai Looped', 'JetBrains Mono', monospace;
 }
 
 /* Custom Dark Christmas Scrollbar */
@@ -159,18 +220,37 @@
   animation: door-danger-shake 0.55s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
 }
 
-/* Final 5-Second Pulsing Red Border Vignette on /display */
-@keyframes final-5s-vignette {
+/* Full-Screen Red Countdown Alert on /display (<= 10s warning & <= 5s critical escalation) */
+@keyframes red-alert-10s {
   0%, 100% {
-    box-shadow: inset 0 0 55px 14px rgba(220, 38, 38, 0.35);
+    background-color: rgba(185, 28, 28, 0.06);
+    box-shadow: inset 0 0 65px 16px rgba(220, 38, 38, 0.35);
     border: 4px solid rgba(239, 68, 68, 0.45);
   }
   50% {
-    box-shadow: inset 0 0 110px 28px rgba(220, 38, 38, 0.85);
-    border: 6px solid rgba(250, 204, 21, 0.9);
+    background-color: rgba(220, 38, 38, 0.18);
+    box-shadow: inset 0 0 115px 30px rgba(220, 38, 38, 0.72);
+    border: 5px solid rgba(248, 113, 113, 0.9);
   }
 }
 
+@keyframes final-5s-vignette {
+  0%, 100% {
+    background-color: rgba(185, 28, 28, 0.12);
+    box-shadow: inset 0 0 75px 20px rgba(220, 38, 38, 0.48);
+    border: 5px solid rgba(239, 68, 68, 0.65);
+  }
+  50% {
+    background-color: rgba(220, 38, 38, 0.28);
+    box-shadow: inset 0 0 140px 38px rgba(220, 38, 38, 0.92);
+    border: 7px solid rgba(250, 204, 21, 0.95);
+  }
+}
+
+.animate-red-alert-10s {
+  animation: red-alert-10s 0.95s ease-in-out infinite;
+}
+
 .animate-final-5s-vignette {
-  animation: final-5s-vignette 0.5s ease-in-out infinite;
+  animation: final-5s-vignette 0.48s ease-in-out infinite;
 }

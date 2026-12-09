@@ -1,10 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Lock, ShieldAlert, X } from 'lucide-react';
+import { Copy, Lock, QrCode, RefreshCw, ShieldAlert, Unlock, X } from 'lucide-react';
 import { useGame } from '../context/GameContext';
-import { AdminTabId, stageToAdminTab } from '../logic/adminFlowLogic';
+import { TEAM_ORDER } from '../data/initialData';
+import { stageToAdminTab } from '../logic/adminFlowLogic';
 import { QrCodeModal } from '../components/QrCodeModal';
-import { AdminTopBar } from '../components/admin/AdminTopBar';
+import { AdminConsoleTab, AdminTopBar } from '../components/admin/AdminTopBar';
 import { MonitorSidebar } from '../components/admin/MonitorSidebar';
+import { SpreadsheetRosterEditor } from '../components/admin/SpreadsheetRosterEditor';
 import { LobbyWorkspace } from '../components/admin/LobbyWorkspace';
 import { Game1DoorsWorkspace } from '../components/admin/Game1DoorsWorkspace';
 import { Game2ChronoWorkspace } from '../components/admin/Game2ChronoWorkspace';
@@ -37,7 +39,12 @@ function getConfiguredAdminPin(): string {
 }
 
 export const AdminControl: React.FC = () => {
-  const { state } = useGame();
+  const {
+    state,
+    updateTeamProfile,
+    toggleTeamTokenLock,
+    rotateTeamSessionToken,
+  } = useGame();
   const [expectedPin] = useState<string>(() => getConfiguredAdminPin());
   const [isUnlocked, setIsUnlocked] = useState<boolean>(() => {
     try {
@@ -48,9 +55,10 @@ export const AdminControl: React.FC = () => {
   });
   const [pinInput, setPinInput] = useState<string>('');
   const [pinError, setPinError] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<AdminTabId>(() =>
+  const [activeTab, setActiveTab] = useState<AdminConsoleTab>(() =>
     stageToAdminTab(state.round.gameStage)
   );
+  const [copiedTid, setCopiedTid] = useState<string | null>(null);
   const [qrOpen, setQrOpen] = useState(false);
   const [manualOpen, setManualOpen] = useState(false);
   const [settingsDrawer, setSettingsDrawer] = useState<{
@@ -60,8 +68,6 @@ export const AdminControl: React.FC = () => {
   const [scoringFeedback, setScoringFeedback] = useState<string[] | null>(null);
   const feedbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Follow on-air stage changes automatically (e.g. when loading preset or advancing game),
-  // while still letting the Host manually browse other tabs without disrupting /display.
   useEffect(() => {
     setActiveTab(stageToAdminTab(state.round.gameStage));
   }, [state.round.gameStage]);
@@ -180,7 +186,7 @@ export const AdminControl: React.FC = () => {
   }
 
   return (
-    <div className="min-h-screen lg:h-screen lg:overflow-hidden flex flex-col bg-[#090d16] text-slate-100">
+    <div className="min-h-screen lg:h-screen lg:overflow-hidden flex flex-col bg-[#090D16] text-slate-100 font-sans">
       <AdminTopBar
         activeTab={activeTab}
         onSelectTab={setActiveTab}
@@ -190,11 +196,10 @@ export const AdminControl: React.FC = () => {
         onLockAdmin={handleLockAdmin}
       />
 
-      <div className="flex-1 min-h-0 flex flex-col lg:flex-row">
-        {/* Main Context-Aware Workspace (~70%) */}
-        <main className="flex-1 min-w-0 overflow-y-auto p-4 lg:p-5 space-y-4">
+      <div className="flex-1 flex flex-col lg:flex-row min-h-0 lg:overflow-hidden">
+        <main className="flex-1 min-w-0 p-4 lg:p-5 space-y-4 lg:h-full lg:overflow-y-auto overscroll-contain">
           {scoringFeedback && scoringFeedback.length > 0 && (
-            <div className="rounded-2xl bg-emerald-950/85 border border-emerald-400/70 p-3 text-xs text-emerald-100 flex items-start justify-between gap-3 shadow-lg">
+            <div className="rounded-2xl bg-emerald-950/85 border border-emerald-400/70 p-4 text-sm text-emerald-100 flex items-start justify-between gap-3 shadow-lg">
               <div className="space-y-0.5">
                 <div className="font-black text-emerald-300">
                   ✨ สรุปการคำนวณเหรียญศักดิ์สิทธิ์ & เกราะเด็กดี:
@@ -206,10 +211,10 @@ export const AdminControl: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setScoringFeedback(null)}
-                className="p-1 rounded-lg hover:bg-emerald-900 text-emerald-200 shrink-0"
+                className="min-h-[48px] min-w-[48px] flex items-center justify-center rounded-xl hover:bg-emerald-900 text-emerald-200 shrink-0"
                 aria-label="ปิดสรุปคะแนน"
               >
-                <X className="w-4 h-4" />
+                <X className="w-5 h-5" />
               </button>
             </div>
           )}
@@ -217,7 +222,7 @@ export const AdminControl: React.FC = () => {
           {activeTab === 'LOBBY' && (
             <LobbyWorkspace
               onOpenQr={() => setQrOpen(true)}
-              onJumpToGameTab={setActiveTab}
+              onJumpToGameTab={() => setActiveTab('GAME1')}
             />
           )}
 
@@ -238,7 +243,7 @@ export const AdminControl: React.FC = () => {
           {activeTab === 'GAME3' && (
             <Game3ToyFactoryWorkspace
               onAdvanceToGame4={() => setActiveTab('GAME4')}
-              onOpenTeamsSettings={() => openSettings('TEAMS')}
+              onOpenTeamsSettings={() => setActiveTab('TEAMS')}
             />
           )}
 
@@ -247,10 +252,119 @@ export const AdminControl: React.FC = () => {
           )}
 
           {activeTab === 'FINALE' && <FinaleWorkspace />}
+
+          {/* TEAMS & LINKS — Token Copy Links + Spreadsheet Roster Editor */}
+          {activeTab === 'TEAMS' && (
+          <div className="space-y-4">
+            <div className="rounded-2xl bg-slate-900 border border-slate-800 p-4 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-lg font-black text-white">👥 Teams & Links</h2>
+                <p className="text-xs text-slate-400">
+                  คัดลอกลิงก์เข้าเล่นของแต่ละทีม, ล็อก/รีเซ็ต Token และจัดการรายชื่อสมาชิกแบบ Spreadsheet
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setQrOpen(true)}
+                className="min-h-[48px] px-4 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-sm flex items-center gap-2 cursor-pointer"
+              >
+                <QrCode className="w-4 h-4" />
+                <span>เปิด QR Code ทั้ง 4 ทีม</span>
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {TEAM_ORDER.map((tid) => {
+                const t = state.teams[tid];
+                const token = state.teamSessionTokens?.[tid] || '';
+                const isTokenLocked = Boolean(state.teamSessionTokens);
+                const joinUrl = token
+                  ? `${window.location.origin}/play?team=${tid}&token=${token}`
+                  : `${window.location.origin}/play?team=${tid}`;
+                return (
+                  <div
+                    key={tid}
+                    className="rounded-2xl bg-slate-900 border border-slate-800 p-4 space-y-3"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span className="text-2xl">{t.icon}</span>
+                        <div>
+                          <div className="text-xs font-mono font-bold text-amber-400">
+                            TEAM {t.number} ({tid})
+                          </div>
+                          <div className="text-base font-black text-white">{t.name}</div>
+                        </div>
+                      </div>
+                      <span
+                        className={`px-2.5 py-1 rounded-lg text-xs font-black ${
+                          t.isRegistered
+                            ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                            : 'bg-slate-800 text-slate-400'
+                        }`}
+                      >
+                        {t.isRegistered ? 'ลงทะเบียนแล้ว' : 'รอลงทะเบียน'}
+                      </span>
+                    </div>
+
+                    <label className="block text-xs font-bold text-slate-400">
+                      ชื่อทีม
+                      <input
+                        type="text"
+                        value={t.name}
+                        onChange={(e) =>
+                          updateTeamProfile(tid, { name: e.target.value })
+                        }
+                        className="mt-1 w-full min-h-[48px] px-3 rounded-xl bg-slate-950 border border-slate-700 text-sm font-bold text-white"
+                      />
+                    </label>
+
+                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          navigator.clipboard?.writeText(joinUrl).catch(() => {});
+                          setCopiedTid(tid);
+                          setTimeout(() => setCopiedTid(null), 2000);
+                        }}
+                        className="min-h-[48px] flex-1 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-500/40 font-black text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+                      >
+                        <Copy className="w-4 h-4" />
+                        <span>{copiedTid === tid ? 'คัดลอกลิงก์แล้ว ✓' : 'คัดลอกลิงก์เข้าเล่น'}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => toggleTeamTokenLock(!isTokenLocked)}
+                        className={`min-h-[48px] px-3 rounded-xl border font-black text-xs flex items-center gap-1.5 cursor-pointer ${
+                          isTokenLocked
+                            ? 'bg-red-950/80 border-red-500/50 text-red-200'
+                            : 'bg-slate-800 border-slate-700 text-slate-300'
+                        }`}
+                      >
+                        {isTokenLocked ? <Lock className="w-4 h-4" /> : <Unlock className="w-4 h-4" />}
+                        <span>{isTokenLocked ? 'Locked' : 'Unlocked'}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => rotateTeamSessionToken(tid)}
+                        className="min-h-[48px] px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 font-black text-xs flex items-center gap-1.5 cursor-pointer"
+                        title="สร้าง Token ใหม่"
+                      >
+                        <RefreshCw className="w-4 h-4" />
+                        <span>Rotate</span>
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <SpreadsheetRosterEditor />
+          </div>
+        )}
         </main>
 
-        {/* Persistent Right Monitor & Quick Economy Sidebar (~30%) */}
-        <div className="w-full lg:w-[340px] xl:w-[390px] shrink-0 border-t lg:border-t-0 lg:border-l border-slate-800 bg-slate-950/95 overflow-y-auto">
+        <div className="w-full lg:w-[380px] xl:w-[420px] shrink-0 border-t lg:border-t-0 lg:border-l border-slate-800 bg-slate-950/95 lg:h-full lg:overflow-y-auto overscroll-contain">
           <MonitorSidebar />
         </div>
       </div>
