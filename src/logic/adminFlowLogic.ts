@@ -1123,6 +1123,7 @@ export function closeLeaderboardOverlay(prev: KrampusGameState): KrampusGameStat
     round: {
       ...prev.round,
       gameStage: 'WORLD_MAP',
+      introStep: 'HALL',
       status: 'IDLE',
       timerStartedAt: null,
       timerEndAt: null,

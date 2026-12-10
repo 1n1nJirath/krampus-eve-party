@@ -8,6 +8,8 @@ export interface MansionDoorDisplayProps {
   logoUrl?: string;
   isOpened: boolean;
   rank?: number;
+  votes?: number;
+  isFullReveal?: boolean;
   isSafe: boolean;
   isRank1?: boolean;
   isRankLast?: boolean;
@@ -29,6 +31,8 @@ export const MansionDoorDisplayCard: React.FC<MansionDoorDisplayProps> = ({
   logoUrl,
   isOpened,
   rank,
+  votes,
+  isFullReveal = true,
   isSafe,
   isRank1 = false,
   isRankLast = false,
@@ -183,16 +187,23 @@ export const MansionDoorDisplayCard: React.FC<MansionDoorDisplayProps> = ({
               }}
             />
 
-            {typeof rank === 'number' && rank > 0 ? (
-              <span
-                className="relative z-10 font-mono font-black text-3xl xl:text-5xl leading-none"
-                style={{
-                  color: rankColor,
-                  textShadow: '0 3px 12px rgba(0,0,0,0.75)',
-                }}
-              >
-                #{rank}
-              </span>
+            {isFullReveal && typeof rank === 'number' && rank > 0 ? (
+              <div className="relative z-10 flex flex-col items-center">
+                <span
+                  className="font-mono font-black text-3xl xl:text-5xl leading-none"
+                  style={{
+                    color: rankColor,
+                    textShadow: '0 3px 12px rgba(0,0,0,0.75)',
+                  }}
+                >
+                  #{rank}
+                </span>
+                {typeof votes === 'number' && votes > 0 && (
+                  <span className="text-[11px] xl:text-xs font-bold text-[#F6C76A]">
+                    {votes}%
+                  </span>
+                )}
+              </div>
             ) : (
               <span className="relative z-10 font-mono font-black text-xl text-[#F6C76A]">
                 {doorKey}
@@ -224,10 +235,10 @@ export const MansionDoorDisplayCard: React.FC<MansionDoorDisplayProps> = ({
                   ? '🌟 #1'
                   : isRankLast
                   ? `💀 #${choiceCount}`
-                  : 'ทั่วไป'
+                  : `#${rank || '-'}`
                 : isSafe
-                ? '✓ รอด (+300 ฿)'
-                : '✗ พลาด (-1 🔥)'}
+                ? '✅ ถูกเป้าหมาย (+200 ฿, +1 🔥)'
+                : '❌ พลาด/กับดัก (-1 🔥)'}
             </span>
 
             {pickedByBadges.length > 0 && (

@@ -205,7 +205,7 @@ export const Game4LmsWorkspace: React.FC<Game4LmsWorkspaceProps> = ({ onGoToFina
                   </div>
                   <div className="mt-1 flex flex-wrap items-center gap-1 text-[10px] font-bold">
                     <span className="px-1.5 py-0.5 rounded bg-slate-950 text-rose-300">
-                      {ts.isGhost ? '👻 วิญญาณ' : `❤️${ts.hearts}/4`}
+                      {ts.isGhost ? '👻 วิญญาณ' : `❤️${ts.hearts}/3`}
                     </span>
                     {!ts.isGhost && ts.inKillingFloor && (
                       <span className="px-1.5 py-0.5 rounded bg-red-600 text-white">💀 ประหาร</span>
@@ -290,46 +290,41 @@ export const Game4LmsWorkspace: React.FC<Game4LmsWorkspaceProps> = ({ onGoToFina
 
             const activeStep: 1 | 2 | 3 | 4 = isTriviaStandby
               ? 2
-              : lms.phase === 'PART1_MINIGAME_REVEAL' || lms.phase === 'PART1_GREED_TAX'
+              : lms.phase === 'PART1_MINIGAME_REVEAL' ||
+                (lms.phase === 'PART1_TRIVIA_REVEAL' && !lms.activeMinigame)
               ? 4
               : 3;
 
             const step3Config = (() => {
               if (isTriviaLive || isTriviaLocked) {
                 return {
-                  label: isTriviaLive ? '3. ⏸️ ล็อกคำตอบรอบนี้' : '3. ✨ เฉลย & เปิดประตูกล',
+                  label: isTriviaLive ? '3. ⏸️ ล็อกคำตอบรอบนี้' : '3. ✨ เฉลย & จับคู่มินิเกม',
                   sublabel: isTriviaLive
                     ? 'ปิดรับคำตอบก่อนกดเฉลย'
-                    : 'ตัดสินผู้รอด / ตกลานประหาร',
+                    : 'ตัดสินผู้รอด / เลือกมินิเกมอัตโนมัติตามจำนวนทีม',
                   onClick: isTriviaLive ? lockRound : revealLastManPart1Trivia,
                 };
               }
-              if (lms.phase === 'PART1_MISERY_PULL') {
+              if (lms.phase === 'PART1_TRIVIA_REVEAL' && lms.activeMinigame) {
                 return {
-                  label: '3. 🪝 สุ่มดึงเพื่อนตกนรก!',
-                  sublabel: 'ใช้เมื่อทีมผู้แพ้ไม่ยอมเลือกภายใน 10 วิ',
-                  onClick: autoResolveMiseryPull,
-                };
-              }
-              if (lms.phase === 'PART1_TRIVIA_REVEAL') {
-                return {
-                  label: '3. 🛒 เปิดตลาดมืด (25 วิ)',
-                  sublabel: 'ให้ผู้เล่นซื้อไอเทมละลายทรัพย์',
-                  onClick: enterLastManBlackMarket,
-                };
-              }
-              if (lms.phase === 'PART1_BLACK_MARKET') {
-                return {
-                  label: `3. ⚔️ เข้ามินิเกม (รอบ ${lms.part1Round})`,
-                  sublabel: 'เปิดมินิเกมตัดสินหัวใจในลานประหาร',
+                  label: `3. ⚔️ เข้ามินิเกม (${lms.activeMinigame})`,
+                  sublabel: 'เปิดมินิเกมตัดสินหัวใจในลานประหาร (30 วิ)',
                   onClick: enterLastManMinigame,
+                };
+              }
+              if (lms.phase === 'PART1_TRIVIA_REVEAL' && !lms.activeMinigame) {
+                return {
+                  label: '3. 🎉 รอดยกห้อง (+100 ฿ ทุกทีม)',
+                  sublabel: 'ไม่มีทีมตกลานประหาร • กด Step 4 ไปต่อได้เลย',
+                  disabled: true,
+                  onClick: () => {},
                 };
               }
               if (lms.phase === 'PART1_MINIGAME') {
                 return {
                   label: '3. ⚖️ เฉลยมินิเกม & ตัดสิน ❤️',
                   sublabel:
-                    lms.part1Round === 1 && lms.krampusDiceRoll === null
+                    lms.activeMinigame === 'DEATH_DICE' && lms.krampusDiceRoll === null
                       ? 'อย่าลืมทอยเต๋า Krampus ก่อนกด!'
                       : 'อัปเดตหัวใจและเคลียร์ลานประหาร',
                   onClick: revealLastManMinigame,
@@ -344,13 +339,7 @@ export const Game4LmsWorkspace: React.FC<Game4LmsWorkspaceProps> = ({ onGoToFina
             })();
 
             const step4Config =
-              lms.part1Round >= 5 && lms.phase === 'PART1_MINIGAME_REVEAL'
-                ? {
-                    label: '4. 💸 เก็บภาษีคนงก (>1,000 ฿)',
-                    sublabel: 'หัก 50% ทีมที่ถือเงินเกิน 1,000 ฿ ก่อนเข้าช่วง 2',
-                    onClick: advanceFromLastManMinigame,
-                  }
-                : lms.part1Round < 5
+              lms.part1Round < 5
                 ? {
                     label: `4. ⏭️ รอบที่ ${lms.part1Round + 1}/5 (Standby)`,
                     sublabel: 'โหลดคำถามรอบถัดไปในโหมดซ่อนโจทย์',
@@ -358,7 +347,7 @@ export const Game4LmsWorkspace: React.FC<Game4LmsWorkspaceProps> = ({ onGoToFina
                   }
                 : {
                     label: '4. 🪜 เข้าสู่ช่วงที่ 2 (25 ขั้น)',
-                    sublabel: 'แปลง 400 ฿ = +1 ขั้น ➔ เริ่มช่วงหนีตาย',
+                    sublabel: 'แปลง 700 ฿ = +1 ขั้น (สูงสุด +5) ➔ เริ่มช่วงหนีตาย',
                     onClick: startLastManPart2Escape,
                   };
 
@@ -422,7 +411,7 @@ export const Game4LmsWorkspace: React.FC<Game4LmsWorkspaceProps> = ({ onGoToFina
                           label: '⚡ บังคับเฉลยเลย (Override)',
                           onClick: revealLastManPart1Trivia,
                         }
-                      : lms.phase === 'PART1_MINIGAME' && lms.part1Round === 1
+                      : lms.phase === 'PART1_MINIGAME' && lms.activeMinigame === 'DEATH_DICE'
                       ? {
                           label: `🎲 Krampus ทอยเต๋า (${lms.krampusDiceRoll ?? '?'})`,
                           onClick: rollKrampusDeathDice,
@@ -458,7 +447,7 @@ export const Game4LmsWorkspace: React.FC<Game4LmsWorkspaceProps> = ({ onGoToFina
                       >
                         ⚔️ มินิเกม
                       </SafeActionButton>
-                      {lms.phase === 'PART1_MINIGAME' && lms.part1Round === 1 && (
+                      {lms.phase === 'PART1_MINIGAME' && lms.activeMinigame === 'DEATH_DICE' && (
                         <SafeActionButton
                           type="button"
                           showSpinner={false}
@@ -510,7 +499,9 @@ export const Game4LmsWorkspace: React.FC<Game4LmsWorkspaceProps> = ({ onGoToFina
 
           {/* ================= PART 2 TAB ================= */}
           {subTab === 'PART2' && (() => {
-            const isClueStandby = lms.phase === 'PART2_CLUE';
+            const isClueStandby =
+              lms.phase === 'PART2_CLUE' ||
+              (lms.phase === 'PART2_QUESTION' && round.status === 'IDLE');
             const isQActive = lms.phase === 'PART2_QUESTION' && round.status === 'ACTIVE';
             const isQLocked = lms.phase === 'PART2_QUESTION' && round.status === 'LOCKED';
             const isP2Revealed = lms.phase === 'PART2_REVEAL';
@@ -529,7 +520,7 @@ export const Game4LmsWorkspace: React.FC<Game4LmsWorkspaceProps> = ({ onGoToFina
                 {!isPart2Phase && (
                   <div className="rounded-xl bg-amber-950/50 border border-amber-400/70 p-3 flex flex-wrap items-center justify-between gap-2">
                     <span className="text-xs font-bold text-amber-200">
-                      ยังอยู่ในช่วงที่ 1 — กดปุ่มเพื่อแปลงเงินคงเหลือเป็นแต้มต่อ (400 ฿ = +1 ขั้น) และเริ่มบันได 25 ขั้น
+                      ยังอยู่ในช่วงที่ 1 — กดปุ่มเพื่อแปลงเงินคงเหลือเป็นแต้มต่อ (700 ฿ = +1 ขั้น, สูงสุด +5) และเริ่มบันได 25 ขั้น
                     </span>
                     <SafeActionButton
                       type="button"
@@ -548,19 +539,19 @@ export const Game4LmsWorkspace: React.FC<Game4LmsWorkspaceProps> = ({ onGoToFina
                   onToggleBriefing={() => updateRoundConfig({ briefingOpen: !round.briefingOpen })}
                   step1={{
                     label: '1. รีสตาร์ท/เข้าช่วง 2 (Standby)',
-                    sublabel: 'แปลง 400 ฿ = +1 ขั้น • เปิดคำถามก่อนจับเวลา',
+                    sublabel: 'แปลง 700 ฿ = +1 ขั้น (สูงสุด +5) • เปิดคำถามก่อนจับเวลา',
                     onClick: startLastManPart2Escape,
                   }}
                   step2={{
-                    label: '2. ▶️ เริ่มจับเวลา 60 วิ + ปลดล็อกปุ่มตอบ',
-                    sublabel: 'ปลดล็อกปุ่มบนมือถือ & เริ่มจับเวลา 60 วิ',
+                    label: '2. ▶️ เริ่มจับเวลา + ปลดล็อกปุ่ม',
+                    sublabel: 'ปลดล็อกข้อจริง/เท็จบนมือถือ & เริ่มจับเวลา',
                     disabled: !isClueStandby,
                     onClick: openLastManPart2Question,
                   }}
                   step3={{
                     label: isQActive
-                      ? '3. ⏸️ ล็อกปุ่มสี (Pause)'
-                      : '3. ✅ เฉลย & เดินหน้า (+Krampus 1.5)',
+                      ? '3. ⏸️ ล็อกคำตอบ (Pause)'
+                      : '3. ✅ เฉลย & เดินหน้า (+Krampus 1 ขั้น)',
                     sublabel: isQActive
                       ? 'หยุดรับคำตอบก่อนเฉลย'
                       : 'ขยับขั้น + ตรวจการสิงร่าง + Krampus ไล่ล่า',

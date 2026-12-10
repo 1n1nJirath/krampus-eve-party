@@ -53,6 +53,7 @@ import {
   TeamSouthParkAvatar,
 } from '../components/SouthParkArt';
 import { PhaseBriefingModal, getPhaseBriefingKey } from '../components/PhaseBriefingModal';
+import { MansionIntroHubDisplay } from '../components/MansionIntroHubDisplay';
 import { SafeActionButton } from '../components/SafeActionButton';
 import { MansionDoorDisplayCard } from '../components/MansionDoorCard';
 import { ChronoWheel12 } from '../components/ChronoWheel12';
@@ -77,7 +78,6 @@ import {
   getChronoBrutalEventMeta,
   getDeterministicLockedParity,
 } from '../logic/chronoLogic';
-import { GAME3_SHUFFLE_DURATION } from '../logic/toyFactoryLogic';
 import { useScreenWakeLock } from '../utils/useScreenWakeLock';
 import { DisplayMode, GameStage, TeamId } from '../types/game';
 
@@ -352,10 +352,6 @@ export const ProjectorDisplay: React.FC = () => {
     isToyFactoryDisplay && round.toyFactory?.prepEndsAt
       ? Math.max(0, Math.ceil((round.toyFactory.prepEndsAt - toyNowMs) / 1000))
       : 0;
-  const toyBufferSec =
-    isToyFactoryDisplay && round.toyFactory?.bufferEndsAt
-      ? Math.max(0, Math.ceil((round.toyFactory.bufferEndsAt - toyNowMs) / 1000))
-      : 0;
 
   useEffect(() => {
     if (round.gameStage !== 'QUIXORT' || round.toyFactory?.phase !== 'PREP_10S') {
@@ -369,11 +365,15 @@ export const ProjectorDisplay: React.FC = () => {
   }, [round.gameStage, round.toyFactory?.phase, toyPrepSec]);
 
   useEffect(() => {
-    if (round.gameStage !== 'QUIXORT' || round.toyFactory?.phase !== 'SHUFFLE_BUFFER_10S') {
+    if (
+      round.gameStage !== 'QUIXORT' ||
+      !round.toyFactory?.blackoutEndAt ||
+      toyNowMs >= round.toyFactory.blackoutEndAt
+    ) {
       return;
     }
     soundFX.playShuffleSiren();
-  }, [round.gameStage, round.toyFactory?.phase, round.toyFactory?.bufferEndsAt]);
+  }, [round.gameStage, round.toyFactory?.blackoutEndAt]);
 
   // Mode B (Timejinx) submission speed ranking + closest year calculation
   const timejinxRanking = useMemo(() => {
@@ -463,8 +463,6 @@ export const ProjectorDisplay: React.FC = () => {
   const toyAlertSeconds =
     round.gameStage === 'QUIXORT' && round.toyFactory?.phase === 'PREP_10S'
       ? toyPrepSec
-      : round.gameStage === 'QUIXORT' && round.toyFactory?.phase === 'SHUFFLE_BUFFER_10S'
-      ? toyBufferSec
       : 0;
   const showFloatingTimer =
     round.gameStage !== 'LOBBY' &&
@@ -681,178 +679,13 @@ export const ProjectorDisplay: React.FC = () => {
       )}
 
       {/* ============================================================
-          1. FLOATING MINIMALIST TOP-RIGHT CONTROLS (Global UI Declutter — Zero Bulky Top Header)
+          1. CLEAN TOP-RIGHT GIANT COUNTDOWN TIMER ONLY (Zero Utility Toolbar)
       ============================================================ */}
-      <div
-        className={
-          isGame2CinemaAuditorium ||
-          isGame13Amphitheater ||
-          isGame23ChairsAuditorium ||
-          isGame3ToyConveyor ||
-          isGame4Part2Staircase
-            ? 'fixed top-2 left-1/2 -translate-x-1/2 z-40 flex items-center gap-2 opacity-0 hover:opacity-100 focus-within:opacity-100 transition-opacity'
-            : 'fixed top-3 right-4 z-30 flex items-center gap-2'
-        }
-      >
-        {showFloatingTimer && <CountdownTimer size="sm" showFullScreenWarning={true} />}
-
-        {activePhaseKey &&
-          round.gameStage !== 'LOBBY' &&
-          round.gameStage !== 'WORLD_MAP' &&
-          !isGame22SpinWheel && (
-            <button
-              type="button"
-              onClick={() => setForceBriefing(true)}
-              className="px-2.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 border-2 border-black shadow-[3px_3px_0px_#000] font-black text-xs flex items-center gap-1 transition cursor-pointer"
-              title="เปิดหน้าอธิบายกติกาและตัวอย่าง Demo ของเฟสนี้"
-            >
-              <BookOpen className="w-4 h-4" />
-              <span className="hidden md:inline">กติกา</span>
-            </button>
-          )}
-
-        <select
-          aria-label="Display Zoom"
-          value={activeZoom}
-          onChange={(e) =>
-            setDisplayZoom(e.target.value as 'auto' | '1x' | '1.25x' | '1.5x' | '2x')
-          }
-          className="px-2 py-2 rounded-xl bg-[#120D0D] text-[#F3E8D2] border-2 border-[#C89D54] shadow-[3px_3px_0px_#000] font-mono font-black text-xs cursor-pointer"
-          title="ปรับขนาดการซูมหน้าจอ (สำหรับจอ 4K / Projector)"
-        >
-          <option value="auto">Zoom: Auto</option>
-          <option value="1x">1.0x</option>
-          <option value="1.25x">1.25x</option>
-          <option value="1.5x">1.5x</option>
-          <option value="2x">2.0x</option>
-        </select>
-
-        <button
-          type="button"
-          onClick={toggleLocalDisplayMode}
-          className={`px-2.5 py-2 rounded-xl border-2 border-black shadow-[3px_3px_0px_#000] transition flex items-center gap-1 text-xs font-black cursor-pointer ${
-            effectiveDisplayMode === 'tv'
-              ? 'bg-sky-500 text-slate-950'
-              : 'bg-slate-950 text-amber-300'
-          }`}
-          title="สลับโหมดแสดงผลหน้าจอนี้ (TV vs Projector)"
-        >
-          {effectiveDisplayMode === 'tv' ? (
-            <>
-              <Monitor className="w-4 h-4" />
-              <span>TV</span>
-            </>
-          ) : (
-            <>
-              <Projector className="w-4 h-4" />
-              <span>Projector</span>
-            </>
-          )}
-        </button>
-
-        {/* BGM Music Control Button + Popover */}
-        <div className="relative">
-          <button
-            type="button"
-            onClick={() => setShowBgmMenu((v) => !v)}
-            className={`px-2.5 py-2 rounded-xl border-2 border-black shadow-[3px_3px_0px_#000] transition flex items-center gap-1 text-xs font-black cursor-pointer ${
-              bgmInfo.isPlaying ? 'bg-amber-400 text-slate-950' : 'bg-slate-950 text-slate-400'
-            }`}
-            title="ระบบเพลงพื้นหลัง BGM (เฉพาะหน้าจอ /display)"
-          >
-            <Music className="w-4 h-4" />
-            <span>{bgmInfo.isPlaying ? 'BGM' : 'BGM OFF'}</span>
-          </button>
-
-          {showBgmMenu && (
-            <div className="absolute right-0 top-full mt-2 w-72 rounded-2xl bg-slate-950 border-2 border-amber-400 p-4 shadow-2xl z-50 space-y-3 text-slate-100">
-              <div className="flex items-center justify-between border-b border-slate-800 pb-2">
-                <div className="flex items-center gap-1.5 text-xs font-black text-amber-300">
-                  <Music className="w-4 h-4" />
-                  <span>เพลงพื้นหลังจอหลัก (Main BGM)</span>
-                </div>
-                <span
-                  className={`text-[10px] font-mono px-2 py-0.5 rounded-full ${
-                    bgmInfo.isUsingFallback
-                      ? 'bg-purple-950 text-purple-300 border border-purple-600'
-                      : 'bg-emerald-950 text-emerald-300 border border-emerald-600'
-                  }`}
-                >
-                  {bgmInfo.isUsingFallback ? 'Music Box' : 'MP3 Audio'}
-                </span>
-              </div>
-
-              <div className="space-y-1">
-                <div className="flex justify-between text-[11px] text-slate-400 font-semibold">
-                  <span>ระดับเสียง BGM</span>
-                  <span className="font-mono text-amber-300">
-                    {Math.round(bgmInfo.volume * 100)}%
-                  </span>
-                </div>
-                <input
-                  type="range"
-                  min="0"
-                  max="1"
-                  step="0.05"
-                  value={bgmInfo.volume}
-                  onChange={(e) => bgmEngine.setVolume(parseFloat(e.target.value))}
-                  className="w-full accent-amber-400 h-2 bg-slate-800 rounded-lg cursor-pointer"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-2 pt-1 border-t border-slate-800 text-xs">
-                <button
-                  type="button"
-                  onClick={() => {
-                    bgmEngine.setMuted(false);
-                    bgmEngine.playTrack('LOUNGE');
-                  }}
-                  className={`py-2 rounded-xl border font-black cursor-pointer ${
-                    bgmInfo.isPlaying
-                      ? 'bg-emerald-500 text-slate-950 border-white'
-                      : 'bg-slate-900 hover:bg-slate-800 text-emerald-300 border-emerald-500/40'
-                  }`}
-                >
-                  ▶️ เปิดเพลง BGM
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => bgmEngine.setMuted(true)}
-                  className={`py-2 rounded-xl border font-black cursor-pointer ${
-                    !bgmInfo.isPlaying
-                      ? 'bg-red-600 text-white border-white'
-                      : 'bg-red-950 hover:bg-red-900 text-red-200 border-red-600/60'
-                  }`}
-                >
-                  🔇 ปิดเพลง BGM
-                </button>
-              </div>
-            </div>
-          )}
+      {showFloatingTimer && (
+        <div className="fixed top-4 right-6 z-30 pointer-events-none">
+          <CountdownTimer size="lg" showFullScreenWarning={true} />
         </div>
-
-        <button
-          type="button"
-          onClick={() => setLocalSfxMuted((m) => !m)}
-          className={`px-2.5 py-2 rounded-xl border-2 border-black shadow-[3px_3px_0px_#000] transition flex items-center gap-1 text-xs font-black cursor-pointer ${
-            effectiveSound ? 'bg-emerald-500 text-slate-950' : 'bg-slate-950 text-red-400'
-          }`}
-          title={effectiveSound ? 'ปิดเสียงเอฟเฟกต์ (SFX)' : 'เปิดเสียงเอฟเฟกต์ (SFX)'}
-        >
-          {effectiveSound ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
-          <span>{effectiveSound ? 'SFX' : 'MUTE'}</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={toggleFullscreen}
-          className="p-2 rounded-xl bg-slate-950 hover:bg-slate-800 text-slate-200 border-2 border-black shadow-[3px_3px_0px_#000] transition cursor-pointer"
-          title="เต็มจอ (Fullscreen)"
-        >
-          <Maximize2 className="w-5 h-5 text-amber-400" />
-        </button>
-      </div>
+      )}
 
       {/* ============================================================
           2. MAIN STAGE CONTENT
@@ -1083,165 +916,15 @@ export const ProjectorDisplay: React.FC = () => {
           })()}
 
         {/* ==========================================================
-            STAGE 0.2: MANSION WORLD MAP VIEW (The Christmas Manor UI Kit)
+            STAGE 0.2: UNIFIED INTRO SLIDES 1 & 2 (SINGLE MANSION HUB)
         ========================================================== */}
-        {round.gameStage === 'WORLD_MAP' && (() => {
-          const clearedList = state.clearedStages || [];
-          const stageOrder: GameStage[] = ['POLL_MINE', 'TIMEJINX', 'QUIXORT', 'TRIVIA_MURDER'];
-          const firstUnclearedStage =
-            stageOrder.find((s) => !clearedList.includes(s)) || 'TRIVIA_MURDER';
-
-          const rooms = [
-            {
-              stage: 'POLL_MINE' as GameStage,
-              no: 'ด่านที่ 1',
-              eng: 'THE 8 DOORS OF DOOM',
-              th: '8 ประตูวัดใจครามปุส',
-            },
-            {
-              stage: 'TIMEJINX' as GameStage,
-              no: 'ด่านที่ 2',
-              eng: 'THE CHRONO CRUSH',
-              th: 'กงล้อกาลเวลาของครามปุส',
-            },
-            {
-              stage: 'QUIXORT' as GameStage,
-              no: 'ด่านที่ 3',
-              eng: 'THE TOY FACTORY CHAOS',
-              th: 'สายพานคัดแยกของเล่นผีสิง',
-            },
-            {
-              stage: 'TRIVIA_MURDER' as GameStage,
-              no: 'ด่านที่ 4',
-              eng: 'THE LAST MAN STANDING',
-              th: 'ลานประหารคริสต์มาส',
-            },
-          ];
-
-          return (
-            <SnowPineForestFrame variant="WORLD_MAP">
-              {/* Top Centered Title */}
-              <div className="text-center pt-1 pb-2">
-                <h1
-                  className="font-manor-display text-5xl md:text-6xl font-bold text-[#EFE2D2] tracking-wide leading-none"
-                  style={{
-                    textShadow: '0 5px 0 #352D45, 0 10px 24px rgba(0,0,0,0.6)',
-                  }}
-                >
-                  THE KRAMPUS EVE
-                </h1>
-                <div className="inline-block mt-2 px-5 py-1 rounded-xl bg-[#352D45] border-2 border-[#D8C6B5] shadow-[0_4px_0_#1e1928]">
-                  <h2 className="font-manor-display text-xl md:text-2xl font-bold text-[#E5B86C]">
-                    แผนที่ผจญภัยในคฤหาสน์ครามปุส
-                  </h2>
-                </div>
-              </div>
-
-              {/* 4 Tall Vertical Stage Cards in 1 Horizontal Row */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 max-w-5xl w-full mx-auto my-auto">
-                {rooms.map((room) => {
-                  const isCleared = clearedList.includes(room.stage);
-                  const isPlaying = !isCleared && room.stage === firstUnclearedStage;
-                  const cardStatus: 'CLEARED' | 'PLAYING' | 'LOCKED' = isCleared
-                    ? 'CLEARED'
-                    : isPlaying
-                    ? 'PLAYING'
-                    : 'LOCKED';
-
-                  return (
-                    <div
-                      key={room.stage}
-                      className={`rounded-2xl p-4 border-[3px] border-[#352D45] text-center flex flex-col justify-between min-h-[295px] ${
-                        isCleared
-                          ? 'bg-[#536B59] shadow-[0_7px_0_#352D45]'
-                          : isPlaying
-                          ? 'bg-[#EFE2D2] shadow-[0_0_28px_rgba(229,184,108,0.85),0_7px_0_#352D45]'
-                          : 'bg-[#77718B]/95 shadow-[0_7px_0_#352D45]'
-                      }`}
-                    >
-                      {/* Card Header */}
-                      <div>
-                        <div
-                          className={`inline-block px-3 py-0.5 rounded-lg text-sm font-manor-display font-bold border-2 border-[#352D45] mb-1 ${
-                            isPlaying
-                              ? 'bg-[#B94B50] text-[#EFE2D2]'
-                              : 'bg-[#352D45] text-[#E5B86C]'
-                          }`}
-                        >
-                          {room.no}
-                        </div>
-                        <div
-                          className={`font-manor-display text-sm font-bold uppercase tracking-tight mt-0.5 ${
-                            isPlaying ? 'text-[#B94B50]' : 'text-[#E5B86C]'
-                          }`}
-                        >
-                          {room.eng}
-                        </div>
-                        <div
-                          className={`text-xs font-bold mt-0.5 ${
-                            isPlaying ? 'text-[#352D45]' : 'text-[#EFE2D2]'
-                          }`}
-                        >
-                          {room.th}
-                        </div>
-                      </div>
-
-                      {/* Center Illustration */}
-                      <div className="my-auto py-1">
-                        <StageCardIllustration stage={room.stage} status={cardStatus} />
-                      </div>
-
-                      {/* Card Footer Status */}
-                      <div className="pt-1">
-                        {isCleared ? (
-                          <div className="px-3 py-1.5 rounded-xl bg-[#352D45] border-2 border-[#D8C6B5] font-manor-display text-base font-bold text-[#E5B86C]">
-                            ผ่านแล้ว ✓ (CLEARED)
-                          </div>
-                        ) : isPlaying ? (
-                          <div className="px-3 py-1.5 rounded-xl bg-[#B94B50] border-2 border-[#352D45] shadow-[0_3px_0_#352D45] font-manor-display text-base font-bold text-[#EFE2D2]">
-                            กำลังเล่น ⚡ (PLAYING)
-                          </div>
-                        ) : (
-                          <div className="px-3 py-1.5 rounded-xl bg-[#352D45]/80 border-2 border-[#352D45] font-manor-display text-base font-bold text-[#D9D6DD]">
-                            ยังไม่ปลดล็อก (LOCKED)
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-
-              {/* Bottom Aged Cream 2-Column Scoreboard Table */}
-              <div className="max-w-4xl w-full mx-auto pt-2 pb-1">
-                <div className="grid grid-cols-1 md:grid-cols-2 bg-[#EFE2D2] rounded-2xl border-[3px] border-[#352D45] shadow-[0_6px_0_#352D45] overflow-hidden">
-                  {TEAM_ORDER.map((tid) => {
-                    const t = teams[tid];
-                    return (
-                      <div
-                        key={tid}
-                        className="flex items-center justify-between border border-[#352D45]/40 px-4 py-2"
-                      >
-                        <div className="flex items-center gap-3 min-w-0">
-                          <TeamSouthParkAvatar slotNumber={t.number} className="w-10 h-10 shrink-0" />
-                          <span className="font-manor-display font-bold text-base md:text-lg text-[#352D45] truncate">
-                            {t.isRegistered ? t.name : `TEAM ${t.number}`}
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-2 border-l-2 border-[#352D45]/30 pl-3 shrink-0 font-manor-score font-extrabold text-xl text-[#352D45]">
-                          <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-[#E5B86C] border-2 border-[#352D45] text-xs font-black text-[#352D45]">
-                            ฿
-                          </span>
-                          <span>{t.coins.toLocaleString()} ฿</span>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            </SnowPineForestFrame>
-          );
-        })()}
+        {round.gameStage === 'WORLD_MAP' && (
+          <MansionIntroHubDisplay
+            round={round}
+            teams={teams}
+            clearedStages={state.clearedStages || []}
+          />
+        )}
 
         {/* ==========================================================
             ACTIVE GAME STAGES (POLL_MINE, TIMEJINX, QUIXORT, TRIVIA_MURDER)
@@ -1396,9 +1079,9 @@ export const ProjectorDisplay: React.FC = () => {
                   {round.questionText}
                 </h2>
                 <p className="text-xs md:text-base font-bold text-[#E6D8C6]">
-                  {subRound === 'SUB3_POLARITY'
-                    ? `เก้าอี้ ${round.choiceCount} ตัวหน้าห้อง • นั่งถูก #1 หรือ #${round.choiceCount} รับ +300 ฿ (ถูกคู่ +700 ฿)`
-                    : `เจออันดับ #${safeMin}–#${safeMax} รับ +300 ฿ · เปิดพลาดเสียลูกไฟ 1 🔥 (คิดตาละ 90 วิ)`}
+                  {round.pollMineTrapExhausted
+                    ? '💥 หลบคำตอบหมด! (เปิดครบ 7 กับดัก ➔ ทุกทีม -200 ฿)'
+                    : `หา 5 เป้าหมาย (#${safeMin}–#${safeMax}) +200 ฿, +1 🔥 · พลาด -1 🔥 · คิดตาละ ${round.durationSeconds} วิ`}
                 </p>
               </div>
 
@@ -1660,6 +1343,8 @@ export const ProjectorDisplay: React.FC = () => {
                           logoUrl={choice.logoUrl}
                           isOpened={effectiveDoorOpened}
                           rank={choice.rank}
+                          votes={choice.votes}
+                          isFullReveal={round.status === 'REVEALED'}
                           isSafe={isSafe}
                           isRank1={rank === 1}
                           isRankLast={rank === round.choiceCount}
@@ -1707,8 +1392,8 @@ export const ProjectorDisplay: React.FC = () => {
                             : 'bg-red-500/25 text-[#FF8A92] border border-[#FF8A92]'
                         }`}
                       >
-                        อันดับ #{openedChoice.rank || '?'} •{' '}
-                        {isSafeOpen ? '✨ ปลอดภัย +300 ฿' : '💀 พลาด -1 🔥'}
+                        #{openedChoice.rank || '?'} •{' '}
+                        {isSafeOpen ? '✅ ถูกเป้าหมาย (+200 ฿, +1 🔥)' : '❌ พลาด (-1 🔥)'}
                       </span>
                     </div>
                     <div className="text-xs font-bold text-[#F3E8D2] animate-pulse">
@@ -1831,7 +1516,7 @@ export const ProjectorDisplay: React.FC = () => {
                           </div>
                           <div className="flex flex-wrap items-center gap-2.5 text-sm md:text-base font-black">
                             <span className="text-rose-300">
-                              {ts.isGhost ? '👻 วิญญาณ' : `❤️ ${ts.hearts}/4`}
+                              {ts.isGhost ? '👻 วิญญาณ' : `❤️ ${ts.hearts}/3`}
                             </span>
                             {!ts.isGhost && (
                               <span
@@ -2039,9 +1724,9 @@ export const ProjectorDisplay: React.FC = () => {
                 )}
 
                 {/* PART1_MINIGAME / PART1_MINIGAME_REVEAL (4 Rounds: 1=Death Dice, 2=Poisoned Wine, 3=Amidakuji, 4=Dare Vote) */}
-                {(lms.phase === 'PART1_MINIGAME' || lms.phase === 'PART1_MINIGAME_REVEAL') && (
+                    {(lms.phase === 'PART1_MINIGAME' || lms.phase === 'PART1_MINIGAME_REVEAL') && (
                   <div className="relative z-10 flex-1 flex flex-col justify-between gap-4">
-                    {lms.part1Round === 1 && (
+                    {lms.activeMinigame === 'DEATH_DICE' && (
                       <div className="flex-1 flex flex-col justify-center text-center space-y-6">
                         <div className="flex flex-col items-center gap-3">
                           <div className="text-2xl md:text-4xl font-black text-[#F6C76A]">
@@ -2077,7 +1762,7 @@ export const ProjectorDisplay: React.FC = () => {
                       </div>
                     )}
 
-                    {lms.part1Round === 2 && (() => {
+                    {lms.activeMinigame === 'POISONED_WINE' && (() => {
                       const teamBadgesByChalice: Record<number, string[]> = { 1: [], 2: [], 3: [], 4: [] };
                       active.forEach((tid) => {
                         const pick = lms.chalicePicks[tid];
@@ -2095,7 +1780,7 @@ export const ProjectorDisplay: React.FC = () => {
                       );
                     })()}
 
-                    {lms.part1Round === 3 && lms.amidakuji && (
+                    {lms.activeMinigame === 'AMIDAKUJI' && lms.amidakuji && (
                       <AmidakujiBoard
                         amidakuji={lms.amidakuji}
                         isRevealed={lms.phase === 'PART1_MINIGAME_REVEAL'}
@@ -2103,7 +1788,7 @@ export const ProjectorDisplay: React.FC = () => {
                       />
                     )}
 
-                    {lms.part1Round === 4 && (
+                    {lms.activeMinigame === 'DARE_VOTE' && (
                       <div className="flex-1 flex flex-col justify-center text-center space-y-6">
                         <div className="font-manor-display text-4xl md:text-6xl font-bold text-[#F6C76A]">
                           ⚖️ โหวตประหาร vs ปล่อยรอด
@@ -2141,7 +1826,7 @@ export const ProjectorDisplay: React.FC = () => {
                       </div>
                     )}
 
-                    {lms.part1Round === 5 && (
+                    {lms.activeMinigame === 'SPLIT_OR_STEAL' && (
                       <div className="flex-1 flex flex-col justify-center items-center text-center space-y-6">
                         <div className="font-manor-display text-4xl md:text-6xl font-bold text-[#F6C76A]">
                           🤝 หักหลังแบ่งสมบัติ (Split or Steal)

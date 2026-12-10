@@ -26,6 +26,9 @@ import {
   toggleTeamOnChair,
 } from '../logic/adminFlowLogic';
 import { applyToyDatasetSelection } from '../logic/toyFactoryLogic';
+import { stripStaticDataForSync } from '../logic/syncLogic';
+import { getPhaseBriefingKey } from '../components/PhaseBriefingModal';
+import { resolveInitialGame4RuleSlide } from '../components/Game4RulesOverlay';
 
 describe('Suite 7: Admin Flow & Strict Standby Gatekeeping', () => {
   it('stageToAdminTab maps all 7 GameStage values to the 6 broadcast deck tabs', () => {
@@ -69,19 +72,16 @@ describe('Suite 7: Admin Flow & Strict Standby Gatekeeping', () => {
       selectedDatasetId: null,
       phase: 'TOPIC_SELECT',
       prepEndsAt: null,
-      bufferEndsAt: null,
       assignments: [],
-      shuffleUsedByTeams: [],
-      shuffleUsedThisRound: false,
+      blackoutUsedByTeams: [],
+      blackoutEndAt: null,
+      lastBlackoutTeamId: null,
       revealSlots: [],
     };
     expect(deriveLiveScreenPhase(g3Round)).toBe('STANDBY');
 
     g3Round.status = 'ACTIVE';
     expect(deriveLiveScreenPhase(g3Round)).toBe('LIVE');
-
-    g3Round.toyFactory.phase = 'SHUFFLE_BUFFER_10S';
-    expect(deriveLiveScreenPhase(g3Round)).toBe('LOCKED');
 
     g3Round.toyFactory.phase = 'REVEAL_JUDGE';
     g3Round.rewardsApplied = false;
@@ -180,10 +180,10 @@ describe('Suite 7: Admin Flow & Strict Standby Gatekeeping', () => {
       selectedDatasetId: null,
       phase: 'TOPIC_SELECT',
       prepEndsAt: null,
-      bufferEndsAt: null,
       assignments: [],
-      shuffleUsedByTeams: [],
-      shuffleUsedThisRound: false,
+      blackoutUsedByTeams: [],
+      blackoutEndAt: null,
+      lastBlackoutTeamId: null,
       revealSlots: [],
     };
 
@@ -191,10 +191,10 @@ describe('Suite 7: Admin Flow & Strict Standby Gatekeeping', () => {
     expect(applyToyDatasetSelection(state, 'team1', 'tf-1', 2000)).toBe(false);
     expect(state.round.toyFactory.phase).toBe('TOPIC_SELECT');
 
-    // Allowed once Host unlocks round (ACTIVE)
+    // Allowed once Host unlocks round (ACTIVE) -> transitions to Blind Box Reveal (TOPIC_REVEAL)
     state.round.status = 'ACTIVE';
     expect(applyToyDatasetSelection(state, 'team1', 'tf-1', 2000)).toBe(true);
-    expect(state.round.toyFactory.phase).toBe('PREP_10S');
+    expect(state.round.toyFactory.phase).toBe('TOPIC_REVEAL');
   });
 
   it('shouldShowQuestionOnPlayerScreen hides questions on LOBBY, WORLD_MAP, STANDBY, and Game 2.2 pre-question phases', () => {
@@ -413,5 +413,45 @@ describe('Suite 7: Admin Flow & Strict Standby Gatekeeping', () => {
     expect(reawarded.nextState.teams.team2.coins).toBe(1300);
     expect(reawarded.nextState.teams.team3.coins).toBe(1000);
     expect(reawarded.nextState.teams.team4.coins).toBe(1300);
+  });
+
+  it('preserves WORLD_MAP introStep across closeLeaderboardOverlay & STATE_SYNC (<3KB) and maps Game 1-4 rule slides', () => {
+    const baseState = structuredClone(INITIAL_GAME_STATE);
+    baseState.round.gameStage = 'WORLD_MAP';
+    baseState.round.introStep = 'MANSION';
+
+    const compactMansion = stripStaticDataForSync(baseState);
+    expect(compactMansion.round.introStep).toBe('MANSION');
+    expect(new TextEncoder().encode(JSON.stringify(compactMansion)).length).toBeLessThan(3072);
+
+    const hallState = closeLeaderboardOverlay({
+      ...baseState,
+      isEndOfGameLeaderboard: true,
+    });
+    expect(hallState.round.gameStage).toBe('WORLD_MAP');
+    expect(hallState.round.introStep).toBe('HALL');
+
+    const g1Round = structuredClone(INITIAL_GAME_STATE.round);
+    g1Round.gameStage = 'POLL_MINE';
+    g1Round.game1SubRound = 'SUB3_POLARITY';
+    expect(getPhaseBriefingKey(g1Round)).toBe('POLL_MINE:SUB3_POLARITY');
+
+    const g3Round = structuredClone(INITIAL_GAME_STATE.round);
+    g3Round.gameStage = 'QUIXORT';
+    expect(getPhaseBriefingKey(g3Round)).toBe('QUIXORT:MAIN');
+
+    const g4Round = structuredClone(INITIAL_GAME_STATE.round);
+    g4Round.gameStage = 'TRIVIA_MURDER';
+    g4Round.lastMan = createInitialLastManState(INITIAL_GAME_STATE.teams);
+    expect(resolveInitialGame4RuleSlide(g4Round)).toBe(0);
+    g4Round.lastMan.phase = 'PART1_MINIGAME';
+    g4Round.lastMan.activeMinigame = 'AMIDAKUJI';
+    expect(resolveInitialGame4RuleSlide(g4Round)).toBe(3);
+    g4Round.lastMan.activeMinigame = 'SPLIT_OR_STEAL';
+    expect(resolveInitialGame4RuleSlide(g4Round)).toBe(4);
+    g4Round.lastMan.activeMinigame = 'DARE_VOTE';
+    expect(resolveInitialGame4RuleSlide(g4Round)).toBe(5);
+    g4Round.lastMan.phase = 'PART2_QUESTION';
+    expect(resolveInitialGame4RuleSlide(g4Round)).toBe(6);
   });
 });

@@ -27,8 +27,10 @@ const OUTCOME_META = {
 } as const;
 
 /**
- * Dark Gothic Storybook 6-Lane Amidakuji Board with fogged input phase
- * and animated SVG path tracing on reveal.
+ * Horizontal Left-to-Right 6-Track Amidakuji Board tailored for 16:9 /display (Zero Overflow).
+ * - Left column: 6 start tracks (1..6)
+ * - Center canvas: 6 horizontal tracks x 5 vertical bridge columns
+ * - Right column: 6 shuffled outcomes (3x EXECUTE, 2x SAFE_150, 1x JACKPOT_300)
  */
 export const AmidakujiBoard: React.FC<AmidakujiBoardProps> = ({
   amidakuji,
@@ -53,150 +55,159 @@ export const AmidakujiBoard: React.FC<AmidakujiBoardProps> = ({
     }
   }
 
-  const laneToX = (lane: number) => ((lane - 0.5) / AMIDAKUJI_LANES) * 100;
-  const rowToY = (row: number) => 12 + ((row + 0.5) / AMIDAKUJI_ROWS) * 76;
+  const trackToY = (lane: number) => ((lane - 0.5) / AMIDAKUJI_LANES) * 100;
+  const colToX = (row: number) => 12 + ((row + 0.5) / AMIDAKUJI_ROWS) * 76;
 
   return (
-    <div className="flex-1 rounded-3xl bg-[#1E1418]/95 border-[3px] border-[#C89D54] p-5 md:p-6 flex flex-col justify-between gap-3 shadow-2xl">
-      <div className="text-center space-y-1">
-        <div className="inline-block px-4 py-1 rounded-full bg-[#4A0E17] border border-[#C89D54] text-[#F6C76A] font-mono text-xs font-black uppercase tracking-wider">
-          🪜 KRAMPUS AMIDAKUJI • บันไดสุ่มชะตา 6 ช่อง
+    <div className="flex-1 min-h-0 w-full max-w-full flex flex-col justify-between gap-3 px-2 py-1 overflow-hidden">
+      <div className="text-center space-y-1 shrink-0">
+        <div className="text-xs md:text-sm font-mono font-black text-[#F6C76A] uppercase tracking-wider">
+          🪜 KRAMPUS AMIDAKUJI • บันไดผี 6 เส้น (แนวนอน)
         </div>
         <h3 className="font-manor-display text-2xl md:text-3xl font-bold text-[#FFF6EA]">
           {isRevealed
-            ? 'เปิดหมอก! เส้นทางชะตาของแต่ละทีม!'
-            : 'ทีมบนลานประหารเลือกช่องบน • ทีมรอด/ผี วางสะพานขวาง!'}
+            ? 'เปิดหมอก! เส้นทางชะตาวิ่งจากซ้ายไปขวา!'
+            : 'ทีมบนลานประหารเลือกเส้นซ้าย (1–6) • ทีมรอด/ผี วางสะพานเชื่อมแนวตั้ง!'}
         </h3>
       </div>
 
-      {/* Top Lane Crests (1-6) */}
-      <div className="grid grid-cols-6 gap-2">
-        {[1, 2, 3, 4, 5, 6].map((lane) => {
-          const pickedTeams = picksByLane[lane] || [];
-          return (
-            <div
-              key={lane}
-              className="rounded-xl bg-[#2B1B24] border-2 border-[#C89D54] p-2 text-center flex flex-col items-center gap-1"
-            >
-              <span className="font-mono font-black text-sm md:text-base text-[#F6C76A]">
-                ช่อง {lane}
-              </span>
-              {pickedTeams.length > 0 ? (
-                <div className="flex flex-wrap justify-center gap-1">
-                  {pickedTeams.map((tid) => (
-                    <span
-                      key={tid}
-                      className="px-1.5 py-0.5 rounded bg-[#120D0D] border text-[11px] font-black text-white"
-                      style={{ borderColor: TEAM_COLORS[tid] }}
-                    >
-                      T{teams[tid]?.number}
-                    </span>
-                  ))}
-                </div>
-              ) : (
-                <span className="text-[10px] text-[#CDBFB0]/60">ว่าง</span>
-              )}
-            </div>
-          );
-        })}
-      </div>
-
-      {/* Middle 6-Lane Ladder SVG (Fogged during input, Animated on Reveal) */}
-      <div className="relative flex-1 min-h-[210px] rounded-2xl bg-[#120D0D]/90 border-2 border-[#C89D54]/50 overflow-hidden">
-        <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="w-full h-full">
-          {/* 6 Vertical Poles */}
+      {/* Horizontal 3-Column Stage: Left Crests -> Center 6x5 Ladder -> Right Outcomes */}
+      <div className="flex-1 min-h-[260px] w-full grid grid-cols-[120px_1fr_140px] md:grid-cols-[150px_1fr_170px] gap-3 items-stretch">
+        {/* LEFT COLUMN: 6 Start Crests (1-6 stacked vertically) */}
+        <div className="grid grid-rows-6 gap-1.5">
           {[1, 2, 3, 4, 5, 6].map((lane) => {
-            const x = laneToX(lane);
+            const pickedTeams = picksByLane[lane] || [];
             return (
-              <line
-                key={`v-${lane}`}
-                x1={x}
-                y1={2}
-                x2={x}
-                y2={98}
-                stroke="#C89D54"
-                strokeWidth="0.9"
-                strokeOpacity="0.65"
-              />
+              <div
+                key={lane}
+                className="rounded-xl bg-[#2B1B24]/90 border border-[#C89D54]/70 px-2.5 py-1 flex items-center justify-between gap-1.5"
+              >
+                <span className="font-mono font-black text-sm md:text-base text-[#F6C76A]">
+                  #{lane}
+                </span>
+                {pickedTeams.length > 0 ? (
+                  <div className="flex flex-wrap justify-end gap-1">
+                    {pickedTeams.map((tid) => (
+                      <span
+                        key={tid}
+                        className="px-1.5 py-0.5 rounded bg-[#120D0D] border text-[11px] font-black text-white"
+                        style={{ borderColor: TEAM_COLORS[tid] }}
+                      >
+                        T{teams[tid]?.number}
+                      </span>
+                    ))}
+                  </div>
+                ) : (
+                  <span className="text-[10px] text-[#CDBFB0]/50">ว่าง</span>
+                )}
+              </div>
             );
           })}
+        </div>
 
-          {/* Horizontal Rungs (visible on reveal) */}
-          {isRevealed &&
-            allRungs.map((r, idx) => {
-              const x1 = laneToX(r.gap + 1);
-              const x2 = laneToX(r.gap + 2);
-              const y = rowToY(r.row);
-              const isPlayerPlaced = Boolean(r.placedBy);
+        {/* CENTER CANVAS: 6 Horizontal Tracks x 5 Vertical Bridge Columns */}
+        <div className="relative rounded-2xl bg-[#120D0D]/85 border border-[#C89D54]/45 overflow-hidden">
+          <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="w-full h-full">
+            {/* 6 Horizontal Tracks (Left to Right) */}
+            {[1, 2, 3, 4, 5, 6].map((lane) => {
+              const y = trackToY(lane);
               return (
                 <line
-                  key={`r-${idx}`}
-                  x1={x1}
+                  key={`h-${lane}`}
+                  x1={2}
                   y1={y}
-                  x2={x2}
+                  x2={98}
                   y2={y}
-                  stroke={isPlayerPlaced && r.placedBy ? TEAM_COLORS[r.placedBy] : '#F6C76A'}
-                  strokeWidth={isPlayerPlaced ? '1.6' : '1.2'}
-                  strokeLinecap="round"
+                  stroke="#C89D54"
+                  strokeWidth="0.9"
+                  strokeOpacity="0.65"
                 />
               );
             })}
 
-          {/* Animated Glowing Paths for each picked team */}
-          {isRevealed &&
-            Object.entries(amidakuji.lanePicks || {}).map(([tid, lane]) => {
-              if (typeof lane !== 'number') return null;
-              const traced = traceAmidakujiPath(lane, allRungs, amidakuji.outcomes);
-              const points = traced.waypoints.map((p) => `${p.x},${p.y}`).join(' ');
-              const color = TEAM_COLORS[tid as TeamId] || '#F6C76A';
-              return (
-                <polyline
-                  key={`path-${tid}`}
-                  points={points}
-                  fill="none"
-                  stroke={color}
-                  strokeWidth="2.1"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeDasharray="400"
-                  strokeDashoffset={drawProgress ? '0' : '400'}
-                  style={{
-                    transition: 'stroke-dashoffset 1.8s ease-in-out',
-                    filter: `drop-shadow(0 0 3px ${color})`,
-                  }}
-                />
-              );
-            })}
-        </svg>
+            {/* Vertical Bridges (Hidden behind fog during input, visible on reveal) */}
+            {isRevealed &&
+              allRungs.map((r, idx) => {
+                const x = colToX(r.row);
+                const y1 = trackToY(r.gap + 1);
+                const y2 = trackToY(r.gap + 2);
+                const strokeColor = r.placedBy ? TEAM_COLORS[r.placedBy] : '#F3E8D2';
+                return (
+                  <g key={`vr-${idx}`}>
+                    <line
+                      x1={x}
+                      y1={y1}
+                      x2={x}
+                      y2={y2}
+                      stroke={strokeColor}
+                      strokeWidth={r.placedBy ? '1.3' : '0.9'}
+                      strokeLinecap="round"
+                    />
+                    <circle cx={x} cy={y1} r="0.95" fill={strokeColor} />
+                    <circle cx={x} cy={y2} r="0.95" fill={strokeColor} />
+                  </g>
+                );
+              })}
 
-        {/* Mist Shroud during Input Phase */}
-        {!isRevealed && (
-          <div className="absolute inset-0 bg-[#120D0D]/80 backdrop-blur-md flex flex-col items-center justify-center text-center p-4">
-            <div className="text-4xl mb-1 animate-pulse">🌫️</div>
-            <div className="text-base md:text-xl font-black text-[#F6C76A]">
-              สายหมอกปกคลุมสะพานขวาง!
-            </div>
-            <div className="text-xs md:text-sm font-bold text-[#F3E8D2]/80 mt-0.5">
-              สะพานที่ผู้เล่นวาง: {Object.keys(amidakuji.teamRungs || {}).length} สะพาน
-            </div>
-          </div>
-        )}
-      </div>
+            {/* Animated Glowing Left-to-Right Team Paths on Reveal */}
+            {isRevealed &&
+              Object.entries(amidakuji.lanePicks || {}).map(([tid, startLane]) => {
+                if (typeof startLane !== 'number') return null;
+                const traced = traceAmidakujiPath(startLane, allRungs, amidakuji.outcomes);
+                // Swap (x, y) -> (y, x) to race Left-to-Right along horizontal tracks
+                const d = traced.waypoints
+                  .map((wp, idx) => `${idx === 0 ? 'M' : 'L'} ${wp.y.toFixed(2)} ${wp.x.toFixed(2)}`)
+                  .join(' ');
+                const color = TEAM_COLORS[tid as TeamId] || '#F6C76A';
+                return (
+                  <path
+                    key={`hpath-${tid}`}
+                    d={d}
+                    fill="none"
+                    stroke={color}
+                    strokeWidth="2.1"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    style={{
+                      strokeDasharray: 400,
+                      strokeDashoffset: drawProgress ? 0 : 400,
+                      transition: 'stroke-dashoffset 1.3s ease-in-out',
+                      filter: `drop-shadow(0 0 4px ${color})`,
+                    }}
+                  />
+                );
+              })}
+          </svg>
 
-      {/* Bottom 6 Outcome Plaques */}
-      <div className="grid grid-cols-6 gap-2">
-        {amidakuji.outcomes.map((out, idx) => {
-          const meta = OUTCOME_META[out];
-          return (
-            <div
-              key={idx}
-              className={`rounded-xl border-2 p-2 text-center ${meta.cls}`}
-            >
-              <div className="text-lg leading-none">{meta.icon}</div>
-              <div className="text-[11px] md:text-xs font-black mt-1">{meta.label}</div>
+          {/* Fog of War Overlay during Input Phase */}
+          {!isRevealed && (
+            <div className="absolute inset-0 flex flex-col items-center justify-center bg-gradient-to-r from-[#120D0D]/80 via-[#2B1B24]/92 to-[#120D0D]/80 backdrop-blur-[2px] pointer-events-none">
+              <div className="text-4xl mb-1 animate-pulse">🌫️</div>
+              <div className="text-base md:text-lg font-black text-[#F6C76A]">
+                หมอกบังสะพานอยู่! (ซ่อนสะพานจากทีมลานประหาร)
+              </div>
+              <div className="text-xs font-bold text-[#F3E8D2]/85 mt-0.5">
+                ทีมรอด/ผี วางสะพานไปแล้ว {Object.keys(amidakuji.teamRungs || {}).length} อัน
+              </div>
             </div>
-          );
-        })}
+          )}
+        </div>
+
+        {/* RIGHT COLUMN: 6 Shuffled Outcomes */}
+        <div className="grid grid-rows-6 gap-1.5">
+          {amidakuji.outcomes.map((out, idx) => {
+            const meta = OUTCOME_META[out] || OUTCOME_META.EXECUTE;
+            return (
+              <div
+                key={idx}
+                className={`rounded-xl border px-2.5 py-1 flex items-center justify-center gap-1.5 text-center font-black ${meta.cls}`}
+              >
+                <span className="text-base md:text-lg leading-none">{meta.icon}</span>
+                <span className="text-xs md:text-sm whitespace-nowrap">{meta.label}</span>
+              </div>
+            );
+          })}
+        </div>
       </div>
     </div>
   );

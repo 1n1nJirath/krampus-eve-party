@@ -6,12 +6,11 @@ import { Game4CastleBackdrop } from './Game4CastleBackdrop';
 
 export type Game4RuleSlideId =
   | 'PART1_TRIVIA'
-  | 'BLACK_MARKET'
   | 'MINIGAME_1_DICE'
   | 'MINIGAME_2_WINE'
   | 'MINIGAME_3_AMIDAKUJI'
-  | 'MINIGAME_4_DARE'
   | 'MINIGAME_5_SPLIT_STEAL'
+  | 'MINIGAME_4_DARE'
   | 'PART2_STAIRCASE';
 
 interface Game4RuleSlideSpec {
@@ -31,147 +30,127 @@ const SLIDES: Game4RuleSlideSpec[] = [
     tabLabel: '1. ลานประหาร',
     breadcrumb: 'กติกา · ห้อง 4 · ช่วงแรก',
     title: 'ลานประหาร',
-    subtitle: 'ช่วง 1 · 5 รอบเอาชีวิตรอด (ข้อละ 60 วินาที)',
-    krampusQuote: 'ตอบผิดล่ะก็... ลงลานประหาร!',
+    subtitle: 'ช่วง 1 · 5 รอบเอาชีวิตรอด',
+    krampusQuote: 'ตอบผิดตกลานประหาร รอดให้ได้นะ~',
     bullets: [
-      'ทุกบ้านเริ่มที่ 4 ❤️ (บ้านที่ถือคำตอบพลาดในเกม 3 เริ่มด้วย 3 ❤️)',
-      'ตอบคำถาม 4 ตัวเลือกให้ถูกต้อง — ตอบผิดหรือหมดเวลาถูกส่งลงลานประหารทันที',
-      'หากมีบ้านเดียวที่ตอบผิดในรอบนั้น สามารถลากเพื่อน 1 บ้านลงลานประหารด้วยได้ (10 วิ)',
+      'เริ่มด้วย 3 ❤️ (ทีมถือคำตอบเกม 3 พลาดเริ่ม 2 ❤️) · เล่น 5 รอบ',
+      'ตอบคำถาม A–D ในมือถือ · ตอบถูก +250 ฿ (รอดทีมเดียวได้ x2)',
+      'ทีมที่ตอบผิดต้องลงมินิเกมลานประหาร · หัวใจหมดเป็นวิญญาณ',
     ],
     bottomStrip: [
-      { label: 'ตอบถูก', value: '+250 ฿', tone: 'gold' },
-      { label: 'รอดบ้านเดียว', value: '+500 ฿', tone: 'emerald' },
-      { label: 'ขายวิญญาณ 1 หัวใจ', value: '+500 ฿', tone: 'gold' },
+      { label: 'ตอบถูก', value: '+250', tone: 'gold' },
+      { label: 'รอดทีมเดียว', value: '+500', tone: 'emerald' },
+      { label: 'รอดยกห้อง', value: '+100 ทุกทีม', tone: 'gold' },
       { label: 'ตอบผิด', value: 'ลงมินิเกม', tone: 'crimson' },
     ],
   },
   {
-    id: 'BLACK_MARKET',
-    tabLabel: '2. ตลาดมืด',
-    breadcrumb: 'กติกา · ห้อง 4 · ช่วงแรก',
-    title: 'ตลาดมืด',
-    subtitle: 'พักซื้อของ 25 วินาที ก่อนเข้ามินิเกม',
-    krampusQuote: 'มีเงินก็รีบใช้ ก่อนข้าจะยึด!',
-    bullets: [
-      'บ้านที่ยังมีชีวิตซื้อไอเทมได้แบบมาก่อนได้ก่อน (วิญญาณห้ามซื้อของในตลาดมืด)',
-      'สามารถทำ Soul Sacrifice สละ -1 ❤️ แลก +500 ฿ ได้รอบละ 1 ครั้ง (ต้องเหลือ > 1 ❤️)',
-      'ก่อนเข้าช่วงที่ 2 บ้านที่ถือเงินสดเกิน 1,000 ฿ จะโดน Krampus ยึดภาษี 50%!',
-    ],
-    bottomStrip: [
-      { label: 'กล่องคำสาป', value: '100 ฿', tone: 'gold' },
-      { label: 'มือปืน', value: '150 ฿', tone: 'crimson' },
-      { label: 'โล่กระจก', value: '150 ฿', tone: 'emerald' },
-      { label: 'โซ่ตรวน (2 ครั้ง/เกม)', value: '200 ฿', tone: 'crimson' },
-    ],
-  },
-  {
     id: 'MINIGAME_1_DICE',
-    tabLabel: '3. ลูกเต๋ามรณะ',
-    breadcrumb: 'กติกา · ห้อง 4 · ช่วงแรก',
+    tabLabel: '2. ลูกเต๋ามรณะ',
+    breadcrumb: 'กติกา · ห้อง 4 · มินิเกมลานประหาร',
     title: 'ลูกเต๋ามรณะ',
-    subtitle: 'มินิเกม 1 บนลานประหาร',
-    krampusQuote: 'ทอยให้น้อยกว่าข้า... โดนตัดหัวใจ!',
+    subtitle: 'มินิเกมบนลานประหาร',
+    krampusQuote: 'ทอยเต๋าสู้ข้า แพ้ก็เจ็บนะ~',
     bullets: [
-      'ครามปุสจะทอยลูกเต๋า 6 หน้า (1–6) เป็นเกณฑ์กลางบนหน้าจอ',
-      'บ้านที่อยู่บนลานประหารกดทอยลูกเต๋า 3 มิติของตัวเองแข่งกับแต้มของครามปุส',
-      'ทอยได้มากกว่าหรือเท่ากับครามปุส รอดและรับเงิน — ถ้าน้อยกว่าเสียทันที -1 ❤️',
+      'ครามปุสทอยเต๋าเป็นเกณฑ์กลางก่อน',
+      'ทีมบนลานทอยเต๋า 3D ในมือถือ ได้เท่ากันหรือมากกว่า ➔ รอด',
+      'แต้มน้อยกว่าครามปุส เสียหัวใจ 1 ดวง',
     ],
     bottomStrip: [
-      { label: 'แต้ม ≥ ครามปุส', value: 'รอด +150 ฿', tone: 'emerald' },
-      { label: 'แต้ม < ครามปุส', value: 'เสีย -1 ❤️', tone: 'crimson' },
-      { label: 'หัวใจหมด 0', value: 'กลายเป็นวิญญาณ', tone: 'crimson' },
+      { label: 'ชนะหรือเสมอ', value: '+150', tone: 'emerald' },
+      { label: 'แพ้เต๋า', value: '-1 หัวใจ', tone: 'crimson' },
+      { label: 'หัวใจหมด', value: 'เป็นวิญญาณ', tone: 'crimson' },
     ],
   },
   {
     id: 'MINIGAME_2_WINE',
-    tabLabel: '4. ถ้วยยาพิษ',
-    breadcrumb: 'กติกา · ห้อง 4 · ช่วงแรก',
+    tabLabel: '3. ถ้วยยาพิษ',
+    breadcrumb: 'กติกา · ห้อง 4 · มินิเกมลานประหาร',
     title: 'ถ้วยยาพิษ',
-    subtitle: 'มินิเกม 2 บนลานประหาร',
-    krampusQuote: 'แก้วไหนมียาพิษ... ลองชิมดูสิ~',
+    subtitle: 'มินิเกมบนลานประหาร',
+    krampusQuote: 'ถ้วยไหนมียาพิษน้า~ ดื่มให้ดีล่ะ',
     bullets: [
-      'บ้านที่รอดปลอดภัยและวิญญาณ ช่วยกันแอบวางยาพิษใส่แก้วไวน์ได้สูงสุด 2 แก้วจาก 4 แก้ว',
-      'บ้านบนลานประหารเลือกหยิบแก้วไวน์ 1 แก้วเพื่อดื่มเอาชีวิตรอด (กดยืนยันก่อนส่ง)',
-      'ถ้าดื่มโดนแก้วที่มียาพิษ เสีย -1 ❤️ — ถ้าหยิบถูกแก้วสะอาด รอดและรับโบนัส!',
+      'ทีมที่รอด & วิญญาณ แอบใส่ยาพิษได้สูงสุด 2 ถ้วย',
+      'ทีมบนลานเลือกดื่ม 1 ถ้วย (เลือกซ้ำกันได้)',
+      'ดื่มโดนยาพิษ เสียหัวใจ 1 ดวง',
     ],
     bottomStrip: [
-      { label: 'แก้วสะอาด', value: 'รอด +150 ฿', tone: 'emerald' },
-      { label: 'แก้วมียาพิษ', value: 'เสีย -1 ❤️', tone: 'crimson' },
+      { label: 'รอด', value: '+150', tone: 'emerald' },
+      { label: 'โดนยาพิษ', value: '-1 หัวใจ', tone: 'crimson' },
+      { label: 'หัวใจหมด', value: 'เป็นวิญญาณ', tone: 'crimson' },
     ],
   },
   {
     id: 'MINIGAME_3_AMIDAKUJI',
-    tabLabel: '5. บันไดผี Amidakuji',
-    breadcrumb: 'กติกา · ห้อง 4 · ช่วงแรก',
-    title: 'บันไดผี 6 เส้น Amidakuji',
-    subtitle: 'มินิเกม 3 บนลานประหาร',
-    krampusQuote: 'เส้นไหนพาไปหาความตายกันนะ?',
+    tabLabel: '4. บันไดผี 6 เส้น',
+    breadcrumb: 'กติกา · ห้อง 4 · มินิเกมลานประหาร',
+    title: 'บันไดผี 6 เส้น',
+    subtitle: 'มินิเกมบนลานประหาร',
+    krampusQuote: 'ทางไหนรอด ทางไหนหลุมผี ระวังโดนป่วนล่ะ~',
     bullets: [
-      'บ้านบนลานประหารเลือกช่องเริ่มต้น 1–6 ด้านบน (เส้นทางด้านล่างมี 3x 💀, 2x 🕯️, 1x 👑)',
-      'บ้านที่รอดและวิญญาณวางสะพานขวางเพิ่มได้บ้านละ 1 อัน เพื่อเบี่ยงเส้นทางช่วยหรือแกล้งเพื่อน!',
-      'เปิดเฉลยวิ่งตามเส้นทางจากบนลงล่างแบบ LINE — ไปตกช่องไหนรับผลช่องนั้นทันที',
+      'ทีมบนลานเลือกจุดเริ่มต้นเส้นที่ 1–6 ในมือถือ',
+      'ทีมที่รอด & วิญญาณ วางสะพานขวางได้ทีมละ 1 อันเพื่อช่วยหรือแกล้ง',
+      'ลุ้นเส้นทางวิ่งไปปลายทาง ใครตกหลุมกะโหลกเสียหัวใจ!',
     ],
     bottomStrip: [
-      { label: 'ช่อง 💀', value: '-1 ❤️', tone: 'crimson' },
-      { label: 'ช่อง 🕯️', value: 'รอด +150 ฿', tone: 'emerald' },
-      { label: 'ช่อง 👑', value: 'แจ็กพอต +300 ฿', tone: 'gold' },
+      { label: '👑 มงกุฎ', value: '+300', tone: 'gold' },
+      { label: '🕯️ เทียน', value: '+150', tone: 'emerald' },
+      { label: '💀 กะโหลก', value: '-1 หัวใจ', tone: 'crimson' },
+    ],
+  },
+  {
+    id: 'MINIGAME_5_SPLIT_STEAL',
+    tabLabel: '5. แบ่ง หรือ แย่ง',
+    breadcrumb: 'กติกา · ห้อง 4 · มินิเกมลานประหาร',
+    title: 'แบ่ง หรือ แย่ง',
+    subtitle: 'ใช้เมื่อตกลานประหาร 2–4 ทีม',
+    krampusQuote: 'ใจใครดำกว่ากัน~',
+    bullets: [
+      'ทีมบนลานแอบเลือก แบ่ง หรือ แย่ง ในมือถือ',
+      'ไม่มีใครเห็นคำตอบของทีมอื่นจนกว่าจะเฉลย',
+      'ถ้าแย่งชนกันหมด เจ็บกันทุกทีม!',
+    ],
+    bottomStrip: [
+      { label: 'แบ่งกันหมด', value: '+150', tone: 'emerald' },
+      { label: 'แย่งสำเร็จ', value: '+300', tone: 'gold' },
+      { label: 'โดนแย่ง', value: '-1 หัวใจ', tone: 'crimson' },
+      { label: 'แย่งชนกัน', value: '-1 หัวใจ', tone: 'crimson' },
     ],
   },
   {
     id: 'MINIGAME_4_DARE',
     tabLabel: '6. โหวตประหาร',
-    breadcrumb: 'กติกา · ห้อง 4 · ช่วงแรก',
+    breadcrumb: 'กติกา · ห้อง 4 · มินิเกมลานประหาร',
     title: 'โหวตประหาร',
-    subtitle: 'มินิเกม 4 บนลานประหาร',
-    krampusQuote: 'เพื่อนจะไว้ชีวิต หรือแทงข้างหลัง?',
+    subtitle: 'ใช้เมื่อตกลานประหารเพียง 1 ทีม',
+    krampusQuote: 'ไว้ชีวิต หรือ ประหาร? ให้ทีมที่เหลือตัดสิน~',
     bullets: [
-      'ทุกบ้านร่วมโหวตชี้ชะตาว่าจะ ไว้ชีวิต (SPARE) หรือ ประหาร (EXECUTE) บ้านบนลานประหาร',
-      'หากเสียง ไว้ชีวิต ชนะหรือเสมอ? — ถ้าเสมอจะเข้าสู่วงล้อหมุนชี้ชะตารายบ้าน (รอด / ไม่รอด)!',
-      'จบมินิเกม 4 จะเข้าสู่ Greed Tax (ถือเกิน 1,000 ฿ โดนหัก 50%) ก่อนขึ้นบันไดช่วงที่ 2',
+      'ทีมที่รอด + วิญญาณ (3 ทีม) โหวตตัดสินในมือถือ',
+      'ตัดสินด้วยเสียงข้างมาก',
+      'ประหารชนะ ทีมบนลานเสียหัวใจทันที',
     ],
     bottomStrip: [
-      { label: 'ไว้ชีวิตชนะ', value: 'รอด +150 ฿', tone: 'emerald' },
-      { label: 'โหวตเสมอ', value: 'หมุนวงล้อตัดสิน!', tone: 'gold' },
-      { label: 'ประหารชนะ', value: '-1 ❤️', tone: 'crimson' },
-    ],
-  },
-  {
-    id: 'MINIGAME_5_SPLIT_STEAL',
-    tabLabel: '7. Split or Steal',
-    breadcrumb: 'กติกา · ห้อง 4 · ช่วงแรก',
-    title: 'หักหลังแบ่งสมบัติ (Split or Steal)',
-    subtitle: 'มินิเกม 5 บนลานประหาร',
-    krampusQuote: 'จับมือกันรอด หรือจะแทงข้างหลังเพื่อนดีล่ะ?',
-    bullets: [
-      'ทีมบนลานประหารเลือกลูกแก้วลับ: 🤝 จับมือ (SPLIT) หรือ 🗡️ แทงข้างหลัง (STEAL)',
-      'หากจับมือกันหมดทุกคน รอดและรับ +150 ฿ — แต่ถ้ามีคนแทงข้างหลัง คนแทงรอด +300 ฿ คนจับมือเสีย -1 ❤️!',
-      'หากโลภมากกด STEAL แทงข้างหลังกันเองทุกคน เสีย -1 ❤️ กันทั้งลาน!',
-    ],
-    bottomStrip: [
-      { label: 'SPLIT ทุกคน', value: 'รอด +150 ฿', tone: 'emerald' },
-      { label: 'STEAL vs SPLIT', value: 'คนแทง +300 ฿ / คนโดน -1 ❤️', tone: 'gold' },
-      { label: 'STEAL ทุกคน', value: 'พังหมด -1 ❤️', tone: 'crimson' },
+      { label: 'ไว้ชีวิตรอด', value: '+150', tone: 'emerald' },
+      { label: 'โดนประหาร', value: '-1 หัวใจ', tone: 'crimson' },
     ],
   },
   {
     id: 'PART2_STAIRCASE',
-    tabLabel: '8. บันไดสู่บัลลังก์',
-    breadcrumb: 'กติกา · ห้อง 4',
-    title: 'บันไดสู่บัลลังก์',
-    subtitle: 'ช่วง 2 · 25 ขั้นสุดท้าย (ข้อละ 60 วินาที)',
-    krampusQuote: 'รีบปีนให้ถึงขั้น 25 ก่อนข้าจับได้!',
+    tabLabel: '7. บันไดสู่บัลลังก์',
+    breadcrumb: 'กติกา · ห้อง 4 · ช่วงที่ 2',
+    title: 'บันไดสู่บัลลังก์ 25 ขั้น',
+    subtitle: 'แปลงเงินสะสมทุก 500 ฿ = +1 ขั้น (สูงสุด +5 ขั้น)',
+    krampusQuote: 'ปีนให้ถึงขั้น 25 ก่อนบันไดพังตามหลังล่ะ~',
     bullets: [
-      'เงินจากช่วง 1 แปลงเป็นแต้มต่อบันได (400 ฿ = +1 ขั้น, สูงสุด +3 ขั้น) ส่วนวิญญาณเริ่มขั้น 0',
-      'วิญญาณเข้าเส้นชัยที่ขั้น 25 ไม่ได้ (ตันที่ 24.5) — แต่ถ้าแซงคนเป็นได้จะสิงร่างคืนชีพทันที!',
-      'หลังเฉลยทุกข้อ ครามปุสจะก้าวขึ้น +1.5 ขั้น — บ้านคนเป็นทีมแรกที่ถึงขั้น 25 ชนะเลิศ!',
+      'ติ๊กเฉพาะข้อที่เป็นจริง (คนเป็นเห็น 2 ชอยส์ · วิญญาณเห็น 3 ชอยส์)',
+      'วิญญาณเดินแซงคนเป็น ➔ สิงร่างคืนชีพทันที! (วิญญาณตันที่ขั้น 24.5)',
+      'ครามปุสทุบบันไดพัง +1 ขั้น/ข้อ · ร่วงเหวกลายเป็นวิญญาณ',
     ],
     bottomStrip: [
-      { label: 'ที่ 1', value: '+3 ขั้น', tone: 'emerald' },
-      { label: 'ที่ 2', value: '+2 ขั้น', tone: 'gold' },
-      { label: 'ที่ 3–4', value: '+1 ขั้น', tone: 'gold' },
-      { label: 'ผิด', value: '0 ขั้น', tone: 'gold' },
-      { label: 'ไม่ตอบ', value: '-1 ขั้น', tone: 'crimson' },
-      { label: 'ครามปุส', value: '+1.5 ขั้น/ข้อ', tone: 'crimson' },
+      { label: 'ประเมินตรง', value: '+1 ขั้น/ข้อ', tone: 'emerald' },
+      { label: 'ไม่ส่งคำตอบ', value: '-1 ขั้น', tone: 'crimson' },
+      { label: 'ครามปุสพังบันได', value: '+1 ขั้น/ข้อ', tone: 'crimson' },
+      { label: 'ถึงขั้น 25', value: 'ชนะ!', tone: 'gold' },
     ],
   },
 ];
@@ -179,10 +158,13 @@ const SLIDES: Game4RuleSlideSpec[] = [
 export function resolveInitialGame4RuleSlide(round?: RoundConfig): number {
   const lms = round?.lastMan;
   if (!lms) return 0;
-  if (lms.phase.startsWith('PART2_') || lms.phase === 'CHAMPION') return 7;
-  if (lms.phase === 'PART1_BLACK_MARKET') return 1;
+  if (lms.phase.startsWith('PART2_') || lms.phase === 'CHAMPION') return 6;
   if (lms.phase === 'PART1_MINIGAME' || lms.phase === 'PART1_MINIGAME_REVEAL') {
-    return Math.min(6, Math.max(2, lms.part1Round + 1));
+    if (lms.activeMinigame === 'DEATH_DICE') return 1;
+    if (lms.activeMinigame === 'POISONED_WINE') return 2;
+    if (lms.activeMinigame === 'AMIDAKUJI') return 3;
+    if (lms.activeMinigame === 'SPLIT_OR_STEAL') return 4;
+    if (lms.activeMinigame === 'DARE_VOTE') return 5;
   }
   return 0;
 }
@@ -317,139 +299,38 @@ const VisualDiagram: React.FC<{ slideId: Game4RuleSlideId }> = ({ slideId }) => 
         </div>
       );
 
-    case 'BLACK_MARKET': {
-      const items = [
-        {
-          title: 'มือปืน -1 ❤️',
-          sub: 'ยิงบ้านอื่น 150 ฿\nตัดหัวใจทันที',
-          svg: (
-            <svg viewBox="0 0 64 64" className="w-14 h-14 text-[#F6C76A]">
-              <circle cx="32" cy="32" r="22" fill="none" stroke="currentColor" strokeWidth="3" />
-              <circle cx="32" cy="32" r="9" fill="none" stroke="currentColor" strokeWidth="2.5" />
-              <path d="M32 4V16 M32 48V60 M4 32H16 M48 32H60" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
-            </svg>
-          ),
-        },
-        {
-          title: 'โล่กระจก สะท้อนกลับ',
-          sub: 'กันปืน/คำสาป 150 ฿\nเด้งคืนคนส่ง',
-          svg: (
-            <svg viewBox="0 0 64 64" className="w-14 h-14 text-[#F6C76A]">
-              <path
-                d="M32 8 L52 16 V32 C52 45 42 54 32 58 C22 54 12 45 12 32 V16 Z"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="3"
-              />
-              <path d="M24 24 L40 40 M28 20 L42 34" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
-            </svg>
-          ),
-        },
-        {
-          title: 'กล่องคำสาป สุ่มป่วน',
-          sub: 'สาปบ้านบนลาน 100 ฿\nสุ่ม 1 ใน 5 คำสาป',
-          svg: (
-            <svg viewBox="0 0 64 64" className="w-14 h-14 text-[#F6C76A]">
-              <rect x="12" y="24" width="40" height="30" rx="4" fill="none" stroke="currentColor" strokeWidth="3" />
-              <rect x="9" y="16" width="46" height="9" rx="2" fill="none" stroke="currentColor" strokeWidth="3" />
-              <line x1="32" y1="16" x2="32" y2="54" stroke="currentColor" strokeWidth="3" />
-              <path d="M32 16 C25 6 18 11 24 16 M32 16 C39 6 46 11 40 16" fill="none" stroke="currentColor" strokeWidth="2.5" />
-            </svg>
-          ),
-        },
-        {
-          title: 'โซ่ตรวน ลากยกแก๊ง',
-          sub: 'ลากโซนปลอดภัย 200 ฿\nลงลานพร้อมกัน',
-          svg: (
-            <svg viewBox="0 0 64 64" className="w-14 h-14 text-[#F6C76A]">
-              <rect x="10" y="24" width="22" height="14" rx="7" fill="none" stroke="currentColor" strokeWidth="3" transform="rotate(-25 21 31)" />
-              <rect x="32" y="26" width="22" height="14" rx="7" fill="none" stroke="currentColor" strokeWidth="3" transform="rotate(-25 43 33)" />
-            </svg>
-          ),
-        },
-      ];
-      return (
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-5 md:gap-7 items-start text-center">
-          {items.map((it) => (
-            <div key={it.title} className="flex flex-col items-center gap-2">
-              <div style={{ filter: 'drop-shadow(0 0 16px rgba(246,199,106,0.55))' }}>{it.svg}</div>
-              <div className="font-black text-base md:text-lg text-[#FFF6EA]" style={{ textShadow: SHADOW }}>
-                {it.title}
-              </div>
-              <div className="text-xs md:text-sm font-bold text-[#E6D8C6] whitespace-pre-line leading-snug" style={{ textShadow: SHADOW }}>
-                {it.sub}
-              </div>
-            </div>
-          ))}
-        </div>
-      );
-    }
-
-    case 'MINIGAME_1_DICE':
-      return (
-        <div className="flex flex-wrap items-center justify-center gap-8">
-          <div className="flex flex-col items-center gap-2">
-            <DiceFaceSVG value={4} glowColor="#EF4444" />
-            <span className="font-black text-lg text-rose-300" style={{ textShadow: SHADOW }}>
-              ครามปุส ได้ 4
-            </span>
-          </div>
-          <div className="flex flex-col items-center gap-2">
-            <DiceFaceSVG value={5} glowColor="#34D399" />
-            <span className="font-black text-lg text-emerald-300" style={{ textShadow: SHADOW }}>
-              Team 3 รอด +150
-            </span>
-          </div>
-          <div className="flex flex-col items-center gap-2">
-            <DiceFaceSVG value={2} glowColor="#60A5FA" />
-            <span className="font-black text-lg text-rose-300" style={{ textShadow: SHADOW }}>
-              Team 4 -1 หัวใจ
-            </span>
-          </div>
-        </div>
-      );
-
-    case 'MINIGAME_2_WINE':
-      return (
-        <div className="flex items-end justify-center gap-5 md:gap-8">
-          {[1, 2, 3, 4].map((num) => (
-            <WineGobletSVG key={num} num={num} poisoned={num === 2 || num === 4} />
-          ))}
-        </div>
-      );
-
     case 'MINIGAME_3_AMIDAKUJI':
       return (
         <div className="flex flex-col items-center gap-2">
-          <svg viewBox="0 0 360 190" className="w-[340px] md:w-[440px] h-auto" style={{ filter: `drop-shadow(${SHADOW})` }}>
-            {/* Top Numbers 1-6 */}
+          <svg viewBox="0 0 460 220" className="w-[360px] md:w-[480px] h-auto" style={{ filter: `drop-shadow(${SHADOW})` }}>
+            {/* Horizontal 6-Track Amidakuji Left-to-Right */}
             {[1, 2, 3, 4, 5, 6].map((n, i) => {
-              const x = 35 + i * 58;
+              const y = 24 + i * 34;
               return (
                 <g key={n}>
-                  <text x={x} y="18" textAnchor="middle" fill="#F6C76A" fontSize="16" fontWeight="900">
+                  <text x="18" y={y + 5} textAnchor="middle" fill="#F6C76A" fontSize="15" fontWeight="900">
                     {n}
                   </text>
-                  <line x1={x} y1="28" x2={x} y2="152" stroke="#C89D54" strokeWidth="3" strokeOpacity="0.6" />
+                  <line x1="36" y1={y} x2="352" y2={y} stroke="#C89D54" strokeWidth="3" strokeOpacity="0.65" />
                 </g>
               );
             })}
-            {/* Horizontal Rungs */}
-            <line x1="35" y1="54" x2="93" y2="54" stroke="#C89D54" strokeWidth="4" />
-            <line x1="209" y1="68" x2="267" y2="68" stroke="#C89D54" strokeWidth="4" />
-            <line x1="93" y1="92" x2="151" y2="92" stroke="#C89D54" strokeWidth="4" />
-            <line x1="267" y1="108" x2="325" y2="108" stroke="#C89D54" strokeWidth="4" />
-            <line x1="151" y1="128" x2="209" y2="128" stroke="#C89D54" strokeWidth="4" />
-            {/* Highlighted Team Path from Lane 1 -> 2 -> 3 -> 4 */}
+            {/* Vertical Connecting Bridges */}
+            <line x1="88" y1="24" x2="88" y2="58" stroke="#C89D54" strokeWidth="4" />
+            <line x1="148" y1="92" x2="148" y2="126" stroke="#C89D54" strokeWidth="4" />
+            <line x1="208" y1="58" x2="208" y2="92" stroke="#C89D54" strokeWidth="4" />
+            <line x1="268" y1="126" x2="268" y2="160" stroke="#C89D54" strokeWidth="4" />
+            <line x1="312" y1="92" x2="312" y2="126" stroke="#C89D54" strokeWidth="4" />
+            {/* Highlighted Team Path Left-to-Right (1 -> 2 -> 3 -> 4) */}
             <path
-              d="M35 28 V54 H93 V92 H151 V128 H209 V152"
+              d="M36 24 H88 V58 H208 V92 H312 V126 H352"
               fill="none"
               stroke="#6EE7B7"
               strokeWidth="5"
               strokeLinecap="round"
               strokeLinejoin="round"
             />
-            {/* Bottom Outcomes */}
+            {/* Right-Side Outcomes */}
             {[
               { txt: '💀 -1 ❤️', fill: '#FDA4AF' },
               { txt: '🕯️ +150', fill: '#6EE7B7' },
@@ -458,7 +339,7 @@ const VisualDiagram: React.FC<{ slideId: Game4RuleSlideId }> = ({ slideId }) => 
               { txt: '💀 -1 ❤️', fill: '#FDA4AF' },
               { txt: '🕯️ +150', fill: '#6EE7B7' },
             ].map((o, i) => (
-              <text key={i} x={35 + i * 58} y="176" textAnchor="middle" fill={o.fill} fontSize="13" fontWeight="900">
+              <text key={i} x="366" y={29 + i * 34} textAnchor="start" fill={o.fill} fontSize="14" fontWeight="900">
                 {o.txt}
               </text>
             ))}
@@ -468,21 +349,16 @@ const VisualDiagram: React.FC<{ slideId: Game4RuleSlideId }> = ({ slideId }) => 
 
     case 'MINIGAME_4_DARE':
       return (
-        <div className="flex flex-col gap-5 text-lg md:text-2xl font-black" style={{ textShadow: SHADOW }}>
+        <div className="flex flex-col gap-6 text-xl md:text-3xl font-black" style={{ textShadow: SHADOW }}>
           <div className="flex items-center gap-4">
             <span className="text-emerald-300">ไว้ชีวิต ชนะ</span>
             <span className="text-[#F6C76A]">➔</span>
-            <span className="text-[#FFF6EA]">รอดกันหมด +150 ฿</span>
-          </div>
-          <div className="flex items-center gap-4">
-            <span className="text-[#F6C76A]">โหวตเสมอ</span>
-            <span className="text-[#F6C76A]">➔</span>
-            <span className="text-amber-200">หมุนวงล้อตัดสินชะตา!</span>
+            <span className="text-[#FFF6EA]">รอด +150</span>
           </div>
           <div className="flex items-center gap-4">
             <span className="text-rose-400">ประหาร ชนะ</span>
             <span className="text-[#F6C76A]">➔</span>
-            <span className="text-rose-200">บ้านบนลาน -1 หัวใจ</span>
+            <span className="text-rose-200">ทีมบนลาน -1 หัวใจ</span>
           </div>
         </div>
       );
@@ -491,43 +367,75 @@ const VisualDiagram: React.FC<{ slideId: Game4RuleSlideId }> = ({ slideId }) => 
       return (
         <div className="flex flex-col gap-5 text-lg md:text-2xl font-black" style={{ textShadow: SHADOW }}>
           <div className="flex items-center gap-4">
-            <span className="text-emerald-300">🤝 SPLIT + SPLIT</span>
+            <span className="text-emerald-300">แบ่ง เจอ แบ่ง</span>
             <span className="text-[#F6C76A]">➔</span>
-            <span className="text-[#FFF6EA]">รอดทั้งคู่ +150 ฿</span>
+            <span className="text-[#FFF6EA]">รอดทั้งหมด +150</span>
           </div>
           <div className="flex items-center gap-4">
-            <span className="text-[#F6C76A]">🗡️ STEAL vs 🤝 SPLIT</span>
+            <span className="text-[#F6C76A]">แย่ง เจอ แบ่ง</span>
             <span className="text-[#F6C76A]">➔</span>
-            <span className="text-amber-200">คนแทง +300 ฿ / คนจับมือ -1 ❤️</span>
+            <span className="text-amber-200">คนแย่ง +300 / คนแบ่ง -1 หัวใจ</span>
           </div>
           <div className="flex items-center gap-4">
-            <span className="text-rose-400">🗡️ STEAL + STEAL</span>
+            <span className="text-rose-400">แย่ง เจอ แย่ง</span>
             <span className="text-[#F6C76A]">➔</span>
-            <span className="text-rose-200">หักหลังกันเอง เสีย -1 ❤️ ทุกคน</span>
+            <span className="text-rose-200">เจ็บทั้งหมด -1 หัวใจ</span>
           </div>
         </div>
       );
 
     case 'PART2_STAIRCASE':
       return (
-        <div className="relative w-[360px] md:w-[460px] h-52 flex items-end justify-between px-2">
+        <div className="relative w-[380px] md:w-[500px] h-56 flex items-end justify-between px-2 gap-2">
           {[
-            { label: 'ครามปุส', sub: '+1.5 ทุกข้อ', img: MANOR_ASSETS.characters.krampusAngryCutout, h: 'h-12', color: 'text-rose-300' },
-            { label: 'Team 4', sub: '+1', img: '/art/char-4.png', h: 'h-20', color: 'text-sky-300' },
-            { label: 'Team 2', sub: '+2', img: '/art/char-2.png', h: 'h-28', color: 'text-emerald-300' },
-            { label: 'Team 1', sub: '+3', img: '/art/char-1.png', h: 'h-36', color: 'text-rose-200' },
+            {
+              label: 'ครามปุส',
+              sub: '+1 ขั้น/ข้อ · ทุบบันไดพัง',
+              img: MANOR_ASSETS.characters.krampusAngryCutout,
+              h: 'h-12',
+              color: 'text-rose-300',
+              abyss: true,
+            },
+            {
+              label: 'คนเป็น',
+              sub: 'เห็น 2 ชอยส์ · สูงสุด +2',
+              img: '/art/char-1.png',
+              h: 'h-24',
+              color: 'text-[#FFF6EA]',
+            },
+            {
+              label: 'วิญญาณ',
+              sub: 'เห็น 3 ชอยส์ · แซงสิงร่าง!',
+              img: '/art/char-3.png',
+              h: 'h-36',
+              color: 'text-cyan-300',
+              ghost: true,
+            },
           ].map((item) => (
-            <div key={item.label} className="flex flex-col items-center w-20">
-              <span className={`text-xs md:text-sm font-black ${item.color}`} style={{ textShadow: SHADOW }}>
-                {item.label} {item.sub}
+            <div key={item.label} className="flex flex-col items-center flex-1 text-center">
+              <span className={`text-xs md:text-sm font-black leading-tight ${item.color}`} style={{ textShadow: SHADOW }}>
+                {item.label}
+              </span>
+              <span className="text-[10px] md:text-xs font-bold text-[#F6C76A] leading-tight mb-1" style={{ textShadow: SHADOW }}>
+                {item.sub}
               </span>
               <img
                 src={item.img}
                 alt={item.label}
-                className="h-16 md:h-20 w-auto object-contain my-1"
-                style={{ filter: 'drop-shadow(0 4px 12px rgba(0,0,0,0.9))' }}
+                className={`h-16 md:h-20 w-auto object-contain my-1 ${item.ghost ? 'opacity-80' : ''}`}
+                style={{
+                  filter: item.ghost
+                    ? 'drop-shadow(0 0 18px rgba(34,211,238,0.85)) brightness(1.1)'
+                    : 'drop-shadow(0 4px 12px rgba(0,0,0,0.9))',
+                }}
               />
-              <div className={`w-full ${item.h} bg-gradient-to-b from-[#8E2A31] via-[#2A1C26] to-[#120D0D] border-t-2 border-[#C89D54]`} />
+              <div
+                className={`w-full ${item.h} border-t-2 ${
+                  item.abyss
+                    ? 'bg-gradient-to-b from-[#2A0810] to-[#080306] border-rose-500/70 opacity-75'
+                    : 'bg-gradient-to-b from-[#8E2A31] via-[#2A1C26] to-[#120D0D] border-[#C89D54]'
+                }`}
+              />
             </div>
           ))}
         </div>

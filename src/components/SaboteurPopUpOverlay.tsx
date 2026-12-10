@@ -52,22 +52,23 @@ export const SaboteurPopUpOverlay: React.FC<{ state: KrampusGameState }> = ({ st
     };
   }, []);
 
-  // 1. Game 3 SHUFFLE Sabotage
+  // 1. Game 3 Clock Blackout Sabotage
   useEffect(() => {
     const tf = round.toyFactory;
     if (
       round.gameStage === 'QUIXORT' &&
       tf &&
-      tf.lastShuffleTeamId &&
-      (tf.phase === 'SHUFFLE_BUFFER_10S' || tf.shuffleUsedThisRound)
+      tf.lastBlackoutTeamId &&
+      typeof tf.blackoutEndAt === 'number' &&
+      Date.now() < tf.blackoutEndAt
     ) {
-      const tid = tf.lastShuffleTeamId;
+      const tid = tf.lastBlackoutTeamId;
       const team = teams[tid];
       triggerPopup({
-        key: `g3-shuffle:${round.id}:${tf.roundIndex}:${tid}`,
+        key: `g3-blackout:${round.id}:${tf.roundIndex}:${tid}:${tf.blackoutEndAt}`,
         teamId: tid,
-        headline: `😈 ${getDisplayTeamLabel(team, tid)} กด SHUFFLE ป่วน!`,
-        subline: 'สลับการ์ดในมือทีมถือคำตอบกลางอากาศ! รีบเช็กการ์ดใหม่ด่วน!',
+        headline: `😈 ${getDisplayTeamLabel(team, tid)} ดับไฟนาฬิกา!`,
+        subline: '⚙️ ฟันเฟืองดับไฟทำงาน! ปิดไฟโรงงานและบังนาฬิกา 12 วินาที!',
         accentColor: TEAM_COLORS[tid],
       });
     }
@@ -75,9 +76,8 @@ export const SaboteurPopUpOverlay: React.FC<{ state: KrampusGameState }> = ({ st
     round.gameStage,
     round.id,
     round.toyFactory?.roundIndex,
-    round.toyFactory?.phase,
-    round.toyFactory?.lastShuffleTeamId,
-    round.toyFactory?.shuffleUsedThisRound,
+    round.toyFactory?.lastBlackoutTeamId,
+    round.toyFactory?.blackoutEndAt,
     teams,
   ]);
 
@@ -90,7 +90,7 @@ export const SaboteurPopUpOverlay: React.FC<{ state: KrampusGameState }> = ({ st
       msg.includes('คำสาป') ||
       msg.includes('ลาก') ||
       msg.includes('แกล้ง') ||
-      msg.includes('SHUFFLE') ||
+      msg.includes('ดับไฟ') ||
       msg.includes('ระเบิด');
     if (!isSabotage) return;
 

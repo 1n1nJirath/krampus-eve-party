@@ -5,45 +5,49 @@ import {
   ToyFactoryAssignment,
   ToyFactoryItem,
   ToyFactoryPhase,
+  ToyFactoryState,
 } from '../types/game';
 
 export const TOY_FACTORY_PREP_SECONDS = 60;
 export const TOY_FACTORY_PREP_MS = 60000;
-export const GAME3_SHUFFLE_DURATION = 30;
-export const TOY_FACTORY_SHUFFLE_BUFFER_SECONDS = GAME3_SHUFFLE_DURATION;
-export const TOY_FACTORY_SHUFFLE_BUFFER_MS = GAME3_SHUFFLE_DURATION * 1000;
+export const TOY_FACTORY_SORTING_DEFAULT_SECONDS = 120;
+export const GAME3_CATEGORY_REVEAL_MS = 3200;
+export const GAME3_BLACKOUT_DURATION_MS = 12000;
+export const GAME3_SECRET_TIME_CUT_MS = 10000;
+export const GAME3_BLACKOUT_LOCKOUT_SECONDS = 60;
 
 /**
- * Pure check for whether the Toy Factory item viewing timer window is currently open (> 0s left).
- * The exact moment the 20s prep timer (or 10s shuffle buffer) reaches 0 (`nowMs >= endsAt`), returns false.
+ * Pure check for whether the Toy Factory 60s Memorization timer window is currently open (> 0s left).
+ * The exact moment the 60s prep timer reaches 0 (`nowMs >= prepEndsAt`), returns false.
  */
 export function isToyFactoryPeekWindowOpen(
   phase: ToyFactoryPhase | undefined,
   nowMs: number,
-  prepEndsAt: number | null | undefined,
-  bufferEndsAt: number | null | undefined
+  prepEndsAt: number | null | undefined
 ): boolean {
   if (phase === 'PREP_10S') {
     return typeof prepEndsAt === 'number' && nowMs < prepEndsAt;
-  }
-  if (phase === 'SHUFFLE_BUFFER_10S') {
-    return typeof bufferEndsAt === 'number' && nowMs < bufferEndsAt;
   }
   return false;
 }
 
 /**
+ * Pure check for whether the 12-second Clock Blackout visual effect is currently active.
+ */
+export function isToyFactoryBlackoutActive(
+  tf: Pick<ToyFactoryState, 'blackoutEndAt'> | null | undefined,
+  nowMs: number
+): boolean {
+  return typeof tf?.blackoutEndAt === 'number' && nowMs < tf.blackoutEndAt;
+}
+
+/**
  * Pure check for whether assigned Toy Factory item text is allowed to be mounted in the `/play` DOM.
- * Requires:
- * 1) Active peek window (`nowMs < prepEndsAt` during PREP_10S or `nowMs < bufferEndsAt` during SHUFFLE_BUFFER_10S)
- * 2) User actively holding the Hold-to-Reveal button (`isHoldingReveal === true`)
- * 3) Browser window focused & visible (`isWindowFocused === true`)
  */
 export function shouldMountToyFactoryItems(params: {
   phase: ToyFactoryPhase | undefined;
   nowMs: number;
   prepEndsAt: number | null | undefined;
-  bufferEndsAt: number | null | undefined;
   isHoldingReveal?: boolean;
   isWindowFocused?: boolean;
   game3CardsUnlocked?: boolean;
@@ -57,18 +61,12 @@ export function shouldMountToyFactoryItems(params: {
   if (params.isHoldingReveal === false) {
     return false;
   }
-  return isToyFactoryPeekWindowOpen(
-    params.phase,
-    params.nowMs,
-    params.prepEndsAt,
-    params.bufferEndsAt
-  );
+  return isToyFactoryPeekWindowOpen(params.phase, params.nowMs, params.prepEndsAt);
 }
 
 export function buildToyFactoryAssignments(
   roster: string[],
-  items: ToyFactoryItem[],
-  prevAssignments?: ToyFactoryAssignment[]
+  items: ToyFactoryItem[]
 ): ToyFactoryAssignment[] {
   const cleanRoster = roster.map((s) => s.trim()).filter(Boolean);
   const members: string[] = [];
@@ -84,10 +82,8 @@ export function buildToyFactoryAssignments(
     const j = Math.floor(Math.random() * (i + 1));
     [shuffledItems[i], shuffledItems[j]] = [shuffledItems[j], shuffledItems[i]];
   }
-  const prevByMember = new Map((prevAssignments || []).map((a) => [a.memberName, a.itemId]));
   return members.map((memberName, idx) => {
     const item = shuffledItems[idx];
-    const prevId = prevByMember.get(memberName);
     return {
       memberName,
       itemId: item.id,
@@ -95,17 +91,21 @@ export function buildToyFactoryAssignments(
       realValue: item.realValue,
       isMystery: Boolean(item.isMystery),
       mysteryClue: item.mysteryClue,
-      changedOnShuffle: prevAssignments ? prevId !== item.id : false,
     };
   });
 }
 
+/**
+ * Phase 1 -> Phase 1.5: Category Picker chooses one of the 5 Blind Mystery Gift Boxes.
+ * Transitions to `TOPIC_REVEAL` so the box shakes and pops open on `/display` before 60s Memorization.
+ */
 export function applyToyDatasetSelection(
   next: KrampusGameState,
   teamId: TeamId,
   datasetId: string,
   now: number,
-  force: boolean = false
+  force: boolean = false,
+  boxIndex?: number
 ): boolean {
   const tf = next.round.toyFactory;
   if (!force && next.round.status !== 'ACTIVE') return false;
@@ -116,78 +116,104 @@ export function applyToyDatasetSelection(
 
   const datasets =
     next.toyFactoryDatasets || getQuestionsForMode(next.gameMode || 'live').toyFactoryDatasets;
-  const ds = datasets.find((d) => d.id === datasetId);
+  const dsIdx = datasets.findIndex((d) => d.id === datasetId);
+  const ds = dsIdx >= 0 ? datasets[dsIdx] : null;
   if (!ds) return false;
 
   const holdingTeam = next.teams[currentPair.holdingTeamId];
   const assignments = buildToyFactoryAssignments(holdingTeam?.roster || [], ds.items);
 
   tf.selectedDatasetId = datasetId;
+  tf.categoryBoxIndex = boxIndex ?? dsIdx + 1;
+  tf.categoryRevealEndsAt = now + GAME3_CATEGORY_REVEAL_MS;
   if (!tf.usedDatasetIds.includes(datasetId)) {
     tf.usedDatasetIds = [...tf.usedDatasetIds, datasetId];
   }
-  tf.phase = 'PREP_10S';
-  tf.prepEndsAt = now + TOY_FACTORY_PREP_MS;
+  tf.phase = 'TOPIC_REVEAL';
+  tf.prepEndsAt = null;
   tf.assignments = assignments;
   next.round.status = 'ACTIVE';
   next.round.briefingOpen = false;
-  next.round.title = `THE TOY FACTORY CHAOS • รอบที่ ${tf.roundIndex}/${tf.pairings.length}`;
+  next.round.title = `ห้อง 3 โรงงานของเล่น · รอบ ${tf.roundIndex}/${tf.pairings.length}`;
   next.round.subtitle = `${ds.title} (${ds.direction})`;
   next.round.questionText = `${ds.title} — ${ds.direction}`;
   return true;
 }
 
-export function applyToyFactoryShuffle(
+/**
+ * Transitions from `TOPIC_REVEAL` into `PREP_10S` (60s Memorization phase).
+ */
+export function startToyFactoryMemorizePhase(
   next: KrampusGameState,
-  spectatorTeamId: TeamId,
+  now: number = Date.now()
+): boolean {
+  const tf = next.round.toyFactory;
+  if (!tf || (tf.phase !== 'TOPIC_REVEAL' && tf.phase !== 'TOPIC_SELECT')) return false;
+  tf.phase = 'PREP_10S';
+  tf.categoryRevealEndsAt = null;
+  tf.prepEndsAt = now + TOY_FACTORY_PREP_MS;
+  next.round.status = 'ACTIVE';
+  return true;
+}
+
+/**
+ * Phase 3 Saboteur Action: `⚙️ Clock Blackout (ฟันเฟืองดับไฟ)`
+ * - 1 charge per saboteur team per round
+ * - Strictly locked once remaining time <= 60s, or while another blackout is active
+ * - Secretly shifts `timerEndAt` earlier by 10s (clamped so remaining >= 60s)
+ * - Triggers 12s visual blackout (`blackoutEndAt = now + 12000`) while timer continues running
+ */
+export function applyToyFactoryBlackout(
+  next: KrampusGameState,
+  saboteurTeamId: TeamId,
   now: number,
   force: boolean = false
 ): boolean {
   const tf = next.round.toyFactory;
   if (!tf) return false;
   if (!force && (tf.phase !== 'ACTION' || next.round.status !== 'ACTIVE')) return false;
+
   const currentPair = tf.pairings[tf.roundIndex - 1];
   if (!currentPair) return false;
   if (
     !force &&
-    (spectatorTeamId === currentPair.sortingTeamId ||
-      spectatorTeamId === currentPair.holdingTeamId)
+    (saboteurTeamId === currentPair.sortingTeamId ||
+      saboteurTeamId === currentPair.holdingTeamId)
   ) {
     return false;
   }
-  if (!force && (tf.shuffleUsedThisRound || tf.shuffleUsedByTeams.includes(spectatorTeamId))) {
-    return false;
-  }
+
+  const usedBy = tf.blackoutUsedByTeams || [];
+  if (!force && usedBy.includes(saboteurTeamId)) return false;
+  if (!force && isToyFactoryBlackoutActive(tf, now)) return false;
+
   const remainingMs =
     next.round.timerEndAt !== null && next.round.timerEndAt !== undefined
       ? Math.max(0, next.round.timerEndAt - now)
       : next.round.timerStartedAt
       ? Math.max(0, next.round.durationSeconds * 1000 - Math.max(0, now - next.round.timerStartedAt))
       : next.round.durationSeconds * 1000;
-  if (!force && remainingMs <= 15000) return false;
 
-  const datasets =
-    next.toyFactoryDatasets || getQuestionsForMode(next.gameMode || 'live').toyFactoryDatasets;
-  const ds = datasets.find((d) => d.id === tf.selectedDatasetId);
-  if (!ds) return false;
+  if (!force && remainingMs <= GAME3_BLACKOUT_LOCKOUT_SECONDS * 1000) {
+    return false;
+  }
 
-  const holdingTeam = next.teams[currentPair.holdingTeamId];
-  tf.assignments = buildToyFactoryAssignments(
-    holdingTeam?.roster || [],
-    ds.items,
-    tf.assignments
-  );
-  const bufferSec = tf.shuffleDurationSeconds === 60 ? 60 : GAME3_SHUFFLE_DURATION;
-  tf.shuffleUsedThisRound = true;
-  tf.shuffleUsedByTeams = [...tf.shuffleUsedByTeams, spectatorTeamId];
-  tf.lastShuffleTeamId = spectatorTeamId;
-  tf.phase = 'SHUFFLE_BUFFER_10S';
-  tf.bufferEndsAt = now + bufferSec * 1000;
+  // Secret -10s cut, clamped so remaining time never drops below 60s
+  const minRemainingMs = GAME3_BLACKOUT_LOCKOUT_SECONDS * 1000;
+  const newRemainingMs =
+    remainingMs > minRemainingMs
+      ? Math.max(minRemainingMs, remainingMs - GAME3_SECRET_TIME_CUT_MS)
+      : remainingMs;
 
-  next.round.timerStartedAt = null;
-  next.round.timerEndAt = null;
-  next.round.timerRemainingMs = remainingMs;
-  next.round.status = 'LOCKED';
+  next.round.timerEndAt = now + newRemainingMs;
+  next.round.timerRemainingMs = newRemainingMs;
+  next.round.isTimerRunning = true;
+
+  tf.blackoutUsedByTeams = usedBy.includes(saboteurTeamId)
+    ? usedBy
+    : [...usedBy, saboteurTeamId];
+  tf.blackoutEndAt = now + GAME3_BLACKOUT_DURATION_MS;
+  tf.lastBlackoutTeamId = saboteurTeamId;
   return true;
 }
 

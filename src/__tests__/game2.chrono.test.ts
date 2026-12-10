@@ -235,7 +235,7 @@ describe('Suite 3: Game 2 — THE CHRONO CRUSH (12-Wedge Wheel + 11 Gacha Effect
     expect(applyChronoClaimToState(state, 'team2', 2025, 2200)).toBe(false);
   });
 
-  it('scoreChronoTeam applies +600 / +-1 (+300) / +-2 (0) / -100 per yr (max 1000) and x2 when trapped', () => {
+  it('scoreChronoTeam applies +600 / +-1 (+300) / +-2 (0) / -100 per yr (max 600) and x2 when trapped', () => {
     const state = makeChronoState();
     state.round.chronoSubRound = 'CHRONO_SUB1_CLASSIC';
     state.round.targetYear = 2005;
@@ -244,7 +244,7 @@ describe('Suite 3: Game 2 — THE CHRONO CRUSH (12-Wedge Wheel + 11 Gacha Effect
     expect(scoreChronoTeam(state.round, 'team1', 2004, 10).delta).toBe(300);
     expect(scoreChronoTeam(state.round, 'team1', 2007, 10).delta).toBe(0);
     expect(scoreChronoTeam(state.round, 'team1', 2000, 10).delta).toBe(-500);
-    expect(scoreChronoTeam(state.round, 'team1', 1980, 25).delta).toBe(-1000);
+    expect(scoreChronoTeam(state.round, 'team1', 1980, 25).delta).toBe(-600);
 
     // Sub 2 Trap Breaker x2
     state.round.chronoSubRound = 'CHRONO_SUB2_TRAP';
@@ -255,9 +255,11 @@ describe('Suite 3: Game 2 — THE CHRONO CRUSH (12-Wedge Wheel + 11 Gacha Effect
 
   it('defines 12 exact wheel wedges and 10 weighted dramatic Gacha effects summing to 100% with Host override & non-repeating filter', () => {
     expect(CHRONO_WHEEL_WEDGES).toHaveLength(12);
-    expect(CHRONO_WHEEL_WEDGES[0]).toMatchObject({ traps: 0, shields: 0, label: '0 / 0' });
-    expect(CHRONO_WHEEL_WEDGES[10]).toMatchObject({ traps: 10, shields: 5, label: '💣10 🛡️5' });
-    expect(CHRONO_WHEEL_WEDGES[11]).toMatchObject({ traps: 9, shields: 9, label: '💣9 🛡️9' });
+    expect(CHRONO_WHEEL_WEDGES[0]).toMatchObject({ traps: 0, shields: 0, label: '0 / 0', weight: 5 });
+    expect(CHRONO_WHEEL_WEDGES[10]).toMatchObject({ traps: 9, shields: 2, label: '💣9 🛡️2', weight: 4 });
+    expect(CHRONO_WHEEL_WEDGES[11]).toMatchObject({ traps: 8, shields: 4, label: '💣8 🛡️4', weight: 3 });
+    const wheelWeightSum = CHRONO_WHEEL_WEDGES.reduce((sum, w) => sum + (w.weight ?? 0), 0);
+    expect(wheelWeightSum).toBe(100);
 
     expect(CHRONO_GACHA_EFFECTS).toHaveLength(10);
     const totalWeight = CHRONO_GACHA_EFFECTS.reduce((sum, e) => sum + e.weight, 0);
@@ -343,8 +345,8 @@ describe('Suite 3: Game 2 — THE CHRONO CRUSH (12-Wedge Wheel + 11 Gacha Effect
     const settledState = settledRes.nextState;
     expect(settledState.round.chronoSpinStatus).toBe('SETTLED');
     expect(settledState.round.chronoLastSpin?.status).toBe('SETTLED');
-    expect(settledState.round.chronoQuotas?.team1).toBe(9);
-    expect(settledState.round.chronoShieldInventory?.team1).toBe(9);
+    expect(settledState.round.chronoQuotas?.team1).toBe(8);
+    expect(settledState.round.chronoShieldInventory?.team1).toBe(4);
     expect(settledState.round.chronoSpunWedges?.team1).toBe(11);
     expect(settledState.round.chronoSpinIndex).toBe(1);
 
@@ -368,8 +370,8 @@ describe('Suite 3: Game 2 — THE CHRONO CRUSH (12-Wedge Wheel + 11 Gacha Effect
     expect(displaySpin.nextState.round.chronoSpinStatus).toBe('SPINNING');
     expect(displaySpin.nextState.round.chronoQuotas?.team2).toBe(0);
     expect(settleChronoWheelSpinToState(displaySpin.nextState)).toBe(true);
-    expect(displaySpin.nextState.round.chronoQuotas?.team2).toBe(10);
-    expect(displaySpin.nextState.round.chronoShieldInventory?.team2).toBe(5);
+    expect(displaySpin.nextState.round.chronoQuotas?.team2).toBe(9);
+    expect(displaySpin.nextState.round.chronoShieldInventory?.team2).toBe(2);
   });
 
   it('enforces Smart Eligibility Filter so dead events are excluded before drawing', () => {

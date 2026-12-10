@@ -4,6 +4,7 @@ import { ProjectorDisplay } from './pages/ProjectorDisplay';
 import { AdminControl } from './pages/AdminControl';
 import { TeamController } from './pages/TeamController';
 import { PortalHome } from './pages/PortalHome';
+import { StageErrorBoundary } from './components/StageErrorBoundary';
 
 function resolveRoute(): 'DISPLAY' | 'ADMIN' | 'PLAY' | 'HOME' {
   const path = window.location.pathname.toLowerCase();
@@ -37,10 +38,12 @@ export const App: React.FC = () => {
 
   return (
     <GameProvider>
-      {route === 'DISPLAY' && <ProjectorDisplay />}
-      {route === 'ADMIN' && <AdminControl />}
-      {route === 'PLAY' && <TeamController />}
-      {route === 'HOME' && <PortalHome />}
+      <StageErrorBoundary label={route}>
+        {route === 'DISPLAY' && <ProjectorDisplay />}
+        {route === 'ADMIN' && <AdminControl />}
+        {route === 'PLAY' && <TeamController />}
+        {route === 'HOME' && <PortalHome />}
+      </StageErrorBoundary>
     </GameProvider>
   );
 };

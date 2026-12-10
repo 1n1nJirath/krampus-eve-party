@@ -80,6 +80,7 @@ export interface ChronoWheelWedge {
   label: string;
   traps: number;
   shields: number;
+  weight?: number;
   color: string;
   accentColor: string;
 }
@@ -134,9 +135,9 @@ export type YearUnit = 'AD' | 'BE';
 
 export type ToyFactoryPhase =
   | 'TOPIC_SELECT'
+  | 'TOPIC_REVEAL'
   | 'PREP_10S'
   | 'ACTION'
-  | 'SHUFFLE_BUFFER_10S'
   | 'REVEAL_JUDGE';
 
 // ==========================================
@@ -187,11 +188,30 @@ export interface AmidakujiState {
   teamRungs: Partial<Record<TeamId, AmidakujiRung>>;
 }
 
+export type LastManMinigameId =
+  | 'DEATH_DICE'
+  | 'POISONED_WINE'
+  | 'AMIDAKUJI'
+  | 'DARE_VOTE'
+  | 'SPLIT_OR_STEAL';
+
+export interface LastManPart2Statement {
+  index: 0 | 1 | 2;
+  text: string;
+  isTrue: boolean;
+}
+
 export interface Part2RevealBreakdownEntry {
   teamId: TeamId;
   isCorrect: boolean;
   answeredInMs: number | null;
   stepsClimbed: number;
+  prevStep?: number;
+  targetStep?: number;
+  wasGhostBefore?: boolean;
+  isGhostAfter?: boolean;
+  possessedWith?: TeamId;
+  caughtByCollapse?: boolean;
 }
 
 export interface LastManPart1Question {
@@ -207,19 +227,22 @@ export interface LastManPart2Question {
   clueText: string;
   imageUrl?: string;
   questionText: string;
+  /** 3 independent True/False statements for Asymmetric Part 2 */
+  statements?: LastManPart2Statement[];
   choices: Array<{ key: 'A' | 'B' | 'C' | 'D'; label: string }>;
   correctKey: 'A' | 'B' | 'C' | 'D';
   durationSeconds: number;
 }
 
 export interface LastManTeamState {
-  hearts: number;          // 4 max (3 if cursed from Game 3)
+  hearts: number;          // 3 max (2 if cursed from Game 3)
   isGhost: boolean;        // true when hearts <= 0
   inKillingFloor: boolean; // true when dropped to Killing Floor
   mirrorShield: boolean;   // active for current round
   activeCurse: LastManCurseId | null;
   jetpacks: number;        // inventory for Part 2 (+3 steps)
   step: number;            // 0..25 in Part 2
+  isDarkFogged?: boolean;  // true when Ghost is at step <= krampusStep
 }
 
 export interface LastManKillFeedEntry {
@@ -262,6 +285,13 @@ export interface LastManStandingState {
   amidakuji?: AmidakujiState;
   part2RevealBreakdown?: Part2RevealBreakdownEntry[];
   curseRolledThisRound?: boolean;
+  // Finalized 4-Group 48-Player Game 4 Overhaul fields
+  activeMinigame?: LastManMinigameId | null;
+  lastMinigame?: LastManMinigameId | null;
+  part1RoundBonusAll?: number;
+  part2HiddenStatementByTeam?: Partial<Record<TeamId, 0 | 1 | 2>>;
+  part2PossessionPairs?: Array<{ ghostTeamId: TeamId; humanTeamId: TeamId; atStep: number }>;
+  part2CollapsedCaughtTeams?: TeamId[];
 }
 
 export interface ToyFactoryItem {
@@ -290,7 +320,6 @@ export interface ToyFactoryAssignment {
   realValue: string;
   isMystery: boolean;
   mysteryClue?: string;
-  changedOnShuffle?: boolean;
 }
 
 export interface ToyFactoryRevealSlot {
@@ -310,20 +339,21 @@ export interface ToyFactoryState {
   pairings: Array<{ sortingTeamId: TeamId; holdingTeamId: TeamId }>;
   usedDatasetIds: string[];
   selectedDatasetId: string | null;
+  categoryBoxIndex?: number | null;
+  categoryRevealEndsAt?: number | null;
   phase: ToyFactoryPhase;
   prepEndsAt: number | null;
-  bufferEndsAt: number | null;
   assignments: ToyFactoryAssignment[];
-  shuffleUsedByTeams: TeamId[];
-  shuffleUsedThisRound: boolean;
+  /** Saboteur teams that have used their 1-per-round Clock Blackout charge */
+  blackoutUsedByTeams: TeamId[];
+  /** Authoritative epoch ms when the 12s visual Clock Blackout ends */
+  blackoutEndAt: number | null;
+  /** Most recent Saboteur team that triggered Clock Blackout */
+  lastBlackoutTeamId?: TeamId | null;
   revealSlots: ToyFactoryRevealSlot[];
   mysterySpotlightActive?: boolean;
   /** Game 3: Host toggle to unlock and reveal assigned player cards on /play after timer/round ends */
   game3CardsUnlocked?: boolean;
-  /** Game 3: Configurable Shuffle phase timer in seconds (30 or 60) */
-  shuffleDurationSeconds?: 30 | 60;
-  /** Game 3: Which team is currently controlling/triggering the shuffle */
-  lastShuffleTeamId?: TeamId | null;
 }
 
 export type RoundStatus = 'IDLE' | 'ACTIVE' | 'LOCKED' | 'REVEALED';
@@ -392,6 +422,26 @@ export interface RoundConfig {
   doorRevealMode?: DoorRevealMode;
   cowardFreePick?: boolean;               // true เมื่อประมูล 0 ฿ (Coward's Tax): เปิดฟรีแต่ไม่ได้เงินรางวัล
   polarityChairs?: Record<string, TeamId>; // สำหรับบันทึกการนั่งเก้าอี้หน้ากระดาน (12 ตัว)
+  /** Game 1 Poll Mine Q3: Next expected descending rank (12 down to 1) */
+  pollMineExpectedRank?: number;
+  /** Game 1 Poll Mine Q3: Teams eliminated in <3 unopened doors endgame */
+  pollMineEliminatedTeams?: TeamId[];
+  /** Game 1 Poll Mine Q1/Q2: True when all 7 trap doors were opened ("หลบคำตอบหมด!") */
+  pollMineTrapExhausted?: boolean;
+  /** Game 1 Poll Mine: Winning team ID when Game 1 concludes */
+  pollMineWinnerTeamId?: TeamId | null;
+  /** Game 1 Poll Mine: Latest immediate turn feedback banner */
+  pollMineLastFeedback?: {
+    teamId: TeamId;
+    doorKey: string | null;
+    isSafe: boolean;
+    rank?: number;
+    deltaCoins: number;
+    deltaTorches: number;
+    message: string;
+    revived?: boolean;
+    eliminated?: boolean;
+  } | null;
 
   title: string;
   subtitle: string;
@@ -468,6 +518,8 @@ export interface RoundConfig {
   chronoFastFingerClaims?: Record<string, TeamId>;
   toyFactory?: ToyFactoryState;
   lastMan?: LastManStandingState;
+  /** Post-Registration Intro Sequence: Slide 1 ('MANSION') -> Slide 2 Single Game Hub ('HALL') */
+  introStep?: 'MANSION' | 'HALL';
   yearPenaltyPerDiff: number; // Coins lost per 1 year off (e.g. 50 or 150)
   yearFastestBonus: number;   // Bonus coins for closest/fastest
   activeTeamId?: TeamId;      // For Quixort live action team on stage
@@ -667,12 +719,13 @@ export type PlayerActionType =
   | 'PRESS_BUZZER'
   | 'BAILOUT_SHIELD'
   | 'SNAKE_PICK'
+  | 'POLL_MINE_PICK'
   | 'SPIN_WHEEL'
   | 'SETTLE_WHEEL_SPIN'
   | 'PLACE_CHRONO_TRAPS'
   | 'CLAIM_CHRONO_YEAR'
   | 'SELECT_TOY_DATASET'
-  | 'TOY_SHUFFLE'
+  | 'TOY_BLACKOUT'
   | 'LMS_SOUL_SACRIFICE'
   | 'LMS_MISERY_PULL'
   | 'LMS_BUY_ITEM'

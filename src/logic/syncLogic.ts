@@ -40,6 +40,7 @@ import {
   applyBailoutToState,
   applySnakePickToState,
 } from './doorsLogic';
+import { applyPollMinePick } from './pollMine';
 import { areAllActiveTeamsSubmitted } from './adminFlowLogic';
 import {
   applyLmsBuyItem,
@@ -48,7 +49,7 @@ import {
   applyLmsSoulSacrifice,
   applyLmsUseJetpack,
 } from './lastManLogic';
-import { applyToyDatasetSelection, applyToyFactoryShuffle } from './toyFactoryLogic';
+import { applyToyDatasetSelection, applyToyFactoryBlackout } from './toyFactoryLogic';
 
 const ROUND_SCOPED_ACTIONS = new Set<PlayerActionEvent['type']>([
   'SUBMIT_ANSWER',
@@ -58,7 +59,7 @@ const ROUND_SCOPED_ACTIONS = new Set<PlayerActionEvent['type']>([
   'PLACE_CHRONO_TRAPS',
   'CLAIM_CHRONO_YEAR',
   'SELECT_TOY_DATASET',
-  'TOY_SHUFFLE',
+  'TOY_BLACKOUT',
 ]);
 
 /**
@@ -371,6 +372,20 @@ export function applyPlayerAction(
       break;
     }
 
+    case 'POLL_MINE_PICK': {
+      const doorKey =
+        payload.doorKey === null || payload.doorKey === undefined
+          ? null
+          : String(payload.doorKey);
+      const res = applyPollMinePick(next, teamId, doorKey, hostNow);
+      ok = res.applied;
+      if (res.applied) {
+        next.teams = res.nextState.teams;
+        next.round = res.nextState.round;
+      }
+      break;
+    }
+
     case 'SPIN_WHEEL': {
       const spinRes = applyChronoWheelSpinToState(next, teamId, hostNow, {
         force: Boolean(payload.force),
@@ -416,13 +431,14 @@ export function applyPlayerAction(
         teamId,
         String(payload.datasetId || ''),
         hostNow,
-        Boolean(payload.force)
+        Boolean(payload.force),
+        typeof payload.boxIndex === 'number' ? payload.boxIndex : undefined
       );
       break;
     }
 
-    case 'TOY_SHUFFLE': {
-      ok = applyToyFactoryShuffle(next, teamId, hostNow, Boolean(payload.force));
+    case 'TOY_BLACKOUT': {
+      ok = applyToyFactoryBlackout(next, teamId, hostNow, Boolean(payload.force));
       break;
     }
 
@@ -647,8 +663,15 @@ function choicesMatchPresetStatic(
   return true;
 }
 
-function sanitizeChoiceForSync(choice: ChoiceOption, isRevealed: boolean): ChoiceOption {
-  if (isRevealed || choice.isOpened) {
+function sanitizeChoiceForSync(
+  choice: ChoiceOption,
+  isRevealed: boolean,
+  hideRankWhenOpened: boolean = false
+): ChoiceOption {
+  if (isRevealed) {
+    return choice;
+  }
+  if (choice.isOpened && !hideRankWhenOpened) {
     return choice;
   }
   const { rank: _r, votes: _v, isCorrect: _c, isTrap: _t, ...publicChoice } = choice;
@@ -817,8 +840,15 @@ export function stripStaticDataForSync(state: KrampusGameState): CompactSyncStat
     delete compactRound.safeRankMax;
     delete compactRound.targetYear;
 
+    const hideOpenedRankInPollMineQ12 =
+      state.round.gameStage === 'POLL_MINE' &&
+      (state.round.eightDoorsSubRound === 'SUB1_SURVIVAL' ||
+        state.round.eightDoorsSubRound === 'SUB2_SNAKE_DRAFT');
+
     if (compactRound.choices) {
-      compactRound.choices = compactRound.choices.map((c) => sanitizeChoiceForSync(c, false));
+      compactRound.choices = compactRound.choices.map((c) =>
+        sanitizeChoiceForSync(c, false, hideOpenedRankInPollMineQ12)
+      );
     }
 
     if (compactRound.snakeDraftPicks) {
@@ -850,6 +880,31 @@ export function stripStaticDataForSync(state: KrampusGameState): CompactSyncStat
       Object.keys(compactRound.chronoTeamSummaries).length === 0
     ) {
       delete compactRound.chronoTeamSummaries;
+    }
+  }
+
+  if (compactRound.toyFactory) {
+    if (compactRound.toyFactory.assignments?.length) {
+      compactRound.toyFactory = {
+        ...compactRound.toyFactory,
+        assignments: compactRound.toyFactory.assignments.map((a) => ({
+          memberName: a.memberName,
+          itemId: a.itemId,
+          label: '',
+          realValue: a.realValue,
+          isMystery: a.isMystery,
+        })),
+      };
+    }
+    if (compactRound.toyFactory.revealSlots?.length) {
+      compactRound.toyFactory = {
+        ...compactRound.toyFactory,
+        revealSlots: compactRound.toyFactory.revealSlots.map((s) => ({
+          ...s,
+          label: '',
+          mysteryClue: undefined,
+        })),
+      };
     }
   }
 
@@ -971,6 +1026,8 @@ export function stripStaticDataForSync(state: KrampusGameState): CompactSyncStat
   }
   if (state.round.gameStage !== 'QUIXORT') {
     delete compactRound.activeTeamId;
+  } else if (state.round.toyFactory) {
+    delete compactRound.choices;
   }
 
   if (preset) {
@@ -1225,6 +1282,15 @@ export function rehydrateStateFromLocal(
     : rawLastManPart2Questions.map((q) => ({
         ...q,
         correctKey: '' as unknown as LastManPart2Question['correctKey'],
+        ...(q.statements
+          ? {
+              statements: q.statements.map((s) => ({
+                index: s.index,
+                text: s.text,
+                isTrue: false,
+              })),
+            }
+          : {}),
       }));
 
   // 4. Rehydrate transactions (fill empty prevBalances for type safety on non-host clients)
@@ -1289,6 +1355,34 @@ export function rehydrateStateFromLocal(
     round: {
       ...baseRound,
       ...restRound,
+      ...(restRound.toyFactory
+        ? (() => {
+            const tfIn = restRound.toyFactory;
+            const ds = toyFactoryDatasets.find((d) => d.id === tfIn.selectedDatasetId);
+            const itemMap = new Map((ds?.items || []).map((it) => [it.id, it]));
+            return {
+              toyFactory: {
+                ...tfIn,
+                assignments: (tfIn.assignments || []).map((a) => {
+                  const ref = itemMap.get(a.itemId);
+                  return {
+                    ...a,
+                    label: a.label || ref?.label || '',
+                    mysteryClue: a.mysteryClue || ref?.mysteryClue,
+                  };
+                }),
+                revealSlots: (tfIn.revealSlots || []).map((s) => {
+                  const ref = itemMap.get(s.itemId);
+                  return {
+                    ...s,
+                    label: s.label || ref?.label || '',
+                    mysteryClue: s.mysteryClue || ref?.mysteryClue,
+                  };
+                }),
+              },
+            };
+          })()
+        : {}),
       ...(restRound.lastMan
         ? (() => {
             const baseLms = createInitialLastManState(nextTeams);

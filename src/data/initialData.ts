@@ -145,7 +145,7 @@ export function scoreChronoTeam(
       netTraps,
     };
   }
-  const basePenalty = Math.min(1000, diff * 100);
+  const basePenalty = Math.min(600, diff * 100);
   const penalty = basePenalty * penaltyMult;
   return {
     diff,
@@ -1070,8 +1070,13 @@ export const DEFAULT_LAST_MAN_PART2_QUESTIONS: LastManPart2Question[] = [
       { key: 'B', label: 'ขนของมันมีสีขาวทึบและผิวหนังใต้ขนเป็นสีชมพู' },
       { key: 'C', label: 'จำศีลหลับยาวตลอดฤดูหนาวทุกตัวทั้งตัวผู้และตัวเมีย' },
     ],
+    statements: [
+      { index: 0, text: 'หมีขั้วโลกอาศัยอยู่เฉพาะขั้วโลกเหนือ ไม่เคยเจอกับเพนกวินในธรรมชาติ', isTrue: true },
+      { index: 1, text: 'ขนหมีขั้วโลกโปร่งแสง (ไม่มีสี) และผิวหนังใต้ขนเป็นสีดำสนิท', isTrue: true },
+      { index: 2, text: 'หมีขั้วโลกตัวผู้จำศีลหลับยาวตลอดฤดูหนาวเหมือนตัวเมียตั้งท้อง', isTrue: false },
+    ],
     correctKey: 'A',
-    durationSeconds: 60,
+    durationSeconds: 40,
   },
   {
     id: 'lms-p2-2',
@@ -1082,8 +1087,13 @@ export const DEFAULT_LAST_MAN_PART2_QUESTIONS: LastManPart2Question[] = [
       { key: 'B', label: 'วันขอบคุณพระเจ้า (Thanksgiving)' },
       { key: 'C', label: 'วันวาเลนไทน์ (Valentine Day)' },
     ],
+    statements: [
+      { index: 0, text: 'เพลง Jingle Bells เดิมแต่งขึ้นเพื่อเทศกาลวันขอบคุณพระเจ้า (Thanksgiving)', isTrue: true },
+      { index: 1, text: 'ในเนื้อเพลง Jingle Bells ไม่มีคำว่า Christmas ปรากฏอยู่เลยแม้แต่คำเดียว', isTrue: true },
+      { index: 2, text: 'เพลง Jingle Bells เป็นเพลงแรกที่ถูกเปิดออกอากาศจากสถานีอวกาศนานาชาติ (ISS)', isTrue: false },
+    ],
     correctKey: 'B',
-    durationSeconds: 60,
+    durationSeconds: 40,
   },
   {
     id: 'lms-p2-3',
@@ -1094,8 +1104,13 @@ export const DEFAULT_LAST_MAN_PART2_QUESTIONS: LastManPart2Question[] = [
       { key: 'B', label: 'ฟิลิปปินส์' },
       { key: 'C', label: 'ญี่ปุ่น' },
     ],
+    statements: [
+      { index: 0, text: 'แคมเปญ "Kurisumasu ni wa Kentakkii!" เกิดขึ้นครั้งแรกที่ประเทศญี่ปุ่น', isTrue: true },
+      { index: 1, text: 'คนญี่ปุ่นนิยมกินไก่ทอด KFC ในวันคริสต์มาสตั้งแต่ยุค 1970 จนต้องจองล่วงหน้า', isTrue: true },
+      { index: 2, text: 'ในญี่ปุ่นวันคริสต์มาส (25 ธ.ค.) ถือเป็นวันหยุดราชการประจำปีทั่วประเทศ', isTrue: false },
+    ],
     correctKey: 'C',
-    durationSeconds: 60,
+    durationSeconds: 40,
   },
   {
     id: 'lms-p2-4',
@@ -1175,7 +1190,7 @@ export function createInitialLastManState(teams: Record<TeamId, Team>): LastManS
   const teamStates = {} as Record<TeamId, LastManTeamState>;
   TEAM_ORDER.forEach((tid) => {
     const cursed = Boolean(teams[tid]?.toyFactoryCurse);
-    const startingHearts = cursed ? 3 : 4;
+    const startingHearts = cursed ? 2 : 3;
     teamStates[tid] = {
       hearts: startingHearts,
       isGhost: false,
@@ -1184,6 +1199,7 @@ export function createInitialLastManState(teams: Record<TeamId, Team>): LastManS
       activeCurse: null,
       jetpacks: 0,
       step: 0,
+      isDarkFogged: false,
     };
   });
   return {
@@ -1194,6 +1210,8 @@ export function createInitialLastManState(teams: Record<TeamId, Team>): LastManS
     winnerTeamId: null,
     miseryPullTeamId: null,
     miseryEndsAt: null,
+    activeMinigame: null,
+    lastMinigame: null,
     roundStock: createDefaultLastManRoundStock(),
     gameStock: {
       HELL_CHAINS: 2,

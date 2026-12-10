@@ -47,6 +47,8 @@ export const Game1DoorsWorkspace: React.FC<Game1DoorsWorkspaceProps> = ({
     calculateAndAwardOfflineChairs,
     setGame1DoorRevealMode,
     revealAllDoors,
+    submitPollMinePick,
+    setGame1TurnDuration,
   } = useGame();
 
   const { round, presets, teams } = state;
@@ -212,21 +214,21 @@ export const Game1DoorsWorkspace: React.FC<Game1DoorsWorkspaceProps> = ({
               [
                 {
                   sub: 'SUB1_SURVIVAL' as EightDoorsSubRound,
-                  tag: 'ด่านย่อยที่ 1',
-                  title: 'Snake Draft 1 (1→4→1 • #1–#3)',
-                  subText: 'ถูก +300 ฿ / ผิด -1 🔥 / ไม่เจอ -200 ฿',
+                  tag: 'ข้อที่ 1 (Top 5)',
+                  title: 'Snake Draft 1 (1→4→1 • #1–#5)',
+                  subText: 'ถูก +200 ฿, +1 🔥 / พลาด -1 🔥 / 7 กับดัก -200 ฿ ทุกทีม',
                 },
                 {
                   sub: 'SUB2_SNAKE_DRAFT' as EightDoorsSubRound,
-                  tag: 'ด่านย่อยที่ 2',
-                  title: 'Snake Draft 2 (4→1→4 • #2–#4)',
-                  subText: 'ระวัง #1 คือกับดัก! ถูก +300 ฿ / พลาด -1 🔥',
+                  tag: 'ข้อที่ 2 (Middle 5)',
+                  title: 'Reverse Snake (4→1→4 • #3–#7)',
+                  subText: 'ระวัง #1–#2 คือกับดัก! ถูก +200 ฿, +1 🔥 / พลาด -1 🔥',
                 },
                 {
                   sub: 'SUB3_POLARITY' as EightDoorsSubRound,
-                  tag: `ด่านย่อยที่ 3 (เก้าอี้ ${round.choiceCount} ตัว)`,
-                  title: `Polarity (#1 & #${round.choiceCount})`,
-                  subText: 'รอบเก้าอี้ดนตรี • นั่งถูก 1 ตัว +300 ฿ / ถูกคู่ +700 ฿',
+                  tag: 'ข้อที่ 3 (Final Online)',
+                  title: 'Sequential #12 ➔ #1 (เล่นบนมือถือ)',
+                  subText: 'เปิดเรียง #12 ลงมา #1 (ผิด -1 🔥 & ปิดกลับ • เหลือ <3 บานตกรอบ)',
                 },
               ] as const
             ).map((item) => {
@@ -249,6 +251,46 @@ export const Game1DoorsWorkspace: React.FC<Game1DoorsWorkspaceProps> = ({
                 </SafeActionButton>
               );
             })}
+          </div>
+
+          {/* Poll Mine Turn Duration (20s / 25s / 30s) & Timeout Trigger */}
+          <div className="rounded-xl bg-slate-900 border border-slate-800 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2 text-xs font-bold text-slate-300">
+              <span>⏱️ เวลาต่อตา:</span>
+              {([20, 25, 30] as const).map((sec) => (
+                <button
+                  key={sec}
+                  type="button"
+                  onClick={() => setGame1TurnDuration(sec)}
+                  className={`px-2.5 py-1 rounded-lg font-mono font-black border transition cursor-pointer ${
+                    round.durationSeconds === sec
+                      ? 'bg-amber-400 text-slate-950 border-white'
+                      : 'bg-slate-950 text-slate-300 border-slate-700 hover:border-slate-500'
+                  }`}
+                >
+                  {sec} วิ
+                </button>
+              ))}
+              {subRound === 'SUB3_POLARITY' && (
+                <span className="ml-2 px-2.5 py-1 rounded-lg bg-emerald-950/70 border border-emerald-500/40 text-emerald-300 font-black">
+                  เป้าหมาย: #{round.pollMineExpectedRank ?? 12}
+                </span>
+              )}
+            </div>
+
+            {round.status === 'ACTIVE' && snakeOrder.length > 0 && (
+              <SafeActionButton
+                type="button"
+                showSpinner={false}
+                onClick={() => {
+                  const activeTid = snakeOrder[snakeIdx % snakeOrder.length];
+                  if (activeTid) submitPollMinePick(activeTid, null);
+                }}
+                className="px-3 py-1.5 rounded-xl bg-rose-900/80 hover:bg-rose-800 border border-rose-500/60 text-rose-100 text-xs font-black cursor-pointer"
+              >
+                ⏱️ หมดเวลาตานี้ (Timeout -1 🔥)
+              </SafeActionButton>
+            )}
           </div>
 
           {/* 4-Step Linear Wizard */}
@@ -1063,6 +1105,46 @@ export const Game1DoorsWorkspace: React.FC<Game1DoorsWorkspaceProps> = ({
                 </div>
               );
             })}
+          </div>
+
+          {/* Poll Mine Turn Duration (20s / 25s / 30s) & Timeout Trigger */}
+          <div className="rounded-xl bg-slate-900 border border-slate-800 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2 text-xs font-bold text-slate-300">
+              <span>⏱️ เวลาต่อตา:</span>
+              {([20, 25, 30] as const).map((sec) => (
+                <button
+                  key={sec}
+                  type="button"
+                  onClick={() => setGame1TurnDuration(sec)}
+                  className={`px-2.5 py-1 rounded-lg font-mono font-black border transition cursor-pointer ${
+                    round.durationSeconds === sec
+                      ? 'bg-amber-400 text-slate-950 border-white'
+                      : 'bg-slate-950 text-slate-300 border-slate-700 hover:border-slate-500'
+                  }`}
+                >
+                  {sec} วิ
+                </button>
+              ))}
+              {subRound === 'SUB3_POLARITY' && (
+                <span className="ml-2 px-2.5 py-1 rounded-lg bg-emerald-950/70 border border-emerald-500/40 text-emerald-300 font-black">
+                  เป้าหมาย: #{round.pollMineExpectedRank ?? 12}
+                </span>
+              )}
+            </div>
+
+            {round.status === 'ACTIVE' && snakeOrder.length > 0 && (
+              <SafeActionButton
+                type="button"
+                showSpinner={false}
+                onClick={() => {
+                  const activeTid = snakeOrder[snakeIdx % snakeOrder.length];
+                  if (activeTid) submitPollMinePick(activeTid, null);
+                }}
+                className="px-3 py-1.5 rounded-xl bg-rose-900/80 hover:bg-rose-800 border border-rose-500/60 text-rose-100 text-xs font-black cursor-pointer"
+              >
+                ⏱️ หมดเวลาตานี้ (Timeout -1 🔥)
+              </SafeActionButton>
+            )}
           </div>
         </div>
       )}

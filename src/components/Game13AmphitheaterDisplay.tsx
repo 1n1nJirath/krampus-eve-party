@@ -23,11 +23,8 @@ function getTeamCharSrc(team: Team | undefined, tid: TeamId): string {
   return `/art/char-${slot}.png`;
 }
 
-function formatMMSS(sec: number): string {
-  const clamped = Math.max(0, Math.floor(sec));
-  const m = Math.floor(clamped / 60);
-  const s = clamped % 60;
-  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+function formatPureSeconds(sec: number): string {
+  return String(Math.max(0, Math.floor(sec)));
 }
 
 /**
@@ -196,12 +193,20 @@ export const Game13AmphitheaterDisplay: React.FC<Game13AmphitheaterDisplayProps>
   const ringDash = (ringCircumference * Math.min(secondsLeft, totalSec)) / totalSec;
   const isUrgent = isActive && secondsLeft > 0 && secondsLeft <= 10;
 
+  const expectedRank = round.pollMineExpectedRank ?? 12;
+  const eliminatedSet = new Set<TeamId>(round.pollMineEliminatedTeams || []);
+  const q3Order = round.snakeDraftOrder || TEAM_ORDER;
+  const q3Idx = round.snakeDraftIndex ?? 0;
+  const activeQ3TeamId = isActive && q3Order.length > 0 ? q3Order[q3Idx % q3Order.length] : null;
+  const lastFeedback = round.pollMineLastFeedback;
+
   const renderDoor = (choice: DoorChoice, idx: number) => {
     const rank = choice.rank ?? 0;
     const doorRevealed = isRevealed || Boolean(choice.isOpened);
     const isRank1 = doorRevealed && rank === 1;
     const isRankLast = doorRevealed && rank > 0 && rank === count;
-    const isWinner = isRank1 || isRankLast;
+    const isExactOpened = Boolean(choice.isOpened);
+    const isWinner = isRank1 || isExactOpened;
     const assignedTeams = assignments[idx] || [];
     const hasAssignedTeam = assignedTeams.length > 0;
     const isWrongPicked = doorRevealed && !isWinner && hasAssignedTeam;
@@ -260,8 +265,8 @@ export const Game13AmphitheaterDisplay: React.FC<Game13AmphitheaterDisplayProps>
                       'radial-gradient(ellipse 70% 75% at 50% 30%, rgba(255,226,138,0.48) 0%, transparent 72%)',
                   }}
                 />
-                <div className="relative z-10 px-3 py-0.5 rounded-full bg-[#F6C76A] text-[#1A0F0A] font-black text-xs xl:text-sm shadow">
-                  ★ อันดับ #{rank}
+                <div className="relative z-10 px-3 py-0.5 rounded-full bg-[#F6C76A] text-[#1A0F0A] font-black text-base xl:text-lg shadow">
+                  ★ #{rank}
                 </div>
 
                 {hasAssignedTeam ? (
@@ -305,8 +310,8 @@ export const Game13AmphitheaterDisplay: React.FC<Game13AmphitheaterDisplayProps>
             {/* 2. WRONG DOOR PICKED BY A TEAM (#2–#11 with team assigned -> KRAMPUS AMBUSH!) */}
             {doorRevealed && isWrongPicked && (
               <>
-                <div className="relative z-10 px-3 py-0.5 rounded-full bg-[#4A0E17] border border-[#FF7B89] text-[#FFE4E6] font-black text-xs xl:text-sm shadow">
-                  อันดับ #{rank || '-'}
+                <div className="relative z-10 px-3 py-0.5 rounded-full bg-[#4A0E17] border border-[#FF7B89] text-[#FFE4E6] font-black text-base xl:text-lg shadow">
+                  #{rank || '-'}
                 </div>
 
                 <div className="relative z-10 flex-1 flex flex-col items-center justify-end w-full min-h-0">
@@ -343,8 +348,8 @@ export const Game13AmphitheaterDisplay: React.FC<Game13AmphitheaterDisplayProps>
             {/* 3. UNSELECTED MIDDLE DOOR (#2–#11 no team assigned -> Clean Vertical Stack) */}
             {doorRevealed && isUnselectedMiddle && (
               <div className="relative z-10 w-full h-full flex flex-col items-center justify-center text-center gap-2 px-2">
-                <span className="text-lg xl:text-2xl font-black tabular-nums text-[#F6C76A]">
-                  อันดับ #{rank || '-'}
+                <span className="text-2xl xl:text-3xl font-black tabular-nums text-[#F6C76A]">
+                  #{rank || '-'}
                 </span>
                 <span className="text-xs xl:text-sm font-bold text-[#F3E8D2]/85 line-clamp-2 leading-snug">
                   {choice.label}
@@ -460,8 +465,13 @@ export const Game13AmphitheaterDisplay: React.FC<Game13AmphitheaterDisplayProps>
                 className="font-bold tracking-wide text-[#F6C76A]"
                 style={{ fontSize: 'clamp(1rem, 1.55vw, 2rem)' }}
               >
-                ห้อง 1 · ประตูวัดใจ {count} บาน
+                ห้อง 1 · ประตูวัดใจ {count} บาน (รอบตัดสิน #12 ➔ #1)
               </span>
+              {activeQ3TeamId && (
+                <span className="px-3 py-0.5 rounded-full bg-emerald-500/25 border border-emerald-400 text-emerald-200 text-xs md:text-sm font-black">
+                  🎯 ตาของ {getDisplayTeamLabel(teams[activeQ3TeamId], activeQ3TeamId)} • กำลังหา #{expectedRank}
+                </span>
+              )}
               {round.status === 'IDLE' && round.questionPreviewOpen && (
                 <span className="text-xs md:text-sm font-extrabold text-[#F6C76A]/90">
                   · 👁️ เปิดโจทย์แล้ว (รอเริ่มจับเวลา)
@@ -479,9 +489,32 @@ export const Game13AmphitheaterDisplay: React.FC<Game13AmphitheaterDisplayProps>
               {round.questionText || round.title}
             </h1>
 
-            <p className="text-xs md:text-base font-bold text-[#F6C76A]/95">
-              เปิดถูก #1 หรือ #{count} รับ +300 ฿ · ถูกคู่ +700 ฿
-            </p>
+            <div className="flex flex-wrap items-center gap-4 text-xs md:text-sm font-bold text-[#F6C76A]/95">
+              <span>เปิดเรียงจาก #12 ➔ #1 บนมือถือ (ผิด -1 🔥 และปิดประตูกลับ)</span>
+              <span className="text-[#E6D8C6]">
+                {TEAM_ORDER.map((tid) => {
+                  const t = teams[tid];
+                  const isElim = eliminatedSet.has(tid);
+                  return `${getDisplayTeamLabel(t, tid)}: ${isElim ? '💀 ตกรอบ' : `🔥 x${t.shields}`}`;
+                }).join('  ·  ')}
+              </span>
+            </div>
+            {lastFeedback && (
+              <div
+                className={`inline-block px-4 py-1 rounded-full text-xs md:text-sm font-black ${
+                  lastFeedback.isSafe
+                    ? 'bg-emerald-500/25 text-emerald-200 border border-emerald-400'
+                    : 'bg-rose-950/90 text-rose-200 border border-rose-400'
+                }`}
+              >
+                {getDisplayTeamLabel(teams[lastFeedback.teamId], lastFeedback.teamId)}: {lastFeedback.message}
+              </div>
+            )}
+            {isRevealed && round.pollMineWinnerTeamId && (
+              <div className="inline-block ml-2 px-4 py-1 rounded-full bg-[#F6C76A] text-[#120D0D] text-xs md:text-sm font-black shadow">
+                👑 ผู้ชนะเกม 1: {getDisplayTeamLabel(teams[round.pollMineWinnerTeamId], round.pollMineWinnerTeamId)}
+              </div>
+            )}
           </div>
 
           {/* Top-Right Large Circular Gold Countdown Timer (MM:SS) */}
@@ -525,16 +558,16 @@ export const Game13AmphitheaterDisplay: React.FC<Game13AmphitheaterDisplayProps>
               />
             </svg>
             <span
-              aria-label={`เหลือเวลา ${formatMMSS(secondsLeft)}`}
+              aria-label={`เหลือเวลา ${formatPureSeconds(secondsLeft)} วินาที`}
               className={`relative font-black tabular-nums leading-none ${
-                isUrgent ? 'text-[#FF9A9A] animate-pulse' : 'text-[#F8F1E3]'
+                isUrgent ? 'text-[#E11D48] animate-pulse' : 'text-[#F8F1E3]'
               }`}
               style={{
-                fontSize: 'clamp(1.35rem, 1.95vw, 2.5rem)',
+                fontSize: 'clamp(1.75rem, 2.5vw, 3.2rem)',
                 textShadow: '0 3px 12px rgba(0,0,0,0.9)',
               }}
             >
-              {formatMMSS(secondsLeft)}
+              {formatPureSeconds(secondsLeft)}
             </span>
           </div>
         </header>

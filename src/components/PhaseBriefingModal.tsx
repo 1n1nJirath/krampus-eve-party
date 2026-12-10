@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
-import { BookOpen, Play, Eye, EyeOff, Sparkles, Coins, AlertTriangle } from 'lucide-react';
+import React from 'react';
+import { Play } from 'lucide-react';
 import { RoundConfig } from '../types/game';
-import { SafeActionButton } from './SafeActionButton';
+import { MANOR_ASSETS } from '../config/manorAssets';
+import { Game4RulesOverlay } from './Game4RulesOverlay';
 
 export type PhaseBriefingKey =
   | 'POLL_MINE:SUB1_SURVIVAL'
@@ -14,203 +15,408 @@ export type PhaseBriefingKey =
   | 'TRIVIA_MURDER:PART1'
   | 'TRIVIA_MURDER:PART2';
 
-interface PhaseBriefingSpec {
-  gameBadge: string;
+interface BoxlessRuleSlideSpec {
+  breadcrumb: string;
   title: string;
-  subtitle: string;
-  artImage: string;
-  rules: string[];
-  rewards: string;
-  penalties: string;
-  demoTitle: string;
-  demoPrompt: string;
-  demoChoices: string[];
-  demoAnswer: string;
+  subtitle?: string;
+  krampusQuote: string;
+  bgArt: string;
+  bullets: [string, string, string];
+  bottomStrip: Array<{ label: string; value: string; tone?: 'gold' | 'crimson' | 'emerald' }>;
 }
 
-const BRIEFING_DATA: Record<PhaseBriefingKey, PhaseBriefingSpec> = {
+const SLIDE_SPECS: Record<
+  Exclude<PhaseBriefingKey, 'TRIVIA_MURDER:PART1' | 'TRIVIA_MURDER:PART2'>,
+  BoxlessRuleSlideSpec
+> = {
   'POLL_MINE:SUB1_SURVIVAL': {
-    gameBadge: 'เกมที่ 1 • ด่านย่อยที่ 1/3',
-    title: 'ห้อง 1 · โถงประตู 12 บาน (Snake Draft 1)',
-    subtitle: 'ทายผลโพลมหาชน 12 ประตู (A–L) — ตามล่าอันดับยอดนิยม #1 – #4',
-    artImage: '/assets/art/bg-game1-doors.webp',
-    rules: [
-      'Host จะเปิดโจทย์ให้ทุกคนอ่านก่อน แล้วจึงกดเริ่มจับเวลา (คิดได้กลุ่มละ 90 วินาที)',
-      'ผลัดกันเปิดประตูกลุ่มละ 2 บาน ตามคิว 1 ➔ 2 ➔ 3 ➔ 4 ➔ 4 ➔ 3 ➔ 2 ➔ 1',
-      'เมื่อกดเลือกคำตอบแล้ว ระบบจะเด้งถามยืนยัน จากนั้นจอใหญ่จะซูมเปิดประตูเฉลยและหยุดรอ Host กดกลุ่มถัดไป',
+    breadcrumb: 'กติกา · ห้อง 1 · คำถามที่ 1–2',
+    title: 'โถงประตู 12 บาน',
+    subtitle: 'ข้อ 1: หาอันดับ #1–#5 · ข้อ 2: หาอันดับ #3–#7 (เล่นออนไลน์)',
+    krampusQuote: 'หลังประตูมีคำตอบยอดนิยม หาเป้าหมายให้เจอ!',
+    bgArt: MANOR_ASSETS.backgrounds.game1Doors,
+    bullets: [
+      'ผลัดกันเปิดประตูผ่านมือถือ ทีมละ 2 เทิร์น (Snake Draft)',
+      'เปิดเจอประตูเป้าหมาย 5 บาน รับเงิน + คบเพลิงทันที (ยังไม่เฉลยเลขจนจบข้อ)',
+      'เปิดพลาดเสีย -1 คบเพลิง · ไฟหมดบังคับจ่าย -500 ฿ (+2 คบเพลิง)',
     ],
-    rewards: 'เป้าหมาย: เปิดประตูให้ตรงกับอันดับยอดนิยม #1–#4 รับทันที +300 ฿ (ต่อบาน)',
-    penalties: 'บทลงโทษ: เปิดพลาดโดนหัก -1 ลูกไฟ 🔥 • หากลูกไฟเหลือ 0 ต้องแลก 500 ฿ เพื่อจุดไฟคืนชีพ +2 🔥 • เปิดครบ 2 บานไม่เจอเลยโดนหัก -200 ฿',
-    demoTitle: 'ตัวอย่างข้อ Demo: "ของขวัญวันคริสต์มาสที่คนไม่อยากได้ที่สุด?"',
-    demoPrompt: 'มีประตู A–L (12 บาน) ให้เลือก — ลองทายดูว่า 4 อันดับแรกที่คนตอบเยอะสุดคือข้อไหน?',
-    demoChoices: ['A. คุกกี้กล่องแดง', 'B. แก้วน้ำ/มัก', 'C. ผ้าขนหนู', 'D. ปฏิทินตั้งโต๊ะ'],
-    demoAnswer: 'เฉลย Demo: อันดับ #1–#4 คือประตูปลอดภัย เปิดถูกปุ๊บรับ +300 ฿!',
+    bottomStrip: [
+      { label: 'เจอเป้าหมาย', value: '+200 · +1 🔥', tone: 'gold' },
+      { label: 'เปิดพลาด', value: '-1 🔥', tone: 'crimson' },
+      { label: 'หลบคำตอบหมด', value: '-200 ทุกทีม', tone: 'crimson' },
+      { label: 'จุดไฟใหม่ 2 ดวง', value: '-500', tone: 'crimson' },
+    ],
   },
   'POLL_MINE:SUB2_SNAKE_DRAFT': {
-    gameBadge: 'เกมที่ 1 • ด่านย่อยที่ 2/3',
-    title: 'ห้อง 1 · โถงประตู 12 บาน (Snake Draft 2)',
-    subtitle: 'พลิกลำดับงูเลื้อย (4-3-2-1-1-2-3-4) — ตามล่าอันดับกลาง #3 – #6',
-    artImage: '/assets/art/bg-game1-doors.webp',
-    rules: [
-      'รอบนี้ลำดับกลับด้าน! ทีม 4 เริ่มก่อน: 4 ➔ 3 ➔ 2 ➔ 1 ➔ 1 ➔ 2 ➔ 3 ➔ 4 (คิดได้กลุ่มละ 90 วินาที)',
-      'ระวัง! อันดับ #1 และ #2 ไม่ใช่คำตอบที่ปลอดภัยในรอบนี้ — เป้าหมายคืออันดับ #3 ถึง #6 เท่านั้น',
-      'เมื่อยืนยันคำตอบ จอใหญ่จะซูมเปิดประตูเฉลยทันทีและรอ Host กด "กลุ่มถัดไป" เพื่อเปิดให้ทีมถัดไปตอบ',
+    breadcrumb: 'กติกา · ห้อง 1 · คำถามที่ 1–2',
+    title: 'โถงประตู 12 บาน',
+    subtitle: 'ข้อ 1: หาอันดับ #1–#5 · ข้อ 2: หาอันดับ #3–#7 (เล่นออนไลน์)',
+    krampusQuote: 'หลังประตูมีคำตอบยอดนิยม หาเป้าหมายให้เจอ!',
+    bgArt: MANOR_ASSETS.backgrounds.game1Doors,
+    bullets: [
+      'ผลัดกันเปิดประตูผ่านมือถือ ทีมละ 2 เทิร์น (Snake Draft)',
+      'เปิดเจอประตูเป้าหมาย 5 บาน รับเงิน + คบเพลิงทันที (ยังไม่เฉลยเลขจนจบข้อ)',
+      'เปิดพลาดเสีย -1 คบเพลิง · ไฟหมดบังคับจ่าย -500 ฿ (+2 คบเพลิง)',
     ],
-    rewards: 'เป้าหมาย: เปิดถูกประตูอันดับ #3, #4, #5 หรือ #6 รับทันที +300 ฿ (ต่อบาน)',
-    penalties: 'บทลงโทษ: เปิดพลาด (รวมถึงเผลอเปิดโดน #1–#2!) โดนหัก -1 🔥 • ลูกไฟหมด 0 ต้องจุดไฟคืนชีพ -500 ฿ ได้ +2 🔥 • ไม่เจอเลย -200 ฿',
-    demoTitle: 'ตัวอย่างข้อ Demo: "เมนูยอดฮิตในงานปาร์ตี้คริสต์มาส?"',
-    demoPrompt: 'ถ้า #1 คือ "ไก่ย่าง" และ #2 คือ "หมูกระทะ" รอบนี้เปิดเจอ #1–#2 ถือว่าผิด! ต้องเล็ง #3–#6:',
-    demoChoices: ['#1 ไก่ย่าง (❌ กับดัก!)', '#3 พิซซ่า (✅ +300 ฿)', '#4 เค้กขอนไม้ (✅ +300 ฿)', '#5 เฟรนช์ฟรายส์ (✅ +300 ฿)'],
-    demoAnswer: 'เฉลย Demo: ต้องกะจังหวะเลือก "ยอดนิยมรองลงมา" (#3–#6) อย่าเผลอจิ้มอันดับ #1–#2!',
+    bottomStrip: [
+      { label: 'เจอเป้าหมาย', value: '+200 · +1 🔥', tone: 'gold' },
+      { label: 'เปิดพลาด', value: '-1 🔥', tone: 'crimson' },
+      { label: 'หลบคำตอบหมด', value: '-200 ทุกทีม', tone: 'crimson' },
+      { label: 'จุดไฟใหม่ 2 ดวง', value: '-500', tone: 'crimson' },
+    ],
   },
   'POLL_MINE:SUB3_POLARITY': {
-    gameBadge: 'เกมที่ 1 • ด่านย่อยที่ 3/3 (OFFLINE CHAIRS)',
-    title: 'Polarity (#1 & #12) • เก้าอี้ดนตรีวัดใจหน้าห้อง',
-    subtitle: 'วางมือถือแล้ววิ่งไปนั่งเก้าอี้ 1 (A) ถึง 12 (L) ตามหาอันดับ #1 (มากสุด) หรือ #สุดท้าย (น้อยสุด)!',
-    artImage: '/assets/art/bg-game1-doors.webp',
-    rules: [
-      'รอบออฟไลน์! ไม่ต้องกดบนมือถือ — บนจอใหญ่จะแสดงตัวเลือกเรียงซ้ายไปขวาตรงกับเก้าอี้จริงหน้าห้อง',
-      'ตัวแทนแต่ละกลุ่มวิ่งไปนั่งเก้าอี้ที่คิดว่าเป็น "อันดับ #1 (มากที่สุด)" หรือ "อันดับสุดท้าย (น้อยที่สุด)" (1 ทีม ต่อ 1 เก้าอี้)',
-      'หมดเวลา Admin จะกดบันทึกเก้าอี้ที่แต่ละกลุ่มนั่ง และเปิดเฉลยเพื่อแจกเหรียญทันที!',
+    breadcrumb: 'กติกา · ห้อง 1 · รอบตัดสิน (ข้อที่ 3)',
+    title: 'โถงประตู 12 บาน',
+    subtitle: 'รอบนี้: เปิดไล่ลำดับ #12 ➔ #1 ออนไลน์ในมือถือ!',
+    krampusQuote: 'เปิดไล่จาก #12 ไป #1 ห้ามข้ามลำดับล่ะ~',
+    bgArt: MANOR_ASSETS.backgrounds.game1Doors,
+    bullets: [
+      'วนคิวทีม 1 ➔ 4 กดเปิดประตูในมือถือ ไล่จากอันดับ #12 ไป #1 เป๊ะๆ',
+      'ถูกลำดับประตูเปิดค้าง · ผิดลำดับเสีย -1 🔥 แล้วประตูปิดกลับ',
+      'เหลือไม่ถึง 3 บานแล้วคบเพลิงหมด ตกรอบทันที!',
     ],
-    rewards: 'เป้าหมาย: นั่งถูกขั้ว 1 อันดับ (#1 หรือ #สุดท้าย) รับ +300 ฿ • เหมาถูกทั้ง 2 ขั้ว รับ +700 ฿!',
-    penalties: 'บทลงโทษ: ไม่มีหักลูกไฟ 🔥 ในรอบเก้าอี้ดนตรี — แต่ถ้านั่งผิดเก้าอี้จะได้ 0 ฿',
-    demoTitle: 'ตัวอย่างข้อ Demo: "สิ่งที่คนมักทำเป็นอันดับแรกเมื่อตื่นเช้าวันคริสต์มาส?"',
-    demoPrompt: 'เก้าอี้ 1 (A) ถึง เก้าอี้ 8 (H) เรียงหน้าห้อง — เล็งเก้าอี้ที่เป็น #1 หรือ #8 แล้ววิ่งไปนั่งเลย!',
-    demoChoices: ['เก้าอี้ #1 เปิดดูของขวัญใต้ต้นสน (🌟 มากสุด)', 'เก้าอี้ #8 ออกไปวิ่งมาราธอน 5 โล (💀 น้อยสุด)'],
-    demoAnswer: 'เฉลย Demo: ทีมที่นั่งเก้าอี้ตรงกับ #1 หรือ #8 รับรางวัลทันที!',
+    bottomStrip: [
+      { label: 'ถูกลำดับ', value: 'ปลดล็อกขั้นถัดไป', tone: 'emerald' },
+      { label: 'ผิดลำดับ', value: '-1 🔥 (ปิดกลับ)', tone: 'crimson' },
+      { label: 'ไฟหมด (<3 บาน)', value: 'ตกรอบทันที', tone: 'crimson' },
+    ],
   },
   'TIMEJINX:CHRONO_SUB1_CLASSIC': {
-    gameBadge: 'เกมที่ 2 • ด่านย่อยที่ 1/3',
-    title: 'Classic Chrono (กงล้อกาลเวลา • 60 วินาที)',
-    subtitle: 'เลื่อน Slider ทายปี ค.ศ. / พ.ศ. อย่างอิสระ (ทีละ 1 ปี) — แสดงผลถูก/ผิดหลังจบข้อ',
-    artImage: '/art/winter-forest.png',
-    rules: [
-      'Host จะเปิดคำถามให้ดูก่อนเริ่มจับเวลา 60 วินาที — เมื่อทุกทีมส่งครบ เวลาจะหยุดอัตโนมัติ!',
-      'ทุกทีมเลื่อน Slider บนมือถือเพื่อทายปีของเหตุการณ์ให้ใกล้เคียงที่สุด (Step ทีละ 1 ปี)',
-      'คำนวณคะแนนจากความคลาดเคลื่อนเทียบกับปีเฉลย (แสดงเฉพาะถูก/ผิดและเหรียญที่ได้-เสีย ยังไม่โชว์อันดับรวม)',
+    breadcrumb: 'กติกา · ห้อง 2',
+    title: 'โรงหนังย้อนเวลา',
+    krampusQuote: 'ทายว่าเรื่องบนจอเกิดปีไหน ยิ่งใกล้ ยิ่งได้เยอะ~',
+    bgArt: MANOR_ASSETS.backgrounds.game2Cinema,
+    bullets: [
+      'อ่านคำถามบนจอหนัง เลือกปีในมือถือ',
+      'ตัวอย่าง: ปีจริง 2007 ยิ่งใกล้ยิ่งได้เยอะ',
+      'ห่างตั้งแต่ 3 ปีขึ้นไป โดนหักปีละ 100 ฿',
     ],
-    rewards: 'ตรงเป๊ะ +600 ฿ • ห่าง ±1 ปี +300 ฿ • ห่าง ±2 ปี 0 ฿ (รอดตัว)',
-    penalties: 'ห่างตั้งแต่ 3 ปีขึ้นไป: โดนหัก -100 ฿ ต่อปีที่ห่าง (หักสูงสุด -1,000 ฿)',
-    demoTitle: 'ตัวอย่างข้อ Demo: "ภาพยนตร์ Home Alone ภาคแรกเข้าฉายในปี ค.ศ. ใด?"',
-    demoPrompt: 'ลองเล็งปีในช่วง 1985 – 1995 ดูครับ:',
-    demoChoices: ['ถ้าตอบ 1990 ➔ ตรงเป๊ะ (+600 ฿)', 'ถ้าตอบ 1989 / 1991 ➔ ±1 ปี (+300 ฿)', 'ถ้าตอบ 1988 / 1992 ➔ ±2 ปี (0 ฿)', 'ถ้าตอบ 1985 ➔ ห่าง 5 ปี (-500 ฿)'],
-    demoAnswer: 'เฉลย Demo: ปี ค.ศ. 1990! ยิ่งห่างยิ่งโดนหักหนัก สูงสุด -1,000 ฿ ต่อข้อ!',
+    bottomStrip: [
+      { label: 'ตรงเป๊ะ', value: '+600', tone: 'gold' },
+      { label: 'ห่าง 1 ปี', value: '+300', tone: 'emerald' },
+      { label: 'ห่าง 2 ปี', value: '0', tone: 'gold' },
+      { label: 'ห่าง 3 ปีขึ้นไป', value: '-100/ปี', tone: 'crimson' },
+    ],
   },
   'TIMEJINX:CHRONO_SUB2_TRAP': {
-    gameBadge: 'เกมที่ 2 • ด่านย่อยที่ 2/3',
-    title: 'Trap Placement (วางกับดักกาลเวลา)',
-    subtitle: 'หมุนกงล้อลุ้นกับดัก/โล่ (เห็นเฉพาะทีมตัวเอง) → ปาป่วนคู่แข่ง → ทายปี!',
-    artImage: '/art/winter-forest.png',
-    rules: [
-      'Host หมุนกงล้อ 12 ช่องให้ทีละทีม (ดูความน่าจะเป็นก่อนหมุนได้) — ผลกับดัก/โล่จะส่งตรงเข้ามือถือทีมละ 1 ครั้งแบบส่วนตัว!',
-      'ข้อที่ 1–2 สุ่ม Event ก่อนวางกับดัก | ข้อสุดท้ายสุ่ม Event หลังวางกับดัก!',
-      'ผลของกับดักสุทธิ: โดน 1 อัน = ปุ่มขยับทีละ ±2 ปี • โดน 2 อัน = ล็อกเลขคู่/คี่ (ขยับทีละ 2) • โดน 3+ อัน = บีบทีละ 10 ปี!',
+    breadcrumb: 'กติกา · ห้อง 2 · รอบกับดัก',
+    title: 'โรงหนังย้อนเวลา',
+    subtitle: 'รอบนี้: ปากับดักใส่กันได้!',
+    krampusQuote: 'ปากับดักใส่ทีมอื่น ให้ทายยากขึ้น~',
+    bgArt: MANOR_ASSETS.backgrounds.game2Cinema,
+    bullets: [
+      'หมุนวงล้อรับกับดักและโล่ (รอบ 1–2 สุ่ม Event ก่อนวาง · รอบ 3 สุ่มหลังวาง)',
+      'ปากับดักใส่ทีมอื่น โล่กันได้ลูกละใบ',
+      'โดนกับดักแล้วยังทายแม่น ได้เงิน x2!',
     ],
-    rewards: 'ปกติตรงเป๊ะ +600 ฿ / ±1 ปี +300 ฿ • ติดกับดักแล้วฝ่าได้ (Trap Breaker): x2 (+1,200 ฿ / +600 ฿)!',
-    penalties: '±2 ปี 0 ฿ • ห่าง ≥3 ปี หัก -100 ฿/ปี (สูงสุด -1,000 ฿) — การบีบสเต็ป 10 ปีอาจทำคู่แข่งหลุดเป้าได้ง่ายๆ!',
-    demoTitle: 'ตัวอย่างข้อ Demo: ผลของกับดัก 3 ระดับ',
-    demoPrompt: 'สมมติปีเฉลยคือ ค.ศ. 2004 และทีม A โดนคู่แข่งรุมวางกับดักใส่ 3 อัน:',
-    demoChoices: ['สเต็ปของทีม A จะถูกบังคับเลื่อนทีละ 10 ปี (เช่น 1990, 2000, 2010)', 'ถ้าโดน 1 อัน จะขยับได้เฉพาะปุ่ม +/-2 ปี จากจุดเริ่มต้น', 'ถ้าโดน ≥1 อันแล้วยังตอบถูก (±1 ปี) เข้าเงื่อนไข Trap Breaker x2!'],
-    demoAnswer: 'เฉลย Demo: จากปกติ +600 ฿ ทีม A ได้เบิ้ลเป็น +1,200 ฿ ทันที! (ถ้าโดนแกล้งแล้วยังแม่น = รวยเละ)',
+    bottomStrip: [
+      { label: 'ตรงเป๊ะ', value: '+600', tone: 'gold' },
+      { label: 'ห่าง 1 ปี', value: '+300', tone: 'emerald' },
+      { label: 'ฝ่ากับดักได้', value: 'x2', tone: 'gold' },
+      { label: 'ห่าง 3 ปีขึ้นไป', value: '-100/ปี', tone: 'crimson' },
+    ],
   },
   'TIMEJINX:CHRONO_SUB3_FAST_FINGER': {
-    gameBadge: 'เกมที่ 2 • ด่านย่อยที่ 3/3 (OFFLINE CHAIRS)',
-    title: 'Fast Finger Year • เก้าอี้ดนตรีกาลเวลา 10 ตัว',
-    subtitle: 'วางมือถือแล้ววิ่งไปแย่งนั่งเก้าอี้ปีหน้าห้อง (เรียงซ้ายไปขวา 10 ตัว)!',
-    artImage: '/art/winter-forest.png',
-    rules: [
-      'รอบออฟไลน์! ไม่ต้องกดเลือกปีบนมือถือ — บนจอใหญ่จะแสดงเก้าอี้ 10 ตัวเรียงจากซ้ายไปขวาตามช่วงปี (หรือแสดงแค่ปีหัว-ท้าย)',
-      'เมื่อเปิดโจทย์ ตัวแทนแต่ละทีมต้องรีบวิ่งไปนั่งเก้าอี้ตัวที่ตรงกับปีคำตอบหน้าห้อง (1 เก้าอี้ ต่อ 1 ทีม!)',
-      'เมื่อเฉลย เก้าอี้ปีที่ถูกต้องจะสว่างขึ้นบนจอใหญ่ และ Host จะกดแจก/หักเหรียญทันที!',
+    breadcrumb: 'กติกา · ห้อง 2 · รอบเก้าอี้',
+    title: 'โรงหนังย้อนเวลา',
+    subtitle: 'รอบนี้: ออฟไลน์ วิ่งไปนั่งเก้าอี้ปี!',
+    krampusQuote: 'วิ่งไปนั่งเก้าอี้ปี ที่คิดว่าถูก!',
+    bgArt: MANOR_ASSETS.backgrounds.game2Cinema,
+    bullets: [
+      'อ่านคำถามบนจอก่อน รอเลขปีบนเก้าอี้ทั้ง 10 ตัวปรากฏ',
+      'วิ่งไปนั่งเก้าอี้หน้าห้อง ทีมละ 1 ตัว (ซ้าย ➔ ขวา)',
+      'ห่างเกิน 2 ปี โดนหักปีละ 100 ฿',
     ],
-    rewards: 'นั่งเก้าอี้ตรงเป๊ะ +1,000 ฿ • นั่งเก้าอี้ห่างไม่เกิน ≤2 ปี รับ +400 ฿!',
-    penalties: 'ถ้านั่งเก้าอี้ห่างเกิน 2 ปี อาจโดนหักเหรียญตามระยะห่าง!',
-    demoTitle: 'ตัวอย่างข้อ Demo: "เกม Among Us ระเบิดความนิยมทั่วโลกปี ค.ศ. ใด?"',
-    demoPrompt: 'เก้าอี้ 10 ตัวหน้าห้อง: [2015] [2016] [2017] [2018] [2019] [2020] [2021] [2022] [2023] [2024]',
-    demoChoices: ['ทีม 1 วิ่งไปนั่งเก้าอี้ [2020] ทันก่อนใคร ➔ ตรงเป๊ะ (+1,000 ฿)!', 'ทีม 2 วิ่งไปนั่งเก้าอี้ข้างๆ [2019] หรือ [2021] ➔ ห่าง ≤2 ปี (+400 ฿)'],
-    demoAnswer: 'เฉลย Demo: เก้าอี้ปี 2020 (+1,000 ฿) — ถ้าเพื่อนแย่งเก้าอี้ตรงไปแล้ว ให้รีบนั่งเก้าอี้ข้างๆ (±1, ±2)!',
+    bottomStrip: [
+      { label: 'ตรงเป๊ะ', value: '+1,000', tone: 'gold' },
+      { label: 'ห่างไม่เกิน 2 ปี', value: '+400', tone: 'emerald' },
+      { label: 'ห่าง 3 ปีขึ้นไป', value: '-100/ปี', tone: 'crimson' },
+    ],
   },
   'QUIXORT:MAIN': {
-    gameBadge: 'เกมที่ 3 • ด่านสายพานของเล่นผีสิง',
-    title: 'THE TOY FACTORY CHAOS',
-    subtitle: '4 บทบาท: 🎯 เลือกหมวด | 🃏 ถือคำตอบ (60 วิ) | 🔀 เรียงลำดับ | 😈 ปั่นป่วน Shuffle!',
-    artImage: '/assets/art/bg-game3-toy.webp',
-    rules: [
-      'แบ่ง 4 บทบาทชัดเจน: 🎯 ทีมเลือกหมวด (กดเลือกหัวข้อ) • 🃏 ทีมถือคำตอบ (จำข้อมูลจริง 60 วินาที) • 🔀 ทีมเรียงลำดับ (วิ่งเรียงหน้าเวที) • 😈 ทีมปั่นป่วน (อีก 2 ทีมที่เหลือ)',
-      'มีตัวปริศนา 1 ชิ้น (❓) ที่เห็นเฉพาะชื่อกับ "... หน่วย" (เช่น ... คน) พร้อมคำใบ้ขอบเขต — ต้องกะตำแหน่งให้ถูก!',
-      '⚡ กติกา Shuffle: ทีมปั่นป่วนกดปุ่ม "SHUFFLE!" ได้ 1 ครั้งตลอดทั้งเกม (ก่อน 15 วินาทีสุดท้าย) เพื่อหยุดเวลา 30 วิ หรือ 1 นาที (ตามที่ Host ตั้ง) และสุ่มสลับการ์ดในมือทีมถือคำตอบ!',
+    breadcrumb: 'กติกา · ห้อง 3',
+    title: 'โรงงานของเล่น',
+    subtitle: 'เปิดกล่องหมวดปริศนา · มี 1 คนได้ (?) ไม่รู้ค่าจริง ต้องเดาจากคำใบ้',
+    krampusQuote: 'เรียงให้ถูกหมดนะ ก่อนข้าห่อทิ้ง!',
+    bgArt: MANOR_ASSETS.backgrounds.game3ToyFactory,
+    bullets: [
+      'สุ่มเปิดกล่องหมวดปริศนา ➔ ทีมถือคำตอบจำข้อมูล 60 วิ',
+      'ทีมเรียงสั่งจัดลำดับ 12 ตำแหน่งหน้าเวทีให้ถูกต้อง',
+      'ทีมแกล้งกด ⚙️ ดับไฟปิดตานาฬิกา (??) 12 วิ ได้ทีมละ 1 ครั้ง (ก่อน 60 วิสุดท้าย)',
     ],
-    rewards: 'เรียงถูกครบทุกตำแหน่ง (0 ผิดพลาด): ทีมเรียงรับ +800 ฿ (Perfect!) และทีมถือคำตอบรับ +300 ฿!',
-    penalties: 'ผิด ≥1 ตำแหน่ง: หักทีมเรียง -100 ฿ ต่อจุดที่ผิด และทีมถือคำตอบติดคำสาป Toy Factory Curse (เริ่มเกม 4 ด้วย 3 ❤️ แทน 4 ❤️)!',
-    demoTitle: 'ตัวอย่างข้อ Demo: "เรียงความสูงแลนด์มาร์กไทยจาก เตี้ยสุด ➔ สูงสุด"',
-    demoPrompt: 'สมาชิก 4 คนถือป้าย: [อนุสาวรีย์ฯ 49 ม.] [ใบหยก 2 (... ม.)] [เสาชิงช้า 21 ม.] [วัดอรุณ 81 ม.]',
-    demoChoices: ['1. เสาชิงช้า (21 ม.)', '2. อนุสาวรีย์ชัยฯ (49 ม.)', '3. พระปรางค์วัดอรุณฯ (81 ม.)', '4. ตึกใบหยก 2 (❓ ... ม. | คำใบ้: 250–310 ม.)'],
-    demoAnswer: 'เฉลย Demo: เรียง 1-2-3-4 ถูกครบ 0 ผิดพลาด = ทีมเรียง +800 ฿, ทีมถือ +300 ฿ และรอดคำสาป! (ถ้าโดน Shuffle ทีมถือต้องรีบจำการ์ดที่สลับใหม่)',
-  },
-  'TRIVIA_MURDER:PART1': {
-    gameBadge: 'เกมที่ 4 • ช่วงที่ 1/2',
-    title: 'THE LAST MAN STANDING • Black Market & Killing Floor',
-    subtitle: 'ตอบคำถามเอาชีวิตรอด — ตอบผิดตกสู่ลานประหาร และช็อปปิ้งตลาดมืด!',
-    artImage: '/art/manor-exterior.png',
-    rules: [
-      'ตอบคำถาม Trivia เอาชีวิตรอด: ตอบผิดถูกส่งลง "ลานประหาร (Killing Floor)" เพื่อเล่นมินิเกมเสี่ยงเสียหัวใจ!',
-      'Misery Loves Company: ถ้ามีทีมเดียวที่ตอบผิด สามารถเลือก "ลากเพื่อน" ตกนรกไปด้วยกัน 1 ทีม!',
-      'ตลาดมืด (Black Market): ซื้อไอเทมป่วน/ป้องกันแบบ First-Come-First-Served หรือทำ Soul Sacrifice (-1 ❤️ แลก +500 ฿)',
-      'คำเตือน: ก่อนเข้าช่วงที่ 2 Krampus จะเก็บ "ภาษีคนงก (Greed Tax)" หัก 50% จากทีมที่ถือเงินเกิน 1,000 ฿!',
+    bottomStrip: [
+      { label: 'ถูกครบ ทีมเรียง', value: '+800', tone: 'emerald' },
+      { label: 'ผิดจุดละ', value: '-100', tone: 'crimson' },
+      { label: 'เรียงผิด ทีมถือคำตอบ', value: '-1 ❤️ เกม 4', tone: 'crimson' },
     ],
-    rewards: 'ตอบถูก +250 ฿ (ถ้ารอดคนเดียว Sole Survivor รับ x2 = +500 ฿!) • เงินที่เหลือแปลงเป็นแต้มต่อบันได (400 ฿ = +1 ขั้น, สูงสุด +3 ขั้น)',
-    penalties: 'เสียหัวใจครบ 4 ดวง (หรือ 3 ดวงถ้าติดคำสาปเกม 3) = กลายเป็นวิญญาณ (Ghost) ห้ามซื้อของในตลาดมืด!',
-    demoTitle: 'ตัวอย่างข้อ Demo: กลยุทธ์ช่วง Black Market & Greed Tax',
-    demoPrompt: 'สมมติก่อนจบช่วงที่ 1 ทีมคุณมีเงิน 1,600 ฿ — ควรทำอย่างไรดี?',
-    demoChoices: ['ถ้าเก็บไว้ 1,600 ฿ ➔ โดน Greed Tax หักครึ่ง เหลือ 800 ฿ (ได้แค่ +2 ขั้น)', 'ถ้ารีบซื้อ Jetpack (200 ฿) + Mirror Shield (150 ฿) + Sniper (150 ฿) ➔ เหลือ 1,100 ฿ ➔ โดนภาษีเหลือ 550 ฿ แต่ได้ไอเทมครบมือ!'],
-    demoAnswer: 'เฉลย Demo: อย่ากอดเงินสดไว้เกิน 1,000 ฿! รีบใช้ซื้อ Jetpack/ไอเทมในตลาดมืดก่อนโดน Krampus ยึดครึ่งหนึ่ง!',
   },
-  'TRIVIA_MURDER:PART2': {
-    gameBadge: 'เกมที่ 4 • ช่วงที่ 2/2 (FINAL)',
-    title: 'THE 25-STEP ESCAPE (บันไดหนีตาย 25 ขั้น)',
-    subtitle: 'วิ่งหนี Krampus ขึ้นสู่ประตูทางออก 25 ขั้น — แม้เป็นผีก็สิงร่างพลิกเกมได้!',
-    artImage: '/art/manor-exterior.png',
-    rules: [
-      'ตั้งต้นตาม Head-start จากเงินที่เหลือ (0 ถึง +3 ขั้น) ส่วนวิญญาณเริ่มที่ขั้น 0',
-      'ตอบคำถาม 3 ตัวเลือกบนหน้าจอ: ยิ่งตอบถูกและเร็ว ยิ่งก้าวไกล (+3 / +2 / +1 ขั้น) ถ้าไม่ตอบถอย -1 ขั้น!',
-      'Ghost Possession: ถ้าวิญญาณวิ่งตามทันหรือแซงคนเป็นได้ จะสิงร่างสลับสถานะคืนชีพเป็นคนเป็นทันที!',
-      'Krampus Pursuit: Krampus ไล่ตาม +1.5 ขั้นทุกข้อ! ถ้าตามคนเป็นทัน = กลายเป็นวิญญาณทันที! (ใช้ Jetpack พุ่ง +3 ขั้นได้)',
-    ],
-    rewards: 'ทีมที่เป็น "มนุษย์" และไปถึงเส้นชัยขั้นที่ 25 ได้สำเร็จ = ผู้ชนะเลิศแห่ง THE KRAMPUS EVE!',
-    penalties: 'วิญญาณไม่สามารถเข้าเส้นชัยที่ขั้น 25 ได้ (ตันที่ 24.5) — ต้องสิงร่างคนเป็นให้ได้ก่อนถึงเส้นชัย!',
-    demoTitle: 'ตัวอย่างจังหวะพลิกเกม Demo: Ghost Possession',
-    demoPrompt: 'ทีม A (คนเป็น) อยู่ขั้นที่ 12, ทีม B (ผี) อยู่ขั้นที่ 10',
-    demoChoices: ['ทีม B ตอบถูกเร็วที่สุด (+3 ขั้น ➔ ขั้น 13) แซงทีม A (ขั้น 12)', 'เกิด Ghost Possession! ทีม B คืนชีพเป็นมนุษย์ทันที ➔ ทีม A กลายเป็นผีแทน!'],
-    demoAnswer: 'เฉลย Demo: อย่ายอมแพ้แม้หัวใจหมด! วิญญาณยังพลิกกลับมาชนะได้จนถึงวินาทีสุดท้าย!',
-  },
+};
+
+const SHADOW = '0 4px 16px rgba(0,0,0,0.88)';
+
+const RoomVisualDiagram: React.FC<{
+  phaseKey: Exclude<PhaseBriefingKey, 'TRIVIA_MURDER:PART1' | 'TRIVIA_MURDER:PART2'>;
+}> = ({ phaseKey }) => {
+  if (phaseKey === 'POLL_MINE:SUB1_SURVIVAL' || phaseKey === 'POLL_MINE:SUB2_SNAKE_DRAFT') {
+    return (
+      <div className="flex flex-col items-center gap-4">
+        <div className="flex items-end gap-2.5 md:gap-3">
+          {[1, 2, 3, 4, 5].map((n) => (
+            <div key={n} className="flex flex-col items-center gap-1.5">
+              <div
+                className="w-12 h-20 md:w-14 md:h-24 rounded-t-full border-2 border-[#F6C76A] bg-gradient-to-b from-[#78350F] to-[#291708] flex flex-col items-center justify-center"
+                style={{ boxShadow: '0 0 20px rgba(246,199,106,0.65)' }}
+              >
+                <span className="text-sm font-black text-[#F6C76A]">#{n}</span>
+                <span className="text-base">🔥</span>
+              </div>
+              <span className="text-[11px] font-black text-[#F6C76A]">+200</span>
+            </div>
+          ))}
+          <div className="flex flex-col items-center gap-1.5">
+            <div
+              className="w-12 h-20 md:w-14 md:h-24 rounded-t-full border-2 border-[#EF4444] bg-gradient-to-b from-[#450A0A] to-[#1A0505] flex flex-col items-center justify-center"
+              style={{ boxShadow: '0 0 18px rgba(239,68,68,0.55)' }}
+            >
+              <span className="text-sm font-black text-[#FCA5A5]">กับดัก</span>
+              <span className="text-xs font-black text-[#FCA5A5]">-1 🔥</span>
+            </div>
+            <span className="text-[11px] font-black text-[#FCA5A5]">พลาด</span>
+          </div>
+          <div className="flex flex-col items-center gap-1.5">
+            <div className="w-12 h-20 md:w-14 md:h-24 rounded-t-full border-2 border-[#8B6B47] bg-gradient-to-b from-[#3E2723] to-[#1C110E] flex flex-col items-center justify-center opacity-85">
+              <span className="text-xl font-black text-[#F3E8D2]">?</span>
+            </div>
+            <span className="text-[11px] font-bold text-[#E6D8C6]">ยังไม่เปิด</span>
+          </div>
+        </div>
+        <div className="text-sm md:text-base font-black text-[#F6C76A]" style={{ textShadow: SHADOW }}>
+          🎯 เป้าหมาย 5 บาน (+200 · +1 🔥) vs กับดัก 7 บาน (-1 🔥)
+        </div>
+      </div>
+    );
+  }
+
+  if (phaseKey === 'POLL_MINE:SUB3_POLARITY') {
+    return (
+      <div className="flex flex-col items-center gap-5">
+        <div className="flex items-center gap-2 md:gap-3">
+          {['#12', '#11', '...', '#2', '#1'].map((lbl, idx) =>
+            lbl === '...' ? (
+              <span key={idx} className="text-2xl font-black text-[#F6C76A]">
+                ➔ ... ➔
+              </span>
+            ) : (
+              <div
+                key={lbl}
+                className="w-14 h-22 md:w-16 md:h-24 rounded-t-full border-2 border-[#F6C76A] bg-gradient-to-b from-[#78350F] to-[#1E1410] flex flex-col items-center justify-center"
+                style={{ boxShadow: '0 0 22px rgba(246,199,106,0.6)' }}
+              >
+                <span className="text-base md:text-lg font-black text-[#F6C76A]">{lbl}</span>
+                <span className="text-[10px] font-bold text-[#6EE7B7]">เปิดค้าง</span>
+              </div>
+            )
+          )}
+          <div className="ml-3 flex flex-col items-center gap-1">
+            <div
+              className="w-14 h-22 md:w-16 md:h-24 rounded-t-full border-2 border-[#EF4444] bg-[#450A0A]/90 flex flex-col items-center justify-center"
+              style={{ boxShadow: '0 0 18px rgba(239,68,68,0.6)' }}
+            >
+              <span className="text-lg">❌</span>
+              <span className="text-[10px] font-black text-[#FCA5A5]">ผิดลำดับ</span>
+            </div>
+            <span className="text-[11px] font-bold text-[#FCA5A5]">ประตูปิดกลับ</span>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (phaseKey === 'TIMEJINX:CHRONO_SUB1_CLASSIC') {
+    const bars = [
+      { yr: 2003, val: '-400', h: 52, tone: 'crimson' },
+      { yr: 2004, val: '-300', h: 64, tone: 'crimson' },
+      { yr: 2005, val: '0', h: 42, tone: 'neutral' },
+      { yr: 2006, val: '+300', h: 86, tone: 'emerald' },
+      { yr: 2007, val: '+600', h: 124, tone: 'gold' },
+      { yr: 2008, val: '+300', h: 86, tone: 'emerald' },
+      { yr: 2009, val: '0', h: 42, tone: 'neutral' },
+      { yr: 2010, val: '-300', h: 64, tone: 'crimson' },
+      { yr: 2011, val: '-400', h: 52, tone: 'crimson' },
+    ];
+    return (
+      <div className="flex items-end gap-2.5 md:gap-3.5 pt-4">
+        {bars.map((b) => (
+          <div key={b.yr} className="flex flex-col items-center gap-1.5">
+            <span
+              className={`text-xs md:text-sm font-black tabular-nums ${
+                b.tone === 'gold'
+                  ? 'text-[#F6C76A]'
+                  : b.tone === 'emerald'
+                  ? 'text-[#6EE7B7]'
+                  : b.tone === 'crimson'
+                  ? 'text-[#FCA5A5]'
+                  : 'text-[#E6D8C6]'
+              }`}
+              style={{ textShadow: SHADOW }}
+            >
+              {b.val}
+            </span>
+            <div
+              className="w-8 md:w-10 rounded-t-lg transition-all"
+              style={{
+                height: b.h,
+                background:
+                  b.tone === 'gold'
+                    ? 'linear-gradient(180deg, #F6C76A, #B45309)'
+                    : b.tone === 'emerald'
+                    ? 'linear-gradient(180deg, #34D399, #065F46)'
+                    : b.tone === 'crimson'
+                    ? 'linear-gradient(180deg, #F87171, #7F1D1D)'
+                    : 'linear-gradient(180deg, #64748B, #334155)',
+                boxShadow:
+                  b.tone === 'gold' ? '0 0 22px rgba(246,199,106,0.75)' : '0 4px 12px rgba(0,0,0,0.6)',
+              }}
+            />
+            <span className="text-xs md:text-sm font-black tabular-nums text-[#FFF6EA]">
+              {b.yr}
+            </span>
+          </div>
+        ))}
+      </div>
+    );
+  }
+
+  if (phaseKey === 'TIMEJINX:CHRONO_SUB2_TRAP') {
+    return (
+      <div className="flex items-center gap-6 md:gap-8">
+        {/* Mini Spinning Wheel Graphic */}
+        <div
+          className="w-28 h-28 md:w-36 md:h-36 rounded-full border-4 border-[#F6C76A] flex flex-col items-center justify-center shrink-0"
+          style={{
+            background:
+              'conic-gradient(#7F1D1D 0 60deg, #1E3A8A 60deg 120deg, #064E3B 120deg 180deg, #581C87 180deg 240deg, #78350F 240deg 300deg, #881337 300deg 360deg)',
+            boxShadow: '0 0 30px rgba(246,199,106,0.45)',
+          }}
+        >
+          <div className="w-12 h-12 rounded-full bg-[#120D0D] border-2 border-[#F6C76A] flex items-center justify-center text-xl">
+            💣
+          </div>
+        </div>
+
+        <div className="space-y-2.5 text-sm md:text-lg font-black" style={{ textShadow: SHADOW }}>
+          <div className="text-[#F6C76A]">💣 1 ลูก ➔ เลือกได้แค่ปีคู่/คี่</div>
+          <div className="text-[#FCA5A5]">💣💣 2 ลูก ➔ เลือกได้ทีละ 5 ปี</div>
+          <div className="text-[#FF6B7B]">💣💣💣 3 ลูก ➔ เลือกได้ทีละ 10 ปี</div>
+          <div className="pt-1 text-xs md:text-base font-bold text-[#7DD3FC]">
+            🛡️ โล่ 1 ใบ กันกับดักได้ 1 ลูก
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (phaseKey === 'TIMEJINX:CHRONO_SUB3_FAST_FINGER') {
+    const years = [2015, 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024];
+    return (
+      <div className="flex flex-col items-center gap-3">
+        <div className="flex items-end gap-1.5 md:gap-2">
+          {years.map((yr) => {
+            const isExact = yr === 2020;
+            const isClose = yr === 2018 || yr === 2019 || yr === 2021 || yr === 2022;
+            return (
+              <div key={yr} className="flex flex-col items-center gap-1">
+                <span
+                  className={`text-[10px] md:text-xs font-black tabular-nums ${
+                    isExact ? 'text-[#F6C76A]' : isClose ? 'text-[#6EE7B7]' : 'text-transparent'
+                  }`}
+                >
+                  {isExact ? '+1,000' : isClose ? '+400' : '0'}
+                </span>
+                <div
+                  className={`w-9 h-12 md:w-11 md:h-14 rounded-t-xl flex items-center justify-center font-black text-[11px] md:text-xs tabular-nums ${
+                    isExact
+                      ? 'bg-[#F6C76A] text-[#1A0F0A] scale-110'
+                      : isClose
+                      ? 'bg-[#991B1B] text-[#FFF6EA] ring-2 ring-[#6EE7B7]'
+                      : 'bg-[#58111A] text-[#F3E8D2]/80'
+                  }`}
+                  style={{
+                    boxShadow: isExact ? '0 0 24px rgba(246,199,106,0.9)' : '0 4px 10px rgba(0,0,0,0.6)',
+                  }}
+                >
+                  {yr}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
+
+  // Game 3: The Toy Factory (NO SHUFFLE, NO -10s!)
+  return (
+    <div className="flex flex-col items-center gap-5 w-full max-w-xl">
+      <div className="flex items-end justify-center gap-4">
+        <div className="flex flex-col items-center gap-1">
+          <img src="/art/char-1.png" alt="ทีมเรียง" className="h-20 md:h-24 w-auto object-contain" />
+          <span className="text-xs font-black text-[#6EE7B7]">ทีมเรียงสั่ง</span>
+        </div>
+        <span className="text-2xl font-black text-[#F6C76A] pb-8">➔</span>
+        <div className="flex items-end gap-2.5 pb-2">
+          {['1', '4', '?', '2', '5'].map((val, idx) => (
+            <div
+              key={idx}
+              className={`w-11 h-12 md:w-12 md:h-14 rounded-xl flex items-center justify-center font-black text-lg shadow-lg ${
+                val === '?'
+                  ? 'bg-[#581C87] text-[#F6C76A] ring-2 ring-[#F6C76A]'
+                  : 'bg-[#7F1D1D] text-[#FFF6EA]'
+              }`}
+            >
+              {val}
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Saboteur Clock Blackout Row (12s blind ONLY, NO -10s mention) */}
+      <div className="flex items-center gap-3.5" style={{ textShadow: SHADOW }}>
+        <div className="flex items-center -space-x-2">
+          <img src="/art/char-3.png" alt="ทีมแกล้ง 1" className="h-12 w-auto object-contain" />
+          <img src="/art/char-4.png" alt="ทีมแกล้ง 2" className="h-12 w-auto object-contain" />
+        </div>
+        <div className="text-sm md:text-base font-black text-[#FCA5A5]">
+          ⚙️ ฟันเฟืองดับไฟ: ทีมที่เหลือกดปิดตานาฬิกา (??) นาน 12 วิ ได้ทีมละ 1 ครั้ง
+        </div>
+      </div>
+    </div>
+  );
 };
 
 export function getPhaseBriefingKey(round: RoundConfig): PhaseBriefingKey | null {
   if (round.gameStage === 'POLL_MINE') {
-    if (round.eightDoorsSubRound === 'SUB2_SNAKE_DRAFT') return 'POLL_MINE:SUB2_SNAKE_DRAFT';
-    if (round.eightDoorsSubRound === 'SUB3_POLARITY') return 'POLL_MINE:SUB3_POLARITY';
+    if (round.game1SubRound === 'SUB3_POLARITY') return 'POLL_MINE:SUB3_POLARITY';
+    if (round.game1SubRound === 'SUB2_SNAKE_DRAFT') return 'POLL_MINE:SUB2_SNAKE_DRAFT';
     return 'POLL_MINE:SUB1_SURVIVAL';
   }
   if (round.gameStage === 'TIMEJINX') {
-    if (round.chronoSubRound === 'CHRONO_SUB2_TRAP') return 'TIMEJINX:CHRONO_SUB2_TRAP';
     if (round.chronoSubRound === 'CHRONO_SUB3_FAST_FINGER') return 'TIMEJINX:CHRONO_SUB3_FAST_FINGER';
+    if (round.chronoSubRound === 'CHRONO_SUB2_TRAP') return 'TIMEJINX:CHRONO_SUB2_TRAP';
     return 'TIMEJINX:CHRONO_SUB1_CLASSIC';
   }
   if (round.gameStage === 'QUIXORT') {
     return 'QUIXORT:MAIN';
   }
   if (round.gameStage === 'TRIVIA_MURDER') {
-    const p = round.lastMan?.phase;
-    if (p === 'PART2_CLUE' || p === 'PART2_QUESTION' || p === 'PART2_REVEAL' || p === 'CHAMPION') {
+    if (round.lastMan?.phase?.startsWith('PART2')) {
       return 'TRIVIA_MURDER:PART2';
     }
     return 'TRIVIA_MURDER:PART1';
   }
   return null;
 }
-
-import { Game4RulesOverlay } from './Game4RulesOverlay';
 
 interface PhaseBriefingModalProps {
   phaseKey: PhaseBriefingKey;
@@ -226,147 +432,121 @@ export const PhaseBriefingModal: React.FC<PhaseBriefingModalProps> = ({
   if (phaseKey === 'TRIVIA_MURDER:PART1' || phaseKey === 'TRIVIA_MURDER:PART2') {
     return <Game4RulesOverlay round={round} onClose={onStartGame} />;
   }
-  const [showDemoAnswer, setShowDemoAnswer] = useState(false);
-  const spec = BRIEFING_DATA[phaseKey];
+
+  const spec = SLIDE_SPECS[phaseKey];
 
   return (
-    <div className="fixed inset-0 z-50 bg-[#120D0D]/95 backdrop-blur-md flex items-center justify-center p-4 md:p-6 overflow-y-auto">
-      <div className="max-w-5xl w-full rounded-3xl bg-[#1A1112] border-[3px] border-[#C89D54] shadow-[0_28px_70px_rgba(0,0,0,0.9)] overflow-hidden text-[#F3E8D2] animate-in fade-in zoom-in-95 duration-200">
-        {/* Top Dark Gothic Storybook Banner */}
-        <div className="relative h-32 md:h-40 overflow-hidden border-b-2 border-[#C89D54]/70">
-          <img
-            src={spec.artImage}
-            alt={spec.title}
-            className="w-full h-full object-cover"
-          />
-          <div
-            className="absolute inset-0"
+    <div
+      className="fixed inset-0 z-50 w-full h-screen overflow-hidden flex flex-col justify-between px-[4vw] py-[3.2vh] text-[#FFF6EA] select-none bg-[#120D0D]"
+      style={{ fontFamily: "'IBM Plex Sans Thai Looped', sans-serif" }}
+    >
+      {/* Full-Bleed Atmospheric Room Backdrop */}
+      <img
+        src={spec.bgArt}
+        alt=""
+        aria-hidden="true"
+        className="absolute inset-0 w-full h-full object-cover object-center pointer-events-none"
+      />
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 pointer-events-none"
+        style={{
+          background:
+            'radial-gradient(ellipse 75% 65% at 50% 48%, rgba(20,12,18,0.68) 0%, rgba(12,8,14,0.88) 72%, rgba(8,5,10,0.96) 100%)',
+        }}
+      />
+
+      {/* ZONE 1 & 2: TOP ROW */}
+      <header className="relative z-20 flex items-start justify-between gap-6">
+        <div className="max-w-[60vw] space-y-1.5" style={{ textShadow: SHADOW }}>
+          <div className="text-sm md:text-lg font-black text-[#F6C76A] tracking-wide">
+            {spec.breadcrumb}
+          </div>
+          <h1
+            className="font-black text-[#FFF6EA] leading-tight"
             style={{
-              background:
-                'linear-gradient(90deg, rgba(18,13,13,0.96) 0%, rgba(74,14,23,0.82) 55%, rgba(18,13,13,0.5) 100%)',
+              fontFamily: "'Noto Serif Thai', 'IBM Plex Sans Thai Looped', serif",
+              fontSize: 'clamp(2.2rem, 4.3vw, 4.75rem)',
             }}
-          />
-          <div className="absolute inset-0 p-5 md:p-7 flex flex-col justify-center">
-            <div className="inline-flex items-center gap-2 self-start px-3.5 py-1 rounded-full bg-[#C89D54] text-[#120D0D] font-manor-display text-xs md:text-sm font-black uppercase tracking-wider mb-2 shadow">
-              <BookOpen className="w-4 h-4" />
-              <span>{spec.gameBadge}</span>
-            </div>
-            <h2 className="font-manor-display text-2xl md:text-4xl font-black text-[#F3E8D2] leading-tight drop-shadow-[0_3px_0_#120D0D]">
-              {spec.title}
-            </h2>
-            <p className="text-sm md:text-base font-bold text-[#E7BE6A] mt-1">
-              {spec.subtitle}
-            </p>
-          </div>
-          <div className="hidden md:flex absolute right-6 bottom-2 items-end gap-2">
-            <img src="/assets/art/krampus-host.webp" alt="ครามปุส" className="h-28 object-contain drop-shadow" />
-          </div>
-        </div>
-
-        {/* Body Content: 3 High-Contrast Aged Parchment Blocks + Interactive Demo */}
-        <div className="p-5 md:p-7 grid grid-cols-1 lg:grid-cols-12 gap-5">
-          {/* Left: 3 Crystal-Clear Visual Blocks on Solid Aged Parchment (#F3E8D2 / #1E1610) */}
-          <div className="lg:col-span-7 space-y-4">
-            {/* Block 1: Goal */}
-            <div className="rounded-2xl bg-[#F3E8D2] text-[#1E1610] border-2 border-[#C89D54] p-4 shadow-md">
-              <h3 className="font-manor-display text-base md:text-lg font-black text-[#4A0E17] flex items-center gap-2 mb-1.5">
-                <Coins className="w-5 h-5 text-[#4A0E17] shrink-0" />
-                <span>🎯 เป้าหมาย (Goal)</span>
-              </h3>
-              <p className="text-sm md:text-base font-bold text-[#1E1610] leading-[1.6]">
-                {spec.rewards}
-              </p>
-            </div>
-
-            {/* Block 2: How to Play */}
-            <div className="rounded-2xl bg-[#F3E8D2] text-[#1E1610] border-2 border-[#C89D54] p-4 shadow-md">
-              <h3 className="font-manor-display text-base md:text-lg font-black text-[#4A0E17] flex items-center gap-2 mb-2.5">
-                <Sparkles className="w-5 h-5 text-[#4A0E17] shrink-0" />
-                <span>📜 กติกาการเล่น (How to Play)</span>
-              </h3>
-              <ul className="space-y-2.5 text-sm md:text-base font-bold text-[#1E1610] leading-[1.6]">
-                {spec.rules.map((r, i) => (
-                  <li key={i} className="flex items-start gap-2.5">
-                    <span className="w-6 h-6 rounded-lg bg-[#4A0E17] text-[#F3E8D2] border border-[#C89D54] font-manor-score font-black text-xs flex items-center justify-center shrink-0 mt-0.5">
-                      {i + 1}
-                    </span>
-                    <span>{r}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-
-            {/* Block 3: Penalty */}
-            <div className="rounded-2xl bg-[#F3E8D2] text-[#1E1610] border-2 border-[#4A0E17] p-4 shadow-md">
-              <h3 className="font-manor-display text-base md:text-lg font-black text-[#7A1422] flex items-center gap-2 mb-1.5">
-                <AlertTriangle className="w-5 h-5 text-[#7A1422] shrink-0" />
-                <span>💀 บทลงโทษ (Penalty)</span>
-              </h3>
-              <p className="text-sm md:text-base font-bold text-[#1E1610] leading-[1.6]">
-                {spec.penalties}
-              </p>
-            </div>
-          </div>
-
-          {/* Right: Interactive Demo Example on High-Contrast Parchment */}
-          <div className="lg:col-span-5 flex flex-col justify-between rounded-2xl bg-[#F3E8D2] text-[#1E1610] border-[3px] border-[#C89D54] p-4 md:p-5 shadow-xl">
-            <div>
-              <div className="inline-block px-3 py-1 rounded-lg bg-[#4A0E17] text-[#F3E8D2] border border-[#C89D54] font-manor-display text-xs font-black uppercase tracking-wider mb-2.5">
-                ตัวอย่างข้อ DEMO สำหรับซ้อมเข้าใจ
-              </div>
-              <h4 className="font-manor-display text-lg md:text-xl font-black text-[#4A0E17] leading-snug">
-                {spec.demoTitle}
-              </h4>
-              <p className="text-sm md:text-base font-bold text-[#1E1610] mt-2 leading-[1.6]">
-                {spec.demoPrompt}
-              </p>
-
-              <div className="mt-3.5 space-y-2">
-                {spec.demoChoices.map((c, idx) => (
-                  <div
-                    key={idx}
-                    className="px-3.5 py-2.5 rounded-xl bg-white border-2 border-[#C89D54]/70 text-sm md:text-base font-bold text-[#1E1610] leading-[1.5]"
-                  >
-                    {c}
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            <div className="mt-4 pt-3 border-t-2 border-[#C89D54]/50 space-y-3">
-              <button
-                onClick={() => setShowDemoAnswer((v) => !v)}
-                className="w-full py-2.5 px-4 rounded-xl bg-[#4A0E17] hover:bg-[#661420] border-2 border-[#C89D54] text-[#F3E8D2] font-manor-display font-black text-sm flex items-center justify-center gap-2 transition cursor-pointer"
-              >
-                {showDemoAnswer ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                <span>{showDemoAnswer ? 'ซ่อนเฉลย Demo' : 'กดดูเฉลยตัวอย่าง Demo'}</span>
-              </button>
-
-              {showDemoAnswer && (
-                <div className="p-3 rounded-xl bg-[#E5B86C] text-[#352D45] font-bold text-xs md:text-sm border-2 border-white animate-in fade-in duration-150">
-                  {spec.demoAnswer}
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-
-        {/* Footer CTA */}
-        <div className="px-5 md:px-7 py-4 bg-[#D8C6B5]/70 border-t-[3px] border-[#352D45] flex flex-wrap items-center justify-between gap-3">
-          <span className="text-xs md:text-sm font-bold text-[#352D45]">
-            💡 อธิบายกติกาและลองข้อ Demo ให้ครบทุกทีม (เวลายังไม่เดินจนกว่า Host จะกดเริ่มเกม)
-          </span>
-          <SafeActionButton
-            type="button"
-            onClick={onStartGame}
-            loadingText="กำลังเข้าสู่หน้าเตรียมพร้อม..."
-            className="px-6 py-3 rounded-2xl bg-[#536B59] hover:bg-[#435848] border-[3px] border-[#352D45] shadow-[0_5px_0_#352D45] active:translate-y-1 active:shadow-none text-[#EFE2D2] font-manor-display text-lg font-bold flex items-center gap-2.5 transition-all"
           >
-            <Play className="w-5 h-5 fill-current" />
-            <span>ปิดหน้า Demo ➔ เข้าสู่หน้าเตรียมพร้อม</span>
-          </SafeActionButton>
+            {spec.title}
+          </h1>
+          {spec.subtitle && (
+            <div className="text-lg md:text-2xl font-black text-[#FCA5A5]">
+              {spec.subtitle}
+            </div>
+          )}
         </div>
-      </div>
+
+        {/* Top-Right Free-Standing Krampus + Tilted (-3deg) Gold Speech */}
+        <div className="relative flex items-center gap-4 shrink-0 pr-2">
+          <div
+            className="max-w-[18vw] text-right font-black text-base md:text-xl text-[#F6C76A] leading-snug"
+            style={{ transform: 'rotate(-3deg)', textShadow: SHADOW }}
+          >
+            &ldquo;{spec.krampusQuote}&rdquo;
+          </div>
+          <img
+            src={MANOR_ASSETS.characters.krampusHost}
+            onError={(e) => {
+              e.currentTarget.src = '/art/krampus.png';
+            }}
+            alt="ครามปุส"
+            className="h-28 md:h-40 w-auto object-contain"
+            style={{ filter: 'drop-shadow(0 8px 24px rgba(0,0,0,0.9))' }}
+          />
+        </div>
+      </header>
+
+      {/* ZONE 3 & 4: CENTER STAGE */}
+      <main className="relative z-20 flex-1 flex flex-col lg:flex-row items-center justify-between gap-8 my-2">
+        <div className="w-full lg:w-[54%] flex items-center justify-center">
+          <RoomVisualDiagram phaseKey={phaseKey} />
+        </div>
+
+        <div className="w-full lg:w-[44%] space-y-5" style={{ textShadow: SHADOW }}>
+          {spec.bullets.map((b, i) => (
+            <div
+              key={i}
+              className="flex items-start gap-3.5 text-lg md:text-2xl font-bold text-[#FFF6EA] leading-relaxed"
+            >
+              <span className="text-[#F6C76A] text-xl md:text-2xl shrink-0 mt-0.5">◆</span>
+              <span>{b}</span>
+            </div>
+          ))}
+        </div>
+      </main>
+
+      {/* ZONE 5: BOTTOM HORIZONTAL SCORING STRIP + START BUTTON */}
+      <footer className="relative z-20 flex flex-wrap items-center justify-between gap-4 pt-2">
+        <div className="flex flex-wrap items-center gap-x-7 gap-y-2" style={{ textShadow: SHADOW }}>
+          {spec.bottomStrip.map((item) => (
+            <div key={item.label} className="flex items-baseline gap-2">
+              <span className="text-sm md:text-base font-bold text-[#E6D8C6]">{item.label}</span>
+              <span
+                className={`text-lg md:text-2xl font-black ${
+                  item.tone === 'crimson'
+                    ? 'text-[#FCA5A5]'
+                    : item.tone === 'emerald'
+                    ? 'text-[#6EE7B7]'
+                    : 'text-[#F6C76A]'
+                }`}
+              >
+                {item.value}
+              </span>
+            </div>
+          ))}
+        </div>
+
+        <button
+          type="button"
+          onClick={onStartGame}
+          className="px-5 py-2.5 rounded-full bg-[#C89D54] hover:bg-[#F6C76A] text-[#120D0D] font-black text-sm md:text-base flex items-center gap-2 shadow-lg cursor-pointer transition"
+        >
+          <Play className="w-4 h-4 fill-current" />
+          <span>เริ่มเล่น / ปิดกติกา</span>
+        </button>
+      </footer>
     </div>
   );
 };

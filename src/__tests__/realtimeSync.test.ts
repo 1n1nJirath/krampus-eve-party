@@ -507,12 +507,12 @@ describe('Suite 8: Host-Authoritative Realtime Sync & Monotonic Versioning', () 
       selectedDatasetId: 'tf-1',
       phase: 'ACTION',
       prepEndsAt: null,
-      bufferEndsAt: null,
       assignments: [
         { memberName: 'Alice', itemId: 'i1', label: 'Item 1', realValue: '1990', isMystery: true, mysteryClue: 'Clue' },
       ],
-      shuffleUsedByTeams: [],
-      shuffleUsedThisRound: false,
+      blackoutUsedByTeams: [],
+      blackoutEndAt: null,
+      lastBlackoutTeamId: null,
       revealSlots: [
         { index: 0, itemId: 'i1', holderName: 'Alice', label: 'Item 1', realValue: '1990', isMystery: true, revealed: false, verdict: 'CORRECT' },
       ],

@@ -84,6 +84,7 @@ export const LobbyWorkspace: React.FC<LobbyWorkspaceProps> = ({
     setShowLeaderboardOverlay,
     closeLeaderboardAndReturnToMap,
     startMansionGame,
+    openMansionHall,
     switchEightDoorsSubRound,
     switchChronoSubRound,
     startToyFactoryGame,
@@ -204,16 +205,27 @@ export const LobbyWorkspace: React.FC<LobbyWorkspaceProps> = ({
             <SafeActionButton
               type="button"
               showSpinner={false}
-              onClick={() => setGameStage('WORLD_MAP')}
+              onClick={() => openMansionHall()}
               className={`px-3 py-2 rounded-xl text-xs font-extrabold border transition flex items-center gap-1 ${
-                round.gameStage === 'WORLD_MAP'
+                round.gameStage === 'WORLD_MAP' && round.introStep !== 'MANSION'
                   ? 'bg-amber-400 text-slate-950 border-white'
                   : 'bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-700'
               }`}
             >
               <Map className="w-3.5 h-3.5" />
-              <span>แผนที่คฤหาสน์</span>
+              <span>แผนที่คฤหาสน์ (Hall Hub)</span>
             </SafeActionButton>
+
+            {round.gameStage === 'WORLD_MAP' && round.introStep === 'MANSION' && (
+              <SafeActionButton
+                type="button"
+                showSpinner={false}
+                onClick={() => openMansionHall()}
+                className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs border-2 border-white shadow-[0_0_24px_rgba(245,158,11,0.7)] animate-pulse flex items-center gap-1.5 transition"
+              >
+                <span>🚪 เปิดประตูคฤหาสน์ / ถัดไป</span>
+              </SafeActionButton>
+            )}
 
             <button
               type="button"

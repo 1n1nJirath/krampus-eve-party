@@ -4,6 +4,8 @@ import {
   ExternalLink,
   Lock,
   Music,
+  Monitor,
+  Projector,
   QrCode,
   RefreshCw,
   Settings,
@@ -47,6 +49,7 @@ export const AdminTopBar: React.FC<AdminTopBarProps> = ({
   const {
     state,
     setDisplayZoom,
+    setDisplayMode,
     setGameMode,
     setShowLeaderboardOverlay,
     forceSyncAllScreens,
@@ -197,6 +200,31 @@ export const AdminTopBar: React.FC<AdminTopBarProps> = ({
           >
             <QrCode className="w-3.5 h-3.5" />
             <span className="hidden xl:inline">QR</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() =>
+              setDisplayMode(state.displayMode === 'tv' ? 'projector' : 'tv')
+            }
+            title="สลับโหมดแสดงผล /display (Projector vs TV)"
+            className={`min-h-[40px] px-2.5 rounded-xl border text-xs font-black flex items-center gap-1 cursor-pointer ${
+              state.displayMode === 'tv'
+                ? 'bg-sky-500 text-slate-950 border-white'
+                : 'bg-slate-800 hover:bg-slate-700 text-amber-300 border-amber-500/40'
+            }`}
+          >
+            {state.displayMode === 'tv' ? (
+              <>
+                <Monitor className="w-3.5 h-3.5" />
+                <span className="hidden xl:inline">TV</span>
+              </>
+            ) : (
+              <>
+                <Projector className="w-3.5 h-3.5" />
+                <span className="hidden xl:inline">Projector</span>
+              </>
+            )}
           </button>
 
           <a

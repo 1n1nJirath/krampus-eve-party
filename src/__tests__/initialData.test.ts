@@ -33,16 +33,16 @@ describe('Suite 1: Core & Helpers (initialData)', () => {
     }
   });
 
-  it('createInitialLastManState gives 4 hearts normally and 3 hearts if cursed from Game 3', () => {
+  it('createInitialLastManState gives 3 hearts normally and 2 hearts if cursed from Game 3', () => {
     const teams = structuredClone(INITIAL_TEAMS);
     teams.team2.toyFactoryCurse = true;
     teams.team4.toyFactoryCurse = true;
 
     const lms = createInitialLastManState(teams);
     expect(lms.phase).toBe('KRAMPUS_TWIST');
-    expect(lms.teamStates.team1.hearts).toBe(4);
-    expect(lms.teamStates.team2.hearts).toBe(3);
-    expect(lms.teamStates.team3.hearts).toBe(4);
-    expect(lms.teamStates.team4.hearts).toBe(3);
+    expect(lms.teamStates.team1.hearts).toBe(3);
+    expect(lms.teamStates.team2.hearts).toBe(2);
+    expect(lms.teamStates.team3.hearts).toBe(3);
+    expect(lms.teamStates.team4.hearts).toBe(2);
   });
 });

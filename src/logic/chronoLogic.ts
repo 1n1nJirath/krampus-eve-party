@@ -27,10 +27,11 @@ import { cloneGameState } from './lobbyLogic';
 export const CHRONO_EXACT_MATCH_REWARD = 600;
 export const CHRONO_TRAP_BREAKER_MULTIPLIER = 2; // +1,200 coins on exact match with trap bypassed
 export const CHRONO_PENALTY_PER_YEAR_DIFF = 100;
+export const CHRONO_MAX_PENALTY_PER_QUESTION = 600;
 export const TRAP_QUOTAS_BY_RANK = [3, 2, 1, 0] as const;
 
 // ============================================================================
-// 1. GAME 2.2 — 12-WEDGE HIGH-ROLLER WHEEL DATA
+// 1. GAME 2.2 — 12-WEDGE HIGH-ROLLER WHEEL DATA (Equal 30° Angles, Weighted Odds)
 // ============================================================================
 export const CHRONO_WHEEL_WEDGES: readonly ChronoWheelWedge[] = [
   {
@@ -39,105 +40,117 @@ export const CHRONO_WHEEL_WEDGES: readonly ChronoWheelWedge[] = [
     label: '0 / 0',
     traps: 0,
     shields: 0,
+    weight: 5,
     color: '#1e1b2e',
     accentColor: '#94a3b8',
   },
   {
     index: 1,
     name: 'พอประทังชีวิต',
-    label: '💣1 🛡️1',
-    traps: 1,
+    label: '💣2 🛡️1',
+    traps: 2,
     shields: 1,
+    weight: 10,
     color: '#2e1065',
     accentColor: '#c084fc',
   },
   {
     index: 2,
-    name: 'ป้อมปราการเหล็ก',
-    label: '💣0 🛡️8',
-    traps: 0,
-    shields: 8,
+    name: 'โล่กันภัยฉุกเฉิน',
+    label: '💣1 🛡️4',
+    traps: 1,
+    shields: 4,
+    weight: 7,
     color: '#0c4a6e',
     accentColor: '#38bdf8',
   },
   {
     index: 3,
     name: 'มือระเบิดพลีชีพ',
-    label: '💣9 🛡️0',
-    traps: 9,
+    label: '💣7 🛡️0',
+    traps: 7,
     shields: 0,
+    weight: 9,
     color: '#7f1d1d',
     accentColor: '#f87171',
   },
   {
     index: 4,
     name: 'สายปั่นประสาท',
-    label: '💣7 🛡️2',
-    traps: 7,
-    shields: 2,
+    label: '💣5 🛡️1',
+    traps: 5,
+    shields: 1,
+    weight: 13,
     color: '#581c87',
     accentColor: '#e879f9',
   },
   {
     index: 5,
     name: 'สายแทงก์เน้นรอด',
-    label: '💣2 🛡️7',
+    label: '💣2 🛡️3',
     traps: 2,
-    shields: 7,
+    shields: 3,
+    weight: 9,
     color: '#064e3b',
     accentColor: '#34d399',
   },
   {
     index: 6,
-    name: 'สมดุลสายรวย',
-    label: '💣5 🛡️5',
-    traps: 5,
-    shields: 5,
+    name: 'สมดุลสายลุย',
+    label: '💣4 🛡️2',
+    traps: 4,
+    shields: 2,
+    weight: 14,
     color: '#1e3a8a',
     accentColor: '#60a5fa',
   },
   {
     index: 7,
     name: 'นักเลงคุมซอย',
-    label: '💣8 🛡️3',
-    traps: 8,
-    shields: 3,
+    label: '💣6 🛡️1',
+    traps: 6,
+    shields: 1,
+    weight: 11,
     color: '#881337',
     accentColor: '#fb7185',
   },
   {
     index: 8,
-    name: 'กำแพงเมืองจีน',
-    label: '💣3 🛡️8',
+    name: 'ป้อมปราการสายป่วน',
+    label: '💣3 🛡️3',
     traps: 3,
-    shields: 8,
+    shields: 3,
+    weight: 8,
     color: '#134e4a',
     accentColor: '#2dd4bf',
   },
   {
     index: 9,
-    name: 'เศรษฐีใหม่',
-    label: '💣6 🛡️6',
+    name: 'เศรษฐีสายโหด',
+    label: '💣6 🛡️2',
     traps: 6,
-    shields: 6,
+    shields: 2,
+    weight: 7,
     color: '#78350f',
     accentColor: '#fbbf24',
   },
   {
     index: 10,
     name: 'คลังแสงแตก!',
-    label: '💣10 🛡️5',
-    traps: 10,
-    shields: 5,
+    label: '💣9 🛡️2',
+    traps: 9,
+    shields: 2,
+    weight: 4,
     color: '#991b1b',
     accentColor: '#facc15',
   },
   {
     index: 11,
     name: 'แจ็กพอตเจ้าสัว!',
-    label: '💣9 🛡️9',
-    traps: 9,
-    shields: 9,
+    label: '💣8 🛡️4',
+    traps: 8,
+    shields: 4,
+    weight: 3,
     color: '#713f12',
     accentColor: '#fef08a',
   },
@@ -330,7 +343,13 @@ export function getInitialContinuingSub2Phase(
  */
 export function selectWheelWedgeIndex(rngValue: number = Math.random()): number {
   const clamped = Math.max(0, Math.min(0.999999, rngValue));
-  return Math.floor(clamped * CHRONO_WHEEL_WEDGES.length);
+  const totalWeight = CHRONO_WHEEL_WEDGES.reduce((sum, w) => sum + (w.weight ?? 1), 0);
+  let threshold = clamped * totalWeight;
+  for (let i = 0; i < CHRONO_WHEEL_WEDGES.length; i += 1) {
+    threshold -= CHRONO_WHEEL_WEDGES[i].weight ?? 1;
+    if (threshold < 0) return i;
+  }
+  return CHRONO_WHEEL_WEDGES.length - 1;
 }
 
 // ============================================================================
@@ -1398,7 +1417,7 @@ export function applyChronoScore(
       ? CHRONO_EXACT_MATCH_REWARD * CHRONO_TRAP_BREAKER_MULTIPLIER
       : CHRONO_EXACT_MATCH_REWARD;
   } else {
-    coinDelta = -(diff * CHRONO_PENALTY_PER_YEAR_DIFF);
+    coinDelta = -Math.min(CHRONO_MAX_PENALTY_PER_QUESTION, diff * CHRONO_PENALTY_PER_YEAR_DIFF);
   }
 
   const nextState = cloneGameState(state);

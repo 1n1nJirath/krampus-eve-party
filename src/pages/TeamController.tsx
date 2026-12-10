@@ -37,8 +37,9 @@ import {
 } from '../logic/adminFlowLogic';
 import { STORY_SLIDES } from '../data/storySlides';
 import {
-  GAME3_SHUFFLE_DURATION,
+  GAME3_BLACKOUT_LOCKOUT_SECONDS,
   TOY_FACTORY_PREP_SECONDS,
+  isToyFactoryBlackoutActive,
   isToyFactoryPeekWindowOpen,
   shouldMountToyFactoryItems,
 } from '../logic/toyFactoryLogic';
@@ -56,6 +57,7 @@ import {
   canPlaceAmidakujiRung,
   getCombinedAmidakujiRungs,
 } from '../logic/amidakuji';
+import { getPart2Statements, isTeamTwoChoiceRestricted } from '../logic/game4';
 import { LastManShopItemId, TeamId, TeamMember } from '../types/game';
 import { CountdownTimer } from '../components/CountdownTimer';
 import { TeamSouthParkAvatar } from '../components/SouthParkArt';
@@ -81,11 +83,12 @@ export const TeamController: React.FC = () => {
     pressTeamBuzzer,
     bailoutNiceShield,
     submitSnakeDraftPick,
+    submitPollMinePick,
     spinChronoWheel,
     placeChronoTraps,
     claimChronoYear,
     selectToyFactoryDataset,
-    triggerToyFactoryShuffle,
+    triggerToyFactoryBlackout,
     lmsSoulSacrifice,
     lmsMiseryPull,
     lmsBuyItem,
@@ -243,12 +246,14 @@ export const TeamController: React.FC = () => {
   const [lmsPoisonPicks, setLmsPoisonPicks] = useState<number[]>([]);
   const [pendingChalicePick, setPendingChalicePick] = useState<number | null>(null);
   const [pendingAmidakujiLane, setPendingAmidakujiLane] = useState<number | null>(null);
+  const [part2Checked, setPart2Checked] = useState<number[]>([]);
 
   useEffect(() => {
     setLmsPoisonPicks([]);
     setPendingChalicePick(null);
     setPendingAmidakujiLane(null);
-  }, [round.id, round.lastMan?.part1Round, round.lastMan?.phase]);
+    setPart2Checked([]);
+  }, [round.id, round.lastMan?.part1Round, round.lastMan?.part2QuestionIndex, round.lastMan?.phase]);
   const isToyFactoryActive = round.gameStage === 'QUIXORT' && Boolean(round.toyFactory);
   useEffect(() => {
     if (!isToyFactoryActive) return;
@@ -260,7 +265,7 @@ export const TeamController: React.FC = () => {
   // Reset Hold-to-Reveal whenever Toy Factory phase or timer window changes
   useEffect(() => {
     setIsHoldingToyReveal(false);
-  }, [round.toyFactory?.phase, round.toyFactory?.prepEndsAt, round.toyFactory?.bufferEndsAt]);
+  }, [round.toyFactory?.phase, round.toyFactory?.prepEndsAt]);
 
   // Anti-Screenshot web deterrents: immediately hide/unmount item text on window blur or visibilitychange
   useEffect(() => {
@@ -298,15 +303,16 @@ export const TeamController: React.FC = () => {
     const activePairing = tf ? tf.pairings[tf.roundIndex - 1] || tf.pairings[0] : null;
     if (
       round.gameStage === 'QUIXORT' &&
-      tf?.phase === 'SHUFFLE_BUFFER_10S' &&
+      tf?.blackoutEndAt &&
+      Date.now() < tf.blackoutEndAt &&
       activePairing &&
-      selectedTeamId === activePairing.holdingTeamId &&
+      selectedTeamId === activePairing.sortingTeamId &&
       typeof navigator !== 'undefined' &&
       typeof navigator.vibrate === 'function'
     ) {
       navigator.vibrate([250, 100, 250, 100, 450]);
     }
-  }, [round.gameStage, round.toyFactory?.phase, round.toyFactory?.bufferEndsAt, selectedTeamId]);
+  }, [round.gameStage, round.toyFactory?.blackoutEndAt, selectedTeamId]);
 
   // Reset local drafts whenever round ID, sub-round, or status changes
   useEffect(() => {
@@ -1384,8 +1390,13 @@ export const TeamController: React.FC = () => {
           const safeMax = round.safeRankMax ?? suggested.max;
           const snakeOrder = round.snakeDraftOrder || [];
           const snakeIdx = round.snakeDraftIndex ?? 0;
-          const currentTurnTid = snakeIdx < snakeOrder.length ? snakeOrder[snakeIdx] : null;
+          const currentTurnTid =
+            snakeOrder.length > 0 ? snakeOrder[snakeIdx % snakeOrder.length] : null;
           const isMySnakeTurn = currentTurnTid === selectedTeamId;
+          const isPollMineEliminated =
+            subRound === 'SUB3_POLARITY' &&
+            Boolean(round.pollMineEliminatedTeams?.includes(selectedTeamId));
+          const expectedQ3Rank = round.pollMineExpectedRank ?? 12;
           const highestBid = TEAM_ORDER.reduce(
             (max, tid) => Math.max(max, Number(submissions[tid]?.value) || 0),
             0
@@ -1393,67 +1404,52 @@ export const TeamController: React.FC = () => {
           const minNextBid = highestBid > 0 ? highestBid + 50 : 50;
           const cannotAffordBid = team.coins < minNextBid;
 
-          // Requirement 2C: Game 1.3 Offline Musical Chairs card renders across ACTIVE, LOCKED, and REVEALED (never blank/black!)
-          if (subRound === 'SUB3_POLARITY') {
-            return (
-              <div className="flex-1 flex flex-col items-center justify-center rounded-3xl bg-gradient-to-b from-purple-950/95 via-slate-900 to-slate-950 border-4 border-amber-400 p-6 text-center shadow-[0_0_40px_rgba(245,158,11,0.3)] gap-5 my-2">
-                <div className="text-6xl animate-bounce">🪑</div>
-                <div className="px-4 py-1.5 rounded-full bg-amber-400 text-slate-950 font-mono font-black text-xs uppercase tracking-wider">
-                  GAME 1.3 • OFFLINE MUSICAL CHAIRS (8 CHAIRS)
-                </div>
-                <div className="w-full rounded-2xl bg-black/75 border-2 border-white/20 p-5">
-                  <div className="text-xs font-bold text-amber-300 uppercase mb-1.5">
-                    คำถามประจำรอบนี้
-                  </div>
-                  <h2 className="text-xl md:text-2xl font-black text-white leading-snug">
-                    {round.questionText}
-                  </h2>
-                </div>
-                <div className="w-full rounded-2xl bg-emerald-500 text-slate-950 border-4 border-white px-5 py-4 font-black text-lg md:text-xl shadow-[0_0_30px_rgba(16,185,129,0.5)] leading-snug">
-                  🏃‍♂️ รอบออฟไลน์! ดูโจทย์แล้ววิ่งไปนั่งเก้าอี้หน้าห้องได้เลย
-                </div>
-                <p className="text-xs font-bold text-slate-300">
-                  ดูตัวเลือกเก้าอี้ 1 (A) ถึง เก้าอี้ {round.choiceCount} (
-                  {DOOR_LABELS[round.choiceCount - 1] || 'H'}) เรียงซ้ายไปขวาบนจอใหญ่ (/display)
-                </p>
-              </div>
-            );
-          }
-
           return (
           <div className="flex-1 flex flex-col justify-between gap-3">
             {!isRoundActive ? (
-              <div className="flex-1 flex flex-col items-center justify-center rounded-3xl bg-red-950/40 border-2 border-red-600/60 p-6 text-center">
-                <Lock className="w-12 h-12 text-red-400 mb-2" />
-                <h3 className="text-xl font-extrabold text-white">ปิดรับคำตอบแล้ว!</h3>
+              <div className="flex-1 flex flex-col items-center justify-center rounded-3xl bg-red-950/40 border-2 border-red-600/60 p-6 text-center gap-2">
+                <Lock className="w-12 h-12 text-red-400 mb-1" />
+                <h3 className="text-xl font-extrabold text-white">
+                  {isRevealed ? 'เฉลยประตูครบแล้ว!' : 'ปิดรับคำตอบแล้ว!'}
+                </h3>
+                {isRevealed && round.pollMineWinnerTeamId && (
+                  <div className="mt-2 px-4 py-1.5 rounded-full bg-[#F6C76A] text-[#120D0D] font-black text-sm">
+                    👑 ผู้ชนะเกม 1: {getDisplayTeamLabel(teams[round.pollMineWinnerTeamId], round.pollMineWinnerTeamId)}
+                  </div>
+                )}
               </div>
-            ) : subRound === 'SUB1_SURVIVAL' || subRound === 'SUB2_SNAKE_DRAFT' ? (
-              /* ด่านย่อยที่ 1 & 2: Snake Draft (สลับคิวเปิดทันที ทีมละ 2 บาน) */
-              !isMySnakeTurn ? (
+            ) : subRound === 'SUB1_SURVIVAL' || subRound === 'SUB2_SNAKE_DRAFT' || subRound === 'SUB3_POLARITY' ? (
+              /* เกม 1 ทั้ง 3 ข้อ (1.1 Top 5 / 1.2 Middle 5 / 1.3 Final #12 -> #1) เล่นออนไลน์บนมือถือทั้งหมด */
+              isPollMineEliminated ? (
+                <div className="flex-1 flex flex-col items-center justify-center rounded-3xl bg-[#4A0E17]/90 border-2 border-rose-400 p-6 text-center gap-3">
+                  <div className="text-5xl">💀</div>
+                  <h3 className="text-2xl font-black text-rose-200">
+                    ทีมคุณตกรอบแล้ว!
+                  </h3>
+                  <p className="text-sm font-bold text-[#F3E8D2]">
+                    คบเพลิงหมดในช่วง 2 ประตูสุดท้าย (#2 และ #1) — รอชมการตัดสินบนจอใหญ่
+                  </p>
+                </div>
+              ) : !isMySnakeTurn ? (
                 <div className="flex-1 flex flex-col items-center justify-center rounded-3xl bg-slate-900/95 border-2 border-amber-500/40 p-6 text-center gap-3">
                   <div className="text-4xl animate-pulse">⏳</div>
                   <h3 className="text-xl font-black text-amber-300">
                     {currentTurnTid
                       ? `รอคิวของ ${teams[currentTurnTid].icon} ${getDisplayTeamLabel(teams[currentTurnTid], currentTurnTid)}`
-                      : 'จบรอบ Snake Draft แล้ว!'}
+                      : 'จบรอบนี้แล้ว!'}
                   </h3>
-                  <p className="text-xs text-slate-300">
-                    คิวที่ {Math.min(snakeIdx + 1, snakeOrder.length)}/{snakeOrder.length} • โซนปลอดภัย: อันดับ #{safeMin}–#{safeMax} (+300 ฿/บาน • เปิดครบ 8 บานไม่เจอ -200 ฿)
+                  <p className="text-xs text-slate-300 font-bold">
+                    {subRound === 'SUB3_POLARITY'
+                      ? `รอบตัดสิน #12 ➔ #1 • เป้าหมายถัดไป: #${expectedQ3Rank}`
+                      : `คิวที่ ${Math.min(snakeIdx + 1, snakeOrder.length)}/${snakeOrder.length} • เป้าหมาย: #${safeMin}–#${safeMax} (+200 ฿, +1 🔥)`}
                   </p>
-                  { isRevealed && (() => {
-                    const delta = computeTeamRoundCoinDelta(state, selectedTeamId);
-                    const style = getAnswerOutcomeFeedbackStyle(delta);
-                    return (
-                      <div className={`mt-2 px-4 py-1.5 rounded-full font-mono font-black text-sm border-2 ${style.badgeClass}`}>
-                        {style.badgeText}
-                      </div>
-                    );
-                  })()}
                 </div>
               ) : (
               <>
                 <div className="rounded-xl bg-emerald-950/70 border-2 border-emerald-400 px-3 py-2 text-center text-xs font-black text-emerald-200">
-                  🎯 ตาคุณเลือกแล้ว! (คิว {snakeIdx + 1}/{snakeOrder.length}) — หาอันดับ #{safeMin}–#{safeMax} (+300 ฿ / พลาด -1 🔥)
+                  {subRound === 'SUB3_POLARITY'
+                    ? `🎯 ตาคุณเลือกแล้ว! — เปิดประตู #${expectedQ3Rank} (ผิด -1 🔥 และปิดประตูกลับ)`
+                    : `🎯 ตาคุณเลือกแล้ว! (คิว ${snakeIdx + 1}/${snakeOrder.length}) — หา #${safeMin}–#${safeMax} (+200 ฿, +1 🔥 / พลาด -1 🔥)`}
                 </div>
                 {round.doorZoomPaused ? (
                   <div className="rounded-2xl bg-[#3B2430] ring-2 ring-[#F6C76A] p-6 text-center space-y-2 my-auto">
@@ -1483,7 +1479,7 @@ export const TeamController: React.FC = () => {
                         label={choice.label}
                         logoUrl={choice.logoUrl}
                         isOpened={Boolean(choice.isOpened)}
-                        rank={choice.rank}
+                        rank={isRevealed || subRound === 'SUB3_POLARITY' ? choice.rank : undefined}
                         isSafe={isSafe}
                         isSelected={isSelected}
                         isPickedLocked={Boolean(pickedInBatch)}
@@ -1510,10 +1506,10 @@ export const TeamController: React.FC = () => {
                     <div className="max-w-sm w-full rounded-3xl bg-[#3B2430] text-[#FFF6EA] ring-2 ring-[#F6C76A] p-6 text-center space-y-4 shadow-2xl">
                       <div className="text-4xl">🚪</div>
                       <h3 className="font-manor-display text-2xl font-bold text-[#F6C76A]">
-                        ยืนยันคำตอบไหม?
+                        ยืนยันเปิดประตูไหม?
                       </h3>
                       <p className="text-sm font-bold text-[#FFF6EA]">
-                        คุณต้องการเลือกประตู{' '}
+                        คุณต้องการเปิดประตู{' '}
                         <span className="px-2.5 py-0.5 rounded-lg bg-[#2B2238] text-[#F6C76A] font-mono font-black ring-1 ring-[#F6C76A]/60">
                           {confirmDoorKey}
                         </span>{' '}
@@ -1536,13 +1532,13 @@ export const TeamController: React.FC = () => {
                             const chosen = confirmDoorKey;
                             setConfirmDoorKey(null);
                             if (chosen) {
-                              submitSnakeDraftPick(selectedTeamId, chosen);
+                              submitPollMinePick(selectedTeamId, chosen);
                               setDraftChoice(null);
                             }
                           }}
                           className="min-h-[48px] py-3 rounded-xl bg-[#F6C76A] font-black text-sm text-[#2B2238]"
                         >
-                          ยืนยันคำตอบ (ใช่)
+                          ยืนยันเปิดประตู (ใช่)
                         </button>
                       </div>
                     </div>
@@ -2483,9 +2479,6 @@ export const TeamController: React.FC = () => {
             const prepRemainingSec = tf.prepEndsAt
               ? Math.max(0, Math.ceil((tf.prepEndsAt - toyNowMs) / 1000))
               : 0;
-            const bufferRemainingSec = tf.bufferEndsAt
-              ? Math.max(0, Math.ceil((tf.bufferEndsAt - toyNowMs) / 1000))
-              : 0;
             const actionRemainingSec =
               round.status === 'ACTIVE' &&
               round.timerEndAt !== null &&
@@ -2502,15 +2495,15 @@ export const TeamController: React.FC = () => {
                 ? Math.max(0, Math.ceil(round.timerRemainingMs / 1000))
                 : round.durationSeconds;
 
-            const alreadyUsedShuffleQuota = tf.shuffleUsedByTeams.includes(selectedTeamId);
-            const roundShuffleTaken = tf.shuffleUsedThisRound;
-            const isLast15Sec = actionRemainingSec <= 15;
-            const canClickShuffle =
+            const usedBlackoutCharge = (tf.blackoutUsedByTeams || []).includes(selectedTeamId);
+            const isBlackoutRunning = isToyFactoryBlackoutActive(tf, toyNowMs);
+            const isFinalMinuteLocked = actionRemainingSec <= GAME3_BLACKOUT_LOCKOUT_SECONDS;
+            const canClickBlackout =
               tf.phase === 'ACTION' &&
               isSpectator &&
-              !alreadyUsedShuffleQuota &&
-              !roundShuffleTaken &&
-              !isLast15Sec &&
+              !usedBlackoutCharge &&
+              !isBlackoutRunning &&
+              !isFinalMinuteLocked &&
               !isAnyActionPending;
 
             return (
@@ -2523,10 +2516,10 @@ export const TeamController: React.FC = () => {
                     </span>
                     <span className="px-2 py-0.5 rounded bg-[#4A0E17] border border-[#C89D54]/70 text-[#FFF6EA]">
                       {isSorting
-                        ? '🎯 เลือกหมวด & 🔀 เรียงหน้าเวที'
+                        ? '🎯 เลือกกล่อง & 🧩 เรียงหน้าเวที'
                         : isHolding
                         ? '🃏 ถือคำตอบ (จำ 60 วิ)'
-                        : '😈 แกล้ง / กด SHUFFLE'}
+                        : '😈 ทีมแกล้ง (⚙️ ดับไฟนาฬิกา)'}
                     </span>
                   </div>
                   <div className="grid grid-cols-2 gap-1.5 text-[11px]">
@@ -2549,7 +2542,7 @@ export const TeamController: React.FC = () => {
                       </div>
                     </div>
                     <div className="rounded-xl bg-rose-950/70 border border-rose-500/50 px-2.5 py-1.5">
-                      <div className="text-rose-300 font-bold">😈 กลุ่มแกล้ง (SHUFFLE)</div>
+                      <div className="text-rose-300 font-bold">😈 กลุ่มแกล้ง</div>
                       <div className="font-black text-[#FFF6EA] truncate">
                         {TEAM_ORDER.filter((t) => t !== sortingTeamId && t !== holdingTeamId)
                           .map((t) => getDisplayTeamLabel(teams[t], t))
@@ -2557,7 +2550,7 @@ export const TeamController: React.FC = () => {
                       </div>
                     </div>
                   </div>
-                  {activeDataset && (
+                  {tf.phase !== 'TOPIC_SELECT' && activeDataset && (
                     <div className="mt-2 rounded-xl bg-[#1E1418] border border-[#C89D54]/60 px-3 py-2 text-center space-y-1.5">
                       <div className="text-xs font-black text-[#F6C76A]">{activeDataset.title}</div>
                       <div className="text-[11px] font-bold text-[#F3E8D2]">
@@ -2574,18 +2567,18 @@ export const TeamController: React.FC = () => {
                   )}
                 </div>
 
-                {/* TOPIC_SELECT */}
+                {/* TOPIC_SELECT: Blind Mystery Gift Boxes 1-5 */}
                 {tf.phase === 'TOPIC_SELECT' && (
                   <div className="flex-1 flex flex-col gap-2.5">
                     {isSorting ? (
                       <>
                         <div className="rounded-xl bg-emerald-950/60 border border-emerald-400 p-3 text-center">
                           <div className="text-sm font-black text-emerald-200">
-                            🎯 ตาทีมคุณเลือกหัวข้อโจทย์! (เลือกได้ครั้งเดียว)
+                            🎁 ตาทีมคุณเลือกกล่องหมวดปริศนา! (แตะ 2 ครั้งเพื่อยืนยัน)
                           </div>
                         </div>
                         <div className="flex flex-col gap-2">
-                          {datasets.map((ds) => {
+                          {datasets.slice(0, 5).map((ds, dIdx) => {
                             const used = tf.usedDatasetIds.includes(ds.id);
                             const isPendingConfirm = confirmedDatasetId === ds.id;
                             return (
@@ -2593,13 +2586,13 @@ export const TeamController: React.FC = () => {
                                 key={ds.id}
                                 type="button"
                                 disabled={used || isAnyActionPending}
-                                loadingText="กำลังเลือกโจทย์..."
+                                loadingText="กำลังเปิดกล่อง..."
                                 onClick={() => {
                                   if (!isPendingConfirm) {
                                     setConfirmedDatasetId(ds.id);
                                   } else {
                                     setConfirmedDatasetId(null);
-                                    selectToyFactoryDataset(selectedTeamId, ds.id);
+                                    selectToyFactoryDataset(selectedTeamId, ds.id, dIdx + 1);
                                   }
                                 }}
                                 className={`p-3.5 rounded-2xl border-2 text-left transition-all ${
@@ -2611,19 +2604,22 @@ export const TeamController: React.FC = () => {
                                 }`}
                               >
                                 <div className="flex items-center justify-between gap-2">
-                                  <span className="font-black text-sm">{ds.title}</span>
+                                  <span className="font-black text-base">
+                                    🎁 กล่องปริศนาที่ {dIdx + 1}
+                                  </span>
                                   {used ? (
                                     <span className="px-2 py-0.5 rounded bg-slate-800 text-[10px] font-bold">
-                                      ใช้แล้ว
+                                      เปิดแล้ว
                                     </span>
                                   ) : isPendingConfirm ? (
                                     <span className="px-2 py-0.5 rounded bg-[#120D0D] text-[#C89D54] text-[10px] font-black">
-                                      แตะอีกครั้งเพื่อยืนยัน ✓
+                                      แตะอีกครั้งเพื่อเปิดกล่อง ✓
                                     </span>
-                                  ) : null}
-                                </div>
-                                <div className="text-xs opacity-90 font-bold mt-0.5">
-                                  {ds.direction} {ds.unitLabel ? `(${ds.unitLabel})` : ''}
+                                  ) : (
+                                    <span className="text-xs font-bold text-[#F6C76A]">
+                                      ❓ หมวดปริศนา
+                                    </span>
+                                  )}
                                 </div>
                               </SafeActionButton>
                             );
@@ -2632,30 +2628,40 @@ export const TeamController: React.FC = () => {
                       </>
                     ) : (
                       <div className="flex-1 flex flex-col items-center justify-center rounded-3xl bg-[#2B1B24] border-2 border-[#C89D54] p-6 text-center">
-                        <div className="text-3xl mb-2 animate-bounce">🎲</div>
+                        <div className="text-3xl mb-2 animate-bounce">🎁</div>
                         <h3 className="text-lg font-black text-[#FFF6EA]">
-                          รอ {getDisplayTeamLabel(teams[sortingTeamId], sortingTeamId)} เลือกหมวดคำถาม...
+                          รอ {getDisplayTeamLabel(teams[sortingTeamId], sortingTeamId)} เลือกกล่องปริศนา...
                         </h3>
                       </div>
                     )}
                   </div>
                 )}
 
-                {/* PREP_10S (20s Window) / ACTION / SHUFFLE_BUFFER_10S (Requirement 10: Scrollable Auto-Hide UI + Host Unlock) */}
-                {(tf.phase === 'PREP_10S' ||
-                  tf.phase === 'ACTION' ||
-                  tf.phase === 'SHUFFLE_BUFFER_10S') &&
+                {/* TOPIC_REVEAL */}
+                {tf.phase === 'TOPIC_REVEAL' && (
+                  <div className="flex-1 flex flex-col items-center justify-center rounded-3xl bg-[#2B1B24] border-2 border-[#C89D54] p-6 text-center gap-2">
+                    <div className="text-4xl animate-bounce">🎁✨</div>
+                    <div className="text-sm font-black text-[#F6C76A]">
+                      เปิดกล่องปริศนาที่ {tf.categoryBoxIndex || 1}!
+                    </div>
+                    <div className="text-lg font-black text-[#FFF6EA]">{activeDataset?.title}</div>
+                    <div className="text-xs font-bold text-[#F3E8D2]">
+                      เตรียมตัวเข้าสู่ช่วงจำข้อมูล 60 วินาที...
+                    </div>
+                  </div>
+                )}
+
+                {/* PREP_10S (60s Memorization Window) / ACTION (120s Sorting) */}
+                {(tf.phase === 'PREP_10S' || tf.phase === 'ACTION') &&
                   (() => {
                     const isPeekWindowOpen = isToyFactoryPeekWindowOpen(
                       tf.phase,
                       toyNowMs,
-                      tf.prepEndsAt,
-                      tf.bufferEndsAt
+                      tf.prepEndsAt
                     );
                     const isHostUnlocked = Boolean(tf.game3CardsUnlocked);
                     const showAssignedCards = isPeekWindowOpen || isHostUnlocked;
-                    const activePeekSeconds =
-                      tf.phase === 'PREP_10S' ? prepRemainingSec : bufferRemainingSec;
+                    const activePeekSeconds = prepRemainingSec;
 
                     return (
                       <div className="flex-1 flex flex-col gap-3.5 overflow-y-auto pb-4">
@@ -2677,23 +2683,6 @@ export const TeamController: React.FC = () => {
                                   ? `⏱️ เวลาจดจำข้อมูล 60 วินาที! เลื่อนดูการ์ดด้านล่างได้เลย (${prepRemainingSec} วิ)`
                                   : '🔒 หมดเวลาดูข้อมูลแล้ว! คุยกับเพื่อนร่วมทีมเพื่อเรียงลำดับได้เลย'}
                               </div>
-                            ) : tf.phase === 'SHUFFLE_BUFFER_10S' ? (
-                              <div
-                                className={`rounded-2xl border-4 border-black p-3 text-center shadow-[0_0_20px_rgba(250,204,21,0.7)] ${
-                                  bufferRemainingSec > 0
-                                    ? 'bg-yellow-400 text-black animate-pulse'
-                                    : 'bg-red-950 text-red-200 border-red-500'
-                                }`}
-                              >
-                                <div className="text-base font-black">
-                                  ⚡ โดน SHUFFLE! สลับคนถือข้อมูลแล้ว!
-                                </div>
-                                <div className="text-xs font-extrabold mt-0.5">
-                                  {bufferRemainingSec > 0
-                                    ? `รีบเช็กข้อมูลใหม่ของตัวเองภายใน ${bufferRemainingSec} วินาที!`
-                                    : '🔒 หมดเวลาดูข้อมูลแล้ว! คุยกับเพื่อนร่วมทีมเพื่อเรียงลำดับได้เลย'}
-                                </div>
-                              </div>
                             ) : null}
 
                             {showAssignedCards ? (
@@ -2705,11 +2694,7 @@ export const TeamController: React.FC = () => {
                                       style={{
                                         width: `${Math.min(
                                           100,
-                                          (activePeekSeconds /
-                                            (tf.phase === 'PREP_10S'
-                                              ? TOY_FACTORY_PREP_SECONDS
-                                              : tf.shuffleDurationSeconds || GAME3_SHUFFLE_DURATION)) *
-                                            100
+                                          (activePeekSeconds / TOY_FACTORY_PREP_SECONDS) * 100
                                         )}%`,
                                       }}
                                     />
@@ -2719,9 +2704,7 @@ export const TeamController: React.FC = () => {
                                   <div
                                     key={`${a.itemId}-${idx}`}
                                     className={`rounded-2xl p-4 border-2 transition-all ${
-                                      a.changedOnShuffle
-                                        ? 'bg-yellow-400/20 border-yellow-400 shadow-[0_0_15px_rgba(250,204,21,0.45)]'
-                                        : a.isMystery
+                                      a.isMystery
                                         ? 'bg-purple-950/70 border-purple-400'
                                         : 'bg-slate-900 border-slate-700'
                                     }`}
@@ -2730,18 +2713,13 @@ export const TeamController: React.FC = () => {
                                       <span className="text-sm font-black text-amber-300">
                                         👤 {a.memberName}
                                       </span>
-                                      {a.changedOnShuffle && (
-                                        <span className="px-2 py-0.5 rounded bg-yellow-400 text-black text-[10px] font-black">
-                                          🔄 สลับใหม่!
-                                        </span>
-                                      )}
                                     </div>
                                     <div className="mt-1.5 text-lg font-black text-white">
                                       {a.label}
                                     </div>
                                     {a.isMystery && !isHostUnlocked ? (
                                       <div className="mt-1 inline-block px-3 py-1 rounded-xl bg-purple-950/90 border border-purple-400 font-mono text-sm font-black text-amber-300">
-                                        ❓ ... {activeDataset?.unitLabel || 'หน่วย'}
+                                        ? {activeDataset?.unitLabel || 'หน่วย'}
                                       </div>
                                     ) : (
                                       a.realValue && (
@@ -2775,13 +2753,13 @@ export const TeamController: React.FC = () => {
                         {isSorting && (
                           <div className="flex-1 flex flex-col items-center justify-center rounded-3xl bg-emerald-950/40 border-2 border-emerald-500/60 p-5 text-center gap-3">
                             <div className="text-4xl">
-                              {tf.phase === 'SHUFFLE_BUFFER_10S' ? '⏸️' : '🏃'}
+                              {isBlackoutRunning ? '⚙️' : '🏃'}
                             </div>
                             <h3 className="text-xl font-black text-white">
                               {tf.phase === 'PREP_10S'
-                                ? `เตรียมพร้อม! เริ่มใน ${prepRemainingSec} วิ`
-                                : tf.phase === 'SHUFFLE_BUFFER_10S'
-                                ? `หยุดถาม! ทีมถือข้อมูลโดน SHUFFLE (${bufferRemainingSec} วิ)`
+                                ? `เตรียมพร้อม! เริ่มเรียงใน ${prepRemainingSec} วิ`
+                                : isBlackoutRunning
+                                ? '⚙️ ฟันเฟืองดับไฟทำงาน! นาฬิกาดับ 12 วิ รีบเรียงต่อ!'
                                 : 'ตะโกนถามเพื่อน แล้ววิ่งไปเรียงลำดับหน้าเวที!'}
                             </h3>
                             <p className="text-xs text-emerald-200 font-semibold">
@@ -2796,35 +2774,43 @@ export const TeamController: React.FC = () => {
                               <div className="text-xs font-bold text-slate-300">
                                 {tf.phase === 'PREP_10S'
                                   ? `เตรียมพร้อม... (${prepRemainingSec} วิ)`
-                                  : tf.phase === 'SHUFFLE_BUFFER_10S'
-                                  ? `⏸️ SHUFFLE ทำงาน! พักเบรก ${bufferRemainingSec} วินาที`
-                                  : 'จับจังหวะดีๆ แล้วกดปุ่ม SHUFFLE เพื่อสลับคนถือข้อมูล!'}
+                                  : isBlackoutRunning
+                                  ? '⚙️ กำลังดับไฟโรงงานและบังนาฬิกา 12 วินาที!'
+                                  : isFinalMinuteLocked
+                                  ? '🔒 เข้าสู่นาทีสุดท้ายแล้ว ปุ่มดับไฟถูกล็อก!'
+                                  : 'จับจังหวะดีๆ แล้วกดปุ่มเพื่อดับไฟโรงงาน & บังนาฬิกา 12 วิ!'}
                               </div>
                             </div>
 
                             <SafeActionButton
                               type="button"
-                              disabled={!canClickShuffle}
-                              loadingText="กำลังส่ง SHUFFLE..."
-                              onClick={() => triggerToyFactoryShuffle(selectedTeamId)}
+                              disabled={!canClickBlackout}
+                              loadingText="กำลังดับไฟนาฬิกา..."
+                              onClick={() => triggerToyFactoryBlackout(selectedTeamId)}
                               className={`flex-1 min-h-[150px] rounded-3xl border-4 border-black p-6 flex flex-col items-center justify-center gap-2 font-black transition-all ${
-                                canClickShuffle
-                                  ? 'bg-red-600 hover:bg-red-500 active:scale-95 text-white shadow-[6px_6px_0px_#000] animate-pulse'
-                                  : 'bg-slate-800 text-slate-500 cursor-not-allowed opacity-75'
+                                canClickBlackout
+                                  ? 'bg-[#4A0E17] hover:bg-[#6A1622] active:scale-95 text-[#FFF6EA] border-[#C89D54] shadow-[6px_6px_0px_#000] animate-pulse'
+                                  : 'bg-slate-800 text-slate-400 cursor-not-allowed opacity-75'
                               }`}
                             >
-                              <span className="text-4xl">🔀</span>
-                              <span className="text-2xl">SHUFFLE! สลับคนถือ</span>
+                              <span className="text-4xl">⚙️</span>
+                              <span className="text-2xl">
+                                {isBlackoutRunning
+                                  ? '⚙️ กำลังดับไฟอยู่...'
+                                  : isFinalMinuteLocked && tf.phase === 'ACTION'
+                                  ? '🔒 ล็อกช่วงนาทีสุดท้าย'
+                                  : '⚙️ ดับไฟนาฬิกา'}
+                              </span>
                               <span className="text-xs font-bold">
-                                {alreadyUsedShuffleQuota
-                                  ? 'ทีมคุณใช้สิทธิ์ครบแล้ว (1 ครั้ง/เกม)'
-                                  : roundShuffleTaken
-                                  ? 'รอบนี้มีทีมกด SHUFFLE ไปแล้ว'
-                                  : isLast15Sec
-                                  ? 'ล็อกปุ่มอัตโนมัติใน 15 วินาทีสุดท้าย!'
+                                {usedBlackoutCharge
+                                  ? 'ทีมคุณใช้สิทธิ์ดับไฟรอบนี้แล้ว (1 ครั้ง/รอบ)'
+                                  : isBlackoutRunning
+                                  ? 'รอให้ไฟติดก่อนจึงกดซ้ำได้'
+                                  : isFinalMinuteLocked && tf.phase === 'ACTION'
+                                  ? 'ใช้ได้เฉพาะก่อนเข้า 60 วินาทีสุดท้าย'
                                   : tf.phase !== 'ACTION'
-                                  ? 'กดได้เฉพาะช่วงเวลา Action เท่านั้น'
-                                  : 'กดได้ 1 ครั้งตลอดทั้งเกม!'}
+                                  ? 'กดได้เฉพาะช่วงเรียงหน้าเวทีเท่านั้น'
+                                  : 'ดับไฟโรงงาน & บังนาฬิกา 12 วิ (1 ครั้ง/รอบ)'}
                               </span>
                             </SafeActionButton>
                           </div>
@@ -3286,8 +3272,8 @@ export const TeamController: React.FC = () => {
                 {/* PART1_MINIGAME */}
                 {lms.phase === 'PART1_MINIGAME' && (
                   <div className="flex-1 flex flex-col justify-center gap-3">
-                    {/* Round 1: Death Dice */}
-                    {lms.part1Round === 1 && myState.inKillingFloor && !myState.isGhost && (
+                    {/* Death Dice */}
+                    {lms.activeMinigame === 'DEATH_DICE' && myState.inKillingFloor && !myState.isGhost && (
                       <div className="rounded-3xl bg-[#2B1B24] border-2 border-[#C89D54] p-5 text-center space-y-4">
                         <h3 className="text-lg font-black text-[#F6C76A]">
                           🎲 ทอยเต๋า 3 มิติแข่ง Krampus!
@@ -3319,8 +3305,8 @@ export const TeamController: React.FC = () => {
                       </div>
                     )}
 
-                    {/* Round 2: Poisoned Wine */}
-                    {lms.part1Round === 2 && (!myState.inKillingFloor || myState.isGhost) && (() => {
+                    {/* Poisoned Wine */}
+                    {lms.activeMinigame === 'POISONED_WINE' && (!myState.inKillingFloor || myState.isGhost) && (() => {
                       const isPoisonConfirmed = Boolean(lms.poisonConfirmedTeams?.[selectedTeamId]);
                       return (
                         <div className="rounded-3xl bg-[#2B1B24] border-2 border-[#C89D54] p-5 text-center space-y-3">
@@ -3385,7 +3371,7 @@ export const TeamController: React.FC = () => {
                       );
                     })()}
 
-                    {lms.part1Round === 2 && myState.inKillingFloor && !myState.isGhost && (() => {
+                    {lms.activeMinigame === 'POISONED_WINE' && myState.inKillingFloor && !myState.isGhost && (() => {
                       const pickedChalice = lms.chalicePicks[selectedTeamId];
                       return (
                         <div className="rounded-3xl bg-[#4A0E17] border-2 border-[#C89D54] p-5 text-center space-y-3">
@@ -3453,13 +3439,13 @@ export const TeamController: React.FC = () => {
                       );
                     })()}
 
-                    {/* Round 3: Amidakuji */}
-                    {lms.part1Round === 3 && lms.amidakuji && myState.inKillingFloor && !myState.isGhost && (() => {
+                    {/* Horizontal Amidakuji */}
+                    {lms.activeMinigame === 'AMIDAKUJI' && lms.amidakuji && myState.inKillingFloor && !myState.isGhost && (() => {
                       const pickedLane = lms.amidakuji.lanePicks?.[selectedTeamId];
                       return (
                         <div className="rounded-3xl bg-[#2B1B24] border-2 border-[#C89D54] p-5 text-center space-y-3">
                           <h3 className="text-lg font-black text-[#F6C76A]">
-                            🪜 Krampus Amidakuji • เลือกช่องเริ่มต้น (1–6)
+                            🪜 Krampus Amidakuji • เลือกเส้นเริ่มต้นฝั่งซ้าย (1–6)
                           </h3>
                           {pickedLane ? (
                             <div className="rounded-2xl bg-emerald-950/80 border-2 border-emerald-400 p-4 space-y-1">
@@ -3522,7 +3508,7 @@ export const TeamController: React.FC = () => {
                       );
                     })()}
 
-                    {lms.part1Round === 3 && lms.amidakuji && (!myState.inKillingFloor || myState.isGhost) && (() => {
+                    {lms.activeMinigame === 'AMIDAKUJI' && lms.amidakuji && (!myState.inKillingFloor || myState.isGhost) && (() => {
                       const myRung = lms.amidakuji.teamRungs?.[selectedTeamId];
                       const otherTeamRungs = { ...(lms.amidakuji.teamRungs || {}) };
                       delete otherTeamRungs[selectedTeamId];
@@ -3588,8 +3574,8 @@ export const TeamController: React.FC = () => {
                       );
                     })()}
 
-                    {/* Round 4: Dare Vote + Tie Breaker */}
-                    {lms.part1Round === 4 && lms.dareTieBreakerActive && myState.inKillingFloor && !myState.isGhost && (
+                    {/* Dare Vote + Tie Breaker */}
+                    {lms.activeMinigame === 'DARE_VOTE' && lms.dareTieBreakerActive && myState.inKillingFloor && !myState.isGhost && (
                       <DarevoteTrollWheel
                         teamLabel={`${getDisplayTeamLabel(team, selectedTeamId)} • วงล้อชี้ชะตา (Tie-Breaker)`}
                         settledResult={lms.dareTieBreakResults?.[selectedTeamId]}
@@ -3603,7 +3589,7 @@ export const TeamController: React.FC = () => {
                       />
                     )}
 
-                    {lms.part1Round === 4 && !lms.dareTieBreakerActive && (
+                    {lms.activeMinigame === 'DARE_VOTE' && !lms.dareTieBreakerActive && !myState.inKillingFloor && (
                       <div className="rounded-3xl bg-slate-900 border-2 border-rose-500 p-5 text-center space-y-3">
                         <h3 className="text-lg font-black text-white">
                           ⚖️ โหวตชี้ชะตาทีมบนลานประหาร!
@@ -3649,8 +3635,8 @@ export const TeamController: React.FC = () => {
                       </div>
                     )}
 
-                    {/* Round 5: Split or Steal */}
-                    {lms.part1Round === 5 && myState.inKillingFloor && !myState.isGhost && (
+                    {/* Split or Steal */}
+                    {lms.activeMinigame === 'SPLIT_OR_STEAL' && myState.inKillingFloor && !myState.isGhost && (
                       <div className="rounded-3xl bg-slate-900 border-2 border-amber-400 p-5 text-center space-y-3">
                         <h3 className="text-lg font-black text-amber-300">
                           🤝 หักหลังแบ่งสมบัติ (Split or Steal)
@@ -3696,8 +3682,10 @@ export const TeamController: React.FC = () => {
                       </div>
                     )}
 
-                    {(((lms.part1Round === 1 || lms.part1Round === 5) && (!myState.inKillingFloor || myState.isGhost)) ||
-                      (lms.part1Round === 4 && lms.dareTieBreakerActive && (!myState.inKillingFloor || myState.isGhost))) && (
+                    {(((lms.activeMinigame === 'DEATH_DICE' || lms.activeMinigame === 'SPLIT_OR_STEAL') &&
+                      (!myState.inKillingFloor || myState.isGhost)) ||
+                      (lms.activeMinigame === 'DARE_VOTE' && myState.inKillingFloor && !lms.dareTieBreakerActive) ||
+                      (lms.activeMinigame === 'DARE_VOTE' && lms.dareTieBreakerActive && (!myState.inKillingFloor || myState.isGhost))) && (
                       <div className="rounded-3xl bg-slate-900 border border-slate-700 p-6 text-center text-sm font-bold text-slate-300">
                         👀 ดูเหตุการณ์สดบนหน้าเวทีและจอใหญ่!
                       </div>
@@ -3719,35 +3707,43 @@ export const TeamController: React.FC = () => {
                   </div>
                 )}
 
-                {/* PART2: GIANT 3-COLOR BUTTONS + JETPACK (High-Contrast Readability) */}
+                {/* PART2: ASYMMETRIC TRUE/FALSE (2 CHOICES LIVING/FOGGED vs 3 CHOICES CLEAR GHOST) */}
                 {(lms.phase === 'PART2_CLUE' ||
                   lms.phase === 'PART2_QUESTION' ||
                   lms.phase === 'PART2_REVEAL' ||
-                  lms.phase === 'CHAMPION') && (
-                  <div className="flex-1 flex flex-col justify-between gap-3">
-                    {!myState.isGhost && myState.jetpacks > 0 && lms.phase !== 'CHAMPION' && (
-                      <SafeActionButton
-                        type="button"
-                        disabled={isAnyActionPending}
-                        loadingText="กำลังจุดพลุไอพ่น..."
-                        onClick={() => lmsUseJetpack(selectedTeamId)}
-                        className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 text-black font-black text-base border-4 border-black shadow-[4px_4px_0px_#000] active:scale-95 flex items-center justify-center gap-2 disabled:opacity-60"
-                      >
-                        🚀 จุดพลุไอพ่นหนีตาย (+3 ขั้นทันที! เหลือ {myState.jetpacks})
-                      </SafeActionButton>
-                    )}
+                  lms.phase === 'CHAMPION') && (() => {
+                  const p2List =
+                    state.lastManPart2Questions && state.lastManPart2Questions.length > 0
+                      ? state.lastManPart2Questions
+                      : getQuestionsForMode(state.gameMode || 'live').lastManPart2Questions;
+                  const p2Q = p2List[lms.part2QuestionIndex % p2List.length];
+                  const statements = getPart2Statements(p2Q);
+                  const restricted = isTeamTwoChoiceRestricted(lms, selectedTeamId);
+                  const hiddenIdx = restricted
+                    ? lms.part2HiddenStatementByTeam?.[selectedTeamId] ?? 0
+                    : null;
+                  const unlocked =
+                    (lms.phase === 'PART2_QUESTION' || lms.phase === 'PART2_CLUE') &&
+                    round.status === 'ACTIVE';
 
-                    {lms.phase !== 'CHAMPION' && lms.phase !== 'PART2_CLUE' && round.questionText && (
-                      <div className="rounded-2xl bg-[#1E1418] border-2 border-[#C89D54] p-4 text-center">
+                  return (
+                  <div className="flex-1 flex flex-col justify-between gap-3">
+                    {lms.phase !== 'CHAMPION' && round.questionText && (
+                      <div className="rounded-2xl bg-[#1E1418] border-2 border-[#C89D54] p-4 space-y-1.5">
+                        {p2Q.clueText && (
+                          <div className="text-[11px] font-bold text-[#F6C76A]/90">
+                            💡 {p2Q.clueText}
+                          </div>
+                        )}
                         <div className="text-base md:text-lg font-black text-[#FFF6EA] leading-snug">
-                          {round.questionText}
+                          {p2Q.questionText}
                         </div>
-                      </div>
-                    )}
-                    {lms.phase === 'PART2_CLUE' && (
-                      <div className="rounded-2xl bg-[#2B1B24] border-2 border-[#C89D54] p-4 text-center">
-                        <div className="text-sm font-black text-[#F6C76A]">
-                          ⏳ อ่านคำถามบนจอใหญ่ แล้วรอ Admin กดเริ่มจับเวลา 60 วินาที
+                        <div className="text-[11px] font-bold text-[#E6D8C6]/80">
+                          {myState.isGhost && !restricted
+                            ? '👻 คุณเป็นวิญญาณ — เห็นครบทั้ง 3 ข้อ (สูงสุด +3 ขั้น!)'
+                            : myState.isGhost && restricted
+                            ? '🌫️ วิญญาณติดหมอกมืด — ถูกปิด 1 ข้อ (สูงสุด +2 ขั้น)'
+                            : '🧑 คนเป็น — เห็น 2 ข้อ (สูงสุด +2 ขั้น) • ติ๊กเฉพาะข้อที่เป็น "จริง"'}
                         </div>
                       </div>
                     )}
@@ -3764,7 +3760,7 @@ export const TeamController: React.FC = () => {
                       <div className="flex-1 flex flex-col items-center justify-center rounded-3xl bg-emerald-950/80 border-4 border-emerald-400 p-6 text-center">
                         <CheckCircle2 className="w-14 h-14 text-emerald-400 mb-2" />
                         <div className="text-2xl font-black text-white">
-                          LOCKED IN • [{mySubmission.value}]
+                          LOCKED IN • ส่งคำตอบแล้ว!
                         </div>
                         <div className="text-sm font-bold text-emerald-200 mt-1">
                           รอเฉลยบนจอใหญ่...
@@ -3773,73 +3769,84 @@ export const TeamController: React.FC = () => {
                     ) : pendingSubmission && lms.phase === 'PART2_QUESTION' ? (
                       <div className="flex-1 flex flex-col items-center justify-center rounded-3xl bg-amber-950/90 border-4 border-amber-400 p-6 text-center gap-2">
                         <Loader2 className="w-12 h-12 text-amber-400 animate-spin" />
-                        <div className="text-2xl font-black text-white">
-                          กำลังส่งคำตอบ [{String(pendingSubmission.payload?.value ?? '...')}]...
-                        </div>
-                        {pendingSubmission.attempts >= 2 && (
-                          <div className="text-xs font-bold text-amber-200 animate-pulse">
-                            🔄 กำลังส่งซ้ำอัตโนมัติ (ครั้งที่ {pendingSubmission.attempts})...
-                          </div>
-                        )}
+                        <div className="text-2xl font-black text-white">กำลังส่งคำตอบ...</div>
                       </div>
                     ) : (
-                      <div className="grid grid-cols-1 gap-3 pb-6">
-                        {(
-                          [
-                            {
-                              key: 'A',
-                              fallback: 'A สีแดง',
-                              bg: 'bg-red-600 hover:bg-red-500 text-white border-white/80',
-                            },
-                            {
-                              key: 'B',
-                              fallback: 'B สีน้ำเงิน',
-                              bg: 'bg-blue-600 hover:bg-blue-500 text-white border-white/80',
-                            },
-                            {
-                              key: 'C',
-                              fallback: 'C สีเหลือง',
-                              bg: 'bg-yellow-400 hover:bg-yellow-300 text-black border-black',
-                            },
-                            ...((round.choiceCount || round.choices.length) >= 4
-                              ? [
-                                  {
-                                    key: 'D' as const,
-                                    fallback: 'D สีเขียว',
-                                    bg: 'bg-emerald-600 hover:bg-emerald-500 text-white border-white/80',
-                                  },
-                                ]
-                              : []),
-                          ]
-                        ).map((btn) => {
-                          const unlocked =
-                            lms.phase === 'PART2_QUESTION' && round.status === 'ACTIVE';
-                          const choiceObj = round.choices.find((c) => c.key === btn.key);
-                          const displayLabel =
-                            unlocked && choiceObj?.label
-                              ? `${btn.key} • ${choiceObj.label}`
-                              : btn.fallback;
+                      <div className="space-y-2.5 pb-6">
+                        {statements.map((st) => {
+                          const isHidden = hiddenIdx === st.index;
+                          const isChecked = part2Checked.includes(st.index);
+                          if (isHidden) {
+                            return (
+                              <div
+                                key={st.index}
+                                className="w-full p-4 rounded-2xl border-2 border-slate-700 bg-slate-900/70 text-slate-400 font-bold text-sm flex items-center gap-2"
+                              >
+                                <span>🔒</span>
+                                <span>ข้อ {st.index + 1} • ถูกปิดความมืด (เห็นเฉพาะวิญญาณพ้นหมอก)</span>
+                              </div>
+                            );
+                          }
                           return (
-                            <SafeActionButton
-                              key={btn.key}
+                            <button
+                              key={st.index}
                               type="button"
                               disabled={!unlocked}
-                              loadingText="กำลังส่งคำตอบ..."
-                              onClick={() => submitTeamAnswer(selectedTeamId, btn.key)}
-                              className={`p-4 rounded-3xl border-4 font-black text-xl md:text-2xl flex items-center justify-center gap-2 shadow-[6px_6px_0px_#000] transition-all ${
-                                unlocked
-                                  ? `${btn.bg} active:scale-95`
-                                  : 'bg-slate-900 border-slate-700 text-slate-500 cursor-not-allowed opacity-70'
+                              onClick={() => {
+                                setPart2Checked((prev) =>
+                                  prev.includes(st.index)
+                                    ? prev.filter((x) => x !== st.index)
+                                    : [...prev, st.index]
+                                );
+                              }}
+                              className={`w-full p-4 rounded-2xl border-2 text-left transition flex items-start gap-3 cursor-pointer ${
+                                !unlocked
+                                  ? 'bg-slate-900 border-slate-700 text-slate-500 cursor-not-allowed opacity-70'
+                                  : isChecked
+                                  ? 'bg-emerald-950/90 border-emerald-400 text-[#FFF6EA] shadow'
+                                  : 'bg-[#2B1B24] border-[#C89D54]/60 text-[#F3E8D2] hover:border-[#F6C76A]'
                               }`}
                             >
-                              {unlocked ? displayLabel : `🔒 ${btn.fallback}`}
-                            </SafeActionButton>
+                              <span
+                                className={`w-7 h-7 rounded-lg border-2 flex items-center justify-center font-black text-sm shrink-0 mt-0.5 ${
+                                  isChecked
+                                    ? 'bg-emerald-400 border-white text-[#120D0D]'
+                                    : 'bg-[#120D0D] border-[#C89D54] text-[#F6C76A]'
+                                }`}
+                              >
+                                {isChecked ? '✓' : st.index + 1}
+                              </span>
+                              <div className="flex-1">
+                                <div className="text-xs font-black text-[#F6C76A]">
+                                  ข้อ {st.index + 1} {isChecked ? '(เลือก: จริง ✓)' : '(ไม่ได้ติ๊ก: เท็จ)'}
+                                </div>
+                                <div className="text-sm md:text-base font-bold leading-snug mt-0.5">
+                                  {st.text}
+                                </div>
+                              </div>
+                            </button>
                           );
                         })}
+
+                        <SafeActionButton
+                          type="button"
+                          disabled={!unlocked || isAnyActionPending}
+                          loadingText="กำลังส่งคำตอบ..."
+                          onClick={() =>
+                            submitTeamAnswer(
+                              selectedTeamId,
+                              part2Checked.length === 0 ? 'NONE' : part2Checked.join(',')
+                            )
+                          }
+                          className="w-full min-h-[54px] py-3.5 rounded-2xl bg-[#F6C76A] hover:bg-[#C89D54] disabled:bg-slate-800 disabled:text-slate-500 text-[#120D0D] font-black text-lg shadow-lg"
+                        >
+                          ✅ ส่งคำตอบ (เลือกจริง {part2Checked.length} ข้อ)
+                        </SafeActionButton>
                       </div>
                     )}
                   </div>
-                )}
+                  );
+                })()}
               </div>
             );
           })()}

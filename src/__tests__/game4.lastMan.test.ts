@@ -6,57 +6,58 @@ import {
   INITIAL_GAME_STATE,
 } from '../data/initialData';
 import {
-  applyLmsBuyItem,
-  applyLmsGreedTax,
-  applyLmsMinigameAction,
-  applyLmsPart1TriviaReveal,
-  applyLmsPart2Reveal,
-  applyLmsSoulSacrifice,
-  applyLmsStartPart2Escape,
-  applyLmsUseJetpack,
-  isLmsDareVoteTied,
-  resolveGhostPossessions,
-} from '../logic/lastManLogic';
+  AMIDAKUJI_GAPS,
+  AMIDAKUJI_LANES,
+  AMIDAKUJI_ROWS,
+  canPlaceAmidakujiRung,
+} from '../logic/amidakuji';
+import {
+  applyGame4Part1TriviaReveal,
+  enterGame4AutoMinigame,
+  evaluatePart2Statements,
+  GAME4_CURSED_HEARTS,
+  GAME4_STARTING_HEARTS,
+  getAutoMatchedMinigamePool,
+  getPart2Statements,
+  isTeamTwoChoiceRestricted,
+  resolveGame4Minigame,
+  resolveGame4Part2Round,
+  selectAutoMatchedMinigame,
+  startGame4Part2Escape,
+} from '../logic/game4';
+import { applyLmsMinigameAction } from '../logic/lastManLogic';
 import { stripStaticDataForSync } from '../logic/syncLogic';
 import { KrampusGameState } from '../types/game';
 
-function makeLastManState(): KrampusGameState {
+function makeLastManState(toyFactoryCurseTeamId?: 'team1' | 'team2' | 'team3' | 'team4'): KrampusGameState {
   const state = structuredClone(INITIAL_GAME_STATE);
   state.lastManPart1Questions = structuredClone(DEFAULT_LAST_MAN_PART1_QUESTIONS);
   state.lastManPart2Questions = structuredClone(DEFAULT_LAST_MAN_PART2_QUESTIONS);
   state.round.gameStage = 'TRIVIA_MURDER';
   state.round.status = 'ACTIVE';
+  if (toyFactoryCurseTeamId) {
+    state.teams[toyFactoryCurseTeamId].toyFactoryCurse = true;
+  }
   state.round.lastMan = createInitialLastManState(state.teams);
   return state;
 }
 
-describe('Suite 5: Game 4 — THE LAST MAN STANDING', () => {
-  it('Part 1: Soul Sacrifice trades -1 heart for +500 coins, locks to once per round (anti-exploit), and rejects at 1 heart or Ghost', () => {
-    const state = makeLastManState();
-    state.round.lastMan!.phase = 'PART1_BLACK_MARKET';
-
-    expect(applyLmsSoulSacrifice(state, 'team1', 1000)).toBe(true);
-    expect(state.round.lastMan!.teamStates.team1.hearts).toBe(3);
-    expect(state.teams.team1.coins).toBe(1500);
-
-    // Anti-exploit: reject second Sell Soul in the same round even if hearts > 1
-    expect(applyLmsSoulSacrifice(state, 'team1', 1001)).toBe(false);
-    expect(state.teams.team1.coins).toBe(1500);
-
-    // Reject at 1 heart
-    state.round.lastMan!.teamStates.team3.hearts = 1;
-    expect(applyLmsSoulSacrifice(state, 'team3', 1002)).toBe(false);
-
-    // Reject if ghost
-    state.round.lastMan!.teamStates.team2.isGhost = true;
-    state.round.lastMan!.teamStates.team2.hearts = 0;
-    expect(applyLmsSoulSacrifice(state, 'team2', 1003)).toBe(false);
+describe('Suite 5: Game 4 — THE LAST MAN STANDING (4 กลุ่ม 48 คน)', () => {
+  it('Part 1 Init: starts with 3 hearts (2 if cursed from Game 3) and carries over coins', () => {
+    const state = makeLastManState('team3');
+    const lms = state.round.lastMan!;
+    expect(lms.teamStates.team1.hearts).toBe(GAME4_STARTING_HEARTS);
+    expect(lms.teamStates.team2.hearts).toBe(GAME4_STARTING_HEARTS);
+    expect(lms.teamStates.team3.hearts).toBe(GAME4_CURSED_HEARTS);
+    expect(lms.teamStates.team4.hearts).toBe(GAME4_STARTING_HEARTS);
+    expect(state.teams.team1.coins).toBe(1000);
   });
 
-  it('Part 1: Standard Trivia gives +250 (+500 Sole Survivor) and triggers PART1_MISERY_PULL when 1 team is wrong', () => {
-    const s1 = makeLastManState();
-    s1.round.lastMan!.phase = 'PART1_TRIVIA';
-    const correctKey = s1.lastManPart1Questions![0].correctKey;
+  it('Part 1 Trivia: +250 normal, +500 Sole Survivor, and 0 KF skips Killing Floor with +100 ฿ all', () => {
+    // Case A: Sole Survivor (+500)
+    let s1 = makeLastManState();
+    const q1 = s1.lastManPart1Questions![0];
+    const correctKey = q1.correctKey;
     const wrongKey = correctKey === 'A' ? 'B' : 'A';
     s1.submissions = {
       team1: { teamId: 'team1', value: correctKey, submittedAt: 1000, elapsedMs: 100, locked: true },
@@ -64,207 +65,219 @@ describe('Suite 5: Game 4 — THE LAST MAN STANDING', () => {
       team3: { teamId: 'team3', value: wrongKey, submittedAt: 1000, elapsedMs: 100, locked: true },
       team4: { teamId: 'team4', value: wrongKey, submittedAt: 1000, elapsedMs: 100, locked: true },
     };
-    applyLmsPart1TriviaReveal(s1, 2000);
+    s1 = applyGame4Part1TriviaReveal(s1, q1, 2000);
     expect(s1.teams.team1.coins).toBe(1500); // +500 Sole Survivor
+    expect(s1.round.lastMan!.teamStates.team1.inKillingFloor).toBe(false);
+    expect(s1.round.lastMan!.teamStates.team2.inKillingFloor).toBe(true);
     expect(s1.round.lastMan!.phase).toBe('PART1_TRIVIA_REVEAL');
 
-    const s2 = makeLastManState();
-    s2.round.lastMan!.phase = 'PART1_TRIVIA';
+    // Case B: All 4 correct -> +250 each, enterGame4AutoMinigame skips Killing Floor with +100 ฿ all
+    let s2 = makeLastManState();
     s2.submissions = {
       team1: { teamId: 'team1', value: correctKey, submittedAt: 1000, elapsedMs: 100, locked: true },
       team2: { teamId: 'team2', value: correctKey, submittedAt: 1000, elapsedMs: 100, locked: true },
       team3: { teamId: 'team3', value: correctKey, submittedAt: 1000, elapsedMs: 100, locked: true },
-      team4: { teamId: 'team4', value: wrongKey, submittedAt: 1000, elapsedMs: 100, locked: true },
+      team4: { teamId: 'team4', value: correctKey, submittedAt: 1000, elapsedMs: 100, locked: true },
     };
-    applyLmsPart1TriviaReveal(s2, 2000);
-    expect(s2.teams.team1.coins).toBe(1250); // +250 normal
-    expect(s2.round.lastMan!.phase).toBe('PART1_MISERY_PULL');
-    expect(s2.round.lastMan!.miseryPullTeamId).toBe('team4');
+    s2 = applyGame4Part1TriviaReveal(s2, q1, 2000);
+    expect(s2.teams.team1.coins).toBe(1350); // +250 trivia + 100 all-safe bonus
+    expect(s2.round.lastMan!.activeMinigame).toBeNull();
+    expect(s2.round.lastMan!.part1RoundBonusAll).toBe(100);
+    expect(s2.teams.team4.coins).toBe(1350);
   });
 
-  it('Part 1 Minigames: Poison confirmation, Darevote tie detection, and Round 5 Amidakuji under 3 KB', () => {
-    const state = makeLastManState();
+  it('Auto-Matched Minigame pools match KF count (0/1/2-3/4) and never repeat consecutively', () => {
+    expect(getAutoMatchedMinigamePool(0)).toEqual([]);
+    expect(getAutoMatchedMinigamePool(1)).toEqual(['DARE_VOTE', 'POISONED_WINE', 'AMIDAKUJI', 'DEATH_DICE']);
+    expect(getAutoMatchedMinigamePool(2)).toEqual(['SPLIT_OR_STEAL', 'POISONED_WINE', 'AMIDAKUJI', 'DEATH_DICE']);
+    expect(getAutoMatchedMinigamePool(3)).toEqual(['SPLIT_OR_STEAL', 'POISONED_WINE', 'AMIDAKUJI', 'DEATH_DICE']);
+    expect(getAutoMatchedMinigamePool(4)).toEqual(['SPLIT_OR_STEAL', 'DEATH_DICE']);
+
+    // Even with rng = 0, if lastMinigame matches pool[0], it picks another
+    expect(selectAutoMatchedMinigame(1, 'DARE_VOTE', () => 0)).not.toBe('DARE_VOTE');
+    expect(selectAutoMatchedMinigame(4, 'SPLIT_OR_STEAL', () => 0)).toBe('DEATH_DICE');
+    expect(selectAutoMatchedMinigame(4, 'DEATH_DICE', () => 0)).toBe('SPLIT_OR_STEAL');
+  });
+
+  it('Part 1 Minigames: Split/Steal, Poisoned Wine, Dare Vote, Death Dice & Horizontal Amidakuji (<3 KB sync)', () => {
+    let state = makeLastManState();
     state.round.lastMan!.phase = 'PART1_MINIGAME';
-    expect(
-      applyLmsMinigameAction(
-        state,
-        'team1',
-        { subType: 'POISON_SET', chalices: [2, 4], confirm: true },
-        1500
-      )
-    ).toBe(true);
-    expect(state.round.lastMan!.poisonConfirmedTeams?.team1).toBe(true);
-    expect(state.round.lastMan!.poisonedChalices).toEqual([2, 4]);
 
-    state.round.lastMan!.dareVotes = { team1: 'SPARE', team2: 'EXECUTE' };
-    expect(isLmsDareVoteTied(state.round.lastMan!)).toBe(true);
-    state.round.lastMan!.dareVotes = { team1: 'SPARE', team2: 'SPARE', team3: 'EXECUTE' };
-    expect(isLmsDareVoteTied(state.round.lastMan!)).toBe(false);
-
-    // Round 5 Amidakuji
-    state.round.lastMan!.part1Round = 5;
+    // 1) SPLIT_OR_STEAL: team1 SPLIT vs team2 STEAL -> team1 -1 heart, team2 +300
+    state.round.lastMan!.activeMinigame = 'SPLIT_OR_STEAL';
     state.round.lastMan!.teamStates.team1.inKillingFloor = true;
-    state.round.lastMan!.teamStates.team2.inKillingFloor = false;
-    state.round.lastMan!.amidakuji = {
+    state.round.lastMan!.teamStates.team2.inKillingFloor = true;
+    state.round.lastMan!.splitStealPicks = { team1: 'SPLIT', team2: 'STEAL' };
+    state = resolveGame4Minigame(state, 1000);
+    expect(state.round.lastMan!.teamStates.team1.hearts).toBe(2);
+    expect(state.teams.team2.coins).toBe(1300);
+
+    // 2) POISONED_WINE: team1 drinks poisoned #2 -> -1 heart; team2 drinks safe #1 -> +150
+    state.round.lastMan!.phase = 'PART1_MINIGAME';
+    state.round.lastMan!.activeMinigame = 'POISONED_WINE';
+    state.round.lastMan!.teamStates.team1.inKillingFloor = true;
+    state.round.lastMan!.teamStates.team2.inKillingFloor = true;
+    state.round.lastMan!.poisonedChalices = [2, 4];
+    state.round.lastMan!.chalicePicks = { team1: 2, team2: 1 };
+    state = resolveGame4Minigame(state, 2000);
+    expect(state.round.lastMan!.teamStates.team1.hearts).toBe(1);
+    expect(state.teams.team2.coins).toBe(1450);
+
+    // 3) AMIDAKUJI: 6 lanes x 5 columns, valid rung placement & < 3 KB sync
+    const lms = state.round.lastMan!;
+    lms.phase = 'PART1_MINIGAME';
+    lms.activeMinigame = 'AMIDAKUJI';
+    lms.teamStates.team1.inKillingFloor = true;
+    lms.teamStates.team2.inKillingFloor = false;
+    lms.amidakuji = {
       rungs: [{ row: 0, gap: 1 }],
       outcomes: ['EXECUTE', 'SAFE_150', 'EXECUTE', 'JACKPOT_300', 'EXECUTE', 'SAFE_150'],
       lanePicks: {},
-      teamRungs: {},
+      playerRungs: {},
     };
+    expect(AMIDAKUJI_LANES).toBe(6);
+    expect(AMIDAKUJI_ROWS).toBe(5);
+    expect(AMIDAKUJI_GAPS).toBe(5);
+    expect(canPlaceAmidakujiRung(lms.amidakuji.rungs, 0, 2)).toBe(false); // adjacent in same col
     expect(
-      applyLmsMinigameAction(state, 'team1', { subType: 'AMIDAKUJI_PICK_LANE', lane: 3 }, 1600)
+      applyLmsMinigameAction(state, 'team1', { subType: 'AMIDAKUJI_PICK_LANE', lane: 3 }, 2100)
     ).toBe(true);
     expect(
-      applyLmsMinigameAction(state, 'team2', { subType: 'AMIDAKUJI_PLACE_RUNG', row: 2, gap: 0 }, 1700)
+      applyLmsMinigameAction(state, 'team2', { subType: 'AMIDAKUJI_PLACE_RUNG', row: 2, gap: 0 }, 2200)
     ).toBe(true);
-    expect(state.round.lastMan!.amidakuji.lanePicks.team1).toBe(3);
-    expect(state.round.lastMan!.amidakuji.teamRungs.team2).toMatchObject({ row: 2, gap: 0 });
 
     const compact = stripStaticDataForSync(state);
     expect(new TextEncoder().encode(JSON.stringify(compact)).length).toBeLessThan(3072);
   });
 
-  it('Part 1 Black Market: atomic stock lock, Mirror Shield reflection vs Hell Chains, Ghost freeze, and Greed Tax', () => {
-    const state = makeLastManState();
-    state.round.lastMan!.phase = 'PART1_BLACK_MARKET';
-
-    // Concurrency: stock = 1 for MIRROR_SHIELD -> team1 succeeds, team2 rejected with no deduction
-    expect(applyLmsBuyItem(state, 'team1', 'MIRROR_SHIELD', undefined, 1000)).toBe(true);
-    expect(state.teams.team1.coins).toBe(850);
-    expect(applyLmsBuyItem(state, 'team2', 'MIRROR_SHIELD', undefined, 1001)).toBe(false);
-    expect(state.teams.team2.coins).toBe(1000);
-
-    // Mirror Shield reflects SNIPER_SHOT back to team2
-    expect(applyLmsBuyItem(state, 'team2', 'SNIPER_SHOT', 'team1', 1002)).toBe(true);
-    expect(state.round.lastMan!.teamStates.team1.hearts).toBe(4);
-    expect(state.round.lastMan!.teamStates.team1.mirrorShield).toBe(false);
-    expect(state.round.lastMan!.teamStates.team2.hearts).toBe(3);
-
-    // Mirror Shield CANNOT block HELL_CHAINS
-    expect(applyLmsBuyItem(state, 'team3', 'MIRROR_SHIELD', undefined, 1003)).toBe(false); // stock 0
-    state.round.lastMan!.teamStates.team3.mirrorShield = true;
-    expect(applyLmsBuyItem(state, 'team2', 'HELL_CHAINS', undefined, 1004)).toBe(true);
-    expect(state.round.lastMan!.teamStates.team3.inKillingFloor).toBe(true);
-
-    // Ghost cannot buy anything
-    state.round.lastMan!.teamStates.team4.isGhost = true;
-    state.round.lastMan!.teamStates.team4.hearts = 0;
-    expect(applyLmsBuyItem(state, 'team4', 'CURSE_BOX', 'team3', 1005)).toBe(false);
-
-    // Greed Tax (> 1,000 loses 50%, <= 1,000 unaffected)
-    state.teams.team1.coins = 1400;
-    state.teams.team2.coins = 1000;
-    applyLmsGreedTax(state, 2000);
-    expect(state.teams.team1.coins).toBe(700);
-    expect(state.teams.team2.coins).toBe(1000);
-  });
-
-  it('Part 2: All-Ghost Safeguard & Head-Start (400 = +1 step, max 3, coins reset to 0)', () => {
-    // All ghosts -> revive all at step 0
-    const allDead = makeLastManState();
-    (['team1', 'team2', 'team3', 'team4'] as const).forEach((tid) => {
-      allDead.round.lastMan!.teamStates[tid].isGhost = true;
-      allDead.round.lastMan!.teamStates[tid].hearts = 0;
-    });
-    applyLmsStartPart2Escape(allDead, 1000);
-    (['team1', 'team2', 'team3', 'team4'] as const).forEach((tid) => {
-      expect(allDead.round.lastMan!.teamStates[tid].isGhost).toBe(false);
-      expect(allDead.round.lastMan!.teamStates[tid].step).toBe(0);
-    });
-
-    // Head-start conversion
-    const rich = makeLastManState();
-    rich.teams.team1.coins = 2500; // capped at +3
-    rich.teams.team2.coins = 850;  // +2
-    rich.teams.team3.coins = 399;  // +0
+  it('Part 2 Head Start: 700 ฿ = +1 step (max +5), resets cash to 0, and All-Ghost fail-safe revives at Step 0', () => {
+    let rich = makeLastManState();
+    rich.teams.team1.coins = 4200; // capped at +5 (3,500 ฿)
+    rich.teams.team2.coins = 1500; // +2
+    rich.teams.team3.coins = 699;  // +0
     rich.round.lastMan!.teamStates.team4.isGhost = true;
     rich.round.lastMan!.teamStates.team4.hearts = 0;
-    applyLmsStartPart2Escape(rich, 1000);
-    expect(rich.round.lastMan!.teamStates.team1.step).toBe(3);
+
+    rich = startGame4Part2Escape(rich, rich.lastManPart2Questions![0], 1000, () => 0);
+    expect(rich.round.lastMan!.teamStates.team1.step).toBe(5);
     expect(rich.round.lastMan!.teamStates.team2.step).toBe(2);
     expect(rich.round.lastMan!.teamStates.team3.step).toBe(0);
     expect(rich.round.lastMan!.teamStates.team4.step).toBe(0);
     expect(rich.teams.team1.coins).toBe(0);
+    expect(rich.teams.team2.coins).toBe(0);
+
+    // Pre-Part 2 All-Ghost Fail-Safe -> all revive as Living (1 ❤️) at Step 0
+    let allDead = makeLastManState();
+    (['team1', 'team2', 'team3', 'team4'] as const).forEach((tid) => {
+      allDead.round.lastMan!.teamStates[tid].isGhost = true;
+      allDead.round.lastMan!.teamStates[tid].hearts = 0;
+    });
+    allDead = startGame4Part2Escape(allDead, allDead.lastManPart2Questions![0], 1000, () => 0);
+    (['team1', 'team2', 'team3', 'team4'] as const).forEach((tid) => {
+      expect(allDead.round.lastMan!.teamStates[tid].isGhost).toBe(false);
+      expect(allDead.round.lastMan!.teamStates[tid].hearts).toBe(1);
+      expect(allDead.round.lastMan!.teamStates[tid].step).toBe(0);
+    });
   });
 
-  it('Part 2: Speed ranking, Ghost Possession, Krampus Pursuit (+1.5), Jetpack, and Champion at step >= 25', () => {
-    const state = makeLastManState();
-    applyLmsStartPart2Escape(state, 1000);
-    const lms = state.round.lastMan!;
-    lms.phase = 'PART2_QUESTION';
-    lms.teamStates.team1.step = 5;
-    lms.teamStates.team2.step = 5;
-    lms.teamStates.team3.step = 5;
-    lms.teamStates.team4.step = 1; // will be caught by Krampus or left behind
+  it('Part 2 Asymmetric T/F, Krampus Collapse (+1 & Dark Fog), Ghost Possession (24.5 cap & speed tie-break), Mid-Game Revival & Step 25 Champion', () => {
+    let state = makeLastManState();
+    const q = state.lastManPart2Questions![0];
+    const statements = getPart2Statements(q);
+    // Find exact indices that are true vs false
+    const trueIndices = statements.map((s, i) => (s.isTrue ? i : -1)).filter((i) => i >= 0);
 
-    const correct = state.lastManPart2Questions![0].correctKey;
-    const wrong = correct === 'A' ? 'B' : 'A';
+    state = startGame4Part2Escape(state, q, 1000, () => 0); // hiddenIndex = 0 for all living/fogged teams
+    state.round.lastMan!.phase = 'PART2_QUESTION';
+    state.round.lastMan!.krampusStep = 2;
+
+    // team1: Living -> restricted to 2 visible choices (statement 0 hidden)
+    // team2: Clear Ghost (step 9 > krampusStep 2) -> sees all 3 choices
+    // team3: Dark-Fogged Ghost (step 0 <= krampusStep 2) -> clamped & restricted to 2 choices
+    // team4: Living at step 2 -> no answer (-1 => step 1) -> caught by Krampus Collapse (3)!
+    state.round.lastMan!.teamStates.team1.step = 10;
+    state.round.lastMan!.teamStates.team2 = { hearts: 0, isGhost: true, inKillingFloor: false, step: 9, isDarkFogged: false };
+    state.round.lastMan!.teamStates.team3 = { hearts: 0, isGhost: true, inKillingFloor: false, step: 0, isDarkFogged: true };
+    state.round.lastMan!.teamStates.team4.step = 2;
+
+    expect(isTeamTwoChoiceRestricted(state.round.lastMan!, 'team1')).toBe(true);
+    expect(isTeamTwoChoiceRestricted(state.round.lastMan!, 'team2')).toBe(false);
+    expect(isTeamTwoChoiceRestricted(state.round.lastMan!, 'team3')).toBe(true);
+
+    // Evaluate statement scoring directly
+    const evalLiving = evaluatePart2Statements(
+      statements,
+      0,
+      trueIndices.filter((i) => i !== 0)
+    );
+    expect(evalLiving.visibleCount).toBe(2);
+    expect(evalLiving.stepsClimbed).toBe(2);
+
+    const evalClearGhost = evaluatePart2Statements(statements, null, trueIndices);
+    expect(evalClearGhost.visibleCount).toBe(3);
+    expect(evalClearGhost.stepsClimbed).toBe(3);
+
+    const wrongIndices = statements.map((s, i) => (!s.isTrue ? i : -1)).filter((i) => i >= 0);
+    // Submit answers: team2 (Ghost at 9 + 3 = 12) overtakes team1 (Living at 10 + 2 = 12) -> Possession!
     state.submissions = {
-      team1: { teamId: 'team1', value: correct, submittedAt: 1100, elapsedMs: 100, locked: true },
-      team2: { teamId: 'team2', value: correct, submittedAt: 1200, elapsedMs: 200, locked: true },
-      team3: { teamId: 'team3', value: wrong, submittedAt: 1300, elapsedMs: 300, locked: true },
-      // team4 did not answer -> -1 (1 - 1 = 0)
+      team1: {
+        teamId: 'team1',
+        value: trueIndices.filter((i) => i !== 0).join(',') || 'NONE',
+        submittedAt: 1300,
+        elapsedMs: 300,
+        locked: true,
+      },
+      team2: {
+        teamId: 'team2',
+        value: trueIndices.join(',') || 'NONE',
+        submittedAt: 1100,
+        elapsedMs: 100,
+        locked: true,
+      },
+      team3: {
+        teamId: 'team3',
+        value: wrongIndices.filter((i) => i !== 0).join(',') || 'NONE',
+        submittedAt: 1200,
+        elapsedMs: 200,
+        locked: true,
+      },
+      // team4 no submission -> -1 (step 2 -> 1), then Krampus Collapse advances 2 -> 3 catching team4!
     };
 
-    applyLmsPart2Reveal(state, 2000);
-    expect(lms.teamStates.team1.step).toBe(8); // +3
-    expect(lms.teamStates.team2.step).toBe(7); // +2
-    expect(lms.teamStates.team3.step).toBe(5); // +0
-    expect(lms.part2RevealBreakdown?.[0]).toMatchObject({
-      teamId: 'team1',
-      isCorrect: true,
-      answeredInMs: 100,
-      stepsClimbed: 3,
-    });
-    expect(lms.part2RevealBreakdown?.[1]).toMatchObject({
-      teamId: 'team2',
-      isCorrect: true,
-      answeredInMs: 200,
-      stepsClimbed: 2,
-    });
-    // Krampus moved 0 -> 1.5, caught team4 at step 0 -> turns Ghost and kicked to 2.5!
-    expect(lms.krampusStep).toBe(1.5);
-    expect(lms.teamStates.team4.isGhost).toBe(true);
-    expect(lms.teamStates.team4.step).toBe(2.5);
+    state = resolveGame4Part2Round(state, q, 2000, () => 0);
 
-    // Ghost possession: ghost team4 advances to step 5 -> swaps with living team3 (step 5)
-    lms.teamStates.team4.step = 5;
-    resolveGhostPossessions(state, 3000);
-    expect(lms.teamStates.team4.isGhost).toBe(false);
-    expect(lms.teamStates.team3.isGhost).toBe(true);
+    // Possession: team2 revived as Living, team1 turned Ghost!
+    expect(state.round.lastMan!.teamStates.team2.isGhost).toBe(false);
+    expect(state.round.lastMan!.teamStates.team1.isGhost).toBe(true);
+    expect(state.round.lastMan!.part2PossessionPairs).toEqual([
+      { ghostTeamId: 'team2', humanTeamId: 'team1', atStep: 12 },
+    ]);
 
-    // Jetpack pushes living team to >= 25 -> immediate CHAMPION!
-    lms.teamStates.team1.step = 23;
-    lms.teamStates.team1.jetpacks = 1;
-    expect(applyLmsUseJetpack(state, 'team1', 4000)).toBe(true);
-    expect(lms.teamStates.team1.step).toBe(25);
-    expect(lms.phase).toBe('CHAMPION');
-    expect(lms.winnerTeamId).toBe('team1');
-  });
+    // Krampus Collapse: krampusStep 2 -> 3; team4 (step 1 <= 3) turned Ghost + Dark Fog
+    expect(state.round.lastMan!.krampusStep).toBe(3);
+    expect(state.round.lastMan!.teamStates.team4.isGhost).toBe(true);
+    expect(state.round.lastMan!.teamStates.team4.step).toBe(1);
+    expect(state.round.lastMan!.teamStates.team4.isDarkFogged).toBe(true);
+    expect(state.round.lastMan!.part2CollapsedCaughtTeams).toContain('team4');
 
-  it('Chronological Kill Feed accumulates ALL actions in order without overwriting and stays < 3 KB in STATE_SYNC', () => {
-    const state = makeLastManState();
-    state.round.lastMan!.phase = 'PART1_BLACK_MARKET';
-    state.round.lastMan!.teamStates.team3.inKillingFloor = true;
+    // Mid-Game All-Ghost Revival + Champion at Step >= 25 tie-breaker
+    state.round.lastMan!.phase = 'PART2_QUESTION';
+    state.round.lastMan!.krampusStep = 22;
+    state.round.lastMan!.teamStates.team1 = { hearts: 0, isGhost: true, inKillingFloor: false, step: 23, isDarkFogged: false };
+    state.round.lastMan!.teamStates.team2 = { hearts: 1, isGhost: false, inKillingFloor: false, step: 24, isDarkFogged: false };
+    state.round.lastMan!.teamStates.team3 = { hearts: 1, isGhost: false, inKillingFloor: false, step: 24, isDarkFogged: false };
+    state.round.lastMan!.teamStates.team4 = { hearts: 0, isGhost: true, inKillingFloor: false, step: 20, isDarkFogged: true };
 
-    expect(applyLmsSoulSacrifice(state, 'team1', 1000)).toBe(true);
-    expect(applyLmsBuyItem(state, 'team1', 'MIRROR_SHIELD', undefined, 1100)).toBe(true);
-    expect(applyLmsBuyItem(state, 'team2', 'SNIPER_SHOT', 'team1', 1200)).toBe(true);
-    expect(applyLmsBuyItem(state, 'team1', 'CURSE_BOX', 'team3', 1300)).toBe(true);
-    expect(applyLmsBuyItem(state, 'team4', 'HELL_CHAINS', undefined, 1400)).toBe(true);
+    state.submissions = {
+      team1: { teamId: 'team1', value: trueIndices.join(',') || 'NONE', submittedAt: 1400, elapsedMs: 400, locked: true },
+      team2: { teamId: 'team2', value: trueIndices.filter((i) => i !== 0).join(',') || 'NONE', submittedAt: 1300, elapsedMs: 300, locked: true },
+      team3: { teamId: 'team3', value: trueIndices.filter((i) => i !== 0).join(',') || 'NONE', submittedAt: 1150, elapsedMs: 150, locked: true },
+    };
 
-    const feed = state.round.lastMan!.killFeed;
-    expect(feed).toHaveLength(5);
-    // Chronological newest-first order with every earlier entry intact
-    expect(feed[0].timestamp).toBe(1400);
-    expect(feed[1].timestamp).toBe(1300);
-    expect(feed[2].timestamp).toBe(1200);
-    expect(feed[3].timestamp).toBe(1100);
-    expect(feed[4].timestamp).toBe(1000);
-
-    const compact = stripStaticDataForSync(state);
-    expect(compact.round.lastMan?.killFeed).toHaveLength(5);
-    const payloadBytes = new TextEncoder().encode(JSON.stringify(compact)).length;
-    expect(payloadBytes).toBeLessThan(3072);
+    state = resolveGame4Part2Round(state, q, 3000, () => 0);
+    // Ghost team1 caps at 24.5 (cannot win while ghost); team2 & team3 both hit 26, team3 faster (150ms < 300ms) -> CHAMPION!
+    expect(state.round.lastMan!.teamStates.team1.step).toBeLessThanOrEqual(24.5);
+    expect(state.round.lastMan!.phase).toBe('CHAMPION');
+    expect(state.round.lastMan!.winnerTeamId).toBe('team3');
   });
 });

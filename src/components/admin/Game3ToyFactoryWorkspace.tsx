@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { Cog, EyeOff, Map, Shuffle, Users } from 'lucide-react';
+import { Cog, EyeOff, Map, Users } from 'lucide-react';
 import { useGame } from '../../context/GameContext';
 import { TEAM_ORDER } from '../../data/initialData';
+import { isToyFactoryBlackoutActive } from '../../logic/toyFactoryLogic';
 import { SafeActionButton } from '../SafeActionButton';
 import { RoundStepperBar } from './RoundStepperBar';
 
@@ -46,10 +47,11 @@ export const Game3ToyFactoryWorkspace: React.FC<Game3ToyFactoryWorkspaceProps> =
     state,
     startToyFactoryGame,
     selectToyFactoryDataset,
+    startToyFactoryMemorize,
     startToyFactoryActionPhase,
-    resumeToyFactoryFromBuffer,
     enterToyFactoryRevealPhase,
     judgeToyFactorySlot,
+    revealAllToyFactorySlots,
     revealToyFactoryMystery,
     finalizeToyFactoryRound,
     nextToyFactoryRound,
@@ -63,7 +65,7 @@ export const Game3ToyFactoryWorkspace: React.FC<Game3ToyFactoryWorkspaceProps> =
     lockRound,
     revealRound,
     resetRoundSubmissions,
-    setGame3ShuffleDuration,
+    setGame3SortingDuration,
   } = useGame();
 
   const { round, teams } = state;
@@ -94,13 +96,15 @@ export const Game3ToyFactoryWorkspace: React.FC<Game3ToyFactoryWorkspaceProps> =
 
   const activeStep: 1 | 2 | 3 | 4 = !tf
     ? 1
-    : isStandbyTopicSelect || tf.phase === 'PREP_10S' || tf.phase === 'SHUFFLE_BUFFER_10S'
+    : isStandbyTopicSelect || tf.phase === 'TOPIC_REVEAL' || tf.phase === 'PREP_10S'
     ? 2
     : isWaitingForDatasetPick
     ? 2
     : tf.phase === 'ACTION' || (tf.phase === 'REVEAL_JUDGE' && !round.rewardsApplied)
     ? 3
     : 4;
+
+  const isBlackoutActive = Boolean(tf && isToyFactoryBlackoutActive(tf, Date.now()));
 
   return (
     <div className="space-y-4">
@@ -228,7 +232,7 @@ export const Game3ToyFactoryWorkspace: React.FC<Game3ToyFactoryWorkspaceProps> =
                   🧩 กลุ่มต้องไปเรียงหน้าเวที: Team {teams[pair.sortingTeamId].number}
                 </span>
                 <span className="px-2.5 py-1.5 rounded-xl bg-rose-950 border border-rose-500/50 text-rose-200 font-black inline-flex items-center gap-1.5">
-                  😈 กลุ่มแกล้ง (SHUFFLE):{' '}
+                  😈 กลุ่มแกล้ง (⚙️ ดับไฟ):{' '}
                   {TEAM_ORDER.filter(
                     (tid) => tid !== pair.sortingTeamId && tid !== pair.holdingTeamId
                   )
@@ -239,31 +243,35 @@ export const Game3ToyFactoryWorkspace: React.FC<Game3ToyFactoryWorkspaceProps> =
 
               <div className="flex flex-wrap items-center gap-2 text-xs">
                 <div className="inline-flex items-center rounded-lg bg-slate-950 border border-slate-700 p-0.5 gap-0.5">
-                  <span className="px-1.5 text-[10px] font-bold text-slate-400">Shuffle:</span>
-                  {([30, 60] as const).map((sec) => (
+                  <span className="px-1.5 text-[10px] font-bold text-slate-400">เวลาเรียง:</span>
+                  {([90, 120, 150] as const).map((sec) => (
                     <button
                       key={sec}
                       type="button"
-                      onClick={() => setGame3ShuffleDuration(sec)}
+                      onClick={() => setGame3SortingDuration(sec)}
                       className={`px-2 py-0.5 rounded font-black text-[11px] ${
-                        (tf.shuffleDurationSeconds || 30) === sec
+                        (round.durationSeconds || 120) === sec
                           ? 'bg-amber-400 text-slate-950'
                           : 'text-slate-300 hover:text-white'
                       }`}
                     >
-                      {sec === 30 ? '30 วิ' : '1 นาที'}
+                      {sec} วิ
                     </button>
                   ))}
                 </div>
                 <span
                   className={`px-2 py-0.5 rounded font-bold flex items-center gap-1 ${
-                    tf.shuffleUsedThisRound
-                      ? 'bg-red-950 border border-red-500/50 text-red-300'
+                    isBlackoutActive
+                      ? 'bg-rose-900 border border-rose-400 text-rose-100 animate-pulse'
                       : 'bg-slate-800 text-slate-300'
                   }`}
                 >
-                  <Shuffle className="w-3 h-3" />
-                  <span>{tf.shuffleUsedThisRound ? 'ใช้ Shuffle รอบนี้แล้ว' : 'Shuffle พร้อมใช้'}</span>
+                  <Cog className="w-3 h-3" />
+                  <span>
+                    {isBlackoutActive
+                      ? '⚙️ Blackout Active — ซ่อนหัก -10 วิ'
+                      : `ดับไฟใช้แล้ว ${(tf.blackoutUsedByTeams || []).length}/2 ทีม`}
+                  </span>
                 </span>
 
                 <SafeActionButton
@@ -307,21 +315,21 @@ export const Game3ToyFactoryWorkspace: React.FC<Game3ToyFactoryWorkspaceProps> =
                 label:
                   tf.phase === 'TOPIC_SELECT'
                     ? isWaitingForDatasetPick
-                      ? '2. ⏳ รอทีมเรียงเลือกหัวข้อ...'
-                      : '2. ▶️ ปลดล็อกให้เลือกหัวข้อ'
+                      ? '2. ⏳ รอทีมเรียงเลือกกล่อง...'
+                      : '2. ▶️ ปลดล็อกให้เลือกกล่องปริศนา'
+                    : tf.phase === 'TOPIC_REVEAL'
+                    ? '2. ▶️ เข้าสู่ช่วงจำข้อมูล 60 วิ'
                     : tf.phase === 'PREP_10S'
-                    ? '2. ▶️ ครบ 60 วิ: เริ่มจับเวลาหลัก!'
-                    : tf.phase === 'SHUFFLE_BUFFER_10S'
-                    ? '2. ▶️ ครบ Buffer: เดินเวลาต่อ!'
-                    : '2. ⏱️ กำลังเดินเวลาหลัก',
+                    ? `2. ▶️ ครบ 60 วิ: เริ่มจับเวลาเรียง (${round.durationSeconds || 120} วิ)!`
+                    : '2. ⏱️ กำลังเดินเวลาเรียงหน้าเวที',
                 sublabel:
                   tf.phase === 'TOPIC_SELECT'
-                    ? 'ปลดล็อกให้ทีมจัดเรียงจิ้มโจทย์บนมือถือ'
+                    ? 'ปลดล็อกให้ทีมจัดเรียงจิ้มกล่อง 1–5 บนมือถือ'
+                    : tf.phase === 'TOPIC_REVEAL'
+                    ? 'กำลังโชว์เปิดกล่องหมวดปริศนากลางจอ'
                     : tf.phase === 'PREP_10S'
-                    ? 'หลังทีมถือโพยเช็กข้อมูล 60 วิครบ (ซ่อนอัตโนมัติ)'
-                    : tf.phase === 'SHUFFLE_BUFFER_10S'
-                    ? 'หลังสลับคนถือโพย 20 วิครบ'
-                    : 'ช่วงทีมจัดเรียงวิ่งล่าคำตอบ',
+                    ? 'หลังทีมถือคำตอบจำข้อมูล 60 วิครบ'
+                    : 'ช่วงทีมจัดเรียงวิ่งเรียงหน้าเวที (120 วิ)',
                 disabled:
                   isWaitingForDatasetPick ||
                   tf.phase === 'ACTION' ||
@@ -329,10 +337,10 @@ export const Game3ToyFactoryWorkspace: React.FC<Game3ToyFactoryWorkspaceProps> =
                 onClick: () => {
                   if (tf.phase === 'TOPIC_SELECT') {
                     startTimer();
+                  } else if (tf.phase === 'TOPIC_REVEAL') {
+                    startToyFactoryMemorize();
                   } else if (tf.phase === 'PREP_10S') {
                     startToyFactoryActionPhase();
-                  } else if (tf.phase === 'SHUFFLE_BUFFER_10S') {
-                    resumeToyFactoryFromBuffer();
                   }
                 },
               }}
@@ -388,7 +396,7 @@ export const Game3ToyFactoryWorkspace: React.FC<Game3ToyFactoryWorkspaceProps> =
                 </div>
 
                 <div className="grid grid-cols-1 gap-2">
-                  {datasets.map((ds) => {
+                  {datasets.slice(0, 5).map((ds, dIdx) => {
                     const used = tf.usedDatasetIds.includes(ds.id);
                     return (
                       <div
@@ -400,17 +408,19 @@ export const Game3ToyFactoryWorkspace: React.FC<Game3ToyFactoryWorkspaceProps> =
                         }`}
                       >
                         <div className="min-w-0">
-                          <div className="text-xs font-black text-white truncate">{ds.title}</div>
+                          <div className="text-xs font-black text-white truncate">
+                            🎁 กล่องที่ {dIdx + 1}: {ds.title}
+                          </div>
                           <div className="text-[11px] text-amber-300 truncate">{ds.direction}</div>
                         </div>
                         <SafeActionButton
                           type="button"
                           showSpinner={false}
                           disabled={used || isStandbyTopicSelect}
-                          onClick={() => selectToyFactoryDataset(pair.sortingTeamId, ds.id)}
+                          onClick={() => selectToyFactoryDataset(pair.sortingTeamId, ds.id, dIdx + 1)}
                           className="px-2.5 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-500 disabled:bg-slate-800 disabled:text-slate-500 text-white font-bold text-[11px] shrink-0"
                         >
-                          {used ? 'ใช้แล้ว' : 'เลือกแทน'}
+                          {used ? 'เปิดแล้ว' : `เปิดกล่อง ${dIdx + 1}`}
                         </SafeActionButton>
                       </div>
                     );
@@ -419,9 +429,9 @@ export const Game3ToyFactoryWorkspace: React.FC<Game3ToyFactoryWorkspaceProps> =
               </div>
             )}
 
-            {(tf.phase === 'PREP_10S' ||
-              tf.phase === 'ACTION' ||
-              tf.phase === 'SHUFFLE_BUFFER_10S') && (
+            {(tf.phase === 'TOPIC_REVEAL' ||
+              tf.phase === 'PREP_10S' ||
+              tf.phase === 'ACTION') && (
               <div className="rounded-2xl bg-slate-900 border border-slate-800 p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
@@ -489,9 +499,19 @@ export const Game3ToyFactoryWorkspace: React.FC<Game3ToyFactoryWorkspaceProps> =
                   <span className="text-sm font-black text-amber-300">
                     📋 ตรวจคำตอบเรียงจากบนลงล่าง (#1 ➔ #{tf.revealSlots.length}) • ผิดสะสม: {wrongCount} จุด (-{wrongCount * 100} ฿)
                   </span>
-                  {activeDs && (
-                    <span className="text-xs text-slate-300 font-bold">{activeDs.direction}</span>
-                  )}
+                  <div className="flex flex-wrap items-center gap-2">
+                    {activeDs && (
+                      <span className="text-xs text-slate-300 font-bold">{activeDs.direction}</span>
+                    )}
+                    <SafeActionButton
+                      type="button"
+                      showSpinner={false}
+                      onClick={revealAllToyFactorySlots}
+                      className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs"
+                    >
+                      ✨ เฉลยที่เหลือทั้งหมด
+                    </SafeActionButton>
+                  </div>
                 </div>
 
                 {activeDs?.imageUrl && (
@@ -575,6 +595,16 @@ export const Game3ToyFactoryWorkspace: React.FC<Game3ToyFactoryWorkspaceProps> =
                         >
                           ✗ ผิด
                         </SafeActionButton>
+                        {slot.revealed && (
+                          <button
+                            type="button"
+                            onClick={() => judgeToyFactorySlot(slot.index, null)}
+                            className="min-h-[48px] px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold border border-slate-600"
+                            title="ยกเลิกการตรวจช่องนี้และปิดกล่องกลับ"
+                          >
+                            ↩️ ปิดคืน
+                          </button>
+                        )}
                       </div>
                     </div>
                   ))}

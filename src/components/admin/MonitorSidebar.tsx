@@ -22,7 +22,15 @@ import {
   TEAM_ORDER,
 } from '../../data/initialData';
 import { deriveLiveScreenPhase } from '../../logic/adminFlowLogic';
+import {
+  AMIDAKUJI_GAPS,
+  AMIDAKUJI_LANES,
+  AMIDAKUJI_ROWS,
+  canPlaceAmidakujiRung,
+  getCombinedAmidakujiRungs,
+} from '../../logic/amidakuji';
 import { getDeterministicLockedParity } from '../../logic/chronoLogic';
+import { getPart2Statements, isTeamTwoChoiceRestricted } from '../../logic/game4';
 import { TeamId } from '../../types/game';
 import { CountdownTimer } from '../CountdownTimer';
 import { SafeActionButton } from '../SafeActionButton';
@@ -49,11 +57,12 @@ export const MonitorSidebar: React.FC = () => {
     resetRoundSubmissions,
     bailoutNiceShield,
     submitSnakeDraftPick,
+    submitPollMinePick,
     undoTeamSnakePick,
     placeChronoTraps,
     claimChronoYear,
     selectToyFactoryDataset,
-    triggerToyFactoryShuffle,
+    triggerToyFactoryBlackout,
     judgeToyFactorySlot,
     lmsSoulSacrifice,
     lmsMiseryPull,
@@ -93,6 +102,18 @@ export const MonitorSidebar: React.FC = () => {
     team2: '',
     team3: '',
     team4: '',
+  });
+  const [lmsPart2Drafts, setLmsPart2Drafts] = useState<Record<TeamId, boolean[]>>({
+    team1: [false, false, false],
+    team2: [false, false, false],
+    team3: [false, false, false],
+    team4: [false, false, false],
+  });
+  const [amidakujiRowDrafts, setAmidakujiRowDrafts] = useState<Record<TeamId, number>>({
+    team1: 0,
+    team2: 0,
+    team3: 0,
+    team4: 0,
   });
   const [selectedCoinTeam, setSelectedCoinTeam] = useState<TeamId | 'ALL'>('team1');
   const [customCoinInput, setCustomCoinInput] = useState('100');
@@ -508,7 +529,7 @@ export const MonitorSidebar: React.FC = () => {
                           <>
                             <span className="text-slate-600">•</span>
                             <span className="text-rose-300 font-bold">
-                              {lmsState.isGhost ? '👻 ผี' : `❤️${lmsState.hearts}/4`} • ขั้น{' '}
+                              {lmsState.isGhost ? '👻 ผี' : `❤️${lmsState.hearts}/3`} • ขั้น{' '}
                               {lmsState.step}
                             </span>
                           </>
@@ -747,23 +768,21 @@ export const MonitorSidebar: React.FC = () => {
                       </div>
                     )}
 
-                    {/* 1A. GAME 1: SNAKE DRAFT (SUB 1 & SUB 2) */}
-                    {isSnake && (
+                    {/* 1. GAME 1: THE POLL MINE (ALL 3 ROUNDS ONLINE — ACTIVE TURN ONLY) */}
+                    {isEightDoors && (
                       <div className="space-y-1.5 bg-slate-900/90 p-2 rounded-lg border border-slate-800">
-                        <div className="flex items-center justify-between">
+                        <div className="flex items-center justify-between gap-1">
                           <span className="text-[10px] font-bold text-amber-300">
-                            🚪 เลือก/แก้ประตู Snake Draft (โซนถูก #{safeMin}-#{safeMax}):
+                            🚪 เลือกประตูแทน ({subRound === 'SUB3_POLARITY' ? 'เรียง #12➔#1' : `โซนถูก #${safeMin}-#${safeMax}`}):
                           </span>
-                          {snakePicks.length > 0 && (
-                            <button
-                              type="button"
-                              onClick={() => undoTeamSnakePick(tid)}
-                              className="px-1.5 py-0.5 rounded bg-rose-950 hover:bg-rose-900 text-rose-200 border border-rose-700 text-[10px] font-bold flex items-center gap-0.5"
-                              title="ยกเลิกประตูบานล่าสุดที่ทีมนี้เปิดและคืนค่าคะแนน/เกราะ"
-                            >
-                              <RotateCcw className="w-2.5 h-2.5" />
-                              <span>ยกเลิกบานล่าสุด</span>
-                            </button>
+                          {snakeTurnTid === tid ? (
+                            <span className="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/50 text-[9px] font-black">
+                              🔥 เทิร์นทีมนี้
+                            </span>
+                          ) : (
+                            <span className="px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 text-[9px]">
+                              ⏳ รอ T{snakeTurnTid ? teams[snakeTurnTid]?.number : '?'}
+                            </span>
                           )}
                         </div>
 
@@ -777,158 +796,50 @@ export const MonitorSidebar: React.FC = () => {
                           </button>
                         )}
 
-                        <div className="flex flex-wrap gap-1">
+                        <div className="grid grid-cols-4 gap-1">
                           {activeDoors.map((c, idx) => {
                             const rnk = c.rank ?? idx + 1;
-                            const isSafe = rnk >= safeMin && rnk <= safeMax;
+                            const isSafe =
+                              subRound === 'SUB3_POLARITY'
+                                ? rnk === (round.pollMineExpectedRank ?? 12)
+                                : rnk >= safeMin && rnk <= safeMax;
                             const pickedByThisTeam = snakePicks.some((p) => p.doorKey === c.key);
+                            const canPick = snakeTurnTid === tid && !c.isOpened;
                             return (
                               <button
                                 key={c.key}
                                 type="button"
-                                disabled={Boolean(c.isOpened)}
-                                onClick={() => submitSnakeDraftPick(tid, c.key)}
-                                className={`px-1.5 py-0.5 rounded font-mono text-[10px] font-bold border transition ${
+                                disabled={!canPick}
+                                onClick={() => submitPollMinePick(tid, c.key)}
+                                className={`px-1.5 py-1 rounded font-mono text-[10px] font-bold border transition ${
                                   pickedByThisTeam
                                     ? 'bg-amber-400 text-slate-950 border-white'
                                     : c.isOpened
                                     ? 'bg-slate-950 text-slate-600 border-slate-800 line-through cursor-not-allowed'
+                                    : !canPick
+                                    ? 'bg-slate-900/50 text-slate-500 border-slate-800 cursor-not-allowed'
                                     : isSafe
                                     ? 'bg-emerald-950/80 hover:bg-emerald-600 text-emerald-200 border-emerald-600/60'
                                     : 'bg-rose-950/60 hover:bg-rose-600 text-rose-200 border-rose-700/60'
                                 }`}
-                                title={`ประตู ${c.key}: อันดับ #${rnk} (${
-                                  isSafe ? 'ปลอดภัย +300฿' : 'กับดัก -1🛡️'
-                                })`}
+                                title={`ประตู ${idx + 1} (${c.key}): #${rnk}`}
                               >
-                                {c.key}(#{rnk}
-                                {isSafe ? '✓' : '✗'})
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    )}
-
-                    {/* 1B. GAME 1: SUB 3 POLARITY (#1 & #8) */}
-                    {isPolarity && (
-                      <div className="space-y-1.5 bg-slate-900/90 p-2 rounded-lg border border-slate-800">
-                        <div className="flex items-center justify-between text-[10px]">
-                          <span className="font-bold text-amber-300">
-                            ⚖️ แก้คำตอบคู่ขั้วตรงข้าม (#1 & #8):
-                          </span>
-                          <span className="font-mono text-slate-400">
-                            เฉลย: #1={rank1DoorKey}, #8={rank8DoorKey}
-                          </span>
-                        </div>
-
-                        {/* Quick 1-click polarity outcome presets */}
-                        <div className="grid grid-cols-3 gap-1">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              submitTeamAnswer(tid, rank1DoorKey, rank8DoorKey, { force: true })
-                            }
-                            className="py-1 rounded bg-emerald-900/80 hover:bg-emerald-700 text-emerald-200 border border-emerald-600/60 font-bold text-[10px]"
-                          >
-                            ✅ ถูกคู่ (+700)
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              submitTeamAnswer(tid, rank1DoorKey, wrongDoorKeys[0] || 'C', {
-                                force: true,
-                              })
-                            }
-                            className="py-1 rounded bg-amber-900/80 hover:bg-amber-700 text-amber-200 border border-amber-600/60 font-bold text-[10px]"
-                          >
-                            🌓 ถูก 1 (+300)
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              submitTeamAnswer(
-                                tid,
-                                wrongDoorKeys[0] || 'C',
-                                wrongDoorKeys[1] || 'D',
-                                { force: true }
-                              )
-                            }
-                            className="py-1 rounded bg-rose-950 hover:bg-rose-800 text-rose-200 border border-rose-700/60 font-bold text-[10px]"
-                          >
-                            ❌ ผิดคู่ (0)
-                          </button>
-                        </div>
-
-                        {/* Granular #1 Door Selector */}
-                        <div className="flex flex-wrap items-center gap-1">
-                          <span className="text-[10px] text-emerald-300 font-bold w-12">
-                            เลือก #1:
-                          </span>
-                          {activeDoors.map((c) => {
-                            const selected1 = String(sub?.value || '') === c.key;
-                            const isTrue1 = c.key === rank1DoorKey;
-                            return (
-                              <button
-                                key={`p1-${c.key}`}
-                                type="button"
-                                onClick={() =>
-                                  submitTeamAnswer(
-                                    tid,
-                                    c.key,
-                                    sub?.secondaryValue || rank8DoorKey,
-                                    { force: true }
-                                  )
-                                }
-                                className={`px-1.5 py-0.5 rounded font-mono text-[10px] font-bold border ${
-                                  selected1
-                                    ? 'bg-emerald-400 text-slate-950 border-white'
-                                    : isTrue1
-                                    ? 'bg-emerald-950 text-emerald-300 border-emerald-500'
-                                    : 'bg-slate-800 text-slate-300 border-slate-700'
-                                }`}
-                              >
-                                {c.key}
-                                {isTrue1 ? '★' : ''}
+                                {idx + 1}({c.key}) #{rnk}
                               </button>
                             );
                           })}
                         </div>
 
-                        {/* Granular #8 Door Selector */}
-                        <div className="flex flex-wrap items-center gap-1">
-                          <span className="text-[10px] text-rose-300 font-bold w-12">
-                            เลือก #8:
-                          </span>
-                          {activeDoors.map((c) => {
-                            const selected8 = String(sub?.secondaryValue || '') === c.key;
-                            const isTrue8 = c.key === rank8DoorKey;
-                            return (
-                              <button
-                                key={`p8-${c.key}`}
-                                type="button"
-                                onClick={() =>
-                                  submitTeamAnswer(
-                                    tid,
-                                    String(sub?.value || rank1DoorKey),
-                                    c.key,
-                                    { force: true }
-                                  )
-                                }
-                                className={`px-1.5 py-0.5 rounded font-mono text-[10px] font-bold border ${
-                                  selected8
-                                    ? 'bg-rose-400 text-slate-950 border-white'
-                                    : isTrue8
-                                    ? 'bg-rose-950 text-rose-300 border-rose-500'
-                                    : 'bg-slate-800 text-slate-300 border-slate-700'
-                                }`}
-                              >
-                                {c.key}
-                                {isTrue8 ? '★' : ''}
-                              </button>
-                            );
-                          })}
-                        </div>
+                        {snakePicks.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => undoTeamSnakePick(tid)}
+                            className="px-1.5 py-0.5 rounded bg-rose-950 hover:bg-rose-900 text-rose-200 border border-rose-700 text-[10px] font-bold flex items-center gap-0.5"
+                          >
+                            <RotateCcw className="w-2.5 h-2.5" />
+                            <span>ยกเลิกบานล่าสุด</span>
+                          </button>
+                        )}
                       </div>
                     )}
 
@@ -1003,6 +914,40 @@ export const MonitorSidebar: React.FC = () => {
                             เฉลย: {round.targetYear}
                           </span>
                         </div>
+
+                        {/* Game 2.3 Exclusive Chairs 1–10 */}
+                        {isChrono && chronoSub === 'CHRONO_SUB3_FAST_FINGER' && (
+                          <div className="grid grid-cols-5 gap-1">
+                            {Array.from({ length: 10 }, (_, idx) => {
+                              const chairNum = idx + 1;
+                              const chairYear = round.minYear + idx;
+                              const ownerTid = TEAM_ORDER.find(
+                                (otherTid) =>
+                                  Number(submissions[otherTid]?.value) === chairYear
+                              );
+                              const isMine = ownerTid === tid;
+                              const isTakenByOther = Boolean(ownerTid && ownerTid !== tid);
+                              return (
+                                <button
+                                  key={chairNum}
+                                  type="button"
+                                  disabled={isTakenByOther}
+                                  onClick={() => claimChronoYear(tid, chairYear)}
+                                  className={`py-1 rounded font-mono font-bold text-[10px] border transition ${
+                                    isMine
+                                      ? 'bg-amber-400 text-slate-950 border-white'
+                                      : isTakenByOther
+                                      ? 'bg-slate-950 text-slate-600 border-slate-800 cursor-not-allowed'
+                                      : 'bg-slate-800 hover:bg-amber-500 hover:text-slate-950 text-white border-slate-700'
+                                  }`}
+                                  title={`เก้าอี้ ${chairNum} (${chairYear})`}
+                                >
+                                  #{chairNum} ({chairYear})
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
 
                         {/* Quick Year Presets */}
                         <div className="flex flex-wrap gap-1">
@@ -1092,32 +1037,35 @@ export const MonitorSidebar: React.FC = () => {
                       </div>
                     )}
 
-                    {/* 3. GAME 3: TOY FACTORY CHAOS OVERRIDES */}
+                    {/* 3. GAME 3: TOY FACTORY OVERRIDES */}
                     {isToyFactory && tf && currentTfPair && (
                       <div className="space-y-1.5 bg-slate-900/90 p-2 rounded-lg border border-slate-800">
                         <div className="text-[10px] font-bold text-amber-300">
                           ⚙️ บทบาท:{' '}
                           {currentTfPair.sortingTeamId === tid
-                            ? '🔧 ทีมเรียงลำดับ'
+                            ? '🎯 เลือกกล่อง & 🧩 เรียงหน้าเวที'
                             : currentTfPair.holdingTeamId === tid
-                            ? '📋 ทีมถือโพยข้อมูล'
-                            : '👀 ทีมผู้ชม (มีสิทธิ์กด SHUFFLE!)'}
+                            ? '🃏 ทีมถือคำตอบ (60 วิ)'
+                            : '😈 ทีมแกล้ง (⚙️ ดับไฟนาฬิกา)'}
                         </div>
 
-                        {currentTfPair.sortingTeamId === tid && (
+                        {currentTfPair.sortingTeamId === tid && tf.phase === 'TOPIC_SELECT' && (
                           <div className="flex flex-wrap gap-1">
-                            {tfDatasets.map((ds, idx) => (
+                            {tfDatasets.slice(0, 5).map((ds, idx) => (
                               <button
                                 key={ds.id}
                                 type="button"
-                                onClick={() => selectToyFactoryDataset(tid, ds.id)}
+                                disabled={tf.usedDatasetIds.includes(ds.id)}
+                                onClick={() => selectToyFactoryDataset(tid, ds.id, idx + 1)}
                                 className={`px-2 py-0.5 rounded text-[10px] font-bold border ${
                                   tf.selectedDatasetId === ds.id
                                     ? 'bg-amber-400 text-slate-950 border-white'
+                                    : tf.usedDatasetIds.includes(ds.id)
+                                    ? 'bg-slate-950 text-slate-600 border-slate-800 line-through'
                                     : 'bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-700'
                                 }`}
                               >
-                                หัวข้อ #{idx + 1}
+                                กล่อง #{idx + 1}
                               </button>
                             ))}
                           </div>
@@ -1127,10 +1075,14 @@ export const MonitorSidebar: React.FC = () => {
                           currentTfPair.holdingTeamId !== tid && (
                             <button
                               type="button"
-                              onClick={() => triggerToyFactoryShuffle(tid)}
-                              className="w-full py-1 rounded bg-rose-700 hover:bg-rose-600 text-white font-black text-[10px]"
+                              disabled={
+                                tf.phase !== 'ACTION' ||
+                                (tf.blackoutUsedByTeams || []).includes(tid)
+                              }
+                              onClick={() => triggerToyFactoryBlackout(tid)}
+                              className="w-full py-1 rounded bg-rose-700 hover:bg-rose-600 disabled:bg-slate-800 disabled:text-slate-500 text-white font-black text-[10px]"
                             >
-                              🔀 กดปุ่ม SHUFFLE! สลับโพยป่วนแทนทีมนี้
+                              ⚙️ กดดับไฟนาฬิกาแทนทีมนี้ (-10 วิ ซ่อน)
                             </button>
                           )}
                       </div>
@@ -1139,107 +1091,107 @@ export const MonitorSidebar: React.FC = () => {
                     {/* 4. GAME 4: LAST MAN STANDING SPECIFIC EDITORS */}
                     {isLms && lms && lmsState && (
                       <div className="space-y-1.5 bg-slate-900/90 p-2 rounded-lg border border-slate-800">
-                        {/* 4A. Misery Pull */}
-                        {lms.phase === 'PART1_MISERY_PULL' && lms.miseryPullTeamId === tid && (
+                        {/* 4A. Part 1 Trivia */}
+                        {lms.phase === 'PART1_TRIVIA' && (
                           <div className="space-y-1">
-                            <div className="text-[10px] font-bold text-rose-300">
-                              🪝 เลือกทีมที่จะลากลงลานประหาร:
-                            </div>
-                            <div className="flex flex-wrap gap-1">
-                              {TEAM_ORDER.filter(
-                                (targetTid) =>
-                                  targetTid !== tid &&
-                                  !lms.teamStates[targetTid].isGhost &&
-                                  !lms.teamStates[targetTid].inKillingFloor
-                              ).map((targetTid) => (
-                                <button
-                                  key={targetTid}
-                                  type="button"
-                                  onClick={() => lmsMiseryPull(tid, targetTid)}
-                                  className="px-2 py-0.5 rounded bg-rose-700 hover:bg-rose-600 text-white font-bold text-[10px]"
-                                >
-                                  🪝 ลาก T{teams[targetTid].number}
-                                </button>
-                              ))}
-                            </div>
-                          </div>
-                        )}
-
-                        {/* 4B. Black Market Quick Actions */}
-                        {lms.phase === 'PART1_BLACK_MARKET' && !lmsState.isGhost && (
-                          <div className="space-y-1">
-                            <div className="text-[10px] font-bold text-amber-300">
-                              🛒 จำลองซื้อของตลาดมืด / ขายวิญญาณ:
-                            </div>
-                            <div className="flex flex-wrap gap-1">
-                              <button
-                                type="button"
-                                onClick={() => lmsSoulSacrifice(tid)}
-                                className="px-2 py-0.5 rounded bg-rose-950 hover:bg-rose-800 text-rose-200 border border-rose-700 text-[10px] font-bold"
-                              >
-                                💔 ขายวิญญาณ (+500฿)
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => lmsBuyItem(tid, 'MIRROR_SHIELD')}
-                                className="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-sky-200 border border-slate-700 text-[10px] font-bold"
-                              >
-                                🪞 โล่กระจก
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => lmsBuyItem(tid, 'REVIVE_POTION')}
-                                className="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-emerald-200 border border-slate-700 text-[10px] font-bold"
-                              >
-                                🧪 ยาชุบ (+1❤️)
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => lmsBuyItem(tid, 'JETPACK')}
-                                className="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-amber-200 border border-slate-700 text-[10px] font-bold"
-                              >
-                                🚀 ไอพ่น
-                              </button>
-                              {lmsState.inKillingFloor && (
-                                <button
-                                  type="button"
-                                  onClick={() => lmsBuyItem(tid, 'EXECUTIONER_BRIBE')}
-                                  className="px-2 py-0.5 rounded bg-amber-700 hover:bg-amber-600 text-white text-[10px] font-bold"
-                                >
-                                  💰 ยัดสินบนหนีตาย
-                                </button>
-                              )}
-                            </div>
-                          </div>
-                        )}
-
-                        {/* 4C. Part 1 Minigames (Round 1..4) */}
-                        {lms.phase === 'PART1_MINIGAME' && !lmsState.isGhost && (
-                          <div className="space-y-1">
-                            {lms.part1Round === 1 && (
+                            {lmsState.isGhost ? (
+                              <div className="text-[10px] text-indigo-300 font-bold">
+                                👻 วิญญาณ (พักรอบคำถาม Part 1)
+                              </div>
+                            ) : (
                               <div className="flex flex-wrap items-center gap-1">
                                 <span className="text-[10px] text-amber-300 font-bold">
-                                  {lmsState.inKillingFloor ? '🍷 เลือกดื่มแก้ว:' : '☠️ วางยาพิษแก้ว:'}
+                                  ✏️ ตอบคำถามแทน:
+                                </span>
+                                {round.choices.slice(0, round.choiceCount).map((c) => {
+                                  const isSelected = String(sub?.value || '') === c.key;
+                                  const isCorrect =
+                                    Boolean(c.isCorrect) ||
+                                    round.correctChoices.includes(c.key) ||
+                                    currentLmsP1Q?.correctChoice === c.key;
+                                  return (
+                                    <button
+                                      key={c.key}
+                                      type="button"
+                                      onClick={() =>
+                                        submitTeamAnswer(tid, c.key, undefined, { force: true })
+                                      }
+                                      className={`px-2 py-0.5 rounded font-mono font-bold text-[10px] border transition ${
+                                        isSelected
+                                          ? 'bg-amber-400 text-slate-950 border-white'
+                                          : isCorrect
+                                          ? 'bg-emerald-950 text-emerald-300 border-emerald-500/70'
+                                          : 'bg-slate-800 hover:bg-amber-400 hover:text-slate-950 text-white border-slate-700'
+                                      }`}
+                                    >
+                                      {c.key}
+                                      {isCorrect ? '✓' : ''}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            )}
+                          </div>
+                        )}
+
+                        {/* 4B. Part 1 Auto-Matched Killing Floor Minigames */}
+                        {lms.phase === 'PART1_MINIGAME' && (
+                          <div className="space-y-1.5">
+                            {lms.activeMinigame === 'DEATH_DICE' && (
+                              <div className="flex items-center justify-between gap-1">
+                                <span className="text-[10px] text-amber-300 font-bold">
+                                  {lmsState.inKillingFloor && !lmsState.isGhost
+                                    ? `🎲 แต้มเต๋า: ${lms.teamDiceRolls[tid] ?? 'ยังไม่ทอย'}`
+                                    : '🛡️ รอดอยู่โซนปลอดภัย'}
+                                </span>
+                                {lmsState.inKillingFloor && !lmsState.isGhost && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      lmsMinigameAction(tid, { subType: 'DEATH_DICE' })
+                                    }
+                                    className="px-2.5 py-0.5 rounded bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-[10px]"
+                                  >
+                                    🎲 ทอยเต๋าแทน
+                                  </button>
+                                )}
+                              </div>
+                            )}
+
+                            {lms.activeMinigame === 'POISONED_WINE' && (
+                              <div className="flex flex-wrap items-center gap-1">
+                                <span className="text-[10px] text-amber-300 font-bold">
+                                  {lmsState.inKillingFloor && !lmsState.isGhost
+                                    ? '🍷 เลือกดื่มแก้ว:'
+                                    : '☠️ วางยาพิษ (สูงสุด 2):'}
                                 </span>
                                 {[1, 2, 3, 4].map((ch) => {
-                                  const picked = lmsState.inKillingFloor
+                                  const isFloorVictim =
+                                    lmsState.inKillingFloor && !lmsState.isGhost;
+                                  const picked = isFloorVictim
                                     ? lms.chalicePicks[tid] === ch
                                     : (lms.poisonedChalices || []).includes(ch);
                                   return (
                                     <button
                                       key={ch}
                                       type="button"
-                                      onClick={() =>
-                                        lmsState.inKillingFloor
-                                          ? lmsMinigameAction(tid, {
-                                              subType: 'CHALICE_PICK',
-                                              chalice: ch,
-                                            })
-                                          : lmsMinigameAction(tid, {
-                                              subType: 'POISON_SET',
-                                              chalices: [ch],
-                                            })
-                                      }
+                                      onClick={() => {
+                                        if (isFloorVictim) {
+                                          lmsMinigameAction(tid, {
+                                            subType: 'CHALICE_PICK',
+                                            chalice: ch,
+                                          });
+                                        } else {
+                                          const current = lms.poisonedChalices || [];
+                                          const next = current.includes(ch)
+                                            ? current.filter((x) => x !== ch)
+                                            : [...current, ch].slice(-2);
+                                          lmsMinigameAction(tid, {
+                                            subType: 'POISON_SET',
+                                            chalices: next,
+                                          });
+                                        }
+                                      }}
                                       className={`px-2 py-0.5 rounded font-mono font-bold text-[10px] border ${
                                         picked
                                           ? 'bg-amber-400 text-slate-950 border-white'
@@ -1253,88 +1205,243 @@ export const MonitorSidebar: React.FC = () => {
                               </div>
                             )}
 
-                            {lms.part1Round === 2 && lmsState.inKillingFloor && (
-                              <div className="flex items-center gap-1">
-                                <span className="text-[10px] text-amber-300 font-bold">
-                                  เลือกว่าจะ:
-                                </span>
-                                {(['SPLIT', 'STEAL'] as const).map((choice) => (
-                                  <button
-                                    key={choice}
-                                    type="button"
-                                    onClick={() =>
-                                      lmsMinigameAction(tid, { subType: 'SPLIT_STEAL', choice })
-                                    }
-                                    className={`px-2.5 py-0.5 rounded font-bold text-[10px] border ${
-                                      lms.splitStealPicks[tid] === choice
-                                        ? 'bg-amber-400 text-slate-950 border-white'
-                                        : 'bg-slate-800 text-white border-slate-700'
-                                    }`}
-                                  >
-                                    {choice === 'SPLIT' ? '🤝 SPLIT (แบ่ง)' : '🗡️ STEAL (หักหลัง)'}
-                                  </button>
-                                ))}
+                            {lms.activeMinigame === 'AMIDAKUJI' && lms.amidakuji && (
+                              <div className="space-y-1">
+                                {lmsState.inKillingFloor && !lmsState.isGhost ? (
+                                  <div className="flex flex-wrap items-center gap-1">
+                                    <span className="text-[10px] text-amber-300 font-bold">
+                                      🪜 เลือกเส้น (1–6):
+                                    </span>
+                                    {Array.from({ length: AMIDAKUJI_LANES }, (_, i) => (
+                                      <button
+                                        key={i}
+                                        type="button"
+                                        onClick={() =>
+                                          lmsMinigameAction(tid, {
+                                            subType: 'AMIDAKUJI_PICK_LANE',
+                                            lane: i,
+                                          })
+                                        }
+                                        className={`px-2 py-0.5 rounded font-mono font-bold text-[10px] border ${
+                                          lms.amidakuji?.lanePicks[tid] === i
+                                            ? 'bg-amber-400 text-slate-950 border-white'
+                                            : 'bg-slate-800 text-white border-slate-700'
+                                        }`}
+                                      >
+                                        เส้น {i + 1}
+                                      </button>
+                                    ))}
+                                  </div>
+                                ) : (
+                                  <div className="space-y-1">
+                                    <div className="flex items-center gap-1">
+                                      <span className="text-[10px] text-amber-300 font-bold">
+                                        🪜 วางสะพาน (แถว):
+                                      </span>
+                                      {Array.from({ length: AMIDAKUJI_ROWS }, (_, r) => (
+                                        <button
+                                          key={r}
+                                          type="button"
+                                          onClick={() =>
+                                            setAmidakujiRowDrafts((prev) => ({
+                                              ...prev,
+                                              [tid]: r,
+                                            }))
+                                          }
+                                          className={`px-1.5 py-0.5 rounded font-mono text-[10px] font-bold border ${
+                                            (amidakujiRowDrafts[tid] ?? 0) === r
+                                              ? 'bg-sky-400 text-slate-950 border-white'
+                                              : 'bg-slate-800 text-slate-300 border-slate-700'
+                                          }`}
+                                        >
+                                          C{r + 1}
+                                        </button>
+                                      ))}
+                                    </div>
+                                    <div className="flex flex-wrap gap-1">
+                                      {Array.from({ length: AMIDAKUJI_GAPS }, (_, g) => {
+                                        const row = amidakujiRowDrafts[tid] ?? 0;
+                                        const placed = lms.amidakuji?.playerRungs[tid];
+                                        const isMine = placed?.row === row && placed?.gap === g;
+                                        const combined = getCombinedAmidakujiRungs(
+                                          lms.amidakuji!,
+                                          tid
+                                        );
+                                        const canPlace = canPlaceAmidakujiRung(combined, row, g);
+                                        return (
+                                          <button
+                                            key={g}
+                                            type="button"
+                                            disabled={!canPlace && !isMine}
+                                            onClick={() =>
+                                              lmsMinigameAction(tid, {
+                                                subType: 'AMIDAKUJI_PLACE_RUNG',
+                                                row,
+                                                gap: g,
+                                              })
+                                            }
+                                            className={`px-1.5 py-0.5 rounded font-mono text-[10px] font-bold border ${
+                                              isMine
+                                                ? 'bg-amber-400 text-slate-950 border-white'
+                                                : !canPlace
+                                                ? 'bg-slate-950 text-slate-600 border-slate-800 cursor-not-allowed'
+                                                : 'bg-slate-800 hover:bg-slate-700 text-white border-slate-700'
+                                            }`}
+                                          >
+                                            {g + 1}-{g + 2}
+                                          </button>
+                                        );
+                                      })}
+                                    </div>
+                                  </div>
+                                )}
                               </div>
                             )}
 
-                            {lms.part1Round === 3 && !lmsState.inKillingFloor && (
+                            {lms.activeMinigame === 'DARE_VOTE' && (
                               <div className="flex items-center gap-1">
-                                <span className="text-[10px] text-amber-300 font-bold">
-                                  โหวตชะตา:
-                                </span>
-                                {(['SPARE', 'EXECUTE'] as const).map((vote) => (
-                                  <button
-                                    key={vote}
-                                    type="button"
-                                    onClick={() =>
-                                      lmsMinigameAction(tid, { subType: 'DARE_VOTE', vote })
-                                    }
-                                    className={`px-2.5 py-0.5 rounded font-bold text-[10px] border ${
-                                      lms.dareVotes[tid] === vote
-                                        ? 'bg-amber-400 text-slate-950 border-white'
-                                        : 'bg-slate-800 text-white border-slate-700'
-                                    }`}
-                                  >
-                                    {vote === 'SPARE' ? '🕊️ ไว้ชีวิต' : '🪓 ประหาร'}
-                                  </button>
-                                ))}
+                                {lmsState.inKillingFloor && !lmsState.isGhost ? (
+                                  <span className="text-[10px] text-rose-300 font-bold">
+                                    ⚖️ กำลังรอผลโหวตชะตาจากทีมอื่น...
+                                  </span>
+                                ) : (
+                                  <>
+                                    <span className="text-[10px] text-amber-300 font-bold">
+                                      โหวตชะตา:
+                                    </span>
+                                    {(['SPARE', 'EXECUTE'] as const).map((vote) => (
+                                      <button
+                                        key={vote}
+                                        type="button"
+                                        onClick={() =>
+                                          lmsMinigameAction(tid, { subType: 'DARE_VOTE', vote })
+                                        }
+                                        className={`px-2.5 py-0.5 rounded font-bold text-[10px] border ${
+                                          lms.dareVotes[tid] === vote
+                                            ? 'bg-amber-400 text-slate-950 border-white'
+                                            : 'bg-slate-800 text-white border-slate-700'
+                                        }`}
+                                      >
+                                        {vote === 'SPARE' ? '🕊️ ไว้ชีวิต' : '🪓 ประหาร'}
+                                      </button>
+                                    ))}
+                                  </>
+                                )}
                               </div>
                             )}
 
-                            {lms.part1Round === 4 && lmsState.inKillingFloor && (
-                              <div className="flex items-center justify-between">
-                                <span className="text-[10px] text-amber-300 font-bold">
-                                  🎲 แต้มเต๋าทีมนี้: {lms.teamDiceRolls[tid] ?? 'ยังไม่ทอย'}
-                                </span>
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    lmsMinigameAction(tid, { subType: 'DEATH_DICE' })
-                                  }
-                                  className="px-2.5 py-0.5 rounded bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-[10px]"
-                                >
-                                  🎲 ทอยเต๋าแทนทีมนี้
-                                </button>
+                            {lms.activeMinigame === 'SPLIT_OR_STEAL' && (
+                              <div className="flex items-center gap-1">
+                                {lmsState.inKillingFloor && !lmsState.isGhost ? (
+                                  <>
+                                    <span className="text-[10px] text-amber-300 font-bold">
+                                      เลือกว่าจะ:
+                                    </span>
+                                    {(['SPLIT', 'STEAL'] as const).map((choice) => (
+                                      <button
+                                        key={choice}
+                                        type="button"
+                                        onClick={() =>
+                                          lmsMinigameAction(tid, {
+                                            subType: 'SPLIT_STEAL',
+                                            choice,
+                                          })
+                                        }
+                                        className={`px-2.5 py-0.5 rounded font-bold text-[10px] border ${
+                                          lms.splitStealPicks[tid] === choice
+                                            ? 'bg-amber-400 text-slate-950 border-white'
+                                            : 'bg-slate-800 text-white border-slate-700'
+                                        }`}
+                                      >
+                                        {choice === 'SPLIT'
+                                          ? '🤝 SPLIT (แบ่ง)'
+                                          : '🗡️ STEAL (หักหลัง)'}
+                                      </button>
+                                    ))}
+                                  </>
+                                ) : (
+                                  <span className="text-[10px] text-emerald-300 font-bold">
+                                    🛡️ รอดอยู่โซนปลอดภัย
+                                  </span>
+                                )}
                               </div>
                             )}
                           </div>
                         )}
 
-                        {/* 4D. Part 2 Jetpack */}
-                        {lms.phase.startsWith('PART2_') && lmsState.jetpacks > 0 && (
-                          <button
-                            type="button"
-                            onClick={() => lmsUseJetpack(tid)}
-                            className="w-full py-1 rounded bg-sky-600 hover:bg-sky-500 text-white font-black text-[10px]"
-                          >
-                            🚀 กดใช้พลุไอพ่น (+3 ขั้น) [มี {lmsState.jetpacks} ลูก]
-                          </button>
+                        {/* 4C. Part 2 Asymmetric 2-vs-3 True/False Statements */}
+                        {lms.phase === 'PART2_QUESTION' && currentLmsP2Q && (
+                          <div className="space-y-1.5">
+                            <div className="text-[10px] font-bold text-amber-300">
+                              🪜 ตอบข้อถูกแทน ({isTeamTwoChoiceRestricted(lms, tid) ? 'เห็น 2 ข้อ' : '👻 เห็นครบ 3 ข้อ'}):
+                            </div>
+                            <div className="space-y-1">
+                              {getPart2Statements(currentLmsP2Q).map((stmt, idx) => {
+                                const hiddenIdx = lms.part2HiddenStatementByTeam?.[tid] ?? null;
+                                const isRestricted = isTeamTwoChoiceRestricted(lms, tid);
+                                if (isRestricted && hiddenIdx === idx) {
+                                  return (
+                                    <div
+                                      key={idx}
+                                      className="px-2 py-1 rounded bg-slate-950 border border-slate-800 text-[10px] text-slate-500 font-bold"
+                                    >
+                                      🔒 ข้อที่ {idx + 1}: ถูกปิดความมืด
+                                    </div>
+                                  );
+                                }
+                                const checked = Boolean(lmsPart2Drafts[tid]?.[idx]);
+                                return (
+                                  <button
+                                    key={idx}
+                                    type="button"
+                                    onClick={() =>
+                                      setLmsPart2Drafts((prev) => {
+                                        const cur = [...(prev[tid] || [false, false, false])];
+                                        cur[idx] = !cur[idx];
+                                        return { ...prev, [tid]: cur };
+                                      })
+                                    }
+                                    className={`w-full text-left px-2 py-1 rounded border text-[10px] flex items-center justify-between gap-1.5 ${
+                                      checked
+                                        ? 'bg-emerald-950/80 border-emerald-500 text-emerald-200 font-bold'
+                                        : 'bg-slate-800/80 border-slate-700 text-slate-300'
+                                    }`}
+                                  >
+                                    <span className="truncate">
+                                      {idx + 1}. {stmt.text}
+                                    </span>
+                                    <span className="shrink-0 font-mono">
+                                      {checked ? '✓ จริง' : '✗ เท็จ'}
+                                    </span>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const draft = lmsPart2Drafts[tid] || [false, false, false];
+                                const checkedIndices = draft
+                                  .map((v, i) => (v ? i : -1))
+                                  .filter((i) => i >= 0);
+                                submitTeamAnswer(
+                                  tid,
+                                  checkedIndices.length > 0 ? checkedIndices.join(',') : 'NONE',
+                                  undefined,
+                                  { force: true }
+                                );
+                              }}
+                              className="w-full py-1 rounded bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-[10px]"
+                            >
+                              💾 ส่งคำตอบแทนทีมนี้
+                            </button>
+                          </div>
                         )}
                       </div>
                     )}
 
-                    {/* STANDARD MULTIPLE CHOICE EDITOR (MODE_A_CHOICE outside Snake/Polarity) */}
-                    {round.inputMode === 'MODE_A_CHOICE' && !isSnake && !isPolarity && (
+                    {/* STANDARD MULTIPLE CHOICE EDITOR (MODE_A_CHOICE outside Poll Mine & LMS) */}
+                    {round.inputMode === 'MODE_A_CHOICE' && !isEightDoors && !isLms && (
                       <div className="flex flex-wrap items-center gap-1 bg-slate-900/90 p-1.5 rounded-lg border border-slate-800">
                         <span className="text-slate-400 text-[10px] mr-1">✏️ แก้คำตอบ:</span>
                         {round.choices.slice(0, round.choiceCount).map((c) => {

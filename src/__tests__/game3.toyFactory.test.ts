@@ -6,15 +6,19 @@ import {
 } from '../data/initialData';
 import {
   applyToyDatasetSelection,
+  applyToyFactoryBlackout,
   applyToyFactoryFinalize,
-  applyToyFactoryShuffle,
-  GAME3_SHUFFLE_DURATION,
+  GAME3_BLACKOUT_DURATION_MS,
+  GAME3_BLACKOUT_LOCKOUT_SECONDS,
+  GAME3_CATEGORY_REVEAL_MS,
+  GAME3_SECRET_TIME_CUT_MS,
+  isToyFactoryBlackoutActive,
   isToyFactoryPeekWindowOpen,
   shouldMountToyFactoryItems,
+  startToyFactoryMemorizePhase,
   TOY_FACTORY_PREP_MS,
-  TOY_FACTORY_SHUFFLE_BUFFER_MS,
-  TOY_FACTORY_SHUFFLE_BUFFER_SECONDS,
 } from '../logic/toyFactoryLogic';
+import { stripStaticDataForSync } from '../logic/syncLogic';
 import { KrampusGameState } from '../types/game';
 
 function makeToyFactoryState(): KrampusGameState {
@@ -24,6 +28,7 @@ function makeToyFactoryState(): KrampusGameState {
   state.round.status = 'ACTIVE';
   state.round.durationSeconds = 120;
   state.round.timerStartedAt = 1000;
+  state.round.timerEndAt = 121000;
   state.round.toyFactory = {
     roundIndex: 1,
     pairings: [
@@ -32,53 +37,61 @@ function makeToyFactoryState(): KrampusGameState {
     ],
     usedDatasetIds: [],
     selectedDatasetId: null,
+    categoryBoxIndex: null,
+    categoryRevealEndsAt: null,
     phase: 'TOPIC_SELECT',
     prepEndsAt: null,
-    bufferEndsAt: null,
     assignments: [],
-    shuffleUsedByTeams: [],
-    shuffleUsedThisRound: false,
+    blackoutUsedByTeams: [],
+    blackoutEndAt: null,
+    lastBlackoutTeamId: null,
     revealSlots: [],
   };
   return state;
 }
 
-describe('Suite 4: Game 3 — THE TOY FACTORY CHAOS', () => {
-  it('applyToyDatasetSelection allows only sortingTeamId, blocks reused datasets, and creates 1 mystery assignment', () => {
+describe('Suite 4: Game 3 — THE TOY FACTORY (Blind Box + 60s Memorize + Clock Blackout)', () => {
+  it('Blind Mystery Box selection -> TOPIC_REVEAL -> 60s Memorization (PREP_10S)', () => {
     const state = makeToyFactoryState();
     const dsId = DEFAULT_TOY_FACTORY_DATASETS[0].id;
 
     // Non-sorting team rejected
-    expect(applyToyDatasetSelection(state, 'team2', dsId, 2000)).toBe(false);
+    expect(applyToyDatasetSelection(state, 'team2', dsId, 2000, false, 1)).toBe(false);
 
     // Already used dataset rejected
     state.round.toyFactory!.usedDatasetIds.push('tf-2');
-    expect(applyToyDatasetSelection(state, 'team1', 'tf-2', 2000)).toBe(false);
+    expect(applyToyDatasetSelection(state, 'team1', 'tf-2', 2000, false, 2)).toBe(false);
 
-    // Valid selection
-    expect(applyToyDatasetSelection(state, 'team1', dsId, 2000)).toBe(true);
+    // Valid Blind Box pick -> TOPIC_REVEAL
+    expect(applyToyDatasetSelection(state, 'team1', dsId, 2000, false, 1)).toBe(true);
     const tf = state.round.toyFactory!;
-    expect(tf.phase).toBe('PREP_10S');
-    expect(tf.prepEndsAt).toBe(2000 + TOY_FACTORY_PREP_MS);
-    expect(TOY_FACTORY_PREP_MS).toBe(60000);
+    expect(tf.phase).toBe('TOPIC_REVEAL');
+    expect(tf.categoryBoxIndex).toBe(1);
+    expect(tf.categoryRevealEndsAt).toBe(2000 + GAME3_CATEGORY_REVEAL_MS);
     expect(tf.assignments).toHaveLength(12);
     expect(tf.assignments.filter((a) => a.isMystery)).toHaveLength(1);
+
+    // Transition to 60s Memorization
+    expect(startToyFactoryMemorizePhase(state, 5200)).toBe(true);
+    expect(tf.phase).toBe('PREP_10S');
+    expect(TOY_FACTORY_PREP_MS).toBe(60000);
+    expect(tf.prepEndsAt).toBe(5200 + 60000);
   });
 
   it('auto-hides and unmounts item data immediately when the 60s prep timer reaches 0 or Hold-to-Reveal / focus is lost', () => {
     const state = makeToyFactoryState();
     const dsId = DEFAULT_TOY_FACTORY_DATASETS[0].id;
-    applyToyDatasetSelection(state, 'team1', dsId, 2000);
+    applyToyDatasetSelection(state, 'team1', dsId, 2000, false, 1);
+    startToyFactoryMemorizePhase(state, 5200);
     const tf = state.round.toyFactory!;
 
-    // During 60s prep window (before 62000ms)
-    expect(isToyFactoryPeekWindowOpen(tf.phase, 61999, tf.prepEndsAt, tf.bufferEndsAt)).toBe(true);
+    // During 60s prep window (before 65200ms)
+    expect(isToyFactoryPeekWindowOpen(tf.phase, 65199, tf.prepEndsAt)).toBe(true);
     expect(
       shouldMountToyFactoryItems({
         phase: tf.phase,
         nowMs: 21999,
         prepEndsAt: tf.prepEndsAt,
-        bufferEndsAt: tf.bufferEndsAt,
         isHoldingReveal: true,
         isWindowFocused: true,
       })
@@ -90,7 +103,6 @@ describe('Suite 4: Game 3 — THE TOY FACTORY CHAOS', () => {
         phase: tf.phase,
         nowMs: 10000,
         prepEndsAt: tf.prepEndsAt,
-        bufferEndsAt: tf.bufferEndsAt,
         isHoldingReveal: false,
         isWindowFocused: true,
       })
@@ -100,87 +112,78 @@ describe('Suite 4: Game 3 — THE TOY FACTORY CHAOS', () => {
         phase: tf.phase,
         nowMs: 10000,
         prepEndsAt: tf.prepEndsAt,
-        bufferEndsAt: tf.bufferEndsAt,
         isHoldingReveal: true,
         isWindowFocused: false,
       })
     ).toBe(false);
 
-    // Exact moment 60s prep timer reaches 0 (62000ms) -> auto-hidden even if still holding button
-    expect(isToyFactoryPeekWindowOpen(tf.phase, 62000, tf.prepEndsAt, tf.bufferEndsAt)).toBe(false);
+    // Timer hits 0 -> immediately unmounts
+    expect(isToyFactoryPeekWindowOpen(tf.phase, 65200, tf.prepEndsAt)).toBe(false);
     expect(
       shouldMountToyFactoryItems({
         phase: tf.phase,
-        nowMs: 62000,
+        nowMs: 65200,
         prepEndsAt: tf.prepEndsAt,
-        bufferEndsAt: tf.bufferEndsAt,
         isHoldingReveal: true,
         isWindowFocused: true,
       })
     ).toBe(false);
-
-    // When Host clicks "👁️ ปลดล็อกให้ผู้เล่นดูการ์ดตัวเอง" (game3CardsUnlocked = true), items mount even after 20s timer expires
-    expect(
-      shouldMountToyFactoryItems({
-        phase: 'ACTION',
-        nowMs: 45000,
-        prepEndsAt: tf.prepEndsAt,
-        bufferEndsAt: tf.bufferEndsAt,
-        game3CardsUnlocked: true,
-      })
-    ).toBe(true);
   });
 
-  it('applyToyFactoryShuffle enforces spectator-only, >15s remaining, 1/round & 1/game quota, and marks changedOnShuffle', () => {
+  it('Clock Blackout: 1 charge per saboteur, strict >60s gate, secret -10s clamped >=60s, 12s visual blackout & overlap lock', () => {
     const state = makeToyFactoryState();
-    applyToyDatasetSelection(state, 'team1', 'tf-1', 2000);
-    state.round.toyFactory!.phase = 'ACTION';
-    state.round.timerStartedAt = 1000;
-    state.round.durationSeconds = 120;
-
-    // Sorting or Holding team cannot shuffle
-    expect(applyToyFactoryShuffle(state, 'team1', 10000)).toBe(false);
-    expect(applyToyFactoryShuffle(state, 'team2', 10000)).toBe(false);
-
-    // Locked in last 15s (elapsed = 106s -> remaining = 14s)
-    expect(applyToyFactoryShuffle(state, 'team3', 107000)).toBe(false);
-
-    // Valid shuffle by spectator team3 when > 15s left
-    const beforeMap = new Map(
-      state.round.toyFactory!.assignments.map((a) => [a.memberName, a.itemId])
-    );
-    expect(applyToyFactoryShuffle(state, 'team3', 20000)).toBe(true);
+    const dsId = DEFAULT_TOY_FACTORY_DATASETS[0].id;
+    applyToyDatasetSelection(state, 'team1', dsId, 1000, false, 1);
+    startToyFactoryMemorizePhase(state, 4200);
     const tf = state.round.toyFactory!;
-    expect(GAME3_SHUFFLE_DURATION).toBe(30);
-    expect(TOY_FACTORY_SHUFFLE_BUFFER_SECONDS).toBe(30);
-    expect(TOY_FACTORY_SHUFFLE_BUFFER_MS).toBe(30000);
-    expect(tf.phase).toBe('SHUFFLE_BUFFER_10S');
-    expect(tf.bufferEndsAt).toBe(50000); // 20000 + 30s shuffle duration
-    expect(tf.lastShuffleTeamId).toBe('team3');
-    expect(isToyFactoryPeekWindowOpen(tf.phase, 49999, tf.prepEndsAt, tf.bufferEndsAt)).toBe(true);
-    expect(isToyFactoryPeekWindowOpen(tf.phase, 50000, tf.prepEndsAt, tf.bufferEndsAt)).toBe(false);
-    expect(tf.shuffleUsedThisRound).toBe(true);
-    expect(tf.shuffleUsedByTeams).toContain('team3');
-    for (const a of tf.assignments) {
-      expect(a.changedOnShuffle).toBe(beforeMap.get(a.memberName) !== a.itemId);
-    }
-
-    // Another spectator team4 cannot shuffle in same round
     tf.phase = 'ACTION';
-    state.round.status = 'ACTIVE';
-    state.round.timerStartedAt = 35000;
-    expect(applyToyFactoryShuffle(state, 'team4', 36000)).toBe(false);
+    tf.prepEndsAt = null;
+    // Set remaining = 90s at now = 10000 -> timerEndAt = 100000
+    state.round.timerEndAt = 100000;
 
-    // Next round: team3 cannot shuffle again (1/game quota)
-    tf.shuffleUsedThisRound = false;
-    expect(applyToyFactoryShuffle(state, 'team3', 36000)).toBe(false);
+    // Non-saboteurs (sorting team1, holding team2) rejected
+    expect(applyToyFactoryBlackout(state, 'team1', 10000)).toBe(false);
+    expect(applyToyFactoryBlackout(state, 'team2', 10000)).toBe(false);
+
+    // Saboteur team3 triggers Clock Blackout at remaining 90s:
+    // - secret -10s cut -> remaining 80s (timerEndAt = 90000)
+    // - 12s visual blackout -> blackoutEndAt = 22000
+    expect(applyToyFactoryBlackout(state, 'team3', 10000)).toBe(true);
+    expect(state.round.timerEndAt).toBe(100000 - GAME3_SECRET_TIME_CUT_MS);
+    expect(tf.blackoutEndAt).toBe(10000 + GAME3_BLACKOUT_DURATION_MS);
+    expect(isToyFactoryBlackoutActive(tf, 21999)).toBe(true);
+    expect(isToyFactoryBlackoutActive(tf, 22000)).toBe(false);
+    expect(tf.blackoutUsedByTeams).toEqual(['team3']);
+    expect(tf.lastBlackoutTeamId).toBe('team3');
+
+    // Overlapping blackout from team4 rejected while team3's 12s blackout is active
+    expect(applyToyFactoryBlackout(state, 'team4', 15000)).toBe(false);
+    // team3 cannot use a second charge in the same round even after 12s
+    expect(applyToyFactoryBlackout(state, 'team3', 23000)).toBe(false);
+
+    // team4 triggers at remaining = 65s (now = 25000, timerEndAt = 90000):
+    // secret -10s cut MUST clamp at >= 60s (25000 + 60000 = 85000, NOT 80000!)
+    expect(applyToyFactoryBlackout(state, 'team4', 25000)).toBe(true);
+    expect(state.round.timerEndAt).toBe(25000 + GAME3_BLACKOUT_LOCKOUT_SECONDS * 1000);
+
+    // Strict <= 60s lockout: if remaining <= 60s, saboteur is rejected
+    const lateState = makeToyFactoryState();
+    applyToyDatasetSelection(lateState, 'team1', dsId, 1000, false, 1);
+    lateState.round.toyFactory!.phase = 'ACTION';
+    lateState.round.timerEndAt = 70000; // at now=10000, remaining is exactly 60s
+    expect(applyToyFactoryBlackout(lateState, 'team3', 10000)).toBe(false);
+
+    // Payload stays < 3 KB
+    const compact = stripStaticDataForSync(state);
+    expect(new TextEncoder().encode(JSON.stringify(compact)).length).toBeLessThan(3072);
   });
 
-  it('applyToyFactoryFinalize rewards 0 mistakes (+800 / +300) and penalizes >=1 mistake (-100/err + Curse)', () => {
+  it('applyToyFactoryFinalize grants +800/+300 on 0 errors and curses Holding team (-1 ❤️ Game 4) on >=1 error', () => {
     const perfect = makeToyFactoryState();
+    perfect.round.toyFactory!.phase = 'REVEAL_JUDGE';
     perfect.round.toyFactory!.revealSlots = [
-      { index: 0, itemId: '1', holderName: 'A', label: 'L1', realValue: '1', isMystery: false, revealed: true, verdict: 'CORRECT' },
-      { index: 1, itemId: '2', holderName: 'B', label: 'L2', realValue: '2', isMystery: false, revealed: true, verdict: 'CORRECT' },
+      { index: 0, itemId: '1', holderName: 'A', label: 'X', realValue: '10', isMystery: false, revealed: true, verdict: 'CORRECT' },
+      { index: 1, itemId: '2', holderName: 'B', label: 'Y', realValue: '20', isMystery: false, revealed: true, verdict: 'CORRECT' },
     ];
     applyToyFactoryFinalize(perfect);
     expect(perfect.teams.team1.coins).toBe(1800);
@@ -188,13 +191,14 @@ describe('Suite 4: Game 3 — THE TOY FACTORY CHAOS', () => {
     expect(perfect.teams.team2.toyFactoryCurse).toBeFalsy();
 
     const flawed = makeToyFactoryState();
+    flawed.round.toyFactory!.phase = 'REVEAL_JUDGE';
     flawed.round.toyFactory!.revealSlots = [
-      { index: 0, itemId: '1', holderName: 'A', label: 'L1', realValue: '1', isMystery: false, revealed: true, verdict: 'WRONG' },
-      { index: 1, itemId: '2', holderName: 'B', label: 'L2', realValue: '2', isMystery: false, revealed: true, verdict: 'WRONG' },
+      { index: 0, itemId: '1', holderName: 'A', label: 'X', realValue: '10', isMystery: false, revealed: true, verdict: 'CORRECT' },
+      { index: 1, itemId: '2', holderName: 'B', label: 'Y', realValue: '20', isMystery: false, revealed: true, verdict: 'WRONG' },
+      { index: 2, itemId: '3', holderName: 'C', label: 'Z', realValue: '30', isMystery: false, revealed: true, verdict: 'WRONG' },
     ];
     applyToyFactoryFinalize(flawed);
     expect(flawed.teams.team1.coins).toBe(800);
-    expect(flawed.teams.team2.coins).toBe(1000);
     expect(flawed.teams.team2.toyFactoryCurse).toBe(true);
   });
 });

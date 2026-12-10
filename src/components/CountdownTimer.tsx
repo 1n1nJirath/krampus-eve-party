@@ -81,49 +81,7 @@ export const CountdownTimer: React.FC<CountdownTimerProps> = ({
 
     tick();
     const interval = setInterval(tick, 100);
-    if (showFullScreenWarning) {
-    return (
-      <>
-        {isUrgent && (
-          <div
-            aria-hidden="true"
-            className={`pointer-events-none fixed inset-0 z-40 ${
-              isCriticalFinal5 ? 'animate-final-5s-vignette' : 'animate-red-alert-10s'
-            }`}
-          />
-        )}
-        <div
-          aria-label={`เหลือเวลา ${displaySeconds} วินาที`}
-          className={`select-none flex items-center gap-2 font-black tabular-nums leading-none transition-all duration-300 ${
-            isEnded
-              ? 'text-[#FF6B7B]'
-              : isCriticalFinal5
-              ? 'text-[#FF4D5E] animate-pulse scale-110'
-              : isUrgent
-              ? 'text-[#FF7B89] animate-pulse'
-              : round.status === 'ACTIVE'
-              ? 'text-[#F6C76A]'
-              : 'text-[#F3E8D2]/75'
-          }`}
-          style={{
-            fontSize: 'clamp(2.6rem, 4.4vw, 5.8rem)',
-            textShadow: isUrgent
-              ? '0 0 28px rgba(239,68,68,0.9), 0 4px 12px rgba(0,0,0,0.95)'
-              : '0 0 24px rgba(246,199,106,0.55), 0 4px 12px rgba(0,0,0,0.95)',
-          }}
-        >
-          <span>{displaySeconds}</span>
-          {round.status === 'LOCKED' && (
-            <span className="text-xs font-sans uppercase tracking-widest px-2 py-0.5 bg-red-600 text-white rounded-full">
-              LOCKED
-            </span>
-          )}
-        </div>
-      </>
-    );
-  }
-
-  return () => {
+    return () => {
       clearInterval(interval);
     };
   }, [
@@ -141,9 +99,8 @@ export const CountdownTimer: React.FC<CountdownTimerProps> = ({
     lockRound,
   ]);
 
-  const mins = Math.floor(displaySeconds / 60);
-  const secs = displaySeconds % 60;
-  const formatted = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+  // Pure total seconds across all games (no MM:SS minutes format)
+  const formatted = String(displaySeconds);
 
   const isUrgent = round.status === 'ACTIVE' && displaySeconds <= 10 && displaySeconds > 0;
   const isCriticalFinal5 = round.status === 'ACTIVE' && displaySeconds <= 5 && displaySeconds > 0;
@@ -170,19 +127,19 @@ export const CountdownTimer: React.FC<CountdownTimerProps> = ({
           aria-label={`เหลือเวลา ${displaySeconds} วินาที`}
           className={`select-none flex items-center gap-2 font-black tabular-nums leading-none transition-all duration-300 ${
             isEnded
-              ? 'text-[#FF6B7B]'
+              ? 'text-[#E11D48]'
               : isCriticalFinal5
-              ? 'text-[#FF4D5E] animate-pulse scale-110'
+              ? 'text-[#E11D48] animate-pulse scale-110'
               : isUrgent
-              ? 'text-[#FF7B89] animate-pulse'
+              ? 'text-[#E11D48] animate-pulse'
               : round.status === 'ACTIVE'
               ? 'text-[#F6C76A]'
               : 'text-[#F3E8D2]/75'
           }`}
           style={{
-            fontSize: 'clamp(2.6rem, 4.4vw, 5.8rem)',
+            fontSize: 'clamp(3.5rem, 6vw, 7rem)',
             textShadow: isUrgent
-              ? '0 0 28px rgba(239,68,68,0.9), 0 4px 12px rgba(0,0,0,0.95)'
+              ? '0 0 28px rgba(225,29,72,0.9), 0 4px 12px rgba(0,0,0,0.95)'
               : '0 0 24px rgba(246,199,106,0.55), 0 4px 12px rgba(0,0,0,0.95)',
           }}
         >
