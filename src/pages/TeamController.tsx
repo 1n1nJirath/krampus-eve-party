@@ -1407,17 +1407,26 @@ export const TeamController: React.FC = () => {
           return (
           <div className="flex-1 flex flex-col justify-between gap-3">
             {!isRoundActive ? (
-              <div className="flex-1 flex flex-col items-center justify-center rounded-3xl bg-red-950/40 border-2 border-red-600/60 p-6 text-center gap-2">
-                <Lock className="w-12 h-12 text-red-400 mb-1" />
-                <h3 className="text-xl font-extrabold text-white">
-                  {isRevealed ? 'เฉลยประตูครบแล้ว!' : 'ปิดรับคำตอบแล้ว!'}
-                </h3>
-                {isRevealed && round.pollMineWinnerTeamId && (
-                  <div className="mt-2 px-4 py-1.5 rounded-full bg-[#F6C76A] text-[#120D0D] font-black text-sm">
-                    👑 ผู้ชนะเกม 1: {getDisplayTeamLabel(teams[round.pollMineWinnerTeamId], round.pollMineWinnerTeamId)}
-                  </div>
-                )}
-              </div>
+              round.status === 'IDLE' ? (
+                <div className="flex-1 flex flex-col items-center justify-center rounded-3xl bg-amber-950/35 border-2 border-amber-400/60 p-6 text-center gap-2">
+                  <Clock className="w-12 h-12 text-amber-300 mb-1 animate-pulse" />
+                  <h3 className="text-xl font-extrabold text-amber-100">
+                    👁️ กำลังดูโจทย์ — รอ Host กดเริ่มจับเวลา
+                  </h3>
+                </div>
+              ) : (
+                <div className="flex-1 flex flex-col items-center justify-center rounded-3xl bg-red-950/40 border-2 border-red-600/60 p-6 text-center gap-2">
+                  <Lock className="w-12 h-12 text-red-400 mb-1" />
+                  <h3 className="text-xl font-extrabold text-white">
+                    {isRevealed ? 'เฉลยประตูครบแล้ว!' : 'ปิดรับคำตอบแล้ว!'}
+                  </h3>
+                  {isRevealed && round.pollMineWinnerTeamId && (
+                    <div className="mt-2 px-4 py-1.5 rounded-full bg-[#F6C76A] text-[#120D0D] font-black text-sm">
+                      👑 ผู้ชนะเกม 1: {getDisplayTeamLabel(teams[round.pollMineWinnerTeamId], round.pollMineWinnerTeamId)}
+                    </div>
+                  )}
+                </div>
+              )
             ) : subRound === 'SUB1_SURVIVAL' || subRound === 'SUB2_SNAKE_DRAFT' || subRound === 'SUB3_POLARITY' ? (
               /* เกม 1 ทั้ง 3 ข้อ (1.1 Top 5 / 1.2 Middle 5 / 1.3 Final #12 -> #1) เล่นออนไลน์บนมือถือทั้งหมด */
               isPollMineEliminated ? (
@@ -2127,10 +2136,19 @@ export const TeamController: React.FC = () => {
                   </p>
                 </div>
               ) : !isRoundActive ? (
-                <div className="flex-1 flex flex-col items-center justify-center rounded-3xl bg-red-950/40 border-2 border-red-600/60 p-6 text-center">
-                  <Lock className="w-12 h-12 text-red-400 mb-2" />
-                  <h3 className="text-xl font-extrabold text-white">หมดเวลารอบนี้แล้ว!</h3>
-                </div>
+                round.status === 'IDLE' ? (
+                  <div className="flex-1 flex flex-col items-center justify-center rounded-3xl bg-amber-950/35 border-2 border-amber-400/60 p-6 text-center gap-2">
+                    <Clock className="w-12 h-12 text-amber-300 mb-1 animate-pulse" />
+                    <h3 className="text-xl font-extrabold text-amber-100">
+                      👁️ กำลังดูโจทย์ — รอ Host กดเริ่มจับเวลา
+                    </h3>
+                  </div>
+                ) : (
+                  <div className="flex-1 flex flex-col items-center justify-center rounded-3xl bg-red-950/40 border-2 border-red-600/60 p-6 text-center">
+                    <Lock className="w-12 h-12 text-red-400 mb-2" />
+                    <h3 className="text-xl font-extrabold text-white">หมดเวลารอบนี้แล้ว!</h3>
+                  </div>
+                )
               ) : chronoSub === 'CHRONO_SUB2_TRAP' &&
                 (chronoPhase === 'TRAP_PLACEMENT' ||
                   chronoPhase === 'GAME2_2_TACTICAL_ALLOCATE') ? (
@@ -2436,10 +2454,19 @@ export const TeamController: React.FC = () => {
                 )}
               </div>
             ) : !isRoundActive ? (
-              <div className="text-center p-6 rounded-3xl bg-slate-900 border border-slate-700 w-full">
-                <Lock className="w-12 h-12 text-red-400 mx-auto mb-2" />
-                <div className="text-xl font-bold text-white">กระดิ่งถูกล็อกแล้ว</div>
-              </div>
+              round.status === 'IDLE' ? (
+                <div className="text-center p-6 rounded-3xl bg-amber-950/35 border-2 border-amber-400/60 w-full">
+                  <Clock className="w-12 h-12 text-amber-300 mx-auto mb-2 animate-pulse" />
+                  <div className="text-xl font-bold text-amber-100">
+                    👁️ กำลังดูโจทย์ — รอ Host กดเริ่มจับเวลา
+                  </div>
+                </div>
+              ) : (
+                <div className="text-center p-6 rounded-3xl bg-slate-900 border border-slate-700 w-full">
+                  <Lock className="w-12 h-12 text-red-400 mx-auto mb-2" />
+                  <div className="text-xl font-bold text-white">กระดิ่งถูกล็อกแล้ว</div>
+                </div>
+              )
             ) : (
               <SafeActionButton
                 type="button"

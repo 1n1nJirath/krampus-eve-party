@@ -240,26 +240,14 @@ export const ProjectorDisplay: React.FC = () => {
       round.chronoPhase === 'GAME2_2_TACTICAL_REVEAL' ||
       round.chronoPhase === 'TRAP_PLACEMENT');
   const isGame3ToyConveyor =
-    round.gameStage === 'QUIXORT' &&
-    Boolean(round.toyFactory) &&
-    !(round.status === 'IDLE' && round.toyFactory!.phase === 'TOPIC_SELECT');
+    round.gameStage === 'QUIXORT' && Boolean(round.toyFactory);
   const isGame4Part2Staircase =
     round.gameStage === 'TRIVIA_MURDER' &&
     Boolean(round.lastMan) &&
     (round.lastMan!.phase.startsWith('PART2_') || round.lastMan!.phase === 'CHAMPION');
   const isSpecialGame4View =
-    round.gameStage === 'TRIVIA_MURDER' &&
-    Boolean(round.lastMan) &&
-    !(round.lastMan!.phase === 'PART1_TRIVIA' && round.status === 'IDLE');
-  const isStandbyPrep =
-    round.gameStage !== 'LOBBY' &&
-    round.gameStage !== 'WORLD_MAP' &&
-    round.gameStage !== 'FINALE' &&
-    round.status === 'IDLE' &&
-    !round.questionPreviewOpen &&
-    !isSpecialGame22View &&
-    !isGame3ToyConveyor &&
-    !isSpecialGame4View;
+    round.gameStage === 'TRIVIA_MURDER' && Boolean(round.lastMan);
+  const isStandbyPrep = false;
   const isGame2CinemaAuditorium =
     round.gameStage === 'TIMEJINX' &&
     round.inputMode === 'MODE_B_YEAR' &&
@@ -338,15 +326,15 @@ export const ProjectorDisplay: React.FC = () => {
   }, [showLeaderboardOverlay, round.gameStage]);
 
   // Game 3 ("THE TOY FACTORY CHAOS") live timer, final-10s Prep suspense audio & Shuffle siren
-  const [toyNowMs, setToyNowMs] = useState<number>(() => Date.now());
+  const [toyNowMs, setToyNowMs] = useState<number>(() => getAuthoritativeNow());
   const lastPrepSuspenseSecRef = useRef<number>(-1);
   const isToyFactoryDisplay = round.gameStage === 'QUIXORT' && Boolean(round.toyFactory);
   useEffect(() => {
     if (!isToyFactoryDisplay) return;
-    setToyNowMs(Date.now());
-    const id = setInterval(() => setToyNowMs(Date.now()), 200);
+    setToyNowMs(getAuthoritativeNow());
+    const id = setInterval(() => setToyNowMs(getAuthoritativeNow()), 200);
     return () => clearInterval(id);
-  }, [isToyFactoryDisplay]);
+  }, [isToyFactoryDisplay, getAuthoritativeNow]);
 
   const toyPrepSec =
     isToyFactoryDisplay && round.toyFactory?.prepEndsAt
@@ -930,66 +918,6 @@ export const ProjectorDisplay: React.FC = () => {
             ACTIVE GAME STAGES (POLL_MINE, TIMEJINX, QUIXORT, TRIVIA_MURDER)
         ========================================================== */}
         {round.gameStage !== 'LOBBY' && round.gameStage !== 'WORLD_MAP' && (
-          isStandbyPrep ? (
-            <div className="flex-1 flex flex-col items-center justify-center my-auto py-6">
-              <div className="max-w-4xl w-full rounded-3xl bg-[#EFE2D2] border-4 border-[#352D45] shadow-[0_12px_0_#352D45,0_25px_50px_rgba(0,0,0,0.85)] p-7 md:p-10 text-center text-[#352D45] space-y-6">
-                <div className="inline-flex items-center gap-2 px-5 py-1.5 rounded-full bg-[#B94B50] border-2 border-[#352D45] text-[#EFE2D2] font-manor-display text-sm md:text-base font-bold uppercase tracking-wider shadow-[0_3px_0_#352D45]">
-                  <Clock className="w-4 h-4 text-[#E5B86C]" />
-                  <span>โหมดเตรียมความพร้อม (STANDBY • ยังไม่เริ่มจับเวลา)</span>
-                </div>
-
-                <div>
-                  <div className="text-sm font-manor-display font-bold text-[#77718B] uppercase tracking-widest">
-                    {stageInfo.badge}
-                  </div>
-                  <h2 className="font-manor-display text-3xl md:text-5xl font-bold text-[#352D45] mt-1">
-                    {round.title || stageInfo.name}
-                  </h2>
-                  <p className="text-base md:text-lg font-bold text-[#B94B50] mt-2 max-w-2xl mx-auto">
-                    {round.subtitle}
-                  </p>
-                </div>
-
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-3 pt-2">
-                  {TEAM_ORDER.map((tid) => {
-                    const t = teams[tid];
-                    return (
-                      <div
-                        key={tid}
-                        className="rounded-2xl bg-white/80 border-2 border-[#352D45] p-3 flex flex-col items-center gap-1.5 shadow-[0_4px_0_#D8C6B5]"
-                      >
-                        <TeamSouthParkAvatar slotNumber={t.number} className="w-16 h-16" />
-                        <div className="font-manor-display font-bold text-sm text-[#352D45] truncate w-full">
-                          {t.icon} {getDisplayTeamLabel(t, tid)}
-                        </div>
-                        <div className="font-manor-score font-extrabold text-sm text-[#B94B50]">
-                          🪙 {t.coins.toLocaleString()} ฿ • 🛡️ {t.shields}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-
-                <div className="flex flex-wrap items-center justify-center gap-4 pt-2">
-                  {activePhaseKey && (
-                    <SafeActionButton
-                      type="button"
-                      showSpinner={false}
-                      onClick={() => setForceBriefing(true)}
-                      className="px-6 py-3.5 rounded-2xl bg-[#D8C6B5] hover:bg-[#ccb6a1] border-[3px] border-[#352D45] shadow-[0_5px_0_#352D45] active:translate-y-1 active:shadow-none text-[#352D45] font-manor-display text-base md:text-lg font-bold flex items-center gap-2 transition-all"
-                    >
-                      <BookOpen className="w-5 h-5" />
-                      <span>เปิดหน้าอธิบายกติกา & Demo</span>
-                    </SafeActionButton>
-                  )}
-                  <div className="px-7 py-3.5 rounded-2xl bg-[#352D45]/95 border-[3px] border-[#E5B86C] shadow-[0_6px_0_#1e1828] text-[#EFE2D2] font-manor-display text-lg md:text-xl font-bold flex items-center gap-3">
-                    <Clock className="w-6 h-6 text-[#E5B86C] animate-pulse" />
-                    <span>⏳ รอ Host กดเริ่มเปิดโจทย์ &amp; จับเวลาจากหน้า /admin...</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-          ) : (
           <>
         {/* Question Banner (Clean & Decluttered — Hidden for Game 1 [rendered in Design Draft 1 header], Game 2 Cinema Auditorium, Game 4 LMS, Finale, and Game 2.2 Pre-Question Phases) */}
         {!(round.gameStage === 'TRIVIA_MURDER' && round.lastMan) &&
@@ -1075,9 +1003,13 @@ export const ProjectorDisplay: React.FC = () => {
                     </span>
                   )}
                 </div>
-                <h2 className="font-manor-display font-bold text-2xl md:text-4xl xl:text-[2.6rem] text-[#FFF6EA] leading-tight">
-                  {round.questionText}
-                </h2>
+                {round.status !== 'IDLE' || Boolean(round.questionPreviewOpen) ? (
+                  <h2 className="font-manor-display font-bold text-2xl md:text-4xl xl:text-[2.6rem] text-[#FFF6EA] leading-tight">
+                    {round.questionText}
+                  </h2>
+                ) : (
+                  <div className="h-9 md:h-11" aria-hidden="true" />
+                )}
                 <p className="text-xs md:text-base font-bold text-[#E6D8C6]">
                   {round.pollMineTrapExhausted
                     ? '💥 หลบคำตอบหมด! (เปิดครบ 7 กับดัก ➔ ทุกทีม -200 ฿)'
@@ -1353,6 +1285,9 @@ export const ProjectorDisplay: React.FC = () => {
                           isJustOpened={isThisZoomingDoor && doorRevealStage === 'OPENING'}
                           pickedByBadges={pickedByBadges}
                           isProjectorMode={effectiveDisplayMode === 'projector'}
+                          hideChoiceContent={
+                            round.status === 'IDLE' && !round.questionPreviewOpen
+                          }
                         />
                       );
                     })}
@@ -3053,7 +2988,6 @@ export const ProjectorDisplay: React.FC = () => {
           </div>
         )}
           </>
-          )
         )}
       </main>
 

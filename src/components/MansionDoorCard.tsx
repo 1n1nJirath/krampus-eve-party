@@ -19,6 +19,7 @@ export interface MansionDoorDisplayProps {
   pickedByBadges?: Array<{ id: string; icon: string; name: string; color?: string; tag?: string }>;
   playDoorSoundOnOpen?: boolean;
   isProjectorMode?: boolean;
+  hideChoiceContent?: boolean;
 }
 
 /**
@@ -42,6 +43,7 @@ export const MansionDoorDisplayCard: React.FC<MansionDoorDisplayProps> = ({
   pickedByBadges = [],
   playDoorSoundOnOpen = true,
   isProjectorMode = false,
+  hideChoiceContent = false,
 }) => {
   const prevOpenedRef = useRef<boolean>(isOpened);
   const [justSwungDanger, setJustSwungDanger] = useState(false);
@@ -157,17 +159,21 @@ export const MansionDoorDisplayCard: React.FC<MansionDoorDisplayProps> = ({
               <div className="font-mono font-black text-2xl xl:text-4xl leading-none text-[#F6C76A]">
                 {doorKey}
               </div>
-              {logoUrl && !logoError && (
-                <img
-                  src={logoUrl}
-                  alt=""
-                  onError={() => setLogoError(true)}
-                  className="w-8 h-8 xl:w-10 xl:h-10 rounded-xl object-contain bg-[#FFF6EA] p-1 border border-[#F6C76A]/70 shadow mt-0.5"
-                />
+              {!hideChoiceContent && (
+                <>
+                  {logoUrl && !logoError && (
+                    <img
+                      src={logoUrl}
+                      alt=""
+                      onError={() => setLogoError(true)}
+                      className="w-8 h-8 xl:w-10 xl:h-10 rounded-xl object-contain bg-[#FFF6EA] p-1 border border-[#F6C76A]/70 shadow mt-0.5"
+                    />
+                  )}
+                  <div className="font-manor-display font-semibold text-xs sm:text-sm xl:text-base leading-snug text-[#FFF6EA] break-words px-1">
+                    {label}
+                  </div>
+                </>
               )}
-              <div className="font-manor-display font-semibold text-xs sm:text-sm xl:text-base leading-snug text-[#FFF6EA] break-words px-1">
-                {label}
-              </div>
             </div>
           </div>
         ) : (

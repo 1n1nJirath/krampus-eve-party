@@ -74,6 +74,7 @@ export const Game2CinemaDisplay: React.FC<Game2CinemaDisplayProps> = ({
   const questionNumber = extractQuestionNumber(round);
   const isRevealed = round.status === 'REVEALED';
   const isActive = round.status === 'ACTIVE';
+  const isQuestionRevealed = round.status !== 'IDLE' || Boolean(round.questionPreviewOpen);
   const unitText = round.yearUnit === 'BE' ? 'พ.ศ.' : 'ค.ศ.';
   const activeBrutalEvent =
     chronoSub === 'CHRONO_SUB2_TRAP' ? getChronoBrutalEventMeta(round.chronoActiveEvent) : null;
@@ -452,8 +453,9 @@ export const Game2CinemaDisplay: React.FC<Game2CinemaDisplayProps> = ({
           />
         </div>
 
-        {/* Projected Screen Content */}
-        <div className="relative z-10 w-full h-full flex flex-col items-center justify-between px-[6%] py-[5%] text-center">
+        {/* Projected Screen Content (Clean & open until Admin reveals question) */}
+        {isQuestionRevealed && (
+          <div className="relative z-10 w-full h-full flex flex-col items-center justify-between px-[6%] py-[5%] text-center">
           {/* Eyebrow */}
           <div
             className="flex items-center justify-center gap-3 font-bold tracking-widest text-[#F6C76A]"
@@ -627,6 +629,7 @@ export const Game2CinemaDisplay: React.FC<Game2CinemaDisplayProps> = ({
             </div>
           )}
         </div>
+        )}
       </section>
 
       {/* =====================================================================

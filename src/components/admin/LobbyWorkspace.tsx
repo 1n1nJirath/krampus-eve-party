@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { CheckCircle2, Lock, Map, QrCode, Sparkles, Trophy, Unlock, X } from 'lucide-react';
 import { useGame } from '../../context/GameContext';
 import { TEAM_ORDER } from '../../data/initialData';
@@ -92,6 +92,7 @@ export const LobbyWorkspace: React.FC<LobbyWorkspaceProps> = ({
   } = useGame();
 
   const { teams, round, clearedStages = [] } = state;
+  const [startMansionModal, setStartMansionModal] = useState<'NEED_TEAMS' | 'CONFIRM' | null>(null);
   const regCount = TEAM_ORDER.filter((tid) => teams[tid].isRegistered).length;
   const sortedByCoins = [...TEAM_ORDER]
     .map((tid) => teams[tid])
@@ -280,18 +281,10 @@ export const LobbyWorkspace: React.FC<LobbyWorkspaceProps> = ({
               loadingText="กำลังเริ่มเกม..."
               onClick={() => {
                 if (regCount < 2) {
-                  window.alert(
-                    `ต้องมี Sub-GM ลงทะเบียนอย่างน้อย 2 ทีมก่อนเริ่มเกม (ตอนนี้ลงทะเบียนแล้ว ${regCount} ทีม)`
-                  );
+                  setStartMansionModal('NEED_TEAMS');
                   return;
                 }
-                if (
-                  window.confirm(
-                    `ยืนยันล็อกห้องและเปิด Mansion World Map ด้วย ${regCount} ทีมหรือไม่?`
-                  )
-                ) {
-                  startMansionGame();
-                }
+                setStartMansionModal('CONFIRM');
               }}
               className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs border border-emerald-300 shadow-[0_0_20px_rgba(16,185,129,0.4)] flex items-center gap-1.5 transition"
             >
@@ -426,6 +419,54 @@ export const LobbyWorkspace: React.FC<LobbyWorkspaceProps> = ({
           })}
         </div>
       </div>
+
+      {/* In-page confirmation modal (avoids window.confirm/alert exiting Fullscreen) */}
+      {startMansionModal && (
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="max-w-md w-full rounded-2xl bg-slate-900 border-2 border-amber-400 p-6 shadow-2xl space-y-4 text-white">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-lg font-black text-amber-300">
+                {startMansionModal === 'NEED_TEAMS'
+                  ? '⚠️ ยังลงทะเบียนทีมไม่ครบ'
+                  : '🏰 ยืนยันเข้าสู่คฤหาสน์'}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setStartMansionModal(null)}
+                className="p-1 rounded-lg hover:bg-slate-800 text-slate-300"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <p className="text-sm text-slate-200 leading-relaxed">
+              {startMansionModal === 'NEED_TEAMS'
+                ? `ต้องมี Sub-GM ลงทะเบียนอย่างน้อย 2 ทีมก่อนเริ่มเกม (ตอนนี้ลงทะเบียนแล้ว ${regCount} ทีม)`
+                : `ยืนยันล็อกห้องและเปิด Mansion World Map ด้วย ${regCount} ทีมหรือไม่?`}
+            </p>
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setStartMansionModal(null)}
+                className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs"
+              >
+                {startMansionModal === 'NEED_TEAMS' ? 'ตกลง' : 'ยกเลิก'}
+              </button>
+              {startMansionModal === 'CONFIRM' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStartMansionModal(null);
+                    startMansionGame();
+                  }}
+                  className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs border border-emerald-300"
+                >
+                  ยืนยันเริ่มเกม 🏰
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

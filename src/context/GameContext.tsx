@@ -960,9 +960,26 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
           const parsed = JSON.parse(saved);
           if (parsed && parsed.teams && parsed.round) {
             const normalized = normalizeGameState(parsed);
-            // Keep token lock OFF by default unless explicitly enabled by Host
+            const hasExpiredTimer =
+              normalized.round.status === 'ACTIVE' &&
+              typeof normalized.round.timerEndAt === 'number' &&
+              normalized.round.timerEndAt <= Date.now();
+            // Keep token lock OFF by default unless explicitly enabled by Host,
+            // and clear stale expired timers from localStorage so MonitorSidebar won't auto-lock on mount.
             return {
               ...normalized,
+              ...(hasExpiredTimer
+                ? {
+                    round: {
+                      ...normalized.round,
+                      status: 'LOCKED' as const,
+                      timerStartedAt: null,
+                      timerEndAt: null,
+                      timerRemainingMs: 0,
+                      isTimerRunning: false,
+                    },
+                  }
+                : {}),
               teamSessionTokens: undefined,
             };
           }
@@ -1312,7 +1329,9 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
             eventJson: JSON.stringify(event),
             timestamp: Date.now(),
           }
-        ).catch(() => {});
+        ).catch(() => {
+          setActionSyncError('ส่งคำสั่งขึ้น Firebase ไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่อีกครั้ง');
+        });
         return;
       }
       if (supaChannelRef.current) {
@@ -1322,7 +1341,9 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
             event: 'PLAYER_ACTION',
             payload: event,
           })
-          .catch(() => {});
+          .catch(() => {
+            setActionSyncError('ส่งคำสั่งขึ้น Supabase ไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่อีกครั้ง');
+          });
       }
       return;
     }
@@ -2247,7 +2268,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         round.timerEndAt = null;
         round.questionPreviewOpen = false;
         round.doorZoomPaused = false;
-        round.briefingOpen = phaseChanged;
+        round.briefingOpen = false;
         return {
           ...prev,
           isProfileLocked: prev.isProfileLocked || round.gameStage === 'POLL_MINE',
@@ -2391,7 +2412,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
           timerRemainingMs: duration * 1000,
           status: 'IDLE',
           rewardsApplied: false,
-          briefingOpen: prev.round.gameStage !== resolvedStage,
+          briefingOpen: false,
         },
       }));
     },
@@ -2716,7 +2737,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
             chairAssignments: {},
             offlineChairsAwarded: false,
             offlineChairsAwardedDelta: {},
-            isDemoOpen: shouldOpenSub2Demo,
+            isDemoOpen: false,
             chronoEventDrawnAt: undefined,
             durationSeconds: duration,
             timerStartedAt: null,
@@ -2724,7 +2745,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
             timerRemainingMs: duration * 1000,
             status: 'IDLE',
             rewardsApplied: false,
-            briefingOpen: shouldOpenBriefing,
+            briefingOpen: false,
           },
         };
 
@@ -2980,7 +3001,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
           timerRemainingMs: durSec * 1000,
           status: 'IDLE',
           rewardsApplied: false,
-          briefingOpen: true,
+          briefingOpen: false,
           toyFactory: {
             roundIndex: 1,
             pairings,
@@ -3459,9 +3480,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
             timerRemainingMs: duration * 1000,
             status: 'IDLE',
             rewardsApplied: false,
-            briefingOpen:
-              prev.round.gameStage !== 'POLL_MINE' ||
-              (isFreshSubRound && prev.round.eightDoorsSubRound !== subRound),
+            briefingOpen: false,
           },
         };
       });
@@ -4294,7 +4313,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
           timerEndAt: null,
           timerRemainingMs: null,
           rewardsApplied: false,
-          briefingOpen: true,
+          briefingOpen: false,
           lastMan: lms,
         },
       };
@@ -4940,7 +4959,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
           nextRound.timerEndAt = null;
           nextRound.questionPreviewOpen = false;
           nextRound.doorZoomPaused = false;
-          nextRound.briefingOpen = true;
+          nextRound.briefingOpen = false;
           return {
             ...prev,
             roomLocked: true,
@@ -4966,7 +4985,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
             timerEndAt: null,
             questionPreviewOpen: false,
             doorZoomPaused: false,
-            briefingOpen: true,
+            briefingOpen: false,
           },
         };
       });

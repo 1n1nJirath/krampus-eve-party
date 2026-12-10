@@ -53,6 +53,7 @@ export const Game23ChairsDisplay: React.FC<Game23ChairsDisplayProps> = ({
   }, [minY]);
   const lastSeatYear = years[years.length - 1] ?? maxY;
   const isAnchorsOnly = round.offlineChairMode === 'anchors_only';
+  const isQuestionRevealed = round.status !== 'IDLE' || Boolean(round.questionPreviewOpen);
   const assignments = useMemo(() => getNormalizedChairAssignments(round), [round]);
 
   // Real-time authoritative countdown driven by timerEndAt
@@ -314,6 +315,7 @@ export const Game23ChairsDisplay: React.FC<Game23ChairsDisplayProps> = ({
           />
         </div>
 
+        {isQuestionRevealed && (
         <div className="relative z-10 w-full h-full flex flex-col items-center justify-center gap-3 px-[6%] py-[4%] text-center">
           <div
             className="font-bold tracking-wide text-[#F6C76A]"
@@ -350,6 +352,7 @@ export const Game23ChairsDisplay: React.FC<Game23ChairsDisplayProps> = ({
             </div>
           )}
         </div>
+        )}
       </section>
 
       {/* FREE-STANDING KRAMPUS MASCOT ON RIGHT SIDE (NO CIRCULAR FRAME) */}
@@ -408,7 +411,7 @@ export const Game23ChairsDisplay: React.FC<Game23ChairsDisplayProps> = ({
           {years.map((yr, idx) => {
             const seatNum = idx + 1;
             const isEdge = idx === 0 || idx === years.length - 1;
-            const showYear = isRevealed || !isAnchorsOnly || isEdge;
+            const showYear = isQuestionRevealed && (isRevealed || !isAnchorsOnly || isEdge);
             const diff = Math.abs(yr - round.targetYear);
             const isExact = isRevealed && diff === 0;
             const isClose = isRevealed && diff > 0 && diff <= 2;
@@ -536,7 +539,7 @@ export const Game23ChairsDisplay: React.FC<Game23ChairsDisplayProps> = ({
                       textShadow: '0 2px 8px rgba(0,0,0,0.95)',
                     }}
                   >
-                    {showYear ? yr : '????'}
+                    {showYear ? yr : isQuestionRevealed ? '????' : '—'}
                   </div>
 
                   {/* Subtle Reveal Marker */}

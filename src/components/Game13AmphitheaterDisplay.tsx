@@ -92,6 +92,10 @@ const ChoiceEmblem: React.FC<{ choice: DoorChoice }> = ({ choice }) => {
     mono = 'GPT';
     bgGrad = 'linear-gradient(135deg, #0D9488 0%, #134E4A 100%)';
     textColor = '#CCFBF1';
+  } else if (lower.includes('ธนาคาร') || lower.includes('bank') || lower.includes('สแกนจ่าย')) {
+    mono = '🏦';
+    bgGrad = 'linear-gradient(135deg, #059669 0%, #065F46 55%, #022C22 100%)';
+    textColor = '#FEF3C7';
   }
 
   return (
@@ -103,7 +107,14 @@ const ChoiceEmblem: React.FC<{ choice: DoorChoice }> = ({ choice }) => {
         className="font-black tracking-tight leading-none"
         style={{
           color: textColor,
-          fontSize: mono.length >= 4 ? '1rem' : mono.length === 3 ? '1.25rem' : '1.5rem',
+          fontSize:
+            mono === '🏦'
+              ? 'clamp(2rem, 3vw, 3.25rem)'
+              : mono.length >= 4
+              ? '1rem'
+              : mono.length === 3
+              ? '1.25rem'
+              : '1.5rem',
           fontFamily: "'Noto Serif Thai', 'IBM Plex Sans Thai Looped', serif",
           textShadow: '0 2px 6px rgba(0,0,0,0.65)',
         }}
@@ -125,6 +136,7 @@ export const Game13AmphitheaterDisplay: React.FC<Game13AmphitheaterDisplayProps>
 
   const isRevealed = round.status === 'REVEALED';
   const isActive = round.status === 'ACTIVE';
+  const isQuestionRevealed = round.status !== 'IDLE' || Boolean(round.questionPreviewOpen);
   const count = Math.max(2, round.choiceCount || 12);
   const activeChoices = round.choices.slice(0, count);
   const half = Math.ceil(activeChoices.length / 2);
@@ -406,19 +418,23 @@ export const Game13AmphitheaterDisplay: React.FC<Game13AmphitheaterDisplayProps>
                 {idx + 1} ({choice.key})
               </div>
 
-              {/* Center Enlarged 1:1 Icon + Generous Vertical Gap + Bold Cream Label */}
-              <div className="relative z-10 my-auto flex flex-col items-center justify-center gap-4 text-center w-full px-2">
-                <ChoiceEmblem choice={choice} />
-                <div
-                  className="font-extrabold text-[#F3E8D2] leading-snug line-clamp-2 px-1"
-                  style={{
-                    fontSize: 'clamp(0.9rem, 1.22vw, 1.48rem)',
-                    textShadow: '0 2px 6px rgba(0,0,0,0.95), 0 0 14px rgba(24,12,8,0.9)',
-                  }}
-                >
-                  {choice.label}
+              {/* Center Enlarged 1:1 Icon + Generous Vertical Gap + Bold Cream Label (hidden until Admin reveals question) */}
+              {isQuestionRevealed ? (
+                <div className="relative z-10 my-auto flex flex-col items-center justify-center gap-4 text-center w-full px-2">
+                  <ChoiceEmblem choice={choice} />
+                  <div
+                    className="font-extrabold text-[#F3E8D2] leading-snug line-clamp-2 px-1"
+                    style={{
+                      fontSize: 'clamp(0.9rem, 1.22vw, 1.48rem)',
+                      textShadow: '0 2px 6px rgba(0,0,0,0.95), 0 0 14px rgba(24,12,8,0.9)',
+                    }}
+                  >
+                    {choice.label}
+                  </div>
                 </div>
-              </div>
+              ) : (
+                <div className="relative z-10 my-auto" />
+              )}
 
               {/* Subtle Bottom Door Number */}
               <div className="relative z-10 text-[11px] font-bold text-[#F3E8D2]/75 drop-shadow">
@@ -479,15 +495,17 @@ export const Game13AmphitheaterDisplay: React.FC<Game13AmphitheaterDisplayProps>
               )}
             </div>
 
-            <h1
-              className="font-bold text-[#F3E8D2] leading-tight"
-              style={{
-                fontFamily: "'Noto Serif Thai', 'IBM Plex Sans Thai Looped', serif",
-                fontSize: 'clamp(1.45rem, 2.7vw, 3.5rem)',
-              }}
-            >
-              {round.questionText || round.title}
-            </h1>
+            {isQuestionRevealed && (
+              <h1
+                className="font-bold text-[#F3E8D2] leading-tight"
+                style={{
+                  fontFamily: "'Noto Serif Thai', 'IBM Plex Sans Thai Looped', serif",
+                  fontSize: 'clamp(1.45rem, 2.7vw, 3.5rem)',
+                }}
+              >
+                {round.questionText || round.title}
+              </h1>
+            )}
 
             <div className="flex flex-wrap items-center gap-4 text-xs md:text-sm font-bold text-[#F6C76A]/95">
               <span>เปิดเรียงจาก #12 ➔ #1 บนมือถือ (ผิด -1 🔥 และปิดประตูกลับ)</span>
