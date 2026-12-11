@@ -6,9 +6,13 @@ import {
   LastManPart2Question,
   LastManPart2Statement,
   Part2RevealBreakdownEntry,
+  SplitStealOutcome,
   TeamId,
 } from '../types/game';
 import {
+  AMIDAKUJI_GAPS,
+  AMIDAKUJI_ROWS,
+  canPlaceAmidakujiRung,
   generateAmidakujiState,
   getCombinedAmidakujiRungs,
   traceAmidakujiPath,
@@ -23,6 +27,127 @@ export const GAME4_PART1_ALL_SAFE_BONUS = 100;
 export const GAME4_MINIGAME_SURVIVE_BONUS = 150;
 export const GAME4_HEADSTART_COINS_PER_STEP = 500;
 export const GAME4_HEADSTART_MAX_STEPS = 5;
+
+export const KRAMPUS_BLOOD_DIE_FACES = [1, 1, 2, 2, 3, 3] as const;
+export const KRAMPUS_ILLUSION_DIE_FACES = [0, 1, 2, 2, 3, 4] as const;
+
+export interface DeathDiceReadiness {
+  kfTeams: TeamId[];
+  spectatorTeams: TeamId[];
+  rolledKfTeams: TeamId[];
+  votedSpectatorTeams: TeamId[];
+  missingKfTeams: TeamId[];
+  missingSpectatorTeams: TeamId[];
+  allKfRolled: boolean;
+  allSpectatorsVoted: boolean;
+  timerExpired: boolean;
+  canRollKrampusDice: boolean;
+}
+
+export function getDeathDiceReadiness(
+  state: KrampusGameState,
+  now: number = Date.now()
+): DeathDiceReadiness {
+  const lms = state.round.lastMan;
+  if (!lms) {
+    return {
+      kfTeams: [],
+      spectatorTeams: [],
+      rolledKfTeams: [],
+      votedSpectatorTeams: [],
+      missingKfTeams: [],
+      missingSpectatorTeams: [],
+      allKfRolled: false,
+      allSpectatorsVoted: false,
+      timerExpired: false,
+      canRollKrampusDice: false,
+    };
+  }
+  const active = getActiveTeamIds(state.teams);
+  const kfTeams = active.filter(
+    (tid) => !lms.teamStates[tid].isGhost && lms.teamStates[tid].inKillingFloor
+  );
+  const spectatorTeams = active.filter(
+    (tid) => lms.teamStates[tid].isGhost || !lms.teamStates[tid].inKillingFloor
+  );
+  const rolledKfTeams = kfTeams.filter((tid) => typeof lms.teamDiceRolls?.[tid] === 'number');
+  const votedSpectatorTeams = spectatorTeams.filter(
+    (tid) =>
+      lms.deathDiceSpectatorVotes?.[tid] === 1 || lms.deathDiceSpectatorVotes?.[tid] === -1
+  );
+  const missingKfTeams = kfTeams.filter((tid) => typeof lms.teamDiceRolls?.[tid] !== 'number');
+  const missingSpectatorTeams = spectatorTeams.filter(
+    (tid) =>
+      lms.deathDiceSpectatorVotes?.[tid] !== 1 && lms.deathDiceSpectatorVotes?.[tid] !== -1
+  );
+  const allKfRolled = missingKfTeams.length === 0;
+  const allSpectatorsVoted = missingSpectatorTeams.length === 0;
+  const timerExpired =
+    state.round.status === 'LOCKED' ||
+    state.round.isTimerRunning === false ||
+    (state.round.timerEndAt !== null &&
+      state.round.timerEndAt !== undefined &&
+      now >= state.round.timerEndAt);
+  const canRollKrampusDice =
+    !lms.krampusRolled && ((allKfRolled && allSpectatorsVoted) || timerExpired);
+
+  return {
+    kfTeams,
+    spectatorTeams,
+    rolledKfTeams,
+    votedSpectatorTeams,
+    missingKfTeams,
+    missingSpectatorTeams,
+    allKfRolled,
+    allSpectatorsVoted,
+    timerExpired,
+    canRollKrampusDice,
+  };
+}
+
+export function rollKrampusTwoCursedDice(rng: () => number = Math.random): {
+  krampusDie1: number;
+  krampusDie2: number;
+  die2FakeFace: number | null;
+  krampusBaseTotal: number;
+} {
+  const idx1 = Math.min(5, Math.max(0, Math.floor(rng() * 6)));
+  const idx2 = Math.min(5, Math.max(0, Math.floor(rng() * 6)));
+  const krampusDie1 = KRAMPUS_BLOOD_DIE_FACES[idx1];
+  const krampusDie2 = KRAMPUS_ILLUSION_DIE_FACES[idx2];
+  let die2FakeFace: number | null = null;
+  if (krampusDie2 === 4) {
+    die2FakeFace = rng() < 0.5 ? 1 : 2;
+  } else if (krampusDie2 === 0) {
+    die2FakeFace = 3;
+  }
+  return {
+    krampusDie1,
+    krampusDie2,
+    die2FakeFace,
+    krampusBaseTotal: krampusDie1 + krampusDie2,
+  };
+}
+
+/**
+ * Strict Roll-Last Gate for Death Dice:
+ * Refuses to roll Krampus's 2 Cursed Dice unless every Killing Floor team has rolled
+ * AND every Safe/Ghost spectator has voted, OR the timer has expired (unless `force` is passed).
+ */
+export function triggerKrampusDeathDiceRoll(
+  state: KrampusGameState,
+  now: number = Date.now(),
+  rng: () => number = Math.random,
+  options?: { force?: boolean }
+): KrampusGameState {
+  const lms = state.round.lastMan;
+  if (!lms || lms.activeMinigame !== 'DEATH_DICE' || lms.krampusRolled) return state;
+  const readiness = getDeathDiceReadiness(state, now);
+  if (!readiness.canRollKrampusDice && !options?.force) {
+    return state;
+  }
+  return resolveGame4Minigame(state, now, rng);
+}
 
 export function getPart2Statements(q: LastManPart2Question): LastManPart2Statement[] {
   if (q.statements && q.statements.length === 3) {
@@ -46,20 +171,38 @@ export function getAutoMatchedMinigamePool(kfCount: number): LastManMinigameId[]
 }
 
 /**
- * Selects a minigame matching the exact Killing Floor count while preventing
- * the same minigame from repeating two rounds in a row.
+ * Selects an unused minigame matching the Killing Floor count so none of the 5
+ * minigames repeat across the 5 rounds of Part 1.
  */
 export function selectAutoMatchedMinigame(
   kfCount: number,
   lastMinigame?: LastManMinigameId | null,
-  rng: () => number = Math.random
+  rng: () => number = Math.random,
+  usedMinigames: LastManMinigameId[] = []
 ): LastManMinigameId | null {
+  if (kfCount <= 0) return null;
+  const usedSet = new Set(usedMinigames);
   const pool = getAutoMatchedMinigamePool(kfCount);
-  if (pool.length === 0) return null;
-  const filtered =
-    lastMinigame && pool.length > 1 ? pool.filter((m) => m !== lastMinigame) : pool;
-  const idx = Math.min(filtered.length - 1, Math.floor(rng() * filtered.length));
-  return filtered[idx];
+  let candidates = pool.filter((m) => !usedSet.has(m) && m !== lastMinigame);
+  if (candidates.length === 0) {
+    candidates = pool.filter((m) => !usedSet.has(m));
+  }
+  if (candidates.length === 0) {
+    // Fallback to any remaining unused minigame across all 5 (SPLIT_OR_STEAL requires >= 2)
+    const allEligible: LastManMinigameId[] =
+      kfCount >= 2
+        ? ['SPLIT_OR_STEAL', 'POISONED_WINE', 'AMIDAKUJI', 'DEATH_DICE', 'DARE_VOTE']
+        : ['DARE_VOTE', 'POISONED_WINE', 'AMIDAKUJI', 'DEATH_DICE'];
+    candidates = allEligible.filter((m) => !usedSet.has(m) && m !== lastMinigame);
+    if (candidates.length === 0) {
+      candidates = allEligible.filter((m) => !usedSet.has(m));
+    }
+  }
+  if (candidates.length === 0) {
+    candidates = lastMinigame && pool.length > 1 ? pool.filter((m) => m !== lastMinigame) : pool;
+  }
+  const idx = Math.min(candidates.length - 1, Math.floor(rng() * candidates.length));
+  return candidates[idx];
 }
 
 export function isTeamTwoChoiceRestricted(
@@ -161,7 +304,12 @@ export function applyGame4Part1TriviaReveal(
     lms.activeMinigame = null;
     lms.part1RoundBonusAll = GAME4_PART1_ALL_SAFE_BONUS;
   } else {
-    lms.activeMinigame = selectAutoMatchedMinigame(wrongTeams.length, lms.lastMinigame, rng);
+    lms.activeMinigame = selectAutoMatchedMinigame(
+      wrongTeams.length,
+      lms.lastMinigame,
+      rng,
+      lms.usedMinigames || []
+    );
   }
 
   lms.phase = 'PART1_TRIVIA_REVEAL';
@@ -190,17 +338,55 @@ export function enterGame4AutoMinigame(
   lms.poisonConfirmedTeams = {};
   lms.chalicePicks = {};
   lms.splitStealPicks = {};
+  lms.splitStealPredictions = {};
+  lms.splitStealOutcome = null;
   lms.dareVotes = {};
   lms.dareTieBreakerActive = false;
   lms.dareTieBreakResults = {};
   lms.krampusDiceRoll = null;
+  lms.deathDiceBaseKrampusRoll = null;
+  lms.deathDiceModifier = 0;
+  lms.deathDiceSpectatorVotes = {};
   lms.teamDiceRolls = {};
+  lms.krampusRolled = false;
+  lms.krampusDie1 = null;
+  lms.krampusDie2 = null;
+  lms.die2FakeFace = null;
+  lms.krampusRollStartedAt = null;
+
+  const active = getActiveTeamIds(next.teams);
+  const nonFloorCount = active.filter(
+    (tid) => lms.teamStates[tid].isGhost || !lms.teamStates[tid].inKillingFloor
+  ).length;
 
   if (lms.activeMinigame === 'AMIDAKUJI') {
     const { rungs, outcomes } = generateAmidakujiState();
-    lms.amidakuji = { rungs, outcomes, lanePicks: {}, teamRungs: {} };
+    const teamRungs: NonNullable<typeof lms.amidakuji>['teamRungs'] = {};
+    if (nonFloorCount === 0) {
+      // All 4 teams on Killing Floor -> Krampus auto-places 3 random valid bridges
+      let placed = 0;
+      for (let attempt = 0; attempt < 30 && placed < 3; attempt++) {
+        const row = Math.floor(Math.random() * AMIDAKUJI_ROWS);
+        const gap = Math.floor(Math.random() * AMIDAKUJI_GAPS);
+        const existing = getCombinedAmidakujiRungs(rungs, teamRungs);
+        if (canPlaceAmidakujiRung(existing, row, gap)) {
+          const key = (`team${placed + 1}` as TeamId);
+          teamRungs[key] = { row, gap, placedBy: key };
+          placed += 1;
+        }
+      }
+    }
+    lms.amidakuji = { rungs, outcomes, lanePicks: {}, teamRungs };
   } else {
     lms.amidakuji = undefined;
+  }
+
+  if (lms.activeMinigame === 'POISONED_WINE' && nonFloorCount === 0) {
+    // All 4 teams on Killing Floor -> Krampus auto-poisons 2 random chalices
+    const first = Math.floor(Math.random() * 4) + 1;
+    const rem = [1, 2, 3, 4].filter((c) => c !== first);
+    const second = rem[Math.floor(Math.random() * rem.length)];
+    lms.poisonedChalices = [first, second];
   }
 
   next.round.status = 'ACTIVE';
@@ -240,12 +426,42 @@ export function resolveGame4Minigame(
   };
 
   if (mg === 'DEATH_DICE') {
-    const kRoll = lms.krampusDiceRoll ?? Math.floor(rng() * 6) + 1;
-    lms.krampusDiceRoll = kRoll;
+    let baseRoll: number;
+    if (
+      typeof lms.krampusDie1 === 'number' &&
+      typeof lms.krampusDie2 === 'number'
+    ) {
+      baseRoll = lms.krampusDie1 + lms.krampusDie2;
+    } else if (typeof lms.krampusDiceRoll === 'number') {
+      baseRoll = lms.krampusDiceRoll;
+      const d1 = Math.min(3, Math.max(1, Math.ceil(baseRoll / 2)));
+      const d2 = Math.min(4, Math.max(0, baseRoll - d1));
+      lms.krampusDie1 = d1;
+      lms.krampusDie2 = d2;
+      lms.die2FakeFace = d2 === 4 ? (rng() < 0.5 ? 1 : 2) : d2 === 0 ? 3 : null;
+    } else {
+      const rolled = rollKrampusTwoCursedDice(rng);
+      lms.krampusDie1 = rolled.krampusDie1;
+      lms.krampusDie2 = rolled.krampusDie2;
+      lms.die2FakeFace = rolled.die2FakeFace;
+      baseRoll = rolled.krampusBaseTotal;
+    }
+    const votes = Object.values(lms.deathDiceSpectatorVotes || {});
+    const plusVotes = votes.filter((v) => v === 1).length;
+    const minusVotes = votes.filter((v) => v === -1).length;
+    const modifier: -1 | 0 | 1 =
+      plusVotes > minusVotes ? 1 : minusVotes > plusVotes ? -1 : 0;
+    // Uncapped upper ceiling: totals of 7 or 8 are intentional KRAMPUS CRITICALS!
+    const finalKrampusRoll = Math.max(1, baseRoll + modifier);
+    lms.krampusRolled = true;
+    lms.krampusRollStartedAt = lms.krampusRollStartedAt ?? now;
+    lms.deathDiceBaseKrampusRoll = baseRoll;
+    lms.deathDiceModifier = modifier;
+    lms.krampusDiceRoll = finalKrampusRoll;
     kfTeams.forEach((tid) => {
       const tRoll = lms.teamDiceRolls[tid] ?? Math.floor(rng() * 6) + 1;
       lms.teamDiceRolls[tid] = tRoll;
-      if (tRoll < kRoll) hurt(tid);
+      if (tRoll < finalKrampusRoll) hurt(tid);
       else survive(tid);
     });
   } else if (mg === 'POISONED_WINE') {
@@ -297,9 +513,17 @@ export function resolveGame4Minigame(
     });
   } else if (mg === 'SPLIT_OR_STEAL') {
     const stealers = kfTeams.filter((tid) => lms.splitStealPicks?.[tid] === 'STEAL');
-    if (stealers.length === 0) {
+    const outcome: SplitStealOutcome =
+      stealers.length === 0
+        ? 'ALL_SPLIT'
+        : stealers.length === kfTeams.length && kfTeams.length > 1
+        ? 'ALL_STEAL'
+        : 'MIXED';
+    lms.splitStealOutcome = outcome;
+
+    if (outcome === 'ALL_SPLIT') {
       kfTeams.forEach((tid) => survive(tid, 150));
-    } else if (stealers.length === kfTeams.length && kfTeams.length > 1) {
+    } else if (outcome === 'ALL_STEAL') {
       kfTeams.forEach((tid) => hurt(tid));
     } else {
       kfTeams.forEach((tid) => {
@@ -307,6 +531,14 @@ export function resolveGame4Minigame(
         else hurt(tid);
       });
     }
+
+    // Approach 1 Spectator Prediction (+100 ฿ on exact match)
+    const nonFloorTeams = active.filter((tid) => !kfTeams.includes(tid));
+    nonFloorTeams.forEach((tid) => {
+      if (lms.splitStealPredictions?.[tid] === outcome) {
+        next.teams[tid].coins += 100;
+      }
+    });
   }
 
   active.forEach((tid) => {
@@ -314,7 +546,13 @@ export function resolveGame4Minigame(
     next.teams[tid].isInKillingFloor = false;
   });
 
-  lms.lastMinigame = mg ?? lms.lastMinigame;
+  if (mg) {
+    lms.lastMinigame = mg;
+    const prevUsed = lms.usedMinigames || [];
+    if (!prevUsed.includes(mg)) {
+      lms.usedMinigames = [...prevUsed, mg];
+    }
+  }
   lms.phase = 'PART1_MINIGAME_REVEAL';
   next.round.status = 'REVEALED';
   next.round.timerStartedAt = null;

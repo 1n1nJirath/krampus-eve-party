@@ -1,14 +1,20 @@
 import React, { useEffect, useState } from 'react';
-import { EyeOff, Flame, Skull } from 'lucide-react';
+import { EyeOff, Skull } from 'lucide-react';
 import { useGame } from '../../context/GameContext';
-import {
-  CURSE_CATALOG,
-  getActiveTeamIds,
-} from '../../data/initialData';
+import { getActiveTeamIds } from '../../data/initialData';
 import { getQuestionsForMode } from '../../logic/questionModeLogic';
+import { getDeathDiceReadiness } from '../../logic/game4';
+import { LastManMinigameId } from '../../types/game';
 import { SafeActionButton } from '../SafeActionButton';
-import { RoundStepperBar } from './RoundStepperBar';
 import { ShowDirectorBar } from './ShowDirectorBar';
+
+const ALL_MINIGAMES: Array<{ id: LastManMinigameId; label: string }> = [
+  { id: 'DEATH_DICE', label: '🎲 ลูกเต๋ามรณะ' },
+  { id: 'POISONED_WINE', label: '🍷 ถ้วยยาพิษ' },
+  { id: 'AMIDAKUJI', label: '🪜 บันไดผี' },
+  { id: 'DARE_VOTE', label: '⚖️ โหวตประหาร' },
+  { id: 'SPLIT_OR_STEAL', label: '🤝 แบ่งหรือแย่ง' },
+];
 
 interface Game4LmsWorkspaceProps {
   onGoToFinale: () => void;
@@ -23,13 +29,11 @@ export const Game4LmsWorkspace: React.FC<Game4LmsWorkspaceProps> = ({ onGoToFina
     revealLastManPart1Trivia,
     autoResolveMiseryPull,
     enterLastManBlackMarket,
+    enterLastManMinigameRules,
     enterLastManMinigame,
     rollKrampusDeathDice,
     revealLastManMinigame,
     advanceFromLastManMinigame,
-    triggerLastManFreezeWarning,
-    penalizeLastManCurseViolation,
-    rollRandomCursesForKillingFloor,
     startLastManPart2Escape,
     openLastManPart2Question,
     revealLastManPart2Question,
@@ -37,6 +41,7 @@ export const Game4LmsWorkspace: React.FC<Game4LmsWorkspaceProps> = ({ onGoToFina
     updateLastManPart1Question,
     updateLastManPart2Question,
     finishLastManStandingGame,
+    lmsMinigameAction,
     updateRoundConfig,
     startTimer,
     lockRound,
@@ -66,7 +71,6 @@ export const Game4LmsWorkspace: React.FC<Game4LmsWorkspaceProps> = ({ onGoToFina
     setSubTab(isPart2Phase ? 'PART2' : 'PART1');
   }, [isPart2Phase, lms, subTab]);
 
-  const cursedTeams = lms ? active.filter((tid) => lms.teamStates[tid]?.activeCurse) : [];
   const currentP1Q = lms ? p1List[(lms.part1Round - 1) % p1List.length] : p1List[0];
   const currentP2Q = lms ? p2List[lms.part2QuestionIndex % p2List.length] : p2List[0];
 
@@ -184,7 +188,6 @@ export const Game4LmsWorkspace: React.FC<Game4LmsWorkspaceProps> = ({ onGoToFina
             {active.map((tid) => {
               const ts = lms.teamStates[tid];
               const t = teams[tid];
-              const curse = ts.activeCurse ? CURSE_CATALOG[ts.activeCurse] : null;
               return (
                 <div
                   key={tid}
@@ -211,73 +214,43 @@ export const Game4LmsWorkspace: React.FC<Game4LmsWorkspaceProps> = ({ onGoToFina
                     {!ts.isGhost && ts.inKillingFloor && (
                       <span className="px-1.5 py-0.5 rounded bg-red-600 text-white">💀 ประหาร</span>
                     )}
-                    {ts.mirrorShield && (
-                      <span className="px-1.5 py-0.5 rounded bg-cyan-700 text-white">🪞โล่</span>
-                    )}
-                    {ts.jetpacks > 0 && (
-                      <span className="px-1.5 py-0.5 rounded bg-amber-500 text-black">
-                        🚀×{ts.jetpacks}
-                      </span>
-                    )}
                     {isPart2Phase && (
                       <span className="px-1.5 py-0.5 rounded bg-emerald-800 text-emerald-100">
                         🪜{ts.step}/25
                       </span>
                     )}
                   </div>
-                  {curse && (
-                    <div className="mt-1.5 flex items-center justify-between gap-1 bg-purple-950/80 border border-purple-500/50 rounded px-1.5 py-0.5 text-[10px]">
-                      <span className="text-purple-200 truncate">
-                        {curse.icon} {curse.name}
-                      </span>
-                      <SafeActionButton
-                        type="button"
-                        showSpinner={false}
-                        onClick={() => penalizeLastManCurseViolation(tid)}
-                        className="px-1.5 py-0.5 rounded bg-red-600 hover:bg-red-500 text-white font-black shrink-0"
-                      >
-                        -1❤️
-                      </SafeActionButton>
-                    </div>
-                  )}
                 </div>
               );
             })}
           </div>
 
-          {cursedTeams.length > 0 && (
-            <div className="flex justify-end">
-              <SafeActionButton
-                type="button"
-                loadingText="กำลังส่ง Alert..."
-                onClick={triggerLastManFreezeWarning}
-                className="px-3 py-1.5 rounded-xl bg-yellow-400 hover:bg-yellow-300 text-slate-950 font-black text-xs animate-pulse flex items-center gap-1"
-              >
-                <Flame className="w-3.5 h-3.5" />
-                <span>🗿 KRAMPUS มองอยู่! (ส่ง Freeze 3 วิ)</span>
-              </SafeActionButton>
+          {/* Non-Repeating Minigames Tracker Pill Bar */}
+          {!isPart2Phase && (
+            <div className="rounded-xl bg-slate-900/90 border border-slate-800 px-3 py-2 flex flex-wrap items-center gap-2 text-[11px]">
+              <span className="font-black text-amber-300">
+                🎮 มินิเกมที่ใช้ไปแล้ว ({(lms.usedMinigames || []).length}/5):
+              </span>
+              {ALL_MINIGAMES.map((m) => {
+                const used = (lms.usedMinigames || []).includes(m.id);
+                const isCurrent = lms.activeMinigame === m.id;
+                return (
+                  <span
+                    key={m.id}
+                    className={`px-2 py-0.5 rounded-full font-bold border ${
+                      isCurrent
+                        ? 'bg-amber-400 text-slate-950 border-white font-black'
+                        : used
+                        ? 'bg-slate-950 text-slate-500 border-slate-800 line-through'
+                        : 'bg-emerald-950/50 text-emerald-300 border-emerald-500/40'
+                    }`}
+                  >
+                    {m.label}
+                  </span>
+                );
+              })}
             </div>
           )}
-
-          {/* Mandatory Flashing Curse Reminder Banner */}
-          {!isPart2Phase &&
-            !lms.curseRolledThisRound &&
-            (lms.phase === 'PART1_BLACK_MARKET' || lms.phase === 'PART1_MINIGAME') &&
-            active.some((tid) => !lms.teamStates[tid].isGhost && lms.teamStates[tid].inKillingFloor) && (
-              <div className="rounded-2xl bg-[#4A0E17] border-2 border-[#F6C76A] p-3.5 flex flex-wrap items-center justify-between gap-3 shadow-[0_0_24px_rgba(246,199,106,0.45)] animate-pulse">
-                <div className="text-xs sm:text-sm font-black text-[#F6C76A]">
-                  ⚠️ แจ้งเตือน: ถึงเวลาสุ่มคำสาป! กดสุ่มคำสาปให้ทีมบนลานประหารก่อนไปขั้นถัดไป
-                </div>
-                <SafeActionButton
-                  type="button"
-                  showSpinner={false}
-                  onClick={rollRandomCursesForKillingFloor}
-                  className="min-h-[48px] px-4 py-2 rounded-xl bg-[#F6C76A] hover:bg-amber-300 text-[#120D0D] font-black text-xs shadow cursor-pointer shrink-0"
-                >
-                  🎲 สุ่มคำสาปให้ทีมบนลานประหาร
-                </SafeActionButton>
-              </div>
-            )}
 
           {/* ================= PART 1 TAB ================= */}
           {subTab === 'PART1' && (() => {
@@ -308,8 +281,15 @@ export const Game4LmsWorkspace: React.FC<Game4LmsWorkspaceProps> = ({ onGoToFina
               }
               if (lms.phase === 'PART1_TRIVIA_REVEAL' && lms.activeMinigame) {
                 return {
-                  label: `3. ⚔️ เข้ามินิเกม (${lms.activeMinigame})`,
-                  sublabel: 'เปิดมินิเกมตัดสินหัวใจในลานประหาร (30 วิ)',
+                  label: `3. 📖 กติกามินิเกม (${lms.activeMinigame})`,
+                  sublabel: 'เปิดสไลด์กติกาก่อนเริ่มมินิเกม',
+                  onClick: enterLastManMinigameRules,
+                };
+              }
+              if (lms.phase === 'MINIGAME_RULES' && lms.activeMinigame) {
+                return {
+                  label: `3. ⚔️ เริ่มมินิเกม (${lms.activeMinigame})`,
+                  sublabel: 'เริ่มจับเวลามินิเกม 30 วินาที',
                   onClick: enterLastManMinigame,
                 };
               }
@@ -359,27 +339,44 @@ export const Game4LmsWorkspace: React.FC<Game4LmsWorkspaceProps> = ({ onGoToFina
                   const p1Phases = [
                     { id: 'TRIVIA', label: '1. Trivia' },
                     { id: 'TRIVIA_REVEAL', label: '2. เฉลย Trivia' },
-                    { id: 'MINIGAME', label: '3. มินิเกม' },
-                    { id: 'MINIGAME_REVEAL', label: '4. ตัดสิน ❤️' },
+                    { id: 'MINIGAME_RULES', label: '3. กติกามินิเกม' },
+                    { id: 'MINIGAME', label: '4. เริ่มมินิเกม' },
+                    { id: 'MINIGAME_REVEAL', label: '5. เฉลยมินิเกม' },
                   ];
                   const curP1 =
                     lms.phase === 'PART1_MINIGAME_REVEAL'
                       ? 'MINIGAME_REVEAL'
                       : lms.phase === 'PART1_MINIGAME'
                       ? 'MINIGAME'
+                      : lms.phase === 'MINIGAME_RULES'
+                      ? 'MINIGAME_RULES'
                       : lms.phase === 'PART1_TRIVIA_REVEAL'
                       ? 'TRIVIA_REVEAL'
                       : 'TRIVIA';
                   const curIdx = p1Phases.findIndex((p) => p.id === curP1);
 
+                  const isDeathDiceActive =
+                    lms.phase === 'PART1_MINIGAME' && lms.activeMinigame === 'DEATH_DICE';
+                  const diceReadiness = isDeathDiceActive ? getDeathDiceReadiness(state) : null;
+
                   let p1NextLabel = '▶ เปิดคำถาม & เริ่มจับเวลา Trivia';
                   let p1NextAction = startLastManPart1Trivia;
+                  let p1NextDisabled = false;
                   if (lms.phase === 'PART1_TRIVIA' && round.status === 'ACTIVE') {
                     p1NextLabel = '▶ เฉลย Trivia & จับคู่มินิเกม';
                     p1NextAction = revealLastManPart1Trivia;
                   } else if (lms.phase === 'PART1_TRIVIA_REVEAL' && lms.activeMinigame) {
-                    p1NextLabel = `▶ เข้ามินิเกมลานประหาร (${lms.activeMinigame})`;
+                    p1NextLabel = `▶ กติกามินิเกม (${lms.activeMinigame})`;
+                    p1NextAction = enterLastManMinigameRules;
+                  } else if (lms.phase === 'MINIGAME_RULES' && lms.activeMinigame) {
+                    p1NextLabel = `▶ เริ่มมินิเกม (${lms.activeMinigame})`;
                     p1NextAction = enterLastManMinigame;
+                  } else if (isDeathDiceActive && diceReadiness) {
+                    p1NextLabel = diceReadiness.canRollKrampusDice
+                      ? '🎲 ปลดโซ่ทอยเต๋า Krampus (2 ลูก)'
+                      : '🔒 รอทอยเต๋า & โหวตมนต์ครบ (หรือกด ⏩ จบเวลา)';
+                    p1NextAction = rollKrampusDeathDice;
+                    p1NextDisabled = !diceReadiness.canRollKrampusDice;
                   } else if (lms.phase === 'PART1_MINIGAME') {
                     p1NextLabel = '▶ เฉลยมินิเกม & ตัดสิน ❤️';
                     p1NextAction = revealLastManMinigame;
@@ -395,6 +392,29 @@ export const Game4LmsWorkspace: React.FC<Game4LmsWorkspaceProps> = ({ onGoToFina
                       lms.part1Round < 5 ? advanceFromLastManMinigame : startLastManPart2Escape;
                   }
 
+                  const livingTeams = active.filter((tid) => !lms.teamStates[tid].isGhost);
+                  const missingTrivia = livingTeams.filter((tid) => !round.submissions[tid]).length;
+                  let p1ConfirmWarning: string | null = null;
+                  if (
+                    lms.phase === 'PART1_TRIVIA' &&
+                    round.status === 'ACTIVE' &&
+                    round.isTimerRunning !== false &&
+                    missingTrivia > 0
+                  ) {
+                    p1ConfirmWarning = `เหลืออีก ${missingTrivia} ทีมยังไม่ส่งคำตอบ`;
+                  } else if (
+                    lms.phase === 'PART1_MINIGAME' &&
+                    !isDeathDiceActive &&
+                    round.isTimerRunning !== false
+                  ) {
+                    p1ConfirmWarning = 'มินิเกมกำลังจับเวลาอยู่ — กดอีกครั้งเพื่อเฉลยเลย';
+                  }
+
+                  const p1StatusBadge =
+                    isDeathDiceActive && diceReadiness
+                      ? `ทีมบนลานทอยแล้ว ${diceReadiness.rolledKfTeams.length}/${diceReadiness.kfTeams.length} · ทีมนอกลานโหวตแล้ว ${diceReadiness.votedSpectatorTeams.length}/${diceReadiness.spectatorTeams.length}`
+                      : `Part 1 · รอบ ${lms.part1Round}/5`;
+
                   return (
                     <ShowDirectorBar
                       phases={p1Phases.map((p, idx) => ({
@@ -404,7 +424,9 @@ export const Game4LmsWorkspace: React.FC<Game4LmsWorkspaceProps> = ({ onGoToFina
                       }))}
                       nextLabel={p1NextLabel}
                       onNext={p1NextAction}
-                      statusBadge={`Part 1 · รอบ ${lms.part1Round}/5`}
+                      nextDisabled={p1NextDisabled}
+                      confirmWarning={p1ConfirmWarning}
+                      statusBadge={p1StatusBadge}
                     />
                   );
                 })()}
@@ -443,76 +465,6 @@ export const Game4LmsWorkspace: React.FC<Game4LmsWorkspaceProps> = ({ onGoToFina
                   </SafeActionButton>
                 </div>
 
-                {/* 4-Step Linear Wizard */}
-                {/* Shared ShowDirectorBar for Game 4 Part 2 */}
-                {(() => {
-                  const p2Phases = [
-                    { id: 'CLUE', label: '1. ซ่อนโจทย์' },
-                    { id: 'QUESTION', label: '2. จับเวลาตอบ' },
-                    { id: 'REVEAL', label: '3. เฉลย & Krampus' },
-                  ];
-                  const curP2 = isChamp || isQReveal ? 'REVEAL' : isQActive || isQLocked ? 'QUESTION' : 'CLUE';
-                  const curIdx = p2Phases.findIndex((p) => p.id === curP2);
-
-                  let p2NextLabel = '▶ เปิดคำถาม & เริ่มจับเวลา';
-                  let p2NextAction = openLastManPart2Question;
-                  if (isQActive || isQLocked) {
-                    p2NextLabel = '▶ เฉลย & เดินหน้า (+Krampus 1 ขั้น)';
-                    p2NextAction = revealLastManPart2Question;
-                  } else if (isQReveal) {
-                    p2NextLabel = '▶ ข้อถัดไป';
-                    p2NextAction = nextLastManPart2Question;
-                  } else if (isChamp) {
-                    p2NextLabel = '▶ ไปหน้า Finale ฉลองแชมป์!';
-                    p2NextAction = onGoToFinale;
-                  }
-
-                  return (
-                    <ShowDirectorBar
-                      phases={p2Phases.map((p, idx) => ({
-                        ...p,
-                        active: idx === curIdx,
-                        done: idx < curIdx,
-                      }))}
-                      nextLabel={p2NextLabel}
-                      onNext={p2NextAction}
-                      statusBadge={`Part 2 · ข้อ ${(lms.part2QuestionIndex || 0) + 1}`}
-                    />
-                  );
-                })()}
-
-                <RoundStepperBar
-                  activeStep={activeStep}
-                  briefingOpen={Boolean(round.briefingOpen)}
-                  onToggleBriefing={() => updateRoundConfig({ briefingOpen: !round.briefingOpen })}
-                  step1={{
-                    label: `1. โหลดรอบ ${lms.part1Round} (Standby)`,
-                    sublabel: 'ซ่อนโจทย์ • ล็อกมือถือ /play',
-                    onClick: () => prepareLastManPart1Round(lms.part1Round),
-                  }}
-                  step2={{
-                    label: `2. ▶️ เปิดคำถามรอบ ${lms.part1Round} (15 วิ)`,
-                    sublabel: 'แสดงโจทย์บน /display • ปลดล็อก /play',
-                    disabled: !isTriviaStandby,
-                    onClick: () => startLastManPart1Trivia(lms.part1Round),
-                  }}
-                  step3={step3Config}
-                  step4={step4Config}
-                  secondaryStep3Action={
-                    isTriviaLive
-                      ? {
-                          label: '⚡ บังคับเฉลยเลย (Override)',
-                          onClick: revealLastManPart1Trivia,
-                        }
-                      : lms.phase === 'PART1_MINIGAME' && lms.activeMinigame === 'DEATH_DICE'
-                      ? {
-                          label: `🎲 Krampus ทอยเต๋า (${lms.krampusDiceRoll ?? '?'})`,
-                          onClick: rollKrampusDeathDice,
-                        }
-                      : undefined
-                  }
-                />
-
                 {/* Direct Phase Override Strip + Host Question Preview */}
                 <div className="rounded-2xl bg-slate-900 border border-slate-800 p-4 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -527,29 +479,11 @@ export const Game4LmsWorkspace: React.FC<Game4LmsWorkspaceProps> = ({ onGoToFina
                       <SafeActionButton
                         type="button"
                         showSpinner={false}
-                        onClick={enterLastManBlackMarket}
-                        className="px-2 py-0.5 rounded bg-purple-900/70 hover:bg-purple-800 text-purple-200 border border-purple-500/50 font-bold"
-                      >
-                        🛒 ตลาดมืด
-                      </SafeActionButton>
-                      <SafeActionButton
-                        type="button"
-                        showSpinner={false}
                         onClick={enterLastManMinigame}
                         className="px-2 py-0.5 rounded bg-red-900/70 hover:bg-red-800 text-red-200 border border-red-500/50 font-bold"
                       >
                         ⚔️ มินิเกม
                       </SafeActionButton>
-                      {lms.phase === 'PART1_MINIGAME' && lms.activeMinigame === 'DEATH_DICE' && (
-                        <SafeActionButton
-                          type="button"
-                          showSpinner={false}
-                          onClick={rollKrampusDeathDice}
-                          className="min-h-[48px] px-3 py-1.5 rounded-lg bg-orange-500 text-black font-black"
-                        >
-                          🎲 ทอยเต๋า ({lms.krampusDiceRoll ?? '?'})
-                        </SafeActionButton>
-                      )}
                     </div>
                   </div>
 
@@ -572,6 +506,97 @@ export const Game4LmsWorkspace: React.FC<Game4LmsWorkspaceProps> = ({ onGoToFina
                       </div>
                     </div>
                   )}
+
+                  {lms.phase === 'PART1_MINIGAME' &&
+                    (lms.activeMinigame === 'DEATH_DICE' ||
+                      lms.activeMinigame === 'SPLIT_OR_STEAL') && (
+                      <div className="rounded-xl bg-slate-950 border border-amber-500/40 p-3 space-y-2">
+                        <div className="text-[11px] font-black text-amber-300">
+                          👀 โหวต / ทายผลของทีมนอกลาน (Proxy Control):
+                        </div>
+                        <div className="space-y-1.5">
+                          {active
+                            .filter(
+                              (tid) =>
+                                lms.teamStates[tid].isGhost || !lms.teamStates[tid].inKillingFloor
+                            )
+                            .map((tid) => (
+                              <div
+                                key={tid}
+                                className="flex flex-wrap items-center justify-between gap-2 text-xs bg-slate-900 rounded-lg px-2.5 py-1.5"
+                              >
+                                <span className="font-bold text-white">
+                                  {teams[tid].icon} Team {teams[tid].number}
+                                </span>
+                                {lms.activeMinigame === 'DEATH_DICE' ? (
+                                  <div className="flex items-center gap-1.5">
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        lmsMinigameAction(tid, {
+                                          subType: 'DEATH_DICE_VOTE',
+                                          modifier: 1,
+                                        })
+                                      }
+                                      className={`px-2 py-1 rounded font-black text-[11px] ${
+                                        lms.deathDiceSpectatorVotes?.[tid] === 1
+                                          ? 'bg-rose-600 text-white'
+                                          : 'bg-slate-800 text-rose-300'
+                                      }`}
+                                    >
+                                      🔥 +1
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        lmsMinigameAction(tid, {
+                                          subType: 'DEATH_DICE_VOTE',
+                                          modifier: -1,
+                                        })
+                                      }
+                                      className={`px-2 py-1 rounded font-black text-[11px] ${
+                                        lms.deathDiceSpectatorVotes?.[tid] === -1
+                                          ? 'bg-sky-600 text-white'
+                                          : 'bg-slate-800 text-sky-300'
+                                      }`}
+                                    >
+                                      ❄️ -1
+                                    </button>
+                                  </div>
+                                ) : (
+                                  <div className="flex items-center gap-1">
+                                    {(
+                                      [
+                                        { id: 'ALL_SPLIT', label: '🤝 แบ่งหมด' },
+                                        { id: 'MIXED', label: '🗡️ มีคนหักหลัง' },
+                                        { id: 'ALL_STEAL', label: '💥 แย่งหมด' },
+                                      ] as const
+                                    ).map((opt) => (
+                                      <button
+                                        key={opt.id}
+                                        type="button"
+                                        onClick={() =>
+                                          lmsMinigameAction(tid, {
+                                            subType: 'SPLIT_STEAL_PREDICT',
+                                            prediction: opt.id,
+                                          })
+                                        }
+                                        className={`px-2 py-1 rounded font-black text-[10px] ${
+                                          lms.splitStealPredictions?.[tid] === opt.id
+                                            ? 'bg-amber-400 text-black'
+                                            : 'bg-slate-800 text-slate-300'
+                                        }`}
+                                      >
+                                        {opt.label}
+                                      </button>
+                                    ))}
+                                  </div>
+                                )}
+                              </div>
+                            ))}
+                        </div>
+                      </div>
+                    )}
 
                   {lms.killFeed.length > 0 && (
                     <div className="space-y-1 pt-2 border-t border-slate-800">
@@ -649,6 +674,12 @@ export const Game4LmsWorkspace: React.FC<Game4LmsWorkspaceProps> = ({ onGoToFina
                     p2NextAction = onGoToFinale;
                   }
 
+                  const missingP2 = active.filter((tid) => !round.submissions[tid]).length;
+                  const p2ConfirmWarning =
+                    (isQActive || isQLocked) && round.isTimerRunning !== false && missingP2 > 0
+                      ? `เหลืออีก ${missingP2} ทีมยังไม่ส่งคำตอบ`
+                      : null;
+
                   return (
                     <ShowDirectorBar
                       phases={p2Phases.map((p, idx) => ({
@@ -658,62 +689,11 @@ export const Game4LmsWorkspace: React.FC<Game4LmsWorkspaceProps> = ({ onGoToFina
                       }))}
                       nextLabel={p2NextLabel}
                       onNext={p2NextAction}
+                      confirmWarning={p2ConfirmWarning}
                       statusBadge={`Part 2 · ข้อ ${(lms.part2QuestionIndex || 0) + 1}`}
                     />
                   );
                 })()}
-
-                <RoundStepperBar
-                  activeStep={activeStep}
-                  briefingOpen={Boolean(round.briefingOpen)}
-                  onToggleBriefing={() => updateRoundConfig({ briefingOpen: !round.briefingOpen })}
-                  step1={{
-                    label: '1. รีสตาร์ท/เข้าช่วง 2 (Standby)',
-                    sublabel: 'แปลง 500 ฿ = +1 ขั้น (สูงสุด +5) • เปิดคำถามก่อนจับเวลา',
-                    onClick: startLastManPart2Escape,
-                  }}
-                  step2={{
-                    label: '2. ▶️ เริ่มจับเวลา + ปลดล็อกปุ่ม',
-                    sublabel: 'ปลดล็อกข้อจริง/เท็จบนมือถือ & เริ่มจับเวลา',
-                    disabled: !isClueStandby,
-                    onClick: openLastManPart2Question,
-                  }}
-                  step3={{
-                    label: isQActive
-                      ? '3. ⏸️ ล็อกคำตอบ (Pause)'
-                      : '3. ✅ เฉลย & เดินหน้า (+Krampus 1 ขั้น)',
-                    sublabel: isQActive
-                      ? 'หยุดรับคำตอบก่อนเฉลย'
-                      : 'ขยับขั้น + ตรวจการสิงร่าง + Krampus ไล่ล่า',
-                    disabled: !isQActive && !isQLocked,
-                    onClick: isQActive ? lockRound : revealLastManPart2Question,
-                  }}
-                  step4={
-                    isChamp
-                      ? {
-                          label: '4. 🏆 ไปหน้า Finale ฉลองแชมป์!',
-                          sublabel: 'แสดงผู้ชนะเลิศแห่งค่ายบนจอใหญ่',
-                          onClick: () => {
-                            finishLastManStandingGame(true);
-                            onGoToFinale();
-                          },
-                        }
-                      : {
-                          label: '4. ⏭️ ข้อถัดไป (Standby เปิดโจทย์)',
-                          sublabel: 'โหลดคำถามข้อต่อไป & รอ Admin กดจับเวลา',
-                          disabled: !isPart2Phase,
-                          onClick: nextLastManPart2Question,
-                        }
-                  }
-                  secondaryStep3Action={
-                    isQActive
-                      ? {
-                          label: '⚡ บังคับเฉลยเลย (Override)',
-                          onClick: revealLastManPart2Question,
-                        }
-                      : undefined
-                  }
-                />
 
                 {/* 0-25 Staircase Progress Visualizer */}
                 <div className="rounded-2xl bg-slate-900 border border-slate-800 p-4 space-y-2.5">

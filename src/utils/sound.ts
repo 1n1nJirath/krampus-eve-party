@@ -672,6 +672,92 @@ class SoundManager {
     this.scheduleTone(783.99, 0.28, 'triangle', 0.28, 0.16);
     this.scheduleTone(1046.5, 0.42, 'sine', 0.32, 0.24);
   }
+
+  /**
+   * Game 4 Death Dice Beat 1A: Iron chains & padlock shatter open with metallic clang.
+   */
+  public playDeathDiceChainsShatter() {
+    if (!this.enabled) return;
+    try {
+      bgmEngine.duck(2200);
+    } catch {}
+    this.scheduleNoiseBurst(0.14, 0.42, 0, 2600, 2.8);
+    this.scheduleTone(1180, 0.16, 'square', 0.26, 0, 620);
+    this.scheduleTone(1760, 0.22, 'triangle', 0.22, 0.05, 920);
+    this.scheduleNoiseBurst(0.18, 0.36, 0.12, 3400, 3.4);
+    this.scheduleTone(140, 0.24, 'sawtooth', 0.34, 0.06, 48);
+  }
+
+  /**
+   * Game 4 Death Dice Beat 1B / 2A: Heavy 3D die slams onto the ritual stone altar.
+   */
+  public playDeathDiceSlam(heavy: boolean = true) {
+    if (!this.enabled) return;
+    this.scheduleTone(heavy ? 135 : 175, 0.22, 'triangle', heavy ? 0.52 : 0.38, 0, 36);
+    this.scheduleTone(heavy ? 92 : 120, 0.18, 'sine', heavy ? 0.48 : 0.32, 0.02, 32);
+    this.scheduleNoiseBurst(0.08, heavy ? 0.36 : 0.24, 0, 1200, 1.8);
+    this.scheduleNoiseBurst(0.05, 0.18, 0.09, 2200, 2.5);
+  }
+
+  /**
+   * Game 4 Death Dice Beat 2B: 1.2s swirling violet arcane mist tension hum.
+   */
+  public playDeathDiceIllusionMist() {
+    if (!this.enabled) return;
+    this.scheduleTone(233.08, 1.15, 'sine', 0.22, 0, 246.94);
+    this.scheduleTone(238.5, 1.15, 'triangle', 0.18, 0, 261.63);
+    this.scheduleTone(698.46, 0.85, 'sine', 0.14, 0.15, 880.0);
+    this.scheduleNoiseBurst(0.95, 0.12, 0.08, 1650, 4.2);
+  }
+
+  /**
+   * Game 4 Death Dice Beat 2C (💀4 Cursed Morph): Krampus laugh + dark fire whoosh + heavy slam!
+   */
+  public playDeathDiceSkullMorph() {
+    if (!this.enabled) return;
+    try {
+      bgmEngine.duck(2000);
+    } catch {}
+    this.scheduleNoiseBurst(0.45, 0.44, 0, 900, 1.4);
+    this.scheduleTone(160, 0.38, 'sawtooth', 0.44, 0.04, 42);
+    this.playKrampusLaugh();
+  }
+
+  /**
+   * Game 4 Death Dice Beat 2C (0 Miracle Shatter): Glass/crystal shatter + celestial chime!
+   */
+  public playDeathDiceMiracleShatter() {
+    if (!this.enabled) return;
+    try {
+      bgmEngine.duck(1600);
+    } catch {}
+    this.scheduleNoiseBurst(0.22, 0.45, 0, 4600, 1.8);
+    this.scheduleNoiseBurst(0.18, 0.32, 0.08, 6200, 2.6);
+    const notes = [523.25, 659.25, 783.99, 987.77, 1046.5];
+    notes.forEach((f, i) => {
+      this.scheduleTone(f, 0.45, 'sine', 0.24, 0.12 + i * 0.07);
+      this.scheduleTone(f * 2, 0.28, 'triangle', 0.12, 0.12 + i * 0.07);
+    });
+  }
+
+  /**
+   * Game 4 Death Dice Beat 3: Spectator Spell Beam (🔥 BUFF / ❄️ NERF / ⚖️ TIE).
+   */
+  public playDeathDiceSpellBeam(kind: 'BUFF' | 'NERF' | 'TIE') {
+    if (!this.enabled) return;
+    if (kind === 'BUFF') {
+      this.scheduleNoiseBurst(0.42, 0.38, 0, 1300, 1.6);
+      this.scheduleTone(180, 0.48, 'sawtooth', 0.38, 0, 520);
+      this.scheduleTone(90, 0.45, 'square', 0.32, 0.05, 260);
+    } else if (kind === 'NERF') {
+      this.scheduleTone(1480, 0.52, 'sine', 0.28, 0, 440);
+      this.scheduleTone(1174.66, 0.45, 'triangle', 0.22, 0.06, 392);
+      this.scheduleNoiseBurst(0.32, 0.2, 0.04, 5200, 3.8);
+    } else {
+      this.scheduleTone(587.33, 0.35, 'triangle', 0.25, 0);
+      this.scheduleTone(880, 0.4, 'sine', 0.22, 0.08);
+    }
+  }
 }
 
 export const soundFX = new SoundManager();

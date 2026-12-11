@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Clock, EyeOff, Map, RotateCcw, Sparkles, Trash2, Zap } from 'lucide-react';
+import { ChevronDown, ChevronUp, Clock, EyeOff, Map, RotateCcw, Sparkles, Trash2, Zap } from 'lucide-react';
 import { useGame } from '../../context/GameContext';
 import {
   getActiveTeamIds,
@@ -31,7 +31,6 @@ import {
 import { ChronoSubRound, TeamId, YearUnit } from '../../types/game';
 import { getChronoPresetsForSubRound } from '../../logic/questionModeLogic';
 import { SafeActionButton } from '../SafeActionButton';
-import { RoundStepperBar } from './RoundStepperBar';
 import { ShowDirectorBar } from './ShowDirectorBar';
 
 interface Game2ChronoWorkspaceProps {
@@ -92,6 +91,7 @@ export const Game2ChronoWorkspace: React.FC<Game2ChronoWorkspaceProps> = ({
 
   const { round, presets, teams } = state;
   const [subTab, setSubTab] = useState<'LIVE' | 'EDIT'>('LIVE');
+  const [manualOpen, setManualOpen] = useState(false);
   const [nowMs, setNowMs] = useState(() => getAuthoritativeNow());
 
   useEffect(() => {
@@ -232,46 +232,6 @@ export const Game2ChronoWorkspace: React.FC<Game2ChronoWorkspaceProps> = ({
 
       {subTab === 'LIVE' ? (
         <div className="space-y-4">
-          {/* 3x3 Question Matrix */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
-            {CHRONO_GROUPS.map((grp) => {
-              const activeGroup = isOnAir && chronoSub === grp.sub;
-              const grpPresets = getChronoPresetsForSubRound(presets, grp.sub);
-              return (
-                <div
-                  key={grp.sub}
-                  className={`p-2.5 rounded-xl border space-y-2 ${
-                    activeGroup
-                      ? 'bg-emerald-950/50 border-emerald-400'
-                      : 'bg-slate-900 border-slate-800'
-                  }`}
-                >
-                  <div>
-                    <div className="text-xs font-black text-white">{grp.title}</div>
-                    <div className="text-[10px] text-slate-400">{grp.desc}</div>
-                  </div>
-                  <div className="grid grid-cols-3 gap-1.5">
-                    {grpPresets.map((p, idx) => (
-                      <SafeActionButton
-                        key={p.id}
-                        type="button"
-                        showSpinner={false}
-                        onClick={() => switchChronoSubRound(grp.sub, { presetId: p.id })}
-                        className={`py-1.5 rounded-lg font-mono font-black text-xs border transition ${
-                          isOnAir && round.presetId === p.id
-                            ? 'bg-amber-400 text-slate-950 border-white shadow'
-                            : 'bg-slate-950 text-slate-300 border-slate-700 hover:border-amber-400/60'
-                        }`}
-                      >
-                        ข้อ {idx + 1}
-                      </SafeActionButton>
-                    ))}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-
           {isOnAir && (() => {
             const phases = getGame2SubRoundPhases(round, {
               includeRules: false,
@@ -280,9 +240,13 @@ export const Game2ChronoWorkspace: React.FC<Game2ChronoWorkspaceProps> = ({
             const currentPhase = resolveCurrentGame2Phase(round);
             const currentPhaseIdx = phases.indexOf(currentPhase);
             const submittedCount = activeTeams.filter((tid) => Boolean(state.submissions[tid])).length;
+            const assignedChairCount = activeTeams.filter((tid) =>
+              Object.values(getNormalizedChairAssignments(round)).some((list) => list.includes(tid))
+            ).length;
 
             let nextLabel = '▶ ดำเนินการขั้นถัดไป';
             let onNextClick: () => void = () => {};
+            let confirmWarning: string | null = null;
 
             if (currentPhase === 'PART_RULES') {
               nextLabel = '▶ เริ่มเล่นพาร์ทนี้ (ปิดกติกา)';
@@ -338,8 +302,15 @@ export const Game2ChronoWorkspace: React.FC<Game2ChronoWorkspaceProps> = ({
             } else if (currentPhase === 'ANSWERING') {
               nextLabel = '▶ เฉลยคำตอบ';
               onNextClick = handleReveal;
+              if (chronoSub === 'CHRONO_SUB3_FAST_FINGER') {
+                if (assignedChairCount < activeTeams.length) {
+                  confirmWarning = `ยังจัดเก้าอี้ไม่ครบ ${activeTeams.length} ทีม (${assignedChairCount}/${activeTeams.length})`;
+                }
+              } else if (round.isTimerRunning !== false && submittedCount < activeTeams.length) {
+                confirmWarning = `เหลืออีก ${activeTeams.length - submittedCount} ทีมยังไม่ส่ง`;
+              }
             } else if (currentPhase === 'REVEAL') {
-              nextLabel = nextPreset ? `▶ ข้อถัดไป (${nextPreset.title})` : '▶ จบเกมที่ 2';
+              nextLabel = nextPreset ? `▶ ข้อถัดไป (${nextPreset.title})` : '▶ จบห้อง 2 กลับแผนที่ (ไปห้อง 3)';
               onNextClick = handleNext;
             }
 
@@ -354,151 +325,65 @@ export const Game2ChronoWorkspace: React.FC<Game2ChronoWorkspaceProps> = ({
                 }))}
                 nextLabel={nextLabel}
                 onNext={onNextClick}
-                statusBadge={`${submittedCount} / ${activeTeams.length} ทีมส่งแล้ว`}
+                confirmWarning={confirmWarning}
+                statusBadge={
+                  chronoSub === 'CHRONO_SUB3_FAST_FINGER'
+                    ? `เก้าอี้ ${assignedChairCount}/${activeTeams.length} ทีม`
+                    : `${submittedCount} / ${activeTeams.length} ทีมส่งแล้ว`
+                }
               />
 
-              <RoundStepperBar
-                activeStep={activeStep}
-                briefingOpen={Boolean(round.briefingOpen)}
-                onToggleBriefing={() => updateRoundConfig({ briefingOpen: !round.briefingOpen })}
-                previewAction={
-                  isSpinPhase || isEventPhase || isTacticalAllocate || isTacticalReveal
-                    ? undefined
-                    : {
-                        label: round.questionPreviewOpen
-                          ? '👁️ กำลังเปิดคำถาม (ยังไม่จับเวลา)'
-                          : '👁️ เปิดคำถาม (ยังไม่จับเวลา)',
-                        active: Boolean(round.questionPreviewOpen && round.status === 'IDLE'),
-                        disabled: round.status !== 'IDLE',
-                        onClick: openQuestionPreview,
-                      }
-                }
-                step1={{
-                  label: isSub2 ? '1. 🎡 กงล้อ 12 ช่อง' : '1. โหลด / Standby',
-                  sublabel: isSub2
-                    ? 'รีเซ็ตเข้าเฟสหมุนกงล้อเสบียง'
-                    : 'ซ่อนโจทย์ • ล็อกปุ่ม /play',
-                  onClick: () =>
-                    switchChronoSubRound(chronoSub, {
-                      presetId: round.presetId,
-                      phase: isSub2 ? 'SPIN_WHEEL' : 'YEAR_GUESS',
-                    }),
-                }}
-                step2={{
-                  label: isSpinPhase
-                    ? round.isDemoOpen
-                      ? '2. ✅ ปิดหน้า "ห้อง 2.2 · อธิบายผลสล็อต" ➔ เข้าสู่วงล้อกับดัก'
-                      : allSpun
-                      ? isEventBeforePlacement
-                        ? '2. 🎰 เปิดหน้าครามปุสจับฉลาก'
-                        : '2. 💣 เปิดเฟสปาระเบิด & ยกโล่ (25 วิ)'
-                      : `2. 🎡 หมุนกงล้อให้ ${
-                          currentSpinTid ? teams[currentSpinTid].name : 'ทีมถัดไป'
-                        }`
-                    : isEventPhase
-                    ? !round.chronoActiveEvent
-                      ? '2. 🎰 กดเริ่มสุ่มอีเวนต์โหด!'
-                      : isEventBeforePlacement
-                      ? '2. 💣 เปิดเฟสปาระเบิด & ยกโล่ (25 วิ)'
-                      : '2. 💥 เฉลยผลปาระเบิด & โล่!'
-                    : isTacticalAllocate
-                    ? !isEventBeforePlacement && !round.chronoActiveEvent
-                      ? '2. 🎰 เปิดหน้าครามปุสจับฉลาก (หลังวางกับดัก!)'
-                      : '2. 💥 เฉลยผลปาระเบิด & โล่!'
-                    : isTacticalReveal
-                    ? '2. 🚀 เปิดแถบเลื่อนทายปี!'
-                    : '2. ▶️ เปิดโจทย์ & จับเวลา',
-                  sublabel: isSpinPhase
-                    ? round.isDemoOpen
-                      ? 'ปิดการ์ดอธิบายระเบิด/โล่บน /display เพื่อปลดล็อกวงล้อ'
-                      : allSpun
-                      ? isEventBeforePlacement
-                        ? 'ครบ 4 ทีมแล้ว ➔ เปิดหน้าสล็อต (ยังไม่สุ่มจนกว่าแอดมินจะกด)'
-                        : 'ข้อสุดท้าย: ปาระเบิด & ยกโล่ก่อน แล้วค่อยเปิดสล็อตอีเวนต์ทีหลัง!'
-                      : 'ผู้เล่นกดหมุนบน /play หรือ GM กดหมุนให้'
-                    : isEventPhase
-                    ? !round.chronoActiveEvent
-                      ? 'กดปุ่มนี้เพื่อดึงคันโยกสล็อตสุ่มกติกาพิเศษขึ้นทุกหน้าจอ'
-                      : isEventBeforePlacement
-                      ? 'ผู้เล่นจัดสรรระเบิด 💣 และยกโล่ 🛡️ บนมือถือ'
-                      : 'สุ่มอีเวนต์หลังวางแล้ว ➔ คำนวณผลระเบิด & โล่'
-                    : isTacticalAllocate
-                    ? !isEventBeforePlacement && !round.chronoActiveEvent
-                      ? 'ผู้เล่นวางกับดักแล้ว ➔ เปิดหน้าสล็อตอีเวนต์ (รอกดเริ่มสุ่ม)'
-                      : 'หักเสบียง คำนวณโล่ และเช็กกฎอีเวนต์'
-                    : isTacticalReveal
-                    ? 'คำนวณ Step 1/5/10 ปี & เริ่มจับเวลาทายปี'
-                    : 'ขึ้นจอ /display • ปลดล็อก /play',
-                  disabled: !isSub2 && round.status === 'ACTIVE',
-                  onClick: isSpinPhase
-                    ? round.isDemoOpen
-                      ? () => setChronoDemoOpen(false)
-                      : allSpun
-                      ? isEventBeforePlacement
-                        ? openChronoEventStage
-                        : startChronoTacticalAllocatePhase
-                      : () => currentSpinTid && spinChronoWheel(currentSpinTid)
-                    : isEventPhase
-                    ? !round.chronoActiveEvent
-                      ? () => drawChronoBrutalEvent()
-                      : isEventBeforePlacement
-                      ? startChronoTacticalAllocatePhase
-                      : revealChronoTacticalPhase
-                    : isTacticalAllocate
-                    ? !isEventBeforePlacement && !round.chronoActiveEvent
-                      ? openChronoEventStage
-                      : revealChronoTacticalPhase
-                    : isTacticalReveal
-                    ? launchChronoTrapGuessPhase
-                    : () => startTimer(),
-                }}
-                step3={{
-                  label: isTacticalAllocate
-                    ? '3. 💥 เฉลยผลปาระเบิด & โล่'
-                    : round.status === 'ACTIVE' && !revealCheck.allowed
-                    ? '3. ⏸️ ล็อกคำตอบ (Pause)'
-                    : '3. ✨ เฉลย & คิดคะแนน',
-                  sublabel: isTacticalAllocate
-                    ? 'หยุดเวลาวางกับดักและสรุป Net Traps'
-                    : round.status === 'IDLE'
-                    ? 'กรุณาดำเนิน Step 2 ก่อน'
-                    : round.status === 'ACTIVE' && !revealCheck.allowed
-                    ? revealCheck.reason
-                    : round.status === 'REVEALED'
-                    ? 'เฉลยรอบนี้แล้ว'
-                    : 'แสดงปีเฉลย + คิด ฿ อัตโนมัติ',
-                  disabled:
-                    isSpinPhase ||
-                    isEventPhase ||
-                    isTacticalReveal ||
-                    round.status === 'IDLE' ||
-                    round.status === 'REVEALED',
-                  onClick: isTacticalAllocate
-                    ? revealChronoTacticalPhase
-                    : round.status === 'ACTIVE' && !revealCheck.allowed
-                    ? lockRound
-                    : handleReveal,
-                }}
-                step4={{
-                  label: nextPreset
-                    ? `4. ⏭️ ข้อถัดไป (${nextPreset.id.toUpperCase()})`
-                    : '4. 🏁 จบเกมที่ 2 ➔ ล้างเสบียง & กลับ Lobby',
-                  sublabel: nextPreset
-                    ? isSub2 && nextPreset.chronoSubRound === 'CHRONO_SUB2_TRAP'
-                      ? 'เก็บระเบิด/โล่ที่เหลือ ➔ สุ่มอีเวนต์โหดข้อถัดไป!'
-                      : `ถัดไป: ${nextPreset.id.toUpperCase()} (เข้าโหมด Standby)`
-                    : 'ล้างไอเทมเฉพาะเกม 2 (เหลือแค่ Holy Coins) ➔ กลับ Lobby',
-                  onClick: handleNext,
-                }}
-                secondaryStep3Action={
-                  !isTacticalAllocate && round.status === 'ACTIVE' && !revealCheck.allowed
-                    ? {
-                        label: '⚡ บังคับเฉลยเลย (Override)',
-                        onClick: handleReveal,
-                      }
-                    : undefined
-                }
-              />
+              {/* Collapsible Manual Question Jump (Emergency Recovery Only) */}
+              <div className="rounded-2xl bg-slate-900/80 border border-slate-800 overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() => setManualOpen((v) => !v)}
+                  className="w-full px-4 py-2.5 flex items-center justify-between text-xs font-black text-slate-300 hover:bg-slate-800/70 cursor-pointer"
+                >
+                  <span>🔧 ข้ามข้อ / เลือกข้อด้วยมือ (Manual Jump 9 ข้อ)</span>
+                  {manualOpen ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                </button>
+                {manualOpen && (
+                  <div className="p-3 grid grid-cols-1 md:grid-cols-3 gap-2.5 border-t border-slate-800">
+                    {CHRONO_GROUPS.map((grp) => {
+                      const activeGroup = isOnAir && chronoSub === grp.sub;
+                      const grpPresets = getChronoPresetsForSubRound(presets, grp.sub);
+                      return (
+                        <div
+                          key={grp.sub}
+                          className={`p-2.5 rounded-xl border space-y-2 ${
+                            activeGroup
+                              ? 'bg-emerald-950/50 border-emerald-400'
+                              : 'bg-slate-950 border-slate-800'
+                          }`}
+                        >
+                          <div>
+                            <div className="text-xs font-black text-white">{grp.title}</div>
+                            <div className="text-[10px] text-slate-400">{grp.desc}</div>
+                          </div>
+                          <div className="grid grid-cols-3 gap-1.5">
+                            {grpPresets.map((p, idx) => (
+                              <SafeActionButton
+                                key={p.id}
+                                type="button"
+                                showSpinner={false}
+                                onClick={() => switchChronoSubRound(grp.sub, { presetId: p.id })}
+                                className={`py-1.5 rounded-lg font-mono font-black text-xs border transition ${
+                                  isOnAir && round.presetId === p.id
+                                    ? 'bg-amber-400 text-slate-950 border-white shadow'
+                                    : 'bg-slate-900 text-slate-300 border-slate-700 hover:border-amber-400/60'
+                                }`}
+                              >
+                                ข้อ {idx + 1}
+                              </SafeActionButton>
+                            ))}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
 
               {/* ============================================================
                   GAME 2.2 SPECIAL DECK: 11 GACHA ENGINE & 8 BRUTAL EVENTS

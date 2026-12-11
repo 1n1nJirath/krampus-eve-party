@@ -147,6 +147,7 @@ export type LastManPhase =
   | 'PART1_TRIVIA_REVEAL'
   | 'PART1_MISERY_PULL'
   | 'PART1_BLACK_MARKET'
+  | 'MINIGAME_RULES'
   | 'PART1_MINIGAME'
   | 'PART1_MINIGAME_REVEAL'
   | 'PART1_GREED_TAX'
@@ -192,6 +193,8 @@ export type LastManMinigameId =
   | 'AMIDAKUJI'
   | 'DARE_VOTE'
   | 'SPLIT_OR_STEAL';
+
+export type SplitStealOutcome = 'ALL_SPLIT' | 'MIXED' | 'ALL_STEAL';
 
 export interface LastManPart2Statement {
   index: 0 | 1 | 2;
@@ -286,7 +289,19 @@ export interface LastManStandingState {
   // Finalized 4-Group 48-Player Game 4 Overhaul fields
   activeMinigame?: LastManMinigameId | null;
   lastMinigame?: LastManMinigameId | null;
+  usedMinigames?: LastManMinigameId[];
   part1RoundBonusAll?: number;
+  deathDiceSpectatorVotes?: Partial<Record<TeamId, 1 | -1>>;
+  deathDiceModifier?: -1 | 0 | 1;
+  deathDiceBaseKrampusRoll?: number | null;
+  // Death Dice Overhaul: Roll-Last Lock Gate + 2 Cursed Dice (Blood + Illusion)
+  krampusRolled?: boolean;
+  krampusDie1?: number | null;
+  krampusDie2?: number | null;
+  die2FakeFace?: number | null;
+  krampusRollStartedAt?: number | null;
+  splitStealPredictions?: Partial<Record<TeamId, SplitStealOutcome>>;
+  splitStealOutcome?: SplitStealOutcome | null;
   part2HiddenStatementByTeam?: Partial<Record<TeamId, 0 | 1 | 2>>;
   part2PossessionPairs?: Array<{ ghostTeamId: TeamId; humanTeamId: TeamId; atStep: number }>;
   part2CollapsedCaughtTeams?: TeamId[];

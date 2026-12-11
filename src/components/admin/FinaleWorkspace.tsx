@@ -81,33 +81,10 @@ export const FinaleWorkspace: React.FC = () => {
               type="button"
               loadingText="กำลังเปิด Finale..."
               onClick={() => setGameStage('FINALE')}
-              className="px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs flex items-center gap-1.5 shadow-lg"
+              className="min-h-[56px] px-6 py-3 rounded-2xl bg-gradient-to-r from-amber-400 to-yellow-500 hover:from-amber-300 hover:to-yellow-400 text-slate-950 font-black text-base flex items-center gap-2 shadow-[0_0_24px_rgba(251,191,36,0.4)]"
             >
-              <Trophy className="w-4 h-4" />
-              <span>🏆 แสดงหน้า Finale บนจอ /display</span>
-            </SafeActionButton>
-
-            <SafeActionButton
-              type="button"
-              showSpinner={false}
-              onClick={() => setShowLeaderboardOverlay(!state.showLeaderboardOverlay)}
-              className={`px-3.5 py-2 rounded-xl font-black text-xs border transition ${
-                state.showLeaderboardOverlay
-                  ? 'bg-emerald-500 text-slate-950 border-white'
-                  : 'bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-700'
-              }`}
-            >
-              {state.showLeaderboardOverlay ? 'ซ่อน Leaderboard Overlay' : 'เปิด Leaderboard Overlay'}
-            </SafeActionButton>
-
-            <SafeActionButton
-              type="button"
-              showSpinner={false}
-              onClick={() => setGameStage('WORLD_MAP')}
-              className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-bold text-xs flex items-center gap-1"
-            >
-              <Map className="w-3.5 h-3.5" />
-              <span>กลับ World Map</span>
+              <Trophy className="w-5 h-5" />
+              <span>▶ เปิดหน้า Finale (แชมป์ 1ST + แถบ WASTED อันดับ 2–4)</span>
             </SafeActionButton>
 
             <button

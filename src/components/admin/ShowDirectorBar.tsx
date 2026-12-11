@@ -16,6 +16,8 @@ interface ShowDirectorBarProps {
   nextLabel: string;
   onNext: () => void;
   nextDisabled?: boolean;
+  /** Optional pre-flight warning: requires 2-click inline confirmation before advancing */
+  confirmWarning?: string | null;
   statusBadge?: string;
   extraRight?: React.ReactNode;
 }
@@ -25,6 +27,7 @@ export const ShowDirectorBar: React.FC<ShowDirectorBarProps> = ({
   nextLabel,
   onNext,
   nextDisabled = false,
+  confirmWarning = null,
   statusBadge,
   extraRight,
 }) => {
@@ -41,6 +44,17 @@ export const ShowDirectorBar: React.FC<ShowDirectorBarProps> = ({
   const { round } = state;
 
   const [nowMs, setNowMs] = useState<number>(() => getAuthoritativeNow());
+  const [confirmUntil, setConfirmUntil] = useState<number>(0);
+
+  useEffect(() => {
+    if (!confirmUntil) return;
+    const t = setTimeout(() => setConfirmUntil(0), 4000);
+    return () => clearTimeout(t);
+  }, [confirmUntil]);
+
+  useEffect(() => {
+    setConfirmUntil(0);
+  }, [nextLabel, confirmWarning]);
   useEffect(() => {
     if (round.status !== 'ACTIVE' || round.isTimerRunning === false) return;
     setNowMs(getAuthoritativeNow());
@@ -57,18 +71,32 @@ export const ShowDirectorBar: React.FC<ShowDirectorBarProps> = ({
       ? Math.max(0, Math.ceil(round.timerRemainingMs / 1000))
       : round.durationSeconds || 0;
 
+  const isConfirmArmed = Boolean(confirmWarning) && Date.now() <= confirmUntil;
+  const handlePrimaryClick = () => {
+    if (confirmWarning && !isConfirmArmed) {
+      setConfirmUntil(Date.now() + 4000);
+      return;
+    }
+    setConfirmUntil(0);
+    onNext();
+  };
+
   return (
     <div className="rounded-2xl bg-slate-950/95 border-2 border-amber-400/50 p-3.5 md:p-4 space-y-3 shadow-xl">
-      {/* Top Row: Giant 54px Next Step CTA + Live Pure-Seconds Timer + Emergency Controls + Undo */}
+      {/* Top Row: Giant 56px Next Step CTA + Live Pure-Seconds Timer + Emergency Controls + Undo */}
       <div className="flex flex-wrap items-center gap-2.5">
         <SafeActionButton
           type="button"
           showSpinner={false}
           disabled={nextDisabled}
-          onClick={onNext}
-          className="flex-1 min-w-[230px] min-h-[54px] px-5 py-2.5 rounded-2xl bg-gradient-to-r from-amber-400 to-yellow-500 hover:from-amber-300 hover:to-yellow-400 disabled:opacity-50 text-slate-950 font-black text-base md:text-lg shadow-[0_0_24px_rgba(251,191,36,0.35)] transition cursor-pointer"
+          onClick={handlePrimaryClick}
+          className={`flex-1 min-w-[240px] min-h-[56px] px-5 py-2.5 rounded-2xl disabled:opacity-50 font-black text-base md:text-lg transition cursor-pointer ${
+            isConfirmArmed
+              ? 'bg-rose-600 hover:bg-rose-500 text-white border-2 border-amber-300 animate-pulse shadow-[0_0_24px_rgba(225,29,72,0.55)]'
+              : 'bg-gradient-to-r from-amber-400 to-yellow-500 hover:from-amber-300 hover:to-yellow-400 text-slate-950 shadow-[0_0_24px_rgba(251,191,36,0.35)]'
+          }`}
         >
-          {nextLabel}
+          {isConfirmArmed ? `⚠️ ${confirmWarning} — กดอีกครั้งเพื่อข้ามเลย` : nextLabel}
         </SafeActionButton>
 
         {/* Pure-Seconds Timer Readout + Emergency Timer Controls */}

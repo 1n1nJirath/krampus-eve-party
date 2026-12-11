@@ -18,15 +18,20 @@ import {
   GAME4_CURSED_HEARTS,
   GAME4_STARTING_HEARTS,
   getAutoMatchedMinigamePool,
+  getDeathDiceReadiness,
   getPart2Statements,
   isTeamTwoChoiceRestricted,
+  KRAMPUS_BLOOD_DIE_FACES,
+  KRAMPUS_ILLUSION_DIE_FACES,
   resolveGame4Minigame,
   resolveGame4Part2Round,
+  rollKrampusTwoCursedDice,
   selectAutoMatchedMinigame,
   startGame4Part2Escape,
+  triggerKrampusDeathDiceRoll,
 } from '../logic/game4';
 import { applyLmsMinigameAction } from '../logic/lastManLogic';
-import { stripStaticDataForSync } from '../logic/syncLogic';
+import { rehydrateStateFromLocal, stripStaticDataForSync } from '../logic/syncLogic';
 import { KrampusGameState } from '../types/game';
 
 function makeLastManState(toyFactoryCurseTeamId?: 'team1' | 'team2' | 'team3' | 'team4'): KrampusGameState {
@@ -148,6 +153,9 @@ describe('Suite 5: Game 4 — THE LAST MAN STANDING (4 กลุ่ม 48 คน
 
     const compact = stripStaticDataForSync(state);
     expect(new TextEncoder().encode(JSON.stringify(compact)).length).toBeLessThan(3072);
+    const hydrated = rehydrateStateFromLocal(compact, state);
+    expect(hydrated.round.lastMan!.activeMinigame).toBe('AMIDAKUJI');
+    expect(hydrated.round.lastMan!.amidakuji).toBeDefined();
   });
 
   it('Part 2 Head Start: 500 ฿ = +1 step (max +5 at 2,500 ฿), resets cash to 0, and All-Ghost fail-safe revives at Step 0', () => {
@@ -279,5 +287,130 @@ describe('Suite 5: Game 4 — THE LAST MAN STANDING (4 กลุ่ม 48 คน
     expect(state.round.lastMan!.teamStates.team1.step).toBeLessThanOrEqual(24.5);
     expect(state.round.lastMan!.phase).toBe('CHAMPION');
     expect(state.round.lastMan!.winnerTeamId).toBe('team3');
+  });
+
+  it('Strict no-repeat minigames across 5 rounds under all kfCount edge cases (0, 1, 2-3, 4)', () => {
+    const used: Array<'DEATH_DICE' | 'POISONED_WINE' | 'AMIDAKUJI' | 'DARE_VOTE' | 'SPLIT_OR_STEAL'> = [];
+    // kfCount === 0 skips without consuming a minigame
+    expect(selectAutoMatchedMinigame(0, null, () => 0, used)).toBeNull();
+    expect(used).toHaveLength(0);
+
+    const kfCounts = [1, 2, 4, 3, 2];
+    let last: (typeof used)[number] | null = null;
+    for (const kf of kfCounts) {
+      const picked = selectAutoMatchedMinigame(kf, last, () => 0, used);
+      expect(picked).not.toBeNull();
+      expect(used).not.toContain(picked!);
+      used.push(picked!);
+      last = picked;
+    }
+    expect(new Set(used).size).toBe(5);
+  });
+
+  it('Approach 1 Spectator Participation: Death Dice uncapped +1/-1 Krampus Critical & Split/Steal +100 prediction', () => {
+    // 1. Death Dice: base roll 6 + majority (+1) -> UNCAPPED 7 (KRAMPUS CRITICAL defeats player's 6!)
+    let diceState = makeLastManState();
+    diceState.round.lastMan!.teamStates.team1.inKillingFloor = true;
+    diceState.round.lastMan!.teamStates.team2.inKillingFloor = false;
+    diceState.round.lastMan!.teamStates.team3.inKillingFloor = false;
+    diceState.round.lastMan!.teamStates.team4.inKillingFloor = false;
+    diceState.round.lastMan!.activeMinigame = 'DEATH_DICE';
+    diceState = enterGame4AutoMinigame(diceState, 1000, 30);
+    diceState.round.lastMan!.krampusDiceRoll = 6;
+    diceState.round.lastMan!.teamDiceRolls.team1 = 6;
+    applyLmsMinigameAction(diceState, 'team2', { subType: 'DEATH_DICE_VOTE', modifier: 1 }, 1100);
+    applyLmsMinigameAction(diceState, 'team3', { subType: 'DEATH_DICE_VOTE', modifier: 1 }, 1200);
+    applyLmsMinigameAction(diceState, 'team4', { subType: 'DEATH_DICE_VOTE', modifier: -1 }, 1300);
+    diceState = resolveGame4Minigame(diceState, 2000, () => 0);
+    expect(diceState.round.lastMan!.deathDiceBaseKrampusRoll).toBe(6);
+    expect(diceState.round.lastMan!.deathDiceModifier).toBe(1);
+    expect(diceState.round.lastMan!.krampusDiceRoll).toBe(7); // uncapped KRAMPUS CRITICAL!
+    expect(diceState.round.lastMan!.teamStates.team1.hearts).toBe(2); // 6 < 7 loses 1 heart!
+
+    // Tie vote -> modifier = 0
+    let tieState = makeLastManState();
+    tieState.round.lastMan!.teamStates.team1.inKillingFloor = true;
+    tieState.round.lastMan!.teamStates.team2.inKillingFloor = true;
+    tieState.round.lastMan!.activeMinigame = 'DEATH_DICE';
+    tieState = enterGame4AutoMinigame(tieState, 1000, 30);
+    tieState.round.lastMan!.krampusDiceRoll = 4;
+    tieState.round.lastMan!.teamDiceRolls.team1 = 4;
+    tieState.round.lastMan!.teamDiceRolls.team2 = 3;
+    applyLmsMinigameAction(tieState, 'team3', { subType: 'DEATH_DICE_VOTE', modifier: 1 }, 1100);
+    applyLmsMinigameAction(tieState, 'team4', { subType: 'DEATH_DICE_VOTE', modifier: -1 }, 1200);
+    tieState = resolveGame4Minigame(tieState, 2000, () => 0);
+    expect(tieState.round.lastMan!.deathDiceModifier).toBe(0);
+    expect(tieState.round.lastMan!.krampusDiceRoll).toBe(4);
+
+    // 2. Split or Steal spectator prediction (+100 on exact match, 0 on miss)
+    let ssState = makeLastManState();
+    ssState.round.lastMan!.teamStates.team1.inKillingFloor = true;
+    ssState.round.lastMan!.teamStates.team2.inKillingFloor = true;
+    ssState.round.lastMan!.activeMinigame = 'SPLIT_OR_STEAL';
+    ssState = enterGame4AutoMinigame(ssState, 1000, 30);
+    applyLmsMinigameAction(ssState, 'team1', { subType: 'SPLIT_STEAL', choice: 'SPLIT' }, 1100);
+    applyLmsMinigameAction(ssState, 'team2', { subType: 'SPLIT_STEAL', choice: 'STEAL' }, 1200);
+    applyLmsMinigameAction(ssState, 'team3', { subType: 'SPLIT_STEAL_PREDICT', prediction: 'MIXED' }, 1300);
+    applyLmsMinigameAction(ssState, 'team4', { subType: 'SPLIT_STEAL_PREDICT', prediction: 'ALL_SPLIT' }, 1400);
+    ssState = resolveGame4Minigame(ssState, 2000, () => 0);
+    expect(ssState.round.lastMan!.splitStealOutcome).toBe('MIXED');
+    expect(ssState.teams.team3.coins).toBe(1100); // exact match +100
+    expect(ssState.teams.team4.coins).toBe(1000); // miss +0
+  });
+
+  it('Death Dice Overhaul: Roll-Last Lock Gate, Blood+Illusion Dice, Fake-Out decoys, and Uncapped 8 Critical', () => {
+    // 1. Verify exact custom die face distributions
+    expect([...KRAMPUS_BLOOD_DIE_FACES]).toEqual([1, 1, 2, 2, 3, 3]);
+    expect([...KRAMPUS_ILLUSION_DIE_FACES]).toEqual([0, 1, 2, 2, 3, 4]);
+
+    // 2. Verify Illusion Die fake-out metadata:
+    const critRoll = rollKrampusTwoCursedDice(() => 0.99);
+    expect(critRoll.krampusDie1).toBe(3);
+    expect(critRoll.krampusDie2).toBe(4);
+    expect([1, 2]).toContain(critRoll.die2FakeFace);
+    expect(critRoll.krampusBaseTotal).toBe(7);
+
+    const miracleRoll = rollKrampusTwoCursedDice(() => 0.0);
+    expect(miracleRoll.krampusDie1).toBe(1);
+    expect(miracleRoll.krampusDie2).toBe(0);
+    expect(miracleRoll.die2FakeFace).toBe(3);
+    expect(miracleRoll.krampusBaseTotal).toBe(1);
+
+    const normalRoll = rollKrampusTwoCursedDice(() => 0.5);
+    expect(normalRoll.krampusDie1).toBe(2);
+    expect(normalRoll.krampusDie2).toBe(2);
+    expect(normalRoll.die2FakeFace).toBeNull();
+
+    // 3. Strict Roll-Last Lock Gate
+    let state = makeLastManState();
+    state.round.lastMan!.teamStates.team1.inKillingFloor = true;
+    state.round.lastMan!.teamStates.team2.inKillingFloor = true;
+    state.round.lastMan!.teamStates.team3.inKillingFloor = false;
+    state.round.lastMan!.teamStates.team4.inKillingFloor = false;
+    state.round.lastMan!.activeMinigame = 'DEATH_DICE';
+    state = enterGame4AutoMinigame(state, 1000, 30);
+
+    expect(state.round.lastMan!.krampusRolled).toBe(false);
+    expect(getDeathDiceReadiness(state, 5000).canRollKrampusDice).toBe(false);
+    const blocked = triggerKrampusDeathDiceRoll(state, 5000, () => 0.99);
+    expect(blocked.round.lastMan!.krampusRolled).toBe(false);
+
+    applyLmsMinigameAction(state, 'team1', { subType: 'DEATH_DICE', value: 6 } as never, 6000);
+    applyLmsMinigameAction(state, 'team2', { subType: 'DEATH_DICE', value: 6 } as never, 6100);
+    applyLmsMinigameAction(state, 'team3', { subType: 'DEATH_DICE_VOTE', modifier: 1 }, 6200);
+    expect(getDeathDiceReadiness(state, 6500).canRollKrampusDice).toBe(false);
+
+    applyLmsMinigameAction(state, 'team4', { subType: 'DEATH_DICE_VOTE', modifier: 1 }, 6600);
+    expect(getDeathDiceReadiness(state, 6700).canRollKrampusDice).toBe(true);
+
+    const resolved = triggerKrampusDeathDiceRoll(state, 7000, () => 0.99);
+    expect(resolved.round.lastMan!.krampusRolled).toBe(true);
+    expect(resolved.round.lastMan!.krampusDie1).toBe(3);
+    expect(resolved.round.lastMan!.krampusDie2).toBe(4);
+    expect(resolved.round.lastMan!.deathDiceBaseKrampusRoll).toBe(7);
+    expect(resolved.round.lastMan!.deathDiceModifier).toBe(1);
+    expect(resolved.round.lastMan!.krampusDiceRoll).toBe(8);
+    expect(resolved.round.lastMan!.teamStates.team1.hearts).toBe(2);
+    expect(resolved.round.lastMan!.teamStates.team2.hearts).toBe(2);
   });
 });

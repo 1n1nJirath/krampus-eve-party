@@ -1362,6 +1362,7 @@ export function getOnAirMirrorLabel(round: RoundConfig): string {
       const lms = round.lastMan;
       if (!lms) return '📺 ON AIR: ห้อง 4 · ลานประหาร';
       if (lms.phase === 'CHAMPION') return '📺 ON AIR: ห้อง 4 · ผู้ชนะ';
+      if (lms.phase === 'MINIGAME_RULES') return '📺 ON AIR: ห้อง 4 · กติกามินิเกม';
       if (lms.phase.startsWith('PART2_')) return '📺 ON AIR: ห้อง 4 · บันได 25 ขั้น';
       return `📺 ON AIR: ห้อง 4 · Part 1 R${lms.part1Round}`;
     }

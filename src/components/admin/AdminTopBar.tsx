@@ -32,13 +32,13 @@ interface AdminTopBarProps {
   onLockAdmin?: () => void;
 }
 
-const STAGE_TABS: Array<{ id: AdminTabId; label: string }> = [
-  { id: 'LOBBY', label: '🏠 Lobby' },
-  { id: 'GAME1', label: '🚪 เกม 1' },
-  { id: 'GAME2', label: '⏳ เกม 2' },
-  { id: 'GAME3', label: '⚙️ เกม 3' },
-  { id: 'GAME4', label: '💀 เกม 4' },
-  { id: 'FINALE', label: '🏆 Finale' },
+const STAGE_TABS: Array<{ id: AdminTabId; label: string; stageKey?: string }> = [
+  { id: 'LOBBY', label: '0. เปิดงาน' },
+  { id: 'GAME1', label: '1. โถงประตู', stageKey: 'POLL_MINE' },
+  { id: 'GAME2', label: '2. โรงหนัง', stageKey: 'TIMEJINX' },
+  { id: 'GAME3', label: '3. โรงงาน', stageKey: 'QUIXORT' },
+  { id: 'GAME4', label: '4. บันไดบัลลังก์', stageKey: 'TRIVIA_MURDER' },
+  { id: 'FINALE', label: '5. ประกาศผล' },
 ];
 
 export const AdminTopBar: React.FC<AdminTopBarProps> = ({
@@ -65,18 +65,36 @@ export const AdminTopBar: React.FC<AdminTopBarProps> = ({
 
   const [utilMenuOpen, setUtilMenuOpen] = useState(false);
   const [confirmMapUntil, setConfirmMapUntil] = useState<number>(0);
+  const [confirmTabTarget, setConfirmTabTarget] = useState<AdminTabId | null>(null);
+  const [confirmModeSwitch, setConfirmModeSwitch] = useState<'live' | 'demo' | null>(null);
   const [syncToast, setSyncToast] = useState(false);
 
   const onAirTab = stageToAdminTab(state.round.gameStage);
   const onAirLabel = getOnAirMirrorLabel(state.round);
   const currentGameMode = state.gameMode === 'demo' ? 'demo' : 'live';
   const isRoundTimerRunning = state.round.status === 'ACTIVE';
+  const clearedStages = state.clearedStages || [];
 
   useEffect(() => {
     if (!confirmMapUntil) return;
     const t = setTimeout(() => setConfirmMapUntil(0), 3500);
     return () => clearTimeout(t);
   }, [confirmMapUntil]);
+
+  useEffect(() => {
+    if (!confirmTabTarget) return;
+    const t = setTimeout(() => setConfirmTabTarget(null), 3500);
+    return () => clearTimeout(t);
+  }, [confirmTabTarget]);
+
+  const handleTabClick = (tabId: AdminTabId) => {
+    if (isRoundTimerRunning && tabId !== activeTab && confirmTabTarget !== tabId) {
+      setConfirmTabTarget(tabId);
+      return;
+    }
+    setConfirmTabTarget(null);
+    onSelectTab(tabId);
+  };
 
   const handleMapShortcut = () => {
     if (state.round.status === 'ACTIVE' && Date.now() > confirmMapUntil) {
@@ -108,47 +126,45 @@ export const AdminTopBar: React.FC<AdminTopBarProps> = ({
           </div>
 
           <nav className="flex items-center gap-1 bg-slate-900 border border-slate-800 rounded-xl p-1 overflow-x-auto max-w-full">
-            {STAGE_TABS.map((tab) => {
+            {STAGE_TABS.map((tab, idx) => {
               const isSelected = activeTab === tab.id;
               const isOnAir = onAirTab === tab.id;
+              const isCompleted = tab.stageKey
+                ? clearedStages.includes(tab.stageKey as typeof clearedStages[number])
+                : tab.id === 'LOBBY' && state.round.gameStage !== 'LOBBY';
+              const isConfirming = confirmTabTarget === tab.id;
               return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => onSelectTab(tab.id)}
-                  className={`min-h-[38px] px-2.5 rounded-lg text-xs font-black flex items-center gap-1.5 whitespace-nowrap transition cursor-pointer ${
-                    isSelected
-                      ? 'bg-[#F6C76A] text-[#120D0D] shadow'
-                      : isOnAir
-                      ? 'bg-slate-800 text-emerald-300 border border-emerald-500/40'
-                      : 'text-slate-300 hover:bg-slate-800 hover:text-white'
-                  }`}
-                >
-                  <span>{tab.label}</span>
-                  {isOnAir && (
-                    <span
-                      className={`inline-block w-2 h-2 rounded-full animate-pulse ${
-                        isSelected ? 'bg-red-600' : 'bg-emerald-400'
-                      }`}
-                      title="กำลังออนแอร์บนจอ /display"
-                    />
-                  )}
-                </button>
+                <React.Fragment key={tab.id}>
+                  {idx > 0 && <span className="text-slate-600 text-[10px] select-none">➔</span>}
+                  <button
+                    type="button"
+                    onClick={() => handleTabClick(tab.id)}
+                    className={`min-h-[38px] px-2.5 rounded-lg text-xs font-black flex items-center gap-1.5 whitespace-nowrap transition cursor-pointer ${
+                      isConfirming
+                        ? 'bg-rose-600 text-white animate-pulse'
+                        : isSelected
+                        ? 'bg-[#F6C76A] text-[#120D0D] ring-2 ring-amber-300 shadow'
+                        : isOnAir
+                        ? 'bg-slate-800 text-emerald-300 ring-2 ring-emerald-400/60'
+                        : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                    }`}
+                  >
+                    {isCompleted && !isConfirming && (
+                      <span className="text-emerald-400 font-black">✓</span>
+                    )}
+                    <span>{isConfirming ? 'ยืนยันสลับแท็บ?' : tab.label}</span>
+                    {isOnAir && (
+                      <span
+                        className={`inline-block w-2 h-2 rounded-full animate-pulse ${
+                          isSelected ? 'bg-red-600' : 'bg-emerald-400'
+                        }`}
+                        title="กำลังออนแอร์บนจอ /display"
+                      />
+                    )}
+                  </button>
+                </React.Fragment>
               );
             })}
-
-            <button
-              type="button"
-              onClick={() => onSelectTab('TEAMS')}
-              className={`min-h-[38px] px-2.5 rounded-lg text-xs font-black flex items-center gap-1.5 whitespace-nowrap transition cursor-pointer ${
-                activeTab === 'TEAMS'
-                  ? 'bg-[#F6C76A] text-[#120D0D] shadow'
-                  : 'text-amber-300 hover:bg-slate-800 border border-amber-500/30'
-              }`}
-            >
-              <Users className="w-3.5 h-3.5" />
-              <span>รายชื่อ &amp; ลิงก์</span>
-            </button>
           </nav>
         </div>
 
@@ -255,40 +271,75 @@ export const AdminTopBar: React.FC<AdminTopBarProps> = ({
             }`}
           >
             <SlidersHorizontal className="w-3.5 h-3.5" />
-            <span>ตั้งค่าจอ &amp; ระบบ</span>
+            <span>⚙️ ตั้งค่า</span>
           </button>
 
           {utilMenuOpen && (
-            <div className="absolute right-0 top-12 z-50 w-72 rounded-2xl bg-slate-950 border-2 border-amber-400/50 p-3.5 shadow-2xl space-y-2.5">
-              {/* LIVE / DEMO */}
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-bold text-slate-400">โหมดคำถาม:</span>
-                <div className="inline-flex items-center rounded-xl bg-slate-900 border border-slate-700 p-0.5 gap-0.5">
-                  <button
-                    type="button"
-                    disabled={isRoundTimerRunning}
-                    onClick={() => setGameMode('live')}
-                    className={`px-2.5 py-1 rounded-lg text-xs font-black ${
-                      currentGameMode === 'live'
-                        ? 'bg-red-600 text-white'
-                        : 'text-slate-400 hover:text-white'
-                    }`}
-                  >
-                    🔴 LIVE
-                  </button>
-                  <button
-                    type="button"
-                    disabled={isRoundTimerRunning}
-                    onClick={() => setGameMode('demo')}
-                    className={`px-2.5 py-1 rounded-lg text-xs font-black ${
-                      currentGameMode === 'demo'
-                        ? 'bg-amber-400 text-slate-950'
-                        : 'text-slate-400 hover:text-white'
-                    }`}
-                  >
-                    🧪 DEMO
-                  </button>
+            <div className="absolute right-0 top-12 z-50 w-80 rounded-2xl bg-slate-950 border-2 border-amber-400/50 p-3.5 shadow-2xl space-y-2.5">
+              <div className="text-[11px] font-black text-amber-300 uppercase tracking-wider">
+                ⚙️ ตั้งค่า &amp; เตรียมงาน (Setup Drawer)
+              </div>
+              {/* LIVE / DEMO with confirmation warning */}
+              <div className="space-y-1.5 rounded-xl bg-slate-900 border border-slate-800 p-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-slate-400">โหมดคำถาม:</span>
+                  <div className="inline-flex items-center rounded-xl bg-slate-950 border border-slate-700 p-0.5 gap-0.5">
+                    <button
+                      type="button"
+                      disabled={isRoundTimerRunning}
+                      onClick={() => {
+                        if (currentGameMode !== 'live') setConfirmModeSwitch('live');
+                      }}
+                      className={`px-2.5 py-1 rounded-lg text-xs font-black ${
+                        currentGameMode === 'live'
+                          ? 'bg-red-600 text-white'
+                          : 'text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      🔴 LIVE
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isRoundTimerRunning}
+                      onClick={() => {
+                        if (currentGameMode !== 'demo') setConfirmModeSwitch('demo');
+                      }}
+                      className={`px-2.5 py-1 rounded-lg text-xs font-black ${
+                        currentGameMode === 'demo'
+                          ? 'bg-amber-400 text-slate-950'
+                          : 'text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      🧪 DEMO
+                    </button>
+                  </div>
                 </div>
+                {confirmModeSwitch && (
+                  <div className="rounded-lg bg-rose-950 border border-rose-400 p-2 text-[11px] text-rose-100 space-y-1.5">
+                    <div className="font-black">
+                      ⚠️ ยืนยันสลับเป็นโหมด {confirmModeSwitch.toUpperCase()}? (ชุดคำถามจะเปลี่ยนทันที)
+                    </div>
+                    <div className="flex justify-end gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setConfirmModeSwitch(null)}
+                        className="px-2 py-1 rounded bg-slate-800 text-slate-200 font-bold"
+                      >
+                        ยกเลิก
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setGameMode(confirmModeSwitch);
+                          setConfirmModeSwitch(null);
+                        }}
+                        className="px-2 py-1 rounded bg-rose-600 text-white font-black"
+                      >
+                        ยืนยันสลับโหมด
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* Zoom & Display Mode */}
@@ -370,13 +421,25 @@ export const AdminTopBar: React.FC<AdminTopBarProps> = ({
                 <button
                   type="button"
                   onClick={() => {
+                    onSelectTab('TEAMS');
+                    setUtilMenuOpen(false);
+                  }}
+                  className="py-2 px-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700 text-xs font-black flex items-center justify-center gap-1 cursor-pointer"
+                >
+                  <Users className="w-3.5 h-3.5" />
+                  <span>รายชื่อ &amp; ลิงก์</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
                     onOpenSettings('PRESETS');
                     setUtilMenuOpen(false);
                   }}
                   className="py-2 px-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-black flex items-center justify-center gap-1 cursor-pointer"
                 >
                   <Settings className="w-3.5 h-3.5 text-amber-400" />
-                  <span>คลังโจทย์/Cloud</span>
+                  <span>แก้ไขคำถาม</span>
                 </button>
               </div>
 

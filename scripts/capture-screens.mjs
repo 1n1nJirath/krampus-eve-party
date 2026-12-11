@@ -59,7 +59,8 @@ async function main() {
     const hostPage = await context.newPage();
     await hostPage.goto(`${BASE_URL}/`, { waitUntil: 'networkidle' });
     await hostPage.evaluate(() => {
-      localStorage.setItem('krampus_eve_team_token_team1', 'ref-token-1');
+      localStorage.setItem('krampus_selected_team', 'team1');
+      localStorage.setItem('krampus_team_token_team1', 'ref-token-1');
     });
 
     const displayPage = await context.newPage();
@@ -69,7 +70,7 @@ async function main() {
 
     const playPage = await context.newPage();
     await playPage.setViewportSize({ width: 390, height: 844 });
-    await playPage.goto(`${BASE_URL}/play?team=team1`, { waitUntil: 'networkidle' });
+    await playPage.goto(`${BASE_URL}/play?team=team1&token=ref-token-1`, { waitUntil: 'networkidle' });
 
     let versionCounter = 100;
 
@@ -116,6 +117,12 @@ async function main() {
 
     // Build base registered state
     const baseState = clone(initialData.INITIAL_GAME_STATE);
+    baseState.teamSessionTokens = {
+      team1: 'ref-token-1',
+      team2: 'ref-token-2',
+      team3: 'ref-token-3',
+      team4: 'ref-token-4',
+    };
     ['team1', 'team2', 'team3', 'team4'].forEach((tid, idx) => {
       baseState.teams[tid].isRegistered = true;
       baseState.teams[tid].sessionToken = `ref-token-${idx + 1}`;
@@ -417,6 +424,20 @@ async function main() {
     await pushState(tfConv);
     await snap(displayPage, '03-game3-toy-factory', '05-conveyor-memorize.png', 'Game 3: สายพานกล่องของขวัญ 12 ชิ้น', '/display');
 
+    // Mobile Memorize view as Answer Holder (team1) showing normal vs 🎭 ? ตัวป่วน
+    const tfHoldPlay = clone(tfConv);
+    tfHoldPlay.round.toyFactory.pairings[0] = { sortingTeamId: 'team2', holdingTeamId: 'team1' };
+    tfHoldPlay.round.toyFactory.phase = 'PREP_10S';
+    tfHoldPlay.round.toyFactory.prepEndsAt = Date.now() + 45000;
+    await pushState(tfHoldPlay);
+    await snap(playPage, '03-game3-toy-factory', '08-play-memorize-wildcard-mobile.png', 'Game 3 (Mobile): ทีมถือคำตอบจำ 60 วิ (ช่องปกติ vs 🎭 ? ตัวป่วน)', '/play');
+
+    // Mobile Saboteur view (team1 as spectator) showing ⚙️ ดับไฟนาฬิกา
+    const tfSabPlay = clone(tfConv);
+    tfSabPlay.round.toyFactory.pairings[0] = { sortingTeamId: 'team2', holdingTeamId: 'team3' };
+    await pushState(tfSabPlay);
+    await snap(playPage, '03-game3-toy-factory', '09-play-blackout-saboteur-mobile.png', 'Game 3 (Mobile): ทีมแกล้งกด ⚙️ ดับไฟนาฬิกา', '/play');
+
     const tfBlackout = clone(tfConv);
     tfBlackout.round.toyFactory.blackoutEndAt = Date.now() + 12000;
     tfBlackout.round.toyFactory.blackoutUsedByTeams = ['team3'];
@@ -436,6 +457,18 @@ async function main() {
     }));
     await pushState(tfReveal);
     await snap(displayPage, '03-game3-toy-factory', '07-reveal-gifts-opened.png', 'Game 3: เฉลยเปิดกล่องทีละช่องบนสายพาน', '/display');
+
+    const tfSummary = clone(tfReveal);
+    tfSummary.round.status = 'REVEALED';
+    tfSummary.round.rewardsApplied = true;
+    tfSummary.round.toyFactory.phase = 'ROUND_SUMMARY';
+    tfSummary.round.toyFactory.revealSlots = tfSummary.round.toyFactory.revealSlots.map((s) => ({
+      ...s,
+      revealed: true,
+      verdict: 'CORRECT',
+    }));
+    await pushState(tfSummary);
+    await snap(displayPage, '03-game3-toy-factory', '10-round-summary.png', 'Game 3: สรุปผลคะแนนรอบ (ROUND_SUMMARY)', '/display');
 
     // =========================================================================
     // 04. GAME 4 — THE LAST MAN STANDING
@@ -464,6 +497,7 @@ async function main() {
     // Part 1 Trivia Question
     await pushState(g4);
     await snap(displayPage, '04-game4-last-man-standing', '02-part1-trivia-question.png', 'Game 4 Part 1: คำถามเอาชีวิตรอด', '/display');
+    await snap(playPage, '04-game4-last-man-standing', '02b-play-part1-trivia-mobile.png', 'Game 4 Part 1 (Mobile): ตอบคำถามเอาชีวิตรอด', '/play');
 
     // Part 1 Trivia Reveal (team1 & team2 safe, team3 & team4 to Killing Floor)
     g4.submissions = {
@@ -514,6 +548,7 @@ async function main() {
 
     await pushState(makeMinigameState('DEATH_DICE'));
     await snap(displayPage, '04-game4-last-man-standing', '04-minigame-death-dice.png', 'Game 4 Minigame: ลูกเต๋ามรณะ (Death Dice)', '/display');
+    await snap(playPage, '04-game4-last-man-standing', '04b-play-death-dice-spectator-mobile.png', 'Game 4 Minigame (Mobile): ทีมนอกลานโหวต +1/-1 เต๋า Krampus', '/play');
 
     await pushState(makeMinigameState('POISONED_WINE'));
     await snap(displayPage, '04-game4-last-man-standing', '05-minigame-poisoned-wine.png', 'Game 4 Minigame: ถ้วยยาพิษ (Poisoned Wine)', '/display');
@@ -522,6 +557,7 @@ async function main() {
     amState.round.status = 'REVEALED';
     amState.round.lastMan.phase = 'PART1_MINIGAME_REVEAL';
     await pushState(amState);
+    await displayPage.waitForTimeout(3100);
     await snap(displayPage, '04-game4-last-man-standing', '06-minigame-amidakuji.png', 'Game 4 Minigame: บันไดผีแนวนอน 6 เส้น (Amidakuji)', '/display');
 
     await pushState(makeMinigameState('DARE_VOTE'));
@@ -529,6 +565,7 @@ async function main() {
 
     await pushState(makeMinigameState('SPLIT_OR_STEAL'));
     await snap(displayPage, '04-game4-last-man-standing', '08-minigame-split-or-steal.png', 'Game 4 Minigame: หักหลังแบ่งสมบัติ (Split or Steal)', '/display');
+    await snap(playPage, '04-game4-last-man-standing', '08b-play-split-steal-predict-mobile.png', 'Game 4 Minigame (Mobile): ทีมนอกลานทายผล Split/Steal (+100 ฿)', '/play');
 
     // Part 2: 25-Step Escape
     const g4p2Q = initialData.DEFAULT_LAST_MAN_PART2_QUESTIONS[0];

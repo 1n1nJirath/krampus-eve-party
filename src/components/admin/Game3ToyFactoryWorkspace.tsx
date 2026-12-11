@@ -4,7 +4,6 @@ import { useGame } from '../../context/GameContext';
 import { TEAM_ORDER } from '../../data/initialData';
 import { isToyFactoryBlackoutActive, isToyFactoryWildcard } from '../../logic/toyFactoryLogic';
 import { SafeActionButton } from '../SafeActionButton';
-import { RoundStepperBar } from './RoundStepperBar';
 import { ShowDirectorBar } from './ShowDirectorBar';
 
 interface Game3ToyFactoryWorkspaceProps {
@@ -337,6 +336,19 @@ export const Game3ToyFactoryWorkspace: React.FC<Game3ToyFactoryWorkspaceProps> =
                 g3NextAction = handleNext;
               }
 
+              let g3ConfirmWarning: string | null = null;
+              if (tf.phase === 'REVEAL_JUDGE') {
+                const unjudged = tf.revealSlots.filter((s) => !s.verdict).length;
+                if (unjudged > 0) {
+                  g3ConfirmWarning = `ยังมี ${unjudged} กล่องที่ยังไม่ได้ตรวจ (✓/✗)`;
+                }
+              } else if (
+                (tf.phase === 'PREP_10S' || tf.phase === 'ACTION') &&
+                round.isTimerRunning !== false
+              ) {
+                g3ConfirmWarning = 'เวลายังเดินอยู่ — กดอีกครั้งเพื่อข้ามเลย';
+              }
+
               return (
                 <ShowDirectorBar
                   phases={g3Phases.map((p, idx) => ({
@@ -347,102 +359,11 @@ export const Game3ToyFactoryWorkspace: React.FC<Game3ToyFactoryWorkspaceProps> =
                   nextLabel={g3NextLabel}
                   onNext={g3NextAction}
                   nextDisabled={!round.briefingOpen && tf.phase === 'TOPIC_SELECT' && round.status === 'ACTIVE'}
+                  confirmWarning={g3ConfirmWarning}
                   statusBadge={isBlackoutActive ? '⚙️ Blackout Active — ซ่อนหัก -10 วิ' : undefined}
                 />
               );
             })()}
-
-            {/* 4-Step Linear Wizard */}
-            <RoundStepperBar
-              activeStep={activeStep}
-              briefingOpen={Boolean(round.briefingOpen)}
-              onToggleBriefing={() => updateRoundConfig({ briefingOpen: !round.briefingOpen })}
-              previewAction={{
-                label: round.questionPreviewOpen
-                  ? '👁️ กำลังเปิดคำถาม (ยังไม่จับเวลา)'
-                  : '👁️ เปิดคำถาม (ยังไม่จับเวลา)',
-                active: Boolean(round.questionPreviewOpen && round.status === 'IDLE'),
-                disabled: round.status !== 'IDLE',
-                onClick: openQuestionPreview,
-              }}
-              step1={{
-                label: '1. Standby / คู่ปัจจุบัน',
-                sublabel: isStandbyTopicSelect ? 'กำลัง Standby (ปุ่ม /play ล็อกอยู่)' : `รอบ ${tf.roundIndex}/4`,
-                onClick: () =>
-                  updateRoundConfig({
-                    briefingOpen: false,
-                    status: tf.phase === 'TOPIC_SELECT' ? 'IDLE' : round.status,
-                  }),
-              }}
-              step2={{
-                label:
-                  tf.phase === 'TOPIC_SELECT'
-                    ? isWaitingForDatasetPick
-                      ? '2. ⏳ รอทีมเรียงเลือกกล่อง...'
-                      : '2. ▶️ ปลดล็อกให้เลือกกล่องปริศนา'
-                    : tf.phase === 'TOPIC_REVEAL'
-                    ? '2. ▶️ เข้าสู่ช่วงจำข้อมูล 60 วิ'
-                    : tf.phase === 'PREP_10S'
-                    ? `2. ▶️ ครบ 60 วิ: เริ่มจับเวลาเรียง (${round.durationSeconds || 120} วิ)!`
-                    : '2. ⏱️ กำลังเดินเวลาเรียงหน้าเวที',
-                sublabel:
-                  tf.phase === 'TOPIC_SELECT'
-                    ? 'ปลดล็อกให้ทีมจัดเรียงจิ้มกล่อง 1–5 บนมือถือ'
-                    : tf.phase === 'TOPIC_REVEAL'
-                    ? 'กำลังโชว์เปิดกล่องหมวดปริศนากลางจอ'
-                    : tf.phase === 'PREP_10S'
-                    ? 'หลังทีมถือคำตอบจำข้อมูล 60 วิครบ'
-                    : 'ช่วงทีมจัดเรียงวิ่งเรียงหน้าเวที (120 วิ)',
-                disabled:
-                  isWaitingForDatasetPick ||
-                  tf.phase === 'ACTION' ||
-                  tf.phase === 'REVEAL_JUDGE',
-                onClick: () => {
-                  if (tf.phase === 'TOPIC_SELECT') {
-                    startTimer();
-                  } else if (tf.phase === 'TOPIC_REVEAL') {
-                    startToyFactoryMemorize();
-                  } else if (tf.phase === 'PREP_10S') {
-                    startToyFactoryActionPhase();
-                  }
-                },
-              }}
-              step3={{
-                label:
-                  tf.phase === 'REVEAL_JUDGE'
-                    ? round.rewardsApplied
-                      ? '3. ✓ คิดเงินรอบนี้แล้ว'
-                      : '3. 💰 คิดเงิน & คำสาปรอบนี้'
-                    : '3. ⏸️ เข้าหน้าตรวจคำตอบ',
-                sublabel:
-                  tf.phase === 'ACTION'
-                    ? 'หยุดเวลา & ตรวจลำดับซ้ายไปขวา'
-                    : tf.phase === 'REVEAL_JUDGE'
-                    ? `ผิดสะสม ${wrongCount} จุด (-${wrongCount * 100} ฿)`
-                    : 'เข้าได้เมื่อเข้าสู่ช่วง Action',
-                disabled:
-                  (tf.phase !== 'ACTION' && tf.phase !== 'REVEAL_JUDGE') ||
-                  (tf.phase === 'REVEAL_JUDGE' && Boolean(round.rewardsApplied)),
-                onClick: () => {
-                  if (tf.phase === 'ACTION') {
-                    enterToyFactoryRevealPhase();
-                  } else if (tf.phase === 'REVEAL_JUDGE') {
-                    finalizeToyFactoryRound();
-                  }
-                },
-              }}
-              step4={{
-                label:
-                  tf.roundIndex >= tf.pairings.length
-                    ? '4. 🏁 จบเกมที่ 3 ➔ กลับ Lobby & สรุปคะแนน'
-                    : `4. ⏭️ รอบที่ ${tf.roundIndex + 1} (Standby)`,
-                sublabel:
-                  tf.roundIndex >= tf.pairings.length
-                    ? 'กลับหน้า Lobby พร้อมเปิด Popup ตารางคะแนนสะสม'
-                    : 'กลับเข้าโหมด Standby รอบถัดไป',
-                onClick: handleNext,
-              }}
-            />
 
             {/* Phase Specific Workspace */}
             {tf.phase === 'TOPIC_SELECT' && (

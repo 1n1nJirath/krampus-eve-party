@@ -765,6 +765,34 @@ export function stripStaticDataForSync(state: KrampusGameState): CompactSyncStat
             part1Round: lms.part1Round,
             part2QuestionIndex: lms.part2QuestionIndex,
             krampusStep: lms.krampusStep,
+            ...(lms.activeMinigame !== undefined ? { activeMinigame: lms.activeMinigame } : {}),
+            ...(lms.lastMinigame !== undefined ? { lastMinigame: lms.lastMinigame } : {}),
+            ...(lms.usedMinigames?.length ? { usedMinigames: lms.usedMinigames } : {}),
+            ...(lms.part1RoundBonusAll ? { part1RoundBonusAll: lms.part1RoundBonusAll } : {}),
+            ...(lms.deathDiceSpectatorVotes && Object.keys(lms.deathDiceSpectatorVotes).length
+              ? { deathDiceSpectatorVotes: lms.deathDiceSpectatorVotes }
+              : {}),
+            ...(lms.deathDiceModifier !== undefined && lms.deathDiceModifier !== 0
+              ? { deathDiceModifier: lms.deathDiceModifier }
+              : {}),
+            ...(lms.deathDiceBaseKrampusRoll !== null && lms.deathDiceBaseKrampusRoll !== undefined
+              ? { deathDiceBaseKrampusRoll: lms.deathDiceBaseKrampusRoll }
+              : {}),
+            ...(lms.krampusRolled ? { krampusRolled: true } : {}),
+            ...(lms.krampusDie1 !== null && lms.krampusDie1 !== undefined
+              ? { krampusDie1: lms.krampusDie1 }
+              : {}),
+            ...(lms.krampusDie2 !== null && lms.krampusDie2 !== undefined
+              ? { krampusDie2: lms.krampusDie2 }
+              : {}),
+            ...(lms.die2FakeFace !== null && lms.die2FakeFace !== undefined
+              ? { die2FakeFace: lms.die2FakeFace }
+              : {}),
+            ...(lms.krampusRollStartedAt ? { krampusRollStartedAt: lms.krampusRollStartedAt } : {}),
+            ...(lms.splitStealPredictions && Object.keys(lms.splitStealPredictions).length
+              ? { splitStealPredictions: lms.splitStealPredictions }
+              : {}),
+            ...(lms.splitStealOutcome ? { splitStealOutcome: lms.splitStealOutcome } : {}),
             ...(lms.winnerTeamId ? { winnerTeamId: lms.winnerTeamId } : {}),
             ...(lms.miseryPullTeamId ? { miseryPullTeamId: lms.miseryPullTeamId } : {}),
             ...(lms.miseryEndsAt ? { miseryEndsAt: lms.miseryEndsAt } : {}),
@@ -806,7 +834,6 @@ export function stripStaticDataForSync(state: KrampusGameState): CompactSyncStat
             ...(lms.part2RevealBreakdown?.length
               ? { part2RevealBreakdown: lms.part2RevealBreakdown }
               : {}),
-            ...(lms.curseRolledThisRound ? { curseRolledThisRound: true } : {}),
             teamStates: compactTeamStates,
           };
           return { lastMan: compactLms as typeof lms };
@@ -1430,6 +1457,17 @@ export function rehydrateStateFromLocal(
                 dareVotes: inLms.dareVotes || {},
                 krampusDiceRoll: inLms.krampusDiceRoll ?? null,
                 teamDiceRolls: inLms.teamDiceRolls || {},
+                usedMinigames: inLms.usedMinigames || [],
+                deathDiceSpectatorVotes: inLms.deathDiceSpectatorVotes || {},
+                deathDiceModifier: inLms.deathDiceModifier ?? 0,
+                deathDiceBaseKrampusRoll: inLms.deathDiceBaseKrampusRoll ?? null,
+                krampusRolled: Boolean(inLms.krampusRolled),
+                krampusDie1: inLms.krampusDie1 ?? null,
+                krampusDie2: inLms.krampusDie2 ?? null,
+                die2FakeFace: inLms.die2FakeFace ?? null,
+                krampusRollStartedAt: inLms.krampusRollStartedAt ?? null,
+                splitStealPredictions: inLms.splitStealPredictions || {},
+                splitStealOutcome: inLms.splitStealOutcome ?? null,
                 greedTaxReport: inLms.greedTaxReport || [],
                 killFeed: inLms.killFeed || [],
                 teamStates: mergedTeamStates,

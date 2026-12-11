@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { DoorOpen, EyeOff, Gavel, Lock, Map, RotateCcw, Shuffle, Trash2, Unlock, Zap } from 'lucide-react';
+import { ChevronDown, ChevronUp, DoorOpen, EyeOff, Gavel, Lock, Map, RotateCcw, Shuffle, Trash2, Unlock, Zap } from 'lucide-react';
 import { useGame } from '../../context/GameContext';
 import { getSuggestedSafeRange, TEAM_ORDER } from '../../data/initialData';
 import {
@@ -10,7 +10,6 @@ import {
 } from '../../logic/adminFlowLogic';
 import { EightDoorsSubRound, TeamId } from '../../types/game';
 import { SafeActionButton } from '../SafeActionButton';
-import { RoundStepperBar } from './RoundStepperBar';
 import { ShowDirectorBar } from './ShowDirectorBar';
 import { appendQ3MissedDoorLog, Q3MissedDoorLogEntry } from '../../logic/pollMine';
 
@@ -73,6 +72,7 @@ export const Game1DoorsWorkspace: React.FC<Game1DoorsWorkspaceProps> = ({
     return () => clearInterval(id);
   }, [round.status, getAuthoritativeNow]);
 
+  const [manualOpen, setManualOpen] = useState(false);
   const isOnAir = round.gameStage === 'POLL_MINE' && round.inputMode === 'MODE_A_CHOICE';
   const subRound: EightDoorsSubRound = round.eightDoorsSubRound || 'SUB1_SURVIVAL';
   const nextSub = getNextGame1SubRound(subRound);
@@ -230,88 +230,162 @@ export const Game1DoorsWorkspace: React.FC<Game1DoorsWorkspaceProps> = ({
 
       {subTab === 'LIVE' ? (
         <div className="space-y-4">
-          {/* 3 Sub-Round Selector */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
-            {(
-              [
-                {
-                  sub: 'SUB1_SURVIVAL' as EightDoorsSubRound,
-                  tag: 'ข้อที่ 1 (Top 5)',
-                  title: 'Cyclic Turn 1→2→3→4 (#1–#5)',
-                  subText: 'ถูก +200 ฿, +1 🔥 / พลาด -1 🔥 / 7 กับดัก -200 ฿ ทุกทีม',
-                },
-                {
-                  sub: 'SUB2_SNAKE_DRAFT' as EightDoorsSubRound,
-                  tag: 'ข้อที่ 2 (Middle 5)',
-                  title: 'Cyclic Continue (#3–#7)',
-                  subText: 'เริ่มต่อจากทีมถัดไป! ระวัง #1–#2 คือกับดัก',
-                },
-                {
-                  sub: 'SUB3_POLARITY' as EightDoorsSubRound,
-                  tag: 'ข้อที่ 3 (Final Online)',
-                  title: 'Sequential #12 ➔ #1 (เล่นบนมือถือ)',
-                  subText: 'เริ่มต่อจากทีมถัดไป! ผิด -1 🔥 & ปิดกลับ • เหลือ <3 บานตกรอบ',
-                },
-              ] as const
-            ).map((item) => {
-              const active = isOnAir && subRound === item.sub;
-              return (
-                <SafeActionButton
-                  key={item.sub}
-                  type="button"
-                  showSpinner={false}
-                  onClick={() => switchEightDoorsSubRound(item.sub)}
-                  className={`p-2.5 rounded-xl border text-left transition ${
-                    active
-                      ? 'bg-emerald-950/70 border-emerald-400 text-white shadow'
-                      : 'bg-slate-900 border-slate-800 text-slate-300 hover:border-slate-600'
-                  }`}
-                >
-                  <div className="text-[10px] font-mono font-black text-amber-300">{item.tag}</div>
-                  <div className="text-xs font-extrabold mt-0.5">{item.title}</div>
-                  <div className="text-[10px] text-slate-400 mt-0.5">{item.subText}</div>
-                </SafeActionButton>
-              );
-            })}
-          </div>
+          {/* Guided ShowDirectorBar */}
+          {isOnAir && (() => {
+            const g1Phases = [
+              { id: 'IDLE', label: '1. จอโถงประตูปิด' },
+              { id: 'PREVIEW', label: '2. เปิดโจทย์ & ชอยส์' },
+              { id: 'ACTIVE', label: '3. จับเวลาวนคิว' },
+              { id: 'REVEALED', label: '4. เฉลยอันดับทั้งหมด' },
+            ];
+            const curId =
+              round.status === 'REVEALED'
+                ? 'REVEALED'
+                : round.status === 'ACTIVE' || round.status === 'LOCKED'
+                ? 'ACTIVE'
+                : round.questionPreviewOpen
+                ? 'PREVIEW'
+                : 'IDLE';
+            const curIdx = g1Phases.findIndex((p) => p.id === curId);
 
-          {/* Poll Mine Turn Duration (20s / 25s / 30s) & Timeout Trigger */}
-          <div className="rounded-xl bg-slate-900 border border-slate-800 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2 text-xs font-bold text-slate-300">
-              <span>⏱️ เวลาต่อตา:</span>
-              {([20, 25, 30] as const).map((sec) => (
-                <button
-                  key={sec}
-                  type="button"
-                  onClick={() => setGame1TurnDuration(sec)}
-                  className={`px-2.5 py-1 rounded-lg font-mono font-black border transition cursor-pointer ${
-                    round.durationSeconds === sec
-                      ? 'bg-amber-400 text-slate-950 border-white'
-                      : 'bg-slate-950 text-slate-300 border-slate-700 hover:border-slate-500'
-                  }`}
-                >
-                  {sec} วิ
-                </button>
-              ))}
-              {subRound === 'SUB3_POLARITY' && (
-                <span className="ml-2 px-2.5 py-1 rounded-lg bg-emerald-950/70 border border-emerald-500/40 text-emerald-300 font-black">
-                  เป้าหมาย: #{round.pollMineExpectedRank ?? 12}
-                </span>
-              )}
-            </div>
+            let g1NextLabel = '▶ เปิดโจทย์ & ตัวเลือก';
+            let g1NextAction = openQuestionPreview;
+            let g1ConfirmWarning: string | null = null;
 
-            {round.status === 'ACTIVE' && snakeOrder.length > 0 && (
-              <SafeActionButton
-                type="button"
-                showSpinner={false}
-                onClick={() => {
-                  const activeTid = snakeOrder[snakeIdx % snakeOrder.length];
-                  if (activeTid) submitPollMinePick(activeTid, null);
-                }}
-                className="px-3 py-1.5 rounded-xl bg-rose-900/80 hover:bg-rose-800 border border-rose-500/60 text-rose-100 text-xs font-black cursor-pointer"
-              >
-                ⏱️ หมดเวลาตานี้ (Timeout -1 🔥)
-              </SafeActionButton>
+            if (round.briefingOpen) {
+              g1NextLabel = '▶ ปิดสไลด์กติกา & เข้าข้อนี้';
+              g1NextAction = () => updateRoundConfig({ briefingOpen: false });
+            } else if (round.doorZoomPaused) {
+              g1NextLabel = `▶ ให้กลุ่มถัดไปตอบ (${currentSnakeTeam ? `Team ${currentSnakeTeam.number}` : 'Next'})`;
+              g1NextAction = advanceGame1SnakeTurn;
+            } else if (curId === 'PREVIEW') {
+              g1NextLabel = `▶ เริ่มจับเวลาเทิร์น (${round.durationSeconds || 25} วิ)`;
+              g1NextAction = () => startTimer();
+            } else if (curId === 'ACTIVE') {
+              g1NextLabel = '▶ เฉลยอันดับทั้งหมด';
+              g1NextAction = handleReveal;
+              if (round.isTimerRunning !== false) {
+                g1ConfirmWarning = 'กำลังจับเวลาวนคิวอยู่';
+              }
+            } else if (curId === 'REVEALED') {
+              g1NextLabel = nextSub ? '▶ ไปข้อถัดไป' : '▶ จบห้อง 1 กลับแผนที่ (ไปห้อง 2)';
+              g1NextAction = handleNext;
+            }
+
+            return (
+              <ShowDirectorBar
+                phases={g1Phases.map((p, idx) => ({
+                  ...p,
+                  active: idx === curIdx,
+                  done: idx < curIdx,
+                }))}
+                nextLabel={g1NextLabel}
+                onNext={g1NextAction}
+                confirmWarning={g1ConfirmWarning}
+                statusBadge={
+                  activeTurnTeamId
+                    ? `คิว: Team ${teams[activeTurnTeamId]?.number}`
+                    : undefined
+                }
+              />
+            );
+          })()}
+
+          {/* Collapsible Manual Jump & Turn Settings (Emergency Recovery Only) */}
+          <div className="rounded-2xl bg-slate-900/80 border border-slate-800 overflow-hidden">
+            <button
+              type="button"
+              onClick={() => setManualOpen((v) => !v)}
+              className="w-full px-4 py-2.5 flex items-center justify-between text-xs font-black text-slate-300 hover:bg-slate-800/70 cursor-pointer"
+            >
+              <span>🔧 ข้ามข้อ / เลือกข้อด้วยมือ &amp; เวลาต่อตา ({round.durationSeconds || 25} วิ)</span>
+              {manualOpen ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+            </button>
+            {manualOpen && (
+              <div className="p-3.5 space-y-3 border-t border-slate-800">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
+                  {(
+                    [
+                      {
+                        sub: 'SUB1_SURVIVAL' as EightDoorsSubRound,
+                        tag: 'ข้อที่ 1 (Top 5)',
+                        title: 'Cyclic Turn 1→2→3→4 (#1–#5)',
+                        subText: 'ถูก +200 ฿, +1 🔥 / พลาด -1 🔥 / 7 กับดัก -200 ฿ ทุกทีม',
+                      },
+                      {
+                        sub: 'SUB2_SNAKE_DRAFT' as EightDoorsSubRound,
+                        tag: 'ข้อที่ 2 (Middle 5)',
+                        title: 'Cyclic Continue (#3–#7)',
+                        subText: 'เริ่มต่อจากทีมถัดไป! ระวัง #1–#2 คือกับดัก',
+                      },
+                      {
+                        sub: 'SUB3_POLARITY' as EightDoorsSubRound,
+                        tag: 'ข้อที่ 3 (Final Online)',
+                        title: 'Sequential #12 ➔ #1 (เล่นบนมือถือ)',
+                        subText: 'เริ่มต่อจากทีมถัดไป! ผิด -1 🔥 & ปิดกลับ • เหลือ <3 บานตกรอบ',
+                      },
+                    ] as const
+                  ).map((item) => {
+                    const active = isOnAir && subRound === item.sub;
+                    return (
+                      <SafeActionButton
+                        key={item.sub}
+                        type="button"
+                        showSpinner={false}
+                        onClick={() => switchEightDoorsSubRound(item.sub)}
+                        className={`p-2.5 rounded-xl border text-left transition ${
+                          active
+                            ? 'bg-emerald-950/70 border-emerald-400 text-white shadow'
+                            : 'bg-slate-900 border-slate-800 text-slate-300 hover:border-slate-600'
+                        }`}
+                      >
+                        <div className="text-[10px] font-mono font-black text-amber-300">{item.tag}</div>
+                        <div className="text-xs font-extrabold mt-0.5">{item.title}</div>
+                        <div className="text-[10px] text-slate-400 mt-0.5">{item.subText}</div>
+                      </SafeActionButton>
+                    );
+                  })}
+                </div>
+
+                <div className="rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-2 text-xs font-bold text-slate-300">
+                    <span>⏱️ เวลาต่อตา:</span>
+                    {([20, 25, 30] as const).map((sec) => (
+                      <button
+                        key={sec}
+                        type="button"
+                        onClick={() => setGame1TurnDuration(sec)}
+                        className={`px-2.5 py-1 rounded-lg font-mono font-black border transition cursor-pointer ${
+                          round.durationSeconds === sec
+                            ? 'bg-amber-400 text-slate-950 border-white'
+                            : 'bg-slate-900 text-slate-300 border-slate-700 hover:border-slate-500'
+                        }`}
+                      >
+                        {sec} วิ
+                      </button>
+                    ))}
+                    {subRound === 'SUB3_POLARITY' && (
+                      <span className="ml-2 px-2.5 py-1 rounded-lg bg-emerald-950/70 border border-emerald-500/40 text-emerald-300 font-black">
+                        เป้าหมาย: #{round.pollMineExpectedRank ?? 12}
+                      </span>
+                    )}
+                  </div>
+
+                  {round.status === 'ACTIVE' && snakeOrder.length > 0 && (
+                    <SafeActionButton
+                      type="button"
+                      showSpinner={false}
+                      onClick={() => {
+                        const activeTid = snakeOrder[snakeIdx % snakeOrder.length];
+                        if (activeTid) submitPollMinePick(activeTid, null);
+                      }}
+                      className="px-3 py-1.5 rounded-xl bg-rose-900/80 hover:bg-rose-800 border border-rose-500/60 text-rose-100 text-xs font-black cursor-pointer"
+                    >
+                      ⏱️ หมดเวลาตานี้ (Timeout -1 🔥)
+                    </SafeActionButton>
+                  )}
+                </div>
+              </div>
             )}
           </div>
 
@@ -447,126 +521,7 @@ export const Game1DoorsWorkspace: React.FC<Game1DoorsWorkspaceProps> = ({
             </div>
           )}
 
-          {/* Shared ShowDirectorBar */}
-          {isOnAir && (() => {
-            const g1Phases = [
-              { id: 'IDLE', label: '1. ซ่อนโจทย์' },
-              { id: 'PREVIEW', label: '2. เปิดโจทย์' },
-              { id: 'ACTIVE', label: '3. จับเวลา' },
-              { id: 'REVEALED', label: '4. เฉลยทั้งหมด' },
-            ];
-            const curId =
-              round.status === 'REVEALED'
-                ? 'REVEALED'
-                : round.status === 'ACTIVE' || round.status === 'LOCKED'
-                ? 'ACTIVE'
-                : round.questionPreviewOpen
-                ? 'PREVIEW'
-                : 'IDLE';
-            const curIdx = g1Phases.findIndex((p) => p.id === curId);
-
-            let g1NextLabel = '▶ เปิดโจทย์ & ตัวเลือก';
-            let g1NextAction = openQuestionPreview;
-            if (curId === 'PREVIEW') {
-              g1NextLabel = `▶ เริ่มจับเวลาเทิร์น (${round.durationSeconds || 25} วิ)`;
-              g1NextAction = () => startTimer();
-            } else if (curId === 'ACTIVE') {
-              g1NextLabel = '▶ เฉลยอันดับทั้งหมด';
-              g1NextAction = handleReveal;
-            } else if (curId === 'REVEALED') {
-              g1NextLabel = nextSub ? '▶ ไปข้อถัดไป' : '▶ จบเกมที่ 1 (สรุปคะแนน)';
-              g1NextAction = handleNext;
-            }
-
-            return (
-              <ShowDirectorBar
-                phases={g1Phases.map((p, idx) => ({
-                  ...p,
-                  active: idx === curIdx,
-                  done: idx < curIdx,
-                }))}
-                nextLabel={g1NextLabel}
-                onNext={g1NextAction}
-                statusBadge={
-                  activeTurnTeamId
-                    ? `คิว: Team ${teams[activeTurnTeamId]?.number}`
-                    : undefined
-                }
-              />
-            );
-          })()}
-
-          {/* 4-Step Linear Wizard */}
-          {isOnAir && (
-            <RoundStepperBar
-              activeStep={activeStep}
-              briefingOpen={Boolean(round.briefingOpen)}
-              onToggleBriefing={() => updateRoundConfig({ briefingOpen: !round.briefingOpen })}
-              previewAction={
-                round.doorZoomPaused
-                  ? undefined
-                  : {
-                      label: round.questionPreviewOpen
-                        ? '👁️ กำลังเปิดคำถาม (ยังไม่จับเวลา)'
-                        : '👁️ เปิดคำถาม (ยังไม่จับเวลา)',
-                      active: Boolean(round.questionPreviewOpen && round.status === 'IDLE'),
-                      disabled: round.status !== 'IDLE',
-                      onClick: openQuestionPreview,
-                    }
-              }
-              step1={{
-                label: '1. โหลด / Standby',
-                sublabel: 'ซ่อนโจทย์ • ล็อกปุ่ม /play',
-                onClick: () => switchEightDoorsSubRound(subRound),
-              }}
-              step2={{
-                label: round.doorZoomPaused
-                  ? `2. ⏭️ ให้กลุ่มถัดไปตอบ (${currentSnakeTeam ? `Team ${currentSnakeTeam.number}` : 'Next'})`
-                  : '2. ▶️ เปิดโจทย์ & ปลดล็อก',
-                sublabel: round.doorZoomPaused
-                  ? `ปิดซูมประตู ${round.lastOpenedDoorKey || ''} • เริ่มจับเวลา 90 วิให้ทีมถัดไป`
-                  : 'ขึ้นจอ /display • เริ่มจับเวลา',
-                disabled: round.status === 'ACTIVE' && !round.doorZoomPaused,
-                loadingText: 'กำลังเริ่ม...',
-                onClick: () => (round.doorZoomPaused ? advanceGame1SnakeTurn() : startTimer()),
-              }}
-              step3={{
-                label:
-                  round.status === 'ACTIVE' && !revealCheck.allowed
-                    ? '3. ⏸️ ล็อกคำตอบ (Pause)'
-                    : '3. ✨ เฉลย & คิดคะแนน',
-                sublabel:
-                  round.status === 'IDLE'
-                    ? 'กรุณากด Step 2 ก่อน'
-                    : round.status === 'ACTIVE' && !revealCheck.allowed
-                    ? revealCheck.reason
-                    : round.status === 'REVEALED'
-                    ? 'เฉลยรอบนี้แล้ว'
-                    : 'หยุดเวลา • แจก/หัก ฿ อัตโนมัติ',
-                disabled: round.status === 'IDLE' || round.status === 'REVEALED',
-                loadingText: 'กำลังดำเนินการ...',
-                onClick:
-                  round.status === 'ACTIVE' && !revealCheck.allowed ? lockRound : handleReveal,
-              }}
-              step4={{
-                label: nextSub
-                  ? '4. ⏭️ ข้อถัดไป (Standby)'
-                  : '4. 🏁 จบเกมที่ 1 ➔ กลับ Lobby & สรุปคะแนน',
-                sublabel: nextSub
-                  ? 'ขึ้นด่านย่อยถัดไปอัตโนมัติ'
-                  : 'กลับหน้า Lobby พร้อมเปิด Popup ตารางคะแนนสะสม',
-                onClick: handleNext,
-              }}
-              secondaryStep3Action={
-                round.status === 'ACTIVE' && !revealCheck.allowed
-                  ? {
-                      label: '⚡ บังคับเฉลยเลย (Override)',
-                      onClick: handleReveal,
-                    }
-                  : undefined
-              }
-            />
-          )}
+          {/* Live Turn Status, Team Torches/Coins & Proxy Door Picker */}
 
           {/* Prominent Next-Team Banner when paused on Door Zoom Reveal */}
           {isOnAir && round.doorZoomPaused && (

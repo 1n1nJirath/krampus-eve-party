@@ -3405,38 +3405,106 @@ export const TeamController: React.FC = () => {
                   </div>
                 )}
 
+                {/* MINIGAME_RULES */}
+                {lms.phase === 'MINIGAME_RULES' && (
+                  <div className="flex-1 flex flex-col items-center justify-center rounded-3xl bg-slate-900 border-2 border-[#C89D54] p-6 text-center gap-3">
+                    <div className="text-5xl">📖</div>
+                    <h3 className="text-xl font-black text-[#F6C76A]">
+                      กำลังอธิบายกติกามินิเกมบนจอกลาง...
+                    </h3>
+                    <p className="text-sm text-slate-300">
+                      ฟังกติกาให้ดี ทั้งทีมบนลานประหารและทีมนอกลานมีบทบาททุกคน!
+                    </p>
+                  </div>
+                )}
+
                 {/* PART1_MINIGAME */}
                 {lms.phase === 'PART1_MINIGAME' && (
                   <div className="flex-1 flex flex-col justify-center gap-3">
-                    {/* Death Dice */}
+                    {/* Death Dice (Killing Floor vs Safe/Ghost Spectator Spell Vote) */}
+                    {lms.activeMinigame === 'DEATH_DICE' && (!myState.inKillingFloor || myState.isGhost) && (
+                      <div className="rounded-3xl bg-[#2B1B24] border-2 border-[#C89D54] p-5 text-center space-y-3">
+                        <h3 className="text-lg font-black text-[#F6C76A]">
+                          🔮 ร่ายมนต์เปลี่ยนแต้มลูกเต๋า Krampus!
+                        </h3>
+                        <p className="text-xs text-slate-300">
+                          เสียงข้างมากจะเปลี่ยนแต้มครามปุสในช็อตสุดท้าย! (ไม่มีเพดาน ทะลุ 7–8 ได้!)
+                        </p>
+                        <div className="grid grid-cols-1 gap-3">
+                          <SafeActionButton
+                            type="button"
+                            disabled={isAnyActionPending || Boolean(lms.krampusRolled)}
+                            loadingText="กำลังร่ายมนต์..."
+                            onClick={() =>
+                              lmsMinigameAction(selectedTeamId, {
+                                subType: 'DEATH_DICE_VOTE',
+                                modifier: 1,
+                              })
+                            }
+                            className={`min-h-[56px] py-3.5 rounded-2xl border-2 font-black text-base flex items-center justify-center gap-2 disabled:opacity-60 ${
+                              lms.deathDiceSpectatorVotes?.[selectedTeamId] === 1
+                                ? 'bg-rose-600 text-white border-amber-300 shadow-[0_0_20px_rgba(225,29,72,0.7)]'
+                                : 'bg-rose-950/70 text-rose-200 border-rose-500'
+                            }`}
+                          >
+                            🔥 เสริมมนต์ Krampus (+1 แต้ม)
+                          </SafeActionButton>
+                          <SafeActionButton
+                            type="button"
+                            disabled={isAnyActionPending || Boolean(lms.krampusRolled)}
+                            loadingText="กำลังร่ายมนต์..."
+                            onClick={() =>
+                              lmsMinigameAction(selectedTeamId, {
+                                subType: 'DEATH_DICE_VOTE',
+                                modifier: -1,
+                              })
+                            }
+                            className={`min-h-[56px] py-3.5 rounded-2xl border-2 font-black text-base flex items-center justify-center gap-2 disabled:opacity-60 ${
+                              lms.deathDiceSpectatorVotes?.[selectedTeamId] === -1
+                                ? 'bg-sky-500 text-slate-950 border-white shadow-[0_0_20px_rgba(56,189,248,0.7)]'
+                                : 'bg-sky-950/70 text-sky-200 border-sky-500'
+                            }`}
+                          >
+                            ❄️ คลายมนต์ Krampus (-1 แต้ม)
+                          </SafeActionButton>
+                        </div>
+                        {lms.deathDiceSpectatorVotes?.[selectedTeamId] && (
+                          <div className="text-xs font-black text-emerald-300 pt-1">
+                            ✓ ล็อกมนต์เรียบร้อย! รอครามปุสปลดโซ่เต๋า 2 ลูกบนจอใหญ่...
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Death Dice (Killing Floor Individual Colored Die Roll) */}
                     {lms.activeMinigame === 'DEATH_DICE' && myState.inKillingFloor && !myState.isGhost && (
                       <div className="rounded-3xl bg-[#2B1B24] border-2 border-[#C89D54] p-5 text-center space-y-4">
                         <h3 className="text-lg font-black text-[#F6C76A]">
-                          🎲 ทอยเต๋า 3 มิติแข่ง Krampus!
+                          🎲 ทอยเต๋าประจำทีมสู้กับครามปุส!
                         </h3>
-                        <div className="flex justify-center">
+                        <div className="flex justify-center py-2">
                           <Dice3DCube
                             value={lms.teamDiceRolls[selectedTeamId]}
-                            size={96}
-                            label={
-                              lms.teamDiceRolls[selectedTeamId]
-                                ? `ทีมคุณทอยได้ ${lms.teamDiceRolls[selectedTeamId]} แต้ม`
-                                : 'กดปุ่มด้านล่างเพื่อทอยลูกเต๋า'
-                            }
+                            size={112}
+                            variant={selectedTeamId}
                           />
                         </div>
-                        {!lms.teamDiceRolls[selectedTeamId] && (
+                        {!lms.teamDiceRolls[selectedTeamId] ? (
                           <SafeActionButton
                             type="button"
-                            disabled={isAnyActionPending}
+                            disabled={isAnyActionPending || Boolean(lms.krampusRolled)}
                             loadingText="กำลังทอยเต๋า..."
                             onClick={() =>
                               lmsMinigameAction(selectedTeamId, { subType: 'DEATH_DICE' })
                             }
-                            className="w-full min-h-[52px] py-4 rounded-2xl bg-[#F6C76A] hover:bg-[#C89D54] text-[#120D0D] font-black text-xl border-2 border-white flex items-center justify-center gap-2 disabled:opacity-60"
+                            className="w-full min-h-[56px] py-4 rounded-2xl bg-[#F6C76A] hover:bg-[#C89D54] text-[#120D0D] font-black text-xl border-2 border-white flex items-center justify-center gap-2 disabled:opacity-60 shadow-lg"
                           >
-                            🎲 กดทอยลูกเต๋า!
+                            🎲 กดทอยเต๋าประจำทีม!
                           </SafeActionButton>
+                        ) : (
+                          <div className="rounded-2xl bg-slate-950/75 border border-amber-400/50 px-4 py-3 text-sm font-bold text-[#F3E8D2]">
+                            ⏳ รอทีมอื่นทอย &amp; ทีมนอกลานร่ายมนต์ให้ครบ ก่อนครามปุสปลดโซ่เต๋า!
+                          </div>
                         )}
                       </div>
                     )}
@@ -3818,10 +3886,46 @@ export const TeamController: React.FC = () => {
                       </div>
                     )}
 
-                    {(((lms.activeMinigame === 'DEATH_DICE' || lms.activeMinigame === 'SPLIT_OR_STEAL') &&
-                      (!myState.inKillingFloor || myState.isGhost)) ||
-                      (lms.activeMinigame === 'DARE_VOTE' && myState.inKillingFloor && !lms.dareTieBreakerActive) ||
-                      (lms.activeMinigame === 'DARE_VOTE' && lms.dareTieBreakerActive && (!myState.inKillingFloor || myState.isGhost))) && (
+                    {/* Split or Steal: Safe & Ghost Spectator Prediction (+100 ฿) */}
+                    {lms.activeMinigame === 'SPLIT_OR_STEAL' && (!myState.inKillingFloor || myState.isGhost) && (
+                      <div className="rounded-3xl bg-[#2B1B24] border-2 border-[#C89D54] p-5 text-center space-y-3">
+                        <h3 className="text-lg font-black text-[#F6C76A]">
+                          🔮 ทายผลลานประหาร (ทายถูก +100 ฿!)
+                        </h3>
+                        <div className="grid grid-cols-1 gap-2.5">
+                          {(
+                            [
+                              { id: 'ALL_SPLIT', label: '🤝 แบ่งกันหมด (All Split)' },
+                              { id: 'MIXED', label: '🗡️ มีคนหักหลัง (Mixed Split & Steal)' },
+                              { id: 'ALL_STEAL', label: '💥 แย่งชนกันยับ (All Steal)' },
+                            ] as const
+                          ).map((opt) => (
+                            <SafeActionButton
+                              key={opt.id}
+                              type="button"
+                              disabled={isAnyActionPending}
+                              loadingText="กำลังส่งคำทาย..."
+                              onClick={() =>
+                                lmsMinigameAction(selectedTeamId, {
+                                  subType: 'SPLIT_STEAL_PREDICT',
+                                  prediction: opt.id,
+                                })
+                              }
+                              className={`min-h-[50px] py-3 px-4 rounded-2xl border-2 font-black text-sm flex items-center justify-center gap-2 disabled:opacity-60 ${
+                                lms.splitStealPredictions?.[selectedTeamId] === opt.id
+                                  ? 'bg-[#F6C76A] text-[#120D0D] border-white'
+                                  : 'bg-slate-900 text-[#FFF6EA] border-[#C89D54]/50'
+                              }`}
+                            >
+                              {opt.label}
+                            </SafeActionButton>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {(((lms.activeMinigame === 'DARE_VOTE' && myState.inKillingFloor && !lms.dareTieBreakerActive) ||
+                      (lms.activeMinigame === 'DARE_VOTE' && lms.dareTieBreakerActive && (!myState.inKillingFloor || myState.isGhost)))) && (
                       <div className="rounded-3xl bg-slate-900 border border-slate-700 p-6 text-center text-sm font-bold text-slate-300">
                         👀 ดูเหตุการณ์สดบนหน้าเวทีและจอใหญ่!
                       </div>

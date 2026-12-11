@@ -131,6 +131,7 @@ export const MonitorSidebar: React.FC = () => {
   const [imageCaptionDraft, setImageCaptionDraft] = useState(
     state.imageOverlayCaption || 'ภาพประกอบโจทย์ / เฉลย'
   );
+  const [sidebarTab, setSidebarTab] = useState<'TEAMS' | 'MEDIA'>('TEAMS');
 
   const phaseMeta = {
     BRIEFING: {
@@ -377,6 +378,34 @@ export const MonitorSidebar: React.FC = () => {
         </div>
       </div>
 
+      {/* SIDEBAR TABS: TEAMS/PROXY vs SOUND/BROADCAST */}
+      <div className="grid grid-cols-2 gap-1.5 bg-slate-900/90 border border-slate-800 p-1 rounded-xl">
+        <button
+          type="button"
+          onClick={() => setSidebarTab('TEAMS')}
+          className={`py-1.5 px-2 rounded-lg text-[11px] font-black transition ${
+            sidebarTab === 'TEAMS'
+              ? 'bg-amber-400 text-slate-950 shadow'
+              : 'text-slate-300 hover:text-white hover:bg-slate-800/70'
+          }`}
+        >
+          👥 ทีม &amp; ตอบแทน
+        </button>
+        <button
+          type="button"
+          onClick={() => setSidebarTab('MEDIA')}
+          className={`py-1.5 px-2 rounded-lg text-[11px] font-black transition ${
+            sidebarTab === 'MEDIA'
+              ? 'bg-amber-400 text-slate-950 shadow'
+              : 'text-slate-300 hover:text-white hover:bg-slate-800/70'
+          }`}
+        >
+          🔊 เสียง &amp; ประกาศ
+        </button>
+      </div>
+
+      {sidebarTab === 'TEAMS' && (
+        <>
       {/* 2. GM OMNISCIENCE & ANSWER SIMULATOR / EDITOR */}
       <div className="rounded-2xl bg-slate-900 border border-slate-800 p-3 space-y-2.5">
         <div className="flex items-center justify-between gap-1">
@@ -1181,22 +1210,89 @@ export const MonitorSidebar: React.FC = () => {
                         {lms.phase === 'PART1_MINIGAME' && (
                           <div className="space-y-1.5">
                             {lms.activeMinigame === 'DEATH_DICE' && (
-                              <div className="flex items-center justify-between gap-1">
-                                <span className="text-[10px] text-amber-300 font-bold">
-                                  {lmsState.inKillingFloor && !lmsState.isGhost
-                                    ? `🎲 แต้มเต๋า: ${lms.teamDiceRolls[tid] ?? 'ยังไม่ทอย'}`
-                                    : '🛡️ รอดอยู่โซนปลอดภัย'}
-                                </span>
-                                {lmsState.inKillingFloor && !lmsState.isGhost && (
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      lmsMinigameAction(tid, { subType: 'DEATH_DICE' })
-                                    }
-                                    className="px-2.5 py-0.5 rounded bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-[10px]"
-                                  >
-                                    🎲 ทอยเต๋าแทน
-                                  </button>
+                              <div className="space-y-1.5">
+                                {lmsState.inKillingFloor && !lmsState.isGhost ? (
+                                  <>
+                                    <div className="flex items-center justify-between gap-1">
+                                      <span className="text-[10px] text-amber-300 font-bold">
+                                        🎲 แต้มเต๋า: {lms.teamDiceRolls[tid] ?? 'ยังไม่ทอย'}
+                                      </span>
+                                      <button
+                                        type="button"
+                                        disabled={Boolean(lms.krampusRolled)}
+                                        onClick={() =>
+                                          lmsMinigameAction(tid, { subType: 'DEATH_DICE' })
+                                        }
+                                        className="px-2 py-0.5 rounded bg-amber-500 hover:bg-amber-400 disabled:opacity-40 text-slate-950 font-black text-[10px]"
+                                      >
+                                        🎲 สุ่มทอยแทน
+                                      </button>
+                                    </div>
+                                    <div className="flex items-center gap-1">
+                                      {[1, 2, 3, 4, 5, 6].map((n) => (
+                                        <button
+                                          key={n}
+                                          type="button"
+                                          disabled={Boolean(lms.krampusRolled)}
+                                          onClick={() =>
+                                            lmsMinigameAction(tid, {
+                                              subType: 'DEATH_DICE',
+                                              value: n,
+                                            })
+                                          }
+                                          className={`flex-1 py-0.5 rounded text-[10px] font-mono font-black border disabled:opacity-40 ${
+                                            lms.teamDiceRolls[tid] === n
+                                              ? 'bg-amber-400 text-slate-950 border-white'
+                                              : 'bg-slate-800 text-slate-200 border-slate-700 hover:border-amber-400'
+                                          }`}
+                                        >
+                                          {n}
+                                        </button>
+                                      ))}
+                                    </div>
+                                  </>
+                                ) : (
+                                  <div className="flex items-center justify-between gap-1">
+                                    <span className="text-[10px] text-purple-300 font-bold">
+                                      🔮 โหวตมนต์นอกลาน:
+                                    </span>
+                                    <div className="flex items-center gap-1">
+                                      <button
+                                        type="button"
+                                        disabled={Boolean(lms.krampusRolled)}
+                                        onClick={() =>
+                                          lmsMinigameAction(tid, {
+                                            subType: 'DEATH_DICE_VOTE',
+                                            modifier: 1,
+                                          })
+                                        }
+                                        className={`px-2 py-0.5 rounded text-[10px] font-black disabled:opacity-40 ${
+                                          lms.deathDiceSpectatorVotes?.[tid] === 1
+                                            ? 'bg-rose-600 text-white'
+                                            : 'bg-slate-800 text-rose-300 hover:bg-rose-900'
+                                        }`}
+                                      >
+                                        🔥 +1
+                                      </button>
+                                      <button
+                                        type="button"
+                                        disabled={Boolean(lms.krampusRolled)}
+                                        onClick={() =>
+                                          lmsMinigameAction(tid, {
+                                            subType: 'DEATH_DICE_VOTE',
+                                            modifier: -1,
+                                          })
+                                        }
+                                        className={`px-2 py-0.5 rounded text-[10px] font-black disabled:opacity-40 ${
+                                          lms.deathDiceSpectatorVotes?.[tid] === -1
+                                            ? 'bg-sky-600 text-white'
+                                            : 'bg-slate-800 text-sky-300 hover:bg-sky-900'
+                                        }`}
+                                      >
+                                        ❄️ -1
+                                      </button>
+                                    </div>
+                                  </div>
                                 )}
                               </div>
                             )}
@@ -1644,7 +1740,11 @@ export const MonitorSidebar: React.FC = () => {
           </div>
         )}
       </div>
+        </>
+      )}
 
+      {sidebarTab === 'MEDIA' && (
+        <>
       {/* 4. QUICK BROADCAST */}
       <div className="rounded-2xl bg-slate-900 border border-slate-800 p-3 space-y-2">
         <div className="text-[11px] font-extrabold text-red-400 uppercase flex items-center gap-1.5">
@@ -1941,6 +2041,8 @@ export const MonitorSidebar: React.FC = () => {
           </div>
         )}
       </div>
+        </>
+      )}
     </aside>
   );
 };

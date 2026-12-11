@@ -113,9 +113,11 @@ import {
   applyGame4Part1TriviaReveal,
   enterGame4AutoMinigame,
   generateHiddenStatementsMap,
+  getDeathDiceReadiness,
   resolveGame4Minigame,
   resolveGame4Part2Round,
   startGame4Part2Escape,
+  triggerKrampusDeathDiceRoll,
 } from '../logic/game4';
 import {
   applyLmsPart1TriviaReveal,
@@ -837,13 +839,12 @@ interface GameContextValue {
   revealLastManPart1Trivia: () => void;
   autoResolveMiseryPull: () => void;
   enterLastManBlackMarket: () => void;
+  enterLastManMinigameRules: () => void;
   enterLastManMinigame: () => void;
   rollKrampusDeathDice: () => void;
   revealLastManMinigame: () => void;
   advanceFromLastManMinigame: () => void;
   triggerLastManFreezeWarning: () => void;
-  penalizeLastManCurseViolation: (teamId: TeamId) => void;
-  rollRandomCursesForKillingFloor: () => void;
   startLastManPart2Escape: () => void;
   openLastManPart2Question: () => void;
   revealLastManPart2Question: () => void;
@@ -860,17 +861,22 @@ interface GameContextValue {
         | 'POISON_SET'
         | 'CHALICE_PICK'
         | 'SPLIT_STEAL'
+        | 'SPLIT_STEAL_PREDICT'
         | 'DARE_VOTE'
         | 'DARE_TIE_SPIN'
         | 'DEATH_DICE'
+        | 'DEATH_DICE_VOTE'
         | 'AMIDAKUJI_PICK_LANE'
         | 'AMIDAKUJI_PLACE_RUNG';
       chalices?: number[];
       chalice?: number;
       choice?: 'SPLIT' | 'STEAL';
+      prediction?: 'ALL_SPLIT' | 'MIXED' | 'ALL_STEAL';
       vote?: 'SPARE' | 'EXECUTE';
       confirm?: boolean;
       result?: 'SURVIVE' | 'EXECUTE';
+      modifier?: 1 | -1;
+      value?: number;
       lane?: number;
       row?: number;
       gap?: number;
@@ -4609,6 +4615,29 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     });
   }, [commitState, getAuthoritativeNow]);
 
+  const enterLastManMinigameRules = useCallback(() => {
+    soundFX.playTick(false);
+    commitState((prev) => {
+      const lms = prev.round.lastMan;
+      if (!lms || !lms.activeMinigame) return prev;
+      return {
+        ...prev,
+        round: {
+          ...prev.round,
+          status: 'IDLE',
+          isTimerRunning: false,
+          timerStartedAt: null,
+          timerEndAt: null,
+          timerRemainingMs: 30 * 1000,
+          lastMan: {
+            ...lms,
+            phase: 'MINIGAME_RULES',
+          },
+        },
+      };
+    });
+  }, [commitState]);
+
   const enterLastManMinigame = useCallback(() => {
     const now = getAuthoritativeNow();
     soundFX.playTick(true);
@@ -4620,23 +4649,29 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [commitState, getAuthoritativeNow]);
 
   const rollKrampusDeathDice = useCallback(() => {
-    soundFX.playReveal();
+    const now = getAuthoritativeNow();
     commitState((prev) => {
-      const lms = prev.round.lastMan ? structuredClone(prev.round.lastMan) : null;
-      if (!lms) return prev;
-      lms.krampusDiceRoll = Math.floor(Math.random() * 6) + 1;
-      return {
-        ...prev,
-        round: { ...prev.round, lastMan: lms },
-      };
+      const lms = prev.round.lastMan;
+      if (!lms || lms.activeMinigame !== 'DEATH_DICE' || lms.krampusRolled) return prev;
+      const readiness = getDeathDiceReadiness(prev, now);
+      if (!readiness.canRollKrampusDice) return prev;
+      soundFX.playDeathDiceChainsShatter();
+      return triggerKrampusDeathDiceRoll(prev, now);
     });
-  }, [commitState]);
+  }, [commitState, getAuthoritativeNow]);
 
   const revealLastManMinigame = useCallback(() => {
     const now = getAuthoritativeNow();
-    soundFX.playReveal();
     commitState((prev) => {
-      if (!prev.round.lastMan) return prev;
+      const lms = prev.round.lastMan;
+      if (!lms) return prev;
+      if (lms.activeMinigame === 'DEATH_DICE' && !lms.krampusRolled) {
+        const readiness = getDeathDiceReadiness(prev, now);
+        if (!readiness.canRollKrampusDice) return prev;
+        soundFX.playDeathDiceChainsShatter();
+        return triggerKrampusDeathDiceRoll(prev, now);
+      }
+      soundFX.playReveal();
       return resolveGame4Minigame(prev, now);
     });
   }, [commitState, getAuthoritativeNow]);
@@ -4722,56 +4757,6 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       krampusAlertMessage: '🗿 KRAMPUS มองอยู่! ทีมต้องสาปหยุดนิ่งเป็นรูปปั้น 3 วินาที!',
     }));
   }, [commitState]);
-
-  const penalizeLastManCurseViolation = useCallback(
-    (teamId: TeamId) => {
-      const now = getAuthoritativeNow();
-      soundFX.playCoinChange(false);
-      commitState((prev) => {
-        const next = structuredClone(prev);
-        const lms = next.round.lastMan;
-        const ts = lms?.teamStates?.[teamId];
-        if (!lms || !ts || ts.isGhost) return prev;
-        ts.hearts = Math.max(0, ts.hearts - 1);
-        if (ts.hearts <= 0) ts.isGhost = true;
-        pushLmsFeed(
-          next,
-          now,
-          '⚡',
-          `${next.teams[teamId].icon} ${next.teams[teamId].name} ทำผิดกติกาคำสาป! (-1 ❤️)`
-        );
-        return next;
-      });
-    },
-    [commitState, getAuthoritativeNow]
-  );
-
-  const rollRandomCursesForKillingFloor = useCallback(() => {
-    const now = getAuthoritativeNow();
-    soundFX.playReveal();
-    commitState((prev) => {
-      const next = structuredClone(prev);
-      const lms = next.round.lastMan;
-      if (!lms) return prev;
-      const curseKeys = Object.keys(CURSE_CATALOG) as Array<keyof typeof CURSE_CATALOG>;
-      const active = getActiveTeamIds(next.teams);
-      const kfTeams = active.filter(
-        (tid) => !lms.teamStates[tid].isGhost && lms.teamStates[tid].inKillingFloor
-      );
-      kfTeams.forEach((tid) => {
-        const picked = curseKeys[Math.floor(Math.random() * curseKeys.length)];
-        lms.teamStates[tid].activeCurse = picked;
-        pushLmsFeed(
-          next,
-          now,
-          CURSE_CATALOG[picked].icon,
-          `Team ${next.teams[tid].number} ➔ ติดคำสาป ${CURSE_CATALOG[picked].name}`
-        );
-      });
-      lms.curseRolledThisRound = true;
-      return next;
-    });
-  }, [commitState, getAuthoritativeNow]);
 
   const openLastManPart2Question = useCallback(() => {
     if (!acquireActionLock('host:openLastManPart2Question', 450)) return;
@@ -4925,11 +4910,29 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     (
       teamId: TeamId,
       payload: {
-        subType: 'POISON_SET' | 'CHALICE_PICK' | 'SPLIT_STEAL' | 'DARE_VOTE' | 'DEATH_DICE';
+        subType:
+          | 'POISON_SET'
+          | 'CHALICE_PICK'
+          | 'SPLIT_STEAL'
+          | 'SPLIT_STEAL_PREDICT'
+          | 'DARE_VOTE'
+          | 'DARE_TIE_SPIN'
+          | 'DEATH_DICE'
+          | 'DEATH_DICE_VOTE'
+          | 'AMIDAKUJI_PICK_LANE'
+          | 'AMIDAKUJI_PLACE_RUNG';
         chalices?: number[];
         chalice?: number;
         choice?: 'SPLIT' | 'STEAL';
+        prediction?: 'ALL_SPLIT' | 'MIXED' | 'ALL_STEAL';
         vote?: 'SPARE' | 'EXECUTE';
+        confirm?: boolean;
+        result?: 'SURVIVE' | 'EXECUTE';
+        modifier?: 1 | -1;
+        value?: number;
+        lane?: number;
+        row?: number;
+        gap?: number;
       }
     ) => {
       soundFX.playSubmit();
@@ -5675,13 +5678,12 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         revealLastManPart1Trivia,
         autoResolveMiseryPull,
         enterLastManBlackMarket,
+        enterLastManMinigameRules,
         enterLastManMinigame,
         rollKrampusDeathDice,
         revealLastManMinigame,
         advanceFromLastManMinigame,
         triggerLastManFreezeWarning,
-        penalizeLastManCurseViolation,
-        rollRandomCursesForKillingFloor,
         startLastManPart2Escape,
         openLastManPart2Question,
         revealLastManPart2Question,

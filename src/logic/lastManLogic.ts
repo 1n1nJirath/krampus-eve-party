@@ -224,6 +224,8 @@ export function applyLmsMinigameAction(
     lane?: number;
     row?: number;
     gap?: number;
+    modifier?: 1 | -1;
+    prediction?: 'ALL_SPLIT' | 'MIXED' | 'ALL_STEAL';
   },
   now: number = Date.now()
 ): boolean {
@@ -276,10 +278,19 @@ export function applyLmsMinigameAction(
       `Team ${teamNum} ➔ กงล้อตัดสิน: ${outcome === 'SURVIVE' ? 'รอด!' : 'ไม่รอด!'}`
     );
   } else if (payload.subType === 'DEATH_DICE') {
-    if (!lms.teamDiceRolls[teamId]) {
+    if (lms.krampusRolled) return false;
+    const ts = lms.teamStates[teamId];
+    if (!ts || ts.isGhost || !ts.inKillingFloor) return false;
+    const forcedVal =
+      typeof (payload as { value?: number }).value === 'number' &&
+      (payload as { value?: number }).value! >= 1 &&
+      (payload as { value?: number }).value! <= 6
+        ? Math.round((payload as { value?: number }).value!)
+        : null;
+    if (!lms.teamDiceRolls[teamId] || forcedVal !== null) {
       lms.teamDiceRolls = {
         ...lms.teamDiceRolls,
-        [teamId]: Math.floor(Math.random() * 6) + 1,
+        [teamId]: forcedVal ?? Math.floor(Math.random() * 6) + 1,
       };
     }
   } else if (payload.subType === 'AMIDAKUJI_PICK_LANE' && typeof payload.lane === 'number') {
@@ -316,6 +327,24 @@ export function applyLmsMinigameAction(
       '🌉',
       `Team ${teamNum} ➔ วางสะพานขวางแถว ${payload.row + 1}`
     );
+  } else if (
+    payload.subType === 'DEATH_DICE_VOTE' &&
+    (payload.modifier === 1 || payload.modifier === -1)
+  ) {
+    if (lms.krampusRolled) return false;
+    const ts = lms.teamStates[teamId];
+    if (!ts || (ts.inKillingFloor && !ts.isGhost)) return false;
+    lms.deathDiceSpectatorVotes = {
+      ...(lms.deathDiceSpectatorVotes || {}),
+      [teamId]: payload.modifier,
+    };
+  } else if (payload.subType === 'SPLIT_STEAL_PREDICT' && payload.prediction) {
+    const ts = lms.teamStates[teamId];
+    if (!ts || (ts.inKillingFloor && !ts.isGhost)) return false;
+    lms.splitStealPredictions = {
+      ...(lms.splitStealPredictions || {}),
+      [teamId]: payload.prediction,
+    };
   }
   return true;
 }

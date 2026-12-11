@@ -4,6 +4,7 @@
 // so audio can NEVER get stuck or drone indefinitely.
 
 export type BgmTrack = 'LOUNGE' | 'SUSPENSE' | 'PANIC' | 'VICTORY' | 'OFF';
+export type Game4BgmMode = 'OFF' | 'PART1_TRIVIA' | 'MINIGAME' | 'PART2_NORMAL' | 'PART2_CLIMAX' | 'FINALE';
 
 const MAIN_BGM_FILE = '/audio/bgm-lounge.mp3';
 
@@ -36,6 +37,9 @@ class BgmManager {
   private noteStep: number = 0;
   private duckTimer: ReturnType<typeof setTimeout> | null = null;
   private isDucked: boolean = false;
+  private game4Mode: Game4BgmMode = 'OFF';
+  private game4LoopTimer: ReturnType<typeof setInterval> | null = null;
+  private game4Step: number = 0;
 
   constructor() {
     if (typeof window !== 'undefined') {
@@ -241,6 +245,7 @@ class BgmManager {
       }
     }
     this.stopFallbackSynth();
+    this.stopGame4TensionSynth();
     this.notify();
   }
 
@@ -292,7 +297,200 @@ class BgmManager {
       return;
     }
     if (!this.autoMode) return;
+    if (this.game4Mode !== 'OFF') return;
     this.playTrack('LOUNGE');
+  }
+
+  /**
+   * Adaptive Dark Gothic Tension BGM for Game 4 & Finale (only on /display).
+   * Strictly honors BGM mute toggle and volume slider with guaranteed cleanup.
+   */
+  public setGame4BgmMode(mode: Game4BgmMode) {
+    if (mode === this.game4Mode && (mode === 'OFF' || this.game4LoopTimer !== null)) {
+      return;
+    }
+    this.game4Mode = mode;
+    this.stopGame4TensionSynth();
+
+    if (mode === 'OFF' || !this.isEffectivelyAllowed() || !this.autoMode) {
+      if (mode === 'OFF' && this.isEffectivelyAllowed() && this.autoMode) {
+        this.playTrack('LOUNGE');
+      }
+      return;
+    }
+
+    if (this.audioElement && !this.audioElement.paused) {
+      try {
+        this.audioElement.pause();
+      } catch {
+        // ignore
+      }
+    }
+    this.stopFallbackSynth();
+    this.initSynthContext();
+    if (!this.audioCtx || !this.synthGain) return;
+
+    if (mode === 'FINALE') {
+      this.playFinaleVictoryFanfare();
+      return;
+    }
+
+    const intervalMs =
+      mode === 'PART1_TRIVIA'
+        ? 416
+        : mode === 'MINIGAME'
+        ? 288
+        : mode === 'PART2_CLIMAX'
+        ? 220
+        : 268;
+
+    const minorNotes = [220.0, 261.63, 329.63, 349.23, 329.63, 261.63, 246.94, 329.63];
+    const climaxNotes = [220.0, 329.63, 349.23, 415.3, 440.0, 349.23, 329.63, 246.94];
+
+    const tick = () => {
+      if (!this.isEffectivelyAllowed() || this.game4Mode === 'OFF' || !this.audioCtx || !this.synthGain) {
+        this.stopGame4TensionSynth();
+        return;
+      }
+      const ctx = this.audioCtx;
+      const now = ctx.currentTime;
+      const step = this.game4Step++;
+      const vol = this.isDucked ? this.volume * 0.08 : this.volume;
+      this.synthGain.gain.setValueAtTime(Math.max(0.001, vol * 0.22), now);
+
+      const notes = mode === 'PART2_CLIMAX' ? climaxNotes : minorNotes;
+      const freq = notes[step % notes.length];
+
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = mode === 'PART2_CLIMAX' ? 'sawtooth' : 'triangle';
+      osc.frequency.setValueAtTime(mode === 'PART2_CLIMAX' ? freq * 1.5 : freq, now);
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(mode === 'PART2_CLIMAX' ? 0.26 : 0.34, now + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, now + (mode === 'PART2_CLIMAX' ? 0.16 : 0.32));
+      osc.connect(g);
+      g.connect(this.synthGain);
+      this.activeOscillators.add(osc);
+      osc.onended = () => {
+        this.activeOscillators.delete(osc);
+        try {
+          osc.disconnect();
+          g.disconnect();
+        } catch {
+          // ignore
+        }
+      };
+      osc.start(now);
+      osc.stop(now + 0.35);
+
+      const beatHit =
+        mode === 'PART1_TRIVIA' ? step % 2 === 0 : mode === 'MINIGAME' || step % 2 === 0;
+      if (beatHit) {
+        const bass = ctx.createOscillator();
+        const bg = ctx.createGain();
+        bass.type = 'sine';
+        const startHz = mode === 'MINIGAME' ? 92 : 64;
+        bass.frequency.setValueAtTime(startHz, now);
+        bass.frequency.exponentialRampToValueAtTime(32, now + 0.16);
+        bg.gain.setValueAtTime(0.42, now);
+        bg.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+        bass.connect(bg);
+        bg.connect(this.synthGain);
+        this.activeOscillators.add(bass);
+        bass.onended = () => {
+          this.activeOscillators.delete(bass);
+          try {
+            bass.disconnect();
+            bg.disconnect();
+          } catch {
+            // ignore
+          }
+        };
+        bass.start(now);
+        bass.stop(now + 0.2);
+      }
+    };
+
+    tick();
+    this.game4LoopTimer = setInterval(tick, intervalMs);
+  }
+
+  private playFinaleVictoryFanfare() {
+    if (!this.audioCtx || !this.synthGain || !this.isEffectivelyAllowed()) return;
+    const ctx = this.audioCtx;
+    const now = ctx.currentTime;
+    const vol = Math.max(0.001, this.volume * 0.28);
+    this.synthGain.gain.setValueAtTime(vol, now);
+
+    const chord = [
+      { f: 523.25, t: 0, d: 0.28 },
+      { f: 659.25, t: 0.14, d: 0.28 },
+      { f: 783.99, t: 0.28, d: 0.32 },
+      { f: 1046.5, t: 0.44, d: 0.9 },
+      { f: 523.25, t: 0.44, d: 0.9 },
+    ];
+    chord.forEach((n) => {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(n.f, now + n.t);
+      g.gain.setValueAtTime(0.001, now + n.t);
+      g.gain.linearRampToValueAtTime(0.45, now + n.t + 0.03);
+      g.gain.exponentialRampToValueAtTime(0.001, now + n.t + n.d);
+      osc.connect(g);
+      g.connect(this.synthGain!);
+      this.activeOscillators.add(osc);
+      osc.onended = () => {
+        this.activeOscillators.delete(osc);
+        try {
+          osc.disconnect();
+          g.disconnect();
+        } catch {
+          // ignore
+        }
+      };
+      osc.start(now + n.t);
+      osc.stop(now + n.t + n.d + 0.05);
+    });
+  }
+
+  public playWastedBassDrop() {
+    if (!this.isEffectivelyAllowed()) return;
+    this.initSynthContext();
+    if (!this.audioCtx || !this.synthGain) return;
+    const ctx = this.audioCtx;
+    const now = ctx.currentTime;
+    this.synthGain.gain.setValueAtTime(Math.max(0.001, this.volume * 0.35), now);
+
+    const sub = ctx.createOscillator();
+    const g = ctx.createGain();
+    sub.type = 'sine';
+    sub.frequency.setValueAtTime(115, now);
+    sub.frequency.exponentialRampToValueAtTime(28, now + 0.75);
+    g.gain.setValueAtTime(0.75, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.8);
+    sub.connect(g);
+    g.connect(this.synthGain);
+    this.activeOscillators.add(sub);
+    sub.onended = () => {
+      this.activeOscillators.delete(sub);
+      try {
+        sub.disconnect();
+        g.disconnect();
+      } catch {
+        // ignore
+      }
+    };
+    sub.start(now);
+    sub.stop(now + 0.85);
+  }
+
+  private stopGame4TensionSynth() {
+    if (this.game4LoopTimer) {
+      clearInterval(this.game4LoopTimer);
+      this.game4LoopTimer = null;
+    }
+    this.game4Step = 0;
   }
 
   // --- Self-Terminating Dark-Christmas Music Box Arpeggio Fallback ---
