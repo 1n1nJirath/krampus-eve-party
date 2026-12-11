@@ -171,48 +171,40 @@ export interface GachaEffectMeta {
 export const CHRONO_GACHA_EFFECTS: readonly GachaEffectMeta[] = [
   {
     id: 'FALSE_STOP_BOUNCE',
-    weight: 16,
+    weight: 20,
     title: '1. False Stop Bounce',
     subtitle: 'เหมือนจะหยุดแล้วแต่เด้งต่อเรื่อยๆ ชวนลุ้นสุดขีด!',
-    badge: '16%',
+    badge: '20%',
     durationMs: 7600,
   },
   {
-    id: 'DROP_AND_REPLACE',
-    weight: 14,
-    title: '2. Drop & Replace',
-    subtitle: 'หมุนเสร็จกำลังจะประกาศ — วงล้อหล่นเปลี่ยนผลเป็นอีกอัน!',
-    badge: '14%',
-    durationMs: 8000,
-  },
-  {
     id: 'ARROW_TROLL',
-    weight: 12,
-    title: '3. Arrow Troll',
+    weight: 16,
+    title: '2. Arrow Troll',
     subtitle: 'ลูกศรหมุนหนีไปหยุดที่ช่องใหม่ — ล็อกผลตรงจุดที่ลูกศรหยุดทันที!',
-    badge: '12%',
+    badge: '16%',
     durationMs: 7200,
   },
   {
     id: 'BOUNCE',
-    weight: 10,
-    title: '4. Bounce',
+    weight: 13,
+    title: '3. Bounce',
     subtitle: 'เลยเป้า 2 ช่อง แล้วเด้งสปริงกลับ',
-    badge: '10%',
+    badge: '13%',
     durationMs: 6800,
   },
   {
     id: 'SLIDE',
-    weight: 10,
-    title: '5. Slide',
+    weight: 13,
+    title: '4. Slide',
     subtitle: 'หยุดก่อน 3 ช่อง แล้วสไลด์ไหลเข้าเป้า',
-    badge: '10%',
+    badge: '13%',
     durationMs: 7000,
   },
   {
     id: 'TEASE',
     weight: 10,
-    title: '6. Tease',
+    title: '5. Tease',
     subtitle: 'ค้างหมิ่นเหม่ตรงเส้นแบ่ง แล้วดีดเข้าเป้า',
     badge: '10%',
     durationMs: 7200,
@@ -220,7 +212,7 @@ export const CHRONO_GACHA_EFFECTS: readonly GachaEffectMeta[] = [
   {
     id: 'GLITCH',
     weight: 8,
-    title: '7. Glitch',
+    title: '6. Glitch',
     subtitle: 'กระตุก RGB Warp 3 ช่องแล้ววาร์ปเข้าเป้า',
     badge: '8%',
     durationMs: 6600,
@@ -228,7 +220,7 @@ export const CHRONO_GACHA_EFFECTS: readonly GachaEffectMeta[] = [
   {
     id: 'FAKE_OUT',
     weight: 8,
-    title: '8. Fake Out',
+    title: '7. Fake Out',
     subtitle: 'หยุดหลอก 1 วิ (ครามปุสขำ) แล้วดีดเข้าเป้าจริง',
     badge: '8%',
     durationMs: 7400,
@@ -236,7 +228,7 @@ export const CHRONO_GACHA_EFFECTS: readonly GachaEffectMeta[] = [
   {
     id: 'ARROW_CHASE',
     weight: 6,
-    title: '9. Arrow Chase',
+    title: '8. Arrow Chase',
     subtitle: 'เข็มวิ่งหนีรอบขอบล้อ จนวงล้อต้องหมุนไล่จับ!',
     badge: '6%',
     durationMs: 7800,
@@ -244,7 +236,7 @@ export const CHRONO_GACHA_EFFECTS: readonly GachaEffectMeta[] = [
   {
     id: 'WEDGE_EXPAND',
     weight: 6,
-    title: '10. Wedge Expand',
+    title: '9. Wedge Expand',
     subtitle: 'ช่องเป้าหมายอยู่ไกลลิบ พองขยายเบียดช่องอื่นจนเข้าใต้เข็ม!',
     badge: '6%',
     durationMs: 7600,
@@ -751,11 +743,8 @@ export function settleChronoWheelSpinToState(next: KrampusGameState): boolean {
   const lastSpin = r.chronoLastSpin;
   if (!lastSpin) return false;
 
-  const { teamId, targetWedgeIndex, secondaryWedgeIndex, gachaEffect } = lastSpin;
-  const awardedWedgeIndex =
-    gachaEffect === 'DROP_AND_REPLACE' && typeof secondaryWedgeIndex === 'number'
-      ? secondaryWedgeIndex
-      : targetWedgeIndex;
+  const { teamId, targetWedgeIndex } = lastSpin;
+  const awardedWedgeIndex = targetWedgeIndex;
   const wedge = CHRONO_WHEEL_WEDGES[awardedWedgeIndex] || CHRONO_WHEEL_WEDGES[0];
   const activeTeams = getActiveTeamIds(next.teams);
   const spinOrder =
@@ -865,10 +854,6 @@ export function applyChronoWheelSpinToState(
   const usedAnimations = r.chronoUsedAnimations || [];
   const gachaEffect = selectWeightedGachaEffect(options?.rngEffect, effectiveForced, usedAnimations);
   const durationMs = getGachaSpinDurationMs(gachaEffect, r.chronoSpinSpeed);
-  const secondaryWedgeIndex =
-    gachaEffect === 'DROP_AND_REPLACE'
-      ? (targetWedgeIndex + 3) % CHRONO_WHEEL_WEDGES.length
-      : undefined;
   const lockedArrowDeg = gachaEffect === 'ARROW_TROLL' ? 60 : undefined;
 
   r.chronoSpinOrder = spinOrder;
@@ -876,7 +861,6 @@ export function applyChronoWheelSpinToState(
   const spinResult: ChronoSpinResult = {
     teamId,
     targetWedgeIndex,
-    ...(typeof secondaryWedgeIndex === 'number' ? { secondaryWedgeIndex } : {}),
     ...(typeof lockedArrowDeg === 'number' ? { lockedArrowDeg } : {}),
     gachaEffect,
     spinId: `spin-${teamId}-${now}-${Math.random().toString(36).slice(2, 6)}`,
@@ -904,9 +888,16 @@ export function applyChronoWheelSpinToState(
  */
 export function applyBrutalPreTacticalEvent(
   next: KrampusGameState,
-  eventId: ChronoBrutalEventId
+  eventId: ChronoBrutalEventId,
+  options?: { preservePlacements?: boolean }
 ): { logs: string[] } {
   const r = next.round;
+  const preservePlacements =
+    options?.preservePlacements ??
+    (r.chronoPhase === 'GAME2_2_TACTICAL_ALLOCATE' ||
+      r.chronoPhase === 'TRAP_PLACEMENT' ||
+      Object.keys(r.chronoTrapsPlaced || {}).length > 0 ||
+      Object.keys(r.chronoShieldsActivated || {}).length > 0);
   // Ensure any lingering SPINNING wheel spin is settled before event evaluation
   if (r.chronoSpinStatus === 'SPINNING') {
     settleChronoWheelSpinToState(next);
@@ -1038,9 +1029,11 @@ export function applyBrutalPreTacticalEvent(
   r.chronoUsedEvents = Array.from(new Set([...(r.chronoUsedEvents || []), eventId]));
   r.chronoQuotas = quotas;
   r.chronoShieldInventory = shields;
-  r.chronoShields = {};
-  r.chronoShieldsActivated = {};
-  r.chronoTrapsPlaced = {};
+  if (!preservePlacements) {
+    r.chronoShields = {};
+    r.chronoShieldsActivated = {};
+    r.chronoTrapsPlaced = {};
+  }
   r.chronoTrueTraps = {};
   r.chronoKillFeed = [];
   r.chronoRawAttacks = [];

@@ -1,6 +1,6 @@
 # THE KRAMPUS EVE — Screen References
 
-อัปเดตล่าสุด: 2026-12-10T15:42:28.008Z
+อัปเดตล่าสุด: 2026-12-11T10:53:58.515Z
 
 สร้างอัตโนมัติด้วย `npm run capture:screens` ([scripts/capture-screens.mjs](../../scripts/capture-screens.mjs))
 

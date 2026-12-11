@@ -150,11 +150,11 @@ describe('Suite 5: Game 4 — THE LAST MAN STANDING (4 กลุ่ม 48 คน
     expect(new TextEncoder().encode(JSON.stringify(compact)).length).toBeLessThan(3072);
   });
 
-  it('Part 2 Head Start: 700 ฿ = +1 step (max +5), resets cash to 0, and All-Ghost fail-safe revives at Step 0', () => {
+  it('Part 2 Head Start: 500 ฿ = +1 step (max +5 at 2,500 ฿), resets cash to 0, and All-Ghost fail-safe revives at Step 0', () => {
     let rich = makeLastManState();
-    rich.teams.team1.coins = 4200; // capped at +5 (3,500 ฿)
-    rich.teams.team2.coins = 1500; // +2
-    rich.teams.team3.coins = 699;  // +0
+    rich.teams.team1.coins = 2800; // capped at +5 (2,500 ฿)
+    rich.teams.team2.coins = 1200; // +2
+    rich.teams.team3.coins = 499;  // +0
     rich.round.lastMan!.teamStates.team4.isGhost = true;
     rich.round.lastMan!.teamStates.team4.hearts = 0;
 

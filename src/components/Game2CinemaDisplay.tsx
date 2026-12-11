@@ -3,6 +3,7 @@ import { RoundConfig, Team, TeamId, TeamSubmission } from '../types/game';
 import { TEAM_ORDER, getActiveTeamIds, scoreChronoTeam } from '../data/initialData';
 import { getChronoBrutalEventMeta } from '../logic/chronoLogic';
 import { computeSecondsLeft } from '../logic/syncLogic';
+import { getDisplayTeamLabel } from '../logic/adminFlowLogic';
 import { MANOR_ASSETS } from '../config/manorAssets';
 import { soundFX } from '../utils/sound';
 import '../styles/manorElements.css';
@@ -29,10 +30,9 @@ const HOUSE_FALLBACK: Record<TeamId, string> = {
 };
 
 function shortHouseLabel(team: Team | undefined, tid: TeamId): string {
-  if (!team?.name) return HOUSE_FALLBACK[tid];
-  const m = team.name.match(/House\s+([^\s(]+)/i);
-  if (m) return m[1];
-  return team.name.replace(/\s*\(.*\)\s*$/, '').trim() || HOUSE_FALLBACK[tid];
+  if (team) return getDisplayTeamLabel(team);
+  const num = Number(tid.replace('team', '')) || 1;
+  return `Team ${num}`;
 }
 
 function getTeamCharSrc(team: Team | undefined, tid: TeamId): string {
@@ -154,7 +154,7 @@ export const Game2CinemaDisplay: React.FC<Game2CinemaDisplayProps> = ({
         if (!sub) return null;
         const year = Number(sub.value);
         if (!Number.isFinite(year)) return null;
-        const pct = Math.min(95, Math.max(5, ((year - minY) / span) * 100));
+        const pct = Math.min(96, Math.max(4, ((year - minY) / span) * 100));
         const res = scoreChronoTeam(round, tid, year, maxDiff);
         return {
           tid,
@@ -415,222 +415,224 @@ export const Game2CinemaDisplay: React.FC<Game2CinemaDisplayProps> = ({
       </header>
 
       {/* =====================================================================
-          3. DIEGETIC CENTER CINEMA SCREEN (TRAPEZOIDAL MATTE PROJECTION ZONE)
+          3. CENTER CINEMA SCREEN (QUESTIONING) vs 3-BAND REVEAL STAGE (REVEAL)
       ===================================================================== */}
-      <section
-        aria-label="จอภาพยนตร์ย้อนเวลา"
-        className="absolute z-20 flex flex-col items-center justify-center"
-        style={{
-          left: '26%',
-          right: '21%',
-          top: '18.5%',
-          bottom: '28.5%',
-        }}
-      >
-        {/* Dark Matte Trapezoidal Screen Surface + Film Grain + Flicker */}
-        <div
-          aria-hidden="true"
-          className="absolute inset-0 pointer-events-none"
+      {!isRevealed ? (
+        <section
+          aria-label="จอภาพยนตร์ย้อนเวลา"
+          className="absolute z-20 flex flex-col items-center justify-center"
           style={{
-            clipPath: 'polygon(4% 4%, 97% 0%, 100% 100%, 0% 98%)',
-            background: isRevealed
-              ? 'radial-gradient(ellipse 75% 70% at 50% 44%, rgba(72,46,32,0.92) 0%, rgba(28,18,17,0.96) 62%, rgba(12,8,9,0.98) 100%)'
-              : 'radial-gradient(ellipse 72% 68% at 50% 48%, rgba(46,30,28,0.92) 0%, rgba(22,14,16,0.96) 62%, rgba(11,7,9,0.98) 100%)',
-            boxShadow: 'inset 0 0 60px rgba(0,0,0,0.85)',
+            left: '26%',
+            right: '21%',
+            top: '18.5%',
+            bottom: '28.5%',
           }}
         >
-          <img
-            src={MANOR_ASSETS.elements.filmGrainOverlay}
-            alt=""
-            className="mn-grain absolute inset-0 w-full h-full object-cover opacity-35 mix-blend-screen"
-          />
+          {/* Dark Matte Trapezoidal Screen Surface + Film Grain + Flicker */}
           <div
-            className="mn-flicker absolute inset-0"
+            aria-hidden="true"
+            className="absolute inset-0 pointer-events-none"
             style={{
+              clipPath: 'polygon(4% 4%, 97% 0%, 100% 100%, 0% 98%)',
               background:
-                'radial-gradient(ellipse 64% 58% at 50% 46%, rgba(255,236,204,0.11) 0%, rgba(255,236,204,0) 100%)',
-            }}
-          />
-        </div>
-
-        {/* Projected Screen Content (Clean & open until Admin reveals question) */}
-        {isQuestionRevealed && (
-          <div className="relative z-10 w-full h-full flex flex-col items-center justify-between px-[6%] py-[5%] text-center">
-          {/* Eyebrow */}
-          <div
-            className="flex items-center justify-center gap-3 font-bold tracking-widest text-[#F6C76A]"
-            style={{
-              fontSize: 'clamp(0.95rem, 1.35vw, 1.85rem)',
-              textShadow: '0 0 16px rgba(246,199,106,0.45)',
+                'radial-gradient(ellipse 72% 68% at 50% 48%, rgba(46,30,28,0.92) 0%, rgba(22,14,16,0.96) 62%, rgba(11,7,9,0.98) 100%)',
+              boxShadow: 'inset 0 0 60px rgba(0,0,0,0.85)',
             }}
           >
-            <span className="h-[2px] w-10 bg-gradient-to-r from-transparent to-[#C89D54]" />
-            <span>{isRevealed ? `เฉลย ปี ${unitText}` : `ทายปี ${unitText}`}</span>
-            <span className="h-[2px] w-10 bg-gradient-to-l from-transparent to-[#C89D54]" />
+            <img
+              src={MANOR_ASSETS.elements.filmGrainOverlay}
+              alt=""
+              className="mn-grain absolute inset-0 w-full h-full object-cover opacity-35 mix-blend-screen"
+            />
+            <div
+              className="mn-flicker absolute inset-0"
+              style={{
+                background:
+                  'radial-gradient(ellipse 64% 58% at 50% 46%, rgba(255,236,204,0.11) 0%, rgba(255,236,204,0) 100%)',
+              }}
+            />
           </div>
 
-          {/* Center Question Typography */}
-          <h1
-            className={`font-bold text-[#F8F1E3] leading-[1.35] max-w-[94%] ${questionFontClass}`}
-            style={{
-              fontFamily: "'Noto Serif Thai', 'IBM Plex Sans Thai Looped', serif",
-              textShadow: '0 0 24px rgba(255,230,190,0.34), 0 3px 10px rgba(0,0,0,0.85)',
-            }}
-          >
-            {questionText}
-          </h1>
-
-          {/* QUESTIONING vs REVEAL LOWER PROJECTION */}
-          {!isRevealed ? (
-            <div className="flex flex-col items-center justify-center pb-2">
+          {/* Projected Screen Content (Clean & open until Admin reveals question) */}
+          {isQuestionRevealed && (
+            <div className="relative z-10 w-full h-full flex flex-col items-center justify-between px-[6%] py-[5%] text-center">
               <div
-                className="font-extrabold tracking-[0.18em] pl-[0.18em] text-[#F6C453] tabular-nums"
+                className="flex items-center justify-center gap-3 font-bold tracking-widest text-[#F6C76A]"
                 style={{
-                  fontSize: 'clamp(2.8rem, 5.2vw, 6.5rem)',
-                  lineHeight: 1.05,
-                  textShadow: '0 0 32px rgba(246,196,83,0.55), 0 4px 12px rgba(0,0,0,0.9)',
+                  fontSize: 'clamp(0.95rem, 1.35vw, 1.85rem)',
+                  textShadow: '0 0 16px rgba(246,199,106,0.45)',
                 }}
               >
-                ????
-              </div>
-            </div>
-          ) : (
-            <div className="w-full flex flex-col items-center gap-2 pb-1">
-              {/* Illuminated Exact Answer Year + Spotlight Flare */}
-              <div className="relative flex items-center justify-center">
-                <div
-                  aria-hidden="true"
-                  className="absolute w-64 h-24 rounded-full blur-2xl pointer-events-none"
-                  style={{
-                    background: 'radial-gradient(circle, rgba(246,196,83,0.48) 0%, rgba(200,157,84,0) 72%)',
-                  }}
-                />
-                <span
-                  className="relative font-black tracking-[0.12em] text-[#F6C453] tabular-nums"
-                  style={{
-                    fontSize: 'clamp(2.3rem, 4.1vw, 5.2rem)',
-                    lineHeight: 1,
-                    textShadow: '0 0 28px rgba(246,196,83,0.8), 0 3px 10px rgba(0,0,0,0.95)',
-                  }}
-                >
-                  {round.targetYear}
-                </span>
+                <span className="h-[2px] w-10 bg-gradient-to-r from-transparent to-[#C89D54]" />
+                <span>{`ทายปี ${unitText}`}</span>
+                <span className="h-[2px] w-10 bg-gradient-to-l from-transparent to-[#C89D54]" />
               </div>
 
-              {/* PROJECTED GOLDEN TIMELINE BAR + ANSWER BEACON + STAGGERED CHARACTER PINS */}
-              <div className="relative w-[92%] pt-20 pb-7 mt-1">
-                {/* Radiant Golden Answer Beacon / Vertical Light Pillar */}
+              <h1
+                className={`font-bold text-[#F8F1E3] leading-[1.35] max-w-[94%] ${questionFontClass}`}
+                style={{
+                  fontFamily: "'Noto Serif Thai', 'IBM Plex Sans Thai Looped', serif",
+                  textShadow: '0 0 24px rgba(255,230,190,0.34), 0 3px 10px rgba(0,0,0,0.85)',
+                }}
+              >
+                {questionText}
+              </h1>
+
+              <div className="flex flex-col items-center justify-center pb-2">
                 <div
-                  className="absolute top-0 bottom-7 -translate-x-1/2 flex flex-col items-center pointer-events-none"
-                  style={{ left: `${targetPct}%` }}
-                >
-                  <div
-                    className="w-[3px] flex-1"
-                    style={{
-                      background:
-                        'linear-gradient(180deg, rgba(246,196,83,0) 0%, rgba(246,196,83,0.95) 45%, #FFF4CE 100%)',
-                      boxShadow: '0 0 18px 4px rgba(246,196,83,0.85)',
-                    }}
-                  />
-                  <div
-                    className="w-4 h-4 rounded-full bg-[#FFF4CE] -mb-2"
-                    style={{ boxShadow: '0 0 20px 6px rgba(246,196,83,0.95)' }}
-                  />
-                </div>
-
-                {/* Staggered Diegetic Team Character Pins */}
-                {timelinePins.map((pin) => {
-                  const liftPx = 10 + pin.tier * 54;
-                  const deltaText =
-                    pin.delta > 0 ? `+${pin.delta}` : pin.delta < 0 ? `${pin.delta}` : '0';
-                  const deltaColor =
-                    pin.delta > 0 ? '#6EE7B7' : pin.delta < 0 ? '#FF8A92' : '#F3E8D2';
-                  return (
-                    <div
-                      key={pin.tid}
-                      className="absolute bottom-7 -translate-x-1/2 flex flex-col items-center transition-all duration-700 ease-out"
-                      style={{ left: `${pin.pct}%`, zIndex: 20 + pin.tier }}
-                    >
-                      {/* Portrait + Year + Coins Delta floating diegetically above tick */}
-                      <div
-                        className="flex items-center gap-1.5 whitespace-nowrap"
-                        style={{
-                          marginBottom: `${liftPx}px`,
-                          textShadow: '0 2px 6px rgba(0,0,0,0.95)',
-                        }}
-                      >
-                        <img
-                          src={pin.charSrc}
-                          alt={pin.label}
-                          className="w-9 h-10 object-contain object-top shrink-0"
-                          style={{
-                            filter: `drop-shadow(0 0 10px ${pin.accent})`,
-                          }}
-                        />
-                        <div className="flex flex-col items-start leading-tight">
-                          <span
-                            className="font-extrabold tabular-nums text-[clamp(0.75rem,1.05vw,1.25rem)]"
-                            style={{ color: pin.accent }}
-                          >
-                            {pin.year}
-                          </span>
-                          <span
-                            className="font-black tabular-nums text-[clamp(0.7rem,0.95vw,1.1rem)]"
-                            style={{ color: deltaColor }}
-                          >
-                            {deltaText}
-                          </span>
-                        </div>
-                      </div>
-
-                      {/* Glowing Tick Line connecting pin down to timeline bar */}
-                      <div
-                        className="absolute bottom-0 w-[2px]"
-                        style={{
-                          height: `${liftPx + 8}px`,
-                          background: `linear-gradient(180deg, ${pin.accent} 0%, #F6C453 100%)`,
-                          boxShadow: `0 0 8px ${pin.accent}`,
-                        }}
-                      />
-                      <div
-                        className="w-2.5 h-2.5 rounded-full -mb-1"
-                        style={{
-                          background: pin.accent,
-                          boxShadow: `0 0 10px ${pin.accent}`,
-                        }}
-                      />
-                    </div>
-                  );
-                })}
-
-                {/* Illuminated Golden Light Timeline Bar */}
-                <div
-                  className="relative h-[5px] w-full rounded-full"
+                  className="font-extrabold tracking-[0.18em] pl-[0.18em] text-[#F6C453] tabular-nums"
                   style={{
-                    background:
-                      'linear-gradient(90deg, rgba(200,157,84,0.45) 0%, #C89D54 20%, #F6C453 50%, #C89D54 80%, rgba(200,157,84,0.45) 100%)',
-                    boxShadow: '0 0 18px rgba(246,196,83,0.75), 0 0 6px rgba(255,244,206,0.6)',
-                  }}
-                />
-
-                {/* Timeline Range Labels: Start — Midpoint — End */}
-                <div
-                  className="absolute inset-x-0 bottom-0 flex items-center justify-between font-bold tabular-nums text-[#F3E8D2]/90"
-                  style={{
-                    fontSize: 'clamp(0.8rem, 1.1vw, 1.35rem)',
-                    textShadow: '0 2px 6px rgba(0,0,0,0.95)',
+                    fontSize: 'clamp(2.8rem, 5.2vw, 6.5rem)',
+                    lineHeight: 1.05,
+                    textShadow: '0 0 32px rgba(246,196,83,0.55), 0 4px 12px rgba(0,0,0,0.9)',
                   }}
                 >
-                  <span>{minY}</span>
-                  <span className="text-[#F6C76A]/85">{midY}</span>
-                  <span>{maxY}</span>
+                  ????
                 </div>
               </div>
             </div>
           )}
-        </div>
-        )}
-      </section>
+        </section>
+      ) : (
+        /* REVEAL STAGE: 3 STRICT NON-OVERLAPPING VERTICAL BANDS (Top Band 20% + Middle Band 46% + Bottom Seats 34%) */
+        <section
+          aria-label="เฉลยโรงหนังย้อนเวลา"
+          className="absolute inset-x-0 top-[9vh] bottom-[31vh] z-20 flex flex-col justify-between px-[5vw] py-2 pointer-events-none"
+        >
+          {/* BAND 1 (~20%): Compact Question + Golden Answer Plaque */}
+          <div className="h-[22%] min-h-0 flex flex-wrap items-center justify-between gap-4 px-2">
+            <h1
+              className="flex-1 min-w-0 font-bold text-[#F8F1E3] truncate"
+              style={{
+                fontFamily: "'Noto Serif Thai', 'IBM Plex Sans Thai Looped', serif",
+                fontSize: 'clamp(1.25rem, 2.2vw, 2.75rem)',
+                textShadow: '0 3px 12px rgba(0,0,0,0.95)',
+              }}
+            >
+              {questionText}
+            </h1>
+            <div className="shrink-0 inline-flex items-center gap-2.5 px-5 py-2 rounded-full border-2 border-[#F6C453] bg-[#1D1112]/90 shadow-[0_0_28px_rgba(246,196,83,0.45)]">
+              <span
+                className="font-black tracking-wide text-[#FFE28A] tabular-nums"
+                style={{
+                  fontSize: 'clamp(1.35rem, 2.5vw, 3.1rem)',
+                  textShadow: '0 0 20px rgba(246,196,83,0.75)',
+                }}
+              >
+                ★ เฉลย: {unitText} {round.targetYear} ★
+              </span>
+            </div>
+          </div>
+
+          {/* BAND 2 (~46%): Dedicated Open Spotlight Timeline (Min 56px vertical step, 4%-96% clamp) */}
+          <div className="flex-1 min-h-0 flex flex-col justify-end pb-4 px-[3vw]">
+            <div className="relative w-full h-full flex flex-col justify-end pb-7">
+              {/* Radiant Golden Answer Beacon / Vertical Light Pillar */}
+              <div
+                className="absolute top-2 bottom-7 -translate-x-1/2 flex flex-col items-center pointer-events-none"
+                style={{ left: `${Math.min(96, Math.max(4, targetPct))}%` }}
+              >
+                <div
+                  className="w-[3px] flex-1"
+                  style={{
+                    background:
+                      'linear-gradient(180deg, rgba(246,196,83,0) 0%, rgba(246,196,83,0.95) 45%, #FFF4CE 100%)',
+                    boxShadow: '0 0 18px 4px rgba(246,196,83,0.85)',
+                  }}
+                />
+                <div
+                  className="w-4 h-4 rounded-full bg-[#FFF4CE] -mb-2"
+                  style={{ boxShadow: '0 0 20px 6px rgba(246,196,83,0.95)' }}
+                />
+              </div>
+
+              {/* Staggered Diegetic Team Character Pins (56px vertical step per colliding tier) */}
+              {timelinePins.map((pin) => {
+                const liftPx = 14 + pin.tier * 56;
+                const deltaText =
+                  pin.delta > 0 ? `+${pin.delta}` : pin.delta < 0 ? `${pin.delta}` : '0';
+                const deltaColor =
+                  pin.delta > 0 ? '#6EE7B7' : pin.delta < 0 ? '#FF8A92' : '#F3E8D2';
+                return (
+                  <div
+                    key={pin.tid}
+                    className="absolute bottom-7 -translate-x-1/2 flex flex-col items-center transition-all duration-700 ease-out"
+                    style={{ left: `${pin.pct}%`, zIndex: 20 + pin.tier }}
+                  >
+                    <div
+                      className="flex items-center gap-1.5 whitespace-nowrap"
+                      style={{
+                        marginBottom: `${liftPx}px`,
+                        textShadow: '0 2px 8px rgba(0,0,0,0.98)',
+                      }}
+                    >
+                      <img
+                        src={pin.charSrc}
+                        alt={pin.label}
+                        className="w-10 h-11 object-contain object-top shrink-0"
+                        style={{ filter: `drop-shadow(0 0 10px ${pin.accent})` }}
+                      />
+                      <div className="flex flex-col items-start leading-tight">
+                        <span
+                          className="font-black tabular-nums text-[clamp(0.8rem,1.15vw,1.35rem)]"
+                          style={{ color: pin.accent }}
+                        >
+                          {pin.label} · {pin.year}
+                        </span>
+                        <span
+                          className="font-black tabular-nums text-[clamp(0.75rem,1vw,1.15rem)]"
+                          style={{ color: deltaColor }}
+                        >
+                          {deltaText} ฿
+                        </span>
+                      </div>
+                    </div>
+
+                    <div
+                      className="absolute bottom-0 w-[2px]"
+                      style={{
+                        height: `${liftPx + 8}px`,
+                        background: `linear-gradient(180deg, ${pin.accent} 0%, #F6C453 100%)`,
+                        boxShadow: `0 0 8px ${pin.accent}`,
+                      }}
+                    />
+                    <div
+                      className="w-2.5 h-2.5 rounded-full -mb-1"
+                      style={{
+                        background: pin.accent,
+                        boxShadow: `0 0 10px ${pin.accent}`,
+                      }}
+                    />
+                  </div>
+                );
+              })}
+
+              {/* Illuminated Golden Light Timeline Bar */}
+              <div
+                className="relative h-[5px] w-full rounded-full"
+                style={{
+                  background:
+                    'linear-gradient(90deg, rgba(200,157,84,0.45) 0%, #C89D54 20%, #F6C453 50%, #C89D54 80%, rgba(200,157,84,0.45) 100%)',
+                  boxShadow: '0 0 18px rgba(246,196,83,0.75), 0 0 6px rgba(255,244,206,0.6)',
+                }}
+              />
+
+              {/* Timeline Range Labels: Start — Midpoint — End */}
+              <div
+                className="absolute inset-x-0 bottom-0 flex items-center justify-between font-bold tabular-nums text-[#F3E8D2]/90"
+                style={{
+                  fontSize: 'clamp(0.85rem, 1.15vw, 1.4rem)',
+                  textShadow: '0 2px 6px rgba(0,0,0,0.95)',
+                }}
+              >
+                <span>{minY}</span>
+                <span className="text-[#F6C76A]/85">{midY}</span>
+                <span>{maxY}</span>
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* =====================================================================
           RIGHT FREE-STANDING KRAMPUS CUTOUT (NO CIRCULAR FRAME) + SPEECH BUBBLE

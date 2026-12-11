@@ -41,6 +41,7 @@ import {
   TOY_FACTORY_PREP_SECONDS,
   isToyFactoryBlackoutActive,
   isToyFactoryPeekWindowOpen,
+  isToyFactoryWildcard,
   shouldMountToyFactoryItems,
 } from '../logic/toyFactoryLogic';
 import {
@@ -94,8 +95,34 @@ export const TeamController: React.FC = () => {
     lmsBuyItem,
     lmsMinigameAction,
     lmsUseJetpack,
+    sendPlayerHeartbeat,
   } = useGame();
   const { round, teams, submissions, buzzerQueue } = state;
+
+  const [urgentNowMs, setUrgentNowMs] = useState<number>(() => getAuthoritativeNow());
+  useEffect(() => {
+    if (
+      round.status !== 'ACTIVE' ||
+      round.isTimerRunning === false ||
+      typeof round.timerEndAt !== 'number'
+    ) {
+      return;
+    }
+    setUrgentNowMs(getAuthoritativeNow());
+    const id = setInterval(() => setUrgentNowMs(getAuthoritativeNow()), 200);
+    return () => clearInterval(id);
+  }, [round.status, round.isTimerRunning, round.timerEndAt, getAuthoritativeNow]);
+
+  const urgentSecLeft =
+    round.status === 'ACTIVE' &&
+    round.isTimerRunning !== false &&
+    typeof round.timerEndAt === 'number'
+      ? Math.max(0, Math.ceil((round.timerEndAt - urgentNowMs) / 1000))
+      : null;
+  const mobileDur = round.durationSeconds || 30;
+  const mobileUrgentThreshold = mobileDur <= 20 ? 5 : mobileDur <= 30 ? 8 : 10;
+  const showMobileUrgentBorder =
+    urgentSecLeft !== null && urgentSecLeft > 0 && urgentSecLeft <= mobileUrgentThreshold;
 
   // Read ?team=1..4 & ?token=XXXXXX from URL query parameter or localStorage
   // Strict team-lock: players cannot switch from Team A to Team B by editing ?team= in the URL.
@@ -148,6 +175,27 @@ export const TeamController: React.FC = () => {
 
   const [accessDeniedTarget, setAccessDeniedTarget] = useState<TeamId | null>(initialUrlAuth.deniedTarget);
   const [selectedTeamId, setSelectedTeamId] = useState<TeamId | null>(initialUrlAuth.resolvedTeamId);
+
+  // Realtime Presence Heartbeat (~5s + visibilitychange)
+  useEffect(() => {
+    if (!selectedTeamId || accessDeniedTarget) return;
+    sendPlayerHeartbeat(selectedTeamId);
+    const id = setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        sendPlayerHeartbeat(selectedTeamId);
+      }
+    }, 5000);
+    const onVis = () => {
+      if (document.visibilityState === 'visible') {
+        sendPlayerHeartbeat(selectedTeamId);
+      }
+    };
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener('visibilitychange', onVis);
+    };
+  }, [selectedTeamId, accessDeniedTarget, sendPlayerHeartbeat]);
 
   // Sub-GM Registration form state
   const [isEditingRegistration, setIsEditingRegistration] = useState<boolean>(false);
@@ -473,6 +521,51 @@ export const TeamController: React.FC = () => {
               ↩️ กลับไปหน้าจอ {ownTeamLabel} ของคุณ
             </button>
           )}
+        </div>
+      </div>
+    );
+  }
+
+  const storedTokenForSelected = selectedTeamId ? getStoredTeamSessionToken(selectedTeamId) : null;
+  const expectedTokenForSelected = selectedTeamId
+    ? state.teamSessionTokens?.[selectedTeamId]
+    : null;
+  const isDeviceRevokedByAdmin = Boolean(
+    state.gameMode !== 'demo' &&
+      state.teamTokenLockEnabled &&
+      selectedTeamId &&
+      storedTokenForSelected &&
+      expectedTokenForSelected &&
+      storedTokenForSelected !== expectedTokenForSelected
+  );
+
+  if (isDeviceRevokedByAdmin) {
+    return (
+      <div className="min-h-[100dvh] w-full bg-[#120D0D] text-[#FFF6EA] flex flex-col items-center justify-center p-6 text-center select-none">
+        <div className="max-w-md w-full rounded-3xl bg-[#1E1418] border-[3px] border-[#C89D54] p-7 shadow-2xl space-y-4">
+          <div className="text-5xl">🔓</div>
+          <h1 className="font-manor-display text-2xl font-black text-[#F6C76A]">
+            เครื่องนี้ถูกปลดล็อกโดยแอดมิน
+          </h1>
+          <p className="text-sm font-bold text-[#F3E8D2]/90 leading-relaxed">
+            เครื่องนี้ถูกปลดล็อกโดยแอดมิน สามารถให้เครื่องอื่นเข้าแทนได้ (สแกน QR ใหม่จากหน้า Admin)
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  if (round.isIntermission) {
+    return (
+      <div className="min-h-[100dvh] w-full bg-[#120D0D] text-[#FFF6EA] flex flex-col items-center justify-center p-6 text-center select-none">
+        <div className="max-w-md w-full rounded-3xl bg-[#1E1418] border-[3px] border-[#C89D54] p-7 shadow-2xl space-y-4">
+          <div className="text-5xl animate-bounce">☕</div>
+          <h1 className="font-manor-display text-2xl font-black text-[#F6C76A]">
+            พักเบรกสักครู่
+          </h1>
+          <p className="text-sm font-bold text-[#F3E8D2]/90 leading-relaxed">
+            ☕ พักเบรกสักครู่ — รอแอดมินกลับมาเริ่มต่อ ข้อมูลและคะแนนทั้งหมดของทีมถูกบันทึกไว้แล้ว
+          </p>
         </div>
       </div>
     );
@@ -2727,41 +2820,57 @@ export const TeamController: React.FC = () => {
                                     />
                                   </div>
                                 )}
-                                {tf.assignments.map((a, idx) => (
-                                  <div
-                                    key={`${a.itemId}-${idx}`}
-                                    className={`rounded-2xl p-4 border-2 transition-all ${
-                                      a.isMystery
-                                        ? 'bg-purple-950/70 border-purple-400'
-                                        : 'bg-slate-900 border-slate-700'
-                                    }`}
-                                  >
-                                    <div className="flex items-center justify-between gap-2">
-                                      <span className="text-sm font-black text-amber-300">
-                                        👤 {a.memberName}
-                                      </span>
-                                    </div>
-                                    <div className="mt-1.5 text-lg font-black text-white">
-                                      {a.label}
-                                    </div>
-                                    {a.isMystery && !isHostUnlocked ? (
-                                      <div className="mt-1 inline-block px-3 py-1 rounded-xl bg-purple-950/90 border border-purple-400 font-mono text-sm font-black text-amber-300">
-                                        ? {activeDataset?.unitLabel || 'หน่วย'}
+                                {tf.assignments.map((a, idx) => {
+                                  const isWildcard = isToyFactoryWildcard(a);
+                                  const unitText = activeDataset?.unitLabel || 'หน่วย';
+                                  return (
+                                    <div
+                                      key={`${a.itemId}-${idx}`}
+                                      className={`rounded-2xl p-4 border-2 transition-all ${
+                                        isWildcard
+                                          ? 'bg-gradient-to-br from-[#3B0764]/90 to-[#4C0519]/90 border-rose-400 shadow-[0_0_16px_rgba(244,63,94,0.35)]'
+                                          : 'bg-slate-900 border-slate-700'
+                                      }`}
+                                    >
+                                      <div className="flex items-center justify-between gap-2">
+                                        <span className="text-sm font-black text-amber-300">
+                                          👤 {a.memberName}
+                                        </span>
+                                        {isWildcard && (
+                                          <span className="px-2.5 py-0.5 rounded-full bg-rose-600/90 border border-fuchsia-300/70 text-[11px] font-black text-amber-100">
+                                            🎭 ? ตัวป่วน
+                                          </span>
+                                        )}
                                       </div>
-                                    ) : (
-                                      a.realValue && (
-                                        <div className="mt-1 inline-block px-3 py-1 rounded-xl bg-emerald-950/80 border border-emerald-400/60 font-mono text-sm font-black text-emerald-300">
-                                          ข้อมูลลับ: {a.realValue}
+                                      {isWildcard && !isHostUnlocked ? (
+                                        <div className="mt-2 flex items-center gap-2.5">
+                                          <span
+                                            className="text-2xl font-black text-fuchsia-300"
+                                            style={{
+                                              textShadow: '0 0 14px rgba(232,121,249,0.85)',
+                                            }}
+                                          >
+                                            ?
+                                          </span>
+                                          <span className="text-lg font-black text-amber-200 tabular-nums">
+                                            · {a.realValue || `? ${unitText}`}
+                                          </span>
                                         </div>
-                                      )
-                                    )}
-                                    {a.isMystery && (
-                                      <div className="mt-1.5 text-xs font-bold text-purple-200 bg-purple-900/60 rounded-lg px-2.5 py-1.5">
-                                        💡 คำใบ้: {a.mysteryClue || 'ไม่มีคำใบ้'}
-                                      </div>
-                                    )}
-                                  </div>
-                                ))}
+                                      ) : (
+                                        <>
+                                          <div className="mt-1.5 text-lg font-black text-white">
+                                            {a.label}
+                                          </div>
+                                          {isHostUnlocked && a.realValue && (
+                                            <div className="mt-1 inline-block px-3 py-1 rounded-xl bg-emerald-950/80 border border-emerald-400/60 font-mono text-sm font-black text-emerald-300">
+                                              {a.realValue}
+                                            </div>
+                                          )}
+                                        </>
+                                      )}
+                                    </div>
+                                  );
+                                })}
                               </div>
                             ) : (
                               <div className="flex-1 flex flex-col items-center justify-center rounded-3xl bg-slate-950 border-4 border-rose-500/80 p-6 text-center gap-3 shadow-xl">
@@ -4191,14 +4300,6 @@ export const TeamController: React.FC = () => {
               {popupBrutalEvent.ruleSummary}
             </p>
 
-            {round.chronoEventLogs && round.chronoEventLogs.length > 0 && (
-              <div className="rounded-2xl bg-[#4A0E17] border border-[#C89D54]/70 p-3 space-y-1 text-sm font-black text-[#FFF6EA]">
-                {round.chronoEventLogs.map((log, idx) => (
-                  <div key={idx}>{log}</div>
-                ))}
-              </div>
-            )}
-
             <button
               type="button"
               onClick={() => setDismissedBrutalEventKey(brutalEventPopupKey)}
@@ -4208,6 +4309,21 @@ export const TeamController: React.FC = () => {
             </button>
           </div>
         </div>
+      )}
+
+      {/* Mobile Urgent Pulsing Red Countdown Border (<= 10s, <= 8s for 21-30s, <= 5s for <= 20s) */}
+      {(showMobileUrgentBorder ||
+        (round.gameStage === 'QUIXORT' &&
+          round.toyFactory?.phase === 'PREP_10S' &&
+          round.isTimerRunning !== false &&
+          typeof round.toyFactory?.prepEndsAt === 'number' &&
+          Math.ceil((round.toyFactory.prepEndsAt - toyNowMs) / 1000) > 0 &&
+          Math.ceil((round.toyFactory.prepEndsAt - toyNowMs) / 1000) <= 10)) && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-0 z-50 border-[6px] border-rose-600/95 animate-pulse"
+          style={{ boxShadow: 'inset 0 0 68px 16px rgba(225, 29, 72, 0.78)' }}
+        />
       )}
     </div>
   );

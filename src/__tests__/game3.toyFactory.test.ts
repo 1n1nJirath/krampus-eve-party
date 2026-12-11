@@ -14,11 +14,12 @@ import {
   GAME3_SECRET_TIME_CUT_MS,
   isToyFactoryBlackoutActive,
   isToyFactoryPeekWindowOpen,
+  isToyFactoryWildcard,
   shouldMountToyFactoryItems,
   startToyFactoryMemorizePhase,
   TOY_FACTORY_PREP_MS,
 } from '../logic/toyFactoryLogic';
-import { stripStaticDataForSync } from '../logic/syncLogic';
+import { rehydrateStateFromLocal, stripStaticDataForSync } from '../logic/syncLogic';
 import { KrampusGameState } from '../types/game';
 
 function makeToyFactoryState(): KrampusGameState {
@@ -69,7 +70,7 @@ describe('Suite 4: Game 3 — THE TOY FACTORY (Blind Box + 60s Memorize + Clock 
     expect(tf.categoryBoxIndex).toBe(1);
     expect(tf.categoryRevealEndsAt).toBe(2000 + GAME3_CATEGORY_REVEAL_MS);
     expect(tf.assignments).toHaveLength(12);
-    expect(tf.assignments.filter((a) => a.isMystery)).toHaveLength(1);
+    expect(tf.assignments.filter((a) => isToyFactoryWildcard(a))).toHaveLength(3);
 
     // Transition to 60s Memorization
     expect(startToyFactoryMemorizePhase(state, 5200)).toBe(true);
@@ -186,6 +187,7 @@ describe('Suite 4: Game 3 — THE TOY FACTORY (Blind Box + 60s Memorize + Clock 
       { index: 1, itemId: '2', holderName: 'B', label: 'Y', realValue: '20', isMystery: false, revealed: true, verdict: 'CORRECT' },
     ];
     applyToyFactoryFinalize(perfect);
+    expect(perfect.round.toyFactory!.phase).toBe('ROUND_SUMMARY');
     expect(perfect.teams.team1.coins).toBe(1800);
     expect(perfect.teams.team2.coins).toBe(1300);
     expect(perfect.teams.team2.toyFactoryCurse).toBeFalsy();
@@ -198,7 +200,37 @@ describe('Suite 4: Game 3 — THE TOY FACTORY (Blind Box + 60s Memorize + Clock 
       { index: 2, itemId: '3', holderName: 'C', label: 'Z', realValue: '30', isMystery: false, revealed: true, verdict: 'WRONG' },
     ];
     applyToyFactoryFinalize(flawed);
+    expect(flawed.round.toyFactory!.phase).toBe('ROUND_SUMMARY');
     expect(flawed.teams.team1.coins).toBe(800);
     expect(flawed.teams.team2.toyFactoryCurse).toBe(true);
+  });
+
+  it('Chaos Disruptor (? ตัวป่วน) sync split: normal items keep name only, wildcards mask name as ? and keep secret numeric value', () => {
+    const state = makeToyFactoryState();
+    const dsId = DEFAULT_TOY_FACTORY_DATASETS[0].id;
+    applyToyDatasetSelection(state, 'team1', dsId, 1000, false, 1);
+    startToyFactoryMemorizePhase(state, 4200);
+
+    const compact = stripStaticDataForSync(state);
+    expect(new TextEncoder().encode(JSON.stringify(compact)).length).toBeLessThan(3072);
+
+    const hydrated = rehydrateStateFromLocal(compact, state);
+    const assignments = hydrated.round.toyFactory!.assignments;
+    expect(assignments).toHaveLength(12);
+
+    const wildcards = assignments.filter((a) => isToyFactoryWildcard(a));
+    const normals = assignments.filter((a) => !isToyFactoryWildcard(a));
+    expect(wildcards).toHaveLength(3);
+    expect(normals).toHaveLength(9);
+
+    wildcards.forEach((w) => {
+      expect(w.label).toBe('?');
+      expect(w.realValue.length).toBeGreaterThan(0);
+    });
+    normals.forEach((n) => {
+      expect(n.label).not.toBe('?');
+      expect(n.label.length).toBeGreaterThan(0);
+      expect(n.realValue).toBe('');
+    });
   });
 });

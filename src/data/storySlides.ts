@@ -41,7 +41,7 @@ export const STORY_SLIDES: StorySlide[] = [
     body: 'เหรียญที่สะสมได้จากเกมที่ 1–3 จะถูกนำไปใช้ซื้อไอเทมใน Black Market และแปลงเป็นแต้มต่อบน "บันไดหนีตาย 25 ขั้น" ในเกมที่ 4!',
     highlights: [
       'เกม 1: เปิดประตูเอาตัวรอด & เก้าอี้ดนตรี | เกม 2: กงล้อกับดักกาลเวลา & ทายปี',
-      'เกม 3: โรงงานของเล่น (4 บทบาท + Shuffle) | เกม 4: Last Man Standing หนี Krampus!',
+      'เกม 3: โรงงานของเล่น (4 บทบาท + ⚙️ ดับไฟนาฬิกา) | เกม 4: Last Man Standing หนี Krampus!',
     ],
     artImage: '/art/winter-forest.png',
   },

@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
+  getGame2SubRoundPhases,
+  resolveCurrentGame2Phase,
+} from '../logic/game2Phases';
+import {
   computeChronoRankings,
   createRoundFromPreset,
   DEFAULT_PRESETS,
@@ -261,16 +265,16 @@ describe('Suite 3: Game 2 — THE CHRONO CRUSH (12-Wedge Wheel + 11 Gacha Effect
     const wheelWeightSum = CHRONO_WHEEL_WEDGES.reduce((sum, w) => sum + (w.weight ?? 0), 0);
     expect(wheelWeightSum).toBe(100);
 
-    expect(CHRONO_GACHA_EFFECTS).toHaveLength(10);
+    expect(CHRONO_GACHA_EFFECTS).toHaveLength(9);
+    expect(CHRONO_GACHA_EFFECTS.some((e) => (e.id as string) === 'DROP_AND_REPLACE')).toBe(false);
     const totalWeight = CHRONO_GACHA_EFFECTS.reduce((sum, e) => sum + e.weight, 0);
     expect(totalWeight).toBe(100);
 
-    // Deterministic weighted rolls across [0, 1)
-    expect(selectWeightedGachaEffect(0.01)).toBe('FALSE_STOP_BOUNCE'); // 0..16
-    expect(selectWeightedGachaEffect(0.20)).toBe('DROP_AND_REPLACE');  // 16..30
-    expect(selectWeightedGachaEffect(0.35)).toBe('ARROW_TROLL');       // 30..42
-    expect(selectWeightedGachaEffect(0.45)).toBe('BOUNCE');            // 42..52
-    expect(selectWeightedGachaEffect(0.55)).toBe('SLIDE');             // 52..62
+    // Deterministic weighted rolls across [0, 1) (9 effects, 0..100)
+    expect(selectWeightedGachaEffect(0.01)).toBe('FALSE_STOP_BOUNCE'); // 0..20
+    expect(selectWeightedGachaEffect(0.25)).toBe('ARROW_TROLL');       // 20..36
+    expect(selectWeightedGachaEffect(0.40)).toBe('BOUNCE');            // 36..49
+    expect(selectWeightedGachaEffect(0.55)).toBe('SLIDE');             // 49..62
     expect(selectWeightedGachaEffect(0.65)).toBe('TEASE');             // 62..72
     expect(selectWeightedGachaEffect(0.75)).toBe('GLITCH');            // 72..80
     expect(selectWeightedGachaEffect(0.83)).toBe('FAKE_OUT');          // 80..88
@@ -750,5 +754,79 @@ describe('Suite 3: Game 2 — THE CHRONO CRUSH (12-Wedge Wheel + 11 Gacha Effect
     const strippedMax = stripStaticDataForSync(maxMatrixState);
     const maxBytes = new TextEncoder().encode(JSON.stringify(strippedMax)).length;
     expect(maxBytes).toBeLessThan(3072);
+  });
+
+  it('enforces single-source Game 2 phase sequences (2.2.1-2.2.2 vs 2.2.3 retroactive event, and 2.3 4-step flow)', () => {
+    // 2.2.1 & 2.2.2: Event BEFORE Trap Placement
+    expect(
+      getGame2SubRoundPhases({ chronoSubRound: 'CHRONO_SUB2_TRAP', presetId: 'tj-4' })
+    ).toEqual([
+      'WHEEL_SPIN',
+      'EVENT_SPIN',
+      'EVENT_REVEAL',
+      'TRAP_PLACEMENT',
+      'KILL_FEED',
+      'STAGE_BLANK',
+      'QUESTION_PREVIEW',
+      'ANSWERING',
+      'REVEAL',
+    ]);
+
+    // 2.2.3: Trap Placement FIRST -> Event AFTER
+    expect(
+      getGame2SubRoundPhases({ chronoSubRound: 'CHRONO_SUB2_TRAP', presetId: 'tj-6' })
+    ).toEqual([
+      'TRAP_PLACEMENT',
+      'EVENT_SPIN',
+      'EVENT_REVEAL',
+      'KILL_FEED',
+      'STAGE_BLANK',
+      'QUESTION_PREVIEW',
+      'ANSWERING',
+      'REVEAL',
+    ]);
+
+    // 2.3: STAGE_BLANK -> QUESTION_ONLY -> CHOICES_REVEALED -> ANSWERING -> REVEAL
+    expect(
+      getGame2SubRoundPhases({ chronoSubRound: 'CHRONO_SUB3_FAST_FINGER', presetId: 'tj-7' })
+    ).toEqual(['STAGE_BLANK', 'QUESTION_ONLY', 'CHOICES_REVEALED', 'ANSWERING', 'REVEAL']);
+
+    const g23Round = structuredClone(INITIAL_GAME_STATE.round);
+    g23Round.gameStage = 'TIMEJINX';
+    g23Round.chronoSubRound = 'CHRONO_SUB3_FAST_FINGER';
+    g23Round.briefingOpen = false;
+    g23Round.status = 'IDLE';
+    g23Round.questionPreviewOpen = false;
+    g23Round.game23ChoicesRevealed = false;
+    expect(resolveCurrentGame2Phase(g23Round)).toBe('STAGE_BLANK');
+
+    g23Round.questionPreviewOpen = true;
+    expect(resolveCurrentGame2Phase(g23Round)).toBe('QUESTION_ONLY');
+
+    g23Round.game23ChoicesRevealed = true;
+    expect(resolveCurrentGame2Phase(g23Round)).toBe('CHOICES_REVEALED');
+
+    g23Round.status = 'ACTIVE';
+    expect(resolveCurrentGame2Phase(g23Round)).toBe('ANSWERING');
+
+    g23Round.status = 'REVEALED';
+    expect(resolveCurrentGame2Phase(g23Round)).toBe('REVEAL');
+
+    // Retroactive 2.2.3 Event application on already-locked bombs & shields
+    const state223 = structuredClone(INITIAL_GAME_STATE);
+    state223.round.gameStage = 'TIMEJINX';
+    state223.round.presetId = 'tj-6';
+    state223.round.chronoSubRound = 'CHRONO_SUB2_TRAP';
+    state223.round.chronoPhase = 'GAME2_2_TACTICAL_ALLOCATE';
+    state223.round.chronoQuotas = { team1: 4, team2: 2, team3: 2, team4: 2 };
+    state223.round.chronoShieldInventory = { team1: 2, team2: 2, team3: 2, team4: 2 };
+    state223.round.chronoTrapsPlaced = { team1: { team2: 3 } };
+    state223.round.chronoShieldsActivated = { team2: 2 };
+
+    applyBrutalPreTacticalEvent(state223, 'SHIELD_SHATTER');
+    resolveChronoTacticalPhase(state223);
+
+    expect(state223.round.chronoTeamSummaries?.team2.effectiveShields).toBe(0);
+    expect(state223.round.chronoTeamSummaries?.team2.netTrapsReceived).toBe(3);
   });
 });

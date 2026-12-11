@@ -12,7 +12,10 @@ class SoundManager {
   private compressor: DynamicsCompressorNode | null = null;
   private masterGain: GainNode | null = null;
   private subBeatTimeout: ReturnType<typeof setTimeout> | null = null;
+  private blackoutBedTimeout: ReturnType<typeof setTimeout> | null = null;
+  private blackoutBedInterval: ReturnType<typeof setInterval> | null = null;
   private activeOscillators: Set<OscillatorNode> = new Set();
+  private activeNoiseSources: Set<AudioBufferSourceNode> = new Set();
   private _enabled: boolean = true;
 
   public get enabled(): boolean {
@@ -37,8 +40,20 @@ class SoundManager {
     }
   }
 
+  public stopFactoryHackedBlackoutAudio() {
+    if (this.blackoutBedTimeout) {
+      clearTimeout(this.blackoutBedTimeout);
+      this.blackoutBedTimeout = null;
+    }
+    if (this.blackoutBedInterval) {
+      clearInterval(this.blackoutBedInterval);
+      this.blackoutBedInterval = null;
+    }
+  }
+
   public stopAll() {
     this.cancelScheduledCountdown();
+    this.stopFactoryHackedBlackoutAudio();
     this.activeOscillators.forEach((osc) => {
       try {
         osc.stop();
@@ -48,6 +63,15 @@ class SoundManager {
       }
     });
     this.activeOscillators.clear();
+    this.activeNoiseSources.forEach((src) => {
+      try {
+        src.stop();
+        src.disconnect();
+      } catch {
+        // ignore
+      }
+    });
+    this.activeNoiseSources.clear();
     if (this.ctx && this.masterGain) {
       try {
         const now = this.ctx.currentTime;
@@ -189,6 +213,18 @@ class SoundManager {
       noise.connect(filter);
       filter.connect(gain);
       gain.connect(out);
+
+      this.activeNoiseSources.add(noise);
+      noise.onended = () => {
+        this.activeNoiseSources.delete(noise);
+        try {
+          noise.disconnect();
+          filter.disconnect();
+          gain.disconnect();
+        } catch {
+          // ignore
+        }
+      };
 
       noise.start(start);
       noise.stop(start + duration + 0.02);
@@ -453,11 +489,103 @@ class SoundManager {
     }
   }
 
-  public playShuffleSiren() {
+  /**
+   * Game 3 (Toy Factory): Chaotic 12s Factory-Hacked Blackout Audio Suite
+   * - Impact (0.0s - 1.4s): Power-down sweep (440Hz -> 45Hz) + static glitch burst + double-pulse klaxon
+   * - Chaotic Bed (1.4s - 11.8s): Randomized digital interference chirps, gear clanks, and alarm swells
+   * - Guaranteed cleanup on stopFactoryHackedBlackoutAudio(), stopAll(), mute, phase exit, or unmount
+   */
+  public startFactoryHackedBlackoutAudio(durationMs: number = 12000) {
+    this.stopFactoryHackedBlackoutAudio();
     if (!this.enabled) return;
-    this.scheduleTone(660, 0.18, 'sawtooth', 0.22, 0, 920);
-    this.scheduleTone(920, 0.18, 'sawtooth', 0.22, 0.18, 540);
-    this.scheduleTone(540, 0.2, 'sawtooth', 0.22, 0.36, 880);
+
+    try {
+      bgmEngine.duck(Math.min(12500, durationMs + 500));
+    } catch {
+      // ignore
+    }
+
+    // Impact (0.0s - 1.4s)
+    this.scheduleTone(440, 1.15, 'sawtooth', 0.28, 0, 45);
+    this.scheduleTone(220, 1.15, 'triangle', 0.24, 0, 38);
+    this.scheduleNoiseBurst(0.28, 0.34, 0, 1800, 1.4);
+    this.scheduleNoiseBurst(0.2, 0.28, 0.36, 2800, 2.2);
+    // Double-pulse industrial klaxon / hack siren
+    this.scheduleTone(640, 0.24, 'sawtooth', 0.26, 0.08, 980);
+    this.scheduleTone(980, 0.24, 'sawtooth', 0.24, 0.34, 520);
+    this.scheduleTone(680, 0.26, 'sawtooth', 0.26, 0.72, 1040);
+
+    const bedDurationMs = Math.max(0, durationMs - 1550);
+    if (bedDurationMs <= 200) return;
+
+    this.blackoutBedTimeout = setTimeout(() => {
+      this.blackoutBedTimeout = null;
+      if (!this.enabled) return;
+
+      let beat = 0;
+      const bedEndAt = Date.now() + bedDurationMs;
+      this.blackoutBedInterval = setInterval(() => {
+        if (!this.enabled || Date.now() >= bedEndAt) {
+          this.stopFactoryHackedBlackoutAudio();
+          return;
+        }
+        beat += 1;
+        // Staccato digital interference chirp
+        const chirpFreq = 720 + Math.round(Math.random() * 1200);
+        this.scheduleTone(
+          chirpFreq,
+          0.055,
+          beat % 2 === 0 ? 'square' : 'sawtooth',
+          0.22,
+          0,
+          chirpFreq * (Math.random() > 0.5 ? 1.35 : 0.72)
+        );
+        // Metallic gear-grinding clank
+        this.scheduleNoiseBurst(0.06, 0.24, 0.04, 1100 + Math.random() * 1400, 3.6);
+        this.scheduleTone(130 + Math.round(Math.random() * 90), 0.08, 'triangle', 0.22, 0.04, 70);
+
+        // Periodic pulsing factory-alarm swell
+        if (beat % 4 === 0) {
+          this.scheduleTone(190, 0.32, 'sawtooth', 0.23, 0.02, 320);
+        }
+      }, 280);
+    }, 1350);
+  }
+
+  /**
+   * Game 3 (Toy Factory): Circuit-breaker clunk + ascending power-up hum at 12s blackout end.
+   */
+  public playPowerRestoreClunk() {
+    this.stopFactoryHackedBlackoutAudio();
+    if (!this.enabled) return;
+    this.scheduleNoiseBurst(0.075, 0.38, 0, 950, 2.2);
+    this.scheduleTone(145, 0.14, 'square', 0.34, 0, 48);
+    this.scheduleTone(120, 0.55, 'triangle', 0.32, 0.08, 660);
+    this.scheduleTone(240, 0.52, 'sine', 0.24, 0.1, 880);
+  }
+
+  /**
+   * Game 3 Urgent Countdown Warning SFX (MEMORIZE 60s & SORTING 120s):
+   * - 10s..4s: crisp rhythmic mechanical clock-tick once per second
+   * - 3s..1s: urgent high-pitched countdown chimes (beep-beep-beep)
+   * - 0s: dramatic factory horn / final buzzer
+   */
+  public playGame3CountdownCue(secondsLeft: number) {
+    if (!this.enabled) return;
+    if (secondsLeft <= 0) {
+      this.playTimeUp();
+      return;
+    }
+    const sec = Math.round(secondsLeft);
+    if (sec >= 4 && sec <= 10) {
+      const freq = 960 + (10 - sec) * 55;
+      this.scheduleTone(freq, 0.045, 'triangle', 0.26, 0);
+      this.scheduleNoiseBurst(0.02, 0.2, 0, 2600, 3.2);
+    } else if (sec >= 1 && sec <= 3) {
+      const freq = 1320 + (4 - sec) * 160;
+      this.scheduleTone(freq, 0.12, 'sine', 0.34, 0);
+      this.scheduleTone(freq * 1.5, 0.09, 'triangle', 0.22, 0.04);
+    }
   }
 
   /**
@@ -531,6 +659,18 @@ class SoundManager {
     this.scheduleTone(160, 0.18, 'square', 0.45, 0, 52);
     this.scheduleTone(220, 0.42, 'sawtooth', 0.36, 0.06, 146.83);
     this.scheduleTone(329.63, 0.45, 'triangle', 0.34, 0.08, 220);
+  }
+
+  /**
+   * Bright ascending two-tone bell chord played once when all required teams
+   * have submitted/locked their action for the current question/phase.
+   */
+  public playAllTeamsLocked() {
+    if (!this.enabled) return;
+    this.scheduleTone(523.25, 0.22, 'triangle', 0.28, 0);
+    this.scheduleTone(659.25, 0.24, 'sine', 0.26, 0.08);
+    this.scheduleTone(783.99, 0.28, 'triangle', 0.28, 0.16);
+    this.scheduleTone(1046.5, 0.42, 'sine', 0.32, 0.24);
   }
 }
 

@@ -77,6 +77,8 @@ export const MonitorSidebar: React.FC = () => {
     restoreCheckpoint,
     toggleTeamTokenLock,
     rotateTeamSessionToken,
+    unlockTeamDevice,
+    teamHeartbeats,
     clearSecurityWarnings,
     spinChronoWheel,
     toggleSound,
@@ -97,6 +99,11 @@ export const MonitorSidebar: React.FC = () => {
 
   const [expandedTeam, setExpandedTeam] = useState<TeamId | null>(null);
   const [expandAllTeams, setExpandAllTeams] = useState<boolean>(true);
+  const [presenceNow, setPresenceNow] = useState<number>(() => Date.now());
+  React.useEffect(() => {
+    const id = setInterval(() => setPresenceNow(Date.now()), 3000);
+    return () => clearInterval(id);
+  }, []);
   const [customYearInputs, setCustomYearInputs] = useState<Record<TeamId, string>>({
     team1: '',
     team2: '',
@@ -512,8 +519,44 @@ export const MonitorSidebar: React.FC = () => {
                   <div className="flex items-center gap-1.5 min-w-0">
                     <span className="text-base shrink-0">{t.icon}</span>
                     <div className="min-w-0">
-                      <div className="text-xs font-extrabold text-white truncate">
-                        T{t.number} {t.name}
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-xs font-extrabold text-white truncate">
+                          T{t.number} {t.name}
+                        </span>
+                        {(() => {
+                          const lastHb = teamHeartbeats[tid];
+                          if (!lastHb) {
+                            return (
+                              <span className="text-[10px] font-bold text-slate-500 whitespace-nowrap">
+                                ⚪ รอเครื่อง
+                              </span>
+                            );
+                          }
+                          const ageSec = Math.max(0, Math.floor((presenceNow - lastHb) / 1000));
+                          if (ageSec < 12) {
+                            return (
+                              <span className="text-[10px] font-black text-emerald-400 whitespace-nowrap">
+                                🟢 เชื่อมต่ออยู่
+                              </span>
+                            );
+                          }
+                          return (
+                            <span className="text-[10px] font-black text-rose-400 animate-pulse whitespace-nowrap">
+                              🔴 หลุด ({ageSec} วิ)
+                            </span>
+                          );
+                        })()}
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            unlockTeamDevice(tid);
+                          }}
+                          title="ปลดล็อกเครื่องเดิมและเปิดรับเครื่องใหม่โดยไม่เสียข้อมูลทีม"
+                          className="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-amber-400 hover:text-slate-950 text-[10px] font-black text-amber-300 border border-amber-500/40 cursor-pointer whitespace-nowrap"
+                        >
+                          🔓 ปลดล็อกเครื่อง
+                        </button>
                       </div>
                       <div className="flex items-center gap-1.5 text-[11px] font-mono">
                         {t.coins < 0 ? (
@@ -1859,11 +1902,11 @@ export const MonitorSidebar: React.FC = () => {
                   </div>
                   <button
                     type="button"
-                    onClick={() => rotateTeamSessionToken(tid)}
+                    onClick={() => unlockTeamDevice(tid)}
                     className="px-2 py-1 rounded-lg bg-slate-800 hover:bg-amber-500 hover:text-slate-950 text-[10px] font-black text-amber-300 border border-amber-500/40 shrink-0 transition"
-                    title="สุ่ม Token ประจำทีมใหม่ทันที"
+                    title="ปลดล็อกเครื่องเดิม & สุ่ม Token ใหม่ทันที"
                   >
-                    🔄 Rotate
+                    🔓 ปลดล็อกเครื่อง
                   </button>
                 </div>
               );

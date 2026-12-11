@@ -95,26 +95,24 @@ describe('Suite: Overhaul Mechanics, Anonymization, Profile Lock & Low-Egress', 
     expect(getDisplayTeamLabel(state.teams.team2)).toBe('Team 2');
   });
 
-  it('handles DROP_AND_REPLACE secondaryWedgeIndex, ARROW_TROLL lockedArrowDeg, and event timing', () => {
+  it('handles ARROW_TROLL lockedArrowDeg, FALSE_STOP_BOUNCE, and event timing', () => {
     const state = structuredClone(INITIAL_GAME_STATE);
     state.round.gameStage = 'TIMEJINX';
     state.round.chronoSubRound = 'CHRONO_SUB2_TRAP';
     state.round.chronoPhase = 'SPIN_WHEEL';
     state.round.chronoSpinOrder = ['team1', 'team2', 'team3', 'team4'];
     state.round.chronoSpinIndex = 0;
-    state.round.chronoForcedGachaEffect = 'DROP_AND_REPLACE';
+    state.round.chronoForcedGachaEffect = 'FALSE_STOP_BOUNCE';
 
     const spin1 = applyChronoWheelSpinToState(state, 'team1', 1000, {
       forcedWedgeIndex: 2,
       deferSettle: true,
     });
     expect(spin1.ok).toBe(true);
-    expect(spin1.spinResult?.secondaryWedgeIndex).toBeDefined();
-    expect(spin1.spinResult?.secondaryWedgeIndex).not.toBe(2);
-    expect(state.round.chronoUsedAnimations).toContain('DROP_AND_REPLACE');
+    expect(state.round.chronoUsedAnimations).toContain('FALSE_STOP_BOUNCE');
 
     settleChronoWheelSpinToState(state, 2000);
-    expect(state.round.chronoSpunWedges?.team1).toBe(spin1.spinResult?.secondaryWedgeIndex);
+    expect(state.round.chronoSpunWedges?.team1).toBe(2);
 
     state.round.chronoForcedGachaEffect = 'ARROW_TROLL';
     const spin2 = applyChronoWheelSpinToState(state, 'team2', 3000, {

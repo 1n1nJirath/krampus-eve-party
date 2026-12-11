@@ -282,35 +282,6 @@ export const ChronoWheel12: React.FC<ChronoWheel12Props> = ({
           const p = (t - 0.80) / 0.20;
           currentRot = nearStopRot + 60 + 30 * easeOutCubic(p) + Math.sin(p * Math.PI * 1.5) * (1 - p) * 6;
         }
-      } else if (gachaEffect === 'DROP_AND_REPLACE') {
-        const finalSecondaryRot =
-          typeof secondaryWedgeIndex === 'number'
-            ? getTargetRotationForWedge(secondaryWedgeIndex, 6)
-            : baseTargetRot + 90;
-        if (t < 0.58) {
-          currentRot = baseTargetRot * easeOutCubic(t / 0.58);
-        } else if (t < 0.70) {
-          currentRot = baseTargetRot;
-        } else if (t < 0.84) {
-          const p = (t - 0.70) / 0.14;
-          currentRot = baseTargetRot;
-          gyDrop = p * p * 540;
-          gRotTilt = p * 14;
-          gOpacity = Math.max(0, 1 - p * 1.15);
-          if (!dropTriggeredRef.current) {
-            dropTriggeredRef.current = true;
-            soundFX.playCoinChange(false);
-          }
-        } else {
-          if (!dropTriggeredRef.current) {
-            dropTriggeredRef.current = true;
-          }
-          setDroppedSecondary(true);
-          const p = (t - 0.84) / 0.16;
-          currentRot = finalSecondaryRot;
-          gyDrop = -(1 - easeOutCubic(p)) * 180;
-          gOpacity = Math.min(1, p * 1.4);
-        }
       } else if (gachaEffect === 'BOUNCE') {
         const overshootRot = baseTargetRot + 60;
         if (t < 0.72) {
@@ -539,15 +510,9 @@ export const ChronoWheel12: React.FC<ChronoWheel12Props> = ({
 
   const settledWedgeIndex =
     settledSpin !== null
-      ? settledSpin.gachaEffect === 'DROP_AND_REPLACE' &&
-        typeof settledSpin.secondaryWedgeIndex === 'number'
-        ? settledSpin.secondaryWedgeIndex
-        : settledSpin.targetWedgeIndex
+      ? settledSpin.targetWedgeIndex
       : lastSpin && spinStatus === 'SETTLED'
-      ? lastSpin.gachaEffect === 'DROP_AND_REPLACE' &&
-        typeof lastSpin.secondaryWedgeIndex === 'number'
-        ? lastSpin.secondaryWedgeIndex
-        : lastSpin.targetWedgeIndex
+      ? lastSpin.targetWedgeIndex
       : null;
   const settledWedge =
     settledWedgeIndex !== null ? CHRONO_WHEEL_WEDGES[settledWedgeIndex] : null;

@@ -11,6 +11,8 @@ import {
 import { EightDoorsSubRound, TeamId } from '../../types/game';
 import { SafeActionButton } from '../SafeActionButton';
 import { RoundStepperBar } from './RoundStepperBar';
+import { ShowDirectorBar } from './ShowDirectorBar';
+import { appendQ3MissedDoorLog, Q3MissedDoorLogEntry } from '../../logic/pollMine';
 
 interface Game1DoorsWorkspaceProps {
   onShowFeedback: (lines: string[]) => void;
@@ -54,6 +56,15 @@ export const Game1DoorsWorkspace: React.FC<Game1DoorsWorkspaceProps> = ({
   const { round, presets, teams } = state;
   const [subTab, setSubTab] = useState<'LIVE' | 'EDIT'>('LIVE');
   const [nowMs, setNowMs] = useState(() => getAuthoritativeNow());
+  const [q3MissedLog, setQ3MissedLog] = useState<Q3MissedDoorLogEntry[]>([]);
+
+  useEffect(() => {
+    setQ3MissedLog([]);
+  }, [round.id]);
+
+  useEffect(() => {
+    setQ3MissedLog((prev) => appendQ3MissedDoorLog(prev, round));
+  }, [round.pollMineLastTurnOutcome, round.eightDoorsSubRound, round.choices]);
 
   useEffect(() => {
     if (round.status !== 'ACTIVE') return;
@@ -73,11 +84,22 @@ export const Game1DoorsWorkspace: React.FC<Game1DoorsWorkspaceProps> = ({
   const snakeOrder = round.snakeDraftOrder || [];
   const snakeIdx = round.snakeDraftIndex ?? 0;
   const currentSnakeTeam =
-    (subRound === 'SUB1_SURVIVAL' || subRound === 'SUB2_SNAKE_DRAFT') &&
+    (subRound === 'SUB1_SURVIVAL' ||
+      subRound === 'SUB2_SNAKE_DRAFT' ||
+      subRound === 'SUB3_POLARITY') &&
     round.status === 'ACTIVE' &&
     snakeIdx < snakeOrder.length
       ? teams[snakeOrder[snakeIdx]]
       : null;
+  const activeTurnTeamId =
+    snakeOrder.length > 0 ? snakeOrder[snakeIdx % snakeOrder.length] : null;
+  const openedTargetsCount = activeChoices.filter(
+    (c) => c.isOpened && (c.rank ?? 0) >= safeMin && (c.rank ?? 0) <= safeMax
+  ).length;
+  const openedTrapsCount = activeChoices.filter(
+    (c) => c.isOpened && ((c.rank ?? 0) < safeMin || (c.rank ?? 0) > safeMax)
+  ).length;
+  const questionNum = subRound === 'SUB3_POLARITY' ? 3 : subRound === 'SUB2_SNAKE_DRAFT' ? 2 : 1;
 
   const game1Presets = presets.filter((p) => p.gameStage === 'POLL_MINE');
   const activeChoices = round.choices.slice(0, round.choiceCount);
@@ -215,20 +237,20 @@ export const Game1DoorsWorkspace: React.FC<Game1DoorsWorkspaceProps> = ({
                 {
                   sub: 'SUB1_SURVIVAL' as EightDoorsSubRound,
                   tag: 'ข้อที่ 1 (Top 5)',
-                  title: 'Snake Draft 1 (1→4→1 • #1–#5)',
+                  title: 'Cyclic Turn 1→2→3→4 (#1–#5)',
                   subText: 'ถูก +200 ฿, +1 🔥 / พลาด -1 🔥 / 7 กับดัก -200 ฿ ทุกทีม',
                 },
                 {
                   sub: 'SUB2_SNAKE_DRAFT' as EightDoorsSubRound,
                   tag: 'ข้อที่ 2 (Middle 5)',
-                  title: 'Reverse Snake (4→1→4 • #3–#7)',
-                  subText: 'ระวัง #1–#2 คือกับดัก! ถูก +200 ฿, +1 🔥 / พลาด -1 🔥',
+                  title: 'Cyclic Continue (#3–#7)',
+                  subText: 'เริ่มต่อจากทีมถัดไป! ระวัง #1–#2 คือกับดัก',
                 },
                 {
                   sub: 'SUB3_POLARITY' as EightDoorsSubRound,
                   tag: 'ข้อที่ 3 (Final Online)',
                   title: 'Sequential #12 ➔ #1 (เล่นบนมือถือ)',
-                  subText: 'เปิดเรียง #12 ลงมา #1 (ผิด -1 🔥 & ปิดกลับ • เหลือ <3 บานตกรอบ)',
+                  subText: 'เริ่มต่อจากทีมถัดไป! ผิด -1 🔥 & ปิดกลับ • เหลือ <3 บานตกรอบ',
                 },
               ] as const
             ).map((item) => {
@@ -292,6 +314,187 @@ export const Game1DoorsWorkspace: React.FC<Game1DoorsWorkspaceProps> = ({
               </SafeActionButton>
             )}
           </div>
+
+          {/* Live Turn Status, Team Torches/Coins & Proxy Door Picker */}
+          {isOnAir && (
+            <div className="rounded-2xl bg-slate-950/90 border border-amber-400/40 p-3.5 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="px-2.5 py-1 rounded-lg bg-amber-400 text-slate-950 font-black">
+                    ข้อที่ {questionNum}/3
+                  </span>
+                  {questionNum < 3 ? (
+                    <span className="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-700 text-slate-200 font-bold">
+                      เทิร์น {Math.min(snakeIdx + 1, 8)}/8 • เจอเป้า {openedTargetsCount}/5 • กับดัก {openedTrapsCount}/7
+                    </span>
+                  ) : (
+                    <span className="px-2.5 py-1 rounded-lg bg-emerald-950 border border-emerald-500/40 text-emerald-200 font-bold">
+                      เป้าหมายถัดไป: #{round.pollMineExpectedRank ?? 12}
+                    </span>
+                  )}
+                </div>
+                {activeTurnTeamId && (
+                  <span className="px-3 py-1 rounded-lg bg-emerald-500/20 border border-emerald-400 text-emerald-200 font-black">
+                    🎯 คิวปัจจุบัน: Team {teams[activeTurnTeamId]?.number} ({teams[activeTurnTeamId]?.name})
+                  </span>
+                )}
+              </div>
+
+              {/* Live Torches & Coins per Team */}
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+                {TEAM_ORDER.map((tid) => {
+                  const t = teams[tid];
+                  const isTurn = activeTurnTeamId === tid && round.status === 'ACTIVE';
+                  const isElim = Boolean(round.pollMineEliminatedTeams?.includes(tid));
+                  return (
+                    <div
+                      key={tid}
+                      className={`px-2.5 py-1.5 rounded-xl border text-xs flex items-center justify-between ${
+                        isElim
+                          ? 'bg-red-950/60 border-red-700/50 text-red-300 opacity-70'
+                          : isTurn
+                          ? 'bg-emerald-950/70 border-emerald-400 text-white shadow'
+                          : 'bg-slate-900 border-slate-800 text-slate-300'
+                      }`}
+                    >
+                      <span className="font-black truncate">
+                        T{t.number} {isElim ? '💀' : ''}
+                      </span>
+                      <span className="font-mono font-bold">
+                        🔥{t.shields} · {t.coins.toLocaleString()}฿
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Proxy Door Picker for Active Turn Team */}
+              {round.status === 'ACTIVE' && activeTurnTeamId && (
+                <div className="space-y-1.5 pt-1 border-t border-slate-800">
+                  <div className="text-[11px] font-bold text-slate-400">
+                    🎛️ กดเลือกประตูแทน Team {teams[activeTurnTeamId]?.number} (Proxy Pick):
+                  </div>
+                  <div className="grid grid-cols-6 sm:grid-cols-12 gap-1.5">
+                    {activeChoices.map((c, idx) => {
+                      const missedCount =
+                        questionNum === 3
+                          ? q3MissedLog.filter((m) => m.doorKey === c.key).length
+                          : 0;
+                      return (
+                        <SafeActionButton
+                          key={c.key}
+                          type="button"
+                          showSpinner={false}
+                          disabled={Boolean(c.isOpened)}
+                          onClick={() => submitPollMinePick(activeTurnTeamId, c.key)}
+                          className={`relative py-1.5 rounded-lg font-mono font-black text-xs border transition ${
+                            c.isOpened
+                              ? 'bg-slate-900 text-slate-600 border-slate-800 cursor-not-allowed'
+                              : missedCount > 0
+                              ? 'bg-rose-950/70 hover:bg-amber-400 hover:text-slate-950 text-rose-200 border-rose-500/70 cursor-pointer'
+                              : 'bg-slate-800 hover:bg-amber-400 hover:text-slate-950 text-amber-300 border-slate-600 cursor-pointer'
+                          }`}
+                        >
+                          {idx + 1}({c.key})
+                          {missedCount > 0 && !c.isOpened && (
+                            <span
+                              className="absolute -top-1.5 -right-1 px-1 rounded-full bg-rose-600 text-[9px] text-white leading-tight"
+                              title={`เคยเปิดพลาด ${missedCount} ครั้ง (#${c.rank || '?'})`}
+                            >
+                              ✗{missedCount}
+                            </span>
+                          )}
+                        </SafeActionButton>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* Host-Only Game 1.3 Missed Doors History Log (NEVER leaked to /display or /play) */}
+              {questionNum === 3 && (
+                <div className="pt-2 border-t border-slate-800 space-y-1.5">
+                  <div className="flex items-center justify-between text-xs font-black text-rose-300">
+                    <span>📜 ประวัติประตูที่เปิดพลาด (1.3 — เฉพาะ Admin/MC)</span>
+                    <span className="font-mono text-[11px] text-slate-400">
+                      พลาดสะสม {q3MissedLog.length} ครั้ง
+                    </span>
+                  </div>
+                  {q3MissedLog.length === 0 ? (
+                    <div className="text-[11px] text-slate-500 font-bold">
+                      ยังไม่มีประตูที่เปิดผิดลำดับในข้อนี้
+                    </div>
+                  ) : (
+                    <div className="max-h-28 overflow-y-auto space-y-1 pr-1">
+                      {[...q3MissedLog].reverse().map((m) => (
+                        <div
+                          key={m.timestamp}
+                          className="text-[11px] font-bold text-rose-200 bg-rose-950/50 border border-rose-500/30 rounded-lg px-2.5 py-1 flex items-center justify-between gap-2"
+                        >
+                          <span>
+                            ครั้งที่ {m.turnNumber} · Team {teams[m.teamId]?.number} เปิดพลาด ประตู{' '}
+                            {m.doorIndex + 1} ({m.doorKey})
+                          </span>
+                          <span className="font-mono font-black text-amber-300 shrink-0">
+                            [ความจริงคือ #{m.actualRank || '?'}]
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Shared ShowDirectorBar */}
+          {isOnAir && (() => {
+            const g1Phases = [
+              { id: 'IDLE', label: '1. ซ่อนโจทย์' },
+              { id: 'PREVIEW', label: '2. เปิดโจทย์' },
+              { id: 'ACTIVE', label: '3. จับเวลา' },
+              { id: 'REVEALED', label: '4. เฉลยทั้งหมด' },
+            ];
+            const curId =
+              round.status === 'REVEALED'
+                ? 'REVEALED'
+                : round.status === 'ACTIVE' || round.status === 'LOCKED'
+                ? 'ACTIVE'
+                : round.questionPreviewOpen
+                ? 'PREVIEW'
+                : 'IDLE';
+            const curIdx = g1Phases.findIndex((p) => p.id === curId);
+
+            let g1NextLabel = '▶ เปิดโจทย์ & ตัวเลือก';
+            let g1NextAction = openQuestionPreview;
+            if (curId === 'PREVIEW') {
+              g1NextLabel = `▶ เริ่มจับเวลาเทิร์น (${round.durationSeconds || 25} วิ)`;
+              g1NextAction = () => startTimer();
+            } else if (curId === 'ACTIVE') {
+              g1NextLabel = '▶ เฉลยอันดับทั้งหมด';
+              g1NextAction = handleReveal;
+            } else if (curId === 'REVEALED') {
+              g1NextLabel = nextSub ? '▶ ไปข้อถัดไป' : '▶ จบเกมที่ 1 (สรุปคะแนน)';
+              g1NextAction = handleNext;
+            }
+
+            return (
+              <ShowDirectorBar
+                phases={g1Phases.map((p, idx) => ({
+                  ...p,
+                  active: idx === curIdx,
+                  done: idx < curIdx,
+                }))}
+                nextLabel={g1NextLabel}
+                onNext={g1NextAction}
+                statusBadge={
+                  activeTurnTeamId
+                    ? `คิว: Team ${teams[activeTurnTeamId]?.number}`
+                    : undefined
+                }
+              />
+            );
+          })()}
 
           {/* 4-Step Linear Wizard */}
           {isOnAir && (
@@ -1146,6 +1349,88 @@ export const Game1DoorsWorkspace: React.FC<Game1DoorsWorkspaceProps> = ({
               </SafeActionButton>
             )}
           </div>
+
+          {/* Live Turn Status, Team Torches/Coins & Proxy Door Picker */}
+          {isOnAir && (
+            <div className="rounded-2xl bg-slate-950/90 border border-amber-400/40 p-3.5 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="px-2.5 py-1 rounded-lg bg-amber-400 text-slate-950 font-black">
+                    ข้อที่ {questionNum}/3
+                  </span>
+                  {questionNum < 3 ? (
+                    <span className="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-700 text-slate-200 font-bold">
+                      เทิร์น {Math.min(snakeIdx + 1, 8)}/8 • เจอเป้า {openedTargetsCount}/5 • กับดัก {openedTrapsCount}/7
+                    </span>
+                  ) : (
+                    <span className="px-2.5 py-1 rounded-lg bg-emerald-950 border border-emerald-500/40 text-emerald-200 font-bold">
+                      เป้าหมายถัดไป: #{round.pollMineExpectedRank ?? 12}
+                    </span>
+                  )}
+                </div>
+                {activeTurnTeamId && (
+                  <span className="px-3 py-1 rounded-lg bg-emerald-500/20 border border-emerald-400 text-emerald-200 font-black">
+                    🎯 คิวปัจจุบัน: Team {teams[activeTurnTeamId]?.number} ({teams[activeTurnTeamId]?.name})
+                  </span>
+                )}
+              </div>
+
+              {/* Live Torches & Coins per Team */}
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+                {TEAM_ORDER.map((tid) => {
+                  const t = teams[tid];
+                  const isTurn = activeTurnTeamId === tid && round.status === 'ACTIVE';
+                  const isElim = Boolean(round.pollMineEliminatedTeams?.includes(tid));
+                  return (
+                    <div
+                      key={tid}
+                      className={`px-2.5 py-1.5 rounded-xl border text-xs flex items-center justify-between ${
+                        isElim
+                          ? 'bg-red-950/60 border-red-700/50 text-red-300 opacity-70'
+                          : isTurn
+                          ? 'bg-emerald-950/70 border-emerald-400 text-white shadow'
+                          : 'bg-slate-900 border-slate-800 text-slate-300'
+                      }`}
+                    >
+                      <span className="font-black truncate">
+                        T{t.number} {isElim ? '💀' : ''}
+                      </span>
+                      <span className="font-mono font-bold">
+                        🔥{t.shields} · {t.coins.toLocaleString()}฿
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Proxy Door Picker for Active Turn Team */}
+              {round.status === 'ACTIVE' && activeTurnTeamId && (
+                <div className="space-y-1.5 pt-1 border-t border-slate-800">
+                  <div className="text-[11px] font-bold text-slate-400">
+                    🎛️ กดเลือกประตูแทน Team {teams[activeTurnTeamId]?.number} (Proxy Pick):
+                  </div>
+                  <div className="grid grid-cols-6 sm:grid-cols-12 gap-1.5">
+                    {activeChoices.map((c, idx) => (
+                      <SafeActionButton
+                        key={c.key}
+                        type="button"
+                        showSpinner={false}
+                        disabled={Boolean(c.isOpened)}
+                        onClick={() => submitPollMinePick(activeTurnTeamId, c.key)}
+                        className={`py-1.5 rounded-lg font-mono font-black text-xs border transition ${
+                          c.isOpened
+                            ? 'bg-slate-900 text-slate-600 border-slate-800 cursor-not-allowed'
+                            : 'bg-slate-800 hover:bg-amber-400 hover:text-slate-950 text-amber-300 border-slate-600 cursor-pointer'
+                        }`}
+                      >
+                        {idx + 1}({c.key})
+                      </SafeActionButton>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       )}
     </div>

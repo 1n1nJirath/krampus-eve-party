@@ -76,11 +76,18 @@ import {
   applyOfflineChairRewardsToState,
   clearSingleChair,
   closeLeaderboardOverlay,
+  expireRoundTimerState,
+  extendRoundTimerState,
   finishMainGameToLobby,
   getNormalizedChairAssignments,
   openLeaderboardOverlay,
+  pauseRoundTimerState,
+  pushHostUndoSnapshot,
+  resumeRoundTimerState,
   setExclusiveTeamOnChair,
   setTeamOnChairWithLimit,
+  toggleIntermissionWithTimerPause,
+  toggleRulesOverlayWithTimerPause,
   toggleTeamOnChair,
 } from '../logic/adminFlowLogic';
 import {
@@ -92,6 +99,7 @@ import {
   settleChronoWheelSpinToState,
 } from '../logic/chronoLogic';
 import {
+  isToyFactoryWildcard,
   startToyFactoryMemorizePhase,
   TOY_FACTORY_SORTING_DEFAULT_SECONDS,
 } from '../logic/toyFactoryLogic';
@@ -917,6 +925,18 @@ interface GameContextValue {
   toggleBgm: () => void;
   silenceAllAudio: () => void;
   resetAllGameData: () => void;
+  // Admin Show Director, Intermission, Rules Pause, Timer Controls, Undo & Presence
+  undoCount: number;
+  undoHostTransition: () => boolean;
+  toggleGlobalRulesOverlay: () => void;
+  toggleIntermission: () => void;
+  pauseActiveTimer: () => void;
+  resumeActiveTimer: () => void;
+  extendActiveTimer: (seconds?: number) => void;
+  expireActiveTimerNow: () => void;
+  teamHeartbeats: Partial<Record<TeamId, number>>;
+  sendPlayerHeartbeat: (teamId: TeamId) => void;
+  unlockTeamDevice: (teamId: TeamId) => void;
 }
 
 const GameContext = createContext<GameContextValue | null>(null);
@@ -1277,17 +1297,26 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     [clearBackoffTimer]
   );
 
+  // Host-only circular Undo stack (never transmitted inside STATE_SYNC) & realtime team presence
+  const hostUndoStackRef = useRef<KrampusGameState[]>([]);
+  const [undoCount, setUndoCount] = useState(0);
+  const [teamHeartbeats, setTeamHeartbeats] = useState<Partial<Record<TeamId, number>>>({});
+
   // Authoritative state commit (HOST only)
   // Supports optional trailing debounce for rapid economy clicks while keeping critical transitions immediate.
   const commitState = useCallback(
     (
       updater: (prev: KrampusGameState) => KrampusGameState | null,
-      options?: { debounceBroadcastMs?: number }
+      options?: { debounceBroadcastMs?: number; skipUndo?: boolean }
     ) => {
       if (clientRoleRef.current !== 'HOST') return;
       const prev = stateRef.current;
       const next = updater(prev);
       if (!next || next === prev) return;
+      if (!options?.skipUndo && !(options?.debounceBroadcastMs && options.debounceBroadcastMs > 0)) {
+        hostUndoStackRef.current = pushHostUndoSnapshot(hostUndoStackRef.current, prev, 8);
+        setUndoCount(hostUndoStackRef.current.length);
+      }
       const stamped = stampNextState(prev, next, Date.now());
       stateRef.current = stamped;
       setState(stamped);
@@ -1498,6 +1527,10 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const res = applyPlayerAction(prev, event, hostNow);
 
       if (res.status === 'APPLIED') {
+        setTeamHeartbeats((hb) => ({ ...hb, [event.teamId]: hostNow }));
+        if (event.type === 'PLAYER_HEARTBEAT') {
+          return;
+        }
         if (event.type === 'PRESS_BUZZER') {
           soundFX.playBuzzer(res.nextState.buzzerQueue.length);
         } else {
@@ -2267,8 +2300,9 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         round.timerStartedAt = null;
         round.timerEndAt = null;
         round.questionPreviewOpen = false;
+        round.game23ChoicesRevealed = false;
         round.doorZoomPaused = false;
-        round.briefingOpen = false;
+        round.briefingOpen = round.gameStage === 'TIMEJINX' ? phaseChanged : false;
         return {
           ...prev,
           isProfileLocked: prev.isProfileLocked || round.gameStage === 'POLL_MINE',
@@ -2699,6 +2733,11 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         const shouldOpenSub2Demo =
           subRound === 'CHRONO_SUB2_TRAP' && phase === 'SPIN_WHEEL' && !isContinuingSub2;
 
+        const now = getAuthoritativeNow();
+        const isAutoActiveTrapPhase =
+          isContinuingSub2 &&
+          (phase === 'GAME2_2_TACTICAL_ALLOCATE' || phase === 'TRAP_PLACEMENT');
+
         const nextState: KrampusGameState = {
           ...prev,
           showLeaderboardOverlay: false,
@@ -2738,14 +2777,17 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
             offlineChairsAwarded: false,
             offlineChairsAwardedDelta: {},
             isDemoOpen: false,
+            questionPreviewOpen: false,
+            game23ChoicesRevealed: false,
             chronoEventDrawnAt: undefined,
             durationSeconds: duration,
-            timerStartedAt: null,
-            timerEndAt: null,
+            timerStartedAt: isAutoActiveTrapPhase ? now : null,
+            timerEndAt: isAutoActiveTrapPhase ? now + duration * 1000 : null,
             timerRemainingMs: duration * 1000,
-            status: 'IDLE',
+            isTimerRunning: isAutoActiveTrapPhase,
+            status: isAutoActiveTrapPhase ? 'ACTIVE' : 'IDLE',
             rewardsApplied: false,
-            briefingOpen: false,
+            briefingOpen: shouldOpenBriefing,
           },
         };
 
@@ -2838,7 +2880,13 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       soundFX.playCoinChange(false);
       commitState((prev) => {
         const next = structuredClone(prev);
-        next.submissions = {};
+        const wasTacticalAllocate =
+          next.round.chronoPhase === 'GAME2_2_TACTICAL_ALLOCATE' ||
+          next.round.chronoPhase === 'TRAP_PLACEMENT';
+        if (!wasTacticalAllocate) {
+          next.submissions = {};
+        }
+        next.round.chronoPhase = 'GAME2_2_EVENT';
         const evId =
           forcedEventId ??
           drawUnusedBrutalEvent(next.round.chronoUsedEvents || [], Math.random(), next);
@@ -2847,6 +2895,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         next.round.status = 'IDLE';
         next.round.timerStartedAt = null;
         next.round.timerEndAt = null;
+        next.round.isTimerRunning = false;
         return next;
       });
     },
@@ -2909,7 +2958,6 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [commitState]);
 
   const launchChronoTrapGuessPhase = useCallback(() => {
-    const now = getAuthoritativeNow();
     commitState((prev) => {
       const next = structuredClone(prev);
       if (
@@ -2925,16 +2973,18 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         chronoSubRound: 'CHRONO_SUB2_TRAP',
         chronoPhase: 'YEAR_GUESS',
         durationSeconds: 35,
-        timerStartedAt: now,
-        timerEndAt: now + 35 * 1000,
+        timerStartedAt: null,
+        timerEndAt: null,
         timerRemainingMs: 35 * 1000,
-        status: 'ACTIVE',
+        isTimerRunning: false,
+        questionPreviewOpen: false,
+        status: 'IDLE',
         rewardsApplied: false,
       };
       return next;
     });
     soundFX.playReveal();
-  }, [commitState, getAuthoritativeNow]);
+  }, [commitState]);
 
   const placeChronoTraps = useCallback(
     (
@@ -3001,7 +3051,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
           timerRemainingMs: durSec * 1000,
           status: 'IDLE',
           rewardsApplied: false,
-          briefingOpen: false,
+          briefingOpen: true,
           toyFactory: {
             roundIndex: 1,
             pairings,
@@ -3113,16 +3163,20 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const ds = datasets.find((d) => d.id === tf.selectedDatasetId);
       const items = ds?.items || [];
       const assignMap = new Map(tf.assignments.map((a) => [a.itemId, a.memberName]));
-      const slots = items.map((item, idx) => ({
-        index: idx,
-        itemId: item.id,
-        holderName: assignMap.get(item.id) || `สมาชิก #${idx + 1}`,
-        label: item.label,
-        realValue: item.realValue,
-        isMystery: Boolean(item.isMystery),
-        mysteryClue: item.mysteryClue,
-        revealed: false,
-      }));
+      const slots = items.map((item, idx) => {
+        const wildcard = isToyFactoryWildcard(item);
+        return {
+          index: idx,
+          itemId: item.id,
+          holderName: assignMap.get(item.id) || `สมาชิก #${idx + 1}`,
+          label: item.label,
+          realValue: item.realValue,
+          isMystery: wildcard,
+          isMysteryWildcard: wildcard,
+          mysteryClue: item.mysteryClue,
+          revealed: false,
+        };
+      });
       return {
         ...prev,
         round: {
@@ -3268,6 +3322,10 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
           ...prev.round,
           status: 'REVEALED',
           rewardsApplied: true,
+          toyFactory: {
+            ...tf,
+            phase: 'ROUND_SUMMARY',
+          },
         },
       };
     });
@@ -3299,7 +3357,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
           timerRemainingMs: durSec * 1000,
           status: 'IDLE',
           rewardsApplied: false,
-          briefingOpen: false,
+          briefingOpen: true,
           toyFactory: {
             ...tf,
             roundIndex: nextIndex,
@@ -3404,18 +3462,26 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
           prev.round.durationSeconds === 30
             ? prev.round.durationSeconds
             : 25;
+        const isEnteringGame1 = prev.round.gameStage !== 'POLL_MINE';
+        const activeCount = Math.max(
+          1,
+          TEAM_ORDER.filter((tid) => prev.teams[tid]?.isRegistered).length || TEAM_ORDER.length
+        );
+        const startTurnIdx = isEnteringGame1
+          ? 0
+          : (prev.round.nextTurnTeamIndex ?? 0) % activeCount;
         const snakeOrder =
           subRound === 'SUB1_SURVIVAL'
-            ? buildPollMineSnakeOrder(prev.teams, 1)
+            ? buildPollMineSnakeOrder(prev.teams, 1, startTurnIdx)
             : subRound === 'SUB2_SNAKE_DRAFT'
-            ? buildPollMineSnakeOrder(prev.teams, 2)
+            ? buildPollMineSnakeOrder(prev.teams, 2, startTurnIdx)
             : subRound === 'SUB3_POLARITY'
-            ? buildPollMineSnakeOrder(prev.teams, 3)
+            ? buildPollMineSnakeOrder(prev.teams, 3, startTurnIdx)
             : [];
 
         // Initialize 1,000 Coins & 3 Torches when entering Game 1 from another stage
         const nextTeams = { ...prev.teams };
-        if (prev.round.gameStage !== 'POLL_MINE') {
+        if (isEnteringGame1) {
           TEAM_ORDER.forEach((tid) => {
             if (nextTeams[tid]) {
               nextTeams[tid] = {
@@ -3445,13 +3511,15 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
             safeRankMin: safeMin,
             safeRankMax: safeMax,
             snakeDraftOrder: snakeOrder,
-            snakeDraftIndex: 0,
+            snakeDraftIndex: subRound === 'SUB3_POLARITY' ? startTurnIdx : 0,
             snakeDraftPicks: [],
+            nextTurnTeamIndex: startTurnIdx,
             pollMineExpectedRank: subRound === 'SUB3_POLARITY' ? 12 : undefined,
             pollMineEliminatedTeams: subRound === 'SUB3_POLARITY' ? [] : undefined,
             pollMineTrapExhausted: false,
             pollMineWinnerTeamId: null,
             pollMineLastFeedback: null,
+            pollMineLastTurnOutcome: null,
             polarityChairs: {},
             offlineChairAssignments: {},
             chairAssignments: {},
@@ -3480,7 +3548,9 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
             timerRemainingMs: duration * 1000,
             status: 'IDLE',
             rewardsApplied: false,
-            briefingOpen: false,
+            briefingOpen:
+              isEnteringGame1 ||
+              (subRound === 'SUB3_POLARITY' && prev.round.eightDoorsSubRound !== 'SUB3_POLARITY'),
           },
         };
       });
@@ -4958,10 +5028,27 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
           nextRound.timerStartedAt = null;
           nextRound.timerEndAt = null;
           nextRound.questionPreviewOpen = false;
+          nextRound.game23ChoicesRevealed = false;
           nextRound.doorZoomPaused = false;
-          nextRound.briefingOpen = false;
+          nextRound.briefingOpen = stage === 'TIMEJINX' || stage === 'POLL_MINE';
+          const nextTeams = { ...prev.teams };
+          if (stage === 'POLL_MINE') {
+            TEAM_ORDER.forEach((tid) => {
+              if (nextTeams[tid]) {
+                nextTeams[tid] = {
+                  ...nextTeams[tid],
+                  coins: POLL_MINE_START_COINS,
+                  shields: POLL_MINE_START_TORCHES,
+                  candles: POLL_MINE_START_TORCHES,
+                };
+              }
+            });
+            nextRound.nextTurnTeamIndex = 0;
+            nextRound.pollMineLastTurnOutcome = null;
+          }
           return {
             ...prev,
+            teams: nextTeams,
             roomLocked: true,
             isProfileLocked: prev.isProfileLocked || stage === 'POLL_MINE',
             storySlideIndex: null,
@@ -4984,8 +5071,9 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
             timerStartedAt: null,
             timerEndAt: null,
             questionPreviewOpen: false,
+            game23ChoicesRevealed: false,
             doorZoomPaused: false,
-            briefingOpen: false,
+            briefingOpen: stage === 'TIMEJINX',
           },
         };
       });
@@ -5351,7 +5439,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     } catch {
       // ignore
     }
-  }, []);
+    broadcastAuthoritativeState(nextState);
+  }, [broadcastAuthoritativeState]);
 
   const rotateTeamSessionToken = useCallback((teamId: TeamId) => {
     if (clientRoleRef.current !== 'HOST') return;
@@ -5372,7 +5461,97 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     } catch {
       // ignore
     }
-  }, []);
+    broadcastAuthoritativeState(nextState);
+  }, [broadcastAuthoritativeState]);
+
+  const sendPlayerHeartbeat = useCallback(
+    (teamId: TeamId) => {
+      const now = Date.now();
+      const event: PlayerActionEvent = {
+        type: 'PLAYER_HEARTBEAT',
+        teamId,
+        payload: {},
+        clientTimestamp: now,
+        actionId: createActionId(teamId, 'PLAYER_HEARTBEAT', now),
+        teamToken: getStoredTeamSessionToken(teamId) || undefined,
+      };
+      sendPlayerActionOverTransport(event);
+    },
+    [createActionId, sendPlayerActionOverTransport]
+  );
+
+  const unlockTeamDevice = useCallback(
+    (teamId: TeamId) => {
+      rotateTeamSessionToken(teamId);
+      setTeamHeartbeats((prev) => {
+        const next = { ...prev };
+        delete next[teamId];
+        return next;
+      });
+    },
+    [rotateTeamSessionToken]
+  );
+
+  const undoHostTransition = useCallback((): boolean => {
+    if (clientRoleRef.current !== 'HOST') return false;
+    const stack = hostUndoStackRef.current;
+    if (stack.length === 0) return false;
+    const restored = stack[stack.length - 1];
+    hostUndoStackRef.current = stack.slice(0, -1);
+    setUndoCount(hostUndoStackRef.current.length);
+    commitState(() => restored, { skipUndo: true });
+    return true;
+  }, [commitState]);
+
+  const toggleGlobalRulesOverlay = useCallback(() => {
+    const now = getAuthoritativeNow();
+    commitState((prev) => ({
+      ...prev,
+      round: toggleRulesOverlayWithTimerPause(prev.round, now),
+    }));
+  }, [commitState, getAuthoritativeNow]);
+
+  const toggleIntermission = useCallback(() => {
+    const now = getAuthoritativeNow();
+    commitState((prev) => ({
+      ...prev,
+      round: toggleIntermissionWithTimerPause(prev.round, now),
+    }));
+  }, [commitState, getAuthoritativeNow]);
+
+  const pauseActiveTimer = useCallback(() => {
+    const now = getAuthoritativeNow();
+    commitState((prev) => ({
+      ...prev,
+      round: pauseRoundTimerState(prev.round, now),
+    }));
+  }, [commitState, getAuthoritativeNow]);
+
+  const resumeActiveTimer = useCallback(() => {
+    const now = getAuthoritativeNow();
+    commitState((prev) => ({
+      ...prev,
+      round: resumeRoundTimerState(prev.round, now),
+    }));
+  }, [commitState, getAuthoritativeNow]);
+
+  const extendActiveTimer = useCallback(
+    (seconds: number = 15) => {
+      const now = getAuthoritativeNow();
+      commitState((prev) => ({
+        ...prev,
+        round: extendRoundTimerState(prev.round, seconds, now),
+      }));
+    },
+    [commitState, getAuthoritativeNow]
+  );
+
+  const expireActiveTimerNow = useCallback(() => {
+    commitState((prev) => ({
+      ...prev,
+      round: expireRoundTimerState(prev.round),
+    }));
+  }, [commitState]);
 
   const clearSecurityWarnings = useCallback(() => {
     if (clientRoleRef.current !== 'HOST') return;
@@ -5387,7 +5566,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     } catch {
       // ignore
     }
-  }, []);
+    broadcastAuthoritativeState(nextState);
+  }, [broadcastAuthoritativeState]);
 
   const resetAllGameData = useCallback(() => {
     const prev = stateRef.current;
@@ -5559,6 +5739,17 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         toggleBgm,
         silenceAllAudio,
         resetAllGameData,
+        undoCount,
+        undoHostTransition,
+        toggleGlobalRulesOverlay,
+        toggleIntermission,
+        pauseActiveTimer,
+        resumeActiveTimer,
+        extendActiveTimer,
+        expireActiveTimerNow,
+        teamHeartbeats,
+        sendPlayerHeartbeat,
+        unlockTeamDevice,
       }}
     >
       {children}

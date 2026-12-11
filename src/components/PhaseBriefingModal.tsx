@@ -36,9 +36,9 @@ const SLIDE_SPECS: Record<
     krampusQuote: 'หลังประตูมีคำตอบยอดนิยม หาเป้าหมายให้เจอ!',
     bgArt: MANOR_ASSETS.backgrounds.game1Doors,
     bullets: [
-      'ผลัดกันเปิดประตูผ่านมือถือ ทีมละ 2 เทิร์น (Snake Draft)',
-      'เปิดเจอประตูเป้าหมาย 5 บาน รับเงิน + คบเพลิงทันที (ยังไม่เฉลยเลขจนจบข้อ)',
-      'เปิดพลาดเสีย -1 คบเพลิง · ไฟหมดบังคับจ่าย -500 ฿ (+2 คบเพลิง)',
+      'ตั้งต้น 1,000 ฿ + 3 🔥 · วนคิวต่อเนื่อง Team 1 ➔ 2 ➔ 3 ➔ 4 สูงสุด 8 เทิร์น/ข้อ (ข้อถัดไปเริ่มที่ทีมถัดไปต่อจากเดิม)',
+      'เปิดเจอประตูเป้าหมาย 5 บาน รับ +200 ฿ และ +1 🔥 ทันที (ยังไม่เฉลยเลขจนจบข้อ)',
+      'เปิดพลาดเสีย -1 🔥 · หลบคำตอบหมด 7 กับดักโดน -200 ฿ ทุกทีม · ไฟหมด -500 ฿ (+2 🔥)',
     ],
     bottomStrip: [
       { label: 'เจอเป้าหมาย', value: '+200 · +1 🔥', tone: 'gold' },
@@ -54,9 +54,9 @@ const SLIDE_SPECS: Record<
     krampusQuote: 'หลังประตูมีคำตอบยอดนิยม หาเป้าหมายให้เจอ!',
     bgArt: MANOR_ASSETS.backgrounds.game1Doors,
     bullets: [
-      'ผลัดกันเปิดประตูผ่านมือถือ ทีมละ 2 เทิร์น (Snake Draft)',
-      'เปิดเจอประตูเป้าหมาย 5 บาน รับเงิน + คบเพลิงทันที (ยังไม่เฉลยเลขจนจบข้อ)',
-      'เปิดพลาดเสีย -1 คบเพลิง · ไฟหมดบังคับจ่าย -500 ฿ (+2 คบเพลิง)',
+      'ตั้งต้น 1,000 ฿ + 3 🔥 · วนคิวต่อเนื่อง Team 1 ➔ 2 ➔ 3 ➔ 4 สูงสุด 8 เทิร์น/ข้อ (ข้อถัดไปเริ่มที่ทีมถัดไปต่อจากเดิม)',
+      'เปิดเจอประตูเป้าหมาย 5 บาน รับ +200 ฿ และ +1 🔥 ทันที (ยังไม่เฉลยเลขจนจบข้อ)',
+      'เปิดพลาดเสีย -1 🔥 · หลบคำตอบหมด 7 กับดักโดน -200 ฿ ทุกทีม · ไฟหมด -500 ฿ (+2 🔥)',
     ],
     bottomStrip: [
       { label: 'เจอเป้าหมาย', value: '+200 · +1 🔥', tone: 'gold' },
@@ -66,15 +66,15 @@ const SLIDE_SPECS: Record<
     ],
   },
   'POLL_MINE:SUB3_POLARITY': {
-    breadcrumb: 'กติกา · ห้อง 1 · รอบตัดสิน (ข้อที่ 3)',
+    breadcrumb: 'กติกา · ห้อง 1 · ข้อ 3 รอบตัดสิน',
     title: 'โถงประตู 12 บาน',
     subtitle: 'รอบนี้: เปิดไล่ลำดับ #12 ➔ #1 ออนไลน์ในมือถือ!',
     krampusQuote: 'เปิดไล่จาก #12 ไป #1 ห้ามข้ามลำดับล่ะ~',
     bgArt: MANOR_ASSETS.backgrounds.game1Doors,
     bullets: [
-      'วนคิวทีม 1 ➔ 4 กดเปิดประตูในมือถือ ไล่จากอันดับ #12 ไป #1 เป๊ะๆ',
-      'ถูกลำดับประตูเปิดค้าง · ผิดลำดับเสีย -1 🔥 แล้วประตูปิดกลับ',
-      'เหลือไม่ถึง 3 บานแล้วคบเพลิงหมด ตกรอบทันที!',
+      'วนคิวต่อเนื่องจากข้อ 2 กดเปิดประตูในมือถือ ไล่จากอันดับ #12 ไป #1 เป๊ะๆ',
+      'ถูกลำดับประตูเปิดค้างโชว์เลข #rank · ผิดลำดับเจอ Krampus -1 🔥 แล้วประตูปิดกลับไม่บอกเลข',
+      'เหลือ < 3 บานแล้วคบเพลิงหมด ตกรอบทันที (ไม่หัก -500 ฿)!',
     ],
     bottomStrip: [
       { label: 'ถูกลำดับ', value: 'ปลดล็อกขั้นถัดไป', tone: 'emerald' },
@@ -137,16 +137,17 @@ const SLIDE_SPECS: Record<
   'QUIXORT:MAIN': {
     breadcrumb: 'กติกา · ห้อง 3',
     title: 'โรงงานของเล่น',
-    subtitle: 'เปิดกล่องหมวดปริศนา · มี 1 คนได้ (?) ไม่รู้ค่าจริง ต้องเดาจากคำใบ้',
+    subtitle: 'สุ่มเปิดกล่องหมวดปริศนา · ระวังตัวป่วน (?) 2–3 คน ที่ไม่รู้ชื่อตัวเอง!',
     krampusQuote: 'เรียงให้ถูกหมดนะ ก่อนข้าห่อทิ้ง!',
     bgArt: MANOR_ASSETS.backgrounds.game3ToyFactory,
     bullets: [
-      'สุ่มเปิดกล่องหมวดปริศนา ➔ ทีมถือคำตอบจำข้อมูล 60 วิ',
-      'ทีมเรียงสั่งจัดลำดับ 12 ตำแหน่งหน้าเวทีให้ถูกต้อง',
-      'ทีมแกล้งกด ⚙️ ดับไฟปิดตานาฬิกา (??) 12 วิ ได้ทีมละ 1 ครั้ง (ก่อน 60 วิสุดท้าย)',
+      'สุ่มเปิดกล่องหมวดปริศนา ➔ ทีมถือคำตอบจำข้อมูล 60 วิ (ช่องปกติเห็นแค่ชื่อ · ตัวป่วน ? เห็นแค่ตัวเลขลับ)',
+      'ทีมเรียงสั่งจัดลำดับ 12 ตำแหน่งหน้าเวทีภายใน 120 วิ',
+      'ทีมแกล้งกด ⚙️ แฮกดับไฟปิดตานาฬิกา (??) 12 วิ ได้ทีมละ 1 ครั้ง (ล็อกช่วง 60 วิสุดท้าย)',
     ],
     bottomStrip: [
       { label: 'ถูกครบ ทีมเรียง', value: '+800', tone: 'emerald' },
+      { label: 'ถูกครบ ทีมถือคำตอบ', value: '+300', tone: 'gold' },
       { label: 'ผิดจุดละ', value: '-100', tone: 'crimson' },
       { label: 'เรียงผิด ทีมถือคำตอบ', value: '-1 ❤️ เกม 4', tone: 'crimson' },
     ],
@@ -356,39 +357,49 @@ const RoomVisualDiagram: React.FC<{
     );
   }
 
-  // Game 3: The Toy Factory (NO SHUFFLE, NO -10s!)
+  // Game 3: The Toy Factory (Chaos Disruptor ? ตัวป่วน + Clock Blackout, NO -10s mention)
   return (
-    <div className="flex flex-col items-center gap-5 w-full max-w-xl">
-      <div className="flex items-end justify-center gap-4">
-        <div className="flex flex-col items-center gap-1">
+    <div className="flex flex-col items-center gap-5 w-full max-w-2xl">
+      <div className="flex items-end justify-center gap-3 md:gap-4">
+        <div className="flex flex-col items-center gap-1 shrink-0">
           <img src="/art/char-1.png" alt="ทีมเรียง" className="h-20 md:h-24 w-auto object-contain" />
-          <span className="text-xs font-black text-[#6EE7B7]">ทีมเรียงสั่ง</span>
+          <span className="text-xs font-black text-[#6EE7B7]">Team A (ผู้เรียง)</span>
         </div>
         <span className="text-2xl font-black text-[#F6C76A] pb-8">➔</span>
-        <div className="flex items-end gap-2.5 pb-2">
-          {['1', '4', '?', '2', '5'].map((val, idx) => (
+        <div className="flex items-end gap-2 pb-2">
+          {[
+            { top: 'เชียงใหม่', sub: 'ชื่อล้วน', wildcard: false },
+            { top: '🎭 ? ตัวป่วน', sub: '? · 6 คน', wildcard: true },
+            { top: 'ชลบุรี', sub: 'ชื่อล้วน', wildcard: false },
+            { top: '🎭 ? ตัวป่วน', sub: '? · 10 คน', wildcard: true },
+          ].map((slot, idx) => (
             <div
               key={idx}
-              className={`w-11 h-12 md:w-12 md:h-14 rounded-xl flex items-center justify-center font-black text-lg shadow-lg ${
-                val === '?'
-                  ? 'bg-[#581C87] text-[#F6C76A] ring-2 ring-[#F6C76A]'
-                  : 'bg-[#7F1D1D] text-[#FFF6EA]'
+              className={`px-3 py-2.5 rounded-xl flex flex-col items-start text-left shadow-lg min-w-[96px] ${
+                slot.wildcard
+                  ? 'bg-[#4C1D95]/90 text-[#FDE68A] ring-2 ring-[#F43F5E]'
+                  : 'bg-[#3F161B]/90 text-[#FFF6EA] ring-1 ring-[#C89D54]/60'
               }`}
             >
-              {val}
+              <span className="text-xs md:text-sm font-black leading-tight">{slot.top}</span>
+              <span className="text-[11px] font-bold text-[#F6C76A] mt-0.5">{slot.sub}</span>
             </div>
           ))}
+        </div>
+        <div className="flex flex-col items-center gap-1 shrink-0">
+          <img src="/art/char-2.png" alt="ทีมถือคำตอบ" className="h-20 md:h-24 w-auto object-contain" />
+          <span className="text-xs font-black text-[#F6C76A]">Team B (12 คน)</span>
         </div>
       </div>
 
       {/* Saboteur Clock Blackout Row (12s blind ONLY, NO -10s mention) */}
       <div className="flex items-center gap-3.5" style={{ textShadow: SHADOW }}>
-        <div className="flex items-center -space-x-2">
+        <div className="flex items-center -space-x-2 shrink-0">
           <img src="/art/char-3.png" alt="ทีมแกล้ง 1" className="h-12 w-auto object-contain" />
           <img src="/art/char-4.png" alt="ทีมแกล้ง 2" className="h-12 w-auto object-contain" />
         </div>
         <div className="text-sm md:text-base font-black text-[#FCA5A5]">
-          ⚙️ ฟันเฟืองดับไฟ: ทีมที่เหลือกดปิดตานาฬิกา (??) นาน 12 วิ ได้ทีมละ 1 ครั้ง
+          ⚙️ ฟันเฟืองดับไฟ: ทีมแกล้งกดแฮกดับไฟปิดตานาฬิกา (??) 12 วิ ได้ทีมละ 1 ครั้ง (ก่อน 60 วิสุดท้าย)
         </div>
       </div>
     </div>

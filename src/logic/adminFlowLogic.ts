@@ -76,11 +76,13 @@ export function deriveLiveScreenPhase(round: RoundConfig): LiveScreenPhase {
     if (round.status === 'IDLE') {
       return 'STANDBY';
     }
-    if (round.toyFactory.phase === 'REVEAL_JUDGE') {
-      return round.rewardsApplied ? 'REVEALED' : 'LOCKED';
-    }
-    if (round.toyFactory.phase === 'SHUFFLE_BUFFER_10S') {
-      return 'LOCKED';
+    if (
+      round.toyFactory.phase === 'REVEAL_JUDGE' ||
+      round.toyFactory.phase === 'ROUND_SUMMARY'
+    ) {
+      return round.rewardsApplied || round.toyFactory.phase === 'ROUND_SUMMARY'
+        ? 'REVEALED'
+        : 'LOCKED';
     }
     return 'LIVE';
   }
@@ -450,12 +452,12 @@ export function getPlayerRulesForRound(round: RoundConfig): PlayerRulesSpec {
 
   if (round.gameStage === 'QUIXORT') {
     return {
-      badge: 'เกม 3 • โรงงานของเล่นผีสิง',
-      title: 'The Toy Factory Chaos',
-      goal: 'เรียงลำดับข้อมูล 12 ชิ้นจากน้อยไปมากให้ถูกต้อง 0 ผิดพลาด!',
+      badge: 'เกม 3 • โรงงานของเล่น',
+      title: 'The Toy Factory',
+      goal: 'เรียงลำดับข้อมูล 12 ชิ้นให้ถูกต้อง 0 ผิดพลาด!',
       howToPlay: [
-        '🎯 ทีมเรียงเลือกหมวด ➔ 🃏 ทีมถือคำตอบจำข้อมูล 60 วินาที (มีตัวปริศนา ❓ 1 ชิ้น)',
-        '😈 ทีมป่วน (ผู้ชม) กด Shuffle ได้ 1 ครั้ง/เกม เพื่อสลับข้อมูลเป็นเวลา 30 วินาที (หรือ 1 นาที)',
+        '🎯 ทีมเรียงเลือกกล่องหมวด ➔ 🃏 ทีมถือคำตอบจำข้อมูล 60 วิ (มีตัวป่วน ? 2–3 ช่องที่เห็นแค่ตัวเลขลับ)',
+        '😈 ทีมแกล้งกด ⚙️ ดับไฟปิดตานาฬิกา (??) 12 วิ ได้ทีมละ 1 ครั้ง (ล็อกช่วง 60 วิสุดท้าย)',
         'เรียงถูกหมด: ทีมเรียง +800 ฿ / ทีมถือ +300 ฿',
       ],
       penalty: 'เรียงผิดหัก -100 ฿/จุด + ทีมถือติดคำสาปโรงงาน (-1 ❤️ ในเกม 4)',
@@ -1310,4 +1312,155 @@ export function computeFinaleSharedRanking(
       isNaughty,
     };
   });
+}
+
+
+/**
+ * Crisp live ON AIR mirror label for AdminTopBar showing exactly what /display is projecting.
+ */
+export function getOnAirMirrorLabel(round: RoundConfig): string {
+  if (round.isIntermission) return '☕ ON AIR: พักเบรก';
+  if (round.briefingOpen) return '📖 ON AIR: สไลด์กติกา';
+
+  switch (round.gameStage) {
+    case 'LOBBY':
+      return '🏠 ON AIR: หน้าลงทะเบียน';
+    case 'WORLD_MAP':
+      return round.introStep === 'MANSION'
+        ? '🏰 ON AIR: หน้าคฤหาสน์'
+        : '🗺️ ON AIR: แผนที่ 4 ห้อง';
+    case 'FINALE':
+      return '🏆 ON AIR: ประกาศผลชนะเลิศ';
+    case 'POLL_MINE': {
+      const sub = round.eightDoorsSubRound || 'SUB1_SURVIVAL';
+      if (sub === 'SUB3_POLARITY') return '📺 ON AIR: ห้อง 1 · ข้อ 3 (1.3)';
+      if (sub === 'SUB2_SNAKE_DRAFT') return '📺 ON AIR: ห้อง 1 · ข้อ 2 (1.2)';
+      return '📺 ON AIR: ห้อง 1 · ข้อ 1 (1.1)';
+    }
+    case 'TIMEJINX': {
+      const sub = round.chronoSubRound || 'CHRONO_SUB1_CLASSIC';
+      if (sub === 'CHRONO_SUB3_FAST_FINGER') return '📺 ON AIR: ห้อง 2 · 2.3 เก้าอี้';
+      if (sub === 'CHRONO_SUB2_TRAP') {
+        const cp = round.chronoPhase || 'YEAR_GUESS';
+        if (cp === 'SPIN_WHEEL') return '📺 ON AIR: ห้อง 2 · 2.2 · กงล้อ';
+        if (cp === 'GAME2_2_EVENT') return '📺 ON AIR: ห้อง 2 · 2.2 · สุ่ม Event';
+        if (cp === 'GAME2_2_TACTICAL_ALLOCATE' || cp === 'TRAP_PLACEMENT') {
+          return '📺 ON AIR: ห้อง 2 · 2.2 · วางระเบิด';
+        }
+        if (cp === 'GAME2_2_TACTICAL_REVEAL') return '📺 ON AIR: ห้อง 2 · 2.2 · Kill Feed';
+        return '📺 ON AIR: ห้อง 2 · 2.2 · ทายปี';
+      }
+      return '📺 ON AIR: ห้อง 2 · 2.1 คลาสสิก';
+    }
+    case 'QUIXORT': {
+      const tf = round.toyFactory;
+      if (!tf) return '📺 ON AIR: ห้อง 3 · โรงงานของเล่น';
+      if (tf.phase === 'ROUND_SUMMARY') return `📺 ON AIR: ห้อง 3 · สรุปผลรอบ ${tf.roundIndex}`;
+      return `📺 ON AIR: ห้อง 3 · รอบ ${tf.roundIndex} (${tf.phase})`;
+    }
+    case 'TRIVIA_MURDER': {
+      const lms = round.lastMan;
+      if (!lms) return '📺 ON AIR: ห้อง 4 · ลานประหาร';
+      if (lms.phase === 'CHAMPION') return '📺 ON AIR: ห้อง 4 · ผู้ชนะ';
+      if (lms.phase.startsWith('PART2_')) return '📺 ON AIR: ห้อง 4 · บันได 25 ขั้น';
+      return `📺 ON AIR: ห้อง 4 · Part 1 R${lms.part1Round}`;
+    }
+  }
+}
+
+export function pauseRoundTimerState(round: RoundConfig, now: number): RoundConfig {
+  if (round.status !== 'ACTIVE' || round.isTimerRunning === false) return round;
+  const rem =
+    typeof round.timerEndAt === 'number'
+      ? Math.max(0, round.timerEndAt - now)
+      : round.timerRemainingMs ?? (round.durationSeconds || 30) * 1000;
+  return {
+    ...round,
+    isTimerRunning: false,
+    timerEndAt: null,
+    timerRemainingMs: rem,
+  };
+}
+
+export function resumeRoundTimerState(round: RoundConfig, now: number): RoundConfig {
+  if (round.status !== 'ACTIVE' || round.isTimerRunning !== false) return round;
+  const rem =
+    typeof round.timerRemainingMs === 'number' && round.timerRemainingMs > 0
+      ? round.timerRemainingMs
+      : (round.durationSeconds || 30) * 1000;
+  return {
+    ...round,
+    isTimerRunning: true,
+    timerStartedAt: now,
+    timerEndAt: now + rem,
+    timerRemainingMs: rem,
+  };
+}
+
+export function extendRoundTimerState(
+  round: RoundConfig,
+  addSeconds: number,
+  now: number
+): RoundConfig {
+  if (round.status !== 'ACTIVE') return round;
+  const addMs = addSeconds * 1000;
+  if (round.isTimerRunning !== false && typeof round.timerEndAt === 'number') {
+    const nextEndAt = Math.max(now, round.timerEndAt) + addMs;
+    return {
+      ...round,
+      timerEndAt: nextEndAt,
+      timerRemainingMs: Math.max(0, nextEndAt - now),
+    };
+  }
+  const nextRem = Math.max(0, (round.timerRemainingMs ?? 0) + addMs);
+  return {
+    ...round,
+    timerRemainingMs: nextRem,
+  };
+}
+
+export function expireRoundTimerState(round: RoundConfig): RoundConfig {
+  return {
+    ...round,
+    status: 'LOCKED',
+    isTimerRunning: false,
+    timerEndAt: null,
+    timerRemainingMs: 0,
+  };
+}
+
+export function toggleRulesOverlayWithTimerPause(round: RoundConfig, now: number): RoundConfig {
+  const nextOpen = !round.briefingOpen;
+  if (nextOpen) {
+    return {
+      ...pauseRoundTimerState(round, now),
+      briefingOpen: true,
+    };
+  }
+  const closed: RoundConfig = { ...round, briefingOpen: false };
+  return closed.isIntermission ? closed : resumeRoundTimerState(closed, now);
+}
+
+export function toggleIntermissionWithTimerPause(round: RoundConfig, now: number): RoundConfig {
+  const nextIntermission = !round.isIntermission;
+  if (nextIntermission) {
+    return {
+      ...pauseRoundTimerState(round, now),
+      isIntermission: true,
+    };
+  }
+  const resumed: RoundConfig = { ...round, isIntermission: false };
+  return resumed.briefingOpen ? resumed : resumeRoundTimerState(resumed, now);
+}
+
+/**
+ * Host-only circular Undo stack (never serialized into STATE_SYNC).
+ */
+export function pushHostUndoSnapshot(
+  stack: KrampusGameState[],
+  snapshot: KrampusGameState,
+  maxSize: number = 8
+): KrampusGameState[] {
+  const next = [...stack, structuredClone(snapshot)];
+  return next.length > maxSize ? next.slice(next.length - maxSize) : next;
 }

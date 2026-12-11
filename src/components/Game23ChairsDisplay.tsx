@@ -54,6 +54,7 @@ export const Game23ChairsDisplay: React.FC<Game23ChairsDisplayProps> = ({
   const lastSeatYear = years[years.length - 1] ?? maxY;
   const isAnchorsOnly = round.offlineChairMode === 'anchors_only';
   const isQuestionRevealed = round.status !== 'IDLE' || Boolean(round.questionPreviewOpen);
+  const isChoicesRevealed = round.status !== 'IDLE' || Boolean(round.game23ChoicesRevealed);
   const assignments = useMemo(() => getNormalizedChairAssignments(round), [round]);
 
   // Real-time authoritative countdown driven by timerEndAt
@@ -411,7 +412,7 @@ export const Game23ChairsDisplay: React.FC<Game23ChairsDisplayProps> = ({
           {years.map((yr, idx) => {
             const seatNum = idx + 1;
             const isEdge = idx === 0 || idx === years.length - 1;
-            const showYear = isQuestionRevealed && (isRevealed || !isAnchorsOnly || isEdge);
+            const showYear = isChoicesRevealed && (isRevealed || !isAnchorsOnly || isEdge);
             const diff = Math.abs(yr - round.targetYear);
             const isExact = isRevealed && diff === 0;
             const isClose = isRevealed && diff > 0 && diff <= 2;
@@ -532,14 +533,15 @@ export const Game23ChairsDisplay: React.FC<Game23ChairsDisplayProps> = ({
 
                   {/* Bold High-Contrast Year Plaque Centered on Backrest */}
                   <div
-                    className="font-black tabular-nums tracking-tight leading-none"
+                    className="font-black tabular-nums tracking-tight leading-none transition-all duration-300"
                     style={{
                       fontSize: 'clamp(1rem, 1.5vw, 2.05rem)',
                       color: isExact ? '#FFE28A' : isClose ? '#FDE68A' : '#F8F1E3',
                       textShadow: '0 2px 8px rgba(0,0,0,0.95)',
+                      transitionDelay: isChoicesRevealed && !isRevealed ? `${idx * 45}ms` : '0ms',
                     }}
                   >
-                    {showYear ? yr : isQuestionRevealed ? '????' : '—'}
+                    {showYear ? yr : '?'}
                   </div>
 
                   {/* Subtle Reveal Marker */}

@@ -23,10 +23,16 @@ import {
   isBrutalEventEligible,
   shouldSpinChronoEventBeforeQuestion,
 } from '../../logic/chronoLogic';
+import {
+  getGame2PhaseLabel,
+  getGame2SubRoundPhases,
+  resolveCurrentGame2Phase,
+} from '../../logic/game2Phases';
 import { ChronoSubRound, TeamId, YearUnit } from '../../types/game';
 import { getChronoPresetsForSubRound } from '../../logic/questionModeLogic';
 import { SafeActionButton } from '../SafeActionButton';
 import { RoundStepperBar } from './RoundStepperBar';
+import { ShowDirectorBar } from './ShowDirectorBar';
 
 interface Game2ChronoWorkspaceProps {
   onShowFeedback: (lines: string[]) => void;
@@ -266,8 +272,91 @@ export const Game2ChronoWorkspace: React.FC<Game2ChronoWorkspaceProps> = ({
             })}
           </div>
 
-          {isOnAir && (
+          {isOnAir && (() => {
+            const phases = getGame2SubRoundPhases(round, {
+              includeRules: false,
+              includeWheel: isSub2 && isEventBeforePlacement,
+            });
+            const currentPhase = resolveCurrentGame2Phase(round);
+            const currentPhaseIdx = phases.indexOf(currentPhase);
+            const submittedCount = activeTeams.filter((tid) => Boolean(state.submissions[tid])).length;
+
+            let nextLabel = '▶ ดำเนินการขั้นถัดไป';
+            let onNextClick: () => void = () => {};
+
+            if (currentPhase === 'PART_RULES') {
+              nextLabel = '▶ เริ่มเล่นพาร์ทนี้ (ปิดกติกา)';
+              onNextClick = () => updateRoundConfig({ briefingOpen: false });
+            } else if (currentPhase === 'WHEEL_SPIN') {
+              if (!allSpun) {
+                nextLabel = `▶ หมุนกงล้อให้ ${currentSpinTid ? teams[currentSpinTid].name : 'ทีมถัดไป'}`;
+                onNextClick = () => currentSpinTid && spinChronoWheel(currentSpinTid);
+              } else if (isEventBeforePlacement) {
+                nextLabel = '▶ เปิดหน้าสุ่ม Event';
+                onNextClick = openChronoEventStage;
+              } else {
+                nextLabel = '▶ เปิดวางระเบิด & ยกโล่ (25 วิ)';
+                onNextClick = startChronoTacticalAllocatePhase;
+              }
+            } else if (currentPhase === 'EVENT_SPIN') {
+              nextLabel = '▶ กดสุ่ม Event โหด!';
+              onNextClick = () => drawChronoBrutalEvent();
+            } else if (currentPhase === 'EVENT_REVEAL') {
+              if (isEventBeforePlacement) {
+                nextLabel = '▶ เปิดวางระเบิด & ยกโล่ (25 วิ)';
+                onNextClick = startChronoTacticalAllocatePhase;
+              } else {
+                nextLabel = '▶ สรุปการโจมตี & ป้องกัน (Kill Feed)';
+                onNextClick = revealChronoTacticalPhase;
+              }
+            } else if (currentPhase === 'TRAP_PLACEMENT') {
+              if (!isEventBeforePlacement && !round.chronoActiveEvent) {
+                nextLabel = '▶ ไปสุ่ม Event หลังวางระเบิด ➔';
+                onNextClick = openChronoEventStage;
+              } else {
+                nextLabel = '▶ สรุปการโจมตี & ป้องกัน (Kill Feed)';
+                onNextClick = revealChronoTacticalPhase;
+              }
+            } else if (currentPhase === 'KILL_FEED') {
+              nextLabel = '▶ เข้าสู่หน้าคำถาม (ซ่อนโจทย์)';
+              onNextClick = launchChronoTrapGuessPhase;
+            } else if (currentPhase === 'STAGE_BLANK') {
+              nextLabel =
+                chronoSub === 'CHRONO_SUB3_FAST_FINGER'
+                  ? '▶ 1. เปิดคำถาม'
+                  : '▶ 1. เปิดโจทย์ (ยังไม่จับเวลา)';
+              onNextClick = openQuestionPreview;
+            } else if (currentPhase === 'QUESTION_ONLY') {
+              nextLabel = '▶ 2. เปิดชอยส์ปีบนเก้าอี้';
+              onNextClick = () => updateRoundConfig({ game23ChoicesRevealed: true });
+            } else if (currentPhase === 'CHOICES_REVEALED') {
+              nextLabel = `▶ 3. เริ่มจับเวลา (${round.durationSeconds || 20} วิ)`;
+              onNextClick = () => startTimer();
+            } else if (currentPhase === 'QUESTION_PREVIEW') {
+              nextLabel = `▶ 2. เริ่มจับเวลา (${round.durationSeconds || 30} วิ)`;
+              onNextClick = () => startTimer();
+            } else if (currentPhase === 'ANSWERING') {
+              nextLabel = '▶ เฉลยคำตอบ';
+              onNextClick = handleReveal;
+            } else if (currentPhase === 'REVEAL') {
+              nextLabel = nextPreset ? `▶ ข้อถัดไป (${nextPreset.title})` : '▶ จบเกมที่ 2';
+              onNextClick = handleNext;
+            }
+
+            return (
             <>
+              <ShowDirectorBar
+                phases={phases.map((ph, idx) => ({
+                  id: ph,
+                  label: getGame2PhaseLabel(ph),
+                  active: ph === currentPhase,
+                  done: currentPhaseIdx >= 0 && idx < currentPhaseIdx,
+                }))}
+                nextLabel={nextLabel}
+                onNext={onNextClick}
+                statusBadge={`${submittedCount} / ${activeTeams.length} ทีมส่งแล้ว`}
+              />
+
               <RoundStepperBar
                 activeStep={activeStep}
                 briefingOpen={Boolean(round.briefingOpen)}
@@ -1068,7 +1157,8 @@ export const Game2ChronoWorkspace: React.FC<Game2ChronoWorkspaceProps> = ({
                 </div>
               </div>
             </>
-          )}
+            );
+          })()}
         </div>
       ) : (
         /* EDIT QUESTIONS SUB-TAB */

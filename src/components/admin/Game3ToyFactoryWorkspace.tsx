@@ -2,9 +2,10 @@ import React, { useState } from 'react';
 import { Cog, EyeOff, Map, Users } from 'lucide-react';
 import { useGame } from '../../context/GameContext';
 import { TEAM_ORDER } from '../../data/initialData';
-import { isToyFactoryBlackoutActive } from '../../logic/toyFactoryLogic';
+import { isToyFactoryBlackoutActive, isToyFactoryWildcard } from '../../logic/toyFactoryLogic';
 import { SafeActionButton } from '../SafeActionButton';
 import { RoundStepperBar } from './RoundStepperBar';
+import { ShowDirectorBar } from './ShowDirectorBar';
 
 interface Game3ToyFactoryWorkspaceProps {
   onAdvanceToGame4: () => void;
@@ -216,7 +217,7 @@ export const Game3ToyFactoryWorkspace: React.FC<Game3ToyFactoryWorkspaceProps> =
           </div>
         ) : (
           <div className="space-y-4">
-            {/* Active Pairing & 4-Role Badges + Shuffle Duration Toggle */}
+            {/* Active Pairing & 4-Role Badges + Sorting Duration Toggle */}
             <div className="rounded-2xl bg-slate-900 border border-purple-500/40 p-3 flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-2 text-xs">
                 <span className="px-2.5 py-1.5 rounded-xl bg-sky-950 border border-sky-400/50 text-sky-200 font-black inline-flex items-center gap-1.5">
@@ -288,6 +289,68 @@ export const Game3ToyFactoryWorkspace: React.FC<Game3ToyFactoryWorkspaceProps> =
                 </SafeActionButton>
               </div>
             </div>
+
+            {/* Shared ShowDirectorBar */}
+            {(() => {
+              const g3Phases = [
+                { id: 'TOPIC_SELECT', label: '1. เลือกกล่อง' },
+                { id: 'TOPIC_REVEAL', label: '2. เปิดกล่อง' },
+                { id: 'PREP_10S', label: '3. จำ 60 วิ' },
+                { id: 'ACTION', label: `4. เรียง ${round.durationSeconds || 120} วิ` },
+                { id: 'REVEAL_JUDGE', label: '5. ตรวจคำตอบ' },
+                { id: 'ROUND_SUMMARY', label: '6. สรุปคะแนนรอบ' },
+              ];
+              const curIdx = Math.max(
+                0,
+                g3Phases.findIndex((p) => p.id === tf.phase)
+              );
+              let g3NextLabel = '▶ ดำเนินการขั้นถัดไป';
+              let g3NextAction = () => {};
+              if (round.briefingOpen) {
+                g3NextLabel = '▶ ปิดสไลด์กติกา & เข้าเกม';
+                g3NextAction = () => updateRoundConfig({ briefingOpen: false });
+              } else if (tf.phase === 'TOPIC_SELECT') {
+                if (round.status === 'IDLE') {
+                  g3NextLabel = '▶ ปลดล็อกให้เลือกกล่องปริศนา';
+                  g3NextAction = startTimer;
+                } else {
+                  g3NextLabel = '⏳ รอทีมเรียงเลือกกล่อง 1–5...';
+                  g3NextAction = () => {};
+                }
+              } else if (tf.phase === 'TOPIC_REVEAL') {
+                g3NextLabel = '▶ เข้าสู่ช่วงจำข้อมูล (60 วิ)';
+                g3NextAction = startToyFactoryMemorize;
+              } else if (tf.phase === 'PREP_10S') {
+                g3NextLabel = `▶ จับเวลาเรียงหน้าเวที (${round.durationSeconds || 120} วิ)`;
+                g3NextAction = startToyFactoryActionPhase;
+              } else if (tf.phase === 'ACTION') {
+                g3NextLabel = '▶ เข้าหน้าตรวจคำตอบ';
+                g3NextAction = enterToyFactoryRevealPhase;
+              } else if (tf.phase === 'REVEAL_JUDGE') {
+                g3NextLabel = '▶ สรุปคะแนนรอบนี้';
+                g3NextAction = finalizeToyFactoryRound;
+              } else if (tf.phase === 'ROUND_SUMMARY') {
+                g3NextLabel =
+                  tf.roundIndex >= tf.pairings.length
+                    ? '▶ จบห้อง 3 กลับแผนที่'
+                    : `▶ รอบถัดไป (${tf.roundIndex + 1}/${tf.pairings.length})`;
+                g3NextAction = handleNext;
+              }
+
+              return (
+                <ShowDirectorBar
+                  phases={g3Phases.map((p, idx) => ({
+                    ...p,
+                    active: idx === curIdx,
+                    done: idx < curIdx || (p.id === 'ROUND_SUMMARY' && Boolean(round.rewardsApplied)),
+                  }))}
+                  nextLabel={g3NextLabel}
+                  onNext={g3NextAction}
+                  nextDisabled={!round.briefingOpen && tf.phase === 'TOPIC_SELECT' && round.status === 'ACTIVE'}
+                  statusBadge={isBlackoutActive ? '⚙️ Blackout Active — ซ่อนหัก -10 วิ' : undefined}
+                />
+              );
+            })()}
 
             {/* 4-Step Linear Wizard */}
             <RoundStepperBar
@@ -471,24 +534,32 @@ export const Game3ToyFactoryWorkspace: React.FC<Game3ToyFactoryWorkspaceProps> =
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-                  {tf.assignments.map((a, idx) => (
-                    <div
-                      key={`${a.itemId}-${idx}`}
-                      className={`p-2.5 rounded-xl border text-xs ${
-                        a.isMystery
-                          ? 'bg-purple-950/40 border-purple-400/70'
-                          : 'bg-slate-950 border-slate-800'
-                      }`}
-                    >
-                      <div className="font-bold text-amber-300 truncate">👤 {a.memberName}</div>
-                      <div className="font-black text-white mt-0.5 truncate">
-                        {a.isMystery ? `❓ [${a.label}]` : a.label}
+                  {tf.assignments.map((a, idx) => {
+                    const isWildcard = isToyFactoryWildcard(a);
+                    return (
+                      <div
+                        key={`${a.itemId}-${idx}`}
+                        className={`p-2.5 rounded-xl border text-xs ${
+                          isWildcard
+                            ? 'bg-purple-950/40 border-rose-400/70'
+                            : 'bg-slate-950 border-slate-800'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-1">
+                          <span className="font-bold text-amber-300 truncate">👤 {a.memberName}</span>
+                          {isWildcard && (
+                            <span className="px-1.5 py-0.5 rounded bg-rose-700 text-amber-100 text-[10px] font-black shrink-0">
+                              🎭 ?
+                            </span>
+                          )}
+                        </div>
+                        <div className="font-black text-white mt-0.5 truncate">{a.label}</div>
+                        <div className="text-[11px] font-mono text-emerald-300 mt-0.5">
+                          ค่าจริง: {a.realValue}
+                        </div>
                       </div>
-                      <div className="text-[11px] font-mono text-emerald-300 mt-0.5">
-                        ค่าจริง: {a.realValue}
-                      </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
             )}
@@ -544,8 +615,13 @@ export const Game3ToyFactoryWorkspace: React.FC<Game3ToyFactoryWorkspaceProps> =
                           #{slot.index + 1}
                         </span>
                         <div className="min-w-0">
-                          <div className="text-sm font-black text-white leading-snug">
-                            {slot.isMystery ? `❓ [${slot.label}]` : slot.label}{' '}
+                          <div className="text-sm font-black text-white leading-snug flex flex-wrap items-center gap-1.5">
+                            {isToyFactoryWildcard(slot) && (
+                              <span className="px-1.5 py-0.5 rounded bg-rose-700 text-amber-100 text-[10px] font-black">
+                                🎭 ? ตัวป่วน
+                              </span>
+                            )}
+                            <span>{slot.label}</span>
                             {slot.realValue ? (
                               <span className="text-amber-300 font-mono">({slot.realValue})</span>
                             ) : (
@@ -556,7 +632,6 @@ export const Game3ToyFactoryWorkspace: React.FC<Game3ToyFactoryWorkspaceProps> =
                           </div>
                           <div className="text-[11px] text-slate-300 mt-0.5">
                             👤 คนถือ: {slot.holderName}
-                            {slot.isMystery && slot.mysteryClue ? ` • 💡 ใบ้: ${slot.mysteryClue}` : ''}
                           </div>
                         </div>
                       </div>
@@ -617,14 +692,30 @@ export const Game3ToyFactoryWorkspace: React.FC<Game3ToyFactoryWorkspaceProps> =
         /* EDIT DATASETS SUB-TAB */
         <div className="rounded-2xl bg-slate-900 border border-slate-800 p-4 space-y-3">
           <div className="text-xs font-black text-purple-300">
-            📚 แก้ไขคลังชุดข้อมูลเกมที่ 3 (5 ชุด — ติ๊ก ??? และใส่คำใบ้ขอบเขตได้)
+            📚 แก้ไขคลังชุดข้อมูลเกมที่ 3 (5 ชุด — ติ๊ก 🎭 ? ตัวป่วน ได้อิสระ แนะนำ 2–3 ช่องต่อหมวด)
           </div>
           <div className="space-y-3 max-h-[60vh] overflow-y-auto pr-1">
-            {datasets.map((ds, dIdx) => (
+            {datasets.map((ds, dIdx) => {
+              const wildcardCount = ds.items.filter((it) => isToyFactoryWildcard(it)).length;
+              return (
               <div
                 key={ds.id}
                 className="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-2"
               >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-black text-amber-300">
+                    ชุดที่ {dIdx + 1}
+                  </span>
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-[11px] font-black ${
+                      wildcardCount >= 2 && wildcardCount <= 3
+                        ? 'bg-emerald-950 text-emerald-300 border border-emerald-500/50'
+                        : 'bg-rose-950 text-rose-200 border border-rose-500/50'
+                    }`}
+                  >
+                    ตัวป่วน (?): {wildcardCount} / {ds.items.length} แนะนำ 2–3 ช่อง
+                  </span>
+                </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <input
                     type="text"
@@ -728,39 +819,28 @@ export const Game3ToyFactoryWorkspace: React.FC<Game3ToyFactoryWorkspaceProps> =
                         }}
                         className="w-24 px-2 py-1 rounded bg-slate-900 border border-slate-800 text-amber-300 font-mono"
                       />
-                      <label className="flex items-center gap-1 text-purple-300 font-bold cursor-pointer">
+                      <label className="flex items-center gap-1 text-rose-300 font-bold cursor-pointer">
                         <input
                           type="checkbox"
-                          checked={Boolean(item.isMystery)}
+                          checked={isToyFactoryWildcard(item)}
                           onChange={(e) => {
-                            const nextItems = ds.items.map((it) => ({
-                              ...it,
-                              isMystery: it.id === item.id ? e.target.checked : false,
-                            }));
-                            updateToyFactoryDataset(ds.id, { items: nextItems });
-                          }}
-                        />
-                        <span>???</span>
-                      </label>
-                      {item.isMystery && (
-                        <input
-                          type="text"
-                          value={item.mysteryClue || ''}
-                          onChange={(e) => {
+                            const checked = e.target.checked;
                             const nextItems = ds.items.map((it) =>
-                              it.id === item.id ? { ...it, mysteryClue: e.target.value } : it
+                              it.id === item.id
+                                ? { ...it, isMysteryWildcard: checked, isMystery: checked }
+                                : it
                             );
                             updateToyFactoryDataset(ds.id, { items: nextItems });
                           }}
-                          placeholder="คำใบ้ขอบเขต..."
-                          className="flex-1 min-w-[130px] px-2 py-1 rounded bg-purple-950/50 border border-purple-500/50 text-purple-200"
                         />
-                      )}
+                        <span>🎭 ? ตัวป่วน</span>
+                      </label>
                     </div>
                   ))}
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       )}

@@ -8,6 +8,7 @@ import {
 } from '../logic/adminFlowLogic';
 import { computeSecondsLeft } from '../logic/syncLogic';
 import { MANOR_ASSETS } from '../config/manorAssets';
+import { PollMineDoorRevealOverlay } from './PollMineDoorRevealOverlay';
 import { soundFX } from '../utils/sound';
 import '../styles/manorElements.css';
 
@@ -636,6 +637,9 @@ export const Game13AmphitheaterDisplay: React.FC<Game13AmphitheaterDisplayProps>
           className="mn-float w-20 md:w-24 xl:w-32 h-auto object-contain drop-shadow-[0_12px_22px_rgba(0,0,0,0.9)]"
         />
       </div>
+
+      {/* Dramatic Zoom-In Door Reveal Overlay for Q3 */}
+      <PollMineDoorRevealOverlay round={round} teams={teams} />
     </div>
   );
 };

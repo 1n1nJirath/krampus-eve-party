@@ -59,8 +59,8 @@ const WORLD_STAGES: Array<{
     stage: 'QUIXORT',
     tab: 'GAME3',
     icon: '⚙️',
-    title: 'เกมที่ 3: Toy Factory Chaos',
-    desc: 'สายพานเรียงของเล่น 4 รอบ + ปุ่มป่วน Shuffle',
+    title: 'เกมที่ 3: Toy Factory',
+    desc: 'สายพานเรียงของเล่น 4 รอบ + ปุ่มป่วน ⚙️ ดับไฟนาฬิกา',
   },
   {
     stage: 'TRIVIA_MURDER',

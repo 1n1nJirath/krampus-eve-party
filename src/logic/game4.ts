@@ -21,7 +21,7 @@ export const GAME4_PART1_TRIVIA_REWARD = 250;
 export const GAME4_PART1_SOLE_SURVIVOR = 500;
 export const GAME4_PART1_ALL_SAFE_BONUS = 100;
 export const GAME4_MINIGAME_SURVIVE_BONUS = 150;
-export const GAME4_HEADSTART_COINS_PER_STEP = 700;
+export const GAME4_HEADSTART_COINS_PER_STEP = 500;
 export const GAME4_HEADSTART_MAX_STEPS = 5;
 
 export function getPart2Statements(q: LastManPart2Question): LastManPart2Statement[] {

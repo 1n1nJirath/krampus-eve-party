@@ -386,6 +386,11 @@ export function applyPlayerAction(
       break;
     }
 
+    case 'PLAYER_HEARTBEAT': {
+      ok = true;
+      break;
+    }
+
     case 'SPIN_WHEEL': {
       const spinRes = applyChronoWheelSpinToState(next, teamId, hostNow, {
         force: Boolean(payload.force),
@@ -812,13 +817,17 @@ export function stripStaticDataForSync(state: KrampusGameState): CompactSyncStat
           toyFactory: {
             ...state.round.toyFactory,
             assignments: (state.round.toyFactory.assignments || []).map((a) => {
-              const hideRealValue =
-                !isRevealed &&
-                !state.round.toyFactory?.game3CardsUnlocked &&
-                (a.isMystery ||
-                  (state.round.toyFactory?.phase !== 'PREP_10S' &&
-                    state.round.toyFactory?.phase !== 'SHUFFLE_BUFFER_10S'));
-              if (!hideRealValue) return a;
+              if (isRevealed || state.round.toyFactory?.game3CardsUnlocked) {
+                return a;
+              }
+              const isWildcard = Boolean(a.isMysteryWildcard ?? a.isMystery);
+              if (state.round.toyFactory?.phase === 'PREP_10S') {
+                // Normal items: Name ONLY (strip secret numeric value).
+                // ? ตัวป่วน wildcards: Secret numeric value ONLY (mask real name).
+                return isWildcard
+                  ? { ...a, label: '?' }
+                  : { ...a, realValue: '' };
+              }
               return { ...a, realValue: '' };
             }),
             revealSlots: (state.round.toyFactory.revealSlots || []).map((slot) => {
@@ -1365,9 +1374,16 @@ export function rehydrateStateFromLocal(
                 ...tfIn,
                 assignments: (tfIn.assignments || []).map((a) => {
                   const ref = itemMap.get(a.itemId);
+                  const isWildcard = Boolean(
+                    a.isMysteryWildcard ?? a.isMystery ?? ref?.isMysteryWildcard ?? ref?.isMystery
+                  );
+                  const maskWildcardName =
+                    tfIn.phase === 'PREP_10S' && !tfIn.game3CardsUnlocked && isWildcard;
                   return {
                     ...a,
-                    label: a.label || ref?.label || '',
+                    isMystery: isWildcard,
+                    isMysteryWildcard: isWildcard,
+                    label: maskWildcardName ? '?' : a.label || ref?.label || '',
                     mysteryClue: a.mysteryClue || ref?.mysteryClue,
                   };
                 }),

@@ -13,18 +13,27 @@ import {
   closeLeaderboardToMansionMap,
   computeTeamRoundCoinDelta,
   deriveLiveScreenPhase,
+  expireRoundTimerState,
+  extendRoundTimerState,
   finishMainGameToLobby,
   getAnswerOutcomeFeedbackStyle,
   getNextChronoPreset,
   getNextGame1SubRound,
   getNormalizedChairAssignments,
+  getOnAirMirrorLabel,
   openLeaderboardOverlay,
+  pauseRoundTimerState,
+  pushHostUndoSnapshot,
+  resumeRoundTimerState,
   scoreGame13ChairAssignment,
   scoreGame23ChairAssignment,
   shouldShowQuestionOnPlayerScreen,
   stageToAdminTab,
+  toggleIntermissionWithTimerPause,
+  toggleRulesOverlayWithTimerPause,
   toggleTeamOnChair,
 } from '../logic/adminFlowLogic';
+import { applyPlayerAction } from '../logic/syncLogic';
 import { applyToyDatasetSelection } from '../logic/toyFactoryLogic';
 import { stripStaticDataForSync } from '../logic/syncLogic';
 import { getPhaseBriefingKey } from '../components/PhaseBriefingModal';
@@ -453,5 +462,85 @@ describe('Suite 7: Admin Flow & Strict Standby Gatekeeping', () => {
     expect(resolveInitialGame4RuleSlide(g4Round)).toBe(5);
     g4Round.lastMan.phase = 'PART2_QUESTION';
     expect(resolveInitialGame4RuleSlide(g4Round)).toBe(6);
+  });
+
+  it('supports Host Undo stack (max 8), emergency timer controls, non-destructive Rules/Intermission pause, ON AIR mirror, and PLAYER_HEARTBEAT', () => {
+    // 1. Host Undo circular stack capped at 8
+    let stack: typeof INITIAL_GAME_STATE[] = [];
+    for (let i = 1; i <= 10; i++) {
+      const snap = structuredClone(INITIAL_GAME_STATE);
+      snap.stateVersion = i;
+      stack = pushHostUndoSnapshot(stack, snap, 8);
+    }
+    expect(stack).toHaveLength(8);
+    expect(stack[0].stateVersion).toBe(3);
+    expect(stack[7].stateVersion).toBe(10);
+
+    // 2. Emergency timer pause / +15s / resume / expire
+    let activeRound = structuredClone(INITIAL_GAME_STATE.round);
+    activeRound.gameStage = 'POLL_MINE';
+    activeRound.status = 'ACTIVE';
+    activeRound.isTimerRunning = true;
+    activeRound.durationSeconds = 30;
+    activeRound.timerStartedAt = 10000;
+    activeRound.timerEndAt = 40000;
+    activeRound.timerRemainingMs = 30000;
+
+    expect(getOnAirMirrorLabel(activeRound)).toBe('📺 ON AIR: ห้อง 1 · ข้อ 1 (1.1)');
+
+    activeRound = extendRoundTimerState(activeRound, 15, 20000);
+    expect(activeRound.timerEndAt).toBe(55000);
+
+    // 3. Non-destructive Rules overlay pauses timer & resumes on close
+    activeRound = toggleRulesOverlayWithTimerPause(activeRound, 25000);
+    expect(activeRound.briefingOpen).toBe(true);
+    expect(activeRound.isTimerRunning).toBe(false);
+    expect(activeRound.timerRemainingMs).toBe(30000);
+    expect(getOnAirMirrorLabel(activeRound)).toBe('📖 ON AIR: สไลด์กติกา');
+
+    activeRound = toggleRulesOverlayWithTimerPause(activeRound, 35000);
+    expect(activeRound.briefingOpen).toBe(false);
+    expect(activeRound.isTimerRunning).toBe(true);
+    expect(activeRound.timerEndAt).toBe(65000);
+
+    // 4. Non-destructive Intermission pauses timer & resumes on close
+    activeRound = toggleIntermissionWithTimerPause(activeRound, 40000);
+    expect(activeRound.isIntermission).toBe(true);
+    expect(activeRound.isTimerRunning).toBe(false);
+    expect(activeRound.timerRemainingMs).toBe(25000);
+    expect(getOnAirMirrorLabel(activeRound)).toBe('☕ ON AIR: พักเบรก');
+
+    activeRound = toggleIntermissionWithTimerPause(activeRound, 50000);
+    expect(activeRound.isIntermission).toBe(false);
+    expect(activeRound.isTimerRunning).toBe(true);
+    expect(activeRound.timerEndAt).toBe(75000);
+
+    // Pause / Resume / Expire directly
+    activeRound = pauseRoundTimerState(activeRound, 55000);
+    expect(activeRound.isTimerRunning).toBe(false);
+    expect(activeRound.timerRemainingMs).toBe(20000);
+    activeRound = resumeRoundTimerState(activeRound, 60000);
+    expect(activeRound.isTimerRunning).toBe(true);
+    expect(activeRound.timerEndAt).toBe(80000);
+    activeRound = expireRoundTimerState(activeRound);
+    expect(activeRound.status).toBe('LOCKED');
+    expect(activeRound.timerRemainingMs).toBe(0);
+
+    // 5. PLAYER_HEARTBEAT validates token without mutating game state
+    const hbState = structuredClone(INITIAL_GAME_STATE);
+    const token = hbState.teamSessionTokens?.team1;
+    const hbRes = applyPlayerAction(
+      hbState,
+      {
+        type: 'PLAYER_HEARTBEAT',
+        teamId: 'team1',
+        payload: {},
+        clientTimestamp: 1000,
+        actionId: 'hb-1',
+        teamToken: token,
+      },
+      1000
+    );
+    expect(hbRes.status).toBe('APPLIED');
   });
 });

@@ -25,7 +25,7 @@ function getTeamCharSrc(teamNumber: number): string {
 
 /**
  * Dramatic Center-Stage Saboteur / Prankster Pop-Up ("ทีมที่แกล้งเด้งใหญ่ๆ")
- * Watches Game 3 SHUFFLE, Game 2 Trap attacks, and Game 4 Curses / Misery Pulls
+ * Watches Game 3 Clock Blackout, Game 2 Trap attacks, and Game 4 Curses / Misery Pulls
  * without adding extra fields to the < 3KB STATE_SYNC payload.
  */
 export const SaboteurPopUpOverlay: React.FC<{ state: KrampusGameState }> = ({ state }) => {

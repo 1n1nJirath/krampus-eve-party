@@ -64,6 +64,15 @@ export function shouldMountToyFactoryItems(params: {
   return isToyFactoryPeekWindowOpen(params.phase, params.nowMs, params.prepEndsAt);
 }
 
+/**
+ * Pure check for whether an item is a `? ตัวป่วน` Chaos Disruptor wildcard.
+ */
+export function isToyFactoryWildcard(
+  item: { isMysteryWildcard?: boolean; isMystery?: boolean } | null | undefined
+): boolean {
+  return Boolean(item?.isMysteryWildcard ?? item?.isMystery);
+}
+
 export function buildToyFactoryAssignments(
   roster: string[],
   items: ToyFactoryItem[]
@@ -84,12 +93,14 @@ export function buildToyFactoryAssignments(
   }
   return members.map((memberName, idx) => {
     const item = shuffledItems[idx];
+    const wildcard = isToyFactoryWildcard(item);
     return {
       memberName,
       itemId: item.id,
       label: item.label,
       realValue: item.realValue,
-      isMystery: Boolean(item.isMystery),
+      isMystery: wildcard,
+      isMysteryWildcard: wildcard,
       mysteryClue: item.mysteryClue,
     };
   });
@@ -233,6 +244,7 @@ export function applyToyFactoryFinalize(next: KrampusGameState): boolean {
     sortingTeam.coins = Math.max(0, sortingTeam.coins - wrongCount * 100);
     holdingTeam.toyFactoryCurse = true;
   }
+  tf.phase = 'ROUND_SUMMARY';
   next.round.status = 'REVEALED';
   next.round.rewardsApplied = true;
   return true;

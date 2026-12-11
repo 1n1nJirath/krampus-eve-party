@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { RoundConfig, Team, TeamId, ToyFactoryDataset } from '../types/game';
 import { TEAM_ORDER } from '../data/initialData';
 import { getDisplayTeamLabel } from '../logic/adminFlowLogic';
-import { isToyFactoryBlackoutActive } from '../logic/toyFactoryLogic';
+import { isToyFactoryBlackoutActive, isToyFactoryWildcard } from '../logic/toyFactoryLogic';
 import { computeSecondsLeft } from '../logic/syncLogic';
 import { MANOR_ASSETS } from '../config/manorAssets';
 import '../styles/manorElements.css';
@@ -96,6 +96,7 @@ export const Game3ToyFactoryDisplay: React.FC<Game3ToyFactoryDisplayProps> = ({
     tf.phase !== 'REVEAL_JUDGE';
 
   const isReveal = tf.phase === 'REVEAL_JUDGE';
+  const isRoundSummary = tf.phase === 'ROUND_SUMMARY';
   const errorsCount = (tf.revealSlots || []).filter((s) => s.verdict === 'WRONG').length;
   const allJudged =
     (tf.revealSlots || []).length > 0 &&
@@ -116,9 +117,9 @@ export const Game3ToyFactoryDisplay: React.FC<Game3ToyFactoryDisplayProps> = ({
           open: isOpen,
           label: isOpen ? s.label : '?',
           valueText: isOpen && hasRealValue ? s.realValue : `? ${unitLabel}`,
-          mystery: Boolean(s.isMystery),
+          mystery: isToyFactoryWildcard(s),
           verdict: s.verdict,
-          spotlight: Boolean(s.isMystery && tf.mysterySpotlightActive),
+          spotlight: Boolean(isToyFactoryWildcard(s) && tf.mysterySpotlightActive),
         };
       })
     : (tf.assignments || []).map((a, i) => ({
@@ -126,7 +127,7 @@ export const Game3ToyFactoryDisplay: React.FC<Game3ToyFactoryDisplayProps> = ({
         open: false,
         label: '?',
         valueText: `? ${unitLabel}`,
-        mystery: Boolean(a.isMystery),
+        mystery: isToyFactoryWildcard(a),
         verdict: undefined as 'CORRECT' | 'WRONG' | undefined,
         spotlight: false,
       }));
@@ -160,11 +161,38 @@ export const Game3ToyFactoryDisplay: React.FC<Game3ToyFactoryDisplayProps> = ({
           from { transform: rotate(360deg); }
           to { transform: rotate(0deg); }
         }
+        @keyframes g3-timer-snap {
+          0% { transform: scale(1.38); filter: brightness(1.6); }
+          100% { transform: scale(1); filter: brightness(1); }
+        }
+        @keyframes g3-glitch-jitter {
+          0%, 100% { transform: translate(0, 0); }
+          20% { transform: translate(-2px, 1px); }
+          40% { transform: translate(2px, -1px); }
+          60% { transform: translate(-1px, -2px); }
+          80% { transform: translate(2px, 1px); }
+        }
+        @keyframes g3-crimson-shake {
+          0%, 100% { transform: translateX(0); }
+          20% { transform: translateX(-6px); }
+          40% { transform: translateX(6px); }
+          60% { transform: translateX(-4px); }
+          80% { transform: translateX(4px); }
+        }
         .g3-pop-out {
           animation: g3-pop-out 480ms cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
         }
         .g3-box-shake {
           animation: g3-box-shake 850ms ease-in-out infinite;
+        }
+        .g3-timer-snap {
+          animation: g3-timer-snap 520ms cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+        }
+        .g3-glitch-jitter {
+          animation: g3-glitch-jitter 360ms steps(2, end) infinite;
+        }
+        .g3-crimson-shake {
+          animation: g3-crimson-shake 650ms ease-in-out 2;
         }
       `}</style>
 
@@ -177,13 +205,24 @@ export const Game3ToyFactoryDisplay: React.FC<Game3ToyFactoryDisplayProps> = ({
       />
       <div
         aria-hidden="true"
-        className="absolute inset-0 pointer-events-none transition-all duration-500"
+        className="absolute inset-0 pointer-events-none transition-all duration-300"
         style={{
           background: isBlackout
-            ? 'radial-gradient(ellipse 80% 70% at 50% 48%, rgba(42,10,48,0.88) 0%, rgba(28,6,20,0.95) 70%, rgba(8,4,10,0.98) 100%)'
+            ? 'radial-gradient(ellipse 80% 70% at 50% 48%, rgba(88,16,96,0.82) 0%, rgba(56,8,28,0.94) 68%, rgba(8,4,10,0.98) 100%)'
             : 'radial-gradient(ellipse 75% 65% at 50% 48%, rgba(28,16,32,0.52) 0%, rgba(16,10,18,0.82) 72%, rgba(10,6,12,0.94) 100%)',
         }}
       />
+      {/* Flickering Violet-Crimson Scanline Wash during 12s Blackout */}
+      {isBlackout && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 z-10 opacity-45 animate-pulse"
+          style={{
+            backgroundImage:
+              'repeating-linear-gradient(0deg, rgba(225,29,72,0.16) 0px, rgba(225,29,72,0.16) 2px, transparent 2px, transparent 6px)',
+          }}
+        />
+      )}
 
       {/* Crisp Light Snap-On Flash after 12s Blackout Ends */}
       {lightSnapFlash && (
@@ -216,20 +255,48 @@ export const Game3ToyFactoryDisplay: React.FC<Game3ToyFactoryDisplayProps> = ({
 
       {/* Main Content Stage */}
       <div className="relative z-10 w-full h-full flex flex-col justify-between px-8 py-5 xl:px-12 xl:py-7 gap-3">
-        {/* TOP ROW: Floating Left Header + Right Role Mascots & Ringless Giant Timer */}
+        {/* TOP ROW: Floating Left Header + Unobstructed Hero Timer Zone */}
         <header className="flex items-start justify-between gap-6 shrink-0">
-          {/* Top-Left Floating Header (NO Box) */}
+          {/* Top-Left Floating Header + Compact Role Mascots (NO Box, never crowds Hero Timer) */}
           <div
-            className="max-w-[52%] min-w-0"
+            className="max-w-[66%] min-w-0"
             style={{ textShadow: '0 3px 12px rgba(0,0,0,0.95)' }}
           >
-            <div className="flex items-center gap-2.5 text-sm xl:text-lg font-extrabold tracking-wide">
-              <span className="text-[#F6C76A]">ห้อง 3 โรงงานของเล่น</span>
-              <span className="text-[#FFF6EA]/60">·</span>
-              <span className="text-[#FFF6EA]">
-                รอบ {tf.roundIndex}/{tf.pairings.length}
-              </span>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm xl:text-lg font-extrabold tracking-wide">
+              <div>
+                <span className="text-[#F6C76A]">ห้อง 3 โรงงานของเล่น</span>
+                <span className="text-[#FFF6EA]/60 mx-2">·</span>
+                <span className="text-[#FFF6EA]">
+                  รอบ {tf.roundIndex}/{tf.pairings.length}
+                </span>
+              </div>
+              {/* Compact 4-Team Role Mascot Strip */}
+              <div className="flex items-center gap-3 text-xs xl:text-sm">
+                <span className="inline-flex items-center gap-1.5 text-sky-300 font-black">
+                  <img
+                    src={getTeamCharSrc(sortingTeam, sortingTeamId)}
+                    alt={getDisplayTeamLabel(sortingTeam, sortingTeamId)}
+                    className="h-7 xl:h-8 w-auto object-contain"
+                  />
+                  🧩 เรียง: {getDisplayTeamLabel(sortingTeam, sortingTeamId)}
+                </span>
+                <span className="inline-flex items-center gap-1.5 text-amber-300 font-black">
+                  <img
+                    src={getTeamCharSrc(holdingTeam, holdingTeamId)}
+                    alt={getDisplayTeamLabel(holdingTeam, holdingTeamId)}
+                    className="h-7 xl:h-8 w-auto object-contain"
+                  />
+                  🃏 ถือคำตอบ: {getDisplayTeamLabel(holdingTeam, holdingTeamId)}
+                </span>
+                <span className="text-rose-300 font-black">
+                  😈 แกล้ง:{' '}
+                  {spectatorTeamIds
+                    .map((tid) => getDisplayTeamLabel(teams[tid], tid))
+                    .join(' · ')}
+                </span>
+              </div>
             </div>
+
             <h1
               className="mt-1 font-black text-[#FFF6EA] leading-tight line-clamp-2"
               style={{
@@ -249,107 +316,72 @@ export const Game3ToyFactoryDisplay: React.FC<Game3ToyFactoryDisplayProps> = ({
             )}
           </div>
 
-          {/* Top-Right Mascot Role Roster + Krampus + Ringless Giant Countdown / Blackout Gears */}
-          <div className="flex items-start gap-5 shrink-0">
-            <div
-              className="flex items-center gap-4 pt-1"
-              style={{ textShadow: '0 2px 8px rgba(0,0,0,0.95)' }}
-            >
-              <div className="flex items-center gap-2">
-                <img
-                  src={getTeamCharSrc(sortingTeam, sortingTeamId)}
-                  alt={getDisplayTeamLabel(sortingTeam, sortingTeamId)}
-                  className="h-12 xl:h-14 w-auto object-contain drop-shadow-[0_6px_12px_rgba(0,0,0,0.85)]"
-                />
-                <div className="leading-tight">
-                  <div className="text-[11px] font-bold text-sky-300">🎯 เลือกหมวด & 🧩 เรียง</div>
-                  <div className="text-sm xl:text-base font-black text-[#FFF6EA]">
-                    {getDisplayTeamLabel(sortingTeam, sortingTeamId)}
-                  </div>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <img
-                  src={getTeamCharSrc(holdingTeam, holdingTeamId)}
-                  alt={getDisplayTeamLabel(holdingTeam, holdingTeamId)}
-                  className="h-12 xl:h-14 w-auto object-contain drop-shadow-[0_6px_12px_rgba(0,0,0,0.85)]"
-                />
-                <div className="leading-tight">
-                  <div className="text-[11px] font-bold text-amber-300">🃏 ถือคำตอบ</div>
-                  <div className="text-sm xl:text-base font-black text-[#FFF6EA]">
-                    {getDisplayTeamLabel(holdingTeam, holdingTeamId)}
-                  </div>
-                </div>
-              </div>
-
-              <div className="leading-tight">
-                <div className="text-[11px] font-bold text-rose-300">😈 กลุ่มแกล้ง</div>
-                <div className="text-sm xl:text-base font-black text-[#FFF6EA]">
-                  {spectatorTeamIds
-                    .map((tid) => getDisplayTeamLabel(teams[tid], tid))
-                    .join(' · ')}
-                </div>
-              </div>
-            </div>
-
-            {/* Free-Standing Krampus */}
+          {/* Dedicated Unobstructed Top-Right Hero Timer Zone + Free-Standing Krampus */}
+          <div className="flex items-start gap-4 shrink-0">
             <img
               src={MANOR_ASSETS.characters.krampusHost}
               alt="ครามปุส"
-              className="mn-float hidden md:block h-16 xl:h-20 w-auto object-contain drop-shadow-[0_8px_16px_rgba(0,0,0,0.9)]"
+              className="mn-float hidden md:block h-16 xl:h-24 w-auto object-contain drop-shadow-[0_8px_16px_rgba(0,0,0,0.9)]"
             />
 
-            {/* Giant Ringless Pure-Seconds Countdown OR Blackout Grinding Gears */}
-            {!isReveal && (
-              <div className="relative flex items-center justify-end min-w-[6.5rem]">
+            {!isReveal && !isRoundSummary && (
+              <div className="relative flex flex-col items-end justify-start min-w-[9rem] xl:min-w-[12rem]">
                 {isBlackout ? (
                   <div
                     aria-label="นาฬิกาถูกดับไฟ"
-                    className="relative flex items-center justify-center w-28 h-24 xl:w-36 xl:h-28"
+                    className="g3-glitch-jitter relative flex flex-col items-end justify-center"
                   >
-                    {/* Giant Rotating Dark Gothic Gears */}
-                    <svg
-                      viewBox="0 0 100 100"
-                      className="absolute -left-2 -top-2 w-20 h-20 xl:w-24 xl:h-24 text-[#4A0E17] opacity-90 drop-shadow-[0_0_16px_rgba(225,29,72,0.55)]"
-                      style={{ animation: 'g3-gear-spin 4s linear infinite' }}
+                    <div className="relative flex items-center justify-center w-36 h-28 xl:w-48 xl:h-36">
+                      {/* Giant Interlocking Rotating Gothic Gears */}
+                      <svg
+                        viewBox="0 0 100 100"
+                        className="absolute -left-2 -top-2 w-24 h-24 xl:w-32 xl:h-32 text-[#6B1228] opacity-95 drop-shadow-[0_0_22px_rgba(225,29,72,0.7)]"
+                        style={{ animation: 'g3-gear-spin 3.6s linear infinite' }}
+                      >
+                        <path
+                          fill="currentColor"
+                          d="M44 6h12l3 11a34 34 0 0 1 8 3l9-6 9 9-6 9a34 34 0 0 1 3 8l11 3v12l-11 3a34 34 0 0 1-3 8l6 9-9 9-9-6a34 34 0 0 1-8 3l-3 11H44l-3-11a34 34 0 0 1-8-3l-9 6-9-9 6-9a34 34 0 0 1-3-8L7 56V44l11-3a34 34 0 0 1 3-8l-6-9 9-9 9 6a34 34 0 0 1 8-3l3-11Zm6 26a18 18 0 1 0 0 36 18 18 0 0 0 0-36Z"
+                        />
+                      </svg>
+                      <svg
+                        viewBox="0 0 100 100"
+                        className="absolute -right-2 bottom-0 w-20 h-20 xl:w-28 xl:h-28 text-[#4C1D95] opacity-95 drop-shadow-[0_0_20px_rgba(192,132,252,0.65)]"
+                        style={{ animation: 'g3-gear-spin-rev 2.8s linear infinite' }}
+                      >
+                        <path
+                          fill="currentColor"
+                          d="M44 6h12l3 11a34 34 0 0 1 8 3l9-6 9 9-6 9a34 34 0 0 1 3 8l11 3v12l-11 3a34 34 0 0 1-3 8l6 9-9 9-9-6a34 34 0 0 1-8 3l-3 11H44l-3-11a34 34 0 0 1-8-3l-9 6-9-9 6-9a34 34 0 0 1-3-8L7 56V44l11-3a34 34 0 0 1 3-8l-6-9 9-9 9 6a34 34 0 0 1 8-3l3-11Zm6 26a18 18 0 1 0 0 36 18 18 0 0 0 0-36Z"
+                        />
+                      </svg>
+                      <span
+                        className="relative z-10 font-black tabular-nums leading-none text-[#FF4D6D] animate-pulse"
+                        style={{
+                          fontSize: 'clamp(5rem, 9.5vw, 10.5rem)',
+                          textShadow:
+                            '0 0 34px rgba(225,29,72,0.95), 0 0 18px rgba(192,132,252,0.85), 0 4px 14px rgba(0,0,0,0.98)',
+                        }}
+                      >
+                        ??
+                      </span>
+                    </div>
+                    <div
+                      className="mt-1 text-xs xl:text-sm font-black tracking-wider text-[#F43F5E] uppercase whitespace-nowrap"
+                      style={{ textShadow: '0 0 14px rgba(244,63,94,0.9), 0 2px 6px rgba(0,0,0,0.98)' }}
                     >
-                      <path
-                        fill="currentColor"
-                        d="M44 6h12l3 11a34 34 0 0 1 8 3l9-6 9 9-6 9a34 34 0 0 1 3 8l11 3v12l-11 3a34 34 0 0 1-3 8l6 9-9 9-9-6a34 34 0 0 1-8 3l-3 11H44l-3-11a34 34 0 0 1-8-3l-9 6-9-9 6-9a34 34 0 0 1-3-8L7 56V44l11-3a34 34 0 0 1 3-8l-6-9 9-9 9 6a34 34 0 0 1 8-3l3-11Zm6 26a18 18 0 1 0 0 36 18 18 0 0 0 0-36Z"
-                      />
-                    </svg>
-                    <svg
-                      viewBox="0 0 100 100"
-                      className="absolute -right-2 bottom-0 w-16 h-16 xl:w-20 xl:h-20 text-[#2E1065] opacity-95 drop-shadow-[0_0_14px_rgba(192,132,252,0.45)]"
-                      style={{ animation: 'g3-gear-spin-rev 3.2s linear infinite' }}
-                    >
-                      <path
-                        fill="currentColor"
-                        d="M44 6h12l3 11a34 34 0 0 1 8 3l9-6 9 9-6 9a34 34 0 0 1 3 8l11 3v12l-11 3a34 34 0 0 1-3 8l6 9-9 9-9-6a34 34 0 0 1-8 3l-3 11H44l-3-11a34 34 0 0 1-8-3l-9 6-9-9 6-9a34 34 0 0 1-3-8L7 56V44l11-3a34 34 0 0 1 3-8l-6-9 9-9 9 6a34 34 0 0 1 8-3l3-11Zm6 26a18 18 0 1 0 0 36 18 18 0 0 0 0-36Z"
-                      />
-                    </svg>
-                    <span
-                      className="relative z-10 font-black tabular-nums leading-none text-[#FF6B7B] animate-pulse"
-                      style={{
-                        fontSize: 'clamp(3.2rem, 5.4vw, 6.8rem)',
-                        textShadow: '0 0 28px rgba(225,29,72,0.95), 0 4px 12px rgba(0,0,0,0.98)',
-                      }}
-                    >
-                      ??
-                    </span>
+                      ⚠️ SYSTEM HACKED · ดับไฟนาฬิกา!
+                    </div>
                   </div>
                 ) : (
                   <div
                     aria-label={`เหลือเวลา ${activeTimerSec} วินาที`}
                     className={`font-black tabular-nums leading-none text-right ${
-                      isUrgent ? 'text-[#FF6B7B] animate-pulse' : 'text-[#F6C76A]'
-                    }`}
+                      lightSnapFlash ? 'g3-timer-snap ' : ''
+                    }${isUrgent ? 'text-[#FF4D6D] animate-pulse' : 'text-[#F6C76A]'}`}
                     style={{
-                      fontSize: 'clamp(3.2rem, 5.4vw, 6.8rem)',
+                      fontSize: 'clamp(4.5rem, 8.5vw, 9.5rem)',
                       textShadow: isUrgent
-                        ? '0 0 28px rgba(239,68,68,0.85), 0 4px 12px rgba(0,0,0,0.95)'
-                        : '0 0 26px rgba(246,199,106,0.6), 0 4px 12px rgba(0,0,0,0.95)',
+                        ? '0 0 32px rgba(239,68,68,0.9), 0 4px 14px rgba(0,0,0,0.95)'
+                        : '0 0 28px rgba(246,199,106,0.65), 0 4px 14px rgba(0,0,0,0.95)',
                     }}
                   >
                     {activeTimerSec}
@@ -359,6 +391,25 @@ export const Game3ToyFactoryDisplay: React.FC<Game3ToyFactoryDisplayProps> = ({
             )}
           </div>
         </header>
+
+        {/* Saboteur Enlarged Mascot Pop-up during 12s Clock Blackout */}
+        {isBlackout && tf.lastBlackoutTeamId && (
+          <div className="pointer-events-none fixed inset-x-0 top-24 z-30 flex justify-center">
+            <div className="g3-pop-out flex items-center gap-3 px-6 py-2">
+              <img
+                src={getTeamCharSrc(teams[tf.lastBlackoutTeamId], tf.lastBlackoutTeamId)}
+                alt={getDisplayTeamLabel(teams[tf.lastBlackoutTeamId], tf.lastBlackoutTeamId)}
+                className="h-24 xl:h-32 w-auto object-contain drop-shadow-[0_0_28px_rgba(244,63,94,0.9)]"
+              />
+              <div
+                className="text-2xl xl:text-4xl font-black text-[#FDA4AF]"
+                style={{ textShadow: '0 0 20px rgba(225,29,72,0.95), 0 4px 12px rgba(0,0,0,0.98)' }}
+              >
+                😈 {getDisplayTeamLabel(teams[tf.lastBlackoutTeamId], tf.lastBlackoutTeamId)} ดับไฟนาฬิกา!
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* CENTER STAGE CONTENT BY PHASE */}
         {tf.phase === 'TOPIC_SELECT' ? (
@@ -498,6 +549,103 @@ export const Game3ToyFactoryDisplay: React.FC<Game3ToyFactoryDisplayProps> = ({
               เช็กการ์ดคำตอบในมือถือให้แม่นภายใน 60 วินาที ก่อนเริ่มเรียงหน้าเวที!
             </div>
           </section>
+        ) : isRoundSummary ? (
+          /* DEDICATED BOXLESS ROUND-END SCORE SUMMARY SCREEN (NO CUMULATIVE WALLETS) */
+          <section className="flex-1 min-h-0 flex flex-col items-center justify-center gap-6 px-6 text-center">
+            <div
+              className="space-y-1.5"
+              style={{ textShadow: '0 4px 16px rgba(0,0,0,0.95)' }}
+            >
+              <div className="text-sm xl:text-lg font-black text-[#F6C76A] tracking-widest uppercase">
+                ห้อง 3 โรงงานของเล่น · สรุปผลรอบที่ {tf.roundIndex}/{tf.pairings.length}
+              </div>
+              <div
+                className={`text-3xl md:text-5xl font-black ${
+                  errorsCount === 0 ? 'text-[#6EE7B7]' : 'text-[#FCA5A5]'
+                }`}
+                style={{ fontFamily: "'Noto Serif Thai', 'IBM Plex Sans Thai Looped', serif" }}
+              >
+                {errorsCount === 0
+                  ? '✨ เรียงถูกครบทั้ง 12 ช่อง! ✨'
+                  : `ถูก ${12 - errorsCount} / 12 ช่อง · ผิด ${errorsCount} จุด`}
+              </div>
+            </div>
+
+            {/* 2-Mascot Side-by-Side Spotlight (No SaaS Cards) */}
+            <div
+              className="w-full max-w-5xl grid grid-cols-1 md:grid-cols-2 gap-8 items-center justify-items-center"
+              style={{ textShadow: '0 4px 14px rgba(0,0,0,0.98)' }}
+            >
+              {/* Left: Sorting Team */}
+              <div className="flex flex-col items-center gap-2">
+                <div className="text-sm xl:text-base font-black text-sky-300">
+                  🧩 ทีมเรียงหน้าเวที — {getDisplayTeamLabel(sortingTeam, sortingTeamId)}
+                </div>
+                <img
+                  src={getTeamCharSrc(sortingTeam, sortingTeamId)}
+                  alt={getDisplayTeamLabel(sortingTeam, sortingTeamId)}
+                  className={`h-36 md:h-44 w-auto object-contain ${
+                    errorsCount === 0
+                      ? 'mn-bob drop-shadow-[0_0_26px_rgba(110,231,183,0.85)]'
+                      : 'g3-crimson-shake drop-shadow-[0_0_24px_rgba(239,68,68,0.8)]'
+                  }`}
+                />
+                <div
+                  className={`text-4xl md:text-6xl font-black tabular-nums ${
+                    errorsCount === 0 ? 'text-[#6EE7B7]' : 'text-[#FF6B7B]'
+                  }`}
+                >
+                  {errorsCount === 0
+                    ? '+800 ฿'
+                    : `-${(errorsCount * 100).toLocaleString()} ฿`}
+                </div>
+              </div>
+
+              {/* Right: Answer Holder Team */}
+              <div className="relative flex flex-col items-center gap-2">
+                <div className="text-sm xl:text-base font-black text-amber-300">
+                  🃏 ทีมถือคำตอบ — {getDisplayTeamLabel(holdingTeam, holdingTeamId)}
+                </div>
+                <div className="relative flex items-end justify-center">
+                  <img
+                    src={getTeamCharSrc(holdingTeam, holdingTeamId)}
+                    alt={getDisplayTeamLabel(holdingTeam, holdingTeamId)}
+                    className={`h-36 md:h-44 w-auto object-contain ${
+                      errorsCount === 0
+                        ? 'mn-bob drop-shadow-[0_0_26px_rgba(246,199,106,0.85)]'
+                        : 'drop-shadow-[0_0_28px_rgba(168,85,247,0.85)]'
+                    }`}
+                  />
+                  {errorsCount > 0 && (
+                    <img
+                      src={MANOR_ASSETS.characters.krampusLaugh}
+                      alt="ครามปุสหัวเราะ"
+                      className="h-24 md:h-28 w-auto object-contain -ml-4 drop-shadow-[0_8px_18px_rgba(0,0,0,0.95)]"
+                    />
+                  )}
+                </div>
+                <div
+                  className={`text-2xl md:text-4xl font-black ${
+                    errorsCount === 0 ? 'text-[#F6C76A]' : 'text-[#E879F9]'
+                  }`}
+                >
+                  {errorsCount === 0
+                    ? '+300 ฿ · รอดพ้นคำสาป!'
+                    : '💀 ติดคำสาป! เริ่มเกม 4 ที่ 2 ❤️ (-1 ❤️)'}
+                </div>
+              </div>
+            </div>
+
+            <div
+              className="text-base md:text-xl font-black text-rose-300"
+              style={{ textShadow: '0 2px 10px rgba(0,0,0,0.95)' }}
+            >
+              😈 ทีมแกล้งรอบนี้:{' '}
+              {spectatorTeamIds
+                .map((tid) => getDisplayTeamLabel(teams[tid], tid))
+                .join(' · ')}
+            </div>
+          </section>
         ) : (
           /* 2-TIER CONVEYOR BELT WITH 12 WRAPPED GIFT BOXES (1-6 TOP BELT, 7-12 BOTTOM BELT) */
           <section className="flex-1 min-h-0 flex items-center justify-center gap-5 w-full">
@@ -551,6 +699,11 @@ export const Game3ToyFactoryDisplay: React.FC<Game3ToyFactoryDisplayProps> = ({
                             style={{ textShadow: '0 3px 8px rgba(0,0,0,0.98)' }}
                           >
                             <span className="font-black text-sm md:text-base xl:text-lg text-[#FFFFFF] line-clamp-2 w-full">
+                              {b.open && b.mystery && (
+                                <span className="inline-block mr-1.5 px-1.5 py-0.5 rounded bg-[#581C87] text-[#FDE68A] text-[10px] font-black align-middle">
+                                  🎭 ตัวป่วน (?)
+                                </span>
+                              )}
                               {b.label}
                             </span>
                             <span

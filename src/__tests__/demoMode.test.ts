@@ -88,9 +88,9 @@ describe('Suite 9: Demo Rehearsal Mode (gameMode: "live" | "demo")', () => {
           expect(numericValues[i]).toBeGreaterThan(numericValues[i - 1]);
         }
       }
-      const mysteryItems = ds.items.filter((it) => it.isMystery);
-      expect(mysteryItems).toHaveLength(1);
-      expect(mysteryItems[0].mysteryClue?.length).toBeGreaterThan(0);
+      const mysteryItems = ds.items.filter((it) => it.isMysteryWildcard || it.isMystery);
+      expect(mysteryItems.length).toBeGreaterThanOrEqual(2);
+      expect(mysteryItems.length).toBeLessThanOrEqual(3);
     }
   });
 

@@ -52,7 +52,6 @@ export type Chrono22Phase =
 
 export type ChronoGachaEffectId =
   | 'FALSE_STOP_BOUNCE'
-  | 'DROP_AND_REPLACE'
   | 'ARROW_TROLL'
   | 'BOUNCE'
   | 'SLIDE'
@@ -90,8 +89,6 @@ export type ChronoSpinStatus = 'IDLE' | 'SPINNING' | 'SETTLED';
 export interface ChronoSpinResult {
   teamId: TeamId;
   targetWedgeIndex: number;
-  /** Optional secondary wedge revealed after DROP_AND_REPLACE crashes the primary wheel */
-  secondaryWedgeIndex?: number;
   gachaEffect: ChronoGachaEffectId;
   spinId: string;
   timestamp: number;
@@ -138,7 +135,8 @@ export type ToyFactoryPhase =
   | 'TOPIC_REVEAL'
   | 'PREP_10S'
   | 'ACTION'
-  | 'REVEAL_JUDGE';
+  | 'REVEAL_JUDGE'
+  | 'ROUND_SUMMARY';
 
 // ==========================================
 // Game 4: THE LAST MAN STANDING (ลานประหารคริสต์มาส)
@@ -299,6 +297,7 @@ export interface ToyFactoryItem {
   label: string;
   realValue: string;
   isMystery?: boolean;
+  isMysteryWildcard?: boolean;
   mysteryClue?: string;
 }
 
@@ -319,6 +318,7 @@ export interface ToyFactoryAssignment {
   label: string;
   realValue: string;
   isMystery: boolean;
+  isMysteryWildcard?: boolean;
   mysteryClue?: string;
 }
 
@@ -329,6 +329,7 @@ export interface ToyFactoryRevealSlot {
   label: string;
   realValue: string;
   isMystery: boolean;
+  isMysteryWildcard?: boolean;
   mysteryClue?: string;
   revealed: boolean;
   verdict?: 'CORRECT' | 'WRONG';
@@ -442,6 +443,22 @@ export interface RoundConfig {
     revived?: boolean;
     eliminated?: boolean;
   } | null;
+  /** Persistent cyclic turn pointer (0..3) carried across Q1 -> Q2 -> Q3 in Game 1 */
+  nextTurnTeamIndex?: number;
+  /** Single source of truth for the latest turn's door reveal outcome (1.1, 1.2, 1.3) */
+  pollMineLastTurnOutcome?: {
+    teamId: TeamId;
+    doorIndex: number;
+    doorKey: string | null;
+    isCorrect: boolean;
+    coinDelta: number;
+    torchDelta: number;
+    revealedRank?: number;
+    revived?: boolean;
+    eliminated?: boolean;
+    allTrapsTriggered?: boolean;
+    timestamp: number;
+  } | null;
 
   title: string;
   subtitle: string;
@@ -511,6 +528,10 @@ export interface RoundConfig {
   doorZoomPaused?: boolean;
   /** Question-First Reveal Flow: true when Host has revealed the question on /display & /play before starting timer */
   questionPreviewOpen?: boolean;
+  /** Game 2.3 (Chrono Musical Chairs): true once Admin reveals the 10 chair year choices after Question-Only */
+  game23ChoicesRevealed?: boolean;
+  /** Global non-destructive intermission screen across /display and /play */
+  isIntermission?: boolean;
   /** Game 2.2: Tracks whether the Rules/Demo modal is open and blocking wheel spins */
   isDemoOpen?: boolean;
   /** Game 2.2: Timestamp/nonce when the current Brutal Event was drawn (triggers 3x3 Roulette animation on /display) */
@@ -730,7 +751,8 @@ export type PlayerActionType =
   | 'LMS_MISERY_PULL'
   | 'LMS_BUY_ITEM'
   | 'LMS_MINIGAME_ACTION'
-  | 'LMS_USE_JETPACK';
+  | 'LMS_USE_JETPACK'
+  | 'PLAYER_HEARTBEAT';
 
 export interface PlayerActionEvent {
   type: PlayerActionType;

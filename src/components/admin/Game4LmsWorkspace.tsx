@@ -8,6 +8,7 @@ import {
 import { getQuestionsForMode } from '../../logic/questionModeLogic';
 import { SafeActionButton } from '../SafeActionButton';
 import { RoundStepperBar } from './RoundStepperBar';
+import { ShowDirectorBar } from './ShowDirectorBar';
 
 interface Game4LmsWorkspaceProps {
   onGoToFinale: () => void;
@@ -347,12 +348,67 @@ export const Game4LmsWorkspace: React.FC<Game4LmsWorkspaceProps> = ({ onGoToFina
                   }
                 : {
                     label: '4. 🪜 เข้าสู่ช่วงที่ 2 (25 ขั้น)',
-                    sublabel: 'แปลง 700 ฿ = +1 ขั้น (สูงสุด +5) ➔ เริ่มช่วงหนีตาย',
+                    sublabel: 'แปลง 500 ฿ = +1 ขั้น (สูงสุด +5) ➔ เริ่มช่วงหนีตาย',
                     onClick: startLastManPart2Escape,
                   };
 
             return (
               <div className="space-y-4">
+                {/* Shared ShowDirectorBar for Game 4 Part 1 */}
+                {(() => {
+                  const p1Phases = [
+                    { id: 'TRIVIA', label: '1. Trivia' },
+                    { id: 'TRIVIA_REVEAL', label: '2. เฉลย Trivia' },
+                    { id: 'MINIGAME', label: '3. มินิเกม' },
+                    { id: 'MINIGAME_REVEAL', label: '4. ตัดสิน ❤️' },
+                  ];
+                  const curP1 =
+                    lms.phase === 'PART1_MINIGAME_REVEAL'
+                      ? 'MINIGAME_REVEAL'
+                      : lms.phase === 'PART1_MINIGAME'
+                      ? 'MINIGAME'
+                      : lms.phase === 'PART1_TRIVIA_REVEAL'
+                      ? 'TRIVIA_REVEAL'
+                      : 'TRIVIA';
+                  const curIdx = p1Phases.findIndex((p) => p.id === curP1);
+
+                  let p1NextLabel = '▶ เปิดคำถาม & เริ่มจับเวลา Trivia';
+                  let p1NextAction = startLastManPart1Trivia;
+                  if (lms.phase === 'PART1_TRIVIA' && round.status === 'ACTIVE') {
+                    p1NextLabel = '▶ เฉลย Trivia & จับคู่มินิเกม';
+                    p1NextAction = revealLastManPart1Trivia;
+                  } else if (lms.phase === 'PART1_TRIVIA_REVEAL' && lms.activeMinigame) {
+                    p1NextLabel = `▶ เข้ามินิเกมลานประหาร (${lms.activeMinigame})`;
+                    p1NextAction = enterLastManMinigame;
+                  } else if (lms.phase === 'PART1_MINIGAME') {
+                    p1NextLabel = '▶ เฉลยมินิเกม & ตัดสิน ❤️';
+                    p1NextAction = revealLastManMinigame;
+                  } else if (
+                    lms.phase === 'PART1_MINIGAME_REVEAL' ||
+                    (lms.phase === 'PART1_TRIVIA_REVEAL' && !lms.activeMinigame)
+                  ) {
+                    p1NextLabel =
+                      lms.part1Round < 5
+                        ? `▶ ไปรอบที่ ${lms.part1Round + 1}/5`
+                        : '▶ เข้าสู่ช่วงที่ 2 (บันได 25 ขั้น)';
+                    p1NextAction =
+                      lms.part1Round < 5 ? advanceFromLastManMinigame : startLastManPart2Escape;
+                  }
+
+                  return (
+                    <ShowDirectorBar
+                      phases={p1Phases.map((p, idx) => ({
+                        ...p,
+                        active: idx === curIdx,
+                        done: idx < curIdx,
+                      }))}
+                      nextLabel={p1NextLabel}
+                      onNext={p1NextAction}
+                      statusBadge={`Part 1 · รอบ ${lms.part1Round}/5`}
+                    />
+                  );
+                })()}
+
                 {/* Round Selector Pills */}
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap gap-1.5">
@@ -388,6 +444,43 @@ export const Game4LmsWorkspace: React.FC<Game4LmsWorkspaceProps> = ({ onGoToFina
                 </div>
 
                 {/* 4-Step Linear Wizard */}
+                {/* Shared ShowDirectorBar for Game 4 Part 2 */}
+                {(() => {
+                  const p2Phases = [
+                    { id: 'CLUE', label: '1. ซ่อนโจทย์' },
+                    { id: 'QUESTION', label: '2. จับเวลาตอบ' },
+                    { id: 'REVEAL', label: '3. เฉลย & Krampus' },
+                  ];
+                  const curP2 = isChamp || isQReveal ? 'REVEAL' : isQActive || isQLocked ? 'QUESTION' : 'CLUE';
+                  const curIdx = p2Phases.findIndex((p) => p.id === curP2);
+
+                  let p2NextLabel = '▶ เปิดคำถาม & เริ่มจับเวลา';
+                  let p2NextAction = openLastManPart2Question;
+                  if (isQActive || isQLocked) {
+                    p2NextLabel = '▶ เฉลย & เดินหน้า (+Krampus 1 ขั้น)';
+                    p2NextAction = revealLastManPart2Question;
+                  } else if (isQReveal) {
+                    p2NextLabel = '▶ ข้อถัดไป';
+                    p2NextAction = nextLastManPart2Question;
+                  } else if (isChamp) {
+                    p2NextLabel = '▶ ไปหน้า Finale ฉลองแชมป์!';
+                    p2NextAction = onGoToFinale;
+                  }
+
+                  return (
+                    <ShowDirectorBar
+                      phases={p2Phases.map((p, idx) => ({
+                        ...p,
+                        active: idx === curIdx,
+                        done: idx < curIdx,
+                      }))}
+                      nextLabel={p2NextLabel}
+                      onNext={p2NextAction}
+                      statusBadge={`Part 2 · ข้อ ${(lms.part2QuestionIndex || 0) + 1}`}
+                    />
+                  );
+                })()}
+
                 <RoundStepperBar
                   activeStep={activeStep}
                   briefingOpen={Boolean(round.briefingOpen)}
@@ -520,7 +613,7 @@ export const Game4LmsWorkspace: React.FC<Game4LmsWorkspaceProps> = ({ onGoToFina
                 {!isPart2Phase && (
                   <div className="rounded-xl bg-amber-950/50 border border-amber-400/70 p-3 flex flex-wrap items-center justify-between gap-2">
                     <span className="text-xs font-bold text-amber-200">
-                      ยังอยู่ในช่วงที่ 1 — กดปุ่มเพื่อแปลงเงินคงเหลือเป็นแต้มต่อ (700 ฿ = +1 ขั้น, สูงสุด +5) และเริ่มบันได 25 ขั้น
+                      ยังอยู่ในช่วงที่ 1 — กดปุ่มเพื่อแปลงเงินคงเหลือเป็นแต้มต่อ (500 ฿ = +1 ขั้น, สูงสุด +5) และเริ่มบันได 25 ขั้น
                     </span>
                     <SafeActionButton
                       type="button"
@@ -533,13 +626,50 @@ export const Game4LmsWorkspace: React.FC<Game4LmsWorkspaceProps> = ({ onGoToFina
                   </div>
                 )}
 
+                {/* Shared ShowDirectorBar for Game 4 Part 2 */}
+                {(() => {
+                  const p2Phases = [
+                    { id: 'CLUE', label: '1. ซ่อนโจทย์' },
+                    { id: 'QUESTION', label: '2. จับเวลาตอบ' },
+                    { id: 'REVEAL', label: '3. เฉลย & Krampus' },
+                  ];
+                  const curP2 = isChamp || isQReveal ? 'REVEAL' : isQActive || isQLocked ? 'QUESTION' : 'CLUE';
+                  const curIdx = p2Phases.findIndex((p) => p.id === curP2);
+
+                  let p2NextLabel = '▶ เปิดคำถาม & เริ่มจับเวลา';
+                  let p2NextAction = openLastManPart2Question;
+                  if (isQActive || isQLocked) {
+                    p2NextLabel = '▶ เฉลย & เดินหน้า (+Krampus 1 ขั้น)';
+                    p2NextAction = revealLastManPart2Question;
+                  } else if (isQReveal) {
+                    p2NextLabel = '▶ ข้อถัดไป';
+                    p2NextAction = nextLastManPart2Question;
+                  } else if (isChamp) {
+                    p2NextLabel = '▶ ไปหน้า Finale ฉลองแชมป์!';
+                    p2NextAction = onGoToFinale;
+                  }
+
+                  return (
+                    <ShowDirectorBar
+                      phases={p2Phases.map((p, idx) => ({
+                        ...p,
+                        active: idx === curIdx,
+                        done: idx < curIdx,
+                      }))}
+                      nextLabel={p2NextLabel}
+                      onNext={p2NextAction}
+                      statusBadge={`Part 2 · ข้อ ${(lms.part2QuestionIndex || 0) + 1}`}
+                    />
+                  );
+                })()}
+
                 <RoundStepperBar
                   activeStep={activeStep}
                   briefingOpen={Boolean(round.briefingOpen)}
                   onToggleBriefing={() => updateRoundConfig({ briefingOpen: !round.briefingOpen })}
                   step1={{
                     label: '1. รีสตาร์ท/เข้าช่วง 2 (Standby)',
-                    sublabel: 'แปลง 700 ฿ = +1 ขั้น (สูงสุด +5) • เปิดคำถามก่อนจับเวลา',
+                    sublabel: 'แปลง 500 ฿ = +1 ขั้น (สูงสุด +5) • เปิดคำถามก่อนจับเวลา',
                     onClick: startLastManPart2Escape,
                   }}
                   step2={{

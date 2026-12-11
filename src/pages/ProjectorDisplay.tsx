@@ -56,10 +56,13 @@ import { PhaseBriefingModal, getPhaseBriefingKey } from '../components/PhaseBrie
 import { MansionIntroHubDisplay } from '../components/MansionIntroHubDisplay';
 import { SafeActionButton } from '../components/SafeActionButton';
 import { MansionDoorDisplayCard } from '../components/MansionDoorCard';
+import { PollMineDoorRevealOverlay } from '../components/PollMineDoorRevealOverlay';
+import { getPollMineTargetRange } from '../logic/pollMine';
 import { ChronoWheel12 } from '../components/ChronoWheel12';
 import { ChronoBrutalEventSlotMachine } from '../components/ChronoBrutalEventSlotMachine';
 import { Game2CinemaDisplay } from '../components/Game2CinemaDisplay';
 import { Game22EventExplainStage } from '../components/Game22EventExplainStage';
+import { Game22TrapPlacementDisplay } from '../components/Game22TrapPlacementDisplay';
 import { Game13AmphitheaterDisplay } from '../components/Game13AmphitheaterDisplay';
 import { Game23ChairsDisplay } from '../components/Game23ChairsDisplay';
 import { Game3ToyFactoryDisplay } from '../components/Game3ToyFactoryDisplay';
@@ -72,6 +75,7 @@ import { DarevoteTrollWheel } from '../components/DarevoteTrollWheel';
 import { PoisonedWineTable } from '../components/PoisonedWineTable';
 import { AmidakujiBoard } from '../components/AmidakujiBoard';
 import { GAME4_ASSETS } from '../config/game4Assets';
+import { MANOR_ASSETS } from '../config/manorAssets';
 import {
   calculateOfflineChronoScores,
   CHRONO_WHEEL_WEDGES,
@@ -231,6 +235,11 @@ export const ProjectorDisplay: React.FC = () => {
     round.gameStage === 'TIMEJINX' &&
     round.chronoSubRound === 'CHRONO_SUB2_TRAP' &&
     round.chronoPhase === 'GAME2_2_TACTICAL_REVEAL';
+  const isGame22TrapPlacement =
+    round.gameStage === 'TIMEJINX' &&
+    round.chronoSubRound === 'CHRONO_SUB2_TRAP' &&
+    (round.chronoPhase === 'GAME2_2_TACTICAL_ALLOCATE' ||
+      round.chronoPhase === 'TRAP_PLACEMENT');
   const isSpecialGame22View =
     round.gameStage === 'TIMEJINX' &&
     round.chronoSubRound === 'CHRONO_SUB2_TRAP' &&
@@ -325,9 +334,11 @@ export const ProjectorDisplay: React.FC = () => {
     }
   }, [showLeaderboardOverlay, round.gameStage]);
 
-  // Game 3 ("THE TOY FACTORY CHAOS") live timer, final-10s Prep suspense audio & Shuffle siren
+  // Game 3 ("THE TOY FACTORY") live timer, urgent countdown warning SFX & Factory-Hacked Blackout audio
   const [toyNowMs, setToyNowMs] = useState<number>(() => getAuthoritativeNow());
   const lastPrepSuspenseSecRef = useRef<number>(-1);
+  const lastActionUrgentSecRef = useRef<number>(-1);
+  const wasBlackoutActiveRef = useRef<boolean>(false);
   const isToyFactoryDisplay = round.gameStage === 'QUIXORT' && Boolean(round.toyFactory);
   useEffect(() => {
     if (!isToyFactoryDisplay) return;
@@ -341,27 +352,99 @@ export const ProjectorDisplay: React.FC = () => {
       ? Math.max(0, Math.ceil((round.toyFactory.prepEndsAt - toyNowMs) / 1000))
       : 0;
 
-  useEffect(() => {
-    if (round.gameStage !== 'QUIXORT' || round.toyFactory?.phase !== 'PREP_10S') {
-      lastPrepSuspenseSecRef.current = -1;
-      return;
-    }
-    if (toyPrepSec > 0 && toyPrepSec <= 10 && toyPrepSec !== lastPrepSuspenseSecRef.current) {
-      lastPrepSuspenseSecRef.current = toyPrepSec;
-      soundFX.playPrepSuspensePulse(toyPrepSec);
-    }
-  }, [round.gameStage, round.toyFactory?.phase, toyPrepSec]);
+  const isToyBlackoutLive =
+    isToyFactoryDisplay &&
+    round.toyFactory?.phase === 'ACTION' &&
+    typeof round.toyFactory?.blackoutEndAt === 'number' &&
+    toyNowMs < round.toyFactory.blackoutEndAt;
 
+  // Game 3 MEMORIZE (60s) final-10s warning SFX (10..4 ticks, 3..1 chimes, 0 buzzer)
   useEffect(() => {
     if (
       round.gameStage !== 'QUIXORT' ||
-      !round.toyFactory?.blackoutEndAt ||
-      toyNowMs >= round.toyFactory.blackoutEndAt
+      round.toyFactory?.phase !== 'PREP_10S' ||
+      round.isTimerRunning === false
     ) {
+      lastPrepSuspenseSecRef.current = -1;
       return;
     }
-    soundFX.playShuffleSiren();
-  }, [round.gameStage, round.toyFactory?.blackoutEndAt]);
+    if (toyPrepSec >= 0 && toyPrepSec <= 10 && toyPrepSec !== lastPrepSuspenseSecRef.current) {
+      lastPrepSuspenseSecRef.current = toyPrepSec;
+      soundFX.playGame3CountdownCue(toyPrepSec);
+    }
+  }, [round.gameStage, round.toyFactory?.phase, round.isTimerRunning, toyPrepSec]);
+
+  // Game 3 SORTING (120s) final-10s warning SFX
+  useEffect(() => {
+    if (
+      round.gameStage !== 'QUIXORT' ||
+      round.toyFactory?.phase !== 'ACTION' ||
+      round.status !== 'ACTIVE' ||
+      round.isTimerRunning === false ||
+      typeof round.timerEndAt !== 'number' ||
+      isToyBlackoutLive
+    ) {
+      lastActionUrgentSecRef.current = -1;
+      return;
+    }
+    const secLeft = Math.max(0, Math.ceil((round.timerEndAt - toyNowMs) / 1000));
+    if (secLeft >= 0 && secLeft <= 10 && secLeft !== lastActionUrgentSecRef.current) {
+      lastActionUrgentSecRef.current = secLeft;
+      soundFX.playGame3CountdownCue(secLeft);
+    }
+  }, [
+    round.gameStage,
+    round.toyFactory?.phase,
+    round.status,
+    round.isTimerRunning,
+    round.timerEndAt,
+    isToyBlackoutLive,
+    toyNowMs,
+  ]);
+
+  // Game 3 Chaotic Factory-Hacked 12s Blackout audio + Power-Restore clunk + guaranteed cleanup
+  useEffect(() => {
+    const canPlayBlackoutAudio =
+      round.gameStage === 'QUIXORT' &&
+      round.toyFactory?.phase === 'ACTION' &&
+      round.isTimerRunning !== false &&
+      isToyBlackoutLive;
+
+    if (canPlayBlackoutAudio && !wasBlackoutActiveRef.current) {
+      wasBlackoutActiveRef.current = true;
+      const remMs = Math.max(
+        1000,
+        (round.toyFactory?.blackoutEndAt || toyNowMs + 12000) - toyNowMs
+      );
+      soundFX.startFactoryHackedBlackoutAudio(remMs);
+    } else if (!canPlayBlackoutAudio && wasBlackoutActiveRef.current) {
+      const naturalExpiry =
+        round.gameStage === 'QUIXORT' &&
+        round.toyFactory?.phase === 'ACTION' &&
+        round.isTimerRunning !== false &&
+        typeof round.toyFactory?.blackoutEndAt === 'number' &&
+        toyNowMs >= round.toyFactory.blackoutEndAt;
+      wasBlackoutActiveRef.current = false;
+      if (naturalExpiry) {
+        soundFX.playPowerRestoreClunk();
+      } else {
+        soundFX.stopFactoryHackedBlackoutAudio();
+      }
+    }
+  }, [
+    round.gameStage,
+    round.toyFactory?.phase,
+    round.toyFactory?.blackoutEndAt,
+    round.isTimerRunning,
+    isToyBlackoutLive,
+    toyNowMs,
+  ]);
+
+  useEffect(() => {
+    return () => {
+      soundFX.stopFactoryHackedBlackoutAudio();
+    };
+  }, []);
 
   // Mode B (Timejinx) submission speed ranking + closest year calculation
   const timejinxRanking = useMemo(() => {
@@ -458,6 +541,7 @@ export const ProjectorDisplay: React.FC = () => {
     round.gameStage !== 'FINALE' &&
     !isGame22SpinWheel &&
     !isGame22Event &&
+    !isGame22TrapPlacement &&
     !isGame22TacticalReveal &&
     !isGame2CinemaAuditorium &&
     !isGame13Amphitheater &&
@@ -465,6 +549,102 @@ export const ProjectorDisplay: React.FC = () => {
     !isGame3ToyConveyor &&
     !isGame4Part2Staircase &&
     !isStandbyPrep;
+
+  // Global Urgent Red Countdown Border & All-Teams-Submitted SFX (Games 1-4)
+  const [urgentNowMs, setUrgentNowMs] = useState<number>(() => getAuthoritativeNow());
+  useEffect(() => {
+    if (
+      round.status !== 'ACTIVE' ||
+      round.isTimerRunning === false ||
+      typeof round.timerEndAt !== 'number'
+    ) {
+      return;
+    }
+    setUrgentNowMs(getAuthoritativeNow());
+    const id = setInterval(() => setUrgentNowMs(getAuthoritativeNow()), 200);
+    return () => clearInterval(id);
+  }, [round.status, round.isTimerRunning, round.timerEndAt, getAuthoritativeNow]);
+
+  const urgentSecLeft =
+    round.status === 'ACTIVE' &&
+    round.isTimerRunning !== false &&
+    typeof round.timerEndAt === 'number'
+      ? Math.max(0, Math.ceil((round.timerEndAt - urgentNowMs) / 1000))
+      : null;
+  const dur = round.durationSeconds || 30;
+  const urgentThreshold = dur <= 20 ? 5 : dur <= 30 ? 8 : 10;
+  const isGame3PrepUrgent =
+    isToyFactoryDisplay &&
+    round.toyFactory?.phase === 'PREP_10S' &&
+    round.isTimerRunning !== false &&
+    toyPrepSec > 0 &&
+    toyPrepSec <= 10;
+  const showUrgentRedBorder =
+    isGame3PrepUrgent ||
+    (urgentSecLeft !== null && urgentSecLeft > 0 && urgentSecLeft <= urgentThreshold);
+
+  const allLockedChimeKeyRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (round.status !== 'ACTIVE') return;
+    const activeTids = getActiveTeamIds(teams);
+    if (activeTids.length === 0) return;
+
+    let expectedCount = activeTids.length;
+    let submittedCount = activeTids.filter((tid) => Boolean(submissions[tid])).length;
+
+    if (round.gameStage === 'TRIVIA_MURDER' && round.lastMan) {
+      const lms = round.lastMan;
+      if (lms.phase === 'PART1_TRIVIA') {
+        const living = activeTids.filter((tid) => !lms.teamStates[tid]?.isGhost);
+        expectedCount = living.length;
+        submittedCount = living.filter((tid) => Boolean(submissions[tid])).length;
+      } else if (lms.phase === 'PART1_MINIGAME') {
+        const kf = activeTids.filter(
+          (tid) => !lms.teamStates[tid]?.isGhost && lms.teamStates[tid]?.inKillingFloor
+        );
+        if (lms.activeMinigame === 'DEATH_DICE') {
+          expectedCount = kf.length;
+          submittedCount = kf.filter((tid) => lms.teamDiceRolls?.[tid] !== undefined).length;
+        } else if (lms.activeMinigame === 'SPLIT_OR_STEAL') {
+          expectedCount = kf.length;
+          submittedCount = kf.filter((tid) => Boolean(lms.splitStealPicks?.[tid])).length;
+        } else if (lms.activeMinigame === 'DARE_VOTE') {
+          const voters = activeTids.filter((tid) => !kf.includes(tid));
+          expectedCount = voters.length;
+          submittedCount = voters.filter((tid) => Boolean(lms.dareVotes?.[tid])).length;
+        } else if (lms.activeMinigame === 'POISONED_WINE') {
+          expectedCount = kf.length;
+          submittedCount = kf.filter((tid) => lms.chalicePicks?.[tid] !== undefined).length;
+        } else if (lms.activeMinigame === 'AMIDAKUJI') {
+          expectedCount = kf.length;
+          submittedCount = kf.filter(
+            (tid) => lms.amidakuji?.lanePicks?.[tid] !== undefined
+          ).length;
+        }
+      }
+    }
+
+    if (expectedCount > 0 && submittedCount >= expectedCount) {
+      const key = `${round.gameStage}:${round.id}:${round.chronoPhase || ''}:${
+        round.lastMan?.phase || ''
+      }:${round.lastMan?.part1Round || ''}:${round.lastMan?.part2QuestionIndex ?? ''}:${
+        round.toyFactory?.phase || ''
+      }`;
+      if (allLockedChimeKeyRef.current !== key) {
+        allLockedChimeKeyRef.current = key;
+        soundFX.playAllTeamsLocked();
+      }
+    }
+  }, [
+    round.gameStage,
+    round.id,
+    round.status,
+    round.chronoPhase,
+    round.lastMan,
+    round.toyFactory?.phase,
+    teams,
+    submissions,
+  ]);
   const hideBottomLeaderboard =
     round.gameStage === 'LOBBY' ||
     round.gameStage === 'WORLD_MAP' ||
@@ -584,6 +764,8 @@ export const ProjectorDisplay: React.FC = () => {
         !isGame2CinemaAuditorium &&
         !isGame13Amphitheater &&
         !isGame23ChairsAuditorium &&
+        !isGame22TrapPlacement &&
+        !isGame22TacticalReveal &&
         !isGame3ToyConveyor &&
         !isGame4Part2Staircase && (
         <div
@@ -964,7 +1146,10 @@ export const ProjectorDisplay: React.FC = () => {
               />
             );
           }
-          const suggested = getSuggestedSafeRange(round.choiceCount, subRound);
+          const suggested =
+            subRound === 'SUB1_SURVIVAL' || subRound === 'SUB2_SNAKE_DRAFT'
+              ? getPollMineTargetRange(subRound)
+              : getSuggestedSafeRange(round.choiceCount, subRound);
           const safeMin = round.safeRankMin ?? suggested.min;
           const safeMax = round.safeRankMax ?? suggested.max;
           const snakeOrder = round.snakeDraftOrder || [];
@@ -1491,8 +1676,8 @@ export const ProjectorDisplay: React.FC = () => {
                       ประกาศหักมุมจาก KRAMPUS!
                     </h2>
                     <p className="text-xl md:text-3xl font-black text-[#FFF6EA] max-w-4xl leading-relaxed">
-                      &ldquo;เกม 4.1 มี 5 ข้อ (ข้อละ 60 วิ) — ตอบถูก +250 ฿ (รอดทีมเดียว +500 ฿) เงินคือ{' '}
-                      <span className="text-rose-400 underline">กระสุนตลาดมืด & แต้มต่อบันได 25 ขั้น</span>!&rdquo;
+                      &ldquo;เกม 4.1 ตอบถูก +250 ฿ (รอดทีมเดียว +500 ฿) — พลาดลงลานประหาร! เก็บเงินไว้แปลงเป็น{' '}
+                      <span className="text-rose-400 underline">แต้มต่อบันได 25 ขั้น (500 ฿ = +1 ขั้น)</span>!&rdquo;
                     </p>
                   </div>
                 )}
@@ -2150,6 +2335,15 @@ export const ProjectorDisplay: React.FC = () => {
                 drawnAt={round.chronoEventDrawnAt}
                 eventLogs={round.chronoEventLogs}
                 displayMode={effectiveDisplayMode}
+              />
+            ) : chronoSub === 'CHRONO_SUB2_TRAP' &&
+              (chronoPhase === 'GAME2_2_TACTICAL_ALLOCATE' ||
+                chronoPhase === 'TRAP_PLACEMENT') ? (
+              <Game22TrapPlacementDisplay
+                round={round}
+                teams={teams}
+                submissions={submissions}
+                getAuthoritativeNow={getAuthoritativeNow}
               />
             ) : chronoSub === 'CHRONO_SUB2_TRAP' &&
               chronoPhase === 'GAME2_2_TACTICAL_REVEAL' ? (
@@ -3275,6 +3469,90 @@ export const ProjectorDisplay: React.FC = () => {
         >
           DEMO
         </div>
+      )}
+      {/* Global Non-Destructive Intermission Screen */}
+      {round.isIntermission && (
+        <div
+          className="fixed inset-0 z-50 w-full h-screen overflow-hidden select-none bg-[#120D0D] text-[#FFF6EA] flex flex-col justify-between px-[5vw] py-[5vh]"
+          style={{ fontFamily: "'IBM Plex Sans Thai Looped', sans-serif" }}
+        >
+          <img
+            src={MANOR_ASSETS.backgrounds.lobby}
+            alt=""
+            aria-hidden="true"
+            className="absolute inset-0 w-full h-full object-cover object-center opacity-40 pointer-events-none"
+          />
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 pointer-events-none"
+            style={{
+              background:
+                'radial-gradient(ellipse 80% 70% at 50% 45%, rgba(28,14,20,0.55) 0%, rgba(12,8,10,0.92) 80%, #090608 100%)',
+            }}
+          />
+          <div className="relative z-10 flex items-start justify-between gap-6">
+            <div style={{ textShadow: '0 4px 18px rgba(0,0,0,0.95)' }}>
+              <div className="text-lg md:text-2xl font-extrabold text-[#C89D54]">
+                ☕ INTERMISSION · คืนคริสต์มาสอีฟ
+              </div>
+              <h1
+                className="mt-2 font-black text-[#FFF6EA]"
+                style={{
+                  fontFamily: "'Noto Serif Thai', 'IBM Plex Sans Thai Looped', serif",
+                  fontSize: 'clamp(2.8rem, 5.2vw, 6rem)',
+                }}
+              >
+                พักเบรกสักครู่
+              </h1>
+              <p className="mt-2 text-xl md:text-2xl font-bold text-[#F3E8D2]/90">
+                รอแอดมินกลับมาเริ่มเกมต่อ · คะแนนและทรัพยากรของทุกทีมถูกพักไว้ปลอดภัยแล้ว
+              </p>
+            </div>
+            <div className="flex flex-col items-end gap-2 shrink-0">
+              <div className="text-base md:text-xl font-black text-[#F6C76A] -rotate-2">
+                &ldquo;ไปเข้าห้องน้ำให้เรียบร้อย เดี๋ยวกลับมาลุยต่อ~&rdquo;
+              </div>
+              <img
+                src={MANOR_ASSETS.characters.krampusHost}
+                alt="Krampus"
+                className="h-28 md:h-36 w-auto object-contain drop-shadow-[0_12px_24px_rgba(0,0,0,0.9)]"
+              />
+            </div>
+          </div>
+
+          <div className="relative z-10 flex items-end justify-around gap-6 pb-4">
+            {TEAM_ORDER.map((tid) => {
+              const t = teams[tid];
+              const slot = ((Math.max(1, t?.number ?? 1) - 1) % 4) + 1;
+              return (
+                <div key={tid} className="flex flex-col items-center gap-2">
+                  <img
+                    src={`/art/char-${slot}.png`}
+                    alt={getDisplayTeamLabel(t)}
+                    className="h-32 md:h-44 w-auto object-contain drop-shadow-[0_12px_22px_rgba(0,0,0,0.9)]"
+                  />
+                  <span className="font-black text-lg md:text-2xl text-[#F6C76A]">
+                    {getDisplayTeamLabel(t)}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* Game 1 Dramatic 3.4s Zoom-In Door Reveal Overlay (1.1, 1.2, 1.3) */}
+      {round.gameStage === 'POLL_MINE' && (
+        <PollMineDoorRevealOverlay round={round} teams={teams} />
+      )}
+
+      {/* Global Urgent Pulsing Red Countdown Border (<= 10s, <= 8s for 21-30s, <= 5s for <= 20s) */}
+      {showUrgentRedBorder && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-0 z-50 border-[6px] border-rose-600/95 animate-pulse"
+          style={{ boxShadow: 'inset 0 0 68px 16px rgba(225, 29, 72, 0.78)' }}
+        />
       )}
     </div>
     </div>
