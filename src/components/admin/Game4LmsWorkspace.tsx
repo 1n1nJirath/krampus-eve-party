@@ -393,7 +393,7 @@ export const Game4LmsWorkspace: React.FC<Game4LmsWorkspaceProps> = ({ onGoToFina
                   }
 
                   const livingTeams = active.filter((tid) => !lms.teamStates[tid].isGhost);
-                  const missingTrivia = livingTeams.filter((tid) => !round.submissions[tid]).length;
+                  const missingTrivia = livingTeams.filter((tid) => !state.submissions?.[tid]).length;
                   let p1ConfirmWarning: string | null = null;
                   if (
                     lms.phase === 'PART1_TRIVIA' &&
@@ -658,7 +658,7 @@ export const Game4LmsWorkspace: React.FC<Game4LmsWorkspaceProps> = ({ onGoToFina
                     { id: 'QUESTION', label: '2. จับเวลาตอบ' },
                     { id: 'REVEAL', label: '3. เฉลย & Krampus' },
                   ];
-                  const curP2 = isChamp || isQReveal ? 'REVEAL' : isQActive || isQLocked ? 'QUESTION' : 'CLUE';
+                  const curP2 = isChamp || isP2Revealed ? 'REVEAL' : isQActive || isQLocked ? 'QUESTION' : 'CLUE';
                   const curIdx = p2Phases.findIndex((p) => p.id === curP2);
 
                   let p2NextLabel = '▶ เปิดคำถาม & เริ่มจับเวลา';
@@ -666,7 +666,7 @@ export const Game4LmsWorkspace: React.FC<Game4LmsWorkspaceProps> = ({ onGoToFina
                   if (isQActive || isQLocked) {
                     p2NextLabel = '▶ เฉลย & เดินหน้า (+Krampus 1 ขั้น)';
                     p2NextAction = revealLastManPart2Question;
-                  } else if (isQReveal) {
+                  } else if (isP2Revealed) {
                     p2NextLabel = '▶ ข้อถัดไป';
                     p2NextAction = nextLastManPart2Question;
                   } else if (isChamp) {
@@ -674,7 +674,7 @@ export const Game4LmsWorkspace: React.FC<Game4LmsWorkspaceProps> = ({ onGoToFina
                     p2NextAction = onGoToFinale;
                   }
 
-                  const missingP2 = active.filter((tid) => !round.submissions[tid]).length;
+                  const missingP2 = active.filter((tid) => !state.submissions?.[tid]).length;
                   const p2ConfirmWarning =
                     (isQActive || isQLocked) && round.isTimerRunning !== false && missingP2 > 0
                       ? `เหลืออีก ${missingP2} ทีมยังไม่ส่งคำตอบ`

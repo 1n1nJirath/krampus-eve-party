@@ -93,6 +93,8 @@ export const Game1DoorsWorkspace: React.FC<Game1DoorsWorkspaceProps> = ({
       : null;
   const activeTurnTeamId =
     snakeOrder.length > 0 ? snakeOrder[snakeIdx % snakeOrder.length] : null;
+  const activeChoices = round.choices.slice(0, round.choiceCount);
+  const unrankedCount = activeChoices.filter((c) => !c.rank || c.rank <= 0).length;
   const openedTargetsCount = activeChoices.filter(
     (c) => c.isOpened && (c.rank ?? 0) >= safeMin && (c.rank ?? 0) <= safeMax
   ).length;
@@ -102,8 +104,6 @@ export const Game1DoorsWorkspace: React.FC<Game1DoorsWorkspaceProps> = ({
   const questionNum = subRound === 'SUB3_POLARITY' ? 3 : subRound === 'SUB2_SNAKE_DRAFT' ? 2 : 1;
 
   const game1Presets = presets.filter((p) => p.gameStage === 'POLL_MINE');
-  const activeChoices = round.choices.slice(0, round.choiceCount);
-  const unrankedCount = activeChoices.filter((c) => !c.rank || c.rank <= 0).length;
 
   const handleAssignDoorRank = (doorKey: string, newRank: number) => {
     const nextChoices = round.choices.map((c) => {

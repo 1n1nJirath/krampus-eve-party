@@ -21,7 +21,6 @@ import {
   RoundConfig,
   TeamId,
 } from '../types/game';
-import { computeSharedTeamsRanking } from './adminFlowLogic';
 import { cloneGameState } from './lobbyLogic';
 
 export const CHRONO_EXACT_MATCH_REWARD = 600;
@@ -638,9 +637,8 @@ export function isTeamRichestRank1(
   teams: Record<TeamId, KrampusGameState['teams'][TeamId]>,
   teamId: TeamId
 ): boolean {
-  const ranked = computeSharedTeamsRanking(teams);
-  const entry = ranked.find((e) => e.team.id === teamId);
-  return entry?.rank === 1;
+  const maxCoins = Math.max(...TEAM_ORDER.map((id) => teams[id].coins));
+  return teams[teamId].coins === maxCoins;
 }
 
 /**
