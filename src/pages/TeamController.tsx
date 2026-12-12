@@ -481,10 +481,10 @@ export const TeamController: React.FC = () => {
         parsedRoster,
         trimmedMembers
       );
-      handleSelectTeam(regSlotId);
       if (wasAlreadyRegistered) {
         pendingEditConfirmRef.current = true;
       } else {
+        handleSelectTeam(regSlotId);
         setIsEditingRegistration(false);
       }
     },

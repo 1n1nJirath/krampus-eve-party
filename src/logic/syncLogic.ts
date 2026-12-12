@@ -63,6 +63,29 @@ const ROUND_SCOPED_ACTIONS = new Set<PlayerActionEvent['type']>([
 ]);
 
 /**
+ * Single canonical roundId helper shared by Host (`STATE_SYNC` & validation)
+ * and `/play` (`PLAYER_ACTION`) across Lobby, Games 1–4, and Finale.
+ */
+export function getCanonicalRoundId(state: Pick<KrampusGameState, 'round'>): string {
+  const r = state?.round;
+  if (!r) return 'round-1';
+  if (typeof r.id === 'string' && r.id.trim().length > 0) {
+    return r.id;
+  }
+  const sub =
+    r.gameStage === 'POLL_MINE'
+      ? r.eightDoorsSubRound || 'SUB1_SURVIVAL'
+      : r.gameStage === 'TIMEJINX'
+      ? `${r.chronoSubRound || 'CHRONO_SUB1_CLASSIC'}-${r.chronoPhase || 'YEAR_GUESS'}`
+      : r.gameStage === 'QUIXORT'
+      ? `g3-r${r.toyFactory?.roundIndex ?? 1}-${r.toyFactory?.phase ?? 'TOPIC_SELECT'}`
+      : r.gameStage === 'TRIVIA_MURDER'
+      ? `g4-${r.lastMan?.phase ?? 'PART1_TRIVIA'}-r${r.lastMan?.part1Round ?? 1}-p2q${r.lastMan?.part2QuestionIndex ?? 0}`
+      : r.gameStage || 'LOBBY';
+  return `${r.gameStage || 'LOBBY'}:${sub}`;
+}
+
+/**
  * Resolves the authoritative client role from browser URL pathname and hash.
  * Only `/admin` (or `/host`) may mutate and broadcast full game state.
  */
@@ -214,7 +237,7 @@ export function applyPlayerAction(
   if (
     ROUND_SCOPED_ACTIONS.has(type) &&
     event.roundId &&
-    event.roundId !== next.round.id &&
+    event.roundId !== getCanonicalRoundId(next) &&
     !(type === 'SUBMIT_ANSWER' && Boolean(payload.force))
   ) {
     return { status: 'REJECTED', nextState: prev, reason: 'STALE_ROUND_ID' };
@@ -507,6 +530,12 @@ export function isPendingActionConfirmed(
 ): boolean {
   if (pending.actionId && state.processedActionIds?.includes(pending.actionId)) {
     return true;
+  }
+
+  if (pending.type === 'REGISTER_TEAM') {
+    const team = state.teams?.[pending.teamId];
+    const targetName = typeof pending.payload?.name === 'string' ? pending.payload.name.trim() : '';
+    return Boolean(team?.isRegistered && (!targetName || team.name === targetName));
   }
 
   if (pending.roundId && pending.roundId === state.round.id) {
@@ -1015,6 +1044,9 @@ export function stripStaticDataForSync(state: KrampusGameState): CompactSyncStat
   if (!compactRound.offlineChairsAwarded) {
     delete compactRound.offlineChairsAwarded;
   }
+  // Always include authoritative canonical roundId in compact STATE_SYNC
+  compactRound.id = getCanonicalRoundId(state);
+
   // Host-only delta snapshot omitted from Realtime wire payload
   delete compactRound.offlineChairsAwardedDelta;
 

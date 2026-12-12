@@ -144,6 +144,7 @@ import {
   createInitialTeamSessionTokens,
   createUnhydratedClientState,
   generateTeamSessionToken,
+  getCanonicalRoundId,
   HOST_ECONOMY_DEBOUNCE_MS,
   HOST_REQUEST_STATE_THROTTLE_MS,
   isPendingActionConfirmed,
@@ -991,7 +992,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
               normalized.round.status === 'ACTIVE' &&
               typeof normalized.round.timerEndAt === 'number' &&
               normalized.round.timerEndAt <= Date.now();
-            // Keep token lock OFF by default unless explicitly enabled by Host,
+            // Preserve persisted teamSessionTokens across /admin reloads so scanned QR tokens remain valid,
             // and clear stale expired timers from localStorage so MonitorSidebar won't auto-lock on mount.
             return {
               ...normalized,
@@ -1007,7 +1008,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
                     },
                   }
                 : {}),
-              teamSessionTokens: undefined,
+              teamSessionTokens: normalized.teamSessionTokens,
             };
           }
         }
@@ -1252,6 +1253,9 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (normalized.stateVersion > 0) {
         clearBackoffTimer();
         setSyncStalled(false);
+        setActionSyncError((err) =>
+          err && err.includes('กำลังซิงก์ข้อมูลรอบล่าสุด') ? null : err
+        );
       }
 
       if (typeof serverNow === 'number') {
@@ -1458,7 +1462,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
           payload,
           clientTimestamp: now,
           actionId,
-          roundId: stateRef.current.round.id,
+          roundId: getCanonicalRoundId(stateRef.current),
           teamToken: stateRef.current.teamSessionTokens?.[teamId],
         };
         commitState((prev) => {
@@ -1482,7 +1486,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         payload,
         clientTimestamp: now,
         actionId,
-        roundId: stateRef.current.round.id,
+        roundId: getCanonicalRoundId(stateRef.current),
         teamToken,
       };
 
@@ -1593,6 +1597,10 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         triggerHaptic('ERROR');
       } else if (payload.reason === 'ROUND_NOT_ACTIVE') {
         setActionSyncError('ยังไม่เปิดให้ส่งคำตอบในจังหวะนี้ กรุณารอ Host กดเริ่มจับเวลา');
+        triggerHaptic('ERROR');
+      } else if (payload.reason === 'STALE_ROUND_ID') {
+        setActionSyncError('รอบคำถามถูกเปลี่ยนแล้ว กำลังซิงก์ข้อมูลรอบล่าสุดให้...');
+        requestManualSyncRef.current?.();
         triggerHaptic('ERROR');
       } else if (payload.reason) {
         setActionSyncError(`ไม่สามารถดำเนินการได้ (${payload.reason})`);
@@ -1796,6 +1804,32 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const requestManualSync = useCallback(() => {
     startHydrationRequestWithBackoff(supaChannelRef.current);
   }, [startHydrationRequestWithBackoff]);
+
+  const requestManualSyncRef = useRef(requestManualSync);
+  requestManualSyncRef.current = requestManualSync;
+
+  // On /play mount & reconnect (visibility/online), clear any stale cached roundId and request fresh STATE_SYNC
+  useEffect(() => {
+    if (clientRole === 'HOST' || typeof window === 'undefined') return;
+    try {
+      localStorage.removeItem('krampus_cached_round_id');
+      sessionStorage.removeItem('krampus_cached_round_id');
+    } catch {
+      // ignore
+    }
+    requestManualSyncRef.current();
+    const onReconnect = () => {
+      if (document.visibilityState === 'visible') {
+        requestManualSyncRef.current();
+      }
+    };
+    window.addEventListener('online', onReconnect);
+    document.addEventListener('visibilitychange', onReconnect);
+    return () => {
+      window.removeEventListener('online', onReconnect);
+      document.removeEventListener('visibilitychange', onReconnect);
+    };
+  }, [clientRole]);
 
   // 3. Setup Firebase Realtime Database OR Supabase Realtime Broadcast (Host-Authoritative Single Source of Truth)
   useEffect(() => {
