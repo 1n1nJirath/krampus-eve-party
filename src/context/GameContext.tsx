@@ -917,6 +917,7 @@ interface GameContextValue {
   setProfileLocked: (locked: boolean) => void;
   forceSyncAllScreens: () => void;
   toggleTeamTokenLock: (enabled: boolean) => void;
+  ensureTeamSessionTokens: () => void;
   rotateTeamSessionToken: (teamId: TeamId) => void;
   clearSecurityWarnings: () => void;
   setShowQrOverlay: (show: boolean) => void;
@@ -5445,6 +5446,33 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     broadcastAuthoritativeState(nextState);
   }, [broadcastAuthoritativeState]);
 
+  const ensureTeamSessionTokens = useCallback(() => {
+    if (clientRoleRef.current !== 'HOST') return;
+    const prev = stateRef.current;
+    const existing = prev.teamSessionTokens || {};
+    const hasAllTokens = TEAM_ORDER.every((tid) => Boolean(existing[tid]));
+    if (hasAllTokens) return;
+    const defaults = createInitialTeamSessionTokens();
+    const merged: Record<TeamId, string> = {
+      team1: existing.team1 || defaults.team1,
+      team2: existing.team2 || defaults.team2,
+      team3: existing.team3 || defaults.team3,
+      team4: existing.team4 || defaults.team4,
+    };
+    const nextState: KrampusGameState = {
+      ...prev,
+      teamSessionTokens: merged,
+    };
+    stateRef.current = nextState;
+    setState(nextState);
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(nextState));
+    } catch {
+      // ignore
+    }
+    broadcastAuthoritativeState(nextState);
+  }, [broadcastAuthoritativeState]);
+
   const rotateTeamSessionToken = useCallback((teamId: TeamId) => {
     if (clientRoleRef.current !== 'HOST') return;
     const prev = stateRef.current;
@@ -5727,6 +5755,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setGame3SortingDuration,
         forceSyncAllScreens,
         toggleTeamTokenLock,
+        ensureTeamSessionTokens,
         rotateTeamSessionToken,
         clearSecurityWarnings,
         setShowQrOverlay,

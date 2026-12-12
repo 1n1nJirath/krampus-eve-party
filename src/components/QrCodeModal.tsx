@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { X, Smartphone, ExternalLink, Copy, Check, Wifi, RefreshCw } from 'lucide-react';
 import { useGame } from '../context/GameContext';
@@ -7,10 +7,21 @@ import { TEAM_ORDER } from '../data/initialData';
 interface QrCodeModalProps {
   isOpen: boolean;
   onClose: () => void;
+  isAdmin?: boolean;
 }
 
-export const QrCodeModal: React.FC<QrCodeModalProps> = ({ isOpen, onClose }) => {
-  const { state, lanIp, rotateTeamSessionToken } = useGame();
+export const QrCodeModal: React.FC<QrCodeModalProps> = ({ isOpen, onClose, isAdmin }) => {
+  const { state, lanIp, ensureTeamSessionTokens, rotateTeamSessionToken } = useGame();
+  const isAdminHost =
+    Boolean(isAdmin) ||
+    (typeof window !== 'undefined' && window.location.pathname.startsWith('/admin'));
+  const hasAllTokens = TEAM_ORDER.every((tid) => Boolean(state.teamSessionTokens?.[tid]));
+
+  useEffect(() => {
+    if (isOpen && isAdminHost && !hasAllTokens) {
+      ensureTeamSessionTokens();
+    }
+  }, [isOpen, isAdminHost, hasAllTokens, ensureTeamSessionTokens]);
   const port = window.location.port ? `:${window.location.port}` : '';
   const defaultOrigin =
     window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
@@ -53,7 +64,7 @@ export const QrCodeModal: React.FC<QrCodeModalProps> = ({ isOpen, onClose }) => 
             </p>
           </div>
 
-          <div className="flex flex-col gap-1.5 min-w-[280px]">
+          <div className="flex flex-col gap-1.5 min-w-[280px] pr-12">
             <label className="text-xs font-semibold text-amber-400 flex items-center gap-1.5">
               <Wifi className="w-3.5 h-3.5" /> URL หลักสำหรับสแกน (แก้ได้หากใช้ Ngrok / Vercel):
             </label>
@@ -68,7 +79,7 @@ export const QrCodeModal: React.FC<QrCodeModalProps> = ({ isOpen, onClose }) => 
         </div>
 
         {/* Warning when opened on non-Host tab without teamSessionTokens */}
-        {!TEAM_ORDER.every((tid) => Boolean(state.teamSessionTokens?.[tid])) && (
+        {!isAdminHost && !hasAllTokens && (
           <div className="mb-5 rounded-2xl bg-amber-950/60 border border-amber-500/60 p-4 flex flex-wrap items-center justify-between gap-3">
             <div className="text-sm font-bold text-amber-200">
               ⚠️ หน้านี้ยังไม่มีรหัส Token ของเครื่อง Host — กรุณาเปิด QR Code จากหน้า <code className="px-1.5 py-0.5 rounded bg-black/40 text-amber-300">/admin</code> เพื่อซิงก์ Token ประจำทีมให้ตรงกัน
@@ -110,6 +121,10 @@ export const QrCodeModal: React.FC<QrCodeModalProps> = ({ isOpen, onClose }) => 
                     <div className="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-950/90 border border-emerald-500/40 text-[10px] font-mono text-emerald-300">
                       <span>🔑 {token}</span>
                     </div>
+                  ) : isAdminHost ? (
+                    <div className="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-950/90 border border-amber-500/40 text-[10px] font-bold text-amber-300">
+                      <span>⏳ กำลังสร้าง Token...</span>
+                    </div>
                   ) : (
                     <div className="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-red-950/90 border border-red-500/40 text-[10px] font-bold text-red-300">
                       <span>🔒 ต้องเปิดจาก /admin</span>
@@ -123,7 +138,7 @@ export const QrCodeModal: React.FC<QrCodeModalProps> = ({ isOpen, onClose }) => 
                   </div>
                 ) : (
                   <div className="w-[155px] h-[155px] rounded-xl bg-slate-900 border border-dashed border-slate-700 flex items-center justify-center p-3 text-center text-xs text-slate-400 font-bold">
-                    เปิด QR จากหน้า /admin เพื่อแสดงรหัส Token
+                    {isAdminHost ? 'กำลังสร้าง QR Code...' : 'เปิด QR จากหน้า /admin เพื่อแสดงรหัส Token'}
                   </div>
                 )}
 

@@ -43,6 +43,7 @@ export const AdminControl: React.FC = () => {
     state,
     updateTeamProfile,
     toggleTeamTokenLock,
+    ensureTeamSessionTokens,
     rotateTeamSessionToken,
   } = useGame();
   const [expectedPin] = useState<string>(() => getConfiguredAdminPin());
@@ -71,6 +72,10 @@ export const AdminControl: React.FC = () => {
   useEffect(() => {
     setActiveTab(stageToAdminTab(state.round.gameStage));
   }, [state.round.gameStage]);
+
+  useEffect(() => {
+    ensureTeamSessionTokens();
+  }, [ensureTeamSessionTokens, state.teamSessionTokens]);
 
   useEffect(() => {
     return () => {
@@ -369,7 +374,7 @@ export const AdminControl: React.FC = () => {
         </div>
       </div>
 
-      <QrCodeModal isOpen={qrOpen} onClose={() => setQrOpen(false)} />
+      <QrCodeModal isOpen={qrOpen} onClose={() => setQrOpen(false)} isAdmin={true} />
 
       <GmManualModal isOpen={manualOpen} onClose={() => setManualOpen(false)} />
 
