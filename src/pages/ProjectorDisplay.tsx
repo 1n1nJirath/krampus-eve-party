@@ -70,6 +70,7 @@ import { Game3ToyFactoryDisplay } from '../components/Game3ToyFactoryDisplay';
 import { Game4Part2StaircaseDisplay } from '../components/Game4Part2StaircaseDisplay';
 import { Game4CastleBackdrop } from '../components/Game4CastleBackdrop';
 import { Game4MinigameRulesSlide } from '../components/Game4MinigameRulesSlide';
+import { MinigamePosterIntro } from '../components/manor/MinigamePosterIntro';
 import { SaboteurPopUpOverlay } from '../components/SaboteurPopUpOverlay';
 import { ChronoTacticalRevealBoard } from '../components/ChronoTacticalRevealBoard';
 import { Dice3DCube } from '../components/Dice3DCube';
@@ -872,7 +873,11 @@ export const ProjectorDisplay: React.FC = () => {
                 const lms = round.lastMan;
                 if (isG4Part2) {
                   pose = 'chase';
-                } else if (lms.phase === 'PART1_MINIGAME' || lms.phase === 'PART1_MINIGAME_RULES') {
+                } else if (
+                  lms.phase === 'PART1_MINIGAME' ||
+                  lms.phase === 'MINIGAME_RULES' ||
+                  lms.phase === 'PART1_MINIGAME_POSTER'
+                ) {
                   if (lms.activeMinigame === 'POISONED_WINE') pose = 'poison';
                   else if (lms.activeMinigame === 'DEATH_DICE') pose = 'dice';
                   else if (lms.activeMinigame === 'AMIDAKUJI') pose = 'lantern';
@@ -1596,7 +1601,9 @@ export const ProjectorDisplay: React.FC = () => {
                 {!isPart2 && <Game4CastleBackdrop />}
 
                 {/* Clean Top-Left Breadcrumb (Unobstructed Top-Right Hero Timer Zone, NO Cash Bar) */}
-                {!isPart2 && lms.phase !== 'MINIGAME_RULES' && (
+                {!isPart2 &&
+                  lms.phase !== 'MINIGAME_RULES' &&
+                  lms.phase !== 'PART1_MINIGAME_POSTER' && (
                   <div className="relative z-10 flex items-center justify-between gap-4 pr-28 shrink-0">
                     <div className="flex flex-wrap items-center gap-3">
                       <span className="text-sm md:text-lg font-black text-[#F6C76A] tracking-wide">
@@ -1797,7 +1804,27 @@ export const ProjectorDisplay: React.FC = () => {
                   </div>
                 )}
 
-                {/* MINIGAME_RULES: Mandatory Pre-Minigame 5-Zone Boxless Rules Slide */}
+                {/* PART1_MINIGAME_POSTER: Step 1 Theatrical Minigame Intro Poster Stage (1920x1080) */}
+                {lms.phase === 'PART1_MINIGAME_POSTER' && lms.activeMinigame && (
+                  <MinigamePosterIntro
+                    key={`poster-${lms.part1Round}-${lms.activeMinigame}`}
+                    minigameId={lms.activeMinigame}
+                    currentMinigameNumber={(lms.usedMinigames?.length ?? 0) + 1}
+                    totalMinigames={5}
+                    players={active
+                      .filter((tid) => {
+                        const ts = lms.teamStates?.[tid];
+                        return Boolean(ts && !ts.isGhost && ts.inKillingFloor);
+                      })
+                      .map((tid) => ({
+                        id: tid,
+                        label: getDisplayTeamLabel(teams[tid], tid),
+                        number: teams[tid]?.number ?? Number(tid.replace('team', '')),
+                      }))}
+                  />
+                )}
+
+                {/* MINIGAME_RULES: Step 2 Mandatory Pre-Minigame 5-Zone Boxless Rules Slide */}
                 {lms.phase === 'MINIGAME_RULES' && lms.activeMinigame && (
                   <Game4MinigameRulesSlide minigameId={lms.activeMinigame} />
                 )}

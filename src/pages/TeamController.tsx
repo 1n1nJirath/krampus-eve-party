@@ -1280,7 +1280,11 @@ export const TeamController: React.FC = () => {
                   }
                 } else if (round.gameStage === 'TRIVIA_MURDER' && round.lastMan) {
                   const mg = round.lastMan.activeMinigame;
-                  if (round.lastMan.phase === 'PART1_MINIGAME' || round.lastMan.phase === 'PART1_MINIGAME_RULES') {
+                  if (
+                    round.lastMan.phase === 'PART1_MINIGAME' ||
+                    round.lastMan.phase === 'MINIGAME_RULES' ||
+                    round.lastMan.phase === 'PART1_MINIGAME_POSTER'
+                  ) {
                     if (mg === 'POISONED_WINE') pose = 'poison';
                     else if (mg === 'DEATH_DICE') pose = 'dice';
                     else if (mg === 'AMIDAKUJI') pose = 'lantern';
@@ -1317,6 +1321,7 @@ export const TeamController: React.FC = () => {
               round.lastMan &&
               (round.lastMan.phase === 'PART1_MINIGAME' ||
                 round.lastMan.phase === 'PART1_MINIGAME_REVEAL' ||
+                round.lastMan.phase === 'PART1_MINIGAME_POSTER' ||
                 round.lastMan.phase === 'MINIGAME_RULES' ||
                 round.lastMan.phase === 'KRAMPUS_TWIST' ||
                 round.lastMan.phase === 'PART1_TRIVIA_REVEAL') ? (() => {
@@ -1332,6 +1337,9 @@ export const TeamController: React.FC = () => {
                 } else if (lms.phase === 'PART1_TRIVIA_REVEAL') {
                   mgTitle = '⚖️ สรุปผลคำถามเอาชีวิตรอด';
                   mgObjective = isKf ? 'ทีมคุณร่วงลงลานประหาร!' : 'ทีมคุณปลอดภัยอยู่โซนบน!';
+                } else if (lms.phase === 'PART1_MINIGAME_POSTER') {
+                  mgTitle = '🎬 กำลังเปิดตัวมินิเกม...';
+                  mgObjective = 'จับตาดูที่จอใหญ่! เตรียมพร้อมเข้าสู่บททดสอบ';
                 } else if (lms.phase === 'MINIGAME_RULES') {
                   mgTitle = '📖 กติกามินิเกม';
                   mgObjective = 'ฟังกติกาบนจอกลางก่อนเริ่มเกม!';
@@ -3630,6 +3638,19 @@ export const TeamController: React.FC = () => {
                         </div>
                       </>
                     )}
+                  </div>
+                )}
+
+                {/* PART1_MINIGAME_POSTER: Clean Non-Spoiler Teaser Waiting Screen */}
+                {lms.phase === 'PART1_MINIGAME_POSTER' && (
+                  <div className="flex-1 flex flex-col items-center justify-center rounded-3xl bg-[#1A1016]/95 border-2 border-[#C89D54] p-7 text-center gap-3.5 shadow-[0_12px_40px_rgba(0,0,0,0.75)]">
+                    <div className="text-5xl">🎬</div>
+                    <h3 className="text-xl font-black text-[#F6C76A]">
+                      กำลังเปิดตัวมินิเกม... จับตาดูที่จอใหญ่!
+                    </h3>
+                    <p className="text-sm text-[#E6D8C6]/90">
+                      รอแอดมินเปิดสไลด์กติกาและเริ่มจับเวลา
+                    </p>
                   </div>
                 )}
 

@@ -409,6 +409,49 @@ export function applyGame4Part1TriviaReveal(
 }
 
 /**
+ * Step 1 of Killing Floor Minigame flow:
+ * Transitions into `PART1_MINIGAME_POSTER` (Minigame Intro Poster stage, timer paused).
+ */
+export function enterGame4MinigamePoster(
+  state: KrampusGameState,
+  now: number = Date.now()
+): KrampusGameState {
+  const next = cloneGameState(state);
+  const lms = next.round.lastMan;
+  if (!lms || !lms.activeMinigame) return next;
+  lms.phase = 'PART1_MINIGAME_POSTER';
+  next.round.status = 'IDLE';
+  next.round.isTimerRunning = false;
+  next.round.timerStartedAt = null;
+  next.round.timerEndAt = null;
+  next.round.timerRemainingMs = 30 * 1000;
+  next.updatedAt = now;
+  return next;
+}
+
+/**
+ * Step 2 of Killing Floor Minigame flow:
+ * Transitions from `PART1_MINIGAME_POSTER` into `MINIGAME_RULES` (timer stays paused).
+ */
+export function enterGame4MinigameRules(
+  state: KrampusGameState,
+  now: number = Date.now()
+): KrampusGameState {
+  const next = cloneGameState(state);
+  const lms = next.round.lastMan;
+  if (!lms || !lms.activeMinigame) return next;
+  lms.phase = 'MINIGAME_RULES';
+  next.round.status = 'IDLE';
+  next.round.isTimerRunning = false;
+  next.round.timerStartedAt = null;
+  next.round.timerEndAt = null;
+  next.round.timerRemainingMs = 30 * 1000;
+  next.updatedAt = now;
+  return next;
+}
+
+/**
+ * Step 3 of Killing Floor Minigame flow:
  * Transitions into the auto-matched Killing Floor minigame (or prepares Amidakuji/Dice state).
  */
 export function enterGame4AutoMinigame(

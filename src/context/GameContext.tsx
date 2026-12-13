@@ -131,6 +131,8 @@ import {
 import {
   applyGame4Part1TriviaReveal,
   enterGame4AutoMinigame,
+  enterGame4MinigamePoster,
+  enterGame4MinigameRules,
   generateHiddenStatementsMap,
   getDeathDiceReadiness,
   resolveGame4Minigame,
@@ -925,6 +927,7 @@ interface GameContextValue {
   revealLastManPart1Trivia: () => void;
   autoResolveMiseryPull: () => void;
   enterLastManBlackMarket: () => void;
+  enterLastManMinigamePoster: () => void;
   enterLastManMinigameRules: () => void;
   enterLastManMinigame: () => void;
   rollKrampusDeathDice: () => void;
@@ -5046,28 +5049,25 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     });
   }, [commitState, getAuthoritativeNow]);
 
+  const enterLastManMinigamePoster = useCallback(() => {
+    const now = getAuthoritativeNow();
+    soundFX.playTick(true);
+    commitState((prev) => {
+      const lms = prev.round.lastMan;
+      if (!lms || !lms.activeMinigame) return prev;
+      return enterGame4MinigamePoster(prev, now);
+    });
+  }, [commitState, getAuthoritativeNow]);
+
   const enterLastManMinigameRules = useCallback(() => {
+    const now = getAuthoritativeNow();
     soundFX.playTick(false);
     commitState((prev) => {
       const lms = prev.round.lastMan;
       if (!lms || !lms.activeMinigame) return prev;
-      return {
-        ...prev,
-        round: {
-          ...prev.round,
-          status: 'IDLE',
-          isTimerRunning: false,
-          timerStartedAt: null,
-          timerEndAt: null,
-          timerRemainingMs: 30 * 1000,
-          lastMan: {
-            ...lms,
-            phase: 'MINIGAME_RULES',
-          },
-        },
-      };
+      return enterGame4MinigameRules(prev, now);
     });
-  }, [commitState]);
+  }, [commitState, getAuthoritativeNow]);
 
   const enterLastManMinigame = useCallback(() => {
     const now = getAuthoritativeNow();
@@ -6125,7 +6125,11 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
           if (next.round.gameStage === 'TIMEJINX' && next.round.chronoSubRound === 'CHRONO_SUB2_TRAP') {
             next.round.chronoPhase = 'YEAR_GUESS';
           } else if (next.round.gameStage === 'TRIVIA_MURDER' && next.round.lastMan) {
-            if (next.round.lastMan.phase === 'PART1_MINIGAME' || next.round.lastMan.phase === 'MINIGAME_RULES') {
+            if (
+              next.round.lastMan.phase === 'PART1_MINIGAME' ||
+              next.round.lastMan.phase === 'MINIGAME_RULES' ||
+              next.round.lastMan.phase === 'PART1_MINIGAME_POSTER'
+            ) {
               next.round.lastMan.phase = 'PART1_TRIVIA';
               next.round.lastMan.part1Round = Math.min(5, (next.round.lastMan.part1Round || 1) + 1);
             } else if (next.round.lastMan.phase.startsWith('PART2_')) {
@@ -6249,6 +6253,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         revealLastManPart1Trivia,
         autoResolveMiseryPull,
         enterLastManBlackMarket,
+        enterLastManMinigamePoster,
         enterLastManMinigameRules,
         enterLastManMinigame,
         rollKrampusDeathDice,

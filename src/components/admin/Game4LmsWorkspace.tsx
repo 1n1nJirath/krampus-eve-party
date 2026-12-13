@@ -29,6 +29,7 @@ export const Game4LmsWorkspace: React.FC<Game4LmsWorkspaceProps> = ({ onGoToFina
     revealLastManPart1Trivia,
     autoResolveMiseryPull,
     enterLastManBlackMarket,
+    enterLastManMinigamePoster,
     enterLastManMinigameRules,
     enterLastManMinigame,
     rollKrampusDeathDice,
@@ -290,14 +291,21 @@ export const Game4LmsWorkspace: React.FC<Game4LmsWorkspaceProps> = ({ onGoToFina
               }
               if (lms.phase === 'PART1_TRIVIA_REVEAL' && lms.activeMinigame) {
                 return {
-                  label: `3. 📖 กติกามินิเกม (${lms.activeMinigame})`,
+                  label: `3. 🎬 เปิดตัวมินิเกม (${lms.activeMinigame})`,
+                  sublabel: 'เปิดโปสเตอร์เปิดตัวมินิเกมบนจอใหญ่',
+                  onClick: enterLastManMinigamePoster,
+                };
+              }
+              if (lms.phase === 'PART1_MINIGAME_POSTER' && lms.activeMinigame) {
+                return {
+                  label: `4. 📖 แสดงกติกามินิเกม (${lms.activeMinigame})`,
                   sublabel: 'เปิดสไลด์กติกาก่อนเริ่มมินิเกม',
                   onClick: enterLastManMinigameRules,
                 };
               }
               if (lms.phase === 'MINIGAME_RULES' && lms.activeMinigame) {
                 return {
-                  label: `3. ⚔️ เริ่มมินิเกม (${lms.activeMinigame})`,
+                  label: `5. ⚔️ เริ่มเล่นมินิเกม (${lms.activeMinigame})`,
                   sublabel: 'เริ่มจับเวลามินิเกม 30 วินาที',
                   onClick: enterLastManMinigame,
                 };
@@ -348,9 +356,10 @@ export const Game4LmsWorkspace: React.FC<Game4LmsWorkspaceProps> = ({ onGoToFina
                   const p1Phases = [
                     { id: 'TRIVIA', label: '1. Trivia' },
                     { id: 'TRIVIA_REVEAL', label: '2. เฉลย Trivia' },
-                    { id: 'MINIGAME_RULES', label: '3. กติกามินิเกม' },
-                    { id: 'MINIGAME', label: '4. เริ่มมินิเกม' },
-                    { id: 'MINIGAME_REVEAL', label: '5. เฉลยมินิเกม' },
+                    { id: 'MINIGAME_POSTER', label: '3. โปสเตอร์เปิดตัว' },
+                    { id: 'MINIGAME_RULES', label: '4. กติกามินิเกม' },
+                    { id: 'MINIGAME', label: '5. เริ่มมินิเกม' },
+                    { id: 'MINIGAME_REVEAL', label: '6. เฉลยมินิเกม' },
                   ];
                   const curP1 =
                     lms.phase === 'PART1_MINIGAME_REVEAL'
@@ -359,6 +368,8 @@ export const Game4LmsWorkspace: React.FC<Game4LmsWorkspaceProps> = ({ onGoToFina
                       ? 'MINIGAME'
                       : lms.phase === 'MINIGAME_RULES'
                       ? 'MINIGAME_RULES'
+                      : lms.phase === 'PART1_MINIGAME_POSTER'
+                      ? 'MINIGAME_POSTER'
                       : lms.phase === 'PART1_TRIVIA_REVEAL'
                       ? 'TRIVIA_REVEAL'
                       : 'TRIVIA';
@@ -386,10 +397,13 @@ export const Game4LmsWorkspace: React.FC<Game4LmsWorkspaceProps> = ({ onGoToFina
                     p1NextLabel = '▶ เฉลย Trivia & จับคู่มินิเกม';
                     p1NextAction = revealLastManPart1Trivia;
                   } else if (lms.phase === 'PART1_TRIVIA_REVEAL' && lms.activeMinigame) {
-                    p1NextLabel = `▶ กติกามินิเกม (${lms.activeMinigame})`;
+                    p1NextLabel = `▶ เปิดตัวมินิเกม (${lms.activeMinigame})`;
+                    p1NextAction = enterLastManMinigamePoster;
+                  } else if (lms.phase === 'PART1_MINIGAME_POSTER' && lms.activeMinigame) {
+                    p1NextLabel = `▶ แสดงกติกามินิเกม (${lms.activeMinigame})`;
                     p1NextAction = enterLastManMinigameRules;
                   } else if (lms.phase === 'MINIGAME_RULES' && lms.activeMinigame) {
-                    p1NextLabel = `▶ เริ่มมินิเกม (${lms.activeMinigame})`;
+                    p1NextLabel = `▶ เริ่มเล่นมินิเกม (${lms.activeMinigame})`;
                     p1NextAction = enterLastManMinigame;
                   } else if (isDeathDiceActive && diceReadiness) {
                     p1NextLabel = diceReadiness.canRollKrampusDice

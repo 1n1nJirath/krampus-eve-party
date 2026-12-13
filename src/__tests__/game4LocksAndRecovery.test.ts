@@ -6,12 +6,18 @@ import { applyLmsMinigameAction } from '../logic/lastManLogic';
 import { generateAmidakujiState } from '../logic/amidakuji';
 import {
   cleanPart2ClueText,
+  enterGame4AutoMinigame,
+  enterGame4MinigamePoster,
+  enterGame4MinigameRules,
   evaluatePart2Selection,
   getPart2EligibleIndices,
   getPart2Statements,
   resolveGame4Part2Round,
   startGame4Part2Escape,
 } from '../logic/game4';
+import { sanitizeGameState } from '../logic/sanitizeState';
+import { MINIGAME_POSTER_SPECS } from '../components/manor/MinigamePosterIntro';
+import { KRAMPUS_SPRITES } from '../utils/krampusSprites';
 import { DEFAULT_LAST_MAN_PART2_QUESTIONS } from '../data/initialData';
 import {
   applyEmergencyAutoSanitize,
@@ -415,6 +421,42 @@ describe('Game 4 Part 2 Select / Don\'t Select (เลือกเฉพาะ�
     for (const q of DEFAULT_LAST_MAN_PART2_QUESTIONS) {
       expect(q.clueText.startsWith('คำใบ้:')).toBe(false);
       expect(getPart2Statements(q)).toHaveLength(3);
+    }
+  });
+
+  it('transitions cleanly through PART1_MINIGAME_POSTER -> MINIGAME_RULES -> PART1_MINIGAME with < 3 KB STATE_SYNC', () => {
+    const base = makeGame4BaseState();
+    base.round.lastMan!.phase = 'PART1_TRIVIA_REVEAL';
+    base.round.lastMan!.activeMinigame = 'DARE_VOTE';
+    base.round.lastMan!.teamStates.team1.inKillingFloor = true;
+
+    // Step 1: Poster Intro (timer paused)
+    const posterState = sanitizeGameState(enterGame4MinigamePoster(base, Date.now()));
+    expect(posterState.round.lastMan?.phase).toBe('PART1_MINIGAME_POSTER');
+    expect(posterState.round.isTimerRunning).toBe(false);
+    expect(posterState.round.status).toBe('IDLE');
+    const posterSyncBytes = new TextEncoder().encode(
+      JSON.stringify(stripStaticDataForSync(posterState))
+    ).length;
+    expect(posterSyncBytes).toBeLessThan(3072);
+
+    // Step 2: Minigame Rules (timer still paused)
+    const rulesState = sanitizeGameState(enterGame4MinigameRules(posterState, Date.now()));
+    expect(rulesState.round.lastMan?.phase).toBe('MINIGAME_RULES');
+    expect(rulesState.round.isTimerRunning).toBe(false);
+
+    // Step 3: Active Playable Minigame
+    const playState = sanitizeGameState(enterGame4AutoMinigame(rulesState, Date.now(), 30));
+    expect(playState.round.lastMan?.phase).toBe('PART1_MINIGAME');
+    expect(playState.round.status).toBe('ACTIVE');
+
+    // Verify all 5 poster specs use "ทีม" (never "บ้าน") and valid KRAMPUS_SPRITES
+    const ids = ['POISONED_WINE', 'SPLIT_OR_STEAL', 'DARE_VOTE', 'DEATH_DICE', 'AMIDAKUJI'] as const;
+    for (const id of ids) {
+      const spec = MINIGAME_POSTER_SPECS[id];
+      expect(spec).toBeDefined();
+      expect(spec.subtitle).not.toContain('บ้าน');
+      expect(KRAMPUS_SPRITES[spec.krampusPose]).toMatch(/^\/assets\/krampus\/krampus_\d+_/);
     }
   });
 });
