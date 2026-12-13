@@ -226,16 +226,18 @@ export function applyLmsMinigameAction(
     gap?: number;
     modifier?: 1 | -1;
     prediction?: 'ALL_SPLIT' | 'MIXED' | 'ALL_STEAL';
+    force?: boolean;
   },
   now: number = Date.now()
 ): boolean {
   const lms = next.round.lastMan;
   if (!lms || lms.phase !== 'PART1_MINIGAME') return false;
+  const force = Boolean(payload.force);
   if (payload.subType === 'POISON_SET' && Array.isArray(payload.chalices)) {
+    if (!force && lms.poisonConfirmedTeams?.[teamId]) return false;
     const valid = payload.chalices.filter((c) => c >= 1 && c <= 4).slice(0, 2);
     if (valid.length === 0) return false;
     const sources: Partial<Record<number, TeamId>> = { ...(lms.poisonSources || {}) };
-    // Clear previous chalices placed by this team so re-confirming updates cleanly
     for (const k of [1, 2, 3, 4]) {
       if (sources[k] === teamId) {
         delete sources[k];
@@ -259,10 +261,13 @@ export function applyLmsMinigameAction(
       `Team ${teamNum} ➔ วางยาแก้ว #${valid.join(', #')}`
     );
   } else if (payload.subType === 'CHALICE_PICK') {
+    if (!force && lms.chalicePicks?.[teamId] !== undefined) return false;
     lms.chalicePicks = { ...lms.chalicePicks, [teamId]: Number(payload.chalice) };
   } else if (payload.subType === 'SPLIT_STEAL' && payload.choice) {
+    if (!force && lms.splitStealPicks?.[teamId] !== undefined) return false;
     lms.splitStealPicks = { ...lms.splitStealPicks, [teamId]: payload.choice };
   } else if (payload.subType === 'DARE_VOTE' && payload.vote) {
+    if (!force && lms.dareVotes?.[teamId] !== undefined) return false;
     lms.dareVotes = { ...lms.dareVotes, [teamId]: payload.vote };
   } else if (payload.subType === 'DARE_TIE_SPIN') {
     const outcome = payload.result || (Math.random() < 0.5 ? 'SURVIVE' : 'EXECUTE');
@@ -279,25 +284,25 @@ export function applyLmsMinigameAction(
     );
   } else if (payload.subType === 'DEATH_DICE') {
     if (lms.krampusRolled) return false;
-    const ts = lms.teamStates[teamId];
+    const ts = lms.teamStates?.[teamId];
     if (!ts || ts.isGhost || !ts.inKillingFloor) return false;
+    if (!force && lms.teamDiceRolls?.[teamId] !== undefined) return false;
     const forcedVal =
       typeof (payload as { value?: number }).value === 'number' &&
       (payload as { value?: number }).value! >= 1 &&
       (payload as { value?: number }).value! <= 6
         ? Math.round((payload as { value?: number }).value!)
         : null;
-    if (!lms.teamDiceRolls[teamId] || forcedVal !== null) {
-      lms.teamDiceRolls = {
-        ...lms.teamDiceRolls,
-        [teamId]: forcedVal ?? Math.floor(Math.random() * 6) + 1,
-      };
-    }
+    lms.teamDiceRolls = {
+      ...lms.teamDiceRolls,
+      [teamId]: forcedVal ?? Math.floor(Math.random() * 6) + 1,
+    };
   } else if (payload.subType === 'AMIDAKUJI_PICK_LANE' && typeof payload.lane === 'number') {
     const lane = Math.round(payload.lane);
     if (lane < 1 || lane > 6 || !lms.amidakuji) return false;
-    const ts = lms.teamStates[teamId];
+    const ts = lms.teamStates?.[teamId];
     if (!ts || ts.isGhost || !ts.inKillingFloor) return false;
+    if (!force && lms.amidakuji.lanePicks?.[teamId] !== undefined) return false;
     lms.amidakuji.lanePicks = {
       ...(lms.amidakuji.lanePicks || {}),
       [teamId]: lane,
@@ -310,8 +315,9 @@ export function applyLmsMinigameAction(
     typeof payload.gap === 'number'
   ) {
     if (!lms.amidakuji) return false;
-    const ts = lms.teamStates[teamId];
+    const ts = lms.teamStates?.[teamId];
     if (!ts || (ts.inKillingFloor && !ts.isGhost)) return false;
+    if (!force && lms.amidakuji.teamRungs?.[teamId] !== undefined) return false;
     const otherTeamRungs = { ...(lms.amidakuji.teamRungs || {}) };
     delete otherTeamRungs[teamId];
     const existing = getCombinedAmidakujiRungs(lms.amidakuji.rungs, otherTeamRungs);
@@ -332,15 +338,17 @@ export function applyLmsMinigameAction(
     (payload.modifier === 1 || payload.modifier === -1)
   ) {
     if (lms.krampusRolled) return false;
-    const ts = lms.teamStates[teamId];
+    const ts = lms.teamStates?.[teamId];
     if (!ts || (ts.inKillingFloor && !ts.isGhost)) return false;
+    if (!force && lms.deathDiceSpectatorVotes?.[teamId] !== undefined) return false;
     lms.deathDiceSpectatorVotes = {
       ...(lms.deathDiceSpectatorVotes || {}),
       [teamId]: payload.modifier,
     };
   } else if (payload.subType === 'SPLIT_STEAL_PREDICT' && payload.prediction) {
-    const ts = lms.teamStates[teamId];
+    const ts = lms.teamStates?.[teamId];
     if (!ts || (ts.inKillingFloor && !ts.isGhost)) return false;
+    if (!force && lms.splitStealPredictions?.[teamId] !== undefined) return false;
     lms.splitStealPredictions = {
       ...(lms.splitStealPredictions || {}),
       [teamId]: payload.prediction,

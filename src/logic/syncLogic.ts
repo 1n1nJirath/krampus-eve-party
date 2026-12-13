@@ -267,6 +267,18 @@ export function applyPlayerAction(
         rejectReason = 'MISSING_VALUE';
         break;
       }
+      // Strict Host-side write-once immutability for Game 4 (Trivia & Part 2):
+      // Reject any overwrite once a non-timeout submission is locked in!
+      const existingSub = next.submissions[teamId];
+      if (
+        !force &&
+        next.round.gameStage === 'TRIVIA_MURDER' &&
+        existingSub &&
+        !existingSub.isAutoTimeout
+      ) {
+        rejectReason = 'ALREADY_LOCKED';
+        break;
+      }
       let finalSubmittedValue: string | number = payload.value as string | number;
       if (
         next.round.gameStage === 'TIMEJINX' &&
@@ -519,6 +531,9 @@ export function applyPlayerAction(
         payload as Parameters<typeof applyLmsMinigameAction>[2],
         hostNow
       );
+      if (!ok) {
+        rejectReason = 'ALREADY_LOCKED';
+      }
       break;
     }
 
@@ -786,6 +801,16 @@ export function stripStaticDataForSync(state: KrampusGameState): CompactSyncStat
         : ({
             ...q,
             correctKey: '' as unknown as LastManPart2Question['correctKey'],
+            ...(Array.isArray(q.statements)
+              ? {
+                  statements: q.statements.map((st) => ({
+                    index: st.index,
+                    text: st.text,
+                    isMatch: false,
+                    isTrue: false,
+                  })),
+                }
+              : {}),
           } as LastManPart2Question)
     );
 
@@ -1387,6 +1412,7 @@ export function rehydrateStateFromLocal(
               statements: q.statements.map((s) => ({
                 index: s.index,
                 text: s.text,
+                isMatch: false,
                 isTrue: false,
               })),
             }

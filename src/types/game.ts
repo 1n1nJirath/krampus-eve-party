@@ -201,6 +201,9 @@ export type SplitStealOutcome = 'ALL_SPLIT' | 'MIXED' | 'ALL_STEAL';
 export interface LastManPart2Statement {
   index: 0 | 1 | 2;
   text: string;
+  /** Canonical flag for Select / Don't Select ("ใช่ / ต้องเลือก") */
+  isMatch?: boolean;
+  /** Legacy alias kept in sync with isMatch for backwards compatibility */
   isTrue: boolean;
 }
 

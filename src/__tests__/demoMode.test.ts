@@ -112,10 +112,15 @@ describe('Suite 9: Demo Rehearsal Mode (gameMode: "live" | "demo")', () => {
 
     expect(demo.lastManPart1Questions).toHaveLength(8);
     expect(demo.lastManPart2Questions).toHaveLength(8);
-    for (const q of demo.allGame4Questions) {
+    for (const q of demo.lastManPart1Questions) {
       expect(q.choices).toHaveLength(4);
       expect(q.choices.map((c) => c.key)).toEqual(['A', 'B', 'C', 'D']);
       expect(['A', 'B', 'C', 'D']).toContain(q.correctKey);
+    }
+    for (const q of demo.lastManPart2Questions) {
+      expect(q.choices).toHaveLength(3);
+      expect(q.choices.map((c) => c.key)).toEqual(['A', 'B', 'C']);
+      expect(q.statements).toHaveLength(3);
     }
   });
 
@@ -187,7 +192,7 @@ describe('Suite 9: Demo Rehearsal Mode (gameMode: "live" | "demo")', () => {
 
     const rehydratedG4 = rehydrateStateFromLocal(compactG4);
     expect(rehydratedG4.gameMode).toBe('demo');
-    expect(rehydratedG4.round.choices.map((c) => c.key)).toEqual(['A', 'B', 'C', 'D']);
+    expect(rehydratedG4.round.choices.map((c) => c.key)).toEqual(['A', 'B', 'C']);
     expect(rehydratedG4.lastManPart2Questions?.[0].correctKey).toBe(''); // Sanitized while unrevealed
   });
 });

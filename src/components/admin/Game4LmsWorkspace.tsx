@@ -3,7 +3,7 @@ import { EyeOff, Skull } from 'lucide-react';
 import { useGame } from '../../context/GameContext';
 import { getActiveTeamIds } from '../../data/initialData';
 import { getQuestionsForMode } from '../../logic/questionModeLogic';
-import { getDeathDiceReadiness } from '../../logic/game4';
+import { getDeathDiceReadiness, getPart2Statements, cleanPart2ClueText } from '../../logic/game4';
 import { LastManMinigameId } from '../../types/game';
 import { SafeActionButton } from '../SafeActionButton';
 import { ShowDirectorBar } from './ShowDirectorBar';
@@ -762,12 +762,15 @@ export const Game4LmsWorkspace: React.FC<Game4LmsWorkspaceProps> = ({ onGoToFina
                   </div>
                 </div>
 
-                {/* Part 2 Host Question Preview */}
-                {currentP2Q && (
-                  <div className="rounded-2xl bg-slate-900 border border-slate-800 p-4 space-y-2">
+                {/* Part 2 Host Question Preview & Live Submission Status */}
+                {currentP2Q && (() => {
+                  const previewStmts = getPart2Statements(currentP2Q);
+                  const cleanClue = cleanPart2ClueText(currentP2Q.clueText);
+                  return (
+                  <div className="rounded-2xl bg-slate-900 border border-slate-800 p-4 space-y-3">
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-mono font-black text-amber-300">
-                        HOST PREVIEW • เบาะแส & เฉลยข้อที่ {lms.part2QuestionIndex + 1}
+                        HOST CHEAT SHEET • เฉลยข้อที่ {lms.part2QuestionIndex + 1} (เลือกเฉพาะข้อที่ใช่)
                       </span>
                       {isP2Revealed && (
                         <span className="text-xs font-bold text-emerald-300">
@@ -775,28 +778,94 @@ export const Game4LmsWorkspace: React.FC<Game4LmsWorkspaceProps> = ({ onGoToFina
                         </span>
                       )}
                     </div>
-                    <div className="p-2.5 rounded-xl bg-amber-950/30 border border-amber-500/40 text-xs text-amber-200 font-bold">
-                      💡 เบาะแส: {currentP2Q.clueText}
-                    </div>
+                    {cleanClue && (
+                      <div className="p-2.5 rounded-xl bg-amber-950/30 border border-amber-500/40 text-xs text-amber-200 font-bold">
+                        💡 คำใบ้: {cleanClue}
+                      </div>
+                    )}
                     <div className="p-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm font-black text-white">
                       ❓ {currentP2Q.questionText}
                     </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5 text-xs">
-                      {currentP2Q.choices.map((c) => (
-                        <div
-                          key={c.key}
-                          className={`p-2 rounded-lg border ${
-                            c.key === currentP2Q.correctKey
-                              ? 'bg-emerald-950/60 border-emerald-400 text-emerald-200 font-black'
-                              : 'bg-slate-950 border-slate-800 text-slate-300'
-                          }`}
-                        >
-                          {c.key}. {c.label}
-                        </div>
-                      ))}
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+                      {previewStmts.map((st, idx) => {
+                        const matched = Boolean(st.isMatch ?? st.isTrue);
+                        return (
+                          <div
+                            key={st.index}
+                            className={`p-2.5 rounded-xl border space-y-1 ${
+                              matched
+                                ? 'bg-emerald-950/60 border-emerald-400 text-emerald-100 font-black'
+                                : 'bg-rose-950/35 border-rose-500/40 text-rose-200/90'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-1 text-[10px]">
+                              <span className="font-mono font-black">
+                                ข้อ {idx + 1} {idx === 2 ? '(👻 วิญญาณ)' : ''}
+                              </span>
+                              <span
+                                className={`px-1.5 py-0.5 rounded font-black ${
+                                  matched ? 'bg-emerald-500 text-slate-950' : 'bg-rose-800/80 text-rose-100'
+                                }`}
+                              >
+                                {matched ? '✓ ใช่ (ต้องเลือก)' : '✕ ไม่ใช่ (ไม่ต้องเลือก)'}
+                              </span>
+                            </div>
+                            <div className="text-xs font-bold">{st.text}</div>
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {/* Live Team Submission Status */}
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
+                      {active.map((tid) => {
+                        const t = state.teams[tid];
+                        const ts = lms.teamStates?.[tid];
+                        const sub = state.submissions?.[tid];
+                        let statusText = '⏳ ยังไม่ยืนยัน';
+                        let isConfirmed = false;
+                        if (sub && !sub.isAutoTimeout) {
+                          isConfirmed = true;
+                          const raw = String(sub.value ?? '').trim();
+                          if (raw === 'NONE' || raw === '[]' || raw === '') {
+                            statusText = '✅ ยืนยันแล้ว: ไม่เลือกเลย';
+                          } else {
+                            const nums = raw
+                              .split(',')
+                              .map((n) => Number(n.trim()) + 1)
+                              .filter((n) => !Number.isNaN(n))
+                              .sort((a, b) => a - b);
+                            statusText =
+                              nums.length > 0
+                                ? `✅ ยืนยันแล้ว: ข้อ ${nums.join(', ')}`
+                                : '✅ ยืนยันแล้ว: ไม่เลือกเลย';
+                          }
+                        }
+                        return (
+                          <div
+                            key={tid}
+                            className={`rounded-xl px-2.5 py-2 border text-[11px] ${
+                              isConfirmed
+                                ? 'bg-emerald-950/50 border-emerald-500/50 text-emerald-200'
+                                : 'bg-slate-950 border-slate-800 text-slate-400'
+                            }`}
+                          >
+                            <div className="font-black text-white flex items-center justify-between">
+                              <span>
+                                {t.icon} Team {t.number}
+                              </span>
+                              <span className="text-[10px]">
+                                {ts?.isGhost ? '👻 3 ข้อ' : '🕯️ 2 ข้อ'}
+                              </span>
+                            </div>
+                            <div className="font-bold mt-0.5 truncate">{statusText}</div>
+                          </div>
+                        );
+                      })}
                     </div>
                   </div>
-                )}
+                  );
+                })()}
               </div>
             );
           })()}
@@ -867,9 +936,11 @@ export const Game4LmsWorkspace: React.FC<Game4LmsWorkspaceProps> = ({ onGoToFina
 
           <div className="rounded-2xl bg-slate-900 border border-slate-800 p-4 space-y-2.5 max-h-[65vh] overflow-y-auto">
             <h3 className="text-xs font-black text-emerald-300 uppercase">
-              🪜 แก้ไขโจทย์ช่วงที่ 2 (บันได 25 ขั้น • เบาะแส + 3 ตัวเลือก + เวลา)
+              🪜 แก้ไขโจทย์ช่วงที่ 2 (บันได 25 ขั้น • เลือกเฉพาะข้อที่ใช่ · 3 ตัวเลือก)
             </h3>
-            {p2List.map((q, idx) => (
+            {p2List.map((q, idx) => {
+              const editStmts = getPart2Statements(q);
+              return (
               <div
                 key={q.id}
                 className="rounded-xl bg-slate-950 border border-slate-800 p-3 space-y-2"
@@ -885,7 +956,7 @@ export const Game4LmsWorkspace: React.FC<Game4LmsWorkspaceProps> = ({ onGoToFina
                       value={q.durationSeconds}
                       onChange={(e) =>
                         updateLastManPart2Question(q.id, {
-                          durationSeconds: Math.max(10, Number(e.target.value) || 60),
+                          durationSeconds: Math.max(10, Number(e.target.value) || 30),
                         })
                       }
                       className="w-14 px-1.5 py-0.5 rounded bg-slate-900 border border-slate-700 text-center text-white"
@@ -894,10 +965,14 @@ export const Game4LmsWorkspace: React.FC<Game4LmsWorkspaceProps> = ({ onGoToFina
                 </div>
                 <input
                   type="text"
-                  value={q.clueText}
-                  onChange={(e) => updateLastManPart2Question(q.id, { clueText: e.target.value })}
+                  value={cleanPart2ClueText(q.clueText)}
+                  onChange={(e) =>
+                    updateLastManPart2Question(q.id, {
+                      clueText: cleanPart2ClueText(e.target.value),
+                    })
+                  }
                   className="w-full px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-800 text-[11px] text-amber-200"
-                  placeholder="เบาะแส / ประโยคตั้งต้น..."
+                  placeholder="คำใบ้ 1 บรรทัด (ไม่บังคับ · ไม่ต้องพิมพ์คำว่า คำใบ้:)..."
                 />
                 <input
                   type="text"
@@ -906,39 +981,59 @@ export const Game4LmsWorkspace: React.FC<Game4LmsWorkspaceProps> = ({ onGoToFina
                     updateLastManPart2Question(q.id, { questionText: e.target.value })
                   }
                   className="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white"
-                  placeholder="คำถาม..."
+                  placeholder="หัวข้อคำถามสั้นๆ..."
                 />
-                <div className="grid grid-cols-1 gap-1">
-                  {q.choices.map((c) => (
-                    <div key={c.key} className="flex items-center gap-1">
-                      <button
-                        type="button"
-                        onClick={() => updateLastManPart2Question(q.id, { correctKey: c.key })}
-                        className={`px-2 py-1 rounded text-[10px] font-black ${
-                          q.correctKey === c.key
-                            ? 'bg-emerald-500 text-black'
-                            : 'bg-slate-800 text-slate-400'
-                        }`}
-                      >
-                        {c.key}
-                      </button>
-                      <input
-                        type="text"
-                        value={c.label}
-                        onChange={(e) =>
-                          updateLastManPart2Question(q.id, {
-                            choices: q.choices.map((x) =>
-                              x.key === c.key ? { ...x, label: e.target.value } : x
-                            ),
-                          })
-                        }
-                        className="w-full px-2 py-1 rounded bg-slate-900 border border-slate-800 text-[11px] text-white"
-                      />
-                    </div>
-                  ))}
+                <div className="grid grid-cols-1 gap-1.5">
+                  {editStmts.map((st, sIdx) => {
+                    const matched = Boolean(st.isMatch ?? st.isTrue);
+                    return (
+                      <div key={st.index} className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const nextMatch = !matched;
+                            const nextStmts = editStmts.map((x) =>
+                              x.index === st.index
+                                ? { ...x, isMatch: nextMatch, isTrue: nextMatch }
+                                : x
+                            );
+                            updateLastManPart2Question(q.id, { statements: nextStmts });
+                          }}
+                          className={`px-2 py-1 rounded text-[10px] font-black shrink-0 cursor-pointer transition ${
+                            matched
+                              ? 'bg-emerald-500 text-slate-950'
+                              : 'bg-rose-900/80 text-rose-100 border border-rose-500/40'
+                          }`}
+                          title="สลับ ใช่ (ต้องเลือก) / ไม่ใช่ (ไม่ต้องเลือก)"
+                        >
+                          {matched ? '✓ ใช่ (ต้องเลือก)' : '✕ ไม่ใช่'}
+                        </button>
+                        <input
+                          type="text"
+                          value={st.text}
+                          onChange={(e) => {
+                            const nextText = e.target.value;
+                            const nextStmts = editStmts.map((x) =>
+                              x.index === st.index ? { ...x, text: nextText } : x
+                            );
+                            const nextChoices = (q.choices || []).map((c, cIdx) =>
+                              cIdx === sIdx ? { ...c, label: nextText } : c
+                            );
+                            updateLastManPart2Question(q.id, {
+                              statements: nextStmts,
+                              choices: nextChoices,
+                            });
+                          }}
+                          className="w-full px-2 py-1 rounded bg-slate-900 border border-slate-800 text-[11px] text-white"
+                          placeholder={`ตัวเลือกที่ ${sIdx + 1}${sIdx === 2 ? ' (เฉพาะวิญญาณ)' : ''}`}
+                        />
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       )}

@@ -210,7 +210,7 @@ describe('Suite 5: Game 4 — THE LAST MAN STANDING (4 กลุ่ม 48 คน
 
     expect(isTeamTwoChoiceRestricted(state.round.lastMan!, 'team1')).toBe(true);
     expect(isTeamTwoChoiceRestricted(state.round.lastMan!, 'team2')).toBe(false);
-    expect(isTeamTwoChoiceRestricted(state.round.lastMan!, 'team3')).toBe(true);
+    expect(isTeamTwoChoiceRestricted(state.round.lastMan!, 'team3')).toBe(false);
 
     // Evaluate statement scoring directly
     const evalLiving = evaluatePart2Statements(

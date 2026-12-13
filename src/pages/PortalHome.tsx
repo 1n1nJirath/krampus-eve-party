@@ -3,18 +3,24 @@ import { Monitor, Sliders, Smartphone, QrCode, Sparkles, RotateCcw, AlertTriangl
 import { useGame } from '../context/GameContext';
 import { TEAM_ORDER } from '../data/initialData';
 import { QrCodeModal } from '../components/QrCodeModal';
+import { EmergencyRecoveryModal } from '../components/EmergencyRecoveryModal';
 
 export const PortalHome: React.FC = () => {
   const { state, connectionMode, resetAllGameData } = useGame();
   const [qrOpen, setQrOpen] = useState(false);
+  const [emergencyOpen, setEmergencyOpen] = useState(false);
   const [resetModalOpen, setResetModalOpen] = useState(false);
   const [resetDoneBanner, setResetDoneBanner] = useState(false);
+
+  const navigatePath = (path: string) => {
+    window.history.pushState({}, '', path);
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  };
 
   const navigateClient = (e: React.MouseEvent<HTMLAnchorElement>, path: string) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
-    window.history.pushState({}, '', path);
-    window.dispatchEvent(new PopStateEvent('popstate'));
+    navigatePath(path);
   };
 
   return (
@@ -171,7 +177,28 @@ export const PortalHome: React.FC = () => {
         </div>
       </div>
 
+      {/* Bottom Utility Bar: Subtle PIN-Protected GM Emergency Control */}
+      <footer className="relative z-10 max-w-5xl w-full mx-auto pt-4 pb-2 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 text-xs text-slate-400">
+        <span>THE KRAMPUS EVE • Host-Authoritative Realtime Engine</span>
+        <button
+          type="button"
+          onClick={() => setEmergencyOpen(true)}
+          className="px-3.5 py-1.5 rounded-full bg-slate-900/90 hover:bg-red-950/80 border border-amber-500/40 hover:border-amber-400 text-amber-200/90 hover:text-amber-200 font-bold text-xs flex items-center gap-1.5 transition cursor-pointer"
+        >
+          <span>🛟 กู้ชีพฉุกเฉิน GM (Emergency Control)</span>
+        </button>
+      </footer>
+
       <QrCodeModal isOpen={qrOpen} onClose={() => setQrOpen(false)} />
+
+      <EmergencyRecoveryModal
+        isOpen={emergencyOpen}
+        onClose={() => setEmergencyOpen(false)}
+        onNavigateSafeAdmin={() => {
+          setEmergencyOpen(false);
+          navigatePath('/admin?safe=1');
+        }}
+      />
 
       {/* Reset Game for All Confirmation Modal */}
       {resetModalOpen && (

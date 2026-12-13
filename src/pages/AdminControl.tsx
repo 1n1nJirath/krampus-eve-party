@@ -3,6 +3,14 @@ import { Copy, Lock, QrCode, RefreshCw, ShieldAlert, Unlock, X } from 'lucide-re
 import { useGame } from '../context/GameContext';
 import { TEAM_ORDER } from '../data/initialData';
 import { stageToAdminTab } from '../logic/adminFlowLogic';
+import {
+  ADMIN_UNLOCK_SESSION_KEY,
+  applyEmergencyAutoSanitize,
+  applyEmergencyForceSafeHub,
+  clearAdminCrashFlag,
+  getConfiguredAdminPin,
+  readAdminCrashFlag,
+} from '../logic/emergencyRecovery';
 import { QrCodeModal } from '../components/QrCodeModal';
 import { AdminConsoleTab, AdminTopBar } from '../components/admin/AdminTopBar';
 import { MonitorSidebar } from '../components/admin/MonitorSidebar';
@@ -19,25 +27,6 @@ import {
   SettingsEditorDrawer,
 } from '../components/admin/SettingsEditorDrawer';
 
-const ADMIN_UNLOCK_SESSION_KEY = 'krampus_admin_unlocked';
-const DEFAULT_DEV_ADMIN_PIN = '2512';
-
-function getConfiguredAdminPin(): string {
-  const envObj = (import.meta as unknown as {
-    env?: { VITE_ADMIN_PIN?: string; DEV?: boolean };
-  }).env;
-  const rawPin = envObj?.VITE_ADMIN_PIN?.trim();
-  if (!rawPin) {
-    if (envObj?.DEV) {
-      console.warn(
-        `[Security] VITE_ADMIN_PIN is not set; falling back to default dev PIN '${DEFAULT_DEV_ADMIN_PIN}'.`
-      );
-    }
-    return DEFAULT_DEV_ADMIN_PIN;
-  }
-  return rawPin;
-}
-
 export const AdminControl: React.FC = () => {
   const {
     state,
@@ -45,6 +34,7 @@ export const AdminControl: React.FC = () => {
     toggleTeamTokenLock,
     ensureTeamSessionTokens,
     rotateTeamSessionToken,
+    applyEmergencyState,
   } = useGame();
   const [expectedPin] = useState<string>(() => getConfiguredAdminPin());
   const [isUnlocked, setIsUnlocked] = useState<boolean>(() => {
@@ -54,6 +44,17 @@ export const AdminControl: React.FC = () => {
       return false;
     }
   });
+  const [safeModeParam] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    try {
+      return new URLSearchParams(window.location.search).get('safe') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const [safeModeReady, setSafeModeReady] = useState<boolean>(() => !safeModeParam);
+  const [safeModeBanner, setSafeModeBanner] = useState<string | null>(null);
+  const safeModeRanRef = useRef(false);
   const [pinInput, setPinInput] = useState<string>('');
   const [pinError, setPinError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<AdminConsoleTab>(() =>
@@ -68,6 +69,28 @@ export const AdminControl: React.FC = () => {
   }>({ open: false, initialTab: 'PRESETS' });
   const [scoringFeedback, setScoringFeedback] = useState<string[] | null>(null);
   const feedbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    if (!safeModeParam || safeModeRanRef.current) return;
+    safeModeRanRef.current = true;
+    const crashFlag = readAdminCrashFlag();
+    const repaired = crashFlag
+      ? applyEmergencyForceSafeHub(state)
+      : applyEmergencyAutoSanitize(state);
+    applyEmergencyState(repaired);
+    if (crashFlag) {
+      clearAdminCrashFlag();
+      setActiveTab('LOBBY');
+      setSafeModeBanner(
+        `🛡️ เปิดในโหมด Safe Mode หลังตรวจพบข้อผิดพลาดล่าสุด — ซ่อม State และพากลับหน้าแผนที่ 4 ห้องเรียบร้อยแล้ว (คะแนน ชื่อทีม คบไฟ และหัวใจอยู่ครบ 100%)`
+      );
+    } else {
+      setSafeModeBanner(
+        `🛡️ เปิด /admin ในโหมด Safe Mode — ซ่อมและตรวจสอบ State อัตโนมัติก่อนโหลดหน้าจอเรียบร้อยแล้ว`
+      );
+    }
+    setSafeModeReady(true);
+  }, [safeModeParam, applyEmergencyState, state]);
 
   useEffect(() => {
     setActiveTab(stageToAdminTab(state.round.gameStage));
@@ -203,6 +226,26 @@ export const AdminControl: React.FC = () => {
 
       <div className="flex-1 flex flex-col lg:flex-row min-h-0 lg:overflow-hidden">
         <main className="flex-1 min-w-0 p-4 lg:p-5 space-y-4 lg:h-full lg:overflow-y-auto overscroll-contain">
+          {safeModeBanner && (
+            <div className="rounded-2xl bg-amber-950/90 border-2 border-amber-400/80 p-4 text-sm text-amber-100 flex items-start justify-between gap-3 shadow-lg">
+              <div className="font-bold leading-relaxed">{safeModeBanner}</div>
+              <button
+                type="button"
+                onClick={() => setSafeModeBanner(null)}
+                className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl hover:bg-amber-900/70 text-amber-200 shrink-0"
+                aria-label="ปิดแถบ Safe Mode"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          )}
+
+          {!safeModeReady ? (
+            <div className="rounded-2xl bg-slate-900/90 border border-amber-500/40 p-8 text-center text-amber-200 font-bold">
+              🛡️ กำลังตรวจสอบและซ่อม State ในโหมด Safe Mode...
+            </div>
+          ) : (
+            <>
           {scoringFeedback && scoringFeedback.length > 0 && (
             <div className="rounded-2xl bg-emerald-950/85 border border-emerald-400/70 p-4 text-sm text-emerald-100 flex items-start justify-between gap-3 shadow-lg">
               <div className="space-y-0.5">
@@ -367,6 +410,8 @@ export const AdminControl: React.FC = () => {
             <SpreadsheetRosterEditor />
           </div>
         )}
+            </>
+          )}
         </main>
 
         <div className="w-full lg:w-[380px] xl:w-[420px] shrink-0 border-t lg:border-t-0 lg:border-l border-slate-800 bg-slate-950/95 lg:h-full lg:overflow-y-auto overscroll-contain">

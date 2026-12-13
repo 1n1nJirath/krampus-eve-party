@@ -5,10 +5,11 @@ import {
   RoundConfig,
   Team,
   TeamId,
+  TeamSubmission,
 } from '../types/game';
 import { getActiveTeamIds } from '../data/initialData';
 import { getDisplayTeamLabel } from '../logic/adminFlowLogic';
-import { getPart2Statements } from '../logic/game4';
+import { cleanPart2ClueText, getPart2Statements } from '../logic/game4';
 import { computeSecondsLeft } from '../logic/syncLogic';
 import { MANOR_ASSETS } from '../config/manorAssets';
 import { soundFX } from '../utils/sound';
@@ -20,6 +21,7 @@ interface Game4Part2StaircaseDisplayProps {
   lms: LastManStandingState;
   teams: Record<TeamId, Team>;
   question: LastManPart2Question;
+  submissions?: Partial<Record<TeamId, TeamSubmission>>;
   getAuthoritativeNow: () => number;
 }
 
@@ -41,6 +43,7 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
   lms,
   teams,
   question,
+  submissions = {},
   getAuthoritativeNow,
 }) => {
   const [secondsLeft, setSecondsLeft] = useState<number>(round.durationSeconds);
@@ -177,9 +180,9 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
             <div className="text-base md:text-xl font-black text-[#F6C76A] tracking-wide">
               ห้อง 4 · บันไดสู่บัลลังก์ · ข้อ {questionNumber}
             </div>
-            {question.clueText && (
-              <div className="text-sm md:text-base font-bold text-[#F3E8D2]/85 italic">
-                💡 {question.clueText}
+            {cleanPart2ClueText(question.clueText) && (
+              <div className="text-sm md:text-base font-bold text-[#F3E8D2]/90 italic">
+                💡 คำใบ้: {cleanPart2ClueText(question.clueText)}
               </div>
             )}
           </div>
@@ -200,44 +203,88 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
           </div>
         </header>
 
-        {/* Center Stage: Question + 3 Independent True/False Statements */}
-        <main className="relative z-20 flex-1 flex flex-col items-center justify-center text-center gap-8 max-w-6xl mx-auto w-full">
-          <h1
-            className="font-bold text-[#FFF6EA] leading-snug"
-            style={{
-              fontFamily: "'Noto Serif Thai', 'IBM Plex Sans Thai Looped', serif",
-              fontSize: 'clamp(1.8rem, 3.6vw, 3.75rem)',
-              textShadow: SHADOW,
-            }}
-          >
-            {question.questionText}
-          </h1>
+        {/* Center Stage: Prompt + 3 High-Contrast Unboxed Choice Plaques + Live Team Status */}
+        <main className="relative z-20 flex-1 flex flex-col items-center justify-center text-center gap-7 max-w-6xl mx-auto w-full">
+          <div className="space-y-2">
+            <div
+              className="text-sm md:text-base font-black text-[#F6C76A] tracking-wide"
+              style={{ textShadow: SHADOW }}
+            >
+              แตะเลือกเฉพาะข้อที่ใช่ · ไม่เลือกเลยก็กดยืนยันได้!
+            </div>
+            <h1
+              className="font-bold text-[#FFF6EA] leading-snug"
+              style={{
+                fontFamily: "'Noto Serif Thai', 'IBM Plex Sans Thai Looped', serif",
+                fontSize: 'clamp(1.9rem, 3.6vw, 3.75rem)',
+                textShadow: SHADOW,
+              }}
+            >
+              {question.questionText}
+            </h1>
+          </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8 w-full pt-2">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-7 w-full pt-1">
             {statements.map((st, idx) => (
               <div
                 key={st.index}
-                className="flex flex-col items-center text-center gap-2"
+                className="flex flex-col items-center text-center gap-2.5 px-3 py-2"
                 style={{ textShadow: SHADOW }}
               >
-                <span
-                  className="font-black text-[#F6C76A] leading-none"
-                  style={{
-                    fontFamily: "'Noto Serif Thai', serif",
-                    fontSize: 'clamp(2.2rem, 3.6vw, 4rem)',
-                  }}
-                >
-                  ข้อ {idx + 1}
-                </span>
-                <span className="text-lg md:text-2xl font-bold text-[#FFF6EA] leading-snug">
+                <div className="flex items-center gap-2">
+                  <span
+                    className={`font-black leading-none ${
+                      idx === 2 ? 'text-sky-300' : 'text-[#F6C76A]'
+                    }`}
+                    style={{
+                      fontFamily: "'Noto Serif Thai', serif",
+                      fontSize: 'clamp(2.2rem, 3.4vw, 3.8rem)',
+                    }}
+                  >
+                    {idx + 1}
+                  </span>
+                  {idx === 2 && (
+                    <span className="px-2.5 py-0.5 rounded-full bg-sky-950/80 border border-sky-400/50 text-sky-200 text-xs font-black">
+                      👻 เฉพาะวิญญาณ
+                    </span>
+                  )}
+                </div>
+                <span className="text-xl md:text-3xl font-bold text-[#FFF6EA] leading-snug">
                   {st.text}
                 </span>
               </div>
             ))}
           </div>
+
+          {/* Compact Live Team Submission Status Chips */}
+          <div className="flex flex-wrap items-center justify-center gap-4 pt-2">
+            {active.map((tid) => {
+              const sub = submissions[tid];
+              const confirmed = Boolean(sub && !sub.isAutoTimeout);
+              const ts = lms.teamStates?.[tid];
+              return (
+                <div
+                  key={tid}
+                  className={`px-3.5 py-1.5 rounded-full text-xs md:text-sm font-black flex items-center gap-2 backdrop-blur-sm ${
+                    confirmed
+                      ? 'bg-emerald-950/75 border border-emerald-400/60 text-emerald-200'
+                      : 'bg-black/45 border border-white/15 text-[#E6D8C6]/90'
+                  }`}
+                  style={{ textShadow: SHADOW }}
+                >
+                  <span>
+                    {ts?.isGhost ? '👻' : '🕯️'} {getDisplayTeamLabel(teams[tid], tid)}
+                  </span>
+                  <span className={confirmed ? 'text-emerald-300' : 'text-amber-300/80'}>
+                    {confirmed ? '🔒 ยืนยันแล้ว' : '⏳ กำลังเลือก'}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
         </main>
 
-        {/* Bottom Corners: Free-Standing Krampus Left + Asymmetric Scoring Legend Right */}
+        {/* Bottom Corners: Free-Standing Krampus Left + Scoring Legend Right */}
         <footer className="relative z-20 flex items-end justify-between gap-6">
           <div className="flex items-end gap-3">
             <img
@@ -253,7 +300,7 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
               className="mb-6 text-base md:text-xl font-black text-[#F6C76A]"
               style={{ transform: 'rotate(-3deg)', textShadow: SHADOW }}
             >
-              &ldquo;คนเป็นเห็น 2 ข้อ · ผีเห็นครบ 3 ข้อ!&rdquo;
+              &ldquo;เลือกเฉพาะข้อที่ใช่ · ผีได้สิทธิ์ 3 ข้อ!&rdquo;
             </span>
           </div>
 
@@ -261,7 +308,7 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
             className="text-right text-sm md:text-base font-bold text-[#E6D8C6]"
             style={{ textShadow: SHADOW }}
           >
-            ข้อละ <span className="text-[#6EE7B7] font-black">+1 ขั้น</span> · ไม่ส่งคำตอบ{' '}
+            ตัดสินใจถูกข้อละ <span className="text-[#6EE7B7] font-black">+1 ขั้น</span> · ไม่กดยืนยัน{' '}
             <span className="text-[#FCA5A5] font-black">-1 ขั้น</span> · บันไดพังไล่ขึ้น{' '}
             <span className="text-[#FCA5A5] font-black">+1 ขั้น/ข้อ</span>
           </div>
@@ -387,7 +434,7 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
             บันไดสู่บัลลังก์
           </h1>
           <div className="text-sm md:text-base font-black text-[#F6C76A]">
-            {beat === 1 && '✨ ตรวจคำตอบจริง / เท็จ...'}
+            {beat === 1 && '✨ เฉลยข้อที่ใช่ / ไม่ใช่...'}
             {beat === 2 && '🏃‍♂️ กำลังก้าวขึ้นบันไดทีละขั้น...'}
             {beat === 3 &&
               (lms.part2PossessionPairs && lms.part2PossessionPairs.length > 0
@@ -397,28 +444,47 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
           </div>
         </div>
 
-        {/* Top-Right Compact Truth Reveal & Elapsed Times (No Boxes) */}
-        <div className="flex flex-col items-end gap-1.5 pt-1" style={{ textShadow: SHADOW }}>
-          <div className="flex items-center gap-3 text-xs md:text-sm font-black">
-            {statements.map((st, idx) => (
-              <span key={st.index} className={st.isTrue ? 'text-[#6EE7B7]' : 'text-[#FCA5A5]'}>
-                ข้อ {idx + 1}: {st.isTrue ? '✓ จริง' : '✕ เท็จ'}
-              </span>
+        {/* Top-Right Illuminated Select / Don't Select Reveal & Step Deltas */}
+        <div className="flex flex-col items-end gap-2 pt-1 max-w-[44vw]" style={{ textShadow: SHADOW }}>
+          <div className="flex flex-wrap items-center justify-end gap-2.5 text-xs md:text-sm font-black">
+            {statements.map((st, idx) => {
+              const matched = Boolean(st.isMatch ?? st.isTrue);
+              return (
+                <span
+                  key={st.index}
+                  className={`px-2.5 py-1 rounded-full border ${
+                    matched
+                      ? 'bg-emerald-950/75 border-emerald-400/75 text-[#6EE7B7] shadow-[0_0_16px_rgba(16,185,129,0.4)]'
+                      : 'bg-rose-950/55 border-rose-500/40 text-[#FCA5A5]/85'
+                  }`}
+                >
+                  {idx + 1}. {st.text} · {matched ? '✓ ใช่' : '✕ ไม่ใช่'}
+                </span>
+              );
+            })}
+          </div>
+          <div className="flex flex-wrap items-center justify-end gap-3">
+            {(lms.part2RevealBreakdown || []).map((entry) => (
+              <div key={entry.teamId} className="flex items-center gap-1.5 text-xs md:text-sm font-black text-[#FFF6EA]">
+                <span>{getDisplayTeamLabel(teams[entry.teamId], entry.teamId)}</span>
+                <span
+                  className={
+                    entry.stepsClimbed > 0
+                      ? 'text-[#6EE7B7]'
+                      : entry.stepsClimbed < 0
+                      ? 'text-[#FCA5A5]'
+                      : 'text-[#F6C76A]'
+                  }
+                >
+                  {entry.stepsClimbed > 0
+                    ? `+${entry.stepsClimbed} ขั้น`
+                    : entry.stepsClimbed < 0
+                    ? `${entry.stepsClimbed} ขั้น ⏱️`
+                    : '+0 ขั้น'}
+                </span>
+              </div>
             ))}
           </div>
-          {(lms.part2RevealBreakdown || []).map((entry) => (
-            <div key={entry.teamId} className="flex items-center gap-2 text-xs md:text-sm font-black text-[#FFF6EA]">
-              <span>{getDisplayTeamLabel(teams[entry.teamId], entry.teamId)}</span>
-              <span className={entry.stepsClimbed > 0 ? 'text-[#6EE7B7]' : 'text-[#FCA5A5]'}>
-                {entry.stepsClimbed > 0 ? `+${entry.stepsClimbed}` : entry.stepsClimbed} ขั้น
-              </span>
-              {entry.answeredInMs !== null && (
-                <span className="text-[#E6D8C6]/80 tabular-nums">
-                  ({(entry.answeredInMs / 1000).toFixed(2)} วิ)
-                </span>
-              )}
-            </div>
-          ))}
         </div>
       </header>
 
@@ -528,6 +594,7 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
               ? (sameStepPeers.indexOf(tid) - (sameStepPeers.length - 1) / 2) * 2.5
               : 0;
 
+          const b = breakdownByTeam[tid];
           return (
             <div
               key={tid}
@@ -539,6 +606,24 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
                 zIndex: 30 + idx,
               }}
             >
+              {isReveal && b && (
+                <span
+                  className={`mb-1 px-2 py-0.5 rounded-full text-[11px] md:text-xs font-black whitespace-nowrap border shadow-md ${
+                    b.stepsClimbed > 0
+                      ? 'bg-emerald-950/90 border-emerald-400/80 text-[#6EE7B7]'
+                      : b.stepsClimbed < 0
+                      ? 'bg-rose-950/90 border-rose-400/80 text-[#FCA5A5]'
+                      : 'bg-slate-900/90 border-amber-400/60 text-[#F6C76A]'
+                  }`}
+                  style={{ textShadow: SHADOW }}
+                >
+                  {b.stepsClimbed > 0
+                    ? `+${b.stepsClimbed} ขั้น`
+                    : b.stepsClimbed < 0
+                    ? `${b.stepsClimbed} ขั้น ⏱️`
+                    : '+0 ขั้น'}
+                </span>
+              )}
               {/* Dark Fog Curse Violet Smoke Particles when Ghost is at <= krampusStep */}
               {vis.isGhost && vis.isDarkFogged && (
                 <div

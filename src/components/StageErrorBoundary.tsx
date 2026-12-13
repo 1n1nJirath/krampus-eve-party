@@ -1,4 +1,5 @@
 import React from 'react';
+import { recordAdminCrashFlag } from '../logic/emergencyRecovery';
 
 export interface KrampusRescueBridge {
   autoRepair: () => void;
@@ -66,6 +67,11 @@ export class StageErrorBoundary extends React.Component<
     console.error(`[StageErrorBoundary:${this.props.label || 'Stage'}]`, error, info);
     const stack = info?.componentStack || '';
     this.setState({ componentStack: stack });
+
+    if (this.isAdminSurface()) {
+      const msg = error instanceof Error ? error.message : String(error || 'Unknown render error');
+      recordAdminCrashFlag(msg, this.props.label);
+    }
 
     // On /display & /play, attempt 1 silent auto-repair + fresh STATE_SYNC request before showing fallback UI
     if (!this.isAdminSurface() && !this.state.silentRetried && typeof window !== 'undefined') {

@@ -329,5 +329,24 @@ export function sanitizeGameState(
     completedStages: Array.isArray(raw.completedStages) ? raw.completedStages : [],
     coinTransactions: Array.isArray(raw.coinTransactions) ? raw.coinTransactions : [],
     securityWarnings: Array.isArray(raw.securityWarnings) ? raw.securityWarnings : [],
+    ...(Array.isArray(raw.lastManPart2Questions)
+      ? {
+          lastManPart2Questions: raw.lastManPart2Questions.map((q) => ({
+            ...q,
+            clueText: typeof q.clueText === 'string' ? q.clueText.replace(/^(?:💡\s*)?(?:คำใบ้|เบาะแส)\s*[:：]\s*/i, '').trim() : '',
+            statements: Array.isArray(q.statements)
+              ? q.statements.map((st, idx) => {
+                  const matched = typeof st.isMatch === 'boolean' ? st.isMatch : Boolean(st.isTrue);
+                  return {
+                    index: idx as 0 | 1 | 2,
+                    text: st.text || '',
+                    isMatch: matched,
+                    isTrue: matched,
+                  };
+                })
+              : q.statements,
+          })),
+        }
+      : {}),
   };
 }

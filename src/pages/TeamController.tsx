@@ -61,7 +61,7 @@ import {
   canPlaceAmidakujiRung,
   getCombinedAmidakujiRungs,
 } from '../logic/amidakuji';
-import { getPart2Statements, isTeamTwoChoiceRestricted } from '../logic/game4';
+import { cleanPart2ClueText, getPart2EligibleIndices, getPart2Statements } from '../logic/game4';
 import { LastManShopItemId, TeamId, TeamMember } from '../types/game';
 import { CountdownTimer } from '../components/CountdownTimer';
 import { TeamSouthParkAvatar } from '../components/SouthParkArt';
@@ -316,6 +316,9 @@ export const TeamController: React.FC = () => {
   const [pendingChalicePick, setPendingChalicePick] = useState<number | null>(null);
   const [pendingAmidakujiLane, setPendingAmidakujiLane] = useState<number | null>(null);
   const [pendingAmidakujiRung, setPendingAmidakujiRung] = useState<{ row: number; gap: number } | null>(null);
+  const [g4TriviaDraft, setG4TriviaDraft] = useState<string | null>(null);
+  const [deathDiceVoteDraft, setDeathDiceVoteDraft] = useState<1 | -1 | null>(null);
+  const [dareVoteDraft, setDareVoteDraft] = useState<'SPARE' | 'EXECUTE' | null>(null);
   const [splitStealDraft, setSplitStealDraft] = useState<'SPLIT' | 'STEAL' | null>(null);
   const [splitStealPredictDraft, setSplitStealPredictDraft] = useState<
     'ALL_SPLIT' | 'MIXED' | 'ALL_STEAL' | null
@@ -323,6 +326,9 @@ export const TeamController: React.FC = () => {
   const [part2Answers, setPart2Answers] = useState<Record<number, boolean>>({});
 
   useEffect(() => {
+    setG4TriviaDraft(null);
+    setDeathDiceVoteDraft(null);
+    setDareVoteDraft(null);
     setLmsPoisonPicks([]);
     setPendingChalicePick(null);
     setPendingAmidakujiLane(null);
@@ -3319,23 +3325,61 @@ export const TeamController: React.FC = () => {
                         </div>
                       </div>
                     ) : (
-                      <div className="grid grid-cols-1 gap-2.5 my-auto">
-                        {round.choices.slice(0, 4).map((c) => (
-                          <SafeActionButton
-                            key={c.key}
-                            type="button"
-                            loadingText="กำลังส่งคำตอบ..."
-                            onClick={() => submitTeamAnswer(selectedTeamId, c.key)}
-                            className="min-h-[56px] p-4 rounded-2xl bg-[#F3E8D2] hover:bg-[#FFF6EA] active:scale-[0.98] border-2 border-[#C89D54] text-left flex items-center gap-3.5 shadow-lg text-[#1E1610]"
-                          >
-                            <span className="w-11 h-11 rounded-xl bg-[#4A0E17] text-[#F6C76A] font-mono font-black text-xl flex items-center justify-center shrink-0">
-                              {c.key}
-                            </span>
-                            <span className="font-black text-base md:text-lg leading-snug">
-                              {c.label}
-                            </span>
-                          </SafeActionButton>
-                        ))}
+                      <div className="flex-1 flex flex-col justify-between gap-3 my-auto">
+                        <div className="grid grid-cols-1 gap-2.5">
+                          {round.choices.slice(0, 4).map((c) => {
+                            const isSelected = g4TriviaDraft === c.key;
+                            return (
+                              <button
+                                key={c.key}
+                                type="button"
+                                disabled={isG4TimerExpired || isAnyActionPending}
+                                onClick={() => setG4TriviaDraft(c.key)}
+                                className={`min-h-[56px] p-4 rounded-2xl border-2 text-left flex items-center gap-3.5 shadow-lg transition-all duration-150 active:scale-[0.98] cursor-pointer disabled:opacity-50 ${
+                                  isSelected
+                                    ? 'bg-[#FFE6A3] border-[#F6C76A] ring-2 ring-[#F6C76A] text-[#1E1610] shadow-[0_0_24px_rgba(246,199,106,0.55)]'
+                                    : g4TriviaDraft
+                                    ? 'bg-[#F3E8D2]/70 border-[#C89D54]/50 text-[#1E1610]/75'
+                                    : 'bg-[#F3E8D2] hover:bg-[#FFF6EA] border-[#C89D54] text-[#1E1610]'
+                                }`}
+                              >
+                                <span
+                                  className={`w-11 h-11 rounded-xl font-mono font-black text-xl flex items-center justify-center shrink-0 ${
+                                    isSelected
+                                      ? 'bg-[#120D0D] text-[#F6C76A]'
+                                      : 'bg-[#4A0E17] text-[#F6C76A]'
+                                  }`}
+                                >
+                                  {c.key}
+                                </span>
+                                <span className="font-black text-base md:text-lg leading-snug flex-1">
+                                  {c.label}
+                                </span>
+                                {isSelected && (
+                                  <span className="px-2 py-0.5 rounded-full bg-[#4A0E17] text-[#F6C76A] text-[10px] font-black shrink-0">
+                                    เลือกอยู่
+                                  </span>
+                                )}
+                              </button>
+                            );
+                          })}
+                        </div>
+                        <SafeActionButton
+                          type="button"
+                          disabled={!g4TriviaDraft || isG4TimerExpired || isAnyActionPending}
+                          loadingText="⏳ กำลังล็อกคำตอบ..."
+                          onClick={() => {
+                            if (!g4TriviaDraft || isG4TimerExpired) return;
+                            submitTeamAnswer(selectedTeamId, g4TriviaDraft);
+                          }}
+                          className="w-full min-h-[54px] py-3.5 rounded-2xl bg-[#F6C76A] hover:bg-[#C89D54] disabled:bg-slate-800 disabled:text-slate-500 text-[#120D0D] font-black text-lg shadow-xl border-2 border-[#FFF6EA]/30"
+                        >
+                          {isG4TimerExpired
+                            ? '⏱️ หมดเวลาแล้ว'
+                            : g4TriviaDraft
+                            ? `🔒 ยืนยันคำตอบข้อ ${g4TriviaDraft}`
+                            : 'แตะเลือกตัวเลือก A–D ก่อนยืนยัน'}
+                        </SafeActionButton>
                       </div>
                     )}
                   </div>
@@ -3565,48 +3609,87 @@ export const TeamController: React.FC = () => {
                         <p className="text-xs text-slate-300">
                           เสียงข้างมากจะเปลี่ยนแต้มครามปุสในช็อตสุดท้าย! (ไม่มีเพดาน ทะลุ 7–8 ได้!)
                         </p>
-                        <div className="grid grid-cols-1 gap-3">
-                          <SafeActionButton
-                            type="button"
-                            disabled={isAnyActionPending || Boolean(lms.krampusRolled)}
-                            loadingText="กำลังร่ายมนต์..."
-                            onClick={() =>
-                              lmsMinigameAction(selectedTeamId, {
-                                subType: 'DEATH_DICE_VOTE',
-                                modifier: 1,
-                              })
-                            }
-                            className={`min-h-[56px] py-3.5 rounded-2xl border-2 font-black text-base flex items-center justify-center gap-2 disabled:opacity-60 ${
-                              lms.deathDiceSpectatorVotes?.[selectedTeamId] === 1
-                                ? 'bg-rose-600 text-white border-amber-300 shadow-[0_0_20px_rgba(225,29,72,0.7)]'
-                                : 'bg-rose-950/70 text-rose-200 border-rose-500'
-                            }`}
-                          >
-                            🔥 เสริมมนต์ Krampus (+1 แต้ม)
-                          </SafeActionButton>
-                          <SafeActionButton
-                            type="button"
-                            disabled={isAnyActionPending || Boolean(lms.krampusRolled)}
-                            loadingText="กำลังร่ายมนต์..."
-                            onClick={() =>
-                              lmsMinigameAction(selectedTeamId, {
-                                subType: 'DEATH_DICE_VOTE',
-                                modifier: -1,
-                              })
-                            }
-                            className={`min-h-[56px] py-3.5 rounded-2xl border-2 font-black text-base flex items-center justify-center gap-2 disabled:opacity-60 ${
-                              lms.deathDiceSpectatorVotes?.[selectedTeamId] === -1
-                                ? 'bg-sky-500 text-slate-950 border-white shadow-[0_0_20px_rgba(56,189,248,0.7)]'
-                                : 'bg-sky-950/70 text-sky-200 border-sky-500'
-                            }`}
-                          >
-                            ❄️ คลายมนต์ Krampus (-1 แต้ม)
-                          </SafeActionButton>
-                        </div>
-                        {lms.deathDiceSpectatorVotes?.[selectedTeamId] && (
-                          <div className="text-xs font-black text-emerald-300 pt-1">
-                            ✓ ล็อกมนต์เรียบร้อย! รอครามปุสปลดโซ่เต๋า 2 ลูกบนจอใหญ่...
+                        {lms.deathDiceSpectatorVotes?.[selectedTeamId] ? (
+                          <div className="rounded-2xl bg-emerald-950/75 border-2 border-emerald-400 p-4 text-center space-y-1">
+                            <div className="text-base font-black text-emerald-200">
+                              ✅ ยืนยันและล็อกคำตอบแล้ว:{' '}
+                              {lms.deathDiceSpectatorVotes[selectedTeamId] === 1
+                                ? '🔥 เสริมมนต์ (+1)'
+                                : '❄️ คลายมนต์ (-1)'}
+                            </div>
+                            <div className="text-xs font-bold text-emerald-100/80">
+                              ไม่สามารถเปลี่ยนได้ · รอครามปุสปลดโซ่เต๋า 2 ลูกบนจอใหญ่...
+                            </div>
                           </div>
+                        ) : (
+                          <>
+                            <div className="grid grid-cols-1 gap-3">
+                              <button
+                                type="button"
+                                disabled={isAnyActionPending || isG4TimerExpired || Boolean(lms.krampusRolled)}
+                                onClick={() => setDeathDiceVoteDraft(1)}
+                                className={`min-h-[56px] py-3.5 px-4 rounded-2xl border-2 font-black text-base flex items-center justify-between gap-2 transition-all duration-150 active:scale-[0.98] cursor-pointer disabled:opacity-50 ${
+                                  deathDiceVoteDraft === 1
+                                    ? 'bg-rose-600 text-white border-amber-300 shadow-[0_0_22px_rgba(225,29,72,0.75)]'
+                                    : deathDiceVoteDraft === -1
+                                    ? 'bg-rose-950/40 text-rose-300/60 border-rose-800/50'
+                                    : 'bg-rose-950/70 text-rose-200 border-rose-500'
+                                }`}
+                              >
+                                <span>🔥 เสริมมนต์ Krampus (+1 แต้ม)</span>
+                                {deathDiceVoteDraft === 1 && (
+                                  <span className="px-2 py-0.5 rounded-full bg-amber-300 text-slate-950 text-[10px] font-black">
+                                    เลือกอยู่
+                                  </span>
+                                )}
+                              </button>
+                              <button
+                                type="button"
+                                disabled={isAnyActionPending || isG4TimerExpired || Boolean(lms.krampusRolled)}
+                                onClick={() => setDeathDiceVoteDraft(-1)}
+                                className={`min-h-[56px] py-3.5 px-4 rounded-2xl border-2 font-black text-base flex items-center justify-between gap-2 transition-all duration-150 active:scale-[0.98] cursor-pointer disabled:opacity-50 ${
+                                  deathDiceVoteDraft === -1
+                                    ? 'bg-sky-500 text-slate-950 border-white shadow-[0_0_22px_rgba(56,189,248,0.75)]'
+                                    : deathDiceVoteDraft === 1
+                                    ? 'bg-sky-950/40 text-sky-300/60 border-sky-800/50'
+                                    : 'bg-sky-950/70 text-sky-200 border-sky-500'
+                                }`}
+                              >
+                                <span>❄️ คลายมนต์ Krampus (-1 แต้ม)</span>
+                                {deathDiceVoteDraft === -1 && (
+                                  <span className="px-2 py-0.5 rounded-full bg-slate-950 text-sky-300 text-[10px] font-black">
+                                    เลือกอยู่
+                                  </span>
+                                )}
+                              </button>
+                            </div>
+                            <SafeActionButton
+                              type="button"
+                              disabled={
+                                !deathDiceVoteDraft ||
+                                isAnyActionPending ||
+                                isG4TimerExpired ||
+                                Boolean(lms.krampusRolled)
+                              }
+                              loadingText="⏳ กำลังล็อกคำตอบ..."
+                              onClick={() => {
+                                if (!deathDiceVoteDraft || isG4TimerExpired) return;
+                                lmsMinigameAction(selectedTeamId, {
+                                  subType: 'DEATH_DICE_VOTE',
+                                  modifier: deathDiceVoteDraft,
+                                });
+                              }}
+                              className="w-full min-h-[54px] py-3.5 rounded-2xl bg-[#F6C76A] hover:bg-[#C89D54] disabled:bg-slate-800 disabled:text-slate-500 text-[#120D0D] font-black text-base shadow-xl"
+                            >
+                              {isG4TimerExpired
+                                ? '⏱️ หมดเวลาแล้ว'
+                                : deathDiceVoteDraft === 1
+                                ? '🔒 ยืนยันร่ายมนต์ (🔥 เสริมมนต์ +1)'
+                                : deathDiceVoteDraft === -1
+                                ? '🔒 ยืนยันร่ายมนต์ (❄️ คลายมนต์ -1)'
+                                : 'แตะเลือกมนต์ก่อนยืนยัน'}
+                            </SafeActionButton>
+                          </>
                         )}
                       </div>
                     )}
@@ -4163,51 +4246,81 @@ export const TeamController: React.FC = () => {
                       />
                     )}
 
-                    {lms.activeMinigame === 'DARE_VOTE' && !lms.dareTieBreakerActive && !myState.inKillingFloor && (
+                    {lms.activeMinigame === 'DARE_VOTE' && !lms.dareTieBreakerActive && !myState.inKillingFloor && (() => {
+                      const lockedVote = lms.dareVotes?.[selectedTeamId];
+                      return (
                       <div className="rounded-3xl bg-slate-900 border-2 border-rose-500 p-5 text-center space-y-3">
                         <h3 className="text-lg font-black text-white">
                           ⚖️ โหวตชี้ชะตาทีมบนลานประหาร!
                         </h3>
-                        <div className="grid grid-cols-2 gap-3">
-                          <SafeActionButton
-                            type="button"
-                            disabled={isAnyActionPending}
-                            showSpinner={false}
-                            onClick={() =>
-                              lmsMinigameAction(selectedTeamId, {
-                                subType: 'DARE_VOTE',
-                                vote: 'SPARE',
-                              })
-                            }
-                            className={`py-4 rounded-2xl border-2 font-black disabled:opacity-60 ${
-                              lms.dareVotes[selectedTeamId] === 'SPARE'
-                                ? 'bg-emerald-500 text-black border-white'
-                                : 'bg-emerald-950 text-emerald-200 border-emerald-500'
-                            }`}
-                          >
-                            💚 ไว้ชีวิต (SPARE)
-                          </SafeActionButton>
-                          <SafeActionButton
-                            type="button"
-                            disabled={isAnyActionPending}
-                            showSpinner={false}
-                            onClick={() =>
-                              lmsMinigameAction(selectedTeamId, {
-                                subType: 'DARE_VOTE',
-                                vote: 'EXECUTE',
-                              })
-                            }
-                            className={`py-4 rounded-2xl border-2 font-black disabled:opacity-60 ${
-                              lms.dareVotes[selectedTeamId] === 'EXECUTE'
-                                ? 'bg-red-600 text-white border-yellow-300'
-                                : 'bg-red-950 text-red-200 border-red-500'
-                            }`}
-                          >
-                            💀 ประหาร (EXECUTE)
-                          </SafeActionButton>
-                        </div>
+                        {lockedVote ? (
+                          <div className="rounded-2xl bg-emerald-950/75 border-2 border-emerald-400 p-4 text-center space-y-1">
+                            <div className="text-base font-black text-emerald-200">
+                              ✅ ยืนยันและล็อกคำตัดสินแล้ว:{' '}
+                              {lockedVote === 'SPARE' ? '💚 ไว้ชีวิต (SPARE)' : '💀 ประหาร (EXECUTE)'}
+                            </div>
+                            <div className="text-xs font-bold text-emerald-100/80">
+                              ไม่สามารถเปลี่ยนได้ · รอเปิดผลโหวตบนจอใหญ่...
+                            </div>
+                          </div>
+                        ) : (
+                          <>
+                            <div className="grid grid-cols-2 gap-3">
+                              <button
+                                type="button"
+                                disabled={isAnyActionPending || isG4TimerExpired}
+                                onClick={() => setDareVoteDraft('SPARE')}
+                                className={`py-4 px-2 rounded-2xl border-2 font-black text-sm transition-all duration-150 active:scale-[0.98] cursor-pointer disabled:opacity-50 ${
+                                  dareVoteDraft === 'SPARE'
+                                    ? 'bg-emerald-500 text-black border-white shadow-[0_0_20px_rgba(16,185,129,0.7)]'
+                                    : dareVoteDraft === 'EXECUTE'
+                                    ? 'bg-emerald-950/40 text-emerald-300/60 border-emerald-800/50'
+                                    : 'bg-emerald-950 text-emerald-200 border-emerald-500'
+                                }`}
+                              >
+                                💚 ไว้ชีวิต (SPARE)
+                              </button>
+                              <button
+                                type="button"
+                                disabled={isAnyActionPending || isG4TimerExpired}
+                                onClick={() => setDareVoteDraft('EXECUTE')}
+                                className={`py-4 px-2 rounded-2xl border-2 font-black text-sm transition-all duration-150 active:scale-[0.98] cursor-pointer disabled:opacity-50 ${
+                                  dareVoteDraft === 'EXECUTE'
+                                    ? 'bg-red-600 text-white border-yellow-300 shadow-[0_0_20px_rgba(225,29,72,0.7)]'
+                                    : dareVoteDraft === 'SPARE'
+                                    ? 'bg-red-950/40 text-red-300/60 border-red-800/50'
+                                    : 'bg-red-950 text-red-200 border-red-500'
+                                }`}
+                              >
+                                💀 ประหาร (EXECUTE)
+                              </button>
+                            </div>
+                            <SafeActionButton
+                              type="button"
+                              disabled={!dareVoteDraft || isAnyActionPending || isG4TimerExpired}
+                              loadingText="⏳ กำลังล็อกคำตอบ..."
+                              onClick={() => {
+                                if (!dareVoteDraft || isG4TimerExpired) return;
+                                lmsMinigameAction(selectedTeamId, {
+                                  subType: 'DARE_VOTE',
+                                  vote: dareVoteDraft,
+                                });
+                              }}
+                              className="w-full min-h-[52px] py-3 rounded-2xl bg-[#F6C76A] hover:bg-[#C89D54] disabled:bg-slate-800 disabled:text-slate-500 text-[#120D0D] font-black text-base shadow-lg"
+                            >
+                              {isG4TimerExpired
+                                ? '⏱️ หมดเวลาแล้ว'
+                                : dareVoteDraft === 'SPARE'
+                                ? '🔒 ยืนยันคำตัดสิน (💚 ไว้ชีวิต)'
+                                : dareVoteDraft === 'EXECUTE'
+                                ? '🔒 ยืนยันคำตัดสิน (💀 ประหาร)'
+                                : 'แตะเลือกคำตัดสินก่อนยืนยัน'}
+                            </SafeActionButton>
+                          </>
+                        )}
                       </div>
-                    )}
+                      );
+                    })()}
 
                     {/* Split or Steal (2-step Select -> Confirm + strict 0s lock) */}
                     {lms.activeMinigame === 'SPLIT_OR_STEAL' && myState.inKillingFloor && !myState.isGhost && (() => {
@@ -4363,7 +4476,7 @@ export const TeamController: React.FC = () => {
                   </div>
                 )}
 
-                {/* PART2: ASYMMETRIC TRUE/FALSE (2 CHOICES LIVING/FOGGED vs 3 CHOICES CLEAR GHOST) */}
+                {/* PART2: SELECT / DON'T SELECT ("เลือกเฉพาะข้อที่ใช่" — Living [0,1], Ghost [0,1,2]) */}
                 {(lms.phase === 'PART2_CLUE' ||
                   lms.phase === 'PART2_QUESTION' ||
                   lms.phase === 'PART2_REVEAL' ||
@@ -4374,17 +4487,18 @@ export const TeamController: React.FC = () => {
                       : getQuestionsForMode(state.gameMode || 'live').lastManPart2Questions;
                   const p2Q = p2List[lms.part2QuestionIndex % p2List.length];
                   const statements = getPart2Statements(p2Q);
-                  const restricted = isTeamTwoChoiceRestricted(lms, selectedTeamId);
-                  const hiddenIdx = restricted
-                    ? lms.part2HiddenStatementByTeam?.[selectedTeamId] ?? 0
-                    : null;
-                  const visibleStatements = statements.filter((st) => hiddenIdx !== st.index);
-                  const allVisibleAnswered =
-                    visibleStatements.length > 0 &&
-                    visibleStatements.every((st) => typeof part2Answers[st.index] === 'boolean');
-                  const trueIndices = visibleStatements
+                  const isGhostRole = Boolean(myState.isGhost);
+                  const eligibleIndices = getPart2EligibleIndices(isGhostRole);
+                  const visibleStatements = statements.filter((st) =>
+                    eligibleIndices.includes(st.index)
+                  );
+                  const selectedIndices = visibleStatements
                     .filter((st) => part2Answers[st.index] === true)
-                    .map((st) => st.index);
+                    .map((st) => st.index)
+                    .sort((a, b) => a - b);
+                  const sorted1BasedNums = selectedIndices.map((idx) => idx + 1);
+                  const cleanClue = cleanPart2ClueText(p2Q.clueText);
+
                   const unlocked =
                     (lms.phase === 'PART2_QUESTION' || lms.phase === 'PART2_CLUE') &&
                     round.status === 'ACTIVE' &&
@@ -4393,14 +4507,22 @@ export const TeamController: React.FC = () => {
                     0,
                     Math.round((myState.step - lms.krampusStep) * 10) / 10
                   );
-
-                  const answeredCount = visibleStatements.filter(
-                    (st) => typeof part2Answers[st.index] === 'boolean'
-                  ).length;
-                  const requiredCount = visibleStatements.length;
-                  const remainingCount = Math.max(0, requiredCount - answeredCount);
-                  const isGhostRole = Boolean(myState.isGhost);
                   const isKrampusClose = krampusGap <= 2;
+
+                  const confirmedSub =
+                    mySubmission && !mySubmission.isAutoTimeout ? mySubmission : null;
+                  const confirmedIndices: number[] = (() => {
+                    if (!confirmedSub) return [];
+                    const raw = String(confirmedSub.value ?? '').trim();
+                    if (!raw || raw === 'NONE' || raw === '[]') return [];
+                    return raw
+                      .split(',')
+                      .map((s) => Number(s.trim()))
+                      .filter((n) => !Number.isNaN(n))
+                      .sort((a, b) => a - b);
+                  })();
+                  const confirmed1BasedNums = confirmedIndices.map((idx) => idx + 1);
+                  const isLockedPhase = Boolean(confirmedSub) || Boolean(pendingSubmission) || !unlocked;
 
                   return (
                   <div
@@ -4435,11 +4557,9 @@ export const TeamController: React.FC = () => {
                             isGhostRole ? 'text-sky-300' : 'text-amber-300'
                           }`}
                         >
-                          {isGhostRole && !restricted
-                            ? '👻 วิญญาณ · เลือก 3 ข้อ'
-                            : isGhostRole && restricted
-                            ? '🌫️ วิญญาณติดหมอก · เลือก 2 ข้อ'
-                            : '🕯️ ร่างมีชีวิต · เลือก 2 ข้อ'}
+                          {isGhostRole
+                            ? '👻 วิญญาณ · สูงสุด +3 ขั้น'
+                            : '🕯️ ร่างมีชีวิต · สูงสุด +2 ขั้น'}
                         </span>
                         <span className="text-[11px] font-bold text-stone-300/90 tabular-nums whitespace-nowrap">
                           ขั้น {myState.step}/25
@@ -4458,21 +4578,26 @@ export const TeamController: React.FC = () => {
                       </div>
                     </div>
 
-                    {/* ZONE 2 — Clean Unboxed Question & Clue Stage (Zero Card Wrapper, Appears ONCE) */}
+                    {/* ZONE 2 — Clean Unboxed Question, Clue & Short Instruction Micro-Line */}
                     {lms.phase !== 'CHAMPION' && (
-                      <div className="relative z-10 px-1 pt-1 space-y-2">
-                        <h2 className="text-lg font-bold text-stone-50 leading-snug">
+                      <div className="relative z-10 px-1 pt-1 space-y-1.5">
+                        <h2 className="text-lg sm:text-xl font-bold text-stone-50 leading-snug">
                           {p2Q.questionText}
                         </h2>
-                        {p2Q.clueText && (
+                        {cleanClue && (
                           <p
                             className={`text-xs font-semibold leading-relaxed ${
                               isGhostRole ? 'text-sky-200/85' : 'text-amber-300/85'
                             }`}
                           >
-                            💡 คำใบ้: {p2Q.clueText.replace(/^คำใบ้\s*:\s*/i, '')}
+                            💡 คำใบ้: {cleanClue}
                           </p>
                         )}
+                        <p className="text-[11px] font-bold text-stone-300/80">
+                          {isGhostRole
+                            ? '👻 สิทธิ์วิญญาณ 3 ข้อ · แตะเลือกเฉพาะข้อที่ใช่ (ตัดสินใจถูกข้อละ +1 ขั้น)'
+                            : 'แตะเลือกเฉพาะข้อที่ใช่ (ไม่เลือกก็ได้) · ตัดสินใจถูกข้อละ +1 ขั้น'}
+                        </p>
                         <div
                           className={`h-px w-full ${
                             isGhostRole
@@ -4483,7 +4608,7 @@ export const TeamController: React.FC = () => {
                       </div>
                     )}
 
-                    {/* ZONE 3 — Bespoke Carved Statement Rows OR Champion / Submitted Summary */}
+                    {/* ZONE 3 — Large Tactile Toggle Choice Tiles OR Champion / Locked Receipt */}
                     {lms.phase === 'CHAMPION' ? (
                       <div className="relative z-10 flex-1 flex flex-col items-center justify-center py-10 text-center space-y-3">
                         <div className="text-6xl drop-shadow-[0_0_24px_rgba(246,199,106,0.85)]">🏆</div>
@@ -4492,162 +4617,109 @@ export const TeamController: React.FC = () => {
                           {teams[lms.winnerTeamId || 'team1']?.name}!
                         </h3>
                       </div>
-                    ) : mySubmission && lms.phase === 'PART2_QUESTION' ? (
-                      <div className="relative z-10 flex-1 flex flex-col justify-center gap-4 py-4">
-                        <div className="text-center space-y-1.5">
-                          <CheckCircle2 className="w-12 h-12 text-emerald-400 mx-auto" />
-                          <div className="text-lg font-black text-emerald-300">
-                            ✅ ส่งคำตอบแล้ว · รอเปิดเฉลยบนจอใหญ่
-                          </div>
-                        </div>
-                        <div className="divide-y divide-white/10 border-y border-white/10">
-                          {visibleStatements.map((st) => {
-                            const submittedVal = String(mySubmission.value || '');
-                            const pickedTrue =
-                              submittedVal !== 'NONE' &&
-                              submittedVal.split(',').includes(String(st.index));
-                            return (
-                              <div key={st.index} className="py-2.5 flex items-center justify-between gap-3">
-                                <span className="text-xs font-semibold text-stone-200 line-clamp-2 flex-1">
-                                  {st.index + 1}. {st.text}
-                                </span>
-                                <span
-                                  className={`shrink-0 px-2.5 py-1 rounded-lg text-xs font-black ${
-                                    pickedTrue
-                                      ? 'bg-emerald-600/80 text-white'
-                                      : 'bg-rose-700/80 text-white'
-                                  }`}
-                                >
-                                  {pickedTrue ? '✓ จริง' : '✕ เท็จ'}
-                                </span>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      </div>
                     ) : pendingSubmission && lms.phase === 'PART2_QUESTION' ? (
                       <div className="relative z-10 flex-1 flex flex-col items-center justify-center py-10 text-center gap-2">
                         <Loader2 className="w-10 h-10 text-amber-400 animate-spin" />
                         <div className="text-lg font-black text-white">กำลังส่งคำตอบ...</div>
                       </div>
                     ) : (
-                      <div className="relative z-10 flex-1 flex flex-col justify-start divide-y divide-white/10">
-                        {statements.map((st) => {
-                          const isHidden = hiddenIdx === st.index;
-                          const choice = part2Answers[st.index];
-                          if (isHidden) {
-                            return (
-                              <div
-                                key={st.index}
-                                className="py-3 px-1 flex items-center gap-2.5 text-stone-500 text-xs font-semibold"
-                              >
-                                <span className="w-6 h-6 rounded-full bg-white/5 border border-white/10 flex items-center justify-center text-[11px] shrink-0">
-                                  🔒
-                                </span>
-                                <span>ข้อ {st.index + 1} · ถูกปิดในความมืด (เห็นเฉพาะวิญญาณพ้นหมอก)</span>
-                              </div>
-                            );
-                          }
-                          return (
-                            <div key={st.index} className="py-3 space-y-2.5">
-                              <div className="flex items-start gap-2.5">
-                                <span
-                                  className={`w-6 h-6 rounded-full font-black text-xs flex items-center justify-center shrink-0 mt-0.5 ${
-                                    isGhostRole
-                                      ? 'bg-sky-950/90 border border-sky-400/50 text-sky-200'
-                                      : 'bg-amber-950/90 border border-amber-400/50 text-amber-200'
-                                  }`}
-                                >
-                                  {st.index + 1}
-                                </span>
-                                <p className="text-[15px] font-semibold leading-snug text-stone-100 flex-1">
-                                  {st.text}
-                                </p>
-                              </div>
-
-                              {/* Unified Tactile Segmented Toggle Pill (Sunken Obsidian Track) */}
-                              <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-black/45 border border-white/10">
-                                <button
-                                  type="button"
-                                  disabled={!unlocked}
-                                  onClick={() =>
-                                    setPart2Answers((prev) => ({ ...prev, [st.index]: true }))
-                                  }
-                                  className={`min-h-[44px] rounded-lg font-black text-sm transition-all duration-150 active:scale-[0.98] cursor-pointer disabled:cursor-not-allowed ${
-                                    choice === true
-                                      ? 'bg-emerald-600/90 text-white shadow-[0_0_16px_rgba(16,185,129,0.45)]'
-                                      : choice === false
-                                      ? 'bg-white/[0.03] text-stone-500 hover:text-stone-300'
-                                      : 'bg-white/[0.06] text-stone-200 hover:bg-emerald-950/60'
-                                  }`}
-                                >
-                                  ✓ จริง
-                                </button>
-                                <button
-                                  type="button"
-                                  disabled={!unlocked}
-                                  onClick={() =>
-                                    setPart2Answers((prev) => ({ ...prev, [st.index]: false }))
-                                  }
-                                  className={`min-h-[44px] rounded-lg font-black text-sm transition-all duration-150 active:scale-[0.98] cursor-pointer disabled:cursor-not-allowed ${
-                                    choice === false
-                                      ? 'bg-rose-700/90 text-white shadow-[0_0_16px_rgba(225,29,72,0.45)]'
-                                      : choice === true
-                                      ? 'bg-white/[0.03] text-stone-500 hover:text-stone-300'
-                                      : 'bg-white/[0.06] text-stone-200 hover:bg-rose-950/60'
-                                  }`}
-                                >
-                                  ✕ เท็จ
-                                </button>
-                              </div>
+                      <div className="relative z-10 flex-1 flex flex-col justify-start gap-3 pt-1">
+                        {confirmedSub && lms.phase === 'PART2_QUESTION' && (
+                          <div className="rounded-xl bg-emerald-950/75 border border-emerald-400/50 px-3.5 py-2.5 flex items-center gap-2.5">
+                            <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0" />
+                            <div className="text-xs sm:text-sm font-black text-emerald-200 leading-snug">
+                              {confirmed1BasedNums.length > 0
+                                ? `✅ ล็อกคำตอบแล้ว: เลือกข้อ ${confirmed1BasedNums.join(', ')}`
+                                : '✅ ล็อกคำตอบแล้ว: ไม่เลือกข้อไหนเลย · รอเฉลยบนจอใหญ่'}
                             </div>
+                          </div>
+                        )}
+
+                        {visibleStatements.map((st) => {
+                          const isSelected = confirmedSub
+                            ? confirmedIndices.includes(st.index)
+                            : part2Answers[st.index] === true;
+                          return (
+                            <button
+                              key={st.index}
+                              type="button"
+                              disabled={isLockedPhase}
+                              onClick={() => {
+                                if (isLockedPhase) return;
+                                setPart2Answers((prev) => ({
+                                  ...prev,
+                                  [st.index]: !prev[st.index],
+                                }));
+                              }}
+                              className={`w-full min-h-[68px] px-3.5 py-3 rounded-2xl border text-left flex items-center justify-between gap-3 transition-all duration-150 active:scale-[0.98] disabled:cursor-not-allowed ${
+                                isSelected
+                                  ? isGhostRole
+                                    ? 'bg-gradient-to-r from-sky-950/95 via-indigo-950/90 to-violet-950/90 border-sky-300/90 shadow-[0_0_24px_rgba(56,189,248,0.45)]'
+                                    : 'bg-gradient-to-r from-amber-950/90 via-emerald-950/85 to-[#1F2418]/95 border-amber-300/90 shadow-[0_0_24px_rgba(245,158,11,0.42)]'
+                                  : 'bg-[#121018]/85 border-white/15 hover:border-white/30 text-stone-200'
+                              } ${confirmedSub ? 'opacity-90' : ''}`}
+                            >
+                              {/* Left: Embossed Number Medallion */}
+                              <span
+                                className={`w-9 h-9 rounded-full font-black text-sm flex items-center justify-center shrink-0 border ${
+                                  isSelected
+                                    ? isGhostRole
+                                      ? 'bg-sky-400 text-slate-950 border-sky-200'
+                                      : 'bg-amber-400 text-[#120D0D] border-amber-200'
+                                    : 'bg-white/[0.06] text-stone-300 border-white/15'
+                                }`}
+                              >
+                                {st.index + 1}
+                              </span>
+
+                              {/* Center: Crisp Bold Option Text */}
+                              <span
+                                className={`flex-1 text-base sm:text-lg font-semibold leading-snug ${
+                                  isSelected ? 'text-white' : 'text-stone-100'
+                                }`}
+                              >
+                                {st.text}
+                              </span>
+
+                              {/* Right: Unmistakable State Chip */}
+                              <span
+                                className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-black whitespace-nowrap flex items-center gap-1 ${
+                                  isSelected
+                                    ? isGhostRole
+                                      ? 'bg-sky-300 text-slate-950 shadow-sm'
+                                      : 'bg-emerald-400 text-slate-950 shadow-sm'
+                                    : 'bg-black/45 text-stone-400 border border-white/10'
+                                }`}
+                              >
+                                {isSelected ? '✓ เลือก' : '○ ไม่เลือก'}
+                              </span>
+                            </button>
                           );
                         })}
                       </div>
                     )}
 
-                    {/* ZONE 4 — Sticky Frosted Gothic Confirm Footer */}
+                    {/* ZONE 4 — Always-Active Sticky Dynamic Confirm Footer (Supports 0 Selections Cleanly!) */}
                     {lms.phase !== 'CHAMPION' &&
-                      !(mySubmission && lms.phase === 'PART2_QUESTION') &&
+                      !(confirmedSub && lms.phase === 'PART2_QUESTION') &&
                       !(pendingSubmission && lms.phase === 'PART2_QUESTION') && (
-                      <div className="fixed inset-x-0 bottom-0 z-30 px-4 pt-2.5 pb-3.5 bg-[#0D0A10]/90 backdrop-blur-md border-t border-white/10">
-                        <div className="max-w-lg mx-auto space-y-2">
-                          <div className="flex items-center justify-center gap-2 text-[11px] font-bold text-stone-300">
-                            <span className="tracking-widest">
-                              {visibleStatements.map((st) => (
-                                <span
-                                  key={st.index}
-                                  className={`mx-0.5 ${
-                                    typeof part2Answers[st.index] === 'boolean'
-                                      ? isGhostRole
-                                        ? 'text-sky-300'
-                                        : 'text-amber-300'
-                                      : 'text-stone-600'
-                                  }`}
-                                >
-                                  {typeof part2Answers[st.index] === 'boolean' ? '●' : '○'}
-                                </span>
-                              ))}
-                            </span>
-                            <span className="tabular-nums">
-                              {answeredCount} / {requiredCount} ข้อ
-                            </span>
-                          </div>
+                      <div className="fixed inset-x-0 bottom-0 z-30 px-4 pt-2.5 pb-3.5 bg-[#0D0A10]/92 backdrop-blur-md border-t border-white/10">
+                        <div className="max-w-lg mx-auto">
                           <SafeActionButton
                             type="button"
-                            disabled={!unlocked || !allVisibleAnswered || isAnyActionPending}
+                            disabled={!unlocked || isAnyActionPending}
                             loadingText="กำลังส่งคำตอบ..."
                             onClick={() => {
-                              if (!unlocked || !allVisibleAnswered) return;
+                              if (!unlocked) return;
                               submitTeamAnswer(
                                 selectedTeamId,
-                                trueIndices.length === 0 ? 'NONE' : trueIndices.join(',')
+                                selectedIndices.length === 0 ? 'NONE' : selectedIndices.join(',')
                               );
                             }}
-                            className={`w-full min-h-[50px] py-3 rounded-xl font-black text-base transition-all duration-150 active:scale-[0.98] ${
+                            className={`w-full min-h-[52px] py-3 rounded-xl font-black text-base transition-all duration-150 active:scale-[0.98] ${
                               isG4TimerExpired
-                                ? 'bg-rose-950/80 text-rose-300 border border-rose-500/40'
-                                : !allVisibleAnswered
+                                ? 'bg-rose-950/85 text-rose-300 border border-rose-500/40'
+                                : !unlocked
                                 ? 'bg-white/[0.07] text-stone-400 border border-white/10'
                                 : isGhostRole
                                 ? 'bg-gradient-to-r from-sky-400 via-cyan-300 to-violet-400 text-slate-950 shadow-[0_0_24px_rgba(56,189,248,0.5)]'
@@ -4655,10 +4727,12 @@ export const TeamController: React.FC = () => {
                             }`}
                           >
                             {isG4TimerExpired
-                              ? '⏱️ หมดเวลาแล้ว'
-                              : !allVisibleAnswered
-                              ? `เลือก จริง/เท็จ อีก ${remainingCount} ข้อ`
-                              : `🔒 ยืนยันคำตอบ (${requiredCount}/${requiredCount})`}
+                              ? '⏱️ หมดเวลา (-1 ขั้น)'
+                              : !unlocked
+                              ? '⏳ รอ Admin เปิดเวลา...'
+                              : sorted1BasedNums.length === 0
+                              ? '🔒 ยืนยัน (ไม่เลือกข้อไหนเลย)'
+                              : `🔒 ยืนยัน (เลือกข้อ ${sorted1BasedNums.join(', ')})`}
                           </SafeActionButton>
                         </div>
                       </div>

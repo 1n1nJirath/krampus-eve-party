@@ -65,6 +65,12 @@ import {
 } from '../data/initialData';
 import { soundFX } from '../utils/sound';
 import { sanitizeGameState } from '../logic/sanitizeState';
+import {
+  getAutoCheckpointStageKey,
+  loadPersistedUndoStack,
+  saveAutoCheckpoint,
+  savePersistedUndoSnapshot,
+} from '../logic/emergencyRecovery';
 import { bgmEngine } from '../utils/bgm';
 import {
   advanceSnakeDraftTurn,
@@ -1003,6 +1009,7 @@ interface GameContextValue {
   toggleBgm: () => void;
   silenceAllAudio: () => void;
   resetAllGameData: () => void;
+  applyEmergencyState: (nextState: KrampusGameState) => void;
   // Admin Show Director, Intermission, Rules Pause, Timer Controls, Undo & Presence
   undoCount: number;
   undoHostTransition: () => boolean;
@@ -1246,8 +1253,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   // Host-only state broadcast helper (never called from /play or /display)
   // Always broadcasts over BOTH local BroadcastChannel (0ms same-device sync) AND Cloud (Firebase/Supabase)
   const broadcastAuthoritativeState = useCallback(
-    (stamped: KrampusGameState) => {
-      if (clientRoleRef.current !== 'HOST') return;
+    (stamped: KrampusGameState, allowEmergencyOverride: boolean = false) => {
+      if (clientRoleRef.current !== 'HOST' && !allowEmergencyOverride) return;
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(stamped));
       } catch {
@@ -1378,8 +1385,12 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   );
 
   // Host-only circular Undo stack (never transmitted inside STATE_SYNC) & realtime team presence
-  const hostUndoStackRef = useRef<KrampusGameState[]>([]);
-  const [undoCount, setUndoCount] = useState(0);
+  const hostUndoStackRef = useRef<KrampusGameState[]>(
+    typeof window !== 'undefined' && resolveClientRole(window.location.pathname, window.location.hash) === 'HOST'
+      ? loadPersistedUndoStack().map((entry) => entry.state)
+      : []
+  );
+  const [undoCount, setUndoCount] = useState(() => hostUndoStackRef.current.length);
   const [teamHeartbeats, setTeamHeartbeats] = useState<Partial<Record<TeamId, number>>>({});
 
   // Authoritative state commit (HOST only)
@@ -1397,8 +1408,14 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (!options?.skipUndo && !(options?.debounceBroadcastMs && options.debounceBroadcastMs > 0)) {
         hostUndoStackRef.current = pushHostUndoSnapshot(hostUndoStackRef.current, prev, 8);
         setUndoCount(hostUndoStackRef.current.length);
+        savePersistedUndoSnapshot(prev, 5);
       }
       const stamped = stampNextState(prev, next, Date.now());
+      const prevStageKey = getAutoCheckpointStageKey(prev);
+      const nextStageKey = getAutoCheckpointStageKey(stamped);
+      if (nextStageKey && nextStageKey !== prevStageKey) {
+        saveAutoCheckpoint(stamped);
+      }
       stateRef.current = stamped;
       setState(stamped);
 
@@ -1686,6 +1703,9 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setActionSyncError(
           'รหัส Token ไม่ตรงกับเครื่อง Host — กรุณาสแกน QR ใหม่จากหน้า /admin'
         );
+        triggerHaptic('ERROR');
+      } else if (payload.reason === 'ALREADY_LOCKED') {
+        setActionSyncError('ทีมนี้ยืนยันคำตอบไปแล้ว (ไม่สามารถเปลี่ยนได้)');
         triggerHaptic('ERROR');
       } else if (payload.reason === 'PROFILE_LOCKED') {
         setActionSyncError('ชื่อทีมและรายชื่อสมาชิกถูกล็อกแล้วเนื่องจากเกมเริ่มแล้ว');
@@ -5142,7 +5162,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         ...next.round,
         id: `lms-p2-q${nextIdx}-${now}`,
         title: `ช่วงที่ 2 • ข้อที่ ${nextIdx + 1}: บันไดสู่บัลลังก์ 25 ขั้น`,
-        subtitle: q.clueText || 'เลือกข้อที่เป็นความจริง (ถูก +1 ขั้น/ข้อ)',
+        subtitle: (q.clueText || '').replace(/^(?:💡\s*)?(?:คำใบ้|เบาะแส)\s*[:：]\s*/i, '').trim() || 'แตะเลือกเฉพาะข้อที่ใช่ (ตัดสินใจถูกข้อละ +1 ขั้น)',
         questionText: q.questionText,
         choiceCount: 3,
         durationSeconds: durSec,
@@ -5946,8 +5966,20 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const stamped = stampNextState(prev, nextRaw, Date.now());
     stateRef.current = stamped;
     setState(stamped);
-    broadcastAuthoritativeState(stamped);
+    broadcastAuthoritativeState(stamped, true);
   }, [broadcastAuthoritativeState]);
+
+  const applyEmergencyState = useCallback(
+    (nextRaw: KrampusGameState) => {
+      const prev = stateRef.current;
+      const sanitized = sanitizeGameState(nextRaw);
+      const stamped = stampNextState(prev, sanitized, Date.now());
+      stateRef.current = stamped;
+      setState(stamped);
+      broadcastAuthoritativeState(stamped, true);
+    },
+    [broadcastAuthoritativeState]
+  );
 
   // Register global Layer-3 Live Operator Emergency Rescue bridge for StageErrorBoundary
   useEffect(() => {
@@ -6176,6 +6208,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         toggleBgm,
         silenceAllAudio,
         resetAllGameData,
+        applyEmergencyState,
         undoCount,
         undoHostTransition,
         toggleGlobalRulesOverlay,

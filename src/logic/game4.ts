@@ -184,18 +184,42 @@ export function triggerKrampusDeathDiceRoll(
   return resolveGame4Minigame(state, now, rng);
 }
 
+export function cleanPart2ClueText(clue?: string | null): string {
+  if (!clue) return '';
+  return clue.replace(/^(?:(?:💡\s*)?(?:คำใบ้|เบาะแส)\s*[:：]\s*)+/i, '').trim();
+}
+
 export function getPart2Statements(q: LastManPart2Question): LastManPart2Statement[] {
   if (q.statements && q.statements.length === 3) {
-    return q.statements;
+    return q.statements.map((st, idx) => {
+      const matched = typeof st.isMatch === 'boolean' ? st.isMatch : Boolean(st.isTrue);
+      return {
+        index: idx as 0 | 1 | 2,
+        text: st.text,
+        isMatch: matched,
+        isTrue: matched,
+      };
+    });
   }
   return ([0, 1, 2] as const).map((idx) => {
-    const ch = q.choices[idx];
+    const ch = q.choices?.[idx];
+    const matched = ch?.key === q.correctKey;
     return {
       index: idx,
-      text: ch?.label || `ข้อความที่ ${idx + 1}`,
-      isTrue: ch?.key === q.correctKey,
+      text: ch?.label || `ตัวเลือกที่ ${idx + 1}`,
+      isMatch: matched,
+      isTrue: matched,
     };
   });
+}
+
+/**
+ * Part 2 eligible choice indices by role:
+ * - Living team (!isGhost): indices [0, 1] (2 options, max +2 steps)
+ * - Ghost team (isGhost): indices [0, 1, 2] (3 options, max +3 steps)
+ */
+export function getPart2EligibleIndices(isGhost: boolean): Array<0 | 1 | 2> {
+  return isGhost ? [0, 1, 2] : [0, 1];
 }
 
 export function getAutoMatchedMinigamePool(kfCount: number): LastManMinigameId[] {
@@ -244,10 +268,11 @@ export function isTeamTwoChoiceRestricted(
   lms: NonNullable<KrampusGameState['round']['lastMan']>,
   tid: TeamId
 ): boolean {
-  const ts = lms.teamStates[tid];
+  const ts = lms.teamStates?.[tid];
   if (!ts) return true;
-  if (!ts.isGhost) return true; // Living teams always see 2 statements (max +2)
-  return Boolean(ts.isDarkFogged || ts.step <= lms.krampusStep);
+  // Living teams always evaluate indices [0, 1] (2 options, max +2);
+  // Ghost teams always evaluate indices [0, 1, 2] (3 options, max +3).
+  return !ts.isGhost;
 }
 
 export function generateHiddenStatementsMap(
@@ -261,29 +286,42 @@ export function generateHiddenStatementsMap(
 }
 
 /**
- * Evaluates a team's Part 2 True/False submission strictly on visible statements.
- * - Checked = TRUE, Unchecked = FALSE.
- * - Each correctly evaluated visible statement = +1 step.
- * - No submission = -1 step (clamped >= 0).
+ * Evaluates a team's Part 2 "Select / Don't Select" submission strictly on eligible choices
+ * using Option 1 (Exact Decision Match per Eligible Choice):
+ * - For each eligible index i:
+ *   - isSelected === isMatch => +1 step (both "ใช่ + เลือก" and "ไม่ใช่ + ไม่เลือก" earn +1 step!)
+ *   - else => +0 steps
+ * - Intentional empty confirmed submission (`selectedIndices: []`) is 100% VALID.
+ * - Unconfirmed / timeout (`selectedIndices === null`) => -1 step (clamped >= 0).
  */
 export function evaluatePart2Statements(
   statements: LastManPart2Statement[],
   hiddenIndex: 0 | 1 | 2 | null,
   checkedIndices: number[] | null
 ): { stepsClimbed: number; correctCount: number; visibleCount: number } {
+  const visible = hiddenIndex === null ? statements : statements.filter((s) => s.index !== hiddenIndex);
   if (checkedIndices === null) {
-    return { stepsClimbed: -1, correctCount: 0, visibleCount: hiddenIndex === null ? 3 : 2 };
+    return { stepsClimbed: -1, correctCount: 0, visibleCount: visible.length };
   }
   const checkedSet = new Set(checkedIndices);
-  const visible = statements.filter((s) => s.index !== hiddenIndex);
   let correctCount = 0;
   visible.forEach((s) => {
-    const teamThinksTrue = checkedSet.has(s.index);
-    if (teamThinksTrue === s.isTrue) {
+    const isSelected = checkedSet.has(s.index);
+    const isMatch = typeof s.isMatch === 'boolean' ? s.isMatch : Boolean(s.isTrue);
+    if (isSelected === isMatch) {
       correctCount += 1;
     }
   });
   return { stepsClimbed: correctCount, correctCount, visibleCount: visible.length };
+}
+
+export function evaluatePart2Selection(
+  statements: LastManPart2Statement[],
+  isGhost: boolean,
+  selectedIndices: number[] | null
+): { stepsClimbed: number; correctCount: number; visibleCount: number } {
+  const hiddenIndex: 0 | 1 | 2 | null = isGhost ? null : 2;
+  return evaluatePart2Statements(statements, hiddenIndex, selectedIndices);
 }
 
 /**
@@ -751,7 +789,7 @@ export function resolveGame4Part2Round(
     answeredMsMap[tid] = sub ? elapsed : null;
 
     let checkedIndices: number[] | null = null;
-    if (sub && sub.value !== undefined && sub.value !== null && sub.value !== '') {
+    if (sub && !sub.isAutoTimeout && sub.value !== undefined && sub.value !== null && sub.value !== '') {
       if (Array.isArray(sub.value)) {
         checkedIndices = sub.value.map(Number).filter((n) => !Number.isNaN(n));
       } else {
@@ -767,8 +805,8 @@ export function resolveGame4Part2Round(
       }
     }
 
-    const restricted = isTeamTwoChoiceRestricted(lms, tid);
-    const hiddenIdx = restricted ? (hiddenMap[tid] ?? 0) : null;
+    // Living (!isGhost): indices [0, 1] (hide index 2); Ghost (isGhost): indices [0, 1, 2]
+    const hiddenIdx: 0 | 1 | 2 | null = ts.isGhost ? null : 2;
     const { stepsClimbed } = evaluatePart2Statements(statements, hiddenIdx, checkedIndices);
     climbedMap[tid] = stepsClimbed;
 

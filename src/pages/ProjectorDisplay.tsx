@@ -1975,6 +1975,7 @@ export const ProjectorDisplay: React.FC = () => {
                     lms={lms}
                     teams={teams}
                     question={p2Q}
+                    submissions={state.submissions}
                     getAuthoritativeNow={getAuthoritativeNow}
                   />
                 )}
