@@ -198,9 +198,14 @@ export function getStoredTeamSessionToken(teamId: TeamId): string | undefined {
   try {
     // Always prefer a fresh URL ?token=... over stale sessionStorage/localStorage cache
     const params = new URLSearchParams(window.location.search);
-    const urlTeam = params.get('team');
+    const rawUrlTeam = params.get('team')?.trim().toLowerCase();
+    const normalizedUrlTeam = rawUrlTeam
+      ? rawUrlTeam.startsWith('team')
+        ? rawUrlTeam
+        : `team${rawUrlTeam}`
+      : null;
     const urlToken = params.get('token')?.trim().toUpperCase();
-    if (urlToken && (!urlTeam || urlTeam === teamId)) {
+    if (urlToken && (!normalizedUrlTeam || normalizedUrlTeam === teamId)) {
       storeTeamSessionToken(teamId, urlToken);
       return urlToken;
     }
@@ -1981,6 +1986,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         const stateSyncRef = ref(db, 'rooms/krampus_eve_room/stateSync');
         const requestStateRef = ref(db, 'rooms/krampus_eve_room/requestState');
         const playerActionsRef = ref(db, 'rooms/krampus_eve_room/playerActions');
+        const acksRef = ref(db, 'rooms/krampus_eve_room/acks');
         const rejectionsRef = ref(db, 'rooms/krampus_eve_room/rejections');
         const cloudSwitchRef = ref(db, 'rooms/krampus_eve_room/activeCloudConfig');
 
@@ -2056,7 +2062,10 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
             } else if (rawVal?.teamId && rawVal?.type) {
               ev = rawVal as PlayerActionEvent;
             }
-            if (ev && ev.teamId && ev.type) {
+            const ts = Number(rawVal?.timestamp || ev?.clientTimestamp || 0);
+            const isStaleHeartbeat =
+              ev?.type === 'PLAYER_HEARTBEAT' && ts > 0 && Date.now() - ts > 15000;
+            if (ev && ev.teamId && ev.type && !isStaleHeartbeat) {
               handleIncomingPlayerActionRef.current(ev);
             }
             remove(snap.ref).catch(() => {});
@@ -2078,7 +2087,6 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
               applyIncomingStateRef.current(incomingState, payload.serverNow);
             }
           });
-          const acksRef = ref(db, 'rooms/krampus_eve_room/acks');
           onChildAdded(acksRef, (snap) => {
             if (unmounted) return;
             const ack = snap.val();
@@ -2139,6 +2147,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
           off(stateSyncRef);
           off(requestStateRef);
           off(playerActionsRef);
+          off(acksRef);
           off(rejectionsRef);
           off(cloudSwitchRef);
           firebaseDbRef.current = null;
@@ -2283,6 +2292,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       // ignore invalid supabase url
     }
   }, [
+    clientRole,
     supabaseConfig.enabled,
     supabaseConfig.url,
     supabaseConfig.anonKey,
