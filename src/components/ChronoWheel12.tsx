@@ -921,7 +921,7 @@ export const ChronoWheel12: React.FC<ChronoWheel12Props> = ({
               <BombSvgIcon className="w-6 h-6" />
               <div>
                 <span className="font-black text-[#FF7B7B]">กับดัก</span>{' '}
-                <span className="text-[#E5D5C5]">ไว้ปาใส่บ้านอื่น</span>
+                <span className="text-[#E5D5C5]">ไว้ปาใส่ทีมอื่น</span>
               </div>
             </div>
             <div className="flex items-center gap-3">

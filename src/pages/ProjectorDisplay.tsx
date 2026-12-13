@@ -1776,8 +1776,8 @@ export const ProjectorDisplay: React.FC = () => {
                                     ✓ รอด (+
                                     {active.filter(
                                       (x) =>
-                                        !lms.teamStates[x].isGhost &&
-                                        !lms.teamStates[x].inKillingFloor
+                                        !(lms.teamStates?.[x]?.isGhost ?? false) &&
+                                        !(lms.teamStates?.[x]?.inKillingFloor ?? false)
                                     ).length === 1
                                       ? 500
                                       : 250}{' '}

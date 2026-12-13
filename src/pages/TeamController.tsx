@@ -52,6 +52,7 @@ import {
   formatChronoValue,
   getChronoBrutalEventMeta,
   isTeamRichestRank1,
+  resolveChronoUnitMeta,
   snapChronoYearToGrid,
 } from '../logic/chronoLogic';
 import { formatMemberTag, normalizeTeamMembers } from '../logic/rosterLogic';
@@ -2171,7 +2172,13 @@ export const TeamController: React.FC = () => {
             const chronoPhase = round.chronoPhase || 'YEAR_GUESS';
             const minY = round.yearMin ?? (round.yearUnit === 'BE' ? 2520 : 1980);
             const maxY = round.yearMax ?? (round.yearUnit === 'BE' ? 2569 : 2026);
-            const unitLabel = maxY < 1000 ? '' : round.yearUnit === 'BE' ? 'พ.ศ.' : 'ค.ศ.';
+            const chronoUnitMeta = resolveChronoUnitMeta(round);
+            const unitLabel =
+              chronoUnitMeta.answerType === 'year'
+                ? round.yearUnit === 'BE'
+                  ? 'พ.ศ.'
+                  : 'ค.ศ.'
+                : chronoUnitMeta.unitLabel || chronoUnitMeta.shortUnit;
             const netTraps = chronoSub === 'CHRONO_SUB2_TRAP' ? getChronoNetTraps(round, selectedTeamId) : 0;
             const sliderBounds = computeChronoSliderBounds(round, selectedTeamId, netTraps);
             const { lockedParity, step, sliderMin, sliderMax } = sliderBounds;

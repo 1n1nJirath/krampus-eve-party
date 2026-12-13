@@ -36,7 +36,7 @@ const EVENT_VISUAL_SPECS: Record<ChronoBrutalEventId, EventVisualSpec> = {
   MIRROR_CURSE: {
     timingLabel: 'ครามปุสจับได้ · มีผลตอนปากับดัก',
     cleanTitle: 'คำสาปสะท้อนกลับ',
-    leadText: 'ปาใส่บ้านเดียวกันเกิน 2 ลูก ➔ ',
+    leadText: 'ปาใส่ทีมเดียวกันเกิน 2 ลูก ➔ ',
     penaltyHighlight: 'เด้งกลับมาโดนตัวเอง 1 ลูก ทะลุโล่!',
     krampusSpeech: 'ปาเยอะ ระวังโดนเองนะ~',
   },
@@ -415,7 +415,7 @@ export const Game22EventExplainStage: React.FC<Game22EventExplainStageProps> = (
                 <line x1="304" y1="23" x2="18" y2="23" stroke="#F6C76A" strokeWidth="6" strokeDasharray="10 7" markerEnd="url(#rt-arr)" />
               </svg>
               <div className="text-base md:text-xl font-bold text-[#F3E8D2]">
-                บ้านอื่นเล็งปาใส่ได้เต็มที่!
+                ทีมอื่นเล็งปาใส่ได้เต็มที่!
               </div>
             </div>
 
