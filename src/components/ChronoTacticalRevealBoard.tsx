@@ -1,20 +1,21 @@
-import React, { useEffect, useState } from 'react';
+import React, { useMemo } from 'react';
+import { DisplayMode, RoundConfig, Team, TeamId } from '../types/game';
 import {
-  ChronoTeamSummary,
-  DisplayMode,
-  RoundConfig,
-  Team,
-  TeamId,
-} from '../types/game';
-import { getChronoSliderStep, TEAM_ORDER } from '../data/initialData';
-import {
+  buildChronoKillFeedData,
   CHRONO_BRUTAL_EVENTS,
-  getDeterministicLockedParity,
-  isTeamRichestRank1,
+  getChronoShortUnit,
 } from '../logic/chronoLogic';
 import { getDisplayTeamLabel } from '../logic/adminFlowLogic';
 import { MANOR_ASSETS } from '../config/manorAssets';
 import { KRAMPUS_SPRITES } from '../utils/krampusSprites';
+import {
+  Stage1920,
+  TALL_FONT,
+  TEAM_STAGE_COLORS,
+  teamColorSlot,
+  TEXT_ON_ART,
+  VOICE_FONT,
+} from './manor/Stage1920';
 
 interface ChronoTacticalRevealBoardProps {
   round: RoundConfig;
@@ -22,265 +23,445 @@ interface ChronoTacticalRevealBoardProps {
   displayMode?: DisplayMode;
 }
 
-const DEFAULT_SUMMARY: ChronoTeamSummary = {
-  teamId: 'team1',
-  rawTrapsReceived: 0,
-  shieldsActivated: 0,
-  netTrapsReceived: 0,
-  sliderStep: 1,
-};
-
-const HOUSE_ACCENT: Record<TeamId, string> = {
-  team1: '#FCA5A5',
-  team2: '#6EE7B7',
-  team3: '#FDE68A',
-  team4: '#7DD3FC',
-};
-
-function getTeamCharSrc(team: Team | undefined, tid: TeamId): string {
+const charSrc = (team: Team | undefined, tid: TeamId): string => {
   const n = team?.number ?? Number(tid.replace('team', ''));
-  const slot = ((Math.max(1, n) - 1) % 4) + 1;
-  return `/art/char-${slot}.png`;
+  return `/art/char-${teamColorSlot(n) + 1}.png`;
+};
+
+const BombIcon: React.FC<{ size: number }> = ({ size }) => (
+  <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" className="shrink-0">
+    <circle cx="10" cy="14" r="7.5" fill="#B8333D" stroke="#FFF6EA" strokeWidth="1.2" />
+    <path
+      d="M14.5 8.5l3-3M18 4l1.5-1M19.5 6.5H22"
+      stroke="#F6C76A"
+      strokeWidth="2.2"
+      strokeLinecap="round"
+    />
+  </svg>
+);
+
+const ShieldIcon: React.FC<{ size: number; broken?: boolean }> = ({ size, broken }) => (
+  <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" className="shrink-0">
+    <path
+      d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"
+      fill={broken ? '#3A4652' : '#4C86B0'}
+      stroke={broken ? '#FF9A9A' : '#FFF6EA'}
+      strokeWidth="1.2"
+    />
+    {broken && (
+      <path
+        d="M12 4l-2 5 3 2-2 4 2 4"
+        stroke="#FF9A9A"
+        strokeWidth="1.8"
+        fill="none"
+        strokeLinecap="round"
+      />
+    )}
+  </svg>
+);
+
+const CoinIcon: React.FC<{ size: number }> = ({ size }) => (
+  <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" className="shrink-0">
+    <circle cx="12" cy="12" r="9" fill="#F6C76A" stroke="#8E5A22" strokeWidth="1.4" />
+    <circle cx="12" cy="12" r="5.5" fill="none" stroke="#8E5A22" strokeWidth="1.2" />
+  </svg>
+);
+
+function resolveQuestionNumber(round: RoundConfig): number {
+  const m = String(round.presetId || round.title || '').match(/(\d+)\s*$/);
+  if (m) {
+    const parsed = Number(m[1]);
+    if (parsed >= 1 && parsed <= 10) return parsed;
+  }
+  return 1;
 }
 
+/**
+ * Room 2.2 Boxless 2-Column Kill Feed & Net Impact Stage (strict 1920x1080):
+ * - Left (~52%): Staggered live Kill Feed ("ไล่ดูทีละจังหวะ") with dynamic density for > 6 rows.
+ * - Right (~44%): Final Net Impact sorted descending ("โดนจริง หลังหักโล่") with unit-aware handicaps.
+ */
 export const ChronoTacticalRevealBoard: React.FC<ChronoTacticalRevealBoardProps> = ({
   round,
   teams,
 }) => {
-  const rawAttacks = round.chronoRawAttacks || [];
-  const eventEffects = round.chronoEventEffects || [];
-  const teamSummaries = round.chronoTeamSummaries || {};
-
   const activeEventDef = round.chronoActiveEvent
     ? CHRONO_BRUTAL_EVENTS.find((e) => e.id === round.chronoActiveEvent)
     : null;
 
-  const [revealedColumns, setRevealedColumns] = useState<number>(0);
+  const { feedRows, netImpacts } = useMemo(
+    () => buildChronoKillFeedData(round, teams),
+    [round, teams]
+  );
 
-  const revealKey = `${round.id}-${round.chronoPhase}-${rawAttacks.length}-${eventEffects.length}`;
+  const shortUnit = getChronoShortUnit(round);
+  const questionNumber = resolveQuestionNumber(round);
 
-  useEffect(() => {
-    setRevealedColumns(0);
-    const timers: ReturnType<typeof setTimeout>[] = [];
-    for (let i = 1; i <= 4; i++) {
-      timers.push(
-        setTimeout(() => {
-          setRevealedColumns(i);
-        }, i * 260)
-      );
-    }
-    return () => {
-      timers.forEach(clearTimeout);
-    };
-  }, [revealKey]);
+  const teamLabel = (tid: TeamId) => getDisplayTeamLabel(teams[tid], tid);
+  const teamColor = (tid: TeamId) =>
+    TEAM_STAGE_COLORS[teamColorSlot(teams[tid]?.number ?? Number(tid.replace('team', '')))];
+
+  // Dynamic density scaling so > 6 rows (up to 14+) ALWAYS fit inside 1920x1080 with zero clipping
+  const isDense = feedRows.length > 6;
+  const availableFeedHeight = 590;
+  const rowH = isDense
+    ? Math.max(44, Math.min(72, Math.floor(availableFeedHeight / Math.max(1, feedRows.length))))
+    : Math.min(92, Math.floor(availableFeedHeight / Math.max(1, Math.min(6, feedRows.length || 1))));
+  const fs = isDense
+    ? Math.max(24, Math.min(32, Math.round(rowH * 0.48)))
+    : Math.max(30, Math.min(38, Math.round(rowH * 0.44)));
+  const imgH = isDense ? Math.max(36, Math.round(rowH * 0.82)) : Math.round(rowH * 0.84);
+  const iconSize = Math.round(fs * 1.15);
+
+  // Staggered right-column reveal synced to begin cleanly as the left feed finishes
+  const rightBaseDelaySec = Math.min(2.6, feedRows.length * 0.34 + 0.18);
 
   return (
-    <div
-      className="fixed inset-0 z-20 w-full h-screen overflow-hidden select-none bg-[#120D0D] text-[#FFF6EA] flex flex-col justify-between px-[3.5vw] py-[3vh]"
-      style={{ fontFamily: "'IBM Plex Sans Thai Looped', sans-serif" }}
-    >
-      {/* Full-Bleed Atmospheric Dark Mansion Backdrop */}
+    <Stage1920 zIndex={20} background="#160D18">
+      <style>{`
+        @keyframes kf-in{from{opacity:0;transform:translateX(-28px) scale(0.98)}to{opacity:1;transform:none}}
+        @keyframes kf-right-in{from{opacity:0;transform:translateY(22px)}to{opacity:1;transform:none}}
+        @keyframes kf-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+        .kf-in{animation:kf-in 0.46s cubic-bezier(0.22,1,0.36,1) both}
+        .kf-right-in{animation:kf-right-in 0.48s cubic-bezier(0.22,1,0.36,1) both}
+        .kf-float{animation:kf-float 3.4s ease-in-out infinite}
+        @media (prefers-reduced-motion: reduce){.kf-in,.kf-right-in,.kf-float{animation:none !important}}
+      `}</style>
+
+      {/* Moody Dimmed Dark Gothic Cinema Backdrop */}
       <img
         src={MANOR_ASSETS.backgrounds.game2Cinema}
         alt=""
         aria-hidden="true"
-        className="absolute inset-0 w-full h-full object-cover object-center pointer-events-none opacity-40"
+        style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }}
       />
       <div
         aria-hidden="true"
-        className="absolute inset-0 pointer-events-none"
         style={{
+          position: 'absolute',
+          inset: 0,
           background:
-            'radial-gradient(ellipse 85% 75% at 50% 45%, rgba(28,12,18,0.58) 0%, rgba(12,8,10,0.92) 78%, #090608 100%)',
+            'radial-gradient(ellipse 85% 75% at 50% 45%, rgba(28,14,24,0.72) 0%, rgba(16,9,16,0.88) 72%, rgba(11,6,11,0.95) 100%)',
         }}
       />
 
-      {/* TOP FLOATING HEADER + UPPER-RIGHT FREE-STANDING KRAMPUS (Safe from Team 4 Debuff Badge) */}
-      <header className="relative z-10 flex items-start justify-between gap-4 shrink-0">
-        <div
-          className="space-y-1.5"
-          style={{ textShadow: '0 3px 14px rgba(0,0,0,0.95)' }}
+      {/* TOP HEADER ZONE */}
+      <div
+        style={{
+          position: 'absolute',
+          left: 80,
+          top: 48,
+          maxWidth: 1220,
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 4,
+          textShadow: TEXT_ON_ART,
+        }}
+      >
+        <span style={{ fontSize: 32, fontWeight: 800, lineHeight: 1.25, color: '#F6C76A' }}>
+          ห้อง 2 · รอบกับดัก · ข้อ {questionNumber}
+        </span>
+        <span
+          style={{
+            fontFamily: TALL_FONT,
+            fontWeight: 900,
+            fontSize: 92,
+            lineHeight: 1.12,
+            color: '#FFF6EA',
+          }}
         >
-          <div className="flex flex-wrap items-center gap-3">
-            <h2
-              className="font-black text-[#F6C76A] leading-tight"
-              style={{
-                fontFamily: "'Noto Serif Thai', 'IBM Plex Sans Thai Looped', serif",
-                fontSize: 'clamp(1.7rem, 3.1vw, 3.6rem)',
-              }}
-            >
-              ⚔️ สรุปการโจมตี &amp; ป้องกัน
-            </h2>
-            {activeEventDef && (
-              <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-[#4A0E17]/90 border border-[#C89D54] text-xs md:text-base font-black text-[#FFE28A]">
-                <span>{activeEventDef.icon}</span>
-                <span>{activeEventDef.title}</span>
-              </span>
+          ผลการปากับดัก
+        </span>
+        {activeEventDef && (
+          <span style={{ fontSize: 32, fontWeight: 700, lineHeight: 1.3, color: '#E6D8C6' }}>
+            อีเวนต์รอบนี้ ·{' '}
+            <b style={{ fontWeight: 900, color: '#FFE3A8' }}>
+              {activeEventDef.icon} {activeEventDef.title}
+            </b>
+          </span>
+        )}
+      </div>
+
+      {/* TOP-RIGHT PLAYFUL KRAMPUS + TILTED WARM-GOLD SPEECH */}
+      <div
+        style={{
+          position: 'absolute',
+          right: 76,
+          top: 32,
+          display: 'flex',
+          alignItems: 'flex-end',
+          gap: 10,
+        }}
+      >
+        <span
+          style={{
+            display: 'inline-block',
+            fontFamily: VOICE_FONT,
+            fontWeight: 900,
+            fontSize: 38,
+            lineHeight: 1.25,
+            color: '#F6C76A',
+            textShadow: TEXT_ON_ART,
+            transform: 'rotate(-3deg)',
+            marginBottom: 88,
+          }}
+        >
+          &ldquo;ใครโดนบ้างน้า~&rdquo;
+        </span>
+        <img
+          className="kf-float"
+          src={KRAMPUS_SPRITES.gavel}
+          alt="ครามปุส"
+          style={{
+            width: 172,
+            height: 202,
+            objectFit: 'contain',
+            filter: 'drop-shadow(0 12px 24px rgba(0,0,0,0.9))',
+          }}
+        />
+      </div>
+
+      {/* LEFT COLUMN (~52%): ไล่ดูทีละจังหวะ (Staggered Live Kill Feed) */}
+      <span
+        style={{
+          position: 'absolute',
+          left: 80,
+          top: 318,
+          fontWeight: 900,
+          fontSize: 34,
+          lineHeight: 1.3,
+          color: '#F6C76A',
+          textShadow: TEXT_ON_ART,
+        }}
+      >
+        ไล่ดูทีละจังหวะ
+      </span>
+      <div
+        style={{
+          position: 'absolute',
+          left: 80,
+          top: 374,
+          width: 1000,
+          height: availableFeedHeight,
+          overflow: 'hidden',
+          display: 'flex',
+          flexDirection: 'column',
+          justifyContent: 'flex-start',
+          gap: isDense ? 4 : 8,
+        }}
+      >
+        {feedRows.length === 0 && (
+          <span style={{ fontSize: 38, fontWeight: 700, lineHeight: 1.35, color: '#CDBFB0', textShadow: TEXT_ON_ART }}>
+            รอบนี้ไม่มีใครปากับดักเลย
+          </span>
+        )}
+        {feedRows.map((r, i) => (
+          <div
+            key={`${r.kind}-${r.from}-${i}`}
+            className="kf-in"
+            style={{
+              height: rowH,
+              display: 'flex',
+              alignItems: 'center',
+              gap: isDense ? 12 : 16,
+              animationDelay: `${(i * 0.34).toFixed(2)}s`,
+              textShadow: TEXT_ON_ART,
+              whiteSpace: 'nowrap',
+            }}
+          >
+            <img
+              src={charSrc(teams[r.from], r.from)}
+              alt=""
+              aria-hidden="true"
+              style={{ height: imgH, width: Math.round(imgH * 0.85), objectFit: 'contain', flexShrink: 0 }}
+            />
+            <span style={{ fontWeight: 900, fontSize: fs, lineHeight: 1.25, color: teamColor(r.from) }}>
+              {teamLabel(r.from)}
+            </span>
+            {r.kind === 'attack' ? (
+              <>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                  <BombIcon size={iconSize} />
+                  <span
+                    className="tabular-nums"
+                    style={{ fontWeight: 900, fontSize: fs, color: '#FF8A92' }}
+                  >
+                    ×{r.count}
+                  </span>
+                </span>
+                <svg
+                  aria-hidden="true"
+                  width={Math.round(fs * 1.6)}
+                  height={Math.round(fs * 0.78)}
+                  viewBox="0 0 74 34"
+                  className="shrink-0"
+                >
+                  <path
+                    d="M4 17 H62 M50 5 L66 17 L50 29"
+                    fill="none"
+                    stroke="#FF8A92"
+                    strokeWidth="4.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+                <img
+                  src={charSrc(teams[r.to], r.to)}
+                  alt=""
+                  aria-hidden="true"
+                  style={{ height: imgH, width: Math.round(imgH * 0.85), objectFit: 'contain', flexShrink: 0 }}
+                />
+                <span style={{ fontWeight: 900, fontSize: fs, lineHeight: 1.25, color: teamColor(r.to) }}>
+                  {teamLabel(r.to)}
+                </span>
+              </>
+            ) : (
+              <>
+                {r.kind === 'defense' && <ShieldIcon size={iconSize} />}
+                {r.kind === 'shatter' && <ShieldIcon size={iconSize} broken />}
+                {r.kind === 'penalty' && <CoinIcon size={iconSize} />}
+                <span
+                  style={{
+                    fontWeight: 700,
+                    fontSize: fs,
+                    lineHeight: 1.25,
+                    color:
+                      r.kind === 'defense'
+                        ? '#8CC8F0'
+                        : r.kind === 'penalty'
+                        ? '#FDE68A'
+                        : '#FF9A9A',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                  }}
+                >
+                  {r.text}
+                </span>
+              </>
             )}
           </div>
-          <p className="text-sm md:text-base font-bold text-[#E6D8C6]/90">
-            ผลระเบิดสุทธิที่แต่ละทีมได้รับหลังหักลบโล่และอีเวนต์ก่อนเข้าสู่คำถาม
-          </p>
-        </div>
+        ))}
+      </div>
 
-        {/* Krampus cleanly anchored in upper-right margin so he NEVER covers Team 4's bottom debuff badge */}
-        <div className="hidden md:flex items-center gap-2 shrink-0 pr-2 pointer-events-none">
-          <img
-            src={KRAMPUS_SPRITES.cinema}
-            alt="Krampus"
-            className="h-20 xl:h-24 w-auto object-contain drop-shadow-[0_8px_18px_rgba(0,0,0,0.9)]"
-          />
-        </div>
-      </header>
-
-      {/* CENTER: BOXLESS 4-MASCOT TACTICAL LANES (Zero Tall Empty Boxes) */}
-      <main className="relative z-10 flex-1 min-h-0 grid grid-cols-2 xl:grid-cols-4 gap-5 pt-3 pb-2 items-stretch">
-        {TEAM_ORDER.map((tid, colIdx) => {
-          const team = teams[tid];
-          const label = getDisplayTeamLabel(team);
-          const accent = HOUSE_ACCENT[tid];
-          const summary: ChronoTeamSummary = teamSummaries[tid] || {
-            ...DEFAULT_SUMMARY,
-            teamId: tid,
-          };
-          const net = summary.netTrapsReceived;
-          const step = getChronoSliderStep(net);
-          const lockedParity = getDeterministicLockedParity(round, tid);
-          const parityText = lockedParity === 'EVEN' ? 'ล็อกเลขคู่' : 'ล็อกเลขคี่';
-
-          const outgoing = rawAttacks.filter((a) => a.fromTeamId === tid);
-          const incoming = rawAttacks.filter((a) => a.toTeamId === tid);
-          const teamEffects = eventEffects.filter((e) => e.teamId === tid);
-
-          const isShattered =
-            (round.chronoActiveEvent === 'SHIELD_SHATTER' &&
-              summary.shieldsActivated > 1) ||
-            teamEffects.some((e) => e.type === 'SHATTER');
-          const isShieldBlocked =
-            round.chronoActiveEvent === 'RICHEST_TARGET' &&
-            isTeamRichestRank1(teams, tid);
-
-          const isColVisible = colIdx < revealedColumns;
-
-          return (
-            <div
-              key={tid}
-              className={`min-h-0 flex flex-col items-center justify-center gap-3 py-1 px-2 transition-all duration-500 ${
-                isColVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'
-              }`}
-              style={{ textShadow: '0 2px 10px rgba(0,0,0,0.95)' }}
-            >
-              {/* 1. Full-Body Team Character Mascot + Team N Header */}
-              <div className="flex flex-col items-center gap-1 shrink-0">
-                <img
-                  src={getTeamCharSrc(team, tid)}
-                  alt={label}
-                  className="h-24 md:h-32 xl:h-36 w-auto object-contain"
-                  style={{
-                    filter:
-                      net >= 3
-                        ? 'drop-shadow(0 0 18px rgba(239,68,68,0.85))'
-                        : net === 0
-                        ? 'drop-shadow(0 0 16px rgba(52,211,153,0.7))'
-                        : 'drop-shadow(0 8px 16px rgba(0,0,0,0.9))',
-                  }}
-                />
-                <div className="font-black text-xl md:text-2xl tracking-wide" style={{ color: accent }}>
-                  {label}
-                </div>
-              </div>
-
-              {/* 2. Incoming Attacks + Shields + Outgoing (Enlarged for Back-of-Hall Legibility) */}
-              <div className="w-full flex flex-col items-center justify-center gap-2 text-center">
-                {/* Incoming Attacks */}
-                <div className="flex flex-wrap items-center justify-center gap-1.5">
-                  {incoming.length === 0 ? (
-                    <span className="px-4 py-1.5 rounded-full bg-emerald-950/85 border border-emerald-400/60 text-sm md:text-lg font-black text-emerald-200">
-                      💣 ไม่มีคนปาใส่
-                    </span>
-                  ) : (
-                    incoming.map((atk, idx) => (
-                      <span
-                        key={`in-${idx}`}
-                        className="px-4 py-1.5 rounded-full bg-[#4A0E17]/95 border border-rose-400/80 text-sm md:text-lg font-black text-[#FFF6EA]"
-                      >
-                        {getDisplayTeamLabel(teams[atk.fromTeamId as TeamId])} ➔ 💣×{atk.count}
-                      </span>
-                    ))
-                  )}
-                </div>
-
-                {/* Shield & Event Modifiers */}
-                <div className="flex flex-wrap items-center justify-center gap-1.5">
-                  {isShieldBlocked ? (
-                    <span className="px-4 py-1.5 rounded-full bg-rose-950/95 border border-rose-400 text-sm md:text-lg font-black text-rose-200">
-                      👑 ห้ามยกโล่ (อันดับ 1)
-                    </span>
-                  ) : isShattered ? (
-                    <span className="px-4 py-1.5 rounded-full bg-amber-950/95 border border-amber-400 text-sm md:text-lg font-black text-amber-200">
-                      💔 โล่แตก! (ยกเกิน 1)
-                    </span>
-                  ) : summary.shieldsActivated > 0 ? (
-                    <span className="px-4 py-1.5 rounded-full bg-sky-950/95 border border-sky-400/85 text-sm md:text-lg font-black text-sky-200">
-                      🛡️ กันได้ {summary.shieldsActivated}
-                    </span>
-                  ) : (
-                    <span className="text-sm md:text-base font-bold text-[#CDBFB0]/85">
-                      🛡️ ไม่ได้ยกโล่
-                    </span>
-                  )}
-                  {teamEffects.map((eff, i) => (
-                    <span
-                      key={i}
-                      className="px-3 py-1 rounded-full bg-purple-950/95 border border-purple-400/70 text-sm md:text-base font-black text-purple-200"
-                    >
-                      {eff.type === 'REFLECT'
-                        ? '🪞 สะท้อนกลับ'
-                        : eff.type === 'FINE'
-                        ? '🧨 โดนปรับ -300'
-                        : '💔 โล่แตก'}
-                    </span>
-                  ))}
-                </div>
-
-                {/* Outgoing Target */}
-                {outgoing.length > 0 && (
-                  <div className="text-sm md:text-base font-bold text-[#F3E8D2]/90">
-                    🎯{' '}
-                    {outgoing
-                      .map(
-                        (atk) =>
-                          `ปาใส่ ${getDisplayTeamLabel(teams[atk.toTeamId as TeamId])} ×${atk.count}`
-                      )
-                      .join(' · ')}
-                  </div>
-                )}
-              </div>
-
-              {/* 3. Prominent Final Debuff Crest */}
-              <div
-                className={`w-full max-w-[280px] py-3 px-4 rounded-full text-center font-black text-base md:text-xl tracking-wide border-2 shrink-0 ${
-                  net >= 3
-                    ? 'bg-red-800/95 text-white border-yellow-300 shadow-[0_0_24px_rgba(239,68,68,0.65)]'
-                    : net === 2
-                    ? 'bg-amber-700/95 text-white border-amber-300 shadow-[0_0_18px_rgba(245,158,11,0.5)]'
-                    : net === 1
-                    ? 'bg-amber-950/95 text-[#FDE68A] border-[#C89D54] shadow-[0_0_16px_rgba(200,157,84,0.4)]'
-                    : 'bg-emerald-900/95 text-emerald-200 border-emerald-400 shadow-[0_0_16px_rgba(52,211,153,0.4)]'
-                }`}
+      {/* RIGHT COLUMN (~44%): โดนจริง หลังหักโล่ (Final Net Impact Sorted Descending) */}
+      <span
+        style={{
+          position: 'absolute',
+          left: 1140,
+          top: 318,
+          fontWeight: 900,
+          fontSize: 34,
+          lineHeight: 1.3,
+          color: '#F6C76A',
+          textShadow: TEXT_ON_ART,
+        }}
+      >
+        โดนจริง หลังหักโล่
+      </span>
+      <div
+        style={{
+          position: 'absolute',
+          left: 1140,
+          top: 374,
+          width: 700,
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 10,
+        }}
+      >
+        {netImpacts.map(({ teamId, netTraps, handicapText }, idx) => (
+          <div
+            key={teamId}
+            className="kf-right-in"
+            style={{
+              height: 134,
+              display: 'flex',
+              alignItems: 'center',
+              gap: 20,
+              opacity: netTraps === 0 ? 0.68 : 1,
+              animationDelay: `${(rightBaseDelaySec + idx * 0.14).toFixed(2)}s`,
+              textShadow: TEXT_ON_ART,
+            }}
+          >
+            <img
+              src={charSrc(teams[teamId], teamId)}
+              alt={teamLabel(teamId)}
+              style={{
+                height: 114,
+                width: 92,
+                objectFit: 'contain',
+                flexShrink: 0,
+                filter:
+                  netTraps === 0
+                    ? 'saturate(0.55)'
+                    : 'drop-shadow(0 0 14px rgba(220,40,50,0.58))',
+              }}
+            />
+            <div style={{ flexGrow: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 4 }}>
+              <span
+                style={{
+                  fontWeight: 900,
+                  fontSize: 38,
+                  lineHeight: 1.2,
+                  color: teamColor(teamId),
+                  whiteSpace: 'nowrap',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                }}
               >
-                {net >= 3
-                  ? '🔒 ทีละ 10 ปี'
-                  : net === 2
-                  ? '🔒 ทีละ 5 ปี'
-                  : net === 1
-                  ? `🔒 ${parityText} (±2 ปี)`
-                  : `✨ ปลอดภัย! (ทีละ ${step})`}
-              </div>
+                {teamLabel(teamId)}
+              </span>
+              <span
+                style={{
+                  fontWeight: 700,
+                  fontSize: 29,
+                  lineHeight: 1.25,
+                  color: netTraps === 0 ? '#CDBFB0' : '#FFE3A8',
+                  whiteSpace: 'nowrap',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                }}
+              >
+                {handicapText}
+              </span>
             </div>
-          );
-        })}
-      </main>
-    </div>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10, flexShrink: 0 }}>
+              <BombIcon size={54} />
+              <span
+                className="tabular-nums"
+                style={{
+                  fontWeight: 900,
+                  fontSize: 64,
+                  lineHeight: 1,
+                  minWidth: 44,
+                  textAlign: 'right',
+                  color: netTraps === 0 ? '#9E9086' : netTraps >= 3 ? '#FF8A92' : '#FFF6EA',
+                }}
+              >
+                {netTraps}
+              </span>
+            </span>
+          </div>
+        ))}
+      </div>
+
+      {/* BOTTOM CENTERED FOOTER CALLOUT (Unboxed, Unit-Aware) */}
+      <span
+        style={{
+          position: 'absolute',
+          left: 80,
+          right: 80,
+          bottom: 40,
+          textAlign: 'center',
+          fontWeight: 800,
+          fontSize: 36,
+          lineHeight: 1.3,
+          color: '#FFE3A8',
+          textShadow: TEXT_ON_ART,
+        }}
+      >
+        โดนกับดักแล้วยังทายตรงเป๊ะ หรือห่าง 1 {shortUnit} ได้เงิน x2
+      </span>
+    </Stage1920>
   );
 };

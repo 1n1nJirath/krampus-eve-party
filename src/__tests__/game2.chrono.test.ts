@@ -17,6 +17,7 @@ import {
   applyChronoClaimToState,
   applyChronoTrapsToState,
   applyChronoWheelSpinToState,
+  buildChronoKillFeedData,
   calculateOfflineChronoScores,
   calculateSingleChronoChairDelta,
   CHRONO_BRUTAL_EVENTS,
@@ -25,6 +26,7 @@ import {
   cleanupGameSpecificResources,
   computeChronoSliderBounds,
   drawUnusedBrutalEvent,
+  formatChronoHandicapText,
   formatChronoRevealAnswer,
   formatChronoValue,
   getDeterministicLockedParity,
@@ -883,5 +885,64 @@ describe('Suite 3: Game 2 — THE CHRONO CRUSH (12-Wedge Wheel + 11 Gacha Effect
     applyChronoTrapsToState(s, 'team4', { team1: 1 }, 2300);
     expect(s.round.isTimerRunning).toBe(false);
     expect(s.round.timerEndAt).toBeNull();
+  });
+
+  it('builds grouped Kill Feed rows, shield blocks, event penalties, descending Net Impact, and unit-aware handicaps', () => {
+    const yearRound = createRoundFromPreset(DEFAULT_PRESETS.find((p) => p.id === 'tj-4')!);
+    yearRound.chronoRawAttacks = [
+      { fromTeamId: 'team1', toTeamId: 'team2', count: 1 },
+      { fromTeamId: 'team1', toTeamId: 'team2', count: 2 },
+      { fromTeamId: 'team3', toTeamId: 'team4', count: 1 },
+    ];
+    yearRound.chronoTeamSummaries = {
+      team1: { shieldsActivated: 0, effectiveShields: 0, rawTrapsReceived: 0, netTrapsReceived: 0 },
+      team2: { shieldsActivated: 1, effectiveShields: 1, rawTrapsReceived: 3, netTrapsReceived: 2 },
+      team3: { shieldsActivated: 1, effectiveShields: 1, rawTrapsReceived: 0, netTrapsReceived: 0 },
+      team4: { shieldsActivated: 0, effectiveShields: 0, rawTrapsReceived: 1, netTrapsReceived: 1 },
+    };
+    yearRound.chronoEventEffects = [
+      { teamId: 'team4', type: 'FINE', value: -300, description: 'ไม่ยอมปาเลย' },
+    ];
+
+    const result = buildChronoKillFeedData(yearRound, INITIAL_GAME_STATE.teams);
+
+    // Multi-bomb throws from team1 -> team2 (1 + 2 = 3) are grouped into a single attack row
+    const team1To2 = result.feedRows.find((r) => r.kind === 'attack' && r.from === 'team1' && r.to === 'team2');
+    expect(team1To2).toBeDefined();
+    if (team1To2 && team1To2.kind === 'attack') {
+      expect(team1To2.count).toBe(3);
+    }
+
+    // Shield rows reflect actual blocked count vs 0 blocked
+    const team2Shield = result.feedRows.find((r) => r.kind === 'defense' && r.from === 'team2');
+    expect(team2Shield && 'text' in team2Shield ? team2Shield.text : '').toContain('กันได้ 1 ลูก');
+    const team3Shield = result.feedRows.find((r) => r.kind === 'defense' && r.from === 'team3');
+    expect(team3Shield && 'text' in team3Shield ? team3Shield.text : '').toContain('ไม่มีใครปาใส่');
+
+    // Event penalty row (-300 ฿) is emitted
+    const fineRow = result.feedRows.find((r) => r.kind === 'penalty' && r.from === 'team4');
+    expect(fineRow && 'text' in fineRow ? fineRow.text : '').toContain('-300');
+
+    // Net Impact list sorted strictly descending by netTraps (team2: 2, team4: 1, team1: 0, team3: 0)
+    expect(result.netImpacts.map((n) => [n.teamId, n.netTraps])).toEqual([
+      ['team2', 2],
+      ['team4', 1],
+      ['team1', 0],
+      ['team3', 0],
+    ]);
+
+    // Year question handicap uses year unit
+    expect(formatChronoHandicapText(yearRound, 'team2', 2)).toBe('ทายได้ทีละ 5 ปี');
+    expect(formatChronoHandicapText(yearRound, 'team2', 3)).toBe('ทายได้ทีละ 10 ปี');
+    expect(formatChronoHandicapText(yearRound, 'team4', 1)).toMatch(/^ทายได้แค่ปีเลข(คู่|คี่)$/);
+    expect(formatChronoHandicapText(yearRound, 'team1', 0)).toBe('รอด · ทายได้อิสระ');
+
+    // Quantity question NEVER hardcodes "ปี" in handicap
+    const qtyRound = createRoundFromPreset(DEFAULT_PRESETS.find((p) => p.id === 'tj-3')!);
+    expect(formatChronoHandicapText(qtyRound, 'team2', 1)).toMatch(/^ทายได้แค่เลข(คู่|คี่)$/);
+    expect(formatChronoHandicapText(qtyRound, 'team2', 1)).not.toContain('ปี');
+    const qtyHandicap2 = formatChronoHandicapText(qtyRound, 'team2', 2);
+    expect(qtyHandicap2).not.toContain('ปี');
+    expect(qtyHandicap2).toContain('ร้อยล้านเครื่อง');
   });
 });

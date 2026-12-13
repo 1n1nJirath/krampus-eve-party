@@ -1770,3 +1770,143 @@ export function calculateOfflineChronoScores(
 
   return result;
 }
+
+export type ChronoKillFeedRow =
+  | { kind: 'attack'; from: TeamId; to: TeamId; count: number }
+  | { kind: 'defense' | 'shatter' | 'penalty'; from: TeamId; text: string };
+
+export interface ChronoNetImpactEntry {
+  teamId: TeamId;
+  netTraps: number;
+  handicapText: string;
+}
+
+/**
+ * Unit-aware 1-line handicap description for Game 2.2 net bombs hit.
+ * Never hardcodes "ปี" on quantity questions.
+ */
+export function formatChronoHandicapText(
+  round: RoundConfig,
+  teamId: TeamId,
+  netTraps: number
+): string {
+  if (netTraps <= 0) {
+    return 'รอด · ทายได้อิสระ';
+  }
+  const { answerType, unitLabel } = resolveChronoUnitMeta(round);
+  if (netTraps === 1) {
+    const isEven = getDeterministicLockedParity(round, teamId) === 'EVEN';
+    if (answerType === 'year') {
+      return isEven ? 'ทายได้แค่ปีเลขคู่' : 'ทายได้แค่ปีเลขคี่';
+    }
+    return isEven ? 'ทายได้แค่เลขคู่' : 'ทายได้แค่เลขคี่';
+  }
+  const step = netTraps === 2 ? 5 : 10;
+  if (answerType === 'year') {
+    return `ทายได้ทีละ ${step} ปี`;
+  }
+  if (answerType === 'year_diff') {
+    return `ทายได้ทีละ ${step} ${unitLabel || 'ปี'}`;
+  }
+  return unitLabel ? `ทายได้ทีละ ${step} ${unitLabel}` : `ทายได้ทีละ ${step}`;
+}
+
+/**
+ * Builds the grouped Game 2.2 Kill Feed rows (merged per attacker->target pair,
+ * shield blocks/shatters, and event penalties) plus the descending Net Impact list.
+ */
+export function buildChronoKillFeedData(
+  round: RoundConfig,
+  teams: Record<TeamId, Team>
+): {
+  feedRows: ChronoKillFeedRow[];
+  netImpacts: ChronoNetImpactEntry[];
+} {
+  const rawAttacks = round.chronoRawAttacks || [];
+  const eventEffects = round.chronoEventEffects || [];
+  const summaries = round.chronoTeamSummaries || {};
+  const feedRows: ChronoKillFeedRow[] = [];
+
+  // 1. Group bomb throws cleanly per (fromTeamId -> toTeamId) pair
+  const groupedAttackMap = new Map<string, { from: TeamId; to: TeamId; count: number }>();
+  for (const a of rawAttacks) {
+    const count = Number(a.count || 0);
+    if (count <= 0) continue;
+    const from = a.fromTeamId as TeamId;
+    const to = a.toTeamId as TeamId;
+    const key = `${from}->${to}`;
+    const existing = groupedAttackMap.get(key);
+    if (existing) {
+      existing.count += count;
+    } else {
+      groupedAttackMap.set(key, { from, to, count });
+    }
+  }
+  for (const entry of groupedAttackMap.values()) {
+    feedRows.push({ kind: 'attack', from: entry.from, to: entry.to, count: entry.count });
+  }
+
+  // 2. Shield rows & Event / Special Effect rows
+  for (const tid of TEAM_ORDER) {
+    const s = summaries[tid];
+    const fx = eventEffects.filter((e) => e.teamId === tid);
+    const shieldsUsed = s?.shieldsActivated ?? 0;
+    const rawReceived = s?.rawTrapsReceived ?? 0;
+    const shattered =
+      (round.chronoActiveEvent === 'SHIELD_SHATTER' && shieldsUsed > 1) ||
+      fx.some((e) => e.type === 'SHATTER');
+
+    if (round.chronoActiveEvent === 'RICHEST_TARGET' && isTeamRichestRank1(teams, tid)) {
+      feedRows.push({ kind: 'shatter', from: tid, text: 'อันดับ 1 ห้ามยกโล่' });
+    } else if (shattered) {
+      feedRows.push({
+        kind: 'shatter',
+        from: tid,
+        text: `ยกโล่ ${Math.max(2, shieldsUsed)} ใบ โล่แตกหมด`,
+      });
+    } else if (shieldsUsed > 0) {
+      const blocked = Math.min(rawReceived, shieldsUsed);
+      feedRows.push({
+        kind: 'defense',
+        from: tid,
+        text:
+          blocked > 0
+            ? `ยกโล่ ${shieldsUsed} ใบ กันได้ ${blocked} ลูก`
+            : `ยกโล่ ${shieldsUsed} ใบ (ไม่มีใครปาใส่)`,
+      });
+    }
+
+    for (const e of fx) {
+      if (e.type === 'FINE') {
+        const fineAmt = Math.abs(e.value || 300);
+        feedRows.push({
+          kind: 'penalty',
+          from: tid,
+          text: `ไม่ยอมปาเลย โดนหัก -${fineAmt} ฿`,
+        });
+      } else if (e.type === 'REFLECT') {
+        const reflected = Math.abs(e.value || 1);
+        feedRows.push({
+          kind: 'defense',
+          from: tid,
+          text: `สะท้อนกลับ ${reflected} ลูก`,
+        });
+      }
+    }
+  }
+
+  // 3. Final Net Impact sorted descending (tie-break by team1..team4 order)
+  const netImpacts: ChronoNetImpactEntry[] = TEAM_ORDER.map((tid) => {
+    const netTraps = Math.max(0, summaries[tid]?.netTrapsReceived ?? round.chronoTrueTraps?.[tid] ?? 0);
+    return {
+      teamId: tid,
+      netTraps,
+      handicapText: formatChronoHandicapText(round, tid, netTraps),
+    };
+  }).sort((a, b) => {
+    if (b.netTraps !== a.netTraps) return b.netTraps - a.netTraps;
+    return TEAM_ORDER.indexOf(a.teamId) - TEAM_ORDER.indexOf(b.teamId);
+  });
+
+  return { feedRows, netImpacts };
+}
