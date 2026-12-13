@@ -82,11 +82,15 @@ async function main() {
     const captured = [];
 
     async function snapFullPhone(filename) {
-      await playPage.setViewportSize({ width: 390, height: 844 });
+      await cdp.send('Emulation.setDeviceMetricsOverride', {
+        width: 390,
+        height: 844,
+        deviceScaleFactor: 1,
+        mobile: true,
+      });
       await playPage.waitForTimeout(100);
       const fullHeight = await playPage.evaluate(() => {
         let maxH = Math.max(844, document.body?.scrollHeight || 0, document.documentElement?.scrollHeight || 0);
-        // Also measure inner scrollable containers (e.g. flex-1 overflow-y-auto inside h-screen)
         const nodes = document.querySelectorAll('main, div, section');
         for (const el of nodes) {
           const style = window.getComputedStyle(el);
@@ -100,12 +104,16 @@ async function main() {
         }
         return Math.min(2200, Math.ceil(maxH));
       });
-      await playPage.setViewportSize({ width: 390, height: fullHeight });
+      await cdp.send('Emulation.setDeviceMetricsOverride', {
+        width: 390,
+        height: fullHeight,
+        deviceScaleFactor: 1,
+        mobile: true,
+      });
       await playPage.waitForTimeout(160);
 
       const { data } = await cdp.send('Page.captureScreenshot', {
         format: 'png',
-        captureBeyondViewport: true,
       });
       const filePath = path.join(OUT_DIR, filename);
       fs.writeFileSync(filePath, Buffer.from(data, 'base64'));
