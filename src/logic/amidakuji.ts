@@ -1,8 +1,12 @@
 import { AmidakujiOutcome, AmidakujiRung, TeamId } from '../types/game';
 
 export const AMIDAKUJI_LANES = 6; // Lanes 1..6
-export const AMIDAKUJI_ROWS = 8;  // 8 bridge columns (0..7 left-to-right)
+export const AMIDAKUJI_ROWS = 10; // 10 bridge columns (0..9 left-to-right)
 export const AMIDAKUJI_GAPS = 5;  // Gaps 0..4 (gap g connects lane g+1 and g+2)
+/** 7 columns strictly reserved for Krampus's 14-16 chaotic pre-built bridges */
+export const AMIDAKUJI_KRAMPUS_COLS = [0, 2, 3, 5, 6, 8, 9] as const;
+/** 3 spacious dedicated zones (ซ้าย / กลาง / ขวา) left 100% free of Krampus bridges -> 15 guaranteed open '+' slots */
+export const AMIDAKUJI_SPECTATOR_COLS = [1, 4, 7] as const;
 
 export interface AmidakujiTraceResult {
   startLane: number;
@@ -28,9 +32,9 @@ export function canPlaceAmidakujiRung(
 }
 
 /**
- * Generates 15-18 valid non-adjacent base rungs across 8 columns (0..7)
- * guaranteeing every lane (1..6) makes >= 3 vertical turns (never a straight line),
- * and shuffles the 6 outcomes: 3x EXECUTE, 2x SAFE_150, 1x JACKPOT_300.
+ * Generates 14-16 valid non-adjacent Krampus bridges strictly inside the 7 Krampus columns
+ * (`[0, 2, 3, 5, 6, 8, 9]`), leaving the 3 dedicated spectator columns (`[1, 4, 7]`) 100% free
+ * so spectators always have 15 guaranteed diverse '+' slots spanning all 5 track pairs!
  */
 export function generateAmidakujiState(
   rng: () => number = Math.random
@@ -53,14 +57,13 @@ export function generateAmidakujiState(
     [outcomes[i], outcomes[j]] = [outcomes[j], outcomes[i]];
   }
 
-  for (let attempt = 0; attempt < 25; attempt++) {
+  for (let attempt = 0; attempt < 30; attempt++) {
     const rungs: AmidakujiRung[] = [];
-    const targetCount = 15 + Math.floor(rng() * 4); // 15..18 bridges
+    const targetCount = 14 + Math.floor(rng() * 3); // 14..16 bridges strictly in Krampus columns
 
-    // Pass 1: Ensure every column has at least 1-2 bridges
-    for (let row = 0; row < AMIDAKUJI_ROWS; row++) {
-      const wantInCol = row % 2 === 0 ? 2 : 2;
-      for (let k = 0; k < wantInCol; k++) {
+    // Pass 1: Place 2 non-adjacent bridges in each of the 7 Krampus columns (14 bridges)
+    for (const row of AMIDAKUJI_KRAMPUS_COLS) {
+      for (let k = 0; k < 2; k++) {
         const validGaps: number[] = [];
         for (let gap = 0; gap < AMIDAKUJI_GAPS; gap++) {
           if (canPlaceAmidakujiRung(rungs, row, gap)) {
@@ -74,9 +77,9 @@ export function generateAmidakujiState(
       }
     }
 
-    // Pass 2: Top up remaining slots up to targetCount (15..18)
+    // Pass 2: Top up remaining slots strictly inside AMIDAKUJI_KRAMPUS_COLS up to targetCount (14..16)
     const candidates: Array<{ row: number; gap: number }> = [];
-    for (let row = 0; row < AMIDAKUJI_ROWS; row++) {
+    for (const row of AMIDAKUJI_KRAMPUS_COLS) {
       for (let gap = 0; gap < AMIDAKUJI_GAPS; gap++) {
         candidates.push({ row, gap });
       }
@@ -93,11 +96,11 @@ export function generateAmidakujiState(
     }
 
     bestRungs = rungs;
-    // Verify every lane 1..6 makes >= 3 turns (waypoints = start + end + 2*turns >= 8)
+    // Verify every lane 1..6 makes >= 3 vertical turns (waypoints = start + end + 2*turns >= 8)
     const allHaveEnoughTurns = Array.from({ length: AMIDAKUJI_LANES }, (_, i) => i + 1).every(
       (lane) => traceAmidakujiPath(lane, rungs, outcomes).waypoints.length >= 8
     );
-    if (rungs.length >= 15 && rungs.length <= 18 && allHaveEnoughTurns) {
+    if (rungs.length >= 14 && rungs.length <= 16 && allHaveEnoughTurns) {
       break;
     }
   }

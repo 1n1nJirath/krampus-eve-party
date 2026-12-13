@@ -1,6 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Lock } from 'lucide-react';
 import { soundFX } from '../utils/sound';
+import { Team, TeamId } from '../types/game';
+import { getDisplayTeamLabel } from '../logic/adminFlowLogic';
+
+function getDoorTeamCharSrc(team: Team | undefined, tid: TeamId): string {
+  const n = team?.number ?? Number(tid.replace('team', ''));
+  const slot = ((Math.max(1, n) - 1) % 4) + 1;
+  return `/art/char-${slot}.png`;
+}
 
 export interface MansionDoorDisplayProps {
   doorKey: string;
@@ -16,6 +24,8 @@ export interface MansionDoorDisplayProps {
   choiceCount?: number;
   subRound: string;
   isJustOpened?: boolean;
+  openedByTeamId?: TeamId;
+  teams?: Record<TeamId, Team>;
   pickedByBadges?: Array<{ id: string; icon: string; name: string; color?: string; tag?: string }>;
   playDoorSoundOnOpen?: boolean;
   isProjectorMode?: boolean;
@@ -40,6 +50,8 @@ export const MansionDoorDisplayCard: React.FC<MansionDoorDisplayProps> = ({
   choiceCount = 12,
   subRound,
   isJustOpened = false,
+  openedByTeamId,
+  teams,
   pickedByBadges = [],
   playDoorSoundOnOpen = true,
   isProjectorMode = false,
@@ -230,7 +242,7 @@ export const MansionDoorDisplayCard: React.FC<MansionDoorDisplayProps> = ({
             </span>
 
             <span
-              className="relative z-10 text-[10px] xl:text-xs font-black px-2 py-0.5 rounded-full"
+              className="relative z-10 text-[10px] xl:text-xs font-black px-2 py-0.5 rounded-full whitespace-nowrap"
               style={{
                 background: isSafe ? 'rgba(110,231,183,0.18)' : 'rgba(255,138,146,0.18)',
                 color: rankColor,
@@ -238,16 +250,35 @@ export const MansionDoorDisplayCard: React.FC<MansionDoorDisplayProps> = ({
             >
               {subRound === 'SUB3_POLARITY'
                 ? isRank1
-                  ? '🌟 #1'
+                  ? '👑 #1'
                   : isRankLast
                   ? `💀 #${choiceCount}`
                   : `#${rank || '-'}`
                 : isSafe
-                ? '✅ ถูกเป้าหมาย (+200 ฿, +1 🔥)'
-                : '❌ พลาด/กับดัก (-1 🔥)'}
+                ? '✅ +200 ฿ · +1 🔥'
+                : '❌ กับดัก · -1 🔥'}
             </span>
 
-            {pickedByBadges.length > 0 && (
+            {openedByTeamId ? (
+              <div className="relative z-10 mt-0.5 inline-flex items-center gap-1.5 rounded-full bg-[#1C1216]/95 border border-[#F6C76A]/80 pl-0.5 pr-2 py-0.5 shadow-md">
+                <div className="w-7 h-7 xl:w-8 xl:h-8 rounded-full overflow-hidden border border-[#F6C76A] bg-[#2A1B22] shrink-0">
+                  <img
+                    src={getDoorTeamCharSrc(teams?.[openedByTeamId], openedByTeamId)}
+                    alt={getDisplayTeamLabel(teams?.[openedByTeamId], openedByTeamId)}
+                    className="w-full h-full object-cover object-top"
+                  />
+                </div>
+                <span className="text-[10px] xl:text-xs font-black text-[#FFF6EA] whitespace-nowrap">
+                  {getDisplayTeamLabel(teams?.[openedByTeamId], openedByTeamId)}
+                </span>
+              </div>
+            ) : isFullReveal ? (
+              <span className="relative z-10 text-[10px] font-bold text-[#CDBFB0]/60 whitespace-nowrap">
+                ไม่มีทีมเปิด
+              </span>
+            ) : null}
+
+            {pickedByBadges.length > 0 && !openedByTeamId && (
               <div
                 aria-hidden="true"
                 className="absolute inset-x-3 bottom-0 h-2.5 rounded-t-md"

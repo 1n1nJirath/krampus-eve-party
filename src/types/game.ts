@@ -129,6 +129,7 @@ export interface ChronoTeamTacticalSummary {
 }
 
 export type YearUnit = 'AD' | 'BE';
+export type ChronoAnswerType = 'year' | 'year_diff' | 'quantity';
 
 export type ToyFactoryPhase =
   | 'ROLE_ANNOUNCE'
@@ -408,6 +409,7 @@ export interface ChoiceOption {
   isCorrect?: boolean; // Whether choosing this is correct / safe
   isTrap?: boolean;    // Whether choosing this triggers Krampus penalty
   isOpened?: boolean;  // For The Doors of Doom: whether this door is revealed on the persistent board
+  openedByTeamId?: TeamId; // Which team opened this door in Game 1 (1.1, 1.2, 1.3)
 }
 
 export interface RoundConfig {
@@ -461,6 +463,14 @@ export interface RoundConfig {
   } | null;
   /** Persistent cyclic turn pointer (0..3) carried across Q1 -> Q2 -> Q3 in Game 1 */
   nextTurnTeamIndex?: number;
+  /** Unified Game 1 turn phase: PICKING -> AWAITING_NEXT_TURN -> QUESTION_REVEAL -> GAME1_SUMMARY */
+  pollMineTurnPhase?: 'PICKING' | 'AWAITING_NEXT_TURN' | 'QUESTION_REVEAL' | 'GAME1_SUMMARY';
+  /** Door key currently spotlighted in AWAITING_NEXT_TURN reveal */
+  pollMineActiveRevealDoorKey?: string | null;
+  /** True when the pick that triggered AWAITING_NEXT_TURN completes the question */
+  pollMinePendingQuestionEnd?: boolean;
+  /** Snapshot of team coins at start of question for round summary deltas */
+  pollMineStartCoins?: Partial<Record<TeamId, number>>;
   /** Single source of truth for the latest turn's door reveal outcome (1.1, 1.2, 1.3) */
   pollMineLastTurnOutcome?: {
     teamId: TeamId;
@@ -485,8 +495,10 @@ export interface RoundConfig {
   trapChoices: string[];    // Keys that deduct coins/shields
   targetYear: number;       // For Mode B (THE CHRONO CRUSH)
   yearUnit?: YearUnit;      // 'AD' (ค.ศ.) or 'BE' (พ.ศ.)
-  yearMin?: number;         // Min Year bound for slider / board
-  yearMax?: number;         // Max Year bound for slider / board
+  answerType?: ChronoAnswerType; // 'year' | 'year_diff' | 'quantity'
+  unitLabel?: string;       // e.g., 'ปี', 'ร้อยล้านเครื่อง', 'สถานี', 'สาขา'
+  yearMin?: number;         // Min bound for slider / board
+  yearMax?: number;         // Max bound for slider / board
   chronoSubRound?: ChronoSubRound;
   chronoPhase?: Chrono22Phase;
   chronoTrapsPlaced?: Partial<Record<TeamId, Partial<Record<TeamId, number>>>>;
@@ -504,6 +516,11 @@ export interface RoundConfig {
   chronoSpunWedges?: Partial<Record<TeamId, number>>;
   /** Game 2.2: Anti-spoiler spin lifecycle status ('IDLE' | 'SPINNING' | 'SETTLED') */
   chronoSpinStatus?: ChronoSpinStatus;
+  /** Game 2.2: Admin-gated active wheel spinner & explicit unlock flag */
+  wheelActiveTeamId?: TeamId | null;
+  wheelSpinUnlocked?: boolean;
+  /** Game 2.2: Zero-spoiler event reveal gate (true only after /display finishes unveiling event) */
+  chronoEventRevealedOnDisplay?: boolean;
   /** Game 2.2: Latest authoritative wheel spin result for /display animation */
   chronoLastSpin?: ChronoSpinResult | null;
   /** Game 2.2: Host-forced Gacha animation override ('AUTO' or null = Weighted RNG) */
@@ -619,6 +636,8 @@ export interface QuestionPreset {
   trapChoices?: string[];
   targetYear?: number;
   yearUnit?: YearUnit;
+  answerType?: ChronoAnswerType;
+  unitLabel?: string;
   yearMin?: number;
   yearMax?: number;
   chronoSubRound?: ChronoSubRound;

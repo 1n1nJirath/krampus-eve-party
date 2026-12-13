@@ -49,6 +49,7 @@ import {
 import {
   CHRONO_WHEEL_WEDGES,
   computeChronoSliderBounds,
+  formatChronoValue,
   getChronoBrutalEventMeta,
   isTeamRichestRank1,
   snapChronoYearToGrid,
@@ -56,6 +57,7 @@ import {
 import { formatMemberTag, normalizeTeamMembers } from '../logic/rosterLogic';
 import {
   AMIDAKUJI_ROWS,
+  AMIDAKUJI_SPECTATOR_COLS,
   canPlaceAmidakujiRung,
   getCombinedAmidakujiRungs,
 } from '../logic/amidakuji';
@@ -1622,7 +1624,27 @@ export const TeamController: React.FC = () => {
               )
             ) : subRound === 'SUB1_SURVIVAL' || subRound === 'SUB2_SNAKE_DRAFT' || subRound === 'SUB3_POLARITY' ? (
               /* เกม 1 ทั้ง 3 ข้อ (1.1 Top 5 / 1.2 Middle 5 / 1.3 Final #12 -> #1) เล่นออนไลน์บนมือถือทั้งหมด */
-              isPollMineEliminated ? (
+              round.pollMineTurnPhase === 'GAME1_SUMMARY' ? (
+                <div className="flex-1 flex flex-col items-center justify-center rounded-3xl bg-[#3B2430]/95 border-2 border-[#F6C76A] p-6 text-center gap-3">
+                  <div className="text-4xl">🔥💰</div>
+                  <h3 className="text-xl font-black text-[#F6C76A]">
+                    กำลังสรุปไฟและเงินบนจอใหญ่
+                  </h3>
+                  <p className="text-xs text-[#E6D8C6] font-bold">
+                    รอ Admin พาไปข้อถัดไปหรือกลับแผนที่ห้อง...
+                  </p>
+                </div>
+              ) : round.pollMineTurnPhase === 'AWAITING_NEXT_TURN' || round.doorZoomPaused ? (
+                <div className="flex-1 flex flex-col items-center justify-center rounded-3xl bg-[#3B2430]/95 border-2 border-[#F6C76A] p-6 text-center gap-3">
+                  <div className="text-4xl animate-pulse">⏳</div>
+                  <h3 className="text-xl font-black text-[#F6C76A]">
+                    กำลังเฉลยประตู [{round.pollMineActiveRevealDoorKey || round.lastOpenedDoorKey || '-'}] บนจอใหญ่
+                  </h3>
+                  <p className="text-sm text-[#FFF6EA] font-bold">
+                    ⏳ รอ Admin กดให้ทีมถัดไป...
+                  </p>
+                </div>
+              ) : isPollMineEliminated ? (
                 <div className="flex-1 flex flex-col items-center justify-center rounded-3xl bg-[#4A0E17]/90 border-2 border-rose-400 p-6 text-center gap-3">
                   <div className="text-5xl">💀</div>
                   <h3 className="text-2xl font-black text-rose-200">
@@ -2141,13 +2163,13 @@ export const TeamController: React.FC = () => {
                       กำลังหมุนวงล้อ
                     </div>
                   )}
-                  {round.isDemoOpen ? (
+                  {round.isDemoOpen || round.briefingOpen ? (
                     <>
                       <h3 className="text-xl font-black text-amber-300">
-                        📖 รอ Host อธิบายกติกาและปิดหน้าต่าง Demo ก่อนหมุนกงล้อ...
+                        📖 รอ Admin ปิดหน้ากติกา ก่อนเริ่มหมุนวงล้อ...
                       </h3>
                       <p className="text-xs text-slate-300">
-                        ปุ่มหมุนวงล้อจะปลดล็อกทันทีเมื่อ Host ปิดหน้าต่างอธิบายกติกา
+                        ปุ่มหมุนวงล้อจะปลดล็อกเมื่อ Admin ปิดสไลด์กติกาและเปิดคิวให้ทีมคุณ
                       </p>
                     </>
                   ) : round.chronoSpinStatus === 'SPINNING' &&
@@ -2195,7 +2217,8 @@ export const TeamController: React.FC = () => {
                         </button>
                       </>
                     )
-                  ) : currentSpinTid === selectedTeamId &&
+                  ) : round.wheelSpinUnlocked === true &&
+                    (round.wheelActiveTeamId || currentSpinTid) === selectedTeamId &&
                     round.chronoSpinStatus !== 'SPINNING' ? (
                     <>
                       <h3 className="text-2xl font-black text-white">
@@ -2206,23 +2229,23 @@ export const TeamController: React.FC = () => {
                       </p>
                       <SafeActionButton
                         type="button"
-                        disabled={isAnyActionPending || Boolean(round.isDemoOpen)}
+                        disabled={isAnyActionPending || Boolean(round.isDemoOpen) || Boolean(round.briefingOpen)}
                         loadingText="🎡 กำลังหมุนวงล้อลุ้นชะตา..."
                         onClick={() => spinChronoWheel(selectedTeamId)}
                         className="w-full py-5 rounded-2xl bg-gradient-to-r from-amber-500 via-yellow-400 to-amber-500 text-slate-950 font-black text-xl uppercase shadow-[0_0_30px_rgba(245,158,11,0.6)] active:scale-95 disabled:opacity-50"
                       >
-                        🎰 กดหมุนกงล้อ 12 ช่องทันที!
+                        🎡 กดหมุนวงล้อ!
                       </SafeActionButton>
                     </>
                   ) : (
                     <>
                       <h3 className="text-xl font-black text-amber-300">
                         {round.chronoSpinStatus === 'SPINNING' && round.chronoLastSpin
-                          ? `🎡 ${teams[round.chronoLastSpin.teamId].icon} ${
-                              teams[round.chronoLastSpin.teamId].name
-                            } กำลังหมุนวงล้อลุ้นชะตา...`
+                          ? `🎡 ${getDisplayTeamLabel(teams[round.chronoLastSpin.teamId], round.chronoLastSpin.teamId)} กำลังหมุนวงล้อลุ้นชะตา...`
+                          : round.wheelSpinUnlocked && (round.wheelActiveTeamId || currentSpinTid)
+                          ? `⏳ รอคิว ${getDisplayTeamLabel(teams[(round.wheelActiveTeamId || currentSpinTid)!], (round.wheelActiveTeamId || currentSpinTid)!)} หมุนวงล้อ...`
                           : currentSpinTid
-                          ? `รอคิวของ ${teams[currentSpinTid].icon} ${teams[currentSpinTid].name} หมุนกงล้อ...`
+                          ? '⏳ รอ Admin กดเปิดคิวหมุนวงล้อ...'
                           : 'หมุนกงล้อครบทุกทีมแล้ว!'}
                       </h3>
                       <p className="text-xs text-slate-300">
@@ -2234,24 +2257,16 @@ export const TeamController: React.FC = () => {
               ) : chronoSub === 'CHRONO_SUB2_TRAP' && chronoPhase === 'GAME2_2_EVENT' ? (
                 /* Sub2 Phase 2: Brutal Pre-Tactical Event Waiting / Result Card */
                 <div className="flex-1 flex flex-col items-center justify-center rounded-3xl bg-gradient-to-b from-[#3A1619] to-[#140D0E] border-2 border-[#C89D54] p-6 text-center gap-3 my-auto">
-                  {!activeBrutalEvent ? (
+                  {!activeBrutalEvent || round.chronoEventRevealedOnDisplay !== true ? (
                     <>
-                      <div className="text-5xl">🎰</div>
+                      <div className="text-5xl animate-pulse">🔮</div>
                       <h3 className="text-2xl font-black text-[#F6C76A]">
-                        ครามปุสจับฉลาก
+                        {activeBrutalEvent ? '🔮 กำลังสุ่มอีเวนต์... จับตาดูที่จอใหญ่!' : 'ครามปุสจับฉลาก'}
                       </h3>
                       <p className="text-sm font-bold text-[#F3E8D2] bg-black/50 border border-[#C89D54]/50 rounded-2xl p-4">
-                        รอแอดมินกดเริ่มสุ่มกติกาพิเศษบนหน้าจอใหญ่...
-                      </p>
-                    </>
-                  ) : revealedBrutalEventKey !== brutalEventPopupKey ? (
-                    <>
-                      <div className="text-5xl animate-bounce">🎰</div>
-                      <h3 className="text-2xl font-black text-[#F6C76A]">
-                        กำลังสุ่มกติกาพิเศษ...
-                      </h3>
-                      <p className="text-sm font-bold text-[#F3E8D2] bg-black/50 border border-[#C89D54]/50 rounded-2xl p-4">
-                        จับตาดูหน้าจอใหญ่! ผลสุ่มจะเด้งขึ้นหน้าจอมือถือทุกทีมทันที
+                        {activeBrutalEvent
+                          ? 'รอจอใหญ่เปิดผลอีเวนต์ก่อน ข้อมูลจะแสดงบนมือถือหลังเฉลยบนจอ!'
+                          : 'รอแอดมินกดเริ่มสุ่มกติกาพิเศษบนหน้าจอใหญ่...'}
                       </p>
                     </>
                   ) : (
@@ -2555,10 +2570,10 @@ export const TeamController: React.FC = () => {
 
                   <div className="rounded-3xl bg-black/80 border-2 border-amber-500/60 p-5 text-center space-y-4 my-auto">
                     <div className="text-xs font-mono text-amber-400 uppercase">
-                      แถบเลื่อนเลือกคำตอบ • ช่วง {minY} – {maxY}
+                      แถบเลื่อนเลือกคำตอบ • ช่วง {formatChronoValue(minY, round)} – {formatChronoValue(maxY, round)}
                     </div>
-                    <div className="text-5xl font-mono font-black text-white tracking-wider">
-                      {clampedSliderYear}
+                    <div className="text-4xl sm:text-5xl font-mono font-black text-white tracking-wide">
+                      {formatChronoValue(clampedSliderYear, round)}
                     </div>
 
                     <input
@@ -2574,8 +2589,8 @@ export const TeamController: React.FC = () => {
                     />
 
                     <div className="flex items-center justify-between text-xs font-mono text-slate-400">
-                      <span>{sliderMin}</span>
-                      <span>{sliderMax}</span>
+                      <span>{formatChronoValue(sliderMin, round)}</span>
+                      <span>{formatChronoValue(sliderMax, round)}</span>
                     </div>
 
                     <div className="flex items-center justify-center gap-3">
@@ -2606,7 +2621,7 @@ export const TeamController: React.FC = () => {
                     onClick={() => submitTeamAnswer(selectedTeamId, clampedSliderYear)}
                     className="w-full py-4 rounded-2xl bg-gradient-to-r from-amber-500 via-amber-400 to-amber-500 text-slate-950 font-black text-lg uppercase tracking-wider shadow-xl active:scale-95 flex items-center justify-center gap-2"
                   >
-                    ยืนยันคำตอบ {clampedSliderYear}
+                    ยืนยันคำตอบ {formatChronoValue(clampedSliderYear, round)}
                   </SafeActionButton>
                 </>
               )}
@@ -3293,7 +3308,17 @@ export const TeamController: React.FC = () => {
                       </div>
                     </div>
 
-                    {mySubmission ? (
+                    {round.status === 'IDLE' ? (
+                      <div className="flex-1 flex flex-col items-center justify-center rounded-3xl bg-[#1E1418]/90 border-2 border-[#C89D54]/70 p-6 text-center gap-3">
+                        <div className="text-4xl">🎙️</div>
+                        <h3 className="text-lg font-black text-[#F6C76A]">
+                          ⏳ ฟังคำถามจาก MC — รอเปิดชอยส์พร้อมจับเวลา...
+                        </h3>
+                        <p className="text-xs text-[#E6D8C6]/80 font-semibold">
+                          ตัวเลือก A / B / C / D จะปลดล็อกพร้อมตัวจับเวลาทันทีเมื่อ Admin กดเปิดชอยส์
+                        </p>
+                      </div>
+                    ) : mySubmission ? (
                       <div className="flex-1 flex flex-col items-center justify-center rounded-3xl bg-emerald-950/80 border-4 border-emerald-400 p-6 text-center">
                         <CheckCircle2 className="w-14 h-14 text-emerald-400 mb-2" />
                         <div className="text-2xl font-black text-white">
@@ -3620,12 +3645,12 @@ export const TeamController: React.FC = () => {
                         </h3>
                         <div className="flex justify-center py-2">
                           <Dice3DCube
-                            value={lms.teamDiceRolls[selectedTeamId]}
+                            value={lms.teamDiceRolls?.[selectedTeamId]}
                             size={112}
                             variant={selectedTeamId}
                           />
                         </div>
-                        {!lms.teamDiceRolls[selectedTeamId] ? (
+                        {!lms.teamDiceRolls?.[selectedTeamId] ? (
                           <SafeActionButton
                             type="button"
                             disabled={isAnyActionPending || Boolean(lms.krampusRolled)}
@@ -3638,8 +3663,13 @@ export const TeamController: React.FC = () => {
                             🎲 กดทอยเต๋าประจำทีม!
                           </SafeActionButton>
                         ) : (
-                          <div className="rounded-2xl bg-slate-950/75 border border-amber-400/50 px-4 py-3 text-sm font-bold text-[#F3E8D2]">
-                            ⏳ รอทีมอื่นทอย &amp; ทีมนอกลานร่ายมนต์ให้ครบ ก่อนครามปุสปลดโซ่เต๋า!
+                          <div className="rounded-2xl bg-slate-950/80 border border-amber-400/60 px-4 py-3 text-sm font-bold text-[#F3E8D2] space-y-1">
+                            <div className="text-base font-black text-[#F6C76A]">
+                              🎲 แต้มของทีมคุณคือ {lms.teamDiceRolls?.[selectedTeamId]} (ปิดลับบนจอใหญ่จนกว่าจะหมดเวลา!)
+                            </div>
+                            <div className="text-xs text-[#E6D8C6]/85">
+                              ⏳ รอทีมอื่นทอย &amp; ทีมนอกลานร่ายมนต์ให้ครบ ก่อนเปิดเต๋าพร้อมกันบนจอใหญ่!
+                            </div>
                           </div>
                         )}
                       </div>
@@ -3938,7 +3968,8 @@ export const TeamController: React.FC = () => {
                       delete otherTeamRungs[selectedTeamId];
                       const existing = getCombinedAmidakujiRungs(lms.amidakuji.rungs, otherTeamRungs);
                       const activeRung = lockedRung ?? pendingAmidakujiRung;
-                      const interactiveCols = [1, 3, 5, 7];
+                      const interactiveCols = AMIDAKUJI_SPECTATOR_COLS; // [1, 4, 7] -> ซ้าย / กลาง / ขวา
+                      const zoneLabels = ['ซ้าย', 'กลาง', 'ขวา'] as const;
                       const trackPct = [8, 25, 42, 58, 75, 92];
                       const kfLaneTeams: Record<number, TeamId[]> = { 1: [], 2: [], 3: [], 4: [], 5: [], 6: [] };
                       for (const [tid, l] of Object.entries(lms.amidakuji.lanePicks || {})) {
@@ -4012,22 +4043,7 @@ export const TeamController: React.FC = () => {
                                   );
                                 })}
 
-                                {/* Subtle Dim Pre-Existing Bridges (Context Only) */}
-                                {existing.map((r, i) => {
-                                  const x = ((r.row + 0.5) / AMIDAKUJI_ROWS) * 100;
-                                  return (
-                                    <line
-                                      key={`bg-${i}`}
-                                      x1={x}
-                                      y1={trackPct[r.gap]}
-                                      x2={x}
-                                      y2={trackPct[r.gap + 1]}
-                                      stroke="#8E6B38"
-                                      strokeWidth="1.2"
-                                      strokeOpacity="0.45"
-                                    />
-                                  );
-                                })}
+                                {/* Mystery Mobile Board: Krampus pre-built bridges are intentionally HIDDEN on /play! */}
 
                                 {/* Live Preview / Locked Neon-Violet Bridge */}
                                 {activeRung && (() => {
@@ -4050,10 +4066,17 @@ export const TeamController: React.FC = () => {
                                 })()}
                               </svg>
 
-                              {/* Thumb-Friendly Open '+' Bridge Targets Between Adjacent Rails */}
+                              {/* Zone Headers (ซ้าย / กลาง / ขวา) */}
+                              <div className="pointer-events-none absolute inset-x-0 -top-1 flex justify-around text-[9px] font-black text-[#C89D54]/80">
+                                {zoneLabels.map((lbl) => (
+                                  <span key={lbl}>{lbl}</span>
+                                ))}
+                              </div>
+
+                              {/* Thumb-Friendly Open '+' Bridge Targets Across the 3 Dedicated Spectator Zones */}
                               {!lockedRung &&
-                                interactiveCols.map((row) => {
-                                  const leftPct = ((row + 0.5) / AMIDAKUJI_ROWS) * 100;
+                                interactiveCols.map((row, colIdx) => {
+                                  const leftPct = [18, 50, 82][colIdx] ?? ((row + 0.5) / AMIDAKUJI_ROWS) * 100;
                                   return [0, 1, 2, 3, 4].map((gap) => {
                                     const valid = canPlaceAmidakujiRung(existing, row, gap);
                                     if (!valid) return null;

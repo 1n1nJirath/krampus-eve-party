@@ -282,15 +282,15 @@ export const MonitorSidebar: React.FC = () => {
         const target = TEAM_ORDER.find(
           (tid) =>
             tid !== lms.miseryPullTeamId &&
-            !lms.teamStates[tid].isGhost &&
-            !lms.teamStates[tid].inKillingFloor
+            !lms.teamStates?.[tid]?.isGhost &&
+            !lms.teamStates?.[tid]?.inKillingFloor
         );
         if (target) lmsMiseryPull(lms.miseryPullTeamId, target);
         return;
       }
       if (lms.phase === 'PART1_MINIGAME') {
         TEAM_ORDER.forEach((tid, idx) => {
-          const ts = lms.teamStates[tid];
+          const ts = lms.teamStates?.[tid];
           if (ts.isGhost) return;
           if (lms.part1Round === 1) {
             if (ts.inKillingFloor) {
@@ -517,7 +517,7 @@ export const MonitorSidebar: React.FC = () => {
             const t = teams[tid];
             const sub = submissions[tid];
             const buzz = buzzerQueue.find((b) => b.teamId === tid);
-            const lmsState = isLms ? round.lastMan?.teamStates[tid] : null;
+            const lmsState = isLms ? round.lastMan?.teamStates?.[tid] : null;
             const snakePicks = (round.snakeDraftPicks || []).filter((p) => p.teamId === tid);
             const snakeTurnTid = isSnake
               ? round.snakeDraftOrder?.[round.snakeDraftIndex ?? 0]
@@ -1215,7 +1215,7 @@ export const MonitorSidebar: React.FC = () => {
                                   <>
                                     <div className="flex items-center justify-between gap-1">
                                       <span className="text-[10px] text-amber-300 font-bold">
-                                        🎲 แต้มเต๋า: {lms.teamDiceRolls[tid] ?? 'ยังไม่ทอย'}
+                                        🎲 แต้มเต๋า: {lms.teamDiceRolls?.[tid] ?? 'ยังไม่ทอย'}
                                       </span>
                                       <button
                                         type="button"
@@ -1241,7 +1241,7 @@ export const MonitorSidebar: React.FC = () => {
                                             })
                                           }
                                           className={`flex-1 py-0.5 rounded text-[10px] font-mono font-black border disabled:opacity-40 ${
-                                            lms.teamDiceRolls[tid] === n
+                                            lms.teamDiceRolls?.[tid] === n
                                               ? 'bg-amber-400 text-slate-950 border-white'
                                               : 'bg-slate-800 text-slate-200 border-slate-700 hover:border-amber-400'
                                           }`}
@@ -1308,7 +1308,7 @@ export const MonitorSidebar: React.FC = () => {
                                   const isFloorVictim =
                                     lmsState.inKillingFloor && !lmsState.isGhost;
                                   const picked = isFloorVictim
-                                    ? lms.chalicePicks[tid] === ch
+                                    ? lms.chalicePicks?.[tid] === ch
                                     : (lms.poisonedChalices || []).includes(ch);
                                   return (
                                     <button
@@ -1362,7 +1362,7 @@ export const MonitorSidebar: React.FC = () => {
                                           })
                                         }
                                         className={`px-2 py-0.5 rounded font-mono font-bold text-[10px] border ${
-                                          lms.amidakuji?.lanePicks[tid] === i
+                                          lms.amidakuji?.lanePicks?.[tid] === i
                                             ? 'bg-amber-400 text-slate-950 border-white'
                                             : 'bg-slate-800 text-white border-slate-700'
                                         }`}

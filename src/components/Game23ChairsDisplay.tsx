@@ -4,7 +4,11 @@ import {
   getDisplayTeamLabel,
   getNormalizedChairAssignments,
 } from '../logic/adminFlowLogic';
-import { calculateSingleChronoChairDelta } from '../logic/chronoLogic';
+import {
+  calculateSingleChronoChairDelta,
+  formatChronoRevealAnswer,
+  getChronoShortUnit,
+} from '../logic/chronoLogic';
 import { computeSecondsLeft } from '../logic/syncLogic';
 import { MANOR_ASSETS } from '../config/manorAssets';
 import { soundFX } from '../utils/sound';
@@ -225,59 +229,26 @@ export const Game23ChairsDisplay: React.FC<Game23ChairsDisplayProps> = ({
             className="font-semibold text-[#F3E8D2]"
             style={{ fontSize: 'clamp(0.9rem, 1.25vw, 1.65rem)', lineHeight: 1.35 }}
           >
-            ตรงเป๊ะ <span className="text-[#F6C76A] font-extrabold">+1,000 ฿</span> · ห่าง ≤2 ปี{' '}
+            ตรงเป๊ะ <span className="text-[#F6C76A] font-extrabold">+1,000 ฿</span> · ห่าง ≤2 {getChronoShortUnit(round)}{' '}
             <span className="text-[#F6C76A] font-extrabold">+400 ฿</span> · ยิ่งห่างยิ่งโดนหัก
           </div>
         </div>
 
-        {/* Giant Top-Right Circular Countdown Ring (Turns Pulsing Crimson in Final 5s) */}
+        {/* Giant Top-Right Ringless Pure-Seconds Countdown */}
         <div
-          className="relative shrink-0 flex items-center justify-center transition-opacity duration-500"
-          style={{
-            width: 'clamp(5.2rem, 6.5rem, 9.2rem)',
-            height: 'clamp(5.2rem, 6.5rem, 9.2rem)',
-            opacity: isRevealed ? 0 : 1,
-          }}
+          className="shrink-0 flex items-center justify-end transition-opacity duration-300"
+          style={{ opacity: isRevealed ? 0 : 1 }}
         >
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 112 112"
-            className="absolute inset-0 w-full h-full drop-shadow-[0_6px_18px_rgba(0,0,0,0.85)]"
-          >
-            <circle
-              cx="56"
-              cy="56"
-              r={ringRadius}
-              fill="rgba(18,13,13,0.5)"
-              stroke="rgba(243,232,210,0.28)"
-              strokeWidth="4"
-            />
-            <circle
-              cx="56"
-              cy="56"
-              r={ringRadius}
-              fill="none"
-              stroke={isFinal5 ? '#EF4444' : '#C89D54'}
-              strokeWidth="7"
-              strokeLinecap="round"
-              strokeDasharray={`${ringDash.toFixed(1)} ${ringCircumference.toFixed(1)}`}
-              transform="rotate(-90 56 56)"
-              style={{
-                transition: 'stroke-dasharray 140ms linear',
-                filter: isFinal5
-                  ? 'drop-shadow(0 0 14px rgba(239,68,68,0.95))'
-                  : 'drop-shadow(0 0 10px rgba(200,157,84,0.8))',
-              }}
-            />
-          </svg>
           <span
             aria-label={`เหลือเวลา ${secondsLeft} วินาที`}
-            className={`relative font-black tabular-nums leading-none ${
-              isFinal5 ? 'text-[#FF6B7B] animate-pulse' : 'text-[#F8F1E3]'
+            className={`font-black tabular-nums leading-none ${
+              isFinal5 ? 'text-[#E11D48] animate-pulse' : 'text-[#F6C76A]'
             }`}
             style={{
-              fontSize: 'clamp(2.1rem, 3vw, 4rem)',
-              textShadow: '0 3px 14px rgba(0,0,0,0.9)',
+              fontSize: 'clamp(3.2rem, 5.4vw, 6.2rem)',
+              textShadow: isFinal5
+                ? '0 0 28px rgba(225,29,72,0.85), 0 4px 16px rgba(0,0,0,0.95)'
+                : '0 0 24px rgba(246,199,106,0.45), 0 4px 16px rgba(0,0,0,0.95)',
             }}
           >
             {secondsLeft}
@@ -318,18 +289,6 @@ export const Game23ChairsDisplay: React.FC<Game23ChairsDisplayProps> = ({
 
         {isQuestionRevealed && (
         <div className="relative z-10 w-full h-full flex flex-col items-center justify-center gap-3 px-[6%] py-[4%] text-center">
-          <div
-            className="font-bold tracking-wide text-[#F6C76A]"
-            style={{
-              fontSize: 'clamp(0.85rem, 1.25vw, 1.65rem)',
-              textShadow: '0 0 14px rgba(246,199,106,0.45)',
-            }}
-          >
-            {isRevealed
-              ? `— เฉลยปีที่ถูกต้อง: ${round.targetYear} —`
-              : '— วิ่งไปนั่งเก้าอี้ 1–10 หน้าห้อง! —'}
-          </div>
-
           <h1
             className={`font-bold text-[#F3E8D2] leading-[1.35] max-w-[96%] ${questionFontClass}`}
             style={{
@@ -342,14 +301,14 @@ export const Game23ChairsDisplay: React.FC<Game23ChairsDisplayProps> = ({
 
           {isRevealed && (
             <div
-              className="font-black tabular-nums tracking-[0.1em] text-[#F6C453]"
+              className="font-black tabular-nums tracking-[0.06em] text-[#FFE28A] px-6 py-1.5 rounded-full border-2 border-[#F6C453] bg-[#1D1112]/90 shadow-[0_0_28px_rgba(246,196,83,0.55)]"
               style={{
-                fontSize: 'clamp(2.2rem, 3.8vw, 4.8rem)',
-                lineHeight: 1,
-                textShadow: '0 0 28px rgba(246,196,83,0.85), 0 4px 12px rgba(0,0,0,0.95)',
+                fontSize: 'clamp(1.6rem, 3vw, 3.8rem)',
+                lineHeight: 1.1,
+                textShadow: '0 0 24px rgba(246,196,83,0.8), 0 4px 12px rgba(0,0,0,0.95)',
               }}
             >
-              {round.targetYear}
+              ★ เฉลย: {formatChronoRevealAnswer(round.targetYear, round)} ★
             </div>
           )}
         </div>

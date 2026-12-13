@@ -1,10 +1,11 @@
-import React, { useEffect, useState } from 'react';
-import { TEAM_ORDER } from '../data/initialData';
+import React, { useEffect, useRef, useState } from 'react';
+import { TEAM_ORDER, getActiveTeamIds } from '../data/initialData';
 import { RoundConfig, Team, TeamId, TeamSubmission } from '../types/game';
 import { getDisplayTeamLabel } from '../logic/adminFlowLogic';
 import { getChronoBrutalEventMeta } from '../logic/chronoLogic';
 import { computeSecondsLeft } from '../logic/syncLogic';
 import { MANOR_ASSETS } from '../config/manorAssets';
+import { soundFX } from '../utils/sound';
 
 interface Game22TrapPlacementDisplayProps {
   round: RoundConfig;
@@ -33,11 +34,36 @@ export const Game22TrapPlacementDisplay: React.FC<Game22TrapPlacementDisplayProp
   getAuthoritativeNow,
 }) => {
   const [secondsLeft, setSecondsLeft] = useState<number>(round.durationSeconds || 25);
+  const lastSecRef = useRef(-1);
+  const timeUpKeyRef = useRef<string | null>(null);
+  const allSubmittedPlayedRef = useRef<string | null>(null);
+
+  const activeTids = getActiveTeamIds(teams);
+  const allSubmitted =
+    activeTids.length > 0 && activeTids.every((tid) => Boolean(submissions[tid]));
 
   useEffect(() => {
-    if (round.status !== 'ACTIVE' || (!round.timerEndAt && !round.timerStartedAt)) {
+    if (!allSubmitted) return;
+    const key = `${round.id}:traps-all-done`;
+    if (allSubmittedPlayedRef.current !== key) {
+      allSubmittedPlayedRef.current = key;
+      soundFX.playAllTeamsLocked();
+    }
+  }, [allSubmitted, round.id]);
+
+  useEffect(() => {
+    lastSecRef.current = -1;
+    soundFX.cancelScheduledCountdown();
+    if (
+      round.status !== 'ACTIVE' ||
+      round.isTimerRunning === false ||
+      allSubmitted ||
+      (!round.timerEndAt && !round.timerStartedAt)
+    ) {
       setSecondsLeft(
-        round.timerRemainingMs !== null
+        allSubmitted
+          ? 0
+          : round.timerRemainingMs !== null
           ? Math.max(0, Math.ceil(round.timerRemainingMs / 1000))
           : round.durationSeconds || 25
       );
@@ -47,14 +73,43 @@ export const Game22TrapPlacementDisplay: React.FC<Game22TrapPlacementDisplayProp
       typeof round.timerEndAt === 'number'
         ? round.timerEndAt
         : (round.timerStartedAt as number) + (round.durationSeconds || 25) * 1000;
-    const tick = () => setSecondsLeft(computeSecondsLeft(endAt, getAuthoritativeNow()));
+    const tick = () => {
+      const left = computeSecondsLeft(endAt, getAuthoritativeNow());
+      setSecondsLeft(left);
+      if (left !== lastSecRef.current) {
+        lastSecRef.current = left;
+        if (left > 0 && left <= 10) soundFX.playCountdownTick(left);
+      }
+      if (left === 0) {
+        const key = `${round.id}:${endAt}`;
+        if (timeUpKeyRef.current !== key) {
+          timeUpKeyRef.current = key;
+          soundFX.playTimeUp();
+        }
+      }
+    };
     tick();
-    const id = setInterval(tick, 140);
+    const id = setInterval(tick, 120);
     return () => clearInterval(id);
-  }, [round.status, round.timerEndAt, round.timerStartedAt, round.timerRemainingMs, round.durationSeconds, getAuthoritativeNow]);
+  }, [
+    round.id,
+    round.status,
+    round.isTimerRunning,
+    round.timerEndAt,
+    round.timerStartedAt,
+    round.timerRemainingMs,
+    round.durationSeconds,
+    allSubmitted,
+    getAuthoritativeNow,
+  ]);
 
   const activeEvent = getChronoBrutalEventMeta(round.chronoActiveEvent);
-  const isUrgent = round.status === 'ACTIVE' && secondsLeft > 0 && secondsLeft <= 10;
+  const isUrgent =
+    round.status === 'ACTIVE' &&
+    round.isTimerRunning !== false &&
+    !allSubmitted &&
+    secondsLeft > 0 &&
+    secondsLeft <= 10;
 
   return (
     <div
@@ -112,8 +167,13 @@ export const Game22TrapPlacementDisplay: React.FC<Game22TrapPlacementDisplayProp
           </h1>
 
           <p className="text-sm md:text-xl font-extrabold text-[#F3E8D2]/90">
-            💣 1 ลูก: คู่/คี่ · 💣💣 2 ลูก: ทีละ 5 ปี · 💣💣💣 3 ลูก: ทีละ 10 ปี
+            💣 1 ลูก: คู่/คี่ · 💣💣 2 ลูก: ทีละ 5 · 💣💣💣 3 ลูก: ทีละ 10
           </p>
+          {allSubmitted && (
+            <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-emerald-500/25 border-2 border-emerald-400 text-emerald-200 font-black text-base md:text-lg shadow-[0_0_24px_rgba(16,185,129,0.55)]">
+              ✅ ครบทุกทีมแล้ว! พร้อมสรุปผลโจมตี
+            </div>
+          )}
         </div>
 
         {/* Top-Right Ringless Pure-Seconds Countdown */}

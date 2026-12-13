@@ -28,6 +28,7 @@ import {
   TEAM_ORDER,
 } from '../data/initialData';
 import { getQuestionsForMode } from './questionModeLogic';
+import { sanitizeGameState } from './sanitizeState';
 import {
   applyChronoClaimToState,
   applyChronoTrapsToState,
@@ -1417,7 +1418,7 @@ export function rehydrateStateFromLocal(
       ? raw.serverTimestamp
       : Date.now();
 
-  return {
+  return sanitizeGameState({
     ...INITIAL_GAME_STATE,
     version: stateVersion,
     stateVersion,
@@ -1565,5 +1566,5 @@ export function rehydrateStateFromLocal(
       eightDoorsSubRound: restRound.eightDoorsSubRound || 'SUB1_SURVIVAL',
       auctionIteration: restRound.auctionIteration || 1,
     },
-  };
+  });
 }

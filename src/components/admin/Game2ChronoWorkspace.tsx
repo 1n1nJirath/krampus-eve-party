@@ -18,9 +18,11 @@ import {
   CHRONO_BRUTAL_EVENTS,
   CHRONO_GACHA_EFFECTS,
   CHRONO_WHEEL_WEDGES,
+  formatChronoRevealAnswer,
   getChronoBrutalEventMeta,
   getDeterministicLockedParity,
   isBrutalEventEligible,
+  resolveChronoUnitMeta,
   shouldSpinChronoEventBeforeQuestion,
 } from '../../logic/chronoLogic';
 import {
@@ -28,7 +30,7 @@ import {
   getGame2SubRoundPhases,
   resolveCurrentGame2Phase,
 } from '../../logic/game2Phases';
-import { ChronoSubRound, TeamId, YearUnit } from '../../types/game';
+import { ChronoAnswerType, ChronoSubRound, TeamId, YearUnit } from '../../types/game';
 import { getChronoPresetsForSubRound } from '../../logic/questionModeLogic';
 import { SafeActionButton } from '../SafeActionButton';
 import { ShowDirectorBar } from './ShowDirectorBar';
@@ -68,6 +70,7 @@ export const Game2ChronoWorkspace: React.FC<Game2ChronoWorkspaceProps> = ({
     getAuthoritativeNow,
     switchChronoSubRound,
     spinChronoWheel,
+    unlockChronoWheelTeam,
     setChronoDemoOpen,
     setChronoForcedGachaEffect,
     setGame2SpinSpeed,
@@ -253,8 +256,22 @@ export const Game2ChronoWorkspace: React.FC<Game2ChronoWorkspaceProps> = ({
               onNextClick = () => updateRoundConfig({ briefingOpen: false });
             } else if (currentPhase === 'WHEEL_SPIN') {
               if (!allSpun) {
-                nextLabel = `▶ หมุนกงล้อให้ ${currentSpinTid ? teams[currentSpinTid].name : 'ทีมถัดไป'}`;
-                onNextClick = () => currentSpinTid && spinChronoWheel(currentSpinTid);
+                const nextUnspunTid =
+                  spinOrder.find((tid) => round.chronoSpunWedges?.[tid] === undefined) ?? currentSpinTid;
+                const nextTeamLabel = nextUnspunTid
+                  ? `Team ${teams[nextUnspunTid]?.number}`
+                  : 'ทีมถัดไป';
+                if (round.chronoSpinStatus === 'SPINNING') {
+                  nextLabel = '🎡 กำลังหมุนวงล้อ...';
+                  onNextClick = () => {};
+                } else if (!round.wheelSpinUnlocked) {
+                  nextLabel = `▶ เปิดให้ ${nextTeamLabel} หมุนวงล้อ`;
+                  onNextClick = () => unlockChronoWheelTeam(nextUnspunTid ?? undefined);
+                } else {
+                  const unlockedTid = round.wheelActiveTeamId || nextUnspunTid;
+                  nextLabel = `▶ หมุนวงล้อแทน Team ${unlockedTid ? teams[unlockedTid]?.number : ''} (Proxy)`;
+                  onNextClick = () => unlockedTid && spinChronoWheel(unlockedTid);
+                }
               } else if (isEventBeforePlacement) {
                 nextLabel = '▶ เปิดหน้าสุ่ม Event';
                 onNextClick = openChronoEventStage;
@@ -697,13 +714,7 @@ export const Game2ChronoWorkspace: React.FC<Game2ChronoWorkspaceProps> = ({
 
                   <div className="flex items-center gap-2">
                     <span className="px-2.5 py-0.5 rounded-lg bg-amber-400/20 border border-amber-400 text-amber-300 font-mono text-xs font-black">
-                      🎯 เฉลย (ลับ):{' '}
-                      {(round.yearMax ?? 2026) < 1000
-                        ? ''
-                        : round.yearUnit === 'BE'
-                        ? 'พ.ศ. '
-                        : 'ค.ศ. '}
-                      {round.targetYear}
+                      🎯 เฉลย (ลับ): {formatChronoRevealAnswer(round.targetYear, round)}
                     </span>
                     <span className="text-xs font-mono text-slate-400">
                       ({round.yearMin ?? 1980}–{round.yearMax ?? 2026})
@@ -1125,27 +1136,62 @@ export const Game2ChronoWorkspace: React.FC<Game2ChronoWorkspaceProps> = ({
               </select>
             </div>
             <div>
-              <label className="text-xs text-emerald-300 font-bold">หน่วยปี:</label>
+              <label className="text-xs text-emerald-300 font-bold">ประเภทคำตอบ:</label>
               <select
-                value={round.yearUnit || 'AD'}
-                onChange={(e) => updateRoundConfig({ yearUnit: e.target.value as YearUnit })}
+                value={resolveChronoUnitMeta(round).answerType}
+                onChange={(e) => {
+                  const nextType = e.target.value as ChronoAnswerType;
+                  updateRoundConfig({
+                    answerType: nextType,
+                    unitLabel:
+                      nextType === 'year_diff'
+                        ? round.unitLabel || 'ปี'
+                        : nextType === 'year'
+                        ? ''
+                        : round.unitLabel || 'หน่วย',
+                  });
+                }}
                 className="w-full mt-1 px-2 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs font-bold text-amber-300"
               >
-                <option value="AD">ค.ศ. (AD)</option>
-                <option value="BE">พ.ศ. (BE)</option>
+                <option value="year">ปี (ค.ศ. / พ.ศ.)</option>
+                <option value="year_diff">ห่างกันกี่ปี</option>
+                <option value="quantity">จำนวน / สถิติ</option>
               </select>
             </div>
+            {resolveChronoUnitMeta(round).answerType === 'year' ? (
+              <div>
+                <label className="text-xs text-emerald-300 font-bold">หน่วยปี:</label>
+                <select
+                  value={round.yearUnit || 'AD'}
+                  onChange={(e) => updateRoundConfig({ yearUnit: e.target.value as YearUnit })}
+                  className="w-full mt-1 px-2 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs font-bold text-amber-300"
+                >
+                  <option value="AD">ค.ศ. (AD)</option>
+                  <option value="BE">พ.ศ. (BE)</option>
+                </select>
+              </div>
+            ) : (
+              <div>
+                <label className="text-xs text-emerald-300 font-bold">ชื่อหน่วย (เช่น ปี / ร้อยล้านเครื่อง):</label>
+                <input
+                  type="text"
+                  value={round.unitLabel ?? resolveChronoUnitMeta(round).unitLabel}
+                  onChange={(e) => updateRoundConfig({ unitLabel: e.target.value })}
+                  className="w-full mt-1 px-2.5 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs font-bold text-amber-200"
+                />
+              </div>
+            )}
             <div>
-              <label className="text-xs text-slate-400 font-bold">Min Year:</label>
+              <label className="text-xs text-slate-400 font-bold">Min:</label>
               <input
                 type="number"
-                value={round.yearMin ?? 1980}
+                value={round.yearMin ?? 1960}
                 onChange={(e) => updateRoundConfig({ yearMin: Number(e.target.value) })}
                 className="w-full mt-1 px-2.5 py-2 rounded-xl bg-slate-950 border border-slate-700 font-mono text-sm text-white"
               />
             </div>
             <div>
-              <label className="text-xs text-slate-400 font-bold">Max Year:</label>
+              <label className="text-xs text-slate-400 font-bold">Max:</label>
               <input
                 type="number"
                 value={round.yearMax ?? 2026}
@@ -1154,7 +1200,9 @@ export const Game2ChronoWorkspace: React.FC<Game2ChronoWorkspaceProps> = ({
               />
             </div>
             <div>
-              <label className="text-xs text-amber-300 font-bold">Correct Year:</label>
+              <label className="text-xs text-amber-300 font-bold">
+                เฉลย ({formatChronoRevealAnswer(round.targetYear, round)}):
+              </label>
               <input
                 type="number"
                 value={round.targetYear}

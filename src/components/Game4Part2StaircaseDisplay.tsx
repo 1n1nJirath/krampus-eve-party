@@ -574,7 +574,7 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
       {/* GRAND CELEBRATORY CHAMPION REVEAL OVERLAY */}
       {isChampion && (
         <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-black/80 backdrop-blur-sm p-6 text-center gap-4">
-          <div className="text-7xl md:text-8xl animate-bounce">👑</div>
+          <div className="text-7xl md:text-8xl drop-shadow-[0_0_28px_rgba(246,199,106,0.9)]">👑</div>
           <div className="text-sm md:text-lg font-black uppercase tracking-widest text-[#F6C76A]">
             THE KRAMPUS EVE CHAMPION!
           </div>

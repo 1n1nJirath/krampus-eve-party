@@ -368,10 +368,21 @@ export const Game4LmsWorkspace: React.FC<Game4LmsWorkspaceProps> = ({ onGoToFina
                     lms.phase === 'PART1_MINIGAME' && lms.activeMinigame === 'DEATH_DICE';
                   const diceReadiness = isDeathDiceActive ? getDeathDiceReadiness(state) : null;
 
-                  let p1NextLabel = '▶ เปิดคำถาม & เริ่มจับเวลา Trivia';
-                  let p1NextAction = startLastManPart1Trivia;
+                  let p1NextLabel = '▶ 1. เปิดคำถาม Trivia (ยังไม่เปิดชอยส์)';
+                  let p1NextAction: () => void = () =>
+                    updateRoundConfig({
+                      status: 'IDLE',
+                      questionPreviewOpen: true,
+                      isTimerRunning: false,
+                      timerStartedAt: null,
+                      timerEndAt: null,
+                      lastMan: { ...lms, phase: 'PART1_TRIVIA' },
+                    });
                   let p1NextDisabled = false;
-                  if (lms.phase === 'PART1_TRIVIA' && round.status === 'ACTIVE') {
+                  if (lms.phase === 'PART1_TRIVIA' && round.status === 'IDLE') {
+                    p1NextLabel = '▶ 2. เปิดชอยส์ & จับเวลา';
+                    p1NextAction = startLastManPart1Trivia;
+                  } else if (lms.phase === 'PART1_TRIVIA' && round.status === 'ACTIVE') {
                     p1NextLabel = '▶ เฉลย Trivia & จับคู่มินิเกม';
                     p1NextAction = revealLastManPart1Trivia;
                   } else if (lms.phase === 'PART1_TRIVIA_REVEAL' && lms.activeMinigame) {
@@ -382,7 +393,7 @@ export const Game4LmsWorkspace: React.FC<Game4LmsWorkspaceProps> = ({ onGoToFina
                     p1NextAction = enterLastManMinigame;
                   } else if (isDeathDiceActive && diceReadiness) {
                     p1NextLabel = diceReadiness.canRollKrampusDice
-                      ? '🎲 ปลดโซ่ทอยเต๋า Krampus (2 ลูก)'
+                      ? '🎲 เปิดเต๋าผู้เล่น & ปลดโซ่เต๋า Krampus'
                       : '🔒 รอทอยเต๋า & โหวตมนต์ครบ (หรือกด ⏩ จบเวลา)';
                     p1NextAction = rollKrampusDeathDice;
                     p1NextDisabled = !diceReadiness.canRollKrampusDice;
@@ -401,7 +412,7 @@ export const Game4LmsWorkspace: React.FC<Game4LmsWorkspaceProps> = ({ onGoToFina
                       lms.part1Round < 5 ? advanceFromLastManMinigame : startLastManPart2Escape;
                   }
 
-                  const livingTeams = active.filter((tid) => !lms.teamStates[tid].isGhost);
+                  const livingTeams = active.filter((tid) => !lms.teamStates?.[tid]?.isGhost);
                   const missingTrivia = livingTeams.filter((tid) => !state.submissions?.[tid]).length;
                   let p1ConfirmWarning: string | null = null;
                   if (
@@ -527,7 +538,7 @@ export const Game4LmsWorkspace: React.FC<Game4LmsWorkspaceProps> = ({ onGoToFina
                           {active
                             .filter(
                               (tid) =>
-                                lms.teamStates[tid].isGhost || !lms.teamStates[tid].inKillingFloor
+                                lms.teamStates?.[tid]?.isGhost || !lms.teamStates?.[tid]?.inKillingFloor
                             )
                             .map((tid) => (
                               <div

@@ -1,14 +1,10 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { DoorChoice, RoundConfig, Team, TeamId } from '../types/game';
 import { TEAM_ORDER } from '../data/initialData';
-import {
-  getDisplayTeamLabel,
-  getNormalizedChairAssignments,
-  scoreGame13ChairAssignment,
-} from '../logic/adminFlowLogic';
+import { getDisplayTeamLabel } from '../logic/adminFlowLogic';
 import { computeSecondsLeft } from '../logic/syncLogic';
 import { MANOR_ASSETS } from '../config/manorAssets';
-import { PollMineDoorRevealOverlay } from './PollMineDoorRevealOverlay';
+import { Game1BottomMascotHud, Game1SummaryStage } from './Game1TeamStageHud';
 import { soundFX } from '../utils/sound';
 import '../styles/manorElements.css';
 
@@ -30,20 +26,30 @@ function formatPureSeconds(sec: number): string {
 
 /**
  * Enlarged 1:1 square App Logo or Bespoke Styled Monogram Crest
- * (for text-only items like myCourseVille and CUNEX) so all 12 doors look bold and balanced.
+ * so all 12 doors look bold and balanced both when closed and when revealed.
  */
-const ChoiceEmblem: React.FC<{ choice: DoorChoice }> = ({ choice }) => {
+const ChoiceEmblem: React.FC<{ choice: DoorChoice; compact?: boolean }> = ({
+  choice,
+  compact = false,
+}) => {
   const [imgFailed, setImgFailed] = useState(false);
 
-  const squareSizeStyle: React.CSSProperties = {
-    width: 'clamp(64px, 4.8vw, 106px)',
-    height: 'clamp(64px, 4.8vw, 106px)',
-  };
+  const squareSizeStyle: React.CSSProperties = compact
+    ? {
+        width: 'clamp(40px, 3vw, 56px)',
+        height: 'clamp(40px, 3vw, 56px)',
+      }
+    : {
+        width: 'clamp(60px, 4.4vw, 96px)',
+        height: 'clamp(60px, 4.4vw, 96px)',
+      };
 
   if (choice.logoUrl && !imgFailed) {
     return (
       <div
-        className="aspect-square rounded-2xl bg-[#FFF6EA]/95 p-2 shadow-[0_8px_20px_rgba(0,0,0,0.7)] ring-2 ring-[#C89D54] flex items-center justify-center shrink-0"
+        className={`aspect-square ${
+          compact ? 'rounded-xl p-1' : 'rounded-2xl p-2'
+        } bg-[#FFF6EA]/95 shadow-[0_8px_20px_rgba(0,0,0,0.7)] ring-2 ring-[#C89D54] flex items-center justify-center shrink-0`}
         style={squareSizeStyle}
       >
         <img
@@ -101,21 +107,28 @@ const ChoiceEmblem: React.FC<{ choice: DoorChoice }> = ({ choice }) => {
 
   return (
     <div
-      className="aspect-square rounded-2xl ring-2 ring-[#C89D54] shadow-[0_8px_20px_rgba(0,0,0,0.75),inset_0_1px_0_rgba(255,255,255,0.25)] flex items-center justify-center shrink-0"
+      className={`aspect-square ${
+        compact ? 'rounded-xl' : 'rounded-2xl'
+      } ring-2 ring-[#C89D54] shadow-[0_8px_20px_rgba(0,0,0,0.75),inset_0_1px_0_rgba(255,255,255,0.25)] flex items-center justify-center shrink-0`}
       style={{ ...squareSizeStyle, background: bgGrad }}
     >
       <span
         className="font-black tracking-tight leading-none"
         style={{
           color: textColor,
-          fontSize:
-            mono === '🏦'
-              ? 'clamp(2rem, 3vw, 3.25rem)'
+          fontSize: compact
+            ? mono === '🏦'
+              ? '1.5rem'
               : mono.length >= 4
-              ? '1rem'
-              : mono.length === 3
-              ? '1.25rem'
-              : '1.5rem',
+              ? '0.7rem'
+              : '0.9rem'
+            : mono === '🏦'
+            ? 'clamp(1.8rem, 2.8vw, 3rem)'
+            : mono.length >= 4
+            ? '1rem'
+            : mono.length === 3
+            ? '1.25rem'
+            : '1.5rem',
           fontFamily: "'Noto Serif Thai', 'IBM Plex Sans Thai Looped', serif",
           textShadow: '0 2px 6px rgba(0,0,0,0.65)',
         }}
@@ -143,17 +156,6 @@ export const Game13AmphitheaterDisplay: React.FC<Game13AmphitheaterDisplayProps>
   const half = Math.ceil(activeChoices.length / 2);
   const row1 = activeChoices.slice(0, half);
   const row2 = activeChoices.slice(half);
-
-  const assignments = useMemo(() => getNormalizedChairAssignments(round), [round]);
-
-  // Precompute per-team Game 1.3 score & double-hit status for REVEAL delta badges
-  const teamScores = useMemo(() => {
-    const map: Partial<Record<TeamId, ReturnType<typeof scoreGame13ChairAssignment>>> = {};
-    for (const tid of TEAM_ORDER) {
-      map[tid] = scoreGame13ChairAssignment(round, tid);
-    }
-    return map;
-  }, [round]);
 
   // Real-time authoritative countdown driven by timerEndAt
   useEffect(() => {
@@ -200,14 +202,13 @@ export const Game13AmphitheaterDisplay: React.FC<Game13AmphitheaterDisplayProps>
     getAuthoritativeNow,
   ]);
 
-  const totalSec = Math.max(1, round.durationSeconds);
-  const ringRadius = 46;
-  const ringCircumference = 2 * Math.PI * ringRadius;
-  const ringDash = (ringCircumference * Math.min(secondsLeft, totalSec)) / totalSec;
-  const isUrgent = isActive && secondsLeft > 0 && secondsLeft <= 10;
+  // Dedicated End-of-Game 1 4-Mascot Summary Stage
+  if (round.pollMineTurnPhase === 'GAME1_SUMMARY') {
+    return <Game1SummaryStage round={round} teams={teams} />;
+  }
 
+  const isUrgent = isActive && secondsLeft > 0 && secondsLeft <= 10;
   const expectedRank = round.pollMineExpectedRank ?? 12;
-  const eliminatedSet = new Set<TeamId>(round.pollMineEliminatedTeams || []);
   const q3Order = round.snakeDraftOrder || TEAM_ORDER;
   const q3Idx = round.snakeDraftIndex ?? 0;
   const activeQ3TeamId = isActive && q3Order.length > 0 ? q3Order[q3Idx % q3Order.length] : null;
@@ -217,14 +218,8 @@ export const Game13AmphitheaterDisplay: React.FC<Game13AmphitheaterDisplayProps>
     const rank = choice.rank ?? 0;
     const doorRevealed = isRevealed || Boolean(choice.isOpened);
     const isRank1 = doorRevealed && rank === 1;
-    const isRankLast = doorRevealed && rank > 0 && rank === count;
     const isExactOpened = Boolean(choice.isOpened);
-    const isWinner = isRank1 || isExactOpened;
-    const assignedTeams = assignments[idx] || [];
-    const hasAssignedTeam = assignedTeams.length > 0;
-    const isWrongPicked = doorRevealed && !isWinner && hasAssignedTeam;
-    const isUnselectedMiddle = doorRevealed && !isWinner && !hasAssignedTeam;
-
+    const openerId = choice.openedByTeamId;
     const swingAngleDeg = !doorRevealed ? 0 : -105;
 
     return (
@@ -235,149 +230,89 @@ export const Game13AmphitheaterDisplay: React.FC<Game13AmphitheaterDisplayProps>
       >
         {/* Outer Arched Stone/Wood Doorway Frame */}
         <div
-          className="relative w-full h-full flex flex-col p-[6px] pb-0 transition-shadow duration-500"
+          className="relative w-full h-full flex flex-col p-[5px] pb-0 transition-shadow duration-500"
           style={{
-            borderRadius: '46% 46% 8px 8px / 28% 28% 8px 8px',
-            background: isWinner
-              ? 'linear-gradient(180deg, #6E4A1B 0%, #3C2412 100%)'
-              : isWrongPicked
-              ? 'linear-gradient(180deg, #5A141E 0%, #260A0F 100%)'
+            borderRadius: '44% 44% 8px 8px / 26% 26% 8px 8px',
+            background: isRank1
+              ? 'linear-gradient(180deg, #9A6B1E 0%, #4A2E10 100%)'
+              : isExactOpened
+              ? 'linear-gradient(180deg, #1E6E4E 0%, #103828 100%)'
               : 'linear-gradient(180deg, #43281A 0%, #25150E 100%)',
-            boxShadow: isWinner
-              ? '0 0 36px rgba(246,199,106,0.65), 0 14px 28px rgba(0,0,0,0.9)'
-              : isWrongPicked
-              ? '0 0 28px rgba(220,38,38,0.5), 0 14px 28px rgba(0,0,0,0.9)'
-              : '0 12px 24px rgba(0,0,0,0.85)',
-            border: isWinner
-              ? '2px solid #F6C76A'
-              : isWrongPicked
-              ? '2px solid rgba(255,107,123,0.75)'
+            boxShadow: isRank1
+              ? '0 0 36px rgba(246,199,106,0.85), 0 12px 24px rgba(0,0,0,0.9)'
+              : isExactOpened
+              ? '0 0 24px rgba(110,231,183,0.45), 0 12px 24px rgba(0,0,0,0.85)'
+              : '0 10px 20px rgba(0,0,0,0.85)',
+            border: isRank1
+              ? '2px solid #FFE28A'
+              : isExactOpened
+              ? '2px solid #6EE7B7'
               : '1.5px solid rgba(200,157,84,0.45)',
           }}
         >
-          {/* INTERIOR DOORWAY RECESS — Interior reveal content mounted ONLY when doorRevealed */}
+          {/* INTERIOR DOORWAY RECESS — Mounted ONLY when doorRevealed */}
           <div
-            className="relative w-full h-full overflow-hidden flex flex-col items-center justify-between pt-3 pb-2 px-2"
+            className="relative w-full h-full overflow-hidden flex flex-col items-center justify-between pt-2.5 pb-2 px-2"
             style={{
-              borderRadius: '44% 44% 4px 4px / 26% 26% 4px 4px',
-              background: isWinner
-                ? 'radial-gradient(ellipse 85% 80% at 50% 45%, rgba(255,224,130,0.45) 0%, rgba(168,118,36,0.28) 48%, #1C100A 100%)'
-                : isWrongPicked
-                ? 'radial-gradient(ellipse 85% 80% at 50% 55%, rgba(168,24,42,0.65) 0%, rgba(74,14,23,0.45) 55%, #12060A 100%)'
-                : 'radial-gradient(ellipse 80% 70% at 50% 50%, rgba(36,24,30,0.9) 0%, #10090C 100%)',
+              borderRadius: '42% 42% 4px 4px / 24% 24% 4px 4px',
+              background: isRank1
+                ? 'radial-gradient(ellipse 85% 80% at 50% 42%, rgba(255,224,130,0.42) 0%, rgba(168,118,36,0.24) 50%, #18100A 100%)'
+                : isExactOpened
+                ? 'radial-gradient(ellipse 85% 80% at 50% 45%, rgba(16,185,129,0.26) 0%, rgba(6,78,59,0.18) 52%, #0F1412 100%)'
+                : 'radial-gradient(ellipse 80% 70% at 50% 50%, rgba(36,24,30,0.92) 0%, #10090C 100%)',
             }}
           >
-            {/* 1. WINNING DOOR INTERIOR (#1 or #12 — Clean Rank Plaque, NO มากสุด/น้อยสุด) */}
-            {doorRevealed && isWinner && (
+            {doorRevealed && (
               <>
+                {/* MASSIVE #rank Numeral */}
                 <div
-                  aria-hidden="true"
-                  className="mn-glow pointer-events-none absolute inset-0"
-                  style={{
-                    background:
-                      'radial-gradient(ellipse 70% 75% at 50% 30%, rgba(255,226,138,0.48) 0%, transparent 72%)',
-                  }}
-                />
-                <div className="relative z-10 px-3 py-0.5 rounded-full bg-[#F6C76A] text-[#1A0F0A] font-black text-base xl:text-lg shadow">
-                  ★ #{rank}
+                  className={`relative z-10 font-mono font-black leading-none tracking-tight whitespace-nowrap ${
+                    isRank1
+                      ? 'text-3xl xl:text-5xl text-[#FFE28A]'
+                      : isExactOpened
+                      ? 'text-3xl xl:text-4xl text-[#6EE7B7]'
+                      : 'text-2xl xl:text-4xl text-[#F6C76A]'
+                  }`}
+                  style={{ textShadow: '0 4px 14px rgba(0,0,0,0.9)' }}
+                >
+                  {isRank1 ? '👑 #1' : `#${rank || '-'}`}
                 </div>
 
-                {hasAssignedTeam ? (
-                  <div className="relative z-10 flex-1 flex flex-col items-center justify-end w-full min-h-0">
-                    <div className="flex items-end justify-center gap-1 w-full">
-                      {assignedTeams.map((tid) => {
-                        const team = teams[tid];
-                        const score = teamScores[tid];
-                        const isDouble = Boolean(score && score.delta >= 700);
-                        return (
-                          <div key={tid} className="flex flex-col items-center">
-                            <span className="px-2 py-0.5 rounded-full bg-[#1A0F0A]/90 border border-[#F6C76A] text-[#FFE28A] font-black text-[10px] xl:text-xs whitespace-nowrap shadow">
-                              {getDisplayTeamLabel(team, tid)} · {isDouble ? '+700 ฿ โบนัสคู่!' : '+300 ฿'}
-                            </span>
-                            <img
-                              src={getTeamCharSrc(team, tid)}
-                              alt={getDisplayTeamLabel(team, tid)}
-                              className="mn-bob h-20 xl:h-24 w-auto object-contain mt-1"
-                              style={{
-                                filter: 'drop-shadow(0 0 18px rgba(255, 210, 95, 0.95))',
-                              }}
-                            />
-                          </div>
-                        );
-                      })}
+                {/* KEEP App Logo & Label Visible on Opened Door! */}
+                <div className="relative z-10 flex flex-col items-center gap-1 min-h-0">
+                  <ChoiceEmblem choice={choice} compact />
+                  <div className="text-[11px] xl:text-xs font-extrabold text-[#FFF6EA] text-center leading-tight line-clamp-1 px-1">
+                    {choice.label}
+                  </div>
+                </div>
+
+                {/* Opening Team Avatar Medallion (NEVER say "ไม่มีทีมเปิด" when a team opened it) */}
+                {openerId ? (
+                  <div className="relative z-10 inline-flex items-center gap-1.5 rounded-full bg-[#1C1216]/95 border border-[#F6C76A]/85 pl-0.5 pr-2 py-0.5 shadow-md">
+                    <div className="w-7 h-7 xl:w-8 xl:h-8 rounded-full overflow-hidden border border-[#F6C76A] bg-[#2A1B22] shrink-0">
+                      <img
+                        src={getTeamCharSrc(teams[openerId], openerId)}
+                        alt={getDisplayTeamLabel(teams[openerId], openerId)}
+                        className="w-full h-full object-cover object-top"
+                      />
                     </div>
+                    <span className="text-[10px] xl:text-xs font-black text-[#FFF6EA] whitespace-nowrap">
+                      {getDisplayTeamLabel(teams[openerId], openerId)}
+                    </span>
                   </div>
                 ) : (
-                  <div className="relative z-10 my-auto text-center px-2 space-y-1">
-                    <div className="text-sm xl:text-base font-black text-[#FFE28A] leading-snug">
-                      {choice.label}
-                    </div>
-                    <div className="text-[11px] font-bold text-[#F3E8D2]/80">
-                      ไม่มีทีมเลือก
-                    </div>
-                  </div>
+                  <span className="relative z-10 text-[10px] font-bold text-[#CDBFB0]/60 whitespace-nowrap">
+                    ไม่มีทีมเปิด
+                  </span>
                 )}
               </>
             )}
 
-            {/* 2. WRONG DOOR PICKED BY A TEAM (#2–#11 with team assigned -> KRAMPUS AMBUSH!) */}
-            {doorRevealed && isWrongPicked && (
-              <>
-                <div className="relative z-10 px-3 py-0.5 rounded-full bg-[#4A0E17] border border-[#FF7B89] text-[#FFE4E6] font-black text-base xl:text-lg shadow">
-                  #{rank || '-'}
-                </div>
-
-                <div className="relative z-10 flex-1 flex flex-col items-center justify-end w-full min-h-0">
-                  <img
-                    src={MANOR_ASSETS.characters.krampusAngryCutout}
-                    onError={(e) => {
-                      e.currentTarget.src = MANOR_ASSETS.characters.krampusHost;
-                    }}
-                    alt="ครามปุสดักรอ!"
-                    className="mn-float h-20 xl:h-24 w-auto object-contain"
-                    style={{
-                      filter: 'drop-shadow(0 0 18px rgba(239, 68, 68, 0.85))',
-                    }}
-                  />
-                  <div className="flex flex-wrap items-center justify-center gap-1 mt-1">
-                    {assignedTeams.map((tid) => {
-                      const team = teams[tid];
-                      const delta = teamScores[tid]?.delta ?? -150;
-                      const deltaText = delta < 0 ? `${delta} ฿` : '0 ฿';
-                      return (
-                        <span
-                          key={tid}
-                          className="px-2 py-0.5 rounded-full bg-[#1A080C]/90 border border-[#FF6B7B]/75 text-[#FF9AA2] font-black tabular-nums text-[10px] xl:text-xs whitespace-nowrap"
-                        >
-                          {getDisplayTeamLabel(team, tid)} · {deltaText}
-                        </span>
-                      );
-                    })}
-                  </div>
-                </div>
-              </>
-            )}
-
-            {/* 3. UNSELECTED MIDDLE DOOR (#2–#11 no team assigned -> Clean Vertical Stack) */}
-            {doorRevealed && isUnselectedMiddle && (
-              <div className="relative z-10 w-full h-full flex flex-col items-center justify-center text-center gap-2 px-2">
-                <span className="text-2xl xl:text-3xl font-black tabular-nums text-[#F6C76A]">
-                  #{rank || '-'}
-                </span>
-                <span className="text-xs xl:text-sm font-bold text-[#F3E8D2]/85 line-clamp-2 leading-snug">
-                  {choice.label}
-                </span>
-                <span className="text-[11px] font-semibold text-[#CDBFB0]/70">
-                  ไม่มีทีมเลือก
-                </span>
-              </div>
-            )}
-
             {/* FRONT 3D GOTHIC ARCHED OAK DOOR LEAF — Full 100% Width & Height Coverage When Closed */}
             <div
-              className="absolute inset-0 w-full h-full z-20 flex flex-col items-center justify-between px-3 pt-3.5 pb-3"
+              className="absolute inset-0 w-full h-full z-20 flex flex-col items-center justify-between px-2.5 pt-3 pb-2.5"
               style={{
-                borderRadius: '44% 44% 4px 4px / 26% 26% 4px 4px',
+                borderRadius: '42% 42% 4px 4px / 24% 24% 4px 4px',
                 transformOrigin: 'left center',
                 transformStyle: 'preserve-3d',
                 transform: `rotateY(${swingAngleDeg}deg)`,
@@ -395,21 +330,21 @@ export const Game13AmphitheaterDisplay: React.FC<Game13AmphitheaterDisplayProps>
               {/* Wrought-Iron Horizontal Door Straps */}
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-x-0 top-[24%] h-2 bg-[#1E1310]/85 shadow"
+                className="pointer-events-none absolute inset-x-0 top-[24%] h-1.5 bg-[#1E1310]/85 shadow"
               />
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-x-0 bottom-[18%] h-2 bg-[#1E1310]/85 shadow"
+                className="pointer-events-none absolute inset-x-0 bottom-[18%] h-1.5 bg-[#1E1310]/85 shadow"
               />
-              {/* Antique Brass Door Handle / Ring */}
+              {/* Antique Brass Door Handle */}
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute right-2.5 top-[52%] w-3.5 h-3.5 rounded-full bg-gradient-to-br from-[#F6C76A] to-[#8C5E1F] ring-1 ring-[#2A180D] shadow"
+                className="pointer-events-none absolute right-2.5 top-[52%] w-3 h-3 rounded-full bg-gradient-to-br from-[#F6C76A] to-[#8C5E1F] ring-1 ring-[#2A180D] shadow"
               />
 
               {/* Top Antique Brass Number Crest */}
               <div
-                className="relative z-10 px-3 py-0.5 rounded-full font-extrabold tabular-nums tracking-wide text-xs xl:text-sm shadow"
+                className="relative z-10 px-2.5 py-0.5 rounded-full font-extrabold tabular-nums tracking-wide text-xs shadow"
                 style={{
                   background: 'linear-gradient(180deg, #3A2218 0%, #20120C 100%)',
                   color: '#F6C76A',
@@ -419,14 +354,14 @@ export const Game13AmphitheaterDisplay: React.FC<Game13AmphitheaterDisplayProps>
                 {idx + 1} ({choice.key})
               </div>
 
-              {/* Center Enlarged 1:1 Icon + Generous Vertical Gap + Bold Cream Label (hidden until Admin reveals question) */}
+              {/* Center Enlarged 1:1 Icon + Generous Vertical Gap + Bold Cream Label */}
               {isQuestionRevealed ? (
-                <div className="relative z-10 my-auto flex flex-col items-center justify-center gap-4 text-center w-full px-2">
+                <div className="relative z-10 my-auto flex flex-col items-center justify-center gap-2.5 text-center w-full px-1">
                   <ChoiceEmblem choice={choice} />
                   <div
                     className="font-extrabold text-[#F3E8D2] leading-snug line-clamp-2 px-1"
                     style={{
-                      fontSize: 'clamp(0.9rem, 1.22vw, 1.48rem)',
+                      fontSize: 'clamp(0.85rem, 1.12vw, 1.32rem)',
                       textShadow: '0 2px 6px rgba(0,0,0,0.95), 0 0 14px rgba(24,12,8,0.9)',
                     }}
                   >
@@ -438,7 +373,7 @@ export const Game13AmphitheaterDisplay: React.FC<Game13AmphitheaterDisplayProps>
               )}
 
               {/* Subtle Bottom Door Number */}
-              <div className="relative z-10 text-[11px] font-bold text-[#F3E8D2]/75 drop-shadow">
+              <div className="relative z-10 text-[10px] font-bold text-[#F3E8D2]/75 drop-shadow">
                 ประตู {idx + 1}
               </div>
             </div>
@@ -450,7 +385,7 @@ export const Game13AmphitheaterDisplay: React.FC<Game13AmphitheaterDisplayProps>
 
   return (
     <div
-      className="fixed inset-0 z-20 w-full h-screen overflow-hidden select-none bg-[#120D0D] text-[#F3E8D2]"
+      className="fixed inset-0 z-20 w-screen h-screen overflow-hidden select-none bg-[#120D0D] text-[#F3E8D2]"
       style={{ fontFamily: "'IBM Plex Sans Thai Looped', sans-serif" }}
     >
       {/* Full-Bleed Candlelit Dark Gothic Hall Backdrop */}
@@ -469,121 +404,81 @@ export const Game13AmphitheaterDisplay: React.FC<Game13AmphitheaterDisplayProps>
         }}
       />
 
-      {/* MAIN CONTENT STACK */}
-      <div className="relative z-10 w-full h-full flex flex-col justify-between px-[3.2vw] pt-[2vh] pb-[2.4vh] gap-2">
-        {/* TOP BOXLESS HEADER + LARGE CIRCULAR COUNTDOWN TIMER */}
+      {/* MAIN 16:9 VIEWPORT-LOCKED STACK */}
+      <div className="relative z-10 w-full h-full flex flex-col justify-between px-[3vw] pt-[1.8vh] pb-[1.4vh] gap-2">
+        {/* TOP BOXLESS HEADER + GIANT RINGLESS PURE-SECONDS TIMER */}
         <header className="flex items-start justify-between gap-4 shrink-0">
           <div
-            className="flex flex-col gap-1 max-w-[76vw]"
+            className="flex flex-col gap-1 max-w-[82vw]"
             style={{ textShadow: '0 3px 10px rgba(0,0,0,0.95), 0 6px 24px rgba(0,0,0,0.95)' }}
           >
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex flex-wrap items-center gap-2.5">
               <span
                 className="font-bold tracking-wide text-[#F6C76A]"
-                style={{ fontSize: 'clamp(1rem, 1.55vw, 2rem)' }}
+                style={{ fontSize: 'clamp(0.95rem, 1.4vw, 1.7rem)' }}
               >
-                ห้อง 1 · ประตูวัดใจ {count} บาน (รอบตัดสิน #12 ➔ #1)
+                ห้อง 1 · ประตูวัดใจ {count} บาน (ข้อ 3 · เรียง #12 ➔ #1)
               </span>
               {activeQ3TeamId && (
-                <span className="px-3 py-0.5 rounded-full bg-emerald-500/25 border border-emerald-400 text-emerald-200 text-xs md:text-sm font-black">
-                  🎯 ตาของ {getDisplayTeamLabel(teams[activeQ3TeamId], activeQ3TeamId)} • กำลังหา #{expectedRank}
+                <span className="px-3 py-0.5 rounded-full bg-emerald-500/25 border border-emerald-400 text-emerald-200 text-xs xl:text-sm font-black whitespace-nowrap">
+                  🎯 ตาของ {getDisplayTeamLabel(teams[activeQ3TeamId], activeQ3TeamId)} · หา #{expectedRank}
                 </span>
               )}
               {round.status === 'IDLE' && round.questionPreviewOpen && (
-                <span className="text-xs md:text-sm font-extrabold text-[#F6C76A]/90">
+                <span className="text-xs xl:text-sm font-extrabold text-[#F6C76A]/90 whitespace-nowrap">
                   · 👁️ เปิดโจทย์แล้ว (รอเริ่มจับเวลา)
+                </span>
+              )}
+              {isRevealed && round.pollMineWinnerTeamId && (
+                <span className="px-3 py-0.5 rounded-full bg-[#F6C76A] text-[#120D0D] text-xs xl:text-sm font-black shadow whitespace-nowrap">
+                  👑 ผู้ชนะเกม 1: {getDisplayTeamLabel(teams[round.pollMineWinnerTeamId], round.pollMineWinnerTeamId)}
                 </span>
               )}
             </div>
 
             {isQuestionRevealed && (
               <h1
-                className="font-bold text-[#F3E8D2] leading-tight"
+                className="font-bold text-[#F3E8D2] leading-tight line-clamp-1"
                 style={{
                   fontFamily: "'Noto Serif Thai', 'IBM Plex Sans Thai Looped', serif",
-                  fontSize: 'clamp(1.45rem, 2.7vw, 3.5rem)',
+                  fontSize: 'clamp(1.3rem, 2.3vw, 2.8rem)',
                 }}
               >
                 {round.questionText || round.title}
               </h1>
             )}
 
-            <div className="flex flex-wrap items-center gap-4 text-xs md:text-sm font-bold text-[#F6C76A]/95">
-              <span>เปิดเรียงจาก #12 ➔ #1 บนมือถือ (ผิด -1 🔥 และปิดประตูกลับ)</span>
-              <span className="text-[#E6D8C6]">
-                {TEAM_ORDER.map((tid) => {
-                  const t = teams[tid];
-                  const isElim = eliminatedSet.has(tid);
-                  return `${getDisplayTeamLabel(t, tid)}: ${isElim ? '💀 ตกรอบ' : `🔥 x${t.shields}`}`;
-                }).join('  ·  ')}
-              </span>
+            <div className="flex flex-wrap items-center gap-3 text-xs xl:text-sm font-bold text-[#F6C76A]/95">
+              <span>เปิดเรียงจาก #12 ➔ #1 บนมือถือ · ถูก +100 ฿ (เปิด #1 +500 ฿) · ผิด -1 🔥 และปิดประตูกลับ</span>
+              {lastFeedback && (
+                <span
+                  className={`px-3 py-0.5 rounded-full text-xs font-black whitespace-nowrap ${
+                    lastFeedback.isSafe
+                      ? 'bg-emerald-500/25 text-emerald-200 border border-emerald-400'
+                      : 'bg-rose-950/90 text-rose-200 border border-rose-400'
+                  }`}
+                >
+                  {getDisplayTeamLabel(teams[lastFeedback.teamId], lastFeedback.teamId)}: {lastFeedback.message}
+                </span>
+              )}
             </div>
-            {lastFeedback && (
-              <div
-                className={`inline-block px-4 py-1 rounded-full text-xs md:text-sm font-black ${
-                  lastFeedback.isSafe
-                    ? 'bg-emerald-500/25 text-emerald-200 border border-emerald-400'
-                    : 'bg-rose-950/90 text-rose-200 border border-rose-400'
-                }`}
-              >
-                {getDisplayTeamLabel(teams[lastFeedback.teamId], lastFeedback.teamId)}: {lastFeedback.message}
-              </div>
-            )}
-            {isRevealed && round.pollMineWinnerTeamId && (
-              <div className="inline-block ml-2 px-4 py-1 rounded-full bg-[#F6C76A] text-[#120D0D] text-xs md:text-sm font-black shadow">
-                👑 ผู้ชนะเกม 1: {getDisplayTeamLabel(teams[round.pollMineWinnerTeamId], round.pollMineWinnerTeamId)}
-              </div>
-            )}
           </div>
 
-          {/* Top-Right Large Circular Gold Countdown Timer (MM:SS) */}
+          {/* Top-Right Giant Ringless Pure-Seconds Countdown Numeral */}
           <div
-            className="relative shrink-0 flex items-center justify-center transition-opacity duration-500"
-            style={{
-              width: 'clamp(5.2rem, 6.5rem, 9rem)',
-              height: 'clamp(5.2rem, 6.5rem, 9rem)',
-              opacity: isRevealed ? 0 : 1,
-            }}
+            className="shrink-0 flex items-center justify-end transition-opacity duration-300"
+            style={{ opacity: isRevealed ? 0 : 1 }}
           >
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 112 112"
-              className="absolute inset-0 w-full h-full drop-shadow-[0_6px_18px_rgba(0,0,0,0.85)]"
-            >
-              <circle
-                cx="56"
-                cy="56"
-                r={ringRadius}
-                fill="rgba(18,13,13,0.52)"
-                stroke="rgba(243,232,210,0.25)"
-                strokeWidth="4"
-              />
-              <circle
-                cx="56"
-                cy="56"
-                r={ringRadius}
-                fill="none"
-                stroke={isUrgent ? '#FF7B7B' : '#C89D54'}
-                strokeWidth="7"
-                strokeLinecap="round"
-                strokeDasharray={`${ringDash.toFixed(1)} ${ringCircumference.toFixed(1)}`}
-                transform="rotate(-90 56 56)"
-                style={{
-                  transition: 'stroke-dasharray 140ms linear',
-                  filter: isUrgent
-                    ? 'drop-shadow(0 0 10px rgba(255,123,123,0.85))'
-                    : 'drop-shadow(0 0 10px rgba(200,157,84,0.8))',
-                }}
-              />
-            </svg>
             <span
               aria-label={`เหลือเวลา ${formatPureSeconds(secondsLeft)} วินาที`}
-              className={`relative font-black tabular-nums leading-none ${
-                isUrgent ? 'text-[#E11D48] animate-pulse' : 'text-[#F8F1E3]'
+              className={`font-black tabular-nums leading-none ${
+                isUrgent ? 'text-[#E11D48] animate-pulse' : 'text-[#F6C76A]'
               }`}
               style={{
-                fontSize: 'clamp(1.75rem, 2.5vw, 3.2rem)',
-                textShadow: '0 3px 12px rgba(0,0,0,0.9)',
+                fontSize: 'clamp(3.2rem, 5.4vw, 6.2rem)',
+                textShadow: isUrgent
+                  ? '0 0 28px rgba(225,29,72,0.85), 0 4px 16px rgba(0,0,0,0.95)'
+                  : '0 0 24px rgba(246,199,106,0.45), 0 4px 16px rgba(0,0,0,0.95)',
               }}
             >
               {formatPureSeconds(secondsLeft)}
@@ -591,55 +486,36 @@ export const Game13AmphitheaterDisplay: React.FC<Game13AmphitheaterDisplayProps>
           </div>
         </header>
 
-        {/* 2-TIER STAGGERED 12-DOOR GALLERY (6 TOP + 6 BOTTOM — NO DIRECTIONAL HINTS) */}
+        {/* 2-TIER 12-DOOR GALLERY (6 TOP + 6 BOTTOM) */}
         <section
           aria-label="ประตูวัดใจ 12 บาน"
-          className="flex-1 min-h-0 w-full max-w-[95vw] mx-auto flex flex-col justify-center gap-3.5 xl:gap-5 py-1"
+          className="flex-1 min-h-0 w-full max-w-[96vw] mx-auto flex flex-col justify-center gap-2.5 xl:gap-3.5 py-0.5"
         >
-          {/* ROW 1: Doors 1 (A) – 6 (F) */}
           <div
-            className="flex-1 min-h-0 grid gap-3 xl:gap-4 pr-[4vw]"
+            className="flex-1 min-h-0 grid gap-2.5 xl:gap-3.5"
             style={{ gridTemplateColumns: `repeat(${row1.length}, minmax(0, 1fr))` }}
           >
             {row1.map((choice, i) => renderDoor(choice, i))}
           </div>
 
-          {/* ROW 2 (Staggered Right): Doors 7 (G) – 12 (L) with clear right margin for Krampus */}
           {row2.length > 0 && (
             <div
-              className="flex-1 min-h-0 grid gap-3 xl:gap-4 pl-[2vw] pr-[11.5vw]"
+              className="flex-1 min-h-0 grid gap-2.5 xl:gap-3.5"
               style={{ gridTemplateColumns: `repeat(${row2.length}, minmax(0, 1fr))` }}
             >
               {row2.map((choice, i) => renderDoor(choice, half + i))}
             </div>
           )}
         </section>
-      </div>
 
-      {/* FREE-STANDING KRAMPUS MASCOT IN BOTTOM-RIGHT CORNER (CLEANLY SEPARATED FROM DOOR 12) */}
-      <div
-        className="fixed bottom-2 right-3 z-30 flex flex-col items-end pointer-events-none"
-        style={{ width: 'clamp(6.5rem, 9.5vw, 12.5rem)' }}
-      >
-        <div
-          className="mb-1 px-1 font-bold text-[#F6C76A] text-right -rotate-2 whitespace-nowrap"
-          style={{
-            fontFamily: "'Mali', 'IBM Plex Sans Thai Looped', cursive",
-            fontSize: 'clamp(0.8rem, 1.15vw, 1.5rem)',
-            textShadow: '0 2px 8px rgba(0,0,0,0.95)',
-          }}
-        >
-          {isRevealed ? 'เปิดผิดบาน เจอข้าแน่~!' : 'เลือกบานให้ดีล่ะ~'}
-        </div>
-        <img
-          src={MANOR_ASSETS.characters.krampusHost}
-          alt="ครามปุส"
-          className="mn-float w-20 md:w-24 xl:w-32 h-auto object-contain drop-shadow-[0_12px_22px_rgba(0,0,0,0.9)]"
+        {/* PERSISTENT 4-TEAM FULL-BODY MASCOT FOREGROUND HUD */}
+        <Game1BottomMascotHud
+          teams={teams}
+          activeTeamId={activeQ3TeamId}
+          eliminatedTeams={round.pollMineEliminatedTeams}
+          compact
         />
       </div>
-
-      {/* Dramatic Zoom-In Door Reveal Overlay for Q3 */}
-      <PollMineDoorRevealOverlay round={round} teams={teams} />
     </div>
   );
 };

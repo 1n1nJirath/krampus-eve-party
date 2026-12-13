@@ -147,6 +147,15 @@ export function startPollMineQuestion(
     pollMineWinnerTeamId: null,
     pollMineLastFeedback: null,
     pollMineLastTurnOutcome: null,
+    pollMineTurnPhase: 'PICKING',
+    pollMineActiveRevealDoorKey: null,
+    pollMinePendingQuestionEnd: false,
+    pollMineStartCoins: {
+      team1: next.teams.team1?.coins ?? 0,
+      team2: next.teams.team2?.coins ?? 0,
+      team3: next.teams.team3?.coins ?? 0,
+      team4: next.teams.team4?.coins ?? 0,
+    },
     durationSeconds: turnSeconds,
     timerStartedAt: now,
     timerEndAt: now + turnSeconds * 1000,
@@ -205,6 +214,9 @@ export function applyPollMinePick(
   if (r.gameStage !== 'POLL_MINE' || r.status !== 'ACTIVE') {
     return { applied: false, nextState: state };
   }
+  if (r.pollMineTurnPhase === 'AWAITING_NEXT_TURN') {
+    return { applied: false, nextState: state };
+  }
 
   const subRound = r.eightDoorsSubRound || 'SUB1_SURVIVAL';
   const active = getPollMineActiveTeams(state.teams);
@@ -238,7 +250,7 @@ export function applyPollMinePick(
     }
 
     const expectedRank = nr.pollMineExpectedRank ?? 12;
-    const unopenedDoors = nr.choices.filter((c) => !c.isOpened).length;
+    const openedCount = nr.choices.filter((c) => c.isOpened).length;
     let doorIdx = doorKey
       ? nr.choices.findIndex((c) => c.key === doorKey && !c.isOpened)
       : -1;
@@ -261,8 +273,8 @@ export function applyPollMinePick(
     const isExactMatch = Boolean(door && door.rank === expectedRank);
 
     if (isExactMatch && door) {
-      // Exact match: 0 coins, 0 torches, door stays open with big #rank
-      nr.choices[doorIdx] = { ...door, isOpened: true };
+      // Exact match: door stays open with big #rank & opening team avatar, pause in AWAITING_NEXT_TURN
+      nr.choices[doorIdx] = { ...door, isOpened: true, openedByTeamId: teamId };
       nr.lastOpenedDoorKey = door.key;
       nr.pollMineExpectedRank = expectedRank - 1;
       const nextQ3Idx = advanceQ3TurnIndex(order, idx, eliminated);
@@ -287,26 +299,21 @@ export function applyPollMinePick(
         message: `✅ ถูกต้อง! #${door.rank}`,
       };
 
-      // End immediately if #1 was opened
-      if (door.rank === 1 || nr.pollMineExpectedRank < 1) {
-        nr.status = 'REVEALED';
-        nr.isTimerRunning = false;
-        nr.timerStartedAt = null;
-        nr.timerEndAt = null;
-        nr.timerRemainingMs = 0;
-        nr.rewardsApplied = true;
+      const questionEnded = door.rank === 1 || nr.pollMineExpectedRank < 1;
+      nr.pollMineTurnPhase = 'AWAITING_NEXT_TURN';
+      nr.pollMineActiveRevealDoorKey = door.key;
+      nr.pollMinePendingQuestionEnd = questionEnded;
+      nr.isTimerRunning = false;
+      nr.timerStartedAt = null;
+      nr.timerEndAt = null;
+      nr.timerRemainingMs = 0;
+      if (questionEnded) {
         nr.pollMineWinnerTeamId = getPollMineWinner(next);
-        return { applied: true, nextState: next };
       }
-
-      nr.snakeDraftIndex = nextQ3Idx;
-      nr.timerStartedAt = now;
-      nr.timerEndAt = now + turnSec * 1000;
-      nr.timerRemainingMs = turnSec * 1000;
       return { applied: true, nextState: next };
     }
 
-    // Wrong rank or timeout: 0 coins, -1 torch, door closes back (not opened!)
+    // Wrong rank or timeout: -1 torch immediately, door closes back (isOpened = false, NO rank revealed!)
     team.shields = Math.max(0, team.shields - 1);
     team.candles = team.shields;
 
@@ -314,17 +321,17 @@ export function applyPollMinePick(
     let wasEliminated = false;
 
     if (team.shields === 0) {
-      if (unopenedDoors >= 3) {
+      if (openedCount < 3) {
+        // Eliminated immediately when torches hit 0 with < 3 opened doors
+        eliminated.add(teamId);
+        nr.pollMineEliminatedTeams = Array.from(eliminated);
+        wasEliminated = true;
+      } else {
         // Mandatory revival: -500 coins (negative allowed) -> +2 torches
         team.coins -= POLL_MINE_REVIVAL_COST;
         team.shields = POLL_MINE_REVIVAL_TORCHES;
         team.candles = team.shields;
         revived = true;
-      } else {
-        // Late-final (< 3 unopened doors: only #2 & #1 left): Eliminated with NO -500 deduction!
-        eliminated.add(teamId);
-        nr.pollMineEliminatedTeams = Array.from(eliminated);
-        wasEliminated = true;
       }
     }
 
@@ -351,28 +358,24 @@ export function applyPollMinePick(
       revived,
       eliminated: wasEliminated,
       message: wasEliminated
-        ? `💀 ไฟหมดช่วง 2 ประตูสุดท้าย — ตกรอบ!`
+        ? `💀 คบเพลิงหมด (เปิดได้ < 3 บาน) — ตกรอบทันที!`
         : revived
         ? `❌ ผิดลำดับ (-1 🔥) ➔ กู้ชีพ -500 ฿ (+2 🔥)`
-        : `❌ ผิดลำดับ (-1 🔥)`,
+        : `❌ ผิดลำดับ! -1 🔥`,
     };
 
     const survivors = order.filter((tid) => !eliminated.has(tid));
-    if (survivors.length <= 1) {
-      nr.status = 'REVEALED';
-      nr.isTimerRunning = false;
-      nr.timerStartedAt = null;
-      nr.timerEndAt = null;
-      nr.timerRemainingMs = 0;
-      nr.rewardsApplied = true;
+    const questionEnded = survivors.length <= 1;
+    nr.pollMineTurnPhase = 'AWAITING_NEXT_TURN';
+    nr.pollMineActiveRevealDoorKey = door?.key ?? null;
+    nr.pollMinePendingQuestionEnd = questionEnded;
+    nr.isTimerRunning = false;
+    nr.timerStartedAt = null;
+    nr.timerEndAt = null;
+    nr.timerRemainingMs = 0;
+    if (questionEnded) {
       nr.pollMineWinnerTeamId = survivors[0] ?? getPollMineWinner(next);
-      return { applied: true, nextState: next };
     }
-
-    nr.snakeDraftIndex = nextQ3Idx;
-    nr.timerStartedAt = now;
-    nr.timerEndAt = now + turnSec * 1000;
-    nr.timerRemainingMs = turnSec * 1000;
     return { applied: true, nextState: next };
   }
 
@@ -405,7 +408,7 @@ export function applyPollMinePick(
   const isSafe = Boolean(door && isPollMineTargetRank(rank, subRound));
 
   if (door) {
-    nr.choices[doorIdx] = { ...door, isOpened: true };
+    nr.choices[doorIdx] = { ...door, isOpened: true, openedByTeamId: teamId };
     nr.lastOpenedDoorKey = door.key;
   }
 
@@ -465,35 +468,16 @@ export function applyPollMinePick(
   ).length;
 
   const nextIdx = idx + 1;
-  nr.snakeDraftIndex = nextIdx;
+  const trapExhausted = trapCount >= 7;
 
-  // "หลบคำตอบหมด!" — All 7 trap doors opened: -200 to ALL 4 teams immediately & end question
-  if (trapCount >= 7) {
+  // "หลบคำตอบหมด!" — All 7 trap doors opened: -200 to ALL 4 teams immediately
+  if (trapExhausted) {
     nr.pollMineTrapExhausted = true;
     TEAM_ORDER.forEach((tid) => {
       if (next.teams[tid]) {
         next.teams[tid].coins += POLL_MINE_ALL_TRAPS_PENALTY;
       }
     });
-    nr.pollMineLastTurnOutcome = {
-      teamId,
-      doorIndex: doorIdx,
-      doorKey: door?.key ?? null,
-      isCorrect: isSafe,
-      coinDelta: deltaCoins,
-      torchDelta: deltaTorches,
-      revived,
-      allTrapsTriggered: true,
-      timestamp: now,
-    };
-    nr.choices = nr.choices.map((c) => ({ ...c, isOpened: true }));
-    nr.status = 'REVEALED';
-    nr.isTimerRunning = false;
-    nr.timerStartedAt = null;
-    nr.timerEndAt = null;
-    nr.timerRemainingMs = 0;
-    nr.rewardsApplied = true;
-    return { applied: true, nextState: next };
   }
 
   nr.pollMineLastTurnOutcome = {
@@ -504,12 +488,53 @@ export function applyPollMinePick(
     coinDelta: deltaCoins,
     torchDelta: deltaTorches,
     revived,
-    allTrapsTriggered: false,
+    allTrapsTriggered: trapExhausted,
     timestamp: now,
   };
 
-  // End immediately if all 5 target doors opened OR 8 turns completed -> Phase B full reveal
-  if (targetCount >= 5 || nextIdx >= order.length) {
+  // Pause cleanly in AWAITING_NEXT_TURN — NEVER auto-advance without Admin's ▶ คิวทีมถัดไป
+  const questionEnded = trapExhausted || targetCount >= 5 || nextIdx >= order.length;
+  nr.pollMineTurnPhase = 'AWAITING_NEXT_TURN';
+  nr.pollMineActiveRevealDoorKey = door?.key ?? null;
+  nr.pollMinePendingQuestionEnd = questionEnded;
+  nr.isTimerRunning = false;
+  nr.timerStartedAt = null;
+  nr.timerEndAt = null;
+  nr.timerRemainingMs = 0;
+  return { applied: true, nextState: next };
+}
+
+export const submitGame1DoorPick = applyPollMinePick;
+
+/**
+ * Step B (Admin clicks ▶ คิวทีมถัดไป or ▶ เฉลยอันดับทั้งหมด):
+ * Advances from AWAITING_NEXT_TURN -> PICKING (next eligible team) or QUESTION_REVEAL (end of question).
+ */
+export function advancePollMineNextTurn(
+  state: KrampusGameState,
+  now: number = Date.now()
+): KrampusGameState {
+  const r = state.round;
+  if (r.gameStage !== 'POLL_MINE') return state;
+
+  const next = cloneGameState(state);
+  const nr = next.round;
+  const subRound = nr.eightDoorsSubRound || 'SUB1_SURVIVAL';
+  const order = nr.snakeDraftOrder && nr.snakeDraftOrder.length > 0
+    ? nr.snakeDraftOrder
+    : buildPollMineCyclicOrder(
+        next.teams,
+        subRound === 'SUB2_SNAKE_DRAFT' ? 2 : subRound === 'SUB3_POLARITY' ? 3 : 1,
+        nr.nextTurnTeamIndex ?? 0
+      );
+  const idx = nr.snakeDraftIndex ?? 0;
+  const turnSec = nr.durationSeconds || 25;
+
+  nr.pollMineActiveRevealDoorKey = null;
+
+  if (nr.pollMinePendingQuestionEnd) {
+    nr.pollMinePendingQuestionEnd = false;
+    nr.pollMineTurnPhase = 'QUESTION_REVEAL';
     nr.choices = nr.choices.map((c) => ({ ...c, isOpened: true }));
     nr.status = 'REVEALED';
     nr.isTimerRunning = false;
@@ -517,13 +542,41 @@ export function applyPollMinePick(
     nr.timerEndAt = null;
     nr.timerRemainingMs = 0;
     nr.rewardsApplied = true;
-    return { applied: true, nextState: next };
+    if (subRound === 'SUB3_POLARITY' && !nr.pollMineWinnerTeamId) {
+      nr.pollMineWinnerTeamId = getPollMineWinner(next);
+    }
+    return next;
   }
 
+  if (subRound === 'SUB3_POLARITY') {
+    const eliminated = new Set<TeamId>(nr.pollMineEliminatedTeams || []);
+    const nextQ3Idx = advanceQ3TurnIndex(order, idx, eliminated);
+    nr.snakeDraftIndex = nextQ3Idx;
+    nr.nextTurnTeamIndex = nextQ3Idx;
+  } else {
+    nr.snakeDraftIndex = idx + 1;
+  }
+
+  nr.pollMineTurnPhase = 'PICKING';
+  nr.status = 'ACTIVE';
+  nr.isTimerRunning = true;
   nr.timerStartedAt = now;
   nr.timerEndAt = now + turnSec * 1000;
   nr.timerRemainingMs = turnSec * 1000;
-  return { applied: true, nextState: next };
+  return next;
+}
+
+/**
+ * Transitions from QUESTION_REVEAL -> GAME1_SUMMARY (4-Mascot Torch & Cash Summary Stage).
+ */
+export function enterPollMineSummary(state: KrampusGameState): KrampusGameState {
+  if (state.round.gameStage !== 'POLL_MINE') return state;
+  const next = cloneGameState(state);
+  next.round.pollMineTurnPhase = 'GAME1_SUMMARY';
+  next.round.pollMineActiveRevealDoorKey = null;
+  next.round.status = 'REVEALED';
+  next.round.isTimerRunning = false;
+  return next;
 }
 
 export interface Q3MissedDoorLogEntry {

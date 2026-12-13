@@ -38,15 +38,17 @@ export const DeathDiceRitualStage: React.FC<DeathDiceRitualStageProps> = ({
 }) => {
   const isRevealed = lms.phase === 'PART1_MINIGAME_REVEAL' || Boolean(lms.krampusRolled);
 
-  // Beat progression: 0 = locked/waiting, 1 = Die 1 slammed, 2 = Die 2 decoy + mist,
-  // 2.5 = Die 2 morphed/resolved, 3 = Spectator spell twist, 4 = Final survival verdict
+  // Beat progression:
+  // 0 = locked/waiting (player dice sealed), 0.5 = Beat 0 Unseal Player Dice,
+  // 1 = Die 1 slammed, 2 = Die 2 decoy + mist, 2.5 = Die 2 morphed/resolved,
+  // 3 = Spectator spell twist, 4 = Final survival verdict
   const [beat, setBeat] = useState<number>(0);
-  const [shakeStage, setShakeStage] = useState(false);
   const playedRollIdRef = useRef<number | null>(null);
 
   const kfList = activeTeams.filter((tid) => {
-    if (isRevealed) return lms.teamDiceRolls[tid] !== undefined;
-    return !lms.teamStates[tid].isGhost && lms.teamStates[tid].inKillingFloor;
+    if (isRevealed) return lms.teamDiceRolls?.[tid] !== undefined;
+    const ts = lms.teamStates?.[tid];
+    return Boolean(ts && !ts.isGhost && ts.inKillingFloor);
   });
 
   const spectatorList = activeTeams.filter((tid) => !kfList.includes(tid));
@@ -67,11 +69,6 @@ export const DeathDiceRitualStage: React.FC<DeathDiceRitualStageProps> = ({
   const modifier = lms.deathDiceModifier ?? 0;
   const finalTotal = lms.krampusDiceRoll ?? baseTotal;
 
-  const triggerShake = () => {
-    setShakeStage(true);
-    window.setTimeout(() => setShakeStage(false), 380);
-  };
-
   useEffect(() => {
     if (!isRevealed) {
       setBeat(0);
@@ -85,62 +82,66 @@ export const DeathDiceRitualStage: React.FC<DeathDiceRitualStageProps> = ({
 
     const timers: number[] = [];
 
-    // Beat 1 (0.0s): Chains shatter + Die 1 slams
-    setBeat(1);
-    soundFX.playDeathDiceChainsShatter();
+    // Beat 0 (0.0s): Unseal ALL Killing Floor teams' colored dice simultaneously (no screen shake!)
+    setBeat(0.5);
+    soundFX.playReveal();
+
+    // Beat 1 (0.9s): Chains shatter + Die 1 slams
+    timers.push(
+      window.setTimeout(() => {
+        setBeat(1);
+        soundFX.playDeathDiceChainsShatter();
+      }, 900)
+    );
     timers.push(
       window.setTimeout(() => {
         soundFX.playDeathDiceSlam(true);
-        triggerShake();
-      }, 320)
+      }, 1220)
     );
 
-    // Beat 2A (1.5s): Die 2 slams showing decoy + swirling violet arcane mist
+    // Beat 2A (2.3s): Die 2 slams showing decoy + swirling violet arcane mist
     timers.push(
       window.setTimeout(() => {
         setBeat(2);
         soundFX.playDeathDiceSlam(true);
-        triggerShake();
         soundFX.playDeathDiceIllusionMist();
-      }, 1500)
+      }, 2300)
     );
 
-    // Beat 2B (2.7s): Illusion resolves (💀4 morph / 0 shatter / hold)
+    // Beat 2B (3.5s): Illusion resolves (💀4 morph / 0 shatter / hold)
     timers.push(
       window.setTimeout(() => {
         setBeat(2.5);
         if (die2 === 4) {
           soundFX.playDeathDiceSkullMorph();
-          triggerShake();
         } else if (die2 === 0) {
           soundFX.playDeathDiceMiracleShatter();
         } else {
           soundFX.playDeathDiceSlam(false);
         }
-      }, 2700)
+      }, 3500)
     );
 
-    // Beat 3 (3.6s): Spectator Spell-Vote Twist
+    // Beat 3 (4.4s): Spectator Spell-Vote Twist
     timers.push(
       window.setTimeout(() => {
         setBeat(3);
         if (modifier > 0) {
           soundFX.playDeathDiceSpellBeam('BUFF');
-          triggerShake();
         } else if (modifier < 0) {
           soundFX.playDeathDiceSpellBeam('NERF');
         } else {
           soundFX.playDeathDiceSpellBeam('TIE');
         }
-      }, 3600)
+      }, 4400)
     );
 
-    // Beat 4 (4.9s): Final Survival & Execution Verdict
+    // Beat 4 (5.6s): Final Survival & Execution Verdict
     timers.push(
       window.setTimeout(() => {
         setBeat(4);
         soundFX.playReveal();
-      }, 4900)
+      }, 5600)
     );
 
     return () => {
@@ -157,9 +158,7 @@ export const DeathDiceRitualStage: React.FC<DeathDiceRitualStageProps> = ({
 
   return (
     <div
-      className={`relative flex-1 min-h-0 w-full flex flex-col justify-between overflow-hidden select-none px-[2.5vw] py-[1vh] ${
-        shakeStage ? 'animate-[bounce_0.18s_ease-in-out_2]' : ''
-      }`}
+      className="relative flex-1 min-h-0 w-full flex flex-col justify-between overflow-hidden select-none px-[2.5vw] py-[1vh]"
       style={{ textShadow: SHADOW_TEXT }}
     >
       {/* ATMOSPHERIC PROSCENIUM: Overhead volumetric spotlight + Gothic corner filigree + Candelabras */}
@@ -308,20 +307,24 @@ export const DeathDiceRitualStage: React.FC<DeathDiceRitualStageProps> = ({
               <span className="text-base md:text-xl font-black text-[#F6C76A] animate-pulse">
                 🔒 รอทุกทีมทอย &amp; ทีมนอกลานร่ายมนต์ให้ครบก่อนปลดโซ่เต๋าครามปุส...
               </span>
+            ) : beat === 0.5 ? (
+              <span className="text-lg md:text-2xl font-black text-[#F6C76A] transition-opacity duration-300">
+                🔓 เปิดผลเต๋าผู้เล่นทุกทีมแล้ว! เตรียมปลดโซ่เต๋า Krampus...
+              </span>
             ) : beat === 2 ? (
-              <span className="text-lg md:text-2xl font-black text-[#D8B4FE] animate-pulse">
+              <span className="text-lg md:text-2xl font-black text-[#D8B4FE] transition-opacity duration-300">
                 🔮 ควันมายากำลังปกคลุมเต๋าลูกที่ 2...
               </span>
             ) : beat === 2.5 && die2 === 4 ? (
-              <span className="text-xl md:text-3xl font-black text-[#FB7185] animate-bounce">
+              <span className="text-xl md:text-3xl font-black text-[#FB7185] drop-shadow-[0_0_24px_rgba(251,113,133,0.85)]">
                 🔮 มนต์มายา! กลายเป็น 💀4!
               </span>
             ) : beat === 2.5 && die2 === 0 ? (
-              <span className="text-xl md:text-3xl font-black text-[#7DD3FC] animate-bounce">
+              <span className="text-xl md:text-3xl font-black text-[#7DD3FC] drop-shadow-[0_0_24px_rgba(125,211,252,0.85)]">
                 ✨ มนต์เสื่อม! แต้มแตกเหลือ 0!
               </span>
             ) : isKrampusCritical ? (
-              <span className="text-xl md:text-3xl font-black text-[#FDE047] animate-pulse">
+              <span className="text-xl md:text-3xl font-black text-[#FDE047] drop-shadow-[0_0_24px_rgba(253,224,71,0.85)]">
                 💀 KRAMPUS CRITICAL! ({finalTotal} แต้ม ทะลุเพดาน!)
               </span>
             ) : null}
@@ -346,8 +349,9 @@ export const DeathDiceRitualStage: React.FC<DeathDiceRitualStageProps> = ({
         >
           {kfList.map((tid) => {
             const team = teams[tid];
-            const roll = lms.teamDiceRolls[tid];
-            const ts = lms.teamStates[tid];
+            const roll = lms.teamDiceRolls?.[tid];
+            const ts = lms.teamStates?.[tid];
+            const isUnsealed = isRevealed && beat >= 0.5;
             const showVerdict = beat >= 4 && typeof roll === 'number' && typeof finalTotal === 'number';
             const won = showVerdict && roll >= finalTotal;
             const lost = showVerdict && roll < finalTotal;
@@ -368,40 +372,49 @@ export const DeathDiceRitualStage: React.FC<DeathDiceRitualStageProps> = ({
                     alt={getTeamLabel(team, tid)}
                     className={`h-[17vh] max-h-[168px] w-auto object-contain transition-all duration-500 ${
                       won
-                        ? 'scale-110 -translate-y-2 drop-shadow-[0_0_24px_rgba(52,211,153,0.9)]'
+                        ? 'scale-105 drop-shadow-[0_0_24px_rgba(52,211,153,0.9)]'
                         : lost
-                        ? 'scale-95 translate-y-1 opacity-75 grayscale-[35%] drop-shadow-[0_0_20px_rgba(225,29,72,0.85)]'
+                        ? 'scale-95 opacity-75 grayscale-[35%] drop-shadow-[0_0_20px_rgba(225,29,72,0.85)]'
                         : 'drop-shadow-[0_10px_18px_rgba(0,0,0,0.9)]'
                     }`}
                   />
-                  <div className="pb-2">
+                  <div className="relative pb-2">
                     <Dice3DCube
-                      value={roll}
+                      value={isUnsealed ? roll : undefined}
                       size={kfList.length >= 4 ? 128 : 142}
                       variant={tid}
                       victoryGlow={won}
                       cracked={lost}
-                      rollKey={`p-${tid}-${roll ?? 'none'}`}
+                      rollKey={`p-${tid}-${isUnsealed ? roll ?? 'none' : 'sealed'}`}
                     />
+                    {!isUnsealed && roll != null && (
+                      <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+                        <span className="px-3 py-1 rounded-full bg-[#120D0D]/90 border-2 border-[#F6C76A] text-[#FFE28A] font-black text-xs md:text-sm shadow-[0_0_20px_rgba(246,199,106,0.75)] whitespace-nowrap">
+                          🔒 ทอยแล้ว!
+                        </span>
+                      </div>
+                    )}
                   </div>
                 </div>
 
-                {/* Status / Verdict Badge ONLY (Zero Redundant Score Captions!) */}
+                {/* Status / Verdict Badge ONLY (Calm Rim Glow — Zero Screen Bounce) */}
                 <div className="min-h-[2rem] flex items-center justify-center">
                   {won ? (
-                    <span className="px-4 py-1 rounded-full bg-emerald-500/90 text-slate-950 font-black text-base md:text-lg shadow-[0_0_22px_rgba(52,211,153,0.85)] animate-bounce">
+                    <span className="px-4 py-1 rounded-full bg-emerald-500/90 text-slate-950 font-black text-base md:text-lg shadow-[0_0_22px_rgba(52,211,153,0.85)]">
                       ✨ รอด! +150 ฿
                     </span>
                   ) : lost ? (
                     <span className="px-4 py-1 rounded-full bg-rose-600/95 text-white font-black text-base md:text-lg shadow-[0_0_22px_rgba(225,29,72,0.85)]">
-                      {ts.isGhost ? '👻 เป็นวิญญาณ!' : '💔 -1 ❤️'}
+                      {ts?.isGhost ? '👻 เป็นวิญญาณ!' : '💔 -1 ❤️'}
                     </span>
                   ) : roll == null ? (
-                    <span className="text-sm md:text-base font-bold text-[#F3E8D2]/75 animate-pulse">
-                      รอทอยบนมือถือ...
+                    <span className="text-sm md:text-base font-bold text-[#F3E8D2]/75">
+                      ⏳ กำลังทอย...
                     </span>
+                  ) : !isUnsealed ? (
+                    <span className="text-sm font-black text-[#F6C76A]">🔒 ปิดแต้มลับจนหมดเวลา</span>
                   ) : (
-                    <span className="text-sm font-black text-[#F6C76A]">✓ ทอยแล้ว</span>
+                    <span className="text-sm font-black text-[#FFE28A]">🎲 เปิดแต้ม: {roll}</span>
                   )}
                 </div>
               </div>

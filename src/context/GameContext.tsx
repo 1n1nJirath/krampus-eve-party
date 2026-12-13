@@ -64,6 +64,7 @@ import {
   TEAM_ORDER,
 } from '../data/initialData';
 import { soundFX } from '../utils/sound';
+import { sanitizeGameState } from '../logic/sanitizeState';
 import { bgmEngine } from '../utils/bgm';
 import {
   advanceSnakeDraftTurn,
@@ -97,6 +98,7 @@ import {
   getInitialContinuingSub2Phase,
   resolveChronoTacticalPhase,
   settleChronoWheelSpinToState,
+  unlockChronoWheelTeamToState,
 } from '../logic/chronoLogic';
 import {
   isToyFactoryWildcard,
@@ -104,9 +106,11 @@ import {
   TOY_FACTORY_SORTING_DEFAULT_SECONDS,
 } from '../logic/toyFactoryLogic';
 import {
+  advancePollMineNextTurn,
   buildPollMineSnakeOrder,
   buildSavedPresetFromRound,
   clearCustomGame1Presets,
+  enterPollMineSummary,
   getPollMineTargetRange,
   loadCustomGame1Presets,
   mergeGame1CustomPresets,
@@ -849,12 +853,14 @@ interface GameContextValue {
     }
   ) => void;
   spinChronoWheel: (teamId: TeamId, forcedWedgeIndex?: number) => void;
+  unlockChronoWheelTeam: (targetTeamId?: TeamId) => void;
   settleChronoWheelSpin: () => void;
   setChronoForcedGachaEffect: (effect: ChronoGachaEffectId | 'AUTO' | null) => void;
   setGame2SpinSpeed: (speed: ChronoSpinSpeed) => void;
   setGame3SortingDuration: (seconds: 90 | 120 | 150) => void;
   openQuestionPreview: () => void;
   advanceGame1SnakeTurn: () => void;
+  enterGame1Summary: () => void;
   drawChronoBrutalEvent: (forcedEventId?: ChronoBrutalEventId) => void;
   startChronoTacticalAllocatePhase: () => void;
   revealChronoTacticalPhase: () => void;
@@ -1043,7 +1049,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         if (saved) {
           const parsed = JSON.parse(saved);
           if (parsed && parsed.teams && parsed.round) {
-            const normalized = normalizeGameState(parsed);
+            const normalized = sanitizeGameState(normalizeGameState(parsed));
             const hasExpiredTimer =
               normalized.round.status === 'ACTIVE' &&
               typeof normalized.round.timerEndAt === 'number' &&
@@ -1377,8 +1383,9 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     ) => {
       if (clientRoleRef.current !== 'HOST') return;
       const prev = stateRef.current;
-      const next = updater(prev);
-      if (!next || next === prev) return;
+      const rawNext = updater(prev);
+      if (!rawNext || rawNext === prev) return;
+      const next = sanitizeGameState(rawNext);
       if (!options?.skipUndo && !(options?.debounceBroadcastMs && options.debounceBroadcastMs > 0)) {
         hostUndoStackRef.current = pushHostUndoSnapshot(hostUndoStackRef.current, prev, 8);
         setUndoCount(hostUndoStackRef.current.length);
@@ -2854,6 +2861,9 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
             chronoSpinIndex: isContinuingSub2 ? prev.round.chronoSpinIndex ?? activeTeams.length : 0,
             chronoSpunWedges: isContinuingSub2 ? prev.round.chronoSpunWedges ?? {} : {},
             chronoSpinStatus: isContinuingSub2 ? 'SETTLED' : 'IDLE',
+            wheelActiveTeamId: null,
+            wheelSpinUnlocked: false,
+            chronoEventRevealedOnDisplay: false,
             chronoLastSpin: isContinuingSub2 ? prev.round.chronoLastSpin ?? null : null,
             chronoForcedGachaEffect: prev.round.chronoForcedGachaEffect ?? 'AUTO',
             chronoActiveEvent: null,
@@ -2896,7 +2906,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const spinChronoWheel = useCallback(
     (teamId: TeamId, forcedWedgeIndex?: number) => {
-      if (stateRef.current.round.isDemoOpen === true) {
+      if (stateRef.current.round.isDemoOpen === true || stateRef.current.round.briefingOpen === true) {
         return;
       }
       soundFX.playSubmit();
@@ -2910,6 +2920,17 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       });
     },
     [dispatchPlayerAction]
+  );
+
+  const unlockChronoWheelTeam = useCallback(
+    (targetTeamId?: TeamId) => {
+      commitState((prev) => {
+        const next = structuredClone(prev);
+        unlockChronoWheelTeamToState(next, targetTeamId);
+        return next;
+      });
+    },
+    [commitState]
   );
 
   const setChronoDemoOpen = useCallback(
@@ -2988,6 +3009,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
           drawUnusedBrutalEvent(next.round.chronoUsedEvents || [], Math.random(), next);
         applyBrutalPreTacticalEvent(next, evId);
         next.round.chronoEventDrawnAt = Date.now();
+        next.round.chronoEventRevealedOnDisplay = false;
         next.round.status = 'IDLE';
         next.round.timerStartedAt = null;
         next.round.timerEndAt = null;
@@ -2997,6 +3019,40 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     },
     [commitState]
   );
+
+  // Zero-spoiler Event Reveal timer: unlock /play event info ONLY after /display finishes unveiling (~3.5s)
+  useEffect(() => {
+    if (!isHost) return;
+    if (
+      state.round.chronoPhase !== 'GAME2_2_EVENT' ||
+      !state.round.chronoActiveEvent ||
+      state.round.chronoEventRevealedOnDisplay === true
+    ) {
+      return;
+    }
+    const timer = setTimeout(() => {
+      commitState((prev) => {
+        if (prev.round.chronoPhase !== 'GAME2_2_EVENT' || !prev.round.chronoActiveEvent) {
+          return prev;
+        }
+        return {
+          ...prev,
+          round: {
+            ...prev.round,
+            chronoEventRevealedOnDisplay: true,
+          },
+        };
+      });
+    }, 3500);
+    return () => clearTimeout(timer);
+  }, [
+    isHost,
+    state.round.chronoPhase,
+    state.round.chronoActiveEvent,
+    state.round.chronoEventDrawnAt,
+    state.round.chronoEventRevealedOnDisplay,
+    commitState,
+  ]);
 
   const startChronoTacticalAllocatePhase = useCallback(() => {
     const now = getAuthoritativeNow();
@@ -3021,6 +3077,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         timerStartedAt: now,
         timerEndAt: now + 25 * 1000,
         timerRemainingMs: 25 * 1000,
+        isTimerRunning: true,
         status: 'ACTIVE',
         rewardsApplied: false,
         briefingOpen: false,
@@ -3700,6 +3757,15 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
             snakeDraftOrder: snakeOrder,
             snakeDraftIndex: subRound === 'SUB3_POLARITY' ? startTurnIdx : 0,
             snakeDraftPicks: [],
+            pollMineTurnPhase: 'PICKING',
+            pollMineActiveRevealDoorKey: null,
+            pollMinePendingQuestionEnd: false,
+            pollMineStartCoins: {
+              team1: nextTeams.team1?.coins ?? 0,
+              team2: nextTeams.team2?.coins ?? 0,
+              team3: nextTeams.team3?.coins ?? 0,
+              team4: nextTeams.team4?.coins ?? 0,
+            },
             nextTurnTeamIndex: startTurnIdx,
             pollMineExpectedRank: subRound === 'SUB3_POLARITY' ? 12 : undefined,
             pollMineEliminatedTeams: subRound === 'SUB3_POLARITY' ? [] : undefined,
@@ -5451,11 +5517,19 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const advanceGame1SnakeTurn = useCallback(() => {
     const now = getAuthoritativeNow();
     commitState((prev) => {
+      if (prev.round.gameStage === 'POLL_MINE') {
+        return advancePollMineNextTurn(prev, now);
+      }
       const next = structuredClone(prev);
       advanceSnakeDraftTurn(next, now);
       return next;
     });
   }, [commitState, getAuthoritativeNow]);
+
+  const enterGame1Summary = useCallback(() => {
+    commitState((prev) => enterPollMineSummary(prev));
+    soundFX.playReveal();
+  }, [commitState]);
 
   const setGame2SpinSpeed = useCallback(
     (speed: ChronoSpinSpeed) => {
@@ -5819,6 +5893,87 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     broadcastAuthoritativeState(stamped);
   }, [broadcastAuthoritativeState]);
 
+  // Register global Layer-3 Live Operator Emergency Rescue bridge for StageErrorBoundary
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    window.__KRAMPUS_RESCUE__ = {
+      autoRepair: () => {
+        if (clientRoleRef.current === 'HOST') {
+          commitState((prev) => sanitizeGameState(structuredClone(prev)), { skipUndo: true });
+        } else {
+          setState((prev) => sanitizeGameState(prev));
+          requestManualSync();
+        }
+      },
+      safeUndo: () => {
+        if (clientRoleRef.current !== 'HOST') return false;
+        const stack = hostUndoStackRef.current;
+        if (!stack || stack.length === 0) return false;
+        const snapshot = stack[stack.length - 1];
+        hostUndoStackRef.current = stack.slice(0, -1);
+        setUndoCount(hostUndoStackRef.current.length);
+        const restored = sanitizeGameState(structuredClone(snapshot));
+        const stamped = stampNextState(stateRef.current, restored, Date.now());
+        stateRef.current = stamped;
+        setState(stamped);
+        broadcastAuthoritativeState(stamped);
+        return true;
+      },
+      forceNextPhase: () => {
+        if (clientRoleRef.current !== 'HOST') return;
+        commitState((prev) => {
+          const next = sanitizeGameState(structuredClone(prev));
+          next.round.status = 'IDLE';
+          next.round.isTimerRunning = false;
+          next.round.timerStartedAt = null;
+          next.round.timerEndAt = null;
+          next.round.briefingOpen = false;
+          if (next.round.gameStage === 'TIMEJINX' && next.round.chronoSubRound === 'CHRONO_SUB2_TRAP') {
+            next.round.chronoPhase = 'YEAR_GUESS';
+          } else if (next.round.gameStage === 'TRIVIA_MURDER' && next.round.lastMan) {
+            if (next.round.lastMan.phase === 'PART1_MINIGAME' || next.round.lastMan.phase === 'PART1_MINIGAME_RULES') {
+              next.round.lastMan.phase = 'PART1_TRIVIA';
+              next.round.lastMan.part1Round = Math.min(5, (next.round.lastMan.part1Round || 1) + 1);
+            } else if (next.round.lastMan.phase.startsWith('PART2_')) {
+              next.round.lastMan.phase = 'PART2_QUESTION';
+              next.round.lastMan.part2QuestionIndex = (next.round.lastMan.part2QuestionIndex || 0) + 1;
+            } else {
+              next.round.lastMan.phase = 'PART1_TRIVIA';
+            }
+          }
+          return next;
+        });
+      },
+      safeHub: () => {
+        if (clientRoleRef.current !== 'HOST') return;
+        commitState((prev) => {
+          const next = sanitizeGameState(structuredClone(prev));
+          return {
+            ...next,
+            showLeaderboardOverlay: false,
+            storySlideIndex: 1,
+            round: {
+              ...next.round,
+              gameStage: 'LOBBY',
+              status: 'IDLE',
+              isTimerRunning: false,
+              timerStartedAt: null,
+              timerEndAt: null,
+              briefingOpen: false,
+            },
+          };
+        });
+      },
+      resyncFromHost: () => {
+        setState((prev) => sanitizeGameState(prev));
+        requestManualSync();
+      },
+    };
+    return () => {
+      delete window.__KRAMPUS_RESCUE__;
+    };
+  }, [commitState, broadcastAuthoritativeState, requestManualSync]);
+
   return (
     <GameContext.Provider
       value={{
@@ -5863,6 +6018,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         switchEightDoorsSubRound,
         switchChronoSubRound,
         spinChronoWheel,
+        unlockChronoWheelTeam,
         settleChronoWheelSpin,
         setChronoForcedGachaEffect,
         drawChronoBrutalEvent,
@@ -5944,6 +6100,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setProfileLocked,
         openQuestionPreview,
         advanceGame1SnakeTurn,
+        enterGame1Summary,
         setGame2SpinSpeed,
         setGame3SortingDuration,
         forceSyncAllScreens,

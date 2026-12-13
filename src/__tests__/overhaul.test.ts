@@ -24,6 +24,7 @@ import {
   getInitialContinuingSub2Phase,
   settleChronoWheelSpinToState,
   shouldSpinChronoEventBeforeQuestion,
+  unlockChronoWheelTeamToState,
 } from '../logic/chronoLogic';
 import {
   applyPlayerAction,
@@ -128,6 +129,15 @@ describe('Suite: Overhaul Mechanics, Anonymization, Profile Lock & Low-Egress', 
 
     settleChronoWheelSpinToState(state, 2000);
     expect(state.round.chronoSpunWedges?.team1).toBe(2);
+
+    // Admin must unlock Team 2 before Team 2 can spin
+    expect(
+      applyChronoWheelSpinToState(state, 'team2', 2500, {
+        forcedWedgeIndex: 4,
+        deferSettle: true,
+      }).ok
+    ).toBe(false);
+    unlockChronoWheelTeamToState(state, 'team2');
 
     state.round.chronoForcedGachaEffect = 'ARROW_TROLL';
     const spin2 = applyChronoWheelSpinToState(state, 'team2', 3000, {

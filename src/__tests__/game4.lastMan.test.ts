@@ -141,7 +141,7 @@ describe('Suite 5: Game 4 — THE LAST MAN STANDING (4 กลุ่ม 48 คน
       playerRungs: {},
     };
     expect(AMIDAKUJI_LANES).toBe(6);
-    expect(AMIDAKUJI_ROWS).toBe(8);
+    expect(AMIDAKUJI_ROWS).toBe(10);
     expect(AMIDAKUJI_GAPS).toBe(5);
     expect(canPlaceAmidakujiRung(lms.amidakuji.rungs, 0, 2)).toBe(false); // adjacent in same col
     expect(

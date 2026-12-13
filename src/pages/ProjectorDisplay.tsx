@@ -57,6 +57,7 @@ import { MansionIntroHubDisplay } from '../components/MansionIntroHubDisplay';
 import { SafeActionButton } from '../components/SafeActionButton';
 import { MansionDoorDisplayCard } from '../components/MansionDoorCard';
 import { PollMineDoorRevealOverlay } from '../components/PollMineDoorRevealOverlay';
+import { Game1BottomMascotHud, Game1SummaryStage } from '../components/Game1TeamStageHud';
 import { getPollMineTargetRange } from '../logic/pollMine';
 import { ChronoWheel12 } from '../components/ChronoWheel12';
 import { ChronoBrutalEventSlotMachine } from '../components/ChronoBrutalEventSlotMachine';
@@ -1184,6 +1185,9 @@ export const ProjectorDisplay: React.FC = () => {
             GAME 1 SPECIAL: THE DOORS OF DOOM (8-12 Doors Board + 3 Sub-Rounds)
         ========================================================== */}
         {isEightDoorsGame && (() => {
+          if (round.pollMineTurnPhase === 'GAME1_SUMMARY') {
+            return <Game1SummaryStage round={round} teams={teams} />;
+          }
           if (isGame13Amphitheater) {
             return (
               <Game13AmphitheaterDisplay
@@ -1265,7 +1269,7 @@ export const ProjectorDisplay: React.FC = () => {
                       </div>
                     ) : (
                       <div className="font-manor-display font-bold text-base text-[#F6C76A]">
-                        ✅ จบรอบ Snake Draft
+                        ✅ จบข้อนี้แล้ว
                       </div>
                     )}
                   </div>
@@ -1434,162 +1438,73 @@ export const ProjectorDisplay: React.FC = () => {
                 </div>
               </div>
             ) : (
-            /* Design Draft 1: 6x2 Arched Doors Grid (12 Doors) or 4x2 (8 Doors) with Smooth Stage Zoom Reveal */
-            (() => {
-              const cols = round.choiceCount > 8 ? 6 : 4;
-              const rows = 2;
-              const isDoorZoomed = Boolean(round.doorZoomPaused && round.lastOpenedDoorKey);
-              const zoomIdx = isDoorZoomed
-                ? round.choices.slice(0, round.choiceCount).findIndex((c) => c.key === round.lastOpenedDoorKey)
-                : -1;
-              const zoomCol = zoomIdx >= 0 ? zoomIdx % cols : 0;
-              const zoomRow = zoomIdx >= 0 ? Math.floor(zoomIdx / cols) : 0;
-              const txPct = zoomIdx >= 0 ? ((cols - 1) / 2 - zoomCol) * (100 / cols) : 0;
-              const tyPct = zoomIdx >= 0 ? ((rows - 1) / 2 - zoomRow) * (100 / rows) : 0;
+            /* Design Draft 1: 6x2 Arched Doors Grid (12 Doors) or 4x2 (8 Doors) */
+            <div className="flex-1 min-h-0 relative overflow-hidden flex flex-col rounded-2xl">
+              <div
+                className={`flex-1 min-h-0 grid gap-x-4 gap-y-3 py-1 ${
+                  round.choiceCount > 8
+                    ? 'grid-cols-6 grid-rows-2'
+                    : 'grid-cols-4 grid-rows-2'
+                }`}
+              >
+                {round.choices.slice(0, round.choiceCount).map((choice) => {
+                  const isOpened = Boolean(choice.isOpened);
+                  const rank = choice.rank ?? round.choiceCount;
+                  const isSafe = rank >= safeMin && rank <= safeMax;
 
-              return (
-                <div className="flex-1 min-h-0 relative overflow-hidden flex flex-col rounded-2xl">
-                  <div
-                    className={`flex-1 min-h-0 grid gap-x-5 gap-y-4 py-1 transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform origin-center ${
-                      round.choiceCount > 8
-                        ? 'grid-cols-6 grid-rows-2'
-                        : 'grid-cols-4 grid-rows-2'
-                    }`}
-                    style={{
-                      transform:
-                        isDoorZoomed && zoomIdx >= 0
-                          ? `scale(2.2) translate(${txPct}%, ${tyPct}%)`
-                          : 'scale(1) translate(0%, 0%)',
-                    }}
-                  >
-                    {round.choices.slice(0, round.choiceCount).map((choice) => {
-                      const isOpened = Boolean(choice.isOpened);
-                      const rank = choice.rank ?? round.choiceCount;
-                      const isSafe = rank >= safeMin && rank <= safeMax;
+                  const pickedByBadges: Array<{ id: string; icon: string; name: string; color?: string; tag?: string }> =
+                    subRound === 'SUB1_SURVIVAL' || subRound === 'SUB2_SNAKE_DRAFT'
+                      ? (round.snakeDraftPicks || [])
+                          .filter((p) => p.doorKey === choice.key)
+                          .map((p, idx) => ({
+                            id: `${p.teamId}-${idx}`,
+                            icon: teams[p.teamId]?.icon || '🔥',
+                            name: `T${teams[p.teamId]?.number || ''}`,
+                            color: teams[p.teamId]?.color,
+                          }))
+                      : [];
 
-                      // Teams that picked this door in current sub-round
-                      const pickedByBadges: Array<{ id: string; icon: string; name: string; color?: string; tag?: string }> =
-                        subRound === 'SUB1_SURVIVAL' || subRound === 'SUB2_SNAKE_DRAFT'
-                          ? (round.snakeDraftPicks || [])
-                              .filter((p) => p.doorKey === choice.key)
-                              .map((p, idx) => ({
-                                id: `${p.teamId}-${idx}`,
-                                icon: teams[p.teamId]?.icon || '🔥',
-                                name: `T${teams[p.teamId]?.number || ''}`,
-                                color: teams[p.teamId]?.color,
-                              }))
-                          : round.status === 'REVEALED'
-                          ? TEAM_ORDER.flatMap((tid) => {
-                              const sub = submissions[tid];
-                              if (!sub) return [];
-                              const t = teams[tid];
-                              if (subRound === 'SUB2_DOOR_AND_BET') {
-                                return tid === round.auctionWinnerTeamId &&
-                                  String(sub.value) === choice.key
-                                  ? [{ id: tid, icon: t.icon, name: `T${t.number}`, color: t.color, tag: '👑' }]
-                                  : [];
-                              }
-                              return [];
-                            })
-                          : [];
+                  const isJustOpened =
+                    round.pollMineTurnPhase === 'AWAITING_NEXT_TURN' &&
+                    round.pollMineActiveRevealDoorKey === choice.key;
 
-                      const isThisZoomingDoor =
-                        isDoorZoomed && round.lastOpenedDoorKey === choice.key;
-                      const effectiveDoorOpened = isThisZoomingDoor
-                        ? doorRevealStage === 'OPENING' && isOpened
-                        : isOpened;
-
-                      return (
-                        <MansionDoorDisplayCard
-                          key={choice.key}
-                          doorKey={choice.key}
-                          label={choice.label}
-                          logoUrl={choice.logoUrl}
-                          isOpened={effectiveDoorOpened}
-                          rank={choice.rank}
-                          votes={choice.votes}
-                          isFullReveal={round.status === 'REVEALED'}
-                          isSafe={isSafe}
-                          isRank1={rank === 1}
-                          isRankLast={rank === round.choiceCount}
-                          choiceCount={round.choiceCount}
-                          subRound={subRound}
-                          isJustOpened={isThisZoomingDoor && doorRevealStage === 'OPENING'}
-                          pickedByBadges={pickedByBadges}
-                          isProjectorMode={effectiveDisplayMode === 'projector'}
-                          hideChoiceContent={
-                            round.status === 'IDLE' && !round.questionPreviewOpen
-                          }
-                        />
-                      );
-                    })}
-                  </div>
-                </div>
-              );
-            })()
+                  return (
+                    <MansionDoorDisplayCard
+                      key={choice.key}
+                      doorKey={choice.key}
+                      label={choice.label}
+                      logoUrl={choice.logoUrl}
+                      isOpened={isOpened}
+                      rank={choice.rank}
+                      votes={choice.votes}
+                      isFullReveal={round.status === 'REVEALED'}
+                      isSafe={isSafe}
+                      isRank1={rank === 1}
+                      isRankLast={rank === round.choiceCount}
+                      choiceCount={round.choiceCount}
+                      subRound={subRound}
+                      isJustOpened={isJustOpened}
+                      openedByTeamId={choice.openedByTeamId}
+                      teams={teams}
+                      pickedByBadges={pickedByBadges}
+                      isProjectorMode={effectiveDisplayMode === 'projector'}
+                      hideChoiceContent={
+                        round.status === 'IDLE' && !round.questionPreviewOpen
+                      }
+                    />
+                  );
+                })}
+              </div>
+            </div>
             )}
 
-            {/* Compact Outcome Banner while Stage is Zoomed-In on the Opened Door (Stage 2 OPENING only) */}
-            {round.doorZoomPaused && round.lastOpenedDoorKey && doorRevealStage === 'OPENING' && (() => {
-              const openedChoice = round.choices.find((c) => c.key === round.lastOpenedDoorKey);
-              const latestPick = [...(round.snakeDraftPicks || [])]
-                .reverse()
-                .find((p) => p.doorKey === round.lastOpenedDoorKey);
-              if (!openedChoice) return null;
-              const isSafeOpen = latestPick
-                ? latestPick.isSafe
-                : (openedChoice.rank ?? 99) >= safeMin && (openedChoice.rank ?? 99) <= safeMax;
-              const pickerLabel = latestPick
-                ? getDisplayTeamLabel(teams[latestPick.teamId], latestPick.teamId)
-                : '';
-
-              return (
-                <div className="pointer-events-none fixed bottom-20 left-1/2 -translate-x-1/2 z-40 w-full max-w-xl px-4">
-                  <div className="rounded-3xl bg-[#2B1B24]/95 border-[3px] border-[#F6C76A] shadow-[0_18px_50px_rgba(0,0,0,0.85)] px-6 py-3.5 text-center space-y-1.5 backdrop-blur-md">
-                    <div className="flex flex-wrap items-center justify-center gap-2">
-                      {pickerLabel && (
-                        <span className="px-3 py-0.5 rounded-full bg-[#120D0D] text-[#F6C76A] font-bold text-sm border border-[#C89D54]/60">
-                          {pickerLabel} เปิดประตู {openedChoice.key}
-                        </span>
-                      )}
-                      <span
-                        className={`px-3 py-0.5 rounded-full font-mono font-black text-base ${
-                          isSafeOpen
-                            ? 'bg-emerald-500/25 text-[#6EE7B7] border border-[#6EE7B7]'
-                            : 'bg-red-500/25 text-[#FF8A92] border border-[#FF8A92]'
-                        }`}
-                      >
-                        #{openedChoice.rank || '?'} •{' '}
-                        {isSafeOpen ? '✅ ถูกเป้าหมาย (+200 ฿, +1 🔥)' : '❌ พลาด (-1 🔥)'}
-                      </span>
-                    </div>
-                    <div className="text-xs font-bold text-[#F3E8D2] animate-pulse">
-                      ⏸️ รอ Admin กด "กลุ่มถัดไป" เพื่อเปิดให้ทีมถัดไปตอบ...
-                    </div>
-                  </div>
-                </div>
-              );
-            })()}
-
-            {/* Delta-Only Outcome Bar (No Live Scoreboard!) */}
-            <div className="shrink-0 flex items-center justify-center">
-              {latestTx ? (
-                <div className="px-5 py-1.5 rounded-full bg-[#3B2430]/95 ring-2 ring-[#4A3D5E] text-xs md:text-sm font-bold text-[#FFF6EA] flex items-center gap-2">
-                  <span>{getDisplayTeamLabel(teams[latestTx.teamId], latestTx.teamId)}:</span>
-                  <span className={latestTx.delta > 0 ? 'text-[#6EE7B7] font-black' : 'text-[#FF8A92] font-black'}>
-                    {latestTx.delta > 0
-                      ? `+${latestTx.delta.toLocaleString()} ฿`
-                      : latestTx.delta < 0
-                      ? `${latestTx.delta.toLocaleString()} ฿`
-                      : 'เสียลูกไฟ -1 🔥'}
-                  </span>
-                </div>
-              ) : (
-                <div className="text-xs font-bold text-[#CDBFB0]/80">
-                  ปิดผลคะแนนรวมระหว่างเกม — แสดงเฉพาะเงินที่ได้/เสียในแต่ละตา
-                </div>
-              )}
-            </div>
+            {/* Persistent 4-Team Full-Body Mascot Foreground HUD */}
+            <Game1BottomMascotHud
+              teams={teams}
+              activeTeamId={currentTurnTid}
+              eliminatedTeams={round.pollMineEliminatedTeams}
+              compact
+            />
           </div>
           );
         })()}
@@ -1647,7 +1562,7 @@ export const ProjectorDisplay: React.FC = () => {
                         e.currentTarget.src = '/art/krampus.png';
                       }}
                       alt="Krampus"
-                      className="h-36 md:h-44 w-auto object-contain animate-bounce"
+                      className="h-36 md:h-44 w-auto object-contain transition-opacity duration-300"
                       style={{ filter: 'drop-shadow(0 8px 24px rgba(0,0,0,0.9))' }}
                     />
                     <h2 className="font-manor-display text-4xl md:text-6xl font-bold text-[#F6C76A] tracking-tight">
@@ -1694,44 +1609,53 @@ export const ProjectorDisplay: React.FC = () => {
                         </div>
                       </div>
 
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-x-12 gap-y-4 pt-1">
-                        {p1Q.choices.map((c) => {
-                          const isRev = lms.phase !== 'PART1_TRIVIA';
-                          const isCorrect = c.key === p1Q.correctKey;
-                          return (
-                            <div
-                              key={c.key}
-                              className={`flex items-center gap-4 py-1.5 transition-all ${
-                                isRev && !isCorrect ? 'opacity-35' : ''
-                              }`}
-                            >
-                              <span
-                                className={`font-mono font-black text-3xl md:text-4xl shrink-0 ${
-                                  isRev && isCorrect
-                                    ? 'text-emerald-300 drop-shadow-[0_0_18px_rgba(52,211,153,0.95)]'
-                                    : 'text-[#F6C76A]'
+                      {/* Step 1 (IDLE): Question Prompt Only — Choices A-D hidden until Admin clicks เปิดชอยส์ & จับเวลา */}
+                      {lms.phase === 'PART1_TRIVIA' && round.status === 'IDLE' ? (
+                        <div className="text-center pt-2">
+                          <span className="inline-block px-5 py-2 rounded-full bg-[#1C1216]/85 border border-[#C89D54]/60 text-[#F6C76A] font-black text-base md:text-xl">
+                            ⏳ ฟังคำถามจาก MC — รอเปิดชอยส์พร้อมจับเวลา...
+                          </span>
+                        </div>
+                      ) : (
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-x-12 gap-y-4 pt-1 transition-opacity duration-300">
+                          {p1Q.choices.map((c) => {
+                            const isRev = lms.phase !== 'PART1_TRIVIA';
+                            const isCorrect = c.key === p1Q.correctKey;
+                            return (
+                              <div
+                                key={c.key}
+                                className={`flex items-center gap-4 py-1.5 transition-all duration-300 ${
+                                  isRev && !isCorrect ? 'opacity-35' : ''
                                 }`}
                               >
-                                {c.key}.
-                              </span>
-                              <span
-                                className={`text-2xl md:text-3xl font-black leading-snug ${
-                                  isRev && isCorrect ? 'text-emerald-300' : 'text-[#FFF6EA]'
-                                }`}
-                              >
-                                {c.label}
-                              </span>
-                            </div>
-                          );
-                        })}
-                      </div>
+                                <span
+                                  className={`font-mono font-black text-3xl md:text-4xl shrink-0 ${
+                                    isRev && isCorrect
+                                      ? 'text-emerald-300 drop-shadow-[0_0_18px_rgba(52,211,153,0.95)]'
+                                      : 'text-[#F6C76A]'
+                                  }`}
+                                >
+                                  {c.key}.
+                                </span>
+                                <span
+                                  className={`text-2xl md:text-3xl font-black leading-snug ${
+                                    isRev && isCorrect ? 'text-emerald-300' : 'text-[#FFF6EA]'
+                                  }`}
+                                >
+                                  {c.label}
+                                </span>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
                     </div>
 
                     {/* Bottom Foreground: 4 Full-Body Team Mascots + Hearts */}
                     <div className="shrink-0 grid grid-cols-4 gap-4 items-end pt-2">
                       {active.map((tid) => {
                         const t = teams[tid];
-                        const ts = lms.teamStates[tid];
+                        const ts = lms.teamStates?.[tid] ?? { hearts: 3, isGhost: false, inKillingFloor: false, step: 0 };
                         const hasSub = Boolean(submissions[tid]);
                         const isRev = lms.phase === 'PART1_TRIVIA_REVEAL';
                         const isCorrectSub =

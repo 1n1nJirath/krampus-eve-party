@@ -6,6 +6,7 @@ import {
   TEAM_ORDER,
 } from '../data/initialData';
 import {
+  ChronoAnswerType,
   ChronoBrutalEventId,
   ChronoGachaEffectId,
   ChronoKillFeedEntry,
@@ -28,6 +29,90 @@ export const CHRONO_TRAP_BREAKER_MULTIPLIER = 2; // +1,200 coins on exact match 
 export const CHRONO_PENALTY_PER_YEAR_DIFF = 100;
 export const CHRONO_MAX_PENALTY_PER_QUESTION = 600;
 export const TRAP_QUOTAS_BY_RANK = [3, 2, 1, 0] as const;
+
+// ============================================================================
+// 0. DYNAMIC QUESTION UNITS (Year / Year-Diff / Quantity)
+// ============================================================================
+export interface ChronoUnitMeta {
+  answerType: ChronoAnswerType;
+  unitLabel: string;
+  shortUnit: string;
+}
+
+export function resolveChronoUnitMeta(
+  round: Pick<RoundConfig, 'answerType' | 'unitLabel' | 'yearUnit' | 'targetYear' | 'questionText' | 'title'>
+): ChronoUnitMeta {
+  const qText = `${round.questionText || ''} ${round.title || ''}`;
+  let answerType: ChronoAnswerType = round.answerType ?? 'year';
+  let unitLabel = (round.unitLabel || '').trim();
+
+  if (!round.answerType) {
+    const target = Number(round.targetYear ?? 2000);
+    if (qText.includes('ห่างกัน') || qText.includes('ความต่างจำนวนปี')) {
+      answerType = 'year_diff';
+      if (!unitLabel) unitLabel = 'ปี';
+    } else if (target < 1000) {
+      answerType = 'quantity';
+      if (!unitLabel) {
+        if (qText.includes('ร้อยล้านเครื่อง')) unitLabel = 'ร้อยล้านเครื่อง';
+        else if (qText.includes('สถานี')) unitLabel = 'สถานี';
+        else if (qText.includes('สาขา')) unitLabel = 'สาขา';
+        else if (qText.includes('คน')) unitLabel = 'คน';
+        else if (qText.includes('ครั้ง')) unitLabel = 'ครั้ง';
+        else unitLabel = 'หน่วย';
+      }
+    } else {
+      answerType = 'year';
+    }
+  } else if (answerType === 'year_diff' && !unitLabel) {
+    unitLabel = 'ปี';
+  }
+
+  const shortUnit =
+    answerType === 'year'
+      ? 'ปี'
+      : answerType === 'year_diff'
+      ? unitLabel || 'ปี'
+      : unitLabel || 'หน่วย';
+
+  return { answerType, unitLabel, shortUnit };
+}
+
+export function formatChronoValue(
+  value: number,
+  round: Pick<RoundConfig, 'answerType' | 'unitLabel' | 'yearUnit' | 'targetYear' | 'questionText' | 'title'>
+): string {
+  const { answerType, unitLabel } = resolveChronoUnitMeta(round);
+  if (answerType === 'year') {
+    const era = round.yearUnit === 'BE' ? 'พ.ศ.' : 'ค.ศ.';
+    return `${era} ${value}`;
+  }
+  if (answerType === 'year_diff') {
+    return `${value} ${unitLabel || 'ปี'}`;
+  }
+  return unitLabel ? `${value} ${unitLabel}` : `${value}`;
+}
+
+export function formatChronoRevealAnswer(
+  value: number,
+  round: Pick<RoundConfig, 'answerType' | 'unitLabel' | 'yearUnit' | 'targetYear' | 'questionText' | 'title'>
+): string {
+  const { answerType, unitLabel } = resolveChronoUnitMeta(round);
+  if (answerType === 'year') {
+    const era = round.yearUnit === 'BE' ? 'พ.ศ.' : 'ค.ศ.';
+    return `${era} ${value}`;
+  }
+  if (answerType === 'year_diff') {
+    return `ห่างกัน ${value} ${unitLabel || 'ปี'}`;
+  }
+  return unitLabel ? `${value} ${unitLabel}` : `${value}`;
+}
+
+export function getChronoShortUnit(
+  round: Pick<RoundConfig, 'answerType' | 'unitLabel' | 'yearUnit' | 'targetYear' | 'questionText' | 'title'>
+): string {
+  return resolveChronoUnitMeta(round).shortUnit;
+}
 
 // ============================================================================
 // 1. GAME 2.2 — 12-WEDGE HIGH-ROLLER WHEEL DATA (Equal 30° Angles, Weighted Odds)
@@ -429,13 +514,12 @@ export function computeChronoSliderBounds(
       : 0;
 
   if (netTraps <= 0) {
-    const mid = Math.round((minY + maxY) / 2);
     return {
       lockedParity: null,
       step: 1,
       sliderMin: minY,
       sliderMax: maxY,
-      defaultYear: Math.min(maxY, Math.max(minY, mid)),
+      defaultYear: minY,
     };
   }
 
@@ -446,8 +530,7 @@ export function computeChronoSliderBounds(
     const sliderMin = Math.abs(minY % 2) === parityBit ? minY : minY + 1;
     const stepsCount = sliderMaxSteps(sliderMin, maxY, step);
     const sliderMax = sliderMin + stepsCount * step;
-    const rawMid = Math.round((minY + maxY) / 2);
-    const defaultYear = snapChronoYearToGrid(rawMid, sliderMin, sliderMax, step);
+    const defaultYear = sliderMin;
 
     return {
       lockedParity,
@@ -468,8 +551,7 @@ export function computeChronoSliderBounds(
       ? lastMultiple
       : sliderMin + sliderMaxSteps(sliderMin, maxY, step) * step;
 
-  const rawMid = Math.round((minY + maxY) / 2);
-  const defaultYear = snapChronoYearToGrid(rawMid, sliderMin, sliderMax, step);
+  const defaultYear = sliderMin;
 
   return {
     lockedParity: null,
@@ -813,8 +895,8 @@ export function applyChronoWheelSpinToState(
   if (r.gameStage !== 'TIMEJINX' || r.chronoSubRound !== 'CHRONO_SUB2_TRAP') {
     return { ok: false };
   }
-  // Requirement 6: Block wheel spinning when the Game 2.2 Demo/Rules modal is open (`isDemoOpen === true`)
-  if (r.isDemoOpen === true) {
+  // Block wheel spinning while Game 2.2 Demo/Rules slide is open
+  if (r.isDemoOpen === true || r.briefingOpen === true) {
     return { ok: false };
   }
 
@@ -830,15 +912,20 @@ export function applyChronoWheelSpinToState(
   const spinOrder =
     r.chronoSpinOrder && r.chronoSpinOrder.length > 0 ? r.chronoSpinOrder : activeTeams;
   const spinIdx = r.chronoSpinIndex ?? 0;
-  const currentTurnTid = spinOrder[spinIdx];
+  const currentTurnTid = r.wheelActiveTeamId || spinOrder[spinIdx];
 
   if (!options?.force) {
     if (r.chronoPhase !== 'SPIN_WHEEL') return { ok: false };
+    if (r.wheelSpinUnlocked === false) return { ok: false };
     if (currentTurnTid && currentTurnTid !== teamId) return { ok: false };
     if (r.chronoSpunWedges && r.chronoSpunWedges[teamId] !== undefined) {
       return { ok: false };
     }
   }
+
+  // Immediately lock wheel gate after spin starts so the next team cannot spin prematurely
+  r.wheelSpinUnlocked = false;
+  r.wheelActiveTeamId = teamId;
 
   const targetWedgeIndex =
     typeof options?.forcedWedgeIndex === 'number' &&
@@ -875,6 +962,46 @@ export function applyChronoWheelSpinToState(
   }
 
   return { ok: true, spinResult: r.chronoLastSpin };
+}
+
+/**
+ * Admin-gated turn unlock for Game 2.2 Wheel Spin:
+ * Explicitly unlocks ONLY the next unspun team (or specified teamId) to spin on `/play`.
+ */
+export function unlockChronoWheelTeamToState(
+  next: KrampusGameState,
+  targetTeamId?: TeamId
+): TeamId | null {
+  const r = next.round;
+  if (r.gameStage !== 'TIMEJINX' || r.chronoSubRound !== 'CHRONO_SUB2_TRAP') {
+    return null;
+  }
+  if (r.chronoSpinStatus === 'SPINNING') {
+    settleChronoWheelSpinToState(next);
+  }
+  const activeTeams = getActiveTeamIds(next.teams);
+  const spinOrder =
+    r.chronoSpinOrder && r.chronoSpinOrder.length > 0 ? r.chronoSpinOrder : activeTeams;
+  const spun = r.chronoSpunWedges || {};
+  const nextTid =
+    targetTeamId && spinOrder.includes(targetTeamId)
+      ? targetTeamId
+      : spinOrder.find((tid) => spun[tid] === undefined) ?? null;
+
+  r.chronoSpinOrder = spinOrder;
+  r.briefingOpen = false;
+  r.isDemoOpen = false;
+  r.chronoPhase = 'SPIN_WHEEL';
+  if (!nextTid) {
+    r.wheelActiveTeamId = null;
+    r.wheelSpinUnlocked = false;
+    return null;
+  }
+  const idx = spinOrder.indexOf(nextTid);
+  if (idx >= 0) r.chronoSpinIndex = idx;
+  r.wheelActiveTeamId = nextTid;
+  r.wheelSpinUnlocked = true;
+  return nextTid;
 }
 
 /**
@@ -1488,6 +1615,15 @@ export function applyChronoTrapsToState(
     elapsedMs,
     locked: true,
   };
+
+  // Auto-finish Trap Placement immediately once ALL active teams have submitted
+  const activeTeams = getActiveTeamIds(next.teams);
+  if (activeTeams.length > 0 && activeTeams.every((tid) => Boolean(next.submissions[tid]))) {
+    r.isTimerRunning = false;
+    r.timerEndAt = null;
+    r.timerRemainingMs = 0;
+  }
+
   return true;
 }
 

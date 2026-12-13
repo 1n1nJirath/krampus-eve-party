@@ -25,6 +25,8 @@ import {
   cleanupGameSpecificResources,
   computeChronoSliderBounds,
   drawUnusedBrutalEvent,
+  formatChronoRevealAnswer,
+  formatChronoValue,
   getDeterministicLockedParity,
   getEligibleBrutalEvents,
   isBrutalEventEligible,
@@ -32,6 +34,7 @@ import {
   selectWeightedGachaEffect,
   settleChronoWheelSpinToState,
   snapAndValidateChronoYear,
+  unlockChronoWheelTeamToState,
 } from '../logic/chronoLogic';
 import {
   applyOfflineChairRewardsToState,
@@ -828,5 +831,57 @@ describe('Suite 3: Game 2 — THE CHRONO CRUSH (12-Wedge Wheel + 11 Gacha Effect
 
     expect(state223.round.chronoTeamSummaries?.team2.effectiveShields).toBe(0);
     expect(state223.round.chronoTeamSummaries?.team2.netTrapsReceived).toBe(3);
+  });
+
+  it('formats dynamic question units (year / year_diff / quantity), enforces 60-80 wide bounds & edge start, and gates wheel/trap flows', () => {
+    const tj1 = createRoundFromPreset(DEFAULT_PRESETS.find((p) => p.id === 'tj-1')!);
+    const tj2 = createRoundFromPreset(DEFAULT_PRESETS.find((p) => p.id === 'tj-2')!);
+    const tj3 = createRoundFromPreset(DEFAULT_PRESETS.find((p) => p.id === 'tj-3')!);
+    const tj4 = createRoundFromPreset(DEFAULT_PRESETS.find((p) => p.id === 'tj-4')!);
+
+    expect(formatChronoRevealAnswer(2007, tj1)).toBe('ค.ศ. 2007');
+    expect(formatChronoRevealAnswer(3, tj2)).toBe('ห่างกัน 3 ปี');
+    expect(formatChronoRevealAnswer(30, tj3)).toBe('30 ร้อยล้านเครื่อง');
+    expect(formatChronoValue(30, tj3)).not.toContain('ค.ศ.');
+    expect(formatChronoRevealAnswer(2548, tj4)).toBe('พ.ศ. 2548');
+
+    // Wider bounds (>= 60 span) & extreme edge starting value (defaultYear === sliderMin)
+    for (const pid of ['tj-1', 'tj-2', 'tj-3', 'tj-4', 'tj-5', 'tj-6']) {
+      const r = createRoundFromPreset(DEFAULT_PRESETS.find((p) => p.id === pid)!);
+      expect((r.yearMax ?? 0) - (r.yearMin ?? 0)).toBeGreaterThanOrEqual(60);
+      const bounds = computeChronoSliderBounds(r, 'team1', 0);
+      expect(bounds.defaultYear).toBe(bounds.sliderMin);
+    }
+
+    // Rules slide blocks wheel spin; Admin unlock enables ONLY active team; auto-locks after spin
+    const s = structuredClone(INITIAL_GAME_STATE);
+    s.round.gameStage = 'TIMEJINX';
+    s.round.chronoSubRound = 'CHRONO_SUB2_TRAP';
+    s.round.chronoPhase = 'SPIN_WHEEL';
+    s.round.briefingOpen = true;
+    s.round.wheelSpinUnlocked = false;
+    expect(applyChronoWheelSpinToState(s, 'team1', 1000).ok).toBe(false);
+
+    unlockChronoWheelTeamToState(s, 'team1');
+    expect(s.round.briefingOpen).toBe(false);
+    expect(s.round.wheelSpinUnlocked).toBe(true);
+    expect(applyChronoWheelSpinToState(s, 'team2', 1100).ok).toBe(false);
+    expect(applyChronoWheelSpinToState(s, 'team1', 1200).ok).toBe(true);
+    expect(s.round.wheelSpinUnlocked).toBe(false);
+
+    // Trap placement auto-finishes timer immediately once all 4 active teams submit
+    s.round.chronoPhase = 'GAME2_2_TACTICAL_ALLOCATE';
+    s.round.status = 'ACTIVE';
+    s.round.isTimerRunning = true;
+    s.round.timerEndAt = 50000;
+    s.round.chronoQuotas = { team1: 2, team2: 2, team3: 2, team4: 2 };
+    s.submissions = {};
+    applyChronoTrapsToState(s, 'team1', { team2: 1 }, 2000);
+    applyChronoTrapsToState(s, 'team2', { team3: 1 }, 2100);
+    applyChronoTrapsToState(s, 'team3', { team4: 1 }, 2200);
+    expect(s.round.isTimerRunning).toBe(true);
+    applyChronoTrapsToState(s, 'team4', { team1: 1 }, 2300);
+    expect(s.round.isTimerRunning).toBe(false);
+    expect(s.round.timerEndAt).toBeNull();
   });
 });
