@@ -190,6 +190,14 @@ export function storeTeamSessionToken(teamId: TeamId, token: string): void {
 export function getStoredTeamSessionToken(teamId: TeamId): string | undefined {
   if (typeof window === 'undefined') return undefined;
   try {
+    // Always prefer a fresh URL ?token=... over stale sessionStorage/localStorage cache
+    const params = new URLSearchParams(window.location.search);
+    const urlTeam = params.get('team');
+    const urlToken = params.get('token')?.trim().toUpperCase();
+    if (urlToken && (!urlTeam || urlTeam === teamId)) {
+      storeTeamSessionToken(teamId, urlToken);
+      return urlToken;
+    }
     return (
       sessionStorage.getItem(`${TEAM_TOKEN_SESSION_PREFIX}${teamId}`) ||
       localStorage.getItem(`${TEAM_TOKEN_SESSION_PREFIX}${teamId}`) ||
@@ -1568,26 +1576,49 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     [commitState, createActionId, getAuthoritativeNow, scheduleRetry, sendPlayerActionOverTransport]
   );
 
+  const emitActionAck = useCallback((actionId: string, teamId: TeamId) => {
+    if (!actionId) return;
+    const payload = { actionId, teamId, ok: true };
+    if (bcRef.current) {
+      try {
+        bcRef.current.postMessage({ type: 'ACTION_ACK', payload });
+      } catch {
+        // ignore
+      }
+    }
+    if (isSupabaseCloudActiveRef.current) {
+      if (isFirebaseCloudActiveRef.current && firebaseDbRef.current) {
+        set(
+          ref(firebaseDbRef.current, `rooms/krampus_eve_room/acks/${actionId}`),
+          JSON.parse(JSON.stringify({ ...payload, timestamp: Date.now() }))
+        ).catch(() => {});
+      } else {
+        supaChannelRef.current
+          ?.send({ type: 'broadcast', event: 'ACTION_ACK', payload })
+          .catch(() => {});
+      }
+    }
+  }, []);
+
   const emitActionRejected = useCallback((actionId: string, teamId: TeamId, reason?: string) => {
     const payload = { actionId, teamId, reason };
+    if (bcRef.current) {
+      try {
+        bcRef.current.postMessage({ type: 'ACTION_REJECTED', payload });
+      } catch {
+        // ignore
+      }
+    }
     if (isSupabaseCloudActiveRef.current) {
       if (isFirebaseCloudActiveRef.current && firebaseDbRef.current) {
         set(
           ref(firebaseDbRef.current, `rooms/krampus_eve_room/rejections/${actionId}`),
           JSON.parse(JSON.stringify({ ...payload, timestamp: Date.now() }))
         ).catch(() => {});
-        return;
-      }
-      supaChannelRef.current
-        ?.send({ type: 'broadcast', event: 'ACTION_REJECTED', payload })
-        .catch(() => {});
-      return;
-    }
-    if (bcRef.current) {
-      try {
-        bcRef.current.postMessage({ type: 'ACTION_REJECTED', payload });
-      } catch {
-        // ignore
+      } else {
+        supaChannelRef.current
+          ?.send({ type: 'broadcast', event: 'ACTION_REJECTED', payload })
+          .catch(() => {});
       }
     }
   }, []);
@@ -1601,6 +1632,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
       if (res.status === 'APPLIED') {
         setTeamHeartbeats((hb) => ({ ...hb, [event.teamId]: hostNow }));
+        emitActionAck(event.actionId, event.teamId);
         if (event.type === 'PLAYER_HEARTBEAT') {
           return;
         }
@@ -1611,6 +1643,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
         commitState(() => res.nextState);
       } else if (res.status === 'DUPLICATE') {
+        emitActionAck(event.actionId, event.teamId);
         broadcastAuthoritativeState(stateRef.current);
       } else if (res.reason === 'INVALID_TEAM_TOKEN') {
         // Silently reject invalid/missing team session token without broadcasting STATE_SYNC,
@@ -1641,7 +1674,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         broadcastAuthoritativeState(stateRef.current);
       }
     },
-    [broadcastAuthoritativeState, commitState, emitActionRejected]
+    [broadcastAuthoritativeState, commitState, emitActionAck, emitActionRejected]
   );
 
   const handleActionRejected = useCallback(
@@ -1651,7 +1684,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       clearPendingAction(payload.actionId);
       if (payload.reason === 'INVALID_TEAM_TOKEN') {
         setActionSyncError(
-          'โทเคนประจำทีมไม่ถูกต้องหรือถูกเปลี่ยนใหม่ กรุณาสแกน QR Code ประจำทีมจาก Host อีกครั้ง'
+          'รหัส Token ไม่ตรงกับเครื่อง Host — กรุณาสแกน QR ใหม่จากหน้า /admin'
         );
         triggerHaptic('ERROR');
       } else if (payload.reason === 'PROFILE_LOCKED') {
@@ -1700,6 +1733,9 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
           if (clientRoleRef.current === 'HOST') {
             handleIncomingPlayerActionRef.current(msg.payload);
           }
+        } else if (msg.type === 'ACTION_ACK' && msg.payload?.actionId) {
+          clearPendingAction(msg.payload.actionId);
+          setActionSyncError(null);
         } else if (msg.type === 'ACTION_REJECTED' && msg.payload) {
           handleActionRejectedRef.current(msg.payload);
         } else if (msg.type === 'CLOUD_CONFIG_SWITCH' && msg.config) {
@@ -2022,6 +2058,19 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
               applyIncomingStateRef.current(incomingState, payload.serverNow);
             }
           });
+          const acksRef = ref(db, 'rooms/krampus_eve_room/acks');
+          onChildAdded(acksRef, (snap) => {
+            if (unmounted) return;
+            const ack = snap.val();
+            if (ack?.actionId) {
+              const hadPending = Boolean(pendingActionsRef.current[ack.actionId]);
+              if (hadPending) {
+                clearPendingAction(ack.actionId);
+                setActionSyncError(null);
+                remove(snap.ref).catch(() => {});
+              }
+            }
+          });
           onChildAdded(rejectionsRef, (snap) => {
             if (unmounted) return;
             const rej = snap.val();
@@ -2151,6 +2200,13 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
             ),
           };
           handleIncomingPlayerActionRef.current(legacyEvent);
+        })
+        .on('broadcast', { event: 'ACTION_ACK' }, ({ payload }) => {
+          if (clientRoleRef.current === 'HOST') return;
+          if (payload?.actionId) {
+            clearPendingAction(payload.actionId);
+            setActionSyncError(null);
+          }
         })
         .on('broadcast', { event: 'ACTION_REJECTED' }, ({ payload }) => {
           if (clientRoleRef.current === 'HOST') return;

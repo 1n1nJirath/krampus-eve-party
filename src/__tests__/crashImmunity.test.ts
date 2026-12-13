@@ -11,7 +11,7 @@ import {
   traceAmidakujiPath,
 } from '../logic/amidakuji';
 import { getTeamRecord, sanitizeGameState } from '../logic/sanitizeState';
-import { rehydrateStateFromLocal, stripStaticDataForSync } from '../logic/syncLogic';
+import { applyPlayerAction, rehydrateStateFromLocal, stripStaticDataForSync } from '../logic/syncLogic';
 import { INITIAL_GAME_STATE, TEAM_ORDER } from '../data/initialData';
 import { DeathDiceRitualStage } from '../components/DeathDiceRitualStage';
 import { KrampusGameState } from '../types/game';
@@ -144,5 +144,58 @@ describe('4-Layer Live-Event Crash-Immunity & Game 4 UX Overhaul', () => {
     expect(html).toContain('🔒 ทอยแล้ว!');
     expect(html).not.toContain('เปิดแต้ม: 6');
     expect(html).not.toContain('animate-bounce');
+  });
+
+  it('REGISTER_TEAM always bypasses stale roundId & timer locks and returns explicit INVALID_TEAM_TOKEN on mismatch', () => {
+    const state = sanitizeGameState({
+      ...INITIAL_GAME_STATE,
+      teamSessionTokens: {
+        team1: 'TOK111',
+        team2: 'TOK222',
+        team3: 'TOK333',
+        team4: 'TOK444',
+      },
+      round: {
+        ...INITIAL_GAME_STATE.round,
+        id: 'live-round-99',
+        status: 'IDLE',
+        isTimerRunning: false,
+      },
+    });
+
+    // Valid token + completely stale roundId + timer stopped -> MUST SUCCEED
+    const okRes = applyPlayerAction(
+      state,
+      {
+        type: 'REGISTER_TEAM',
+        teamId: 'team1',
+        payload: { name: 'ทีมหิมะเดือด', icon: '🔥' },
+        clientTimestamp: 1000,
+        actionId: 'act-reg-1',
+        roundId: 'stale-old-round-1',
+        teamToken: 'TOK111',
+      },
+      1005
+    );
+    expect(okRes.status).toBe('APPLIED');
+    expect(okRes.nextState.teams.team1.name).toBe('ทีมหิมะเดือด');
+    expect(okRes.nextState.teams.team1.isRegistered).toBe(true);
+
+    // Mismatched token -> explicit INVALID_TEAM_TOKEN rejection
+    const badRes = applyPlayerAction(
+      state,
+      {
+        type: 'REGISTER_TEAM',
+        teamId: 'team1',
+        payload: { name: 'แฮกเกอร์' },
+        clientTimestamp: 1010,
+        actionId: 'act-reg-2',
+        roundId: 'stale-old-round-1',
+        teamToken: 'WRONG9',
+      },
+      1015
+    );
+    expect(badRes.status).toBe('REJECTED');
+    expect(badRes.reason).toBe('INVALID_TEAM_TOKEN');
   });
 });
