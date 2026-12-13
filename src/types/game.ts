@@ -131,6 +131,7 @@ export interface ChronoTeamTacticalSummary {
 export type YearUnit = 'AD' | 'BE';
 
 export type ToyFactoryPhase =
+  | 'ROLE_ANNOUNCE'
   | 'TOPIC_SELECT'
   | 'TOPIC_REVEAL'
   | 'PREP_10S'
@@ -582,6 +583,7 @@ export interface TeamSubmission {
   submittedAt: number;
   elapsedMs: number;
   locked: boolean;
+  isAutoTimeout?: boolean;
 }
 
 export interface BuzzerEntry {

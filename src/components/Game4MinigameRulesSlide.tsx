@@ -173,9 +173,18 @@ export const Game4MinigameRulesSlide: React.FC<Game4MinigameRulesSlideProps> = (
           ) : (
             <>
               <div className="flex items-end justify-center gap-4">
-                <img src="/art/char-1.png" alt="" className="h-24 md:h-32 w-auto object-contain" />
+                <img
+                  src={MANOR_ASSETS.characters.krampusHost}
+                  alt="ครามปุส"
+                  className="h-24 md:h-32 w-auto object-contain"
+                />
                 <span className="text-3xl font-black text-[#F6C76A] pb-8">⚡</span>
-                <img src="/art/char-2.png" alt="" className="h-24 md:h-32 w-auto object-contain" />
+                <img
+                  src={MANOR_ASSETS.characters.krampusAngryCutout}
+                  alt="ครามปุสเงา"
+                  className="h-24 md:h-32 w-auto object-contain"
+                  style={{ filter: 'drop-shadow(0 0 16px rgba(225,29,72,0.65))' }}
+                />
               </div>
               <div className="text-base md:text-lg font-black text-[#F6C76A] text-center">
                 ทุกทีมมีบทบาท! ทั้งทีมบนลานประหารและทีมนอกลาน

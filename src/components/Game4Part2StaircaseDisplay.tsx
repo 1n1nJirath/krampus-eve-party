@@ -133,7 +133,9 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
       setSecondsLeft(left);
       if (left !== lastSecRef.current) {
         lastSecRef.current = left;
-        if (left > 0 && left <= 10) soundFX.playCountdownTick(left);
+        if (left > 0 && left <= 10) {
+          soundFX.playGame3CountdownCue(left);
+        }
       }
       if (left === 0) {
         const key = `${round.id}:${endAt}`;
@@ -264,6 +266,14 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
             <span className="text-[#FCA5A5] font-black">+1 ขั้น/ข้อ</span>
           </div>
         </footer>
+
+        {isUrgent && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none fixed inset-0 z-50 border-[6px] border-rose-600/95 animate-pulse"
+            style={{ boxShadow: 'inset 0 0 68px 16px rgba(225, 29, 72, 0.78)' }}
+          />
+        )}
       </div>
     );
   }
@@ -290,7 +300,16 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
     isReveal && beat < 4 ? Math.max(0, lms.krampusStep - 1) : lms.krampusStep;
 
   const getDisplayedTeamVisual = (tid: TeamId) => {
-    const ts = lms.teamStates[tid];
+    const ts = lms.teamStates?.[tid] ?? {
+      hearts: 3,
+      isGhost: false,
+      inKillingFloor: false,
+      mirrorShield: false,
+      activeCurse: null,
+      jetpacks: 0,
+      step: 0,
+      isDarkFogged: false,
+    };
     const b = breakdownByTeam[tid];
     if (!b || !isReveal) {
       return {

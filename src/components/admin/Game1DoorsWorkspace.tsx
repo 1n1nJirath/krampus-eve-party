@@ -47,6 +47,8 @@ export const Game1DoorsWorkspace: React.FC<Game1DoorsWorkspaceProps> = ({
     clearAllOfflineChairs,
     calculateAndAwardOfflineChairs,
     setGame1DoorRevealMode,
+    saveGame1PresetEdits,
+    resetGame1PresetsToDefault,
     revealAllDoors,
     submitPollMinePick,
     setGame1TurnDuration,
@@ -54,6 +56,7 @@ export const Game1DoorsWorkspace: React.FC<Game1DoorsWorkspaceProps> = ({
 
   const { round, presets, teams } = state;
   const [subTab, setSubTab] = useState<'LIVE' | 'EDIT'>('LIVE');
+  const [saveToast, setSaveToast] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState(() => getAuthoritativeNow());
   const [q3MissedLog, setQ3MissedLog] = useState<Q3MissedDoorLogEntry[]>([]);
 
@@ -756,13 +759,13 @@ export const Game1DoorsWorkspace: React.FC<Game1DoorsWorkspaceProps> = ({
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-xs font-black text-amber-300">
                     {subRound === 'SUB3_POLARITY'
-                      ? `🪑 แผงระบุทีมนั่งเก้าอี้ดนตรี ${round.choiceCount} ตัว (Game 1.3 — จิ้มเลือกทีมตามเก้าอี้จริงหน้าห้อง แล้วกดคำนวณคะแนนอัตโนมัติ)`
-                      : '🔥 แผงควบคุมลูกไฟประจำทีม (Game 1 Fireballs & จุดไฟคืนชีพ)'}
+                      ? '🔥 แผงควบคุมคบเพลิง & สถานะรอบตัดสิน (#12 ➔ #1 ออนไลน์)'
+                      : '🔥 แผงควบคุมคบเพลิงประจำทีม (Game 1 คบเพลิง & จุดไฟคืนชีพ)'}
                   </span>
                   <span className="text-[10px] font-mono text-slate-400">
                     {subRound === 'SUB3_POLARITY'
-                      ? `อันดับ #1 หรือ #${round.choiceCount}: นั่งถูก 1 ตัว +300 ฿ • เหมาถูกคู่ +700 ฿`
-                      : 'ลูกไฟ 🔥 ใช้เฉพาะในเกมที่ 1 เท่านั้น'}
+                      ? 'เปิดเรียง #12 ➔ #1 บนมือถือ • ผิดลำดับ -1 🔥 (ประตูปิดกลับ) • ไฟหมดตอนเปิด <3 บาน ตกรอบทันที'
+                      : 'คบเพลิง 🔥 ใช้เฉพาะในเกมที่ 1 เท่านั้น'}
                   </span>
                 </div>
 
@@ -1120,7 +1123,7 @@ export const Game1DoorsWorkspace: React.FC<Game1DoorsWorkspaceProps> = ({
                 เลือกข้อจาก Preset หรือปรับข้อความและอันดับประตู #1–#{round.choiceCount} ด้านล่าง
               </p>
             </div>
-            <div className="flex flex-wrap gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5">
               {game1Presets.map((p, idx) => (
                 <SafeActionButton
                   key={p.id}
@@ -1136,8 +1139,45 @@ export const Game1DoorsWorkspace: React.FC<Game1DoorsWorkspaceProps> = ({
                   ข้อ {idx + 1} ({p.id})
                 </SafeActionButton>
               ))}
+              <button
+                type="button"
+                onClick={() => {
+                  saveGame1PresetEdits();
+                  setSaveToast('บันทึกคำถามเรียบร้อยแล้ว');
+                  window.setTimeout(() => setSaveToast(null), 3000);
+                }}
+                className="px-3 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-black shadow cursor-pointer"
+              >
+                💾 บันทึกคำถาม
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (window.confirm('ยืนยันคืนค่าคำถามเกมที่ 1 กลับเป็นค่าเริ่มต้นทั้งหมด?')) {
+                    resetGame1PresetsToDefault();
+                    setSaveToast('คืนค่าคำถามเริ่มต้นเรียบร้อยแล้ว');
+                    window.setTimeout(() => setSaveToast(null), 3000);
+                  }
+                }}
+                className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold border border-slate-700 cursor-pointer"
+              >
+                ↺ คืนค่าเริ่มต้น
+              </button>
             </div>
           </div>
+
+          {saveToast && (
+            <div className="rounded-xl bg-emerald-950/90 border border-emerald-400 px-3.5 py-2 text-xs font-black text-emerald-200 flex items-center justify-between">
+              <span>✅ {saveToast}</span>
+              <button
+                type="button"
+                onClick={() => setSaveToast(null)}
+                className="text-emerald-300 hover:text-white text-xs font-bold"
+              >
+                ✕
+              </button>
+            </div>
+          )}
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             <div>

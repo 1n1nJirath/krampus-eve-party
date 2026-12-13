@@ -618,7 +618,8 @@ export const ProjectorDisplay: React.FC = () => {
       ? Math.max(0, Math.ceil((round.timerEndAt - urgentNowMs) / 1000))
       : null;
   const dur = round.durationSeconds || 30;
-  const urgentThreshold = dur <= 20 ? 5 : dur <= 30 ? 8 : 10;
+  const urgentThreshold =
+    round.gameStage === 'TRIVIA_MURDER' ? 10 : dur <= 20 ? 5 : dur <= 30 ? 8 : 10;
   const isGame3PrepUrgent =
     isToyFactoryDisplay &&
     round.toyFactory?.phase === 'PREP_10S' &&
@@ -1652,10 +1653,24 @@ export const ProjectorDisplay: React.FC = () => {
                     <h2 className="font-manor-display text-4xl md:text-6xl font-bold text-[#F6C76A] tracking-tight">
                       ประกาศหักมุมจาก KRAMPUS!
                     </h2>
-                    <p className="text-xl md:text-3xl font-black text-[#FFF6EA] max-w-4xl leading-relaxed">
-                      &ldquo;เกม 4.1 ตอบถูก +250 ฿ (รอดทีมเดียว +500 ฿) — พลาดลงลานประหาร! เก็บเงินไว้แปลงเป็น{' '}
-                      <span className="text-rose-400 underline">แต้มต่อบันได 25 ขั้น (500 ฿ = +1 ขั้น)</span>!&rdquo;
-                    </p>
+                    <div className="text-xl md:text-3xl font-black text-[#FFF6EA] max-w-5xl leading-relaxed space-y-1">
+                      <p>
+                        <span className="inline-block whitespace-nowrap">
+                          &ldquo;เกม 4.1 ตอบถูก +250 ฿
+                        </span>{' '}
+                        <span className="inline-block whitespace-nowrap">(รอดทีมเดียว +500 ฿)</span>{' '}
+                        <span className="inline-block whitespace-nowrap">
+                          — พลาดลงลานประหาร!
+                        </span>
+                      </p>
+                      <p>
+                        <span className="inline-block whitespace-nowrap">เก็บเงินไว้แปลงเป็น</span>{' '}
+                        <span className="inline-block whitespace-nowrap text-rose-400 underline">
+                          แต้มต่อบันได 25 ขั้น (500 ฿ = +1 ขั้น)
+                        </span>
+                        !&rdquo;
+                      </p>
+                    </div>
                   </div>
                 )}
 
@@ -1918,6 +1933,15 @@ export const ProjectorDisplay: React.FC = () => {
                             {kfOrPicked.map((tid) => {
                               const pick = lms.splitStealPicks?.[tid];
                               const slot = ((Math.max(1, teams[tid].number) - 1) % 4) + 1;
+                              const rewardBadge = !isRev
+                                ? null
+                                : outcome === 'ALL_SPLIT'
+                                ? { text: '+150 ฿', positive: true }
+                                : outcome === 'ALL_STEAL'
+                                ? { text: '-1 ❤️', positive: false }
+                                : pick === 'STEAL'
+                                ? { text: '+300 ฿', positive: true }
+                                : { text: '-1 ❤️', positive: false };
                               return (
                                 <div key={tid} className="flex flex-col items-center gap-2">
                                   <img
@@ -1958,6 +1982,17 @@ export const ProjectorDisplay: React.FC = () => {
                                       ? '🤝 SPLIT'
                                       : '—'}
                                   </span>
+                                  {rewardBadge && (
+                                    <span
+                                      className={`px-4 py-1 rounded-full text-2xl md:text-3xl font-black tabular-nums ${
+                                        rewardBadge.positive
+                                          ? 'bg-emerald-500/25 text-[#6EE7B7] drop-shadow-[0_0_14px_rgba(16,185,129,0.75)]'
+                                          : 'bg-rose-600/30 text-[#FCA5A5] drop-shadow-[0_0_14px_rgba(244,63,94,0.75)]'
+                                      }`}
+                                    >
+                                      {rewardBadge.text}
+                                    </span>
+                                  )}
                                 </div>
                               );
                             })}
@@ -2313,6 +2348,8 @@ export const ProjectorDisplay: React.FC = () => {
                 drawnAt={round.chronoEventDrawnAt}
                 eventLogs={round.chronoEventLogs}
                 displayMode={effectiveDisplayMode}
+                round={round}
+                teams={teams}
               />
             ) : chronoSub === 'CHRONO_SUB2_TRAP' &&
               (chronoPhase === 'GAME2_2_TACTICAL_ALLOCATE' ||

@@ -139,9 +139,9 @@ export const ShowDirectorBar: React.FC<ShowDirectorBarProps> = ({
 
           <button
             type="button"
-            disabled={round.status !== 'ACTIVE'}
+            disabled={round.status !== 'ACTIVE' && round.status !== 'LOCKED'}
             onClick={() => extendActiveTimer(15)}
-            title="เพิ่มเวลา +15 วินาที"
+            title="เพิ่มเวลา +15 วินาที (กดได้แม้เวลาเป็น 0 แล้ว)"
             className="min-h-[40px] px-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-amber-200 border border-slate-600 font-mono font-black text-xs flex items-center gap-0.5 cursor-pointer disabled:cursor-not-allowed"
           >
             <Plus className="w-3 h-3" />

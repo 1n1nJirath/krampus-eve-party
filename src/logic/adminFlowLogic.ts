@@ -374,40 +374,43 @@ export function getPlayerRulesForRound(round: RoundConfig): PlayerRulesSpec {
     const sub = round.eightDoorsSubRound || 'SUB1_SURVIVAL';
     if (sub === 'SUB3_POLARITY') {
       return {
-        badge: 'เกม 1.3 • เก้าอี้ดนตรี',
-        title: 'Polarity — เก้าอี้ดนตรีวัดใจ',
-        goal: 'ทายให้ถูกว่าตัวเลือกไหนคือ อันดับ #1 (นิยมสุด) หรือ #สุดท้าย (น้อยสุด)',
+        badge: 'เกม 1.3 • Final (#12 ➔ #1)',
+        title: 'โถงประตู 12 บาน — รอบตัดสินออนไลน์',
+        goal: 'วนคิวต่อเนื่องจากข้อ 1.2 เปิดประตูออนไลน์เรียงจากอันดับน้อยสุดไปมากสุด (#12 ➔ #11 ➔ ... ➔ #1)',
         howToPlay: [
-          'อ่านคำถามบนจอแล้ววิ่งไปนั่งเก้าอี้หน้าห้องให้ตรงกับตัวเลือกที่ต้องการ (1 ทีม ต่อ 1 เก้าอี้)',
-          'นั่งถูก #1 หรือ #สุดท้าย รับ +300 ฿',
-          'ถ้านั่งถูกทั้ง 2 ขั้ว รับโบนัส +700 ฿',
+          'วนคิวต่อเนื่อง Team 1 ➔ 2 ➔ 3 ➔ 4 จากข้อ 1.2 (ใช้เงินและคบเพลิง 🔥 ต่อเนื่องจากข้อก่อนหน้า)',
+          'แตะเปิดประตูบนมือถือเรียงลำดับจาก #12 ไล่ขึ้นไปจนถึง #1',
+          'เปิดถูกลำดับ: ประตูเปิดค้างโชว์เลขอันดับ #rank และปลดล็อกลำดับถัดไป',
         ],
-        penalty: 'ไม่มีหักลูกไฟ 🔥 ในรอบนี้ แต่ถ้านั่งผิดเก้าอี้จะได้ 0 ฿',
+        penalty:
+          'เปิดผิดลำดับ: ประตูจะปิดกลับโดยไม่บอกเลขอันดับและเสีย -1 🔥 • หากคบเพลิงหมดตอนยังเปิดได้ < 3 บาน: ตกรอบทันที!',
       };
     }
     if (sub === 'SUB2_SNAKE_DRAFT' || sub === 'SUB2_AUCTION' || sub === 'SUB2_DOOR_AND_BET') {
       return {
-        badge: 'เกม 1.2 • Snake Draft 2',
-        title: 'ย้อนคิวล่าประตูอันดับกลาง (#3–#6)',
-        goal: 'เปิดประตูให้ตรงอันดับ #3–#6 เพื่อรับ +300 ฿ (ระวัง #1–#2 คือกับดัก!)',
+        badge: 'เกม 1.2 • เป้าหมาย #3–#7',
+        title: 'โถงประตู 12 บาน — ล่าประตูอันดับกลาง (#3–#7)',
+        goal: 'เปิดประตูให้ตรงเป้าหมายอันดับ #3–#7 รับ +200 ฿ และ +1 🔥 (ระวัง #1–#2 และ #8–#12 คือกับดัก!)',
         howToPlay: [
-          'สลับคิวย้อนกลับ (4-3-2-1-1-2-3-4) มีเวลาเทิร์นละ 90 วินาที',
-          'แตะประตูบนมือถือแล้วกดยืนยันคำตอบ (เวลาจะหยุดทันทีเมื่อยืนยัน)',
-          'เปิดถูกอันดับปลอดภัยรับ +300 ฿ ทันที',
+          'วนคิวต่อเนื่อง Team 1 ➔ 2 ➔ 3 ➔ 4 ข้ามข้อจากข้อ 1.1 (สูงสุด 8 เทิร์น/ข้อ)',
+          'เปิดถูกประตูเป้าหมาย (#3–#7): รับ +200 ฿ และ +1 🔥 (ยังไม่เฉลยเลขอันดับ #rank จนกว่าจะจบข้อ)',
+          'ทุกทีมเริ่มเกม 1 ด้วย 1,000 ฿ และ 3 🔥 (ใช้ต่อเนื่องข้ามข้อ 1.1 ➔ 1.3)',
         ],
-        penalty: 'เปิดพลาดหรือโดนอันดับ #1–#2 เสีย -1 🔥 • ไฟหมด 0 ต้องกดประกันตัว -500 ฿ แลก +2 🔥',
+        penalty:
+          'เปิดพลาดโดนกับดัก: -1 🔥 • หากหลบกับดักหมดทั้ง 7 บาน: หัก -200 ฿ ทุกทีม • คบเพลิงหมด (0 🔥): บังคับจ่าย -500 ฿ แลก +2 🔥 ทันที',
       };
     }
     return {
-      badge: 'เกม 1.1 • Snake Draft 1',
-      title: 'เปิดประตูโพลยอดนิยม (#1–#4)',
-      goal: 'เปิดประตูให้ตรงอันดับยอดนิยม #1–#4 เพื่อสะสม Holy Coins',
+      badge: 'เกม 1.1 • เป้าหมาย #1–#5',
+      title: 'โถงประตู 12 บาน — ล่าประตูยอดนิยม (#1–#5)',
+      goal: 'เปิดประตูให้ตรงเป้าหมายอันดับ #1–#5 รับ +200 ฿ และ +1 🔥',
       howToPlay: [
-        'ผลัดกันเปิดประตูตามคิว (1-2-3-4-4-3-2-1) เทิร์นละ 90 วินาที',
-        'แตะเลือกประตูแล้วกดยืนยันคำตอบ (เวลาจะหยุดทันทีเมื่อยืนยัน)',
-        'เปิดถูกโซนปลอดภัยรับ +300 ฿ ทันที',
+        'ทุกทีมเริ่มด้วย 1,000 ฿ และ 3 🔥 (คบเพลิง)',
+        'วนคิวต่อเนื่อง Team 1 ➔ 2 ➔ 3 ➔ 4 ข้ามข้อ (สูงสุด 8 เทิร์น/ข้อ)',
+        'เปิดถูกประตูเป้าหมาย (#1–#5): รับ +200 ฿ และ +1 🔥 (ยังไม่เฉลยเลขอันดับ #rank จนกว่าจะจบข้อ)',
       ],
-      penalty: 'เปิดพลาดเสีย -1 🔥 • ไฟหมด 0 ต้องกดประกันตัว -500 ฿ แลก +2 🔥 • ไม่เจอคำตอบเลย -200 ฿',
+      penalty:
+        'เปิดพลาดโดนกับดัก: -1 🔥 • หากหลบกับดักหมดทั้ง 7 บาน: หัก -200 ฿ ทุกทีม • คบเพลิงหมด (0 🔥): บังคับจ่าย -500 ฿ แลก +2 🔥 ทันที',
     };
   }
 
@@ -1043,15 +1046,17 @@ export function finishMainGameToLobby(
   const nextTeams = structuredClone(prev.teams);
   for (const tid of TEAM_ORDER) {
     if (!nextTeams[tid]) continue;
-    // Enforce Global Resource Rule: ONLY Holy Coins (`coins`) persists across games!
-    nextTeams[tid] = {
-      ...nextTeams[tid],
-      coins: nextTeams[tid].coins,
-      shields: 3,
-      candles: 3,
-      isInKillingFloor: false,
-      toyFactoryCurse: false,
-    };
+      // Enforce Global Resource Rule: ONLY Holy Coins (`coins`) persists across games!
+      // Preserve Game 3 `toyFactoryCurse` until Game 4 (`TRIVIA_MURDER`) consumes it.
+      nextTeams[tid] = {
+        ...nextTeams[tid],
+        coins: nextTeams[tid].coins,
+        shields: 3,
+        candles: 3,
+        isInKillingFloor: false,
+        toyFactoryCurse:
+          completedStage === 'QUIXORT' ? Boolean(nextTeams[tid].toyFactoryCurse) : false,
+      };
   }
 
   return {
@@ -1355,6 +1360,7 @@ export function getOnAirMirrorLabel(round: RoundConfig): string {
     case 'QUIXORT': {
       const tf = round.toyFactory;
       if (!tf) return '📺 ON AIR: ห้อง 3 · โรงงานของเล่น';
+      if (tf.phase === 'ROLE_ANNOUNCE') return `📺 ON AIR: ห้อง 3 · ประกาศบทบาทรอบ ${tf.roundIndex}`;
       if (tf.phase === 'ROUND_SUMMARY') return `📺 ON AIR: ห้อง 3 · สรุปผลรอบ ${tf.roundIndex}`;
       return `📺 ON AIR: ห้อง 3 · รอบ ${tf.roundIndex} (${tf.phase})`;
     }
@@ -1403,20 +1409,24 @@ export function extendRoundTimerState(
   addSeconds: number,
   now: number
 ): RoundConfig {
-  if (round.status !== 'ACTIVE') return round;
+  if (round.status !== 'ACTIVE' && round.status !== 'LOCKED') return round;
   const addMs = addSeconds * 1000;
-  if (round.isTimerRunning !== false && typeof round.timerEndAt === 'number') {
-    const nextEndAt = Math.max(now, round.timerEndAt) + addMs;
-    return {
-      ...round,
-      timerEndAt: nextEndAt,
-      timerRemainingMs: Math.max(0, nextEndAt - now),
-    };
-  }
-  const nextRem = Math.max(0, (round.timerRemainingMs ?? 0) + addMs);
+  const baseEndAt =
+    round.status === 'ACTIVE' &&
+    round.isTimerRunning !== false &&
+    typeof round.timerEndAt === 'number'
+      ? Math.max(now, round.timerEndAt)
+      : round.status === 'ACTIVE' && round.isTimerRunning === false
+      ? now + Math.max(0, round.timerRemainingMs ?? 0)
+      : now;
+  const nextEndAt = baseEndAt + addMs;
   return {
     ...round,
-    timerRemainingMs: nextRem,
+    status: 'ACTIVE',
+    isTimerRunning: true,
+    timerStartedAt: round.timerStartedAt ?? now,
+    timerEndAt: nextEndAt,
+    timerRemainingMs: Math.max(0, nextEndAt - now),
   };
 }
 

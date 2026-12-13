@@ -1,13 +1,23 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_PRESETS, INITIAL_GAME_STATE } from '../data/initialData';
+import { DEFAULT_PRESETS, INITIAL_GAME_STATE, scoreChronoTeam } from '../data/initialData';
 import {
   areAllActiveTeamsSubmitted,
+  extendRoundTimerState,
+  finishMainGameToLobby,
   getDisplayTeamLabel,
   scoreGame13ChairAssignment,
   setExclusiveTeamOnChair,
   setTeamOnChairWithLimit,
   shouldShowQuestionOnPlayerScreen,
 } from '../logic/adminFlowLogic';
+import { createInitialLastManState } from '../data/initialData';
+import {
+  applyGame4Part1TriviaReveal,
+  resolveGame4Minigame,
+  startGame4Part2Escape,
+} from '../logic/game4';
+import { applyPollMinePick } from '../logic/pollMine';
+import { applyToyFactoryBlackout, shouldMaskPlayClockForBlackout } from '../logic/toyFactoryLogic';
 import {
   applyChronoWheelSpinToState,
   getChronoSub2PhaseSequence,
@@ -15,7 +25,12 @@ import {
   settleChronoWheelSpinToState,
   shouldSpinChronoEventBeforeQuestion,
 } from '../logic/chronoLogic';
-import { applyPlayerAction, stripStaticDataForSync } from '../logic/syncLogic';
+import {
+  applyPlayerAction,
+  getCanonicalRoundId,
+  rehydrateStateFromLocal,
+  stripStaticDataForSync,
+} from '../logic/syncLogic';
 
 describe('Suite: Overhaul Mechanics, Anonymization, Profile Lock & Low-Egress', () => {
   it('blocks REGISTER_TEAM once isProfileLocked is true', () => {
@@ -195,5 +210,212 @@ describe('Suite: Overhaul Mechanics, Anonymization, Profile Lock & Low-Egress', 
     expect(compact.round.isTimerRunning).toBe(true);
     const bytes = new TextEncoder().encode(JSON.stringify(compact)).length;
     expect(bytes).toBeLessThan(3072);
+  });
+
+  it('allows +15s extendRoundTimerState after timer hits 0 (LOCKED) and resumes ACTIVE', () => {
+    const lockedRound = {
+      ...INITIAL_GAME_STATE.round,
+      status: 'LOCKED' as const,
+      isTimerRunning: false,
+      timerEndAt: null,
+      timerRemainingMs: 0,
+    };
+    const extended = extendRoundTimerState(lockedRound, 15, 50000);
+    expect(extended.status).toBe('ACTIVE');
+    expect(extended.isTimerRunning).toBe(true);
+    expect(extended.timerEndAt).toBe(65000);
+    expect(extended.timerRemainingMs).toBe(15000);
+  });
+
+  it('scores Game 2.1 ±1 yr as +300 even when 3 teams are ±1 and 1 team is unanswered', () => {
+    const tj1 = DEFAULT_PRESETS.find((p) => p.id === 'tj-1')!;
+    const round = { ...INITIAL_GAME_STATE.round, ...tj1, targetYear: 2007 };
+    expect(scoreChronoTeam(round, 'team1', 2006, 1).delta).toBe(300);
+    expect(scoreChronoTeam(round, 'team2', 2008, 1).delta).toBe(300);
+    expect(scoreChronoTeam(round, 'team3', 2006, 1).delta).toBe(300);
+  });
+
+  it('enforces guaranteed losing timeout auto-picks in Game 1 and Game 4', () => {
+    // Game 1 timeout -> picks trap door (-1 🔥, 0 ฿)
+    const g1State = structuredClone(INITIAL_GAME_STATE);
+    const pm1 = DEFAULT_PRESETS.find((p) => p.id === 'pm-1')!;
+    g1State.round = {
+      ...g1State.round,
+      ...pm1,
+      gameStage: 'POLL_MINE',
+      eightDoorsSubRound: 'SUB1_SURVIVAL',
+      status: 'ACTIVE',
+      snakeDraftOrder: ['team1', 'team2', 'team3', 'team4'],
+      snakeDraftIndex: 0,
+    };
+    const g1Out = applyPollMinePick(g1State, 'team1', null, 5000, 25);
+    expect(g1Out.applied).toBe(true);
+    expect(g1Out.nextState.teams.team1.shields).toBe(2);
+    expect(g1Out.nextState.teams.team1.coins).toBe(g1State.teams.team1.coins);
+
+    // Game 4 Part 1 Trivia timeout -> assigns wrong choice with isAutoTimeout & sends to Killing Floor
+    const g4State = structuredClone(INITIAL_GAME_STATE);
+    g4State.round.gameStage = 'TRIVIA_MURDER';
+    g4State.round.lastMan = createInitialLastManState(g4State.teams);
+    const q = g4State.lastManPart1Questions![0];
+    const rev = applyGame4Part1TriviaReveal(g4State, q, 6000, () => 0);
+    expect(rev.submissions.team1?.isAutoTimeout).toBe(true);
+    expect(rev.submissions.team1?.value).not.toBe(q.correctKey);
+    expect(rev.round.lastMan!.teamStates.team1.inKillingFloor).toBe(true);
+
+    // Game 4 Minigame (POISONED_WINE) timeout -> guaranteed poisoned chalice (-1 ❤️)
+    rev.round.lastMan!.activeMinigame = 'POISONED_WINE';
+    rev.round.lastMan!.poisonedChalices = [2, 4];
+    rev.round.lastMan!.chalicePicks = {};
+    const mgOut = resolveGame4Minigame(rev, 7000, () => 0);
+    expect(mgOut.round.lastMan!.teamStates.team1.hearts).toBe(2);
+  });
+
+  it('masks Game 3 Clock Blackout countdown as ?? for all teams except triggering Saboteur', () => {
+    const round = {
+      ...INITIAL_GAME_STATE.round,
+      gameStage: 'QUIXORT' as const,
+      toyFactory: {
+        roundIndex: 1,
+        pairings: [{ sortingTeamId: 'team1' as const, holdingTeamId: 'team2' as const }],
+        usedDatasetIds: [],
+        selectedDatasetId: null,
+        categoryBoxIndex: null,
+        categoryRevealEndsAt: null,
+        phase: 'ACTION' as const,
+        prepEndsAt: null,
+        assignments: [],
+        revealSlots: [],
+        blackoutActive: true,
+        blackoutEndAt: 20000,
+        lastBlackoutTeamId: 'team3' as const,
+      },
+    };
+    expect(shouldMaskPlayClockForBlackout(round, 'team1', 10000)).toBe(true);
+    expect(shouldMaskPlayClockForBlackout(round, 'team2', 10000)).toBe(true);
+    expect(shouldMaskPlayClockForBlackout(round, 'team4', 10000)).toBe(true);
+    expect(shouldMaskPlayClockForBlackout(round, 'team3', 10000)).toBe(false);
+    expect(shouldMaskPlayClockForBlackout(round, 'team1', 25000)).toBe(false);
+  });
+
+  it('initializes Game 4 Part 2 safely for team1-team4 and keeps STATE_SYNC < 3KB', () => {
+    const state = structuredClone(INITIAL_GAME_STATE);
+    state.round.gameStage = 'TRIVIA_MURDER';
+    state.round.lastMan = createInitialLastManState(state.teams);
+    // Simulate a partial/corrupted teamStates missing team2
+    delete (state.round.lastMan.teamStates as Record<string, unknown>).team2;
+
+    const p2Q = state.lastManPart2Questions![0];
+    const p2State = startGame4Part2Escape(state, p2Q, 5000, () => 0);
+
+    expect(p2State.round.lastMan!.teamStates.team2).toBeDefined();
+    expect(p2State.round.lastMan!.teamStates.team2.step).toBe(2);
+    expect(p2State.round.lastMan!.part2StartSteps?.team2).toBe(2);
+    expect(p2State.round.lastMan!.part2HiddenStatementByTeam?.team2).toBeDefined();
+
+    const compact = stripStaticDataForSync(p2State);
+    const jsonSize = new TextEncoder().encode(JSON.stringify(compact)).length;
+    expect(jsonSize).toBeLessThan(3072);
+
+    const hydrated = rehydrateStateFromLocal(compact, p2State);
+    expect(hydrated.round.lastMan!.teamStates.team2).toBeDefined();
+    expect(hydrated.round.lastMan!.part2HiddenStatementByTeam?.team2).toBeDefined();
+  });
+
+  it('preserves Game 3 -> Game 4 2-heart curse carryover across Hub and STATE_SYNC', () => {
+    const state = structuredClone(INITIAL_GAME_STATE);
+    state.teams.team3.toyFactoryCurse = true;
+
+    const hubState = finishMainGameToLobby(state, 'QUIXORT');
+    expect(hubState.teams.team3.toyFactoryCurse).toBe(true);
+
+    const compact = stripStaticDataForSync(hubState);
+    const hydrated = rehydrateStateFromLocal(compact, hubState);
+    expect(hydrated.teams.team3.toyFactoryCurse).toBe(true);
+
+    const lms = createInitialLastManState(hydrated.teams);
+    expect(lms.teamStates.team3.hearts).toBe(2);
+    expect(lms.teamStates.team1.hearts).toBe(3);
+  });
+
+  it('deducts secret -10s on Game 3 Clock Blackout clamped >= 60s remaining', () => {
+    const state = structuredClone(INITIAL_GAME_STATE);
+    state.round.gameStage = 'QUIXORT';
+    state.round.status = 'ACTIVE';
+    state.round.isTimerRunning = true;
+    state.round.durationSeconds = 120;
+    state.round.timerStartedAt = 10000;
+    state.round.timerEndAt = 10000 + 95000; // 95s left at now=10000
+    state.round.toyFactory = {
+      roundIndex: 1,
+      pairings: [{ sortingTeamId: 'team1', holdingTeamId: 'team2' }],
+      usedDatasetIds: [],
+      selectedDatasetId: null,
+      categoryBoxIndex: null,
+      categoryRevealEndsAt: null,
+      phase: 'ACTION',
+      prepEndsAt: null,
+      assignments: [],
+      blackoutUsedByTeams: [],
+      blackoutEndAt: null,
+      lastBlackoutTeamId: null,
+      revealSlots: [],
+      mysterySpotlightActive: false,
+    };
+
+    const ok = applyToyFactoryBlackout(state, 'team3', 10000);
+    expect(ok).toBe(true);
+    expect(state.round.timerEndAt).toBe(10000 + 85000);
+    expect(state.round.toyFactory.lastBlackoutTeamId).toBe('team3');
+
+    // Clamp at 60s remaining when 64s left
+    state.round.timerEndAt = 35000 + 64000;
+    const ok2 = applyToyFactoryBlackout(state, 'team4', 35000);
+    expect(ok2).toBe(true);
+    expect(state.round.timerEndAt).toBe(35000 + 60000);
+  });
+
+  it('rejects late Game 4 submissions on Host once countdown has expired', () => {
+    const state = structuredClone(INITIAL_GAME_STATE);
+    state.round.gameStage = 'TRIVIA_MURDER';
+    state.round.status = 'ACTIVE';
+    state.round.isTimerRunning = true;
+    state.round.timerStartedAt = 1000;
+    state.round.timerEndAt = 10000;
+    state.round.lastMan = createInitialLastManState(state.teams);
+    state.round.lastMan.phase = 'PART1_MINIGAME';
+    state.round.lastMan.activeMinigame = 'SPLIT_OR_STEAL';
+    state.round.lastMan.teamStates.team1.inKillingFloor = true;
+
+    const lateMinigame = applyPlayerAction(
+      state,
+      {
+        type: 'LMS_MINIGAME_ACTION',
+        teamId: 'team1',
+        payload: { subType: 'SPLIT_STEAL', choice: 'STEAL' },
+        clientTimestamp: 10500,
+        actionId: 'act-late-1',
+        roundId: getCanonicalRoundId(state),
+      },
+      10500
+    );
+    expect(lateMinigame.status).toBe('REJECTED');
+    expect(lateMinigame.reason).toBe('ROUND_TIMER_EXPIRED');
+
+    state.round.lastMan.phase = 'PART2_QUESTION';
+    const latePart2 = applyPlayerAction(
+      state,
+      {
+        type: 'SUBMIT_ANSWER',
+        teamId: 'team1',
+        payload: { value: '0,1' },
+        clientTimestamp: 10500,
+        actionId: 'act-late-2',
+        roundId: getCanonicalRoundId(state),
+      },
+      10500
+    );
+    expect(latePart2.status).toBe('REJECTED');
+    expect(latePart2.reason).toBe('ROUND_TIMER_EXPIRED');
   });
 });

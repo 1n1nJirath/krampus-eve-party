@@ -164,6 +164,7 @@ export function startToyFactoryMemorizePhase(
   tf.categoryRevealEndsAt = null;
   tf.prepEndsAt = now + TOY_FACTORY_PREP_MS;
   next.round.status = 'ACTIVE';
+  next.round.isTimerRunning = true;
   return true;
 }
 
@@ -215,9 +216,13 @@ export function applyToyFactoryBlackout(
     remainingMs > minRemainingMs
       ? Math.max(minRemainingMs, remainingMs - GAME3_SECRET_TIME_CUT_MS)
       : remainingMs;
+  const deductedMs = Math.max(0, remainingMs - newRemainingMs);
 
   next.round.timerEndAt = now + newRemainingMs;
   next.round.timerRemainingMs = newRemainingMs;
+  if (typeof next.round.timerStartedAt === 'number' && deductedMs > 0) {
+    next.round.timerStartedAt -= deductedMs;
+  }
   next.round.isTimerRunning = true;
 
   tf.blackoutUsedByTeams = usedBy.includes(saboteurTeamId)
@@ -226,6 +231,20 @@ export function applyToyFactoryBlackout(
   tf.blackoutEndAt = now + GAME3_BLACKOUT_DURATION_MS;
   tf.lastBlackoutTeamId = saboteurTeamId;
   return true;
+}
+
+/**
+ * During the 12s Clock Blackout, mask the countdown timer as `??` on `/play`
+ * for ALL teams except the triggering Saboteur team (`lastBlackoutTeamId`).
+ */
+export function shouldMaskPlayClockForBlackout(
+  round: KrampusGameState['round'],
+  teamId: TeamId | null | undefined,
+  now: number
+): boolean {
+  if (round.gameStage !== 'QUIXORT' || !round.toyFactory) return false;
+  if (!isToyFactoryBlackoutActive(round.toyFactory, now)) return false;
+  return round.toyFactory.lastBlackoutTeamId !== teamId;
 }
 
 export function applyToyFactoryFinalize(next: KrampusGameState): boolean {

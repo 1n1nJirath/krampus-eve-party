@@ -1,8 +1,14 @@
 import React, { useState } from 'react';
 import { X } from 'lucide-react';
-import { CHRONO_BRUTAL_EVENTS, getChronoBrutalEventMeta } from '../logic/chronoLogic';
+import { TEAM_ORDER } from '../data/initialData';
+import { getDisplayTeamLabel } from '../logic/adminFlowLogic';
+import {
+  CHRONO_BRUTAL_EVENTS,
+  getChronoBrutalEventMeta,
+  isTeamRichestRank1,
+} from '../logic/chronoLogic';
 import { MANOR_ASSETS } from '../config/manorAssets';
-import { ChronoBrutalEventId } from '../types/game';
+import { ChronoBrutalEventId, RoundConfig, Team, TeamId } from '../types/game';
 import '../styles/manorElements.css';
 
 interface Game22EventExplainStageProps {
@@ -10,6 +16,9 @@ interface Game22EventExplainStageProps {
   eventId?: ChronoBrutalEventId | null;
   /** When true (pre-spin demo mode), allows switching through all 8 events. */
   interactiveSelector?: boolean;
+  /** Live round & teams to render actual affected team mascots on Event Reveal. */
+  round?: RoundConfig;
+  teams?: Record<TeamId, Team>;
   /** Optional close callback (e.g., closing settled slot machine explanation overlay). */
   onClose?: () => void;
 }
@@ -128,6 +137,8 @@ const ShieldToken: React.FC<{ size?: number; broken?: boolean }> = ({ size = 34,
 export const Game22EventExplainStage: React.FC<Game22EventExplainStageProps> = ({
   eventId,
   interactiveSelector = false,
+  round,
+  teams,
   onClose,
 }) => {
   const [selectedId, setSelectedId] = useState<ChronoBrutalEventId>(
@@ -659,8 +670,104 @@ export const Game22EventExplainStage: React.FC<Game22EventExplainStageProps> = (
         </div>
 
         {/* CENTER CHARACTER & TRAJECTORY DIAGRAM */}
-        <div className="flex-1 flex items-center justify-center min-h-0">
+        <div className="flex-1 flex flex-col items-center justify-center gap-3 min-h-0">
           {renderTrajectoryDiagram()}
+
+          {/* Live Affected Team Mascots Strip (Shown on Event Reveal when round & teams are available) */}
+          {!interactiveSelector && round && teams && (() => {
+            const quotas = round.chronoQuotas || {};
+            const shields = round.chronoShieldInventory || {};
+            const getChar = (tid: TeamId) => {
+              const n = teams[tid]?.number ?? Number(tid.replace('team', ''));
+              return `/art/char-${((Math.max(1, n) - 1) % 4) + 1}.png`;
+            };
+
+            if (activeId === 'TRAP_SWAP') {
+              const sorted = [...TEAM_ORDER].sort((a, b) => (quotas[b] ?? 0) - (quotas[a] ?? 0));
+              const maxTid = sorted[0];
+              const minTid = sorted[sorted.length - 1];
+              return (
+                <div className="flex items-center justify-center gap-6 pt-1">
+                  <div className="flex items-center gap-2">
+                    <img src={getChar(maxTid)} alt="" className="h-14 w-auto object-contain" />
+                    <span className="text-sm md:text-base font-black text-[#FCA5A5]">
+                      {getDisplayTeamLabel(teams[maxTid])} (💣{quotas[maxTid] ?? 0})
+                    </span>
+                  </div>
+                  <span className="text-2xl font-black text-[#F6C76A]">⇄</span>
+                  <div className="flex items-center gap-2">
+                    <img src={getChar(minTid)} alt="" className="h-14 w-auto object-contain" />
+                    <span className="text-sm md:text-base font-black text-[#6EE7B7]">
+                      {getDisplayTeamLabel(teams[minTid])} (💣{quotas[minTid] ?? 0})
+                    </span>
+                  </div>
+                </div>
+              );
+            }
+
+            if (activeId === 'KRAMPUS_REDISTRIBUTION') {
+              const totals = TEAM_ORDER.map((tid) => ({
+                tid,
+                total: (quotas[tid] ?? 0) + (shields[tid] ?? 0),
+              })).sort((a, b) => b.total - a.total);
+              const rich = totals[0];
+              const poor = totals[totals.length - 1];
+              return (
+                <div className="flex items-center justify-center gap-6 pt-1">
+                  <div className="flex items-center gap-2">
+                    <img src={getChar(rich.tid)} alt="" className="h-14 w-auto object-contain" />
+                    <span className="text-sm md:text-base font-black text-[#FDE68A]">
+                      {getDisplayTeamLabel(teams[rich.tid])} ({rich.total} ชิ้น)
+                    </span>
+                  </div>
+                  <span className="text-2xl font-black text-[#F6C76A]">➔ (+2 ชิ้น) ➔</span>
+                  <div className="flex items-center gap-2">
+                    <img src={getChar(poor.tid)} alt="" className="h-14 w-auto object-contain" />
+                    <span className="text-sm md:text-base font-black text-[#6EE7B7]">
+                      {getDisplayTeamLabel(teams[poor.tid])} ({poor.total} ชิ้น)
+                    </span>
+                  </div>
+                </div>
+              );
+            }
+
+            if (activeId === 'RICHEST_TARGET') {
+              const richest = TEAM_ORDER.filter((tid) => isTeamRichestRank1(teams, tid));
+              return (
+                <div className="flex flex-wrap items-center justify-center gap-5 pt-1">
+                  {richest.map((tid) => (
+                    <div key={tid} className="flex items-center gap-2">
+                      <img src={getChar(tid)} alt="" className="h-14 w-auto object-contain" />
+                      <span className="text-sm md:text-base font-black text-[#FB7185]">
+                        🎯 {getDisplayTeamLabel(teams[tid])} (ห้ามยกโล่!)
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              );
+            }
+
+            return (
+              <div className="flex flex-wrap items-center justify-center gap-5 pt-1">
+                {TEAM_ORDER.map((tid) => {
+                  const badge =
+                    activeId === 'BOMB_SALE'
+                      ? `💣 ${quotas[tid] ?? 0}`
+                      : activeId === 'SHIELD_SHATTER'
+                      ? `🛡️ ${shields[tid] ?? 0}`
+                      : `${getDisplayTeamLabel(teams[tid])}`;
+                  return (
+                    <div key={tid} className="flex items-center gap-2">
+                      <img src={getChar(tid)} alt="" className="h-12 w-auto object-contain" />
+                      <span className="text-xs md:text-sm font-black text-[#F3E8D2]">
+                        {getDisplayTeamLabel(teams[tid])} · {badge}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            );
+          })()}
         </div>
 
         {/* BOTTOM FOOTER: Event Switcher in Pre-Spin Demo Mode OR Subtle Status Line */}

@@ -54,13 +54,19 @@ export const Game22TrapPlacementDisplay: React.FC<Game22TrapPlacementDisplayProp
   }, [round.status, round.timerEndAt, round.timerStartedAt, round.timerRemainingMs, round.durationSeconds, getAuthoritativeNow]);
 
   const activeEvent = getChronoBrutalEventMeta(round.chronoActiveEvent);
-  const isUrgent = round.status === 'ACTIVE' && secondsLeft <= 10;
+  const isUrgent = round.status === 'ACTIVE' && secondsLeft > 0 && secondsLeft <= 10;
 
   return (
     <div
       className="fixed inset-0 z-20 w-full h-screen overflow-hidden select-none bg-[#120D0D] text-[#FFF6EA] flex flex-col justify-between px-[4vw] py-[3.5vh]"
       style={{ fontFamily: "'IBM Plex Sans Thai Looped', sans-serif" }}
     >
+      {isUrgent && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-0 z-[90] border-[10px] border-rose-500 animate-pulse shadow-[inset_0_0_60px_rgba(225,29,72,0.75)]"
+        />
+      )}
       {/* Full-Bleed Dimmed Gothic Cinema Backdrop */}
       <img
         src={MANOR_ASSETS.backgrounds.game2Cinema}

@@ -253,6 +253,15 @@ export function applyPlayerAction(
         rejectReason = 'ROUND_NOT_ACTIVE';
         break;
       }
+      if (
+        !force &&
+        next.round.isTimerRunning !== false &&
+        typeof next.round.timerEndAt === 'number' &&
+        hostNow >= next.round.timerEndAt
+      ) {
+        rejectReason = 'ROUND_TIMER_EXPIRED';
+        break;
+      }
       if (payload.value === undefined) {
         rejectReason = 'MISSING_VALUE';
         break;
@@ -492,6 +501,17 @@ export function applyPlayerAction(
     }
 
     case 'LMS_MINIGAME_ACTION': {
+      const force = Boolean(payload.force);
+      if (
+        !force &&
+        (next.round.status !== 'ACTIVE' ||
+          (next.round.isTimerRunning !== false &&
+            typeof next.round.timerEndAt === 'number' &&
+            hostNow >= next.round.timerEndAt))
+      ) {
+        rejectReason = 'ROUND_TIMER_EXPIRED';
+        break;
+      }
       ok = applyLmsMinigameAction(
         next,
         teamId,
@@ -787,6 +807,7 @@ export function stripStaticDataForSync(state: KrampusGameState): CompactSyncStat
               ...(ts.activeCurse ? { activeCurse: ts.activeCurse } : {}),
               ...(ts.jetpacks > 0 ? { jetpacks: ts.jetpacks } : {}),
               ...(ts.step > 0 ? { step: ts.step } : {}),
+              ...(ts.isDarkFogged ? { isDarkFogged: true } : {}),
             } as (typeof lms.teamStates)[TeamId];
           }
           const compactLms: Partial<typeof lms> & Pick<typeof lms, 'phase' | 'part1Round' | 'part2QuestionIndex' | 'krampusStep' | 'roundStock' | 'gameStock' | 'killFeed' | 'teamStates'> = {
@@ -851,6 +872,9 @@ export function stripStaticDataForSync(state: KrampusGameState): CompactSyncStat
             ...(lms.greedTaxReport?.length ? { greedTaxReport: lms.greedTaxReport } : {}),
             ...(lms.part2StartSteps && Object.keys(lms.part2StartSteps).length
               ? { part2StartSteps: lms.part2StartSteps }
+              : {}),
+            ...(lms.part2HiddenStatementByTeam && Object.keys(lms.part2HiddenStatementByTeam).length
+              ? { part2HiddenStatementByTeam: lms.part2HiddenStatementByTeam }
               : {}),
             ...(lms.poisonConfirmedTeams && Object.keys(lms.poisonConfirmedTeams).length
               ? { poisonConfirmedTeams: lms.poisonConfirmedTeams }
@@ -931,6 +955,13 @@ export function stripStaticDataForSync(state: KrampusGameState): CompactSyncStat
   // Compact Game 2.2 Tactical Reveal: omit verbose legacy chronoKillFeed & Host-only gacha override to stay well under < 3 KB
   delete compactRound.chronoForcedGachaEffect;
   delete compactRound.chronoKillFeed;
+  if (
+    compactRound.gameStage === 'QUIXORT' &&
+    compactRound.status === 'ACTIVE' &&
+    compactRound.isTimerRunning === true
+  ) {
+    delete compactRound.isTimerRunning;
+  }
   if (compactRound.chronoPhase !== 'SPIN_WHEEL') {
     delete compactRound.chronoLastSpin;
   }
@@ -1473,6 +1504,7 @@ export function rehydrateStateFromLocal(
                   activeCurse: inLms.teamStates[tid].activeCurse ?? null,
                   jetpacks: inLms.teamStates[tid].jetpacks ?? 0,
                   step: inLms.teamStates[tid].step ?? 0,
+                  isDarkFogged: Boolean(inLms.teamStates[tid].isDarkFogged),
                 };
               }
             }
@@ -1480,6 +1512,15 @@ export function rehydrateStateFromLocal(
               lastMan: {
                 ...baseLms,
                 ...inLms,
+                part2StartSteps: inLms.part2StartSteps || baseLms.part2StartSteps || {},
+                part2HiddenStatementByTeam:
+                  inLms.part2HiddenStatementByTeam ||
+                  baseLms.part2HiddenStatementByTeam || {
+                    team1: 0,
+                    team2: 1,
+                    team3: 2,
+                    team4: 0,
+                  },
                 winnerTeamId: inLms.winnerTeamId ?? null,
                 miseryPullTeamId: inLms.miseryPullTeamId ?? null,
                 miseryEndsAt: inLms.miseryEndsAt ?? null,

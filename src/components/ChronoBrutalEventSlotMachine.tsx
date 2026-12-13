@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { CHRONO_BRUTAL_EVENTS, getChronoBrutalEventMeta } from '../logic/chronoLogic';
-import { ChronoBrutalEventId, DisplayMode } from '../types/game';
+import { ChronoBrutalEventId, DisplayMode, RoundConfig, Team, TeamId } from '../types/game';
 import { soundFX } from '../utils/sound';
 import { Game22EventExplainStage } from './Game22EventExplainStage';
 
@@ -9,6 +9,8 @@ export interface ChronoBrutalEventSlotMachineProps {
   drawnAt?: number;
   eventLogs?: string[];
   displayMode?: DisplayMode;
+  round?: RoundConfig;
+  teams?: Record<TeamId, Team>;
 }
 
 const ITEM_HEIGHT_PX = 112;
@@ -54,6 +56,8 @@ const MARQUEE_BULB_POSITIONS = [
 export const ChronoBrutalEventSlotMachine: React.FC<ChronoBrutalEventSlotMachineProps> = ({
   activeEventId,
   drawnAt,
+  round,
+  teams,
 }) => {
   const reelStrip = useMemo(
     () => Array.from({ length: REEL_CYCLES }, () => CHRONO_BRUTAL_EVENTS).flat(),
@@ -357,6 +361,8 @@ export const ChronoBrutalEventSlotMachine: React.FC<ChronoBrutalEventSlotMachine
       {showResultPopup && isSettled && activeMeta && (
         <Game22EventExplainStage
           eventId={activeMeta.id}
+          round={round}
+          teams={teams}
           onClose={() => setShowResultPopup(false)}
         />
       )}

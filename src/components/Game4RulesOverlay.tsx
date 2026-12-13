@@ -287,8 +287,8 @@ const VisualDiagram: React.FC<{ slideId: Game4RuleSlideId }> = ({ slideId }) => 
               ↓
             </span>
             <img
-              src="/art/char-1.png"
-              alt="Team 1"
+              src={MANOR_ASSETS.characters.krampusAngryCutout}
+              alt="ลานประหาร"
               className="h-24 md:h-28 w-auto object-contain"
               style={{ filter: 'drop-shadow(0 0 18px rgba(244,63,94,0.6))' }}
             />
@@ -399,14 +399,14 @@ const VisualDiagram: React.FC<{ slideId: Game4RuleSlideId }> = ({ slideId }) => 
             {
               label: 'คนเป็น',
               sub: 'เห็น 2 ชอยส์ · สูงสุด +2',
-              img: '/art/char-1.png',
+              img: MANOR_ASSETS.characters.krampusHost,
               h: 'h-24',
               color: 'text-[#FFF6EA]',
             },
             {
               label: 'วิญญาณ',
               sub: 'เห็น 3 ชอยส์ · แซงสิงร่าง!',
-              img: '/art/char-3.png',
+              img: MANOR_ASSETS.characters.krampusAngryCutout,
               h: 'h-36',
               color: 'text-cyan-300',
               ghost: true,

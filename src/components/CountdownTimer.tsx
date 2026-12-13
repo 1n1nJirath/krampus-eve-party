@@ -57,7 +57,11 @@ export const CountdownTimer: React.FC<CountdownTimerProps> = ({
       if (secsLeft !== lastSecRef.current) {
         lastSecRef.current = secsLeft;
         if (secsLeft > 0 && secsLeft <= 10) {
-          soundFX.playCountdownTick(secsLeft);
+          if (round.gameStage === 'TRIVIA_MURDER') {
+            soundFX.playGame3CountdownCue(secsLeft);
+          } else {
+            soundFX.playCountdownTick(secsLeft);
+          }
           // Mobile haptic pulse on final 5 seconds
           if (secsLeft <= 5) {
             triggerHaptic('TIMER_URGENT');

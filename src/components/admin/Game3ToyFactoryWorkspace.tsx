@@ -46,6 +46,7 @@ export const Game3ToyFactoryWorkspace: React.FC<Game3ToyFactoryWorkspaceProps> =
   const {
     state,
     startToyFactoryGame,
+    advanceFromToyFactoryRoleAnnounce,
     selectToyFactoryDataset,
     startToyFactoryMemorize,
     startToyFactoryActionPhase,
@@ -96,7 +97,7 @@ export const Game3ToyFactoryWorkspace: React.FC<Game3ToyFactoryWorkspaceProps> =
 
   const activeStep: 1 | 2 | 3 | 4 = !tf
     ? 1
-    : isStandbyTopicSelect || tf.phase === 'TOPIC_REVEAL' || tf.phase === 'PREP_10S'
+    : tf.phase === 'ROLE_ANNOUNCE' || isStandbyTopicSelect || tf.phase === 'TOPIC_REVEAL' || tf.phase === 'PREP_10S'
     ? 2
     : isWaitingForDatasetPick
     ? 2
@@ -292,6 +293,7 @@ export const Game3ToyFactoryWorkspace: React.FC<Game3ToyFactoryWorkspaceProps> =
             {/* Shared ShowDirectorBar */}
             {(() => {
               const g3Phases = [
+                { id: 'ROLE_ANNOUNCE', label: '0. ประกาศบทบาท' },
                 { id: 'TOPIC_SELECT', label: '1. เลือกกล่อง' },
                 { id: 'TOPIC_REVEAL', label: '2. เปิดกล่อง' },
                 { id: 'PREP_10S', label: '3. จำ 60 วิ' },
@@ -308,6 +310,9 @@ export const Game3ToyFactoryWorkspace: React.FC<Game3ToyFactoryWorkspaceProps> =
               if (round.briefingOpen) {
                 g3NextLabel = '▶ ปิดสไลด์กติกา & เข้าเกม';
                 g3NextAction = () => updateRoundConfig({ briefingOpen: false });
+              } else if (tf.phase === 'ROLE_ANNOUNCE') {
+                g3NextLabel = '▶ ไปเลือกกล่องหมวดปริศนา';
+                g3NextAction = advanceFromToyFactoryRoleAnnounce;
               } else if (tf.phase === 'TOPIC_SELECT') {
                 if (round.status === 'IDLE') {
                   g3NextLabel = '▶ ปลดล็อกให้เลือกกล่องปริศนา';
@@ -366,6 +371,28 @@ export const Game3ToyFactoryWorkspace: React.FC<Game3ToyFactoryWorkspaceProps> =
             })()}
 
             {/* Phase Specific Workspace */}
+            {tf.phase === 'ROLE_ANNOUNCE' && pair && (
+              <div className="rounded-2xl bg-slate-900 border border-amber-500/50 p-4 space-y-2">
+                <div className="text-xs font-black text-amber-300">
+                  📢 กำลังประกาศบทบาทประจำรอบ {tf.roundIndex}/{tf.pairings.length} บนจอโปรเจกเตอร์
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+                  <div className="rounded-xl bg-sky-950/50 border border-sky-500/40 p-2.5 text-sky-200 font-bold">
+                    🧩 ทีมเรียงหน้าเวที: {teams[pair.sortingTeamId]?.icon} {teams[pair.sortingTeamId]?.name}
+                  </div>
+                  <div className="rounded-xl bg-amber-950/50 border border-amber-500/40 p-2.5 text-amber-200 font-bold">
+                    🃏 ทีมถือคำตอบ: {teams[pair.holdingTeamId]?.icon} {teams[pair.holdingTeamId]?.name}
+                  </div>
+                  <div className="rounded-xl bg-rose-950/50 border border-rose-500/40 p-2.5 text-rose-200 font-bold">
+                    😈 ทีมแกล้ง:{' '}
+                    {TEAM_ORDER.filter((t) => t !== pair.sortingTeamId && t !== pair.holdingTeamId)
+                      .map((t) => `${teams[t]?.icon} ${teams[t]?.name}`)
+                      .join(' · ')}
+                  </div>
+                </div>
+              </div>
+            )}
+
             {tf.phase === 'TOPIC_SELECT' && (
               <div className="rounded-2xl bg-slate-900 border border-slate-800 p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">

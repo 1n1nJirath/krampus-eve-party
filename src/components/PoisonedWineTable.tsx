@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
-import { GAME4_ASSETS } from '../config/game4Assets';
+import React from 'react';
 import { Team, TeamId } from '../types/game';
+import { ChaliceVisualVariant, GothicWineChalice } from './GothicWineChalice';
 
 interface PoisonedWineTableProps {
   isRevealed: boolean;
@@ -11,14 +11,64 @@ interface PoisonedWineTableProps {
   teamIdsByChalice?: Record<number, TeamId[]>;
 }
 
+const TEAM_GLOW: Record<TeamId, string> = {
+  team1: 'rgba(239, 68, 68, 0.9)',
+  team2: 'rgba(16, 185, 129, 0.9)',
+  team3: 'rgba(245, 158, 11, 0.9)',
+  team4: 'rgba(56, 189, 248, 0.9)',
+};
+
 function getTeamCharSrc(team: Team | undefined, tid: TeamId): string {
   const n = team?.number ?? Number(tid.replace('team', ''));
   const slot = ((Math.max(1, n) - 1) % 4) + 1;
   return `/art/char-${slot}.png`;
 }
 
+const GothicCandelabra: React.FC<{ side: 'left' | 'right' }> = ({ side }) => (
+  <div
+    aria-hidden="true"
+    className={`pointer-events-none hidden lg:flex flex-col items-center absolute bottom-[12%] z-10 ${
+      side === 'left' ? 'left-[2%]' : 'right-[2%]'
+    }`}
+  >
+    <div className="relative w-28 h-64">
+      <svg viewBox="0 0 120 260" className="w-full h-full overflow-visible">
+        <defs>
+          <radialGradient id={`flame-${side}`} cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stopColor="#FEF08A" stopOpacity="0.95" />
+            <stop offset="50%" stopColor="#F59E0B" stopOpacity="0.5" />
+            <stop offset="100%" stopColor="#F59E0B" stopOpacity="0" />
+          </radialGradient>
+        </defs>
+        {/* Warm Candlelight Glows */}
+        <circle cx="22" cy="48" r="24" fill={`url(#flame-${side})`} className="animate-pulse" />
+        <circle cx="60" cy="24" r="28" fill={`url(#flame-${side})`} className="animate-pulse" />
+        <circle cx="98" cy="48" r="24" fill={`url(#flame-${side})`} className="animate-pulse" />
+        {/* Candles */}
+        <rect x="17" y="54" width="10" height="34" rx="2" fill="#F3E8D2" />
+        <rect x="55" y="30" width="10" height="44" rx="2" fill="#F3E8D2" />
+        <rect x="93" y="54" width="10" height="34" rx="2" fill="#F3E8D2" />
+        {/* Flames */}
+        <path d="M22 38 C17 47, 27 47, 22 38 Z" fill="#FDE047" />
+        <path d="M60 12 C54 23, 66 23, 60 12 Z" fill="#FDE047" />
+        <path d="M98 38 C93 47, 103 47, 98 38 Z" fill="#FDE047" />
+        {/* Wrought-Iron Arms & Stem */}
+        <path
+          d="M22 88 C22 122, 60 122, 60 122 C60 122, 98 122, 98 88"
+          fill="none"
+          stroke="#C89D54"
+          strokeWidth="5"
+          strokeLinecap="round"
+        />
+        <rect x="56" y="74" width="8" height="156" rx="3" fill="#2A1C16" stroke="#C89D54" strokeWidth="2" />
+        <path d="M30 248 Q60 222 90 248 Z" fill="#2A1C16" stroke="#C89D54" strokeWidth="2.5" />
+      </svg>
+    </div>
+  </div>
+);
+
 /**
- * Boxless Illustrated Dark Gothic Banquet for Poisoned Wine (fits 1920x1080).
+ * Maximalist Dark Gothic Banquet Stage for Poisoned Wine (1920x1080 locked).
  */
 export const PoisonedWineTable: React.FC<PoisonedWineTableProps> = ({
   isRevealed,
@@ -27,15 +77,13 @@ export const PoisonedWineTable: React.FC<PoisonedWineTableProps> = ({
   teams,
   teamIdsByChalice,
 }) => {
-  const [gobletImgErr, setGobletImgErr] = useState(false);
-
   return (
     <div
-      className="relative flex-1 min-h-0 w-full flex flex-col justify-between py-2 px-4 overflow-hidden"
+      className="relative flex-1 min-h-0 w-full flex flex-col justify-between pt-2 pb-0 px-4 overflow-hidden"
       style={{ textShadow: '0 4px 16px rgba(0,0,0,0.95)' }}
     >
       {/* Floating Boxless Header */}
-      <div className="relative z-10 text-center space-y-1 shrink-0">
+      <div className="relative z-20 text-center space-y-1 shrink-0">
         <div className="text-xs md:text-sm font-mono font-black text-[#F6C76A] tracking-widest uppercase">
           โต๊ะเลี้ยงไวน์อาบยาพิษ · THE POISONED BANQUET
         </div>
@@ -44,121 +92,153 @@ export const PoisonedWineTable: React.FC<PoisonedWineTableProps> = ({
         </h3>
       </div>
 
-      {/* 4 Open-Stage Illustrated Gothic Wine Chalices (Zero Card Frames) */}
-      <div className="relative z-10 flex-1 min-h-0 grid grid-cols-4 gap-6 items-end pb-6 max-w-6xl w-full mx-auto">
+      {/* Sweeping Dark Crimson-Velvet Gothic Banquet Table (Lower 45%) */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-[44%] z-0"
+      >
+        {/* Tabletop Perspective Surface */}
+        <div
+          className="absolute inset-x-[3%] top-0 h-28 rounded-t-[48px] border-t-4 border-[#C89D54]/80"
+          style={{
+            background:
+              'linear-gradient(180deg, #58101C 0%, #3A0A13 65%, #23060B 100%)',
+            boxShadow: '0 -24px 70px rgba(0,0,0,0.85), inset 0 8px 26px rgba(246,199,106,0.18)',
+          }}
+        />
+        {/* Draped Velvet Table Apron + Gold Embroidery Trim */}
+        <div
+          className="absolute inset-x-[2%] top-20 bottom-0 border-t-[3px] border-[#F6C76A]/85"
+          style={{
+            background:
+              'repeating-linear-gradient(90deg, #3D0A14 0px, #4E0F1B 48px, #2D060D 96px)',
+            boxShadow: 'inset 0 18px 40px rgba(0,0,0,0.75)',
+          }}
+        >
+          <div className="w-full h-2 border-b border-dashed border-[#F6C76A]/45 mt-2" />
+        </div>
+      </div>
+
+      {/* Flanking Tall Wrought-Iron Candelabras */}
+      <GothicCandelabra side="left" />
+      <GothicCandelabra side="right" />
+
+      {/* 4 Colossal Banquet Chalices + Overhead Spotlights + Large Team Mascots */}
+      <div className="relative z-10 flex-1 min-h-0 grid grid-cols-4 gap-4 md:gap-8 items-end pb-[4.2vh] max-w-6xl w-full mx-auto">
         {[1, 2, 3, 4].map((num) => {
           const isPoison = isRevealed && poisonedChalices.includes(num);
           const isSafe = isRevealed && !isPoison;
           const drinkers = teamBadgesByChalice[num] || [];
           const drinkerIds = teamIdsByChalice?.[num] || [];
 
+          const variant: ChaliceVisualVariant = isPoison
+            ? 'poisoned'
+            : isSafe
+            ? 'safe'
+            : drinkerIds.length > 0
+            ? 'selected'
+            : 'normal';
+
           return (
             <div
               key={num}
-              className={`relative flex flex-col items-center justify-end gap-2 transition-all duration-500 ${
-                isPoison ? 'scale-105' : ''
-              }`}
+              className="relative h-full flex flex-col items-center justify-end"
             >
-              {/* Killing Floor Team Mascots Stepping Behind Chosen Chalice */}
-              {isRevealed && drinkerIds.length > 0 && (
-                <div className="flex items-end justify-center -space-x-4 -mb-6 z-0">
+              {/* Dramatic Overhead Volumetric Spotlight Shaft */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute -top-8 inset-x-2 bottom-24 z-0"
+                style={{
+                  background: isPoison
+                    ? 'linear-gradient(180deg, rgba(16,185,129,0.28) 0%, rgba(16,185,129,0.06) 75%, transparent 100%)'
+                    : isSafe
+                    ? 'linear-gradient(180deg, rgba(251,191,36,0.28) 0%, rgba(251,191,36,0.06) 75%, transparent 100%)'
+                    : 'linear-gradient(180deg, rgba(246,199,106,0.2) 0%, rgba(246,199,106,0.03) 75%, transparent 100%)',
+                  clipPath: 'polygon(30% 0%, 70% 0%, 100% 100%, 0% 100%)',
+                }}
+              />
+
+              {/* Large Team Mascots Standing Directly Behind Their Chosen Goblet */}
+              {drinkerIds.length > 0 && (
+                <div className="relative z-10 flex items-end justify-center -space-x-6 -mb-10 pointer-events-none">
                   {drinkerIds.map((tid) => (
                     <img
                       key={tid}
                       src={getTeamCharSrc(teams?.[tid], tid)}
                       alt={teams?.[tid]?.name || tid}
-                      className={`h-24 md:h-32 w-auto object-contain transition-all ${
-                        isPoison
-                          ? 'grayscale brightness-75 drop-shadow-[0_0_20px_rgba(225,29,72,0.85)]'
-                          : 'drop-shadow-[0_0_22px_rgba(16,185,129,0.85)]'
+                      className={`h-[140px] md:h-[175px] w-auto object-contain transition-all duration-500 ${
+                        isPoison ? 'grayscale brightness-75' : 'mn-bob'
                       }`}
+                      style={{
+                        filter: isPoison
+                          ? 'drop-shadow(0 0 24px rgba(225,29,72,0.95))'
+                          : `drop-shadow(0 0 24px ${TEAM_GLOW[tid] || 'rgba(246,199,106,0.85)'})`,
+                      }}
                     />
                   ))}
                 </div>
               )}
 
-              {/* Rising Crimson / Toxic Emerald Vapor Wisps */}
+              {/* Colossal Illustrated Wine Chalice */}
               <div
-                aria-hidden="true"
-                className={`pointer-events-none w-24 h-14 rounded-full blur-2xl animate-pulse -mb-6 ${
-                  isPoison
-                    ? 'bg-emerald-400/65'
-                    : isSafe
-                    ? 'bg-amber-400/20'
-                    : 'bg-rose-600/35'
+                className={`relative z-20 transition-all duration-500 ${
+                  isPoison ? 'scale-105' : ''
                 }`}
-              />
-
-              {/* Ornate Gothic Chalice */}
-              <div
-                className="relative z-10 w-28 h-32 md:w-36 md:h-40 flex items-center justify-center transition-all duration-500"
                 style={{
+                  height: 'clamp(220px, 27vh, 310px)',
+                  width: 'clamp(165px, 20vh, 235px)',
                   filter: isPoison
-                    ? 'drop-shadow(0 0 32px rgba(52, 211, 153, 0.95))'
+                    ? 'drop-shadow(0 0 36px rgba(52, 211, 153, 0.95))'
                     : isSafe
-                    ? 'drop-shadow(0 0 22px rgba(246, 199, 106, 0.55))'
-                    : 'drop-shadow(0 12px 24px rgba(0, 0, 0, 0.9))',
+                    ? 'drop-shadow(0 0 28px rgba(246, 199, 106, 0.7))'
+                    : 'drop-shadow(0 16px 26px rgba(0, 0, 0, 0.95))',
                 }}
               >
-                {!gobletImgErr ? (
-                  <img
-                    src={GAME4_ASSETS.goblet}
-                    alt={`แก้วที่ ${num}`}
-                    onError={() => setGobletImgErr(true)}
-                    className={`w-full h-full object-contain ${
-                      isPoison ? 'hue-rotate-[125deg] saturate-150 brightness-110' : ''
-                    }`}
-                  />
-                ) : (
-                  <svg viewBox="0 0 100 120" className="w-full h-full">
-                    <path
-                      d="M20 18 H80 L74 52 C70 70 30 70 26 52 Z"
-                      fill="#2B1B24"
-                      stroke="#C89D54"
-                      strokeWidth="4"
-                    />
-                    <path
-                      d="M25 32 Q50 26 75 32 L71 50 C67 64 33 64 29 50 Z"
-                      fill={isPoison ? '#10B981' : '#7F1D1D'}
-                    />
-                    <path
-                      d="M30 34 Q50 38 70 34"
-                      fill="none"
-                      stroke={isPoison ? '#6EE7B7' : '#F87171'}
-                      strokeWidth="2.5"
-                      strokeLinecap="round"
-                    />
-                    <rect x="46" y="65" width="8" height="32" rx="3" fill="#C89D54" />
-                    <ellipse cx="50" cy="79" rx="9" ry="5" fill="#F6C76A" />
-                    <path d="M28 106 H72 L66 96 H34 Z" fill="#C89D54" stroke="#3A2318" strokeWidth="2" />
-                  </svg>
-                )}
+                <GothicWineChalice
+                  numeral={num}
+                  variant={variant}
+                  showBaseNumeral={false}
+                />
               </div>
 
-              {/* Bold Numeral Underneath */}
-              <div className="relative z-10 font-manor-display text-4xl md:text-5xl font-black text-[#F6C76A] leading-none">
-                {num}
-              </div>
+              {/* Embossed Gilded Brass Numeral Medallion on Velvet Apron */}
+              <div className="relative z-30 -mt-3 flex flex-col items-center gap-1.5">
+                <div
+                  className={`w-14 h-14 md:w-16 md:h-16 rounded-full flex items-center justify-center font-manor-display text-3xl md:text-4xl font-black border-[3px] shadow-[0_8px_20px_rgba(0,0,0,0.9)] ${
+                    isPoison
+                      ? 'bg-[#064E3B] border-emerald-400 text-emerald-200'
+                      : isSafe
+                      ? 'bg-[#3B2314] border-[#F6C76A] text-[#FDE68A]'
+                      : 'bg-[#1E1014] border-[#C89D54] text-[#F6C76A]'
+                  }`}
+                >
+                  {num}
+                </div>
 
-              {/* Verdict / Drinkers Text (Zero Boxes) */}
-              <div className="relative z-10 min-h-[3.2rem] flex flex-col items-center justify-start gap-1 text-center">
-                {isRevealed ? (
-                  <div
-                    className={`text-lg md:text-xl font-black ${
-                      isPoison ? 'text-emerald-300' : 'text-[#F3E8D2]'
-                    }`}
-                  >
-                    {isPoison ? '☠️ ยาพิษ! (-1 ❤️)' : '✨ ปลอดภัย (+150 ฿)'}
-                  </div>
-                ) : (
-                  <div className="text-sm font-bold text-[#E6D8C6]/75">กำลังรินไวน์...</div>
-                )}
+                {/* Dramatic Reveal Outcome Badge / Team Pills */}
+                <div className="min-h-[2.75rem] flex flex-col items-center justify-start gap-0.5 text-center">
+                  {isRevealed ? (
+                    <div
+                      className={`px-3 py-0.5 rounded-full text-lg md:text-2xl font-black whitespace-nowrap ${
+                        isPoison
+                          ? 'bg-emerald-950/90 text-emerald-300 drop-shadow-[0_0_14px_rgba(52,211,153,0.9)]'
+                          : 'bg-amber-950/85 text-[#FDE68A] drop-shadow-[0_0_14px_rgba(246,199,106,0.8)]'
+                      }`}
+                    >
+                      {isPoison ? '☠️ ยาพิษ! -1 ❤️' : '✨ ปลอดภัย! +150 ฿'}
+                    </div>
+                  ) : drinkerIds.length > 0 ? (
+                    <div className="text-sm md:text-base font-black text-[#F6C76A]">
+                      {drinkers.join(' · ')}
+                    </div>
+                  ) : null}
 
-                {isRevealed && drinkers.length > 0 && (
-                  <div className="text-sm font-black text-[#F6C76A]">
-                    {drinkers.join(' · ')}
-                  </div>
-                )}
+                  {isRevealed && drinkers.length > 0 && (
+                    <div className="text-xs md:text-sm font-black text-[#FFF6EA]">
+                      {drinkers.join(' · ')}
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
           );

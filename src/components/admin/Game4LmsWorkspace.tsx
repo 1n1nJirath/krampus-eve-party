@@ -186,8 +186,17 @@ export const Game4LmsWorkspace: React.FC<Game4LmsWorkspaceProps> = ({ onGoToFina
           {/* Compact 4-Team Survival Strip */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
             {active.map((tid) => {
-              const ts = lms.teamStates[tid];
-              const t = teams[tid];
+              const ts = lms.teamStates?.[tid] ?? {
+                hearts: 3,
+                isGhost: false,
+                inKillingFloor: false,
+                mirrorShield: false,
+                activeCurse: null,
+                jetpacks: 0,
+                step: 0,
+              };
+              const t = teams?.[tid];
+              if (!t) return null;
               return (
                 <div
                   key={tid}
@@ -708,12 +717,22 @@ export const Game4LmsWorkspace: React.FC<Game4LmsWorkspaceProps> = ({ onGoToFina
 
                   <div className="space-y-1.5">
                     {active.map((tid) => {
-                      const ts = lms.teamStates[tid];
+                      const ts = lms.teamStates?.[tid] ?? {
+                        hearts: 3,
+                        isGhost: false,
+                        inKillingFloor: false,
+                        mirrorShield: false,
+                        activeCurse: null,
+                        jetpacks: 0,
+                        step: 0,
+                      };
+                      const t = teams?.[tid];
+                      if (!t) return null;
                       const pct = Math.min(100, (ts.step / 25) * 100);
                       return (
                         <div key={tid} className="flex items-center gap-2 text-xs">
                           <span className="w-28 truncate font-bold text-slate-200">
-                            {teams[tid].icon} {teams[tid].name}
+                            {t.icon} {t.name}
                           </span>
                           <div className="flex-1 h-4 rounded-full bg-slate-950 border border-slate-800 overflow-hidden relative">
                             <div

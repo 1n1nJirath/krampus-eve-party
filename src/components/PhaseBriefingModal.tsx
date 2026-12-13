@@ -30,56 +30,56 @@ const SLIDE_SPECS: Record<
   BoxlessRuleSlideSpec
 > = {
   'POLL_MINE:SUB1_SURVIVAL': {
-    breadcrumb: 'กติกา · ห้อง 1 · คำถามที่ 1–2',
+    breadcrumb: 'กติกา · ห้อง 1 · ข้อ 1.1 (#1–#5)',
     title: 'โถงประตู 12 บาน',
-    subtitle: 'ข้อ 1: หาอันดับ #1–#5 · ข้อ 2: หาอันดับ #3–#7 (เล่นออนไลน์)',
+    subtitle: 'ทุกทีมเริ่มด้วย 1,000 ฿ และ 3 🔥 · ข้อ 1.1 เป้าหมายอันดับ #1–#5',
     krampusQuote: 'หลังประตูมีคำตอบยอดนิยม หาเป้าหมายให้เจอ!',
     bgArt: MANOR_ASSETS.backgrounds.game1Doors,
     bullets: [
-      'ตั้งต้น 1,000 ฿ + 3 🔥 · วนคิวต่อเนื่อง Team 1 ➔ 2 ➔ 3 ➔ 4 สูงสุด 8 เทิร์น/ข้อ (ข้อถัดไปเริ่มที่ทีมถัดไปต่อจากเดิม)',
-      'เปิดเจอประตูเป้าหมาย 5 บาน รับ +200 ฿ และ +1 🔥 ทันที (ยังไม่เฉลยเลขจนจบข้อ)',
-      'เปิดพลาดเสีย -1 🔥 · หลบคำตอบหมด 7 กับดักโดน -200 ฿ ทุกทีม · ไฟหมด -500 ฿ (+2 🔥)',
+      'ทุกทีมเริ่มด้วย 1,000 ฿ และ 3 🔥 · วนคิวต่อเนื่อง Team 1 ➔ 2 ➔ 3 ➔ 4 ข้ามข้อ (สูงสุด 8 เทิร์น/ข้อ)',
+      'เปิดถูกประตูเป้าหมาย (#1–#5): รับ +200 ฿ และ +1 🔥 (ยังไม่เฉลยเลขอันดับ #rank จนกว่าจะจบข้อ)',
+      'เปิดพลาดโดนกับดัก: -1 🔥 · หลบกับดักหมดทั้ง 7 บาน หัก -200 ฿ ทุกทีม · คบเพลิงหมด (0 🔥) บังคับจ่าย -500 ฿ แลก +2 🔥 ทันที',
     ],
     bottomStrip: [
-      { label: 'เจอเป้าหมาย', value: '+200 · +1 🔥', tone: 'gold' },
-      { label: 'เปิดพลาด', value: '-1 🔥', tone: 'crimson' },
-      { label: 'หลบคำตอบหมด', value: '-200 ทุกทีม', tone: 'crimson' },
-      { label: 'จุดไฟใหม่ 2 ดวง', value: '-500', tone: 'crimson' },
+      { label: 'ถูกเป้าหมาย #1–#5', value: '+200 ฿ · +1 🔥', tone: 'gold' },
+      { label: 'เปิดพลาดโดนกับดัก', value: '-1 🔥', tone: 'crimson' },
+      { label: 'หลบกับดักหมด 7 บาน', value: '-200 ฿ ทุกทีม', tone: 'crimson' },
+      { label: 'คบเพลิงหมด (0 🔥)', value: '-500 ฿ ➔ +2 🔥', tone: 'crimson' },
     ],
   },
   'POLL_MINE:SUB2_SNAKE_DRAFT': {
-    breadcrumb: 'กติกา · ห้อง 1 · คำถามที่ 1–2',
+    breadcrumb: 'กติกา · ห้อง 1 · ข้อ 1.2 (#3–#7)',
     title: 'โถงประตู 12 บาน',
-    subtitle: 'ข้อ 1: หาอันดับ #1–#5 · ข้อ 2: หาอันดับ #3–#7 (เล่นออนไลน์)',
-    krampusQuote: 'หลังประตูมีคำตอบยอดนิยม หาเป้าหมายให้เจอ!',
+    subtitle: 'ข้อ 1.2 เป้าหมายอันดับ #3–#7 (ระวัง #1–#2 และ #8–#12 คือกับดัก!)',
+    krampusQuote: 'อันดับ 1 กับ 2 รอบนี้เป็นกับดักนะ อย่าเปิดผิดล่ะ!',
     bgArt: MANOR_ASSETS.backgrounds.game1Doors,
     bullets: [
-      'ตั้งต้น 1,000 ฿ + 3 🔥 · วนคิวต่อเนื่อง Team 1 ➔ 2 ➔ 3 ➔ 4 สูงสุด 8 เทิร์น/ข้อ (ข้อถัดไปเริ่มที่ทีมถัดไปต่อจากเดิม)',
-      'เปิดเจอประตูเป้าหมาย 5 บาน รับ +200 ฿ และ +1 🔥 ทันที (ยังไม่เฉลยเลขจนจบข้อ)',
-      'เปิดพลาดเสีย -1 🔥 · หลบคำตอบหมด 7 กับดักโดน -200 ฿ ทุกทีม · ไฟหมด -500 ฿ (+2 🔥)',
+      'วนคิวต่อเนื่อง Team 1 ➔ 2 ➔ 3 ➔ 4 ข้ามข้อจากข้อ 1.1 (สูงสุด 8 เทิร์น/ข้อ)',
+      'เปิดถูกประตูเป้าหมาย (#3–#7): รับ +200 ฿ และ +1 🔥 (ยังไม่เฉลยเลขอันดับ #rank จนกว่าจะจบข้อ)',
+      'เปิดพลาดโดนกับดัก (#1–#2 / #8–#12): -1 🔥 · หลบกับดักหมดทั้ง 7 บาน หัก -200 ฿ ทุกทีม · คบเพลิงหมด (0 🔥) บังคับจ่าย -500 ฿ แลก +2 🔥 ทันที',
     ],
     bottomStrip: [
-      { label: 'เจอเป้าหมาย', value: '+200 · +1 🔥', tone: 'gold' },
-      { label: 'เปิดพลาด', value: '-1 🔥', tone: 'crimson' },
-      { label: 'หลบคำตอบหมด', value: '-200 ทุกทีม', tone: 'crimson' },
-      { label: 'จุดไฟใหม่ 2 ดวง', value: '-500', tone: 'crimson' },
+      { label: 'ถูกเป้าหมาย #3–#7', value: '+200 ฿ · +1 🔥', tone: 'gold' },
+      { label: 'เปิดพลาดโดนกับดัก', value: '-1 🔥', tone: 'crimson' },
+      { label: 'หลบกับดักหมด 7 บาน', value: '-200 ฿ ทุกทีม', tone: 'crimson' },
+      { label: 'คบเพลิงหมด (0 🔥)', value: '-500 ฿ ➔ +2 🔥', tone: 'crimson' },
     ],
   },
   'POLL_MINE:SUB3_POLARITY': {
-    breadcrumb: 'กติกา · ห้อง 1 · ข้อ 3 รอบตัดสิน',
+    breadcrumb: 'กติกา · ห้อง 1 · ข้อ 1.3 (Final)',
     title: 'โถงประตู 12 บาน',
-    subtitle: 'รอบนี้: เปิดไล่ลำดับ #12 ➔ #1 ออนไลน์ในมือถือ!',
+    subtitle: 'ออนไลน์เรียงลำดับ #12 ➔ #11 ➔ ... ➔ #1',
     krampusQuote: 'เปิดไล่จาก #12 ไป #1 ห้ามข้ามลำดับล่ะ~',
     bgArt: MANOR_ASSETS.backgrounds.game1Doors,
     bullets: [
-      'วนคิวต่อเนื่องจากข้อ 2 กดเปิดประตูในมือถือ ไล่จากอันดับ #12 ไป #1 เป๊ะๆ',
-      'ถูกลำดับประตูเปิดค้างโชว์เลข #rank · ผิดลำดับเจอ Krampus -1 🔥 แล้วประตูปิดกลับไม่บอกเลข',
-      'เหลือ < 3 บานแล้วคบเพลิงหมด ตกรอบทันที (ไม่หัก -500 ฿)!',
+      'วนคิวต่อเนื่องจากข้อ 1.2 เปิดประตูออนไลน์เรียงจากอันดับน้อยสุดไปมากสุด (#12 ➔ #11 ➔ ... ➔ #1)',
+      'เปิดผิดลำดับ: ประตูจะปิดกลับโดยไม่บอกเลขอันดับ และเสีย -1 🔥',
+      'หากคบเพลิงหมดตอนยังเปิดได้ < 3 บาน: ตกรอบทันที!',
     ],
     bottomStrip: [
-      { label: 'ถูกลำดับ', value: 'ปลดล็อกขั้นถัดไป', tone: 'emerald' },
-      { label: 'ผิดลำดับ', value: '-1 🔥 (ปิดกลับ)', tone: 'crimson' },
-      { label: 'ไฟหมด (<3 บาน)', value: 'ตกรอบทันที', tone: 'crimson' },
+      { label: 'เปิดถูกลำดับ', value: 'ปลดล็อกขั้นถัดไป', tone: 'emerald' },
+      { label: 'เปิดผิดลำดับ', value: '-1 🔥 (ปิดกลับ)', tone: 'crimson' },
+      { label: 'ไฟหมด (< 3 บาน)', value: 'ตกรอบทันที', tone: 'crimson' },
     ],
   },
   'TIMEJINX:CHRONO_SUB1_CLASSIC': {
@@ -106,7 +106,7 @@ const SLIDE_SPECS: Record<
     krampusQuote: 'ปากับดักใส่ทีมอื่น ให้ทายยากขึ้น~',
     bgArt: MANOR_ASSETS.backgrounds.game2Cinema,
     bullets: [
-      'หมุนวงล้อรับกับดักและโล่ (รอบ 1–2 สุ่ม Event ก่อนวาง · รอบ 3 สุ่มหลังวาง)',
+      'หมุนวงล้อรับกับดักและโล่ · สุ่มอีเวนต์ ปาระเบิดใส่กัน รอดก็ดวงดี',
       'ปากับดักใส่ทีมอื่น โล่กันได้ลูกละใบ',
       'โดนกับดักแล้วยังทายแม่น ได้เงิน x2!',
     ],
@@ -362,8 +362,12 @@ const RoomVisualDiagram: React.FC<{
     <div className="flex flex-col items-center gap-5 w-full max-w-2xl">
       <div className="flex items-end justify-center gap-3 md:gap-4">
         <div className="flex flex-col items-center gap-1 shrink-0">
-          <img src="/art/char-1.png" alt="ทีมเรียง" className="h-20 md:h-24 w-auto object-contain" />
-          <span className="text-xs font-black text-[#6EE7B7]">Team A (ผู้เรียง)</span>
+          <img
+            src={MANOR_ASSETS.characters.krampusHost}
+            alt="ตัวอย่างทีมเรียง"
+            className="h-20 md:h-24 w-auto object-contain"
+          />
+          <span className="text-xs font-black text-[#6EE7B7]">ทีมเรียง</span>
         </div>
         <span className="text-2xl font-black text-[#F6C76A] pb-8">➔</span>
         <div className="flex items-end gap-2 pb-2">
@@ -387,16 +391,28 @@ const RoomVisualDiagram: React.FC<{
           ))}
         </div>
         <div className="flex flex-col items-center gap-1 shrink-0">
-          <img src="/art/char-2.png" alt="ทีมถือคำตอบ" className="h-20 md:h-24 w-auto object-contain" />
-          <span className="text-xs font-black text-[#F6C76A]">Team B (12 คน)</span>
+          <img
+            src={MANOR_ASSETS.characters.krampusAngryCutout}
+            alt="ตัวอย่างทีมถือคำตอบ"
+            className="h-20 md:h-24 w-auto object-contain"
+          />
+          <span className="text-xs font-black text-[#F6C76A]">ทีมถือคำตอบ (12 คน)</span>
         </div>
       </div>
 
       {/* Saboteur Clock Blackout Row (12s blind ONLY, NO -10s mention) */}
       <div className="flex items-center gap-3.5" style={{ textShadow: SHADOW }}>
         <div className="flex items-center -space-x-2 shrink-0">
-          <img src="/art/char-3.png" alt="ทีมแกล้ง 1" className="h-12 w-auto object-contain" />
-          <img src="/art/char-4.png" alt="ทีมแกล้ง 2" className="h-12 w-auto object-contain" />
+          <img
+            src={MANOR_ASSETS.characters.krampusAngryCutout}
+            alt="ทีมแกล้ง 1"
+            className="h-12 w-auto object-contain"
+          />
+          <img
+            src={MANOR_ASSETS.characters.krampusHost}
+            alt="ทีมแกล้ง 2"
+            className="h-12 w-auto object-contain opacity-85"
+          />
         </div>
         <div className="text-sm md:text-base font-black text-[#FCA5A5]">
           ⚙️ ฟันเฟืองดับไฟ: ทีมแกล้งกดแฮกดับไฟปิดตานาฬิกา (??) 12 วิ ได้ทีมละ 1 ครั้ง (ก่อน 60 วิสุดท้าย)
@@ -408,8 +424,9 @@ const RoomVisualDiagram: React.FC<{
 
 export function getPhaseBriefingKey(round: RoundConfig): PhaseBriefingKey | null {
   if (round.gameStage === 'POLL_MINE') {
-    if (round.game1SubRound === 'SUB3_POLARITY') return 'POLL_MINE:SUB3_POLARITY';
-    if (round.game1SubRound === 'SUB2_SNAKE_DRAFT') return 'POLL_MINE:SUB2_SNAKE_DRAFT';
+    const g1Sub = round.game1SubRound || round.eightDoorsSubRound;
+    if (g1Sub === 'SUB3_POLARITY') return 'POLL_MINE:SUB3_POLARITY';
+    if (g1Sub === 'SUB2_SNAKE_DRAFT') return 'POLL_MINE:SUB2_SNAKE_DRAFT';
     return 'POLL_MINE:SUB1_SURVIVAL';
   }
   if (round.gameStage === 'TIMEJINX') {

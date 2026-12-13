@@ -164,7 +164,7 @@ export const ChronoTacticalRevealBoard: React.FC<ChronoTacticalRevealBoardProps>
           return (
             <div
               key={tid}
-              className={`min-h-0 flex flex-col items-center justify-between gap-2.5 py-2 px-2 transition-all duration-500 ${
+              className={`min-h-0 flex flex-col items-center justify-center gap-3 py-1 px-2 transition-all duration-500 ${
                 isColVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'
               }`}
               style={{ textShadow: '0 2px 10px rgba(0,0,0,0.95)' }}
@@ -189,19 +189,19 @@ export const ChronoTacticalRevealBoard: React.FC<ChronoTacticalRevealBoardProps>
                 </div>
               </div>
 
-              {/* 2. Incoming Attacks + Shields + Outgoing (Compact Floating Pills, Zero SaaS Cards) */}
-              <div className="w-full flex-1 min-h-0 flex flex-col items-center justify-center gap-2 text-center">
+              {/* 2. Incoming Attacks + Shields + Outgoing (Enlarged for Back-of-Hall Legibility) */}
+              <div className="w-full flex flex-col items-center justify-center gap-2 text-center">
                 {/* Incoming Attacks */}
                 <div className="flex flex-wrap items-center justify-center gap-1.5">
                   {incoming.length === 0 ? (
-                    <span className="px-3 py-1 rounded-full bg-emerald-950/80 border border-emerald-400/50 text-xs md:text-sm font-black text-emerald-200">
+                    <span className="px-4 py-1.5 rounded-full bg-emerald-950/85 border border-emerald-400/60 text-sm md:text-lg font-black text-emerald-200">
                       💣 ไม่มีคนปาใส่
                     </span>
                   ) : (
                     incoming.map((atk, idx) => (
                       <span
                         key={`in-${idx}`}
-                        className="px-3 py-1 rounded-full bg-[#4A0E17]/90 border border-rose-400/70 text-xs md:text-sm font-black text-[#FFF6EA]"
+                        className="px-4 py-1.5 rounded-full bg-[#4A0E17]/95 border border-rose-400/80 text-sm md:text-lg font-black text-[#FFF6EA]"
                       >
                         {getDisplayTeamLabel(teams[atk.fromTeamId as TeamId])} ➔ 💣×{atk.count}
                       </span>
@@ -212,26 +212,26 @@ export const ChronoTacticalRevealBoard: React.FC<ChronoTacticalRevealBoardProps>
                 {/* Shield & Event Modifiers */}
                 <div className="flex flex-wrap items-center justify-center gap-1.5">
                   {isShieldBlocked ? (
-                    <span className="px-3 py-1 rounded-full bg-rose-950/90 border border-rose-400 text-xs md:text-sm font-black text-rose-200">
+                    <span className="px-4 py-1.5 rounded-full bg-rose-950/95 border border-rose-400 text-sm md:text-lg font-black text-rose-200">
                       👑 ห้ามยกโล่ (อันดับ 1)
                     </span>
                   ) : isShattered ? (
-                    <span className="px-3 py-1 rounded-full bg-amber-950/90 border border-amber-400 text-xs md:text-sm font-black text-amber-200">
+                    <span className="px-4 py-1.5 rounded-full bg-amber-950/95 border border-amber-400 text-sm md:text-lg font-black text-amber-200">
                       💔 โล่แตก! (ยกเกิน 1)
                     </span>
                   ) : summary.shieldsActivated > 0 ? (
-                    <span className="px-3 py-1 rounded-full bg-sky-950/90 border border-sky-400/80 text-xs md:text-sm font-black text-sky-200">
+                    <span className="px-4 py-1.5 rounded-full bg-sky-950/95 border border-sky-400/85 text-sm md:text-lg font-black text-sky-200">
                       🛡️ กันได้ {summary.shieldsActivated}
                     </span>
                   ) : (
-                    <span className="text-xs font-bold text-[#CDBFB0]/75">
+                    <span className="text-sm md:text-base font-bold text-[#CDBFB0]/85">
                       🛡️ ไม่ได้ยกโล่
                     </span>
                   )}
                   {teamEffects.map((eff, i) => (
                     <span
                       key={i}
-                      className="px-2.5 py-0.5 rounded-full bg-purple-950/90 border border-purple-400/60 text-xs font-black text-purple-200"
+                      className="px-3 py-1 rounded-full bg-purple-950/95 border border-purple-400/70 text-sm md:text-base font-black text-purple-200"
                     >
                       {eff.type === 'REFLECT'
                         ? '🪞 สะท้อนกลับ'
@@ -244,7 +244,7 @@ export const ChronoTacticalRevealBoard: React.FC<ChronoTacticalRevealBoardProps>
 
                 {/* Outgoing Target */}
                 {outgoing.length > 0 && (
-                  <div className="text-xs md:text-sm font-bold text-[#F3E8D2]/80">
+                  <div className="text-sm md:text-base font-bold text-[#F3E8D2]/90">
                     🎯{' '}
                     {outgoing
                       .map(
@@ -258,7 +258,7 @@ export const ChronoTacticalRevealBoard: React.FC<ChronoTacticalRevealBoardProps>
 
               {/* 3. Prominent Final Debuff Crest */}
               <div
-                className={`w-full max-w-[260px] py-2.5 px-4 rounded-full text-center font-black text-sm md:text-base tracking-wide border-2 shrink-0 ${
+                className={`w-full max-w-[280px] py-3 px-4 rounded-full text-center font-black text-base md:text-xl tracking-wide border-2 shrink-0 ${
                   net >= 3
                     ? 'bg-red-800/95 text-white border-yellow-300 shadow-[0_0_24px_rgba(239,68,68,0.65)]'
                     : net === 2

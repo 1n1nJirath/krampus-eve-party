@@ -103,7 +103,10 @@ export const Game3ToyFactoryDisplay: React.FC<Game3ToyFactoryDisplayProps> = ({
     (tf.revealSlots || []).every((s) => Boolean(s.verdict));
 
   const isBlindTopicPhase = tf.phase === 'TOPIC_SELECT';
-  const categoryTitle = isBlindTopicPhase
+  const isRoleAnnounce = tf.phase === 'ROLE_ANNOUNCE';
+  const categoryTitle = isRoleAnnounce
+    ? `ประกาศบทบาทรอบที่ ${tf.roundIndex}/${tf.pairings.length}`
+    : isBlindTopicPhase
     ? 'เลือกกล่องหมวดปริศนา (1–5)'
     : activeDs?.title || 'โรงงานของเล่น';
 
@@ -306,9 +309,11 @@ export const Game3ToyFactoryDisplay: React.FC<Game3ToyFactoryDisplayProps> = ({
             >
               {categoryTitle}
             </h1>
-            {!isBlindTopicPhase && activeDs && (
+            {!isBlindTopicPhase && !isRoleAnnounce && activeDs && (
               <div className="mt-1 text-base xl:text-2xl font-black text-[#F6C76A]">
-                เรียงจาก {activeDs.direction}{' '}
+                {activeDs.direction.startsWith('เรียงจาก')
+                  ? activeDs.direction
+                  : `เรียงจาก ${activeDs.direction}`}{' '}
                 <span className="text-[#F3E8D2]/90 text-sm xl:text-lg font-bold">
                   ({unitLabel})
                 </span>
@@ -324,7 +329,7 @@ export const Game3ToyFactoryDisplay: React.FC<Game3ToyFactoryDisplayProps> = ({
               className="mn-float hidden md:block h-16 xl:h-24 w-auto object-contain drop-shadow-[0_8px_16px_rgba(0,0,0,0.9)]"
             />
 
-            {!isReveal && !isRoundSummary && (
+            {!isReveal && !isRoundSummary && !isRoleAnnounce && (
               <div className="relative flex flex-col items-end justify-start min-w-[9rem] xl:min-w-[12rem]">
                 {isBlackout ? (
                   <div
@@ -412,7 +417,71 @@ export const Game3ToyFactoryDisplay: React.FC<Game3ToyFactoryDisplayProps> = ({
         )}
 
         {/* CENTER STAGE CONTENT BY PHASE */}
-        {tf.phase === 'TOPIC_SELECT' ? (
+        {isRoleAnnounce ? (
+          <section className="flex-1 min-h-0 flex flex-col items-center justify-center gap-8 px-6 text-center">
+            <div className="w-full max-w-6xl grid grid-cols-1 md:grid-cols-3 gap-8 items-end justify-items-center">
+              {/* Sorting Team */}
+              <div className="flex flex-col items-center gap-3">
+                <span className="px-4 py-1.5 rounded-full bg-sky-500/20 border border-sky-400/70 text-sky-200 font-black text-lg md:text-xl">
+                  🧩 ทีมเรียงหน้าเวที
+                </span>
+                <img
+                  src={getTeamCharSrc(sortingTeam, sortingTeamId)}
+                  alt={getDisplayTeamLabel(sortingTeam, sortingTeamId)}
+                  className="mn-bob h-44 md:h-56 w-auto object-contain drop-shadow-[0_0_28px_rgba(56,189,248,0.65)]"
+                />
+                <div className="text-3xl md:text-4xl font-black text-[#FFF6EA]">
+                  {getDisplayTeamLabel(sortingTeam, sortingTeamId)}
+                </div>
+                <div className="text-sm md:text-base font-bold text-[#E6D8C6]/85">
+                  เตรียมตัวขึ้นเวที + เลือกกล่องปริศนา
+                </div>
+              </div>
+
+              {/* Holding Team */}
+              <div className="flex flex-col items-center gap-3">
+                <span className="px-4 py-1.5 rounded-full bg-amber-500/20 border border-amber-400/70 text-amber-200 font-black text-lg md:text-xl">
+                  🃏 ทีมถือคำตอบ
+                </span>
+                <img
+                  src={getTeamCharSrc(holdingTeam, holdingTeamId)}
+                  alt={getDisplayTeamLabel(holdingTeam, holdingTeamId)}
+                  className="mn-bob h-44 md:h-56 w-auto object-contain drop-shadow-[0_0_28px_rgba(246,199,106,0.7)]"
+                />
+                <div className="text-3xl md:text-4xl font-black text-[#F6C76A]">
+                  {getDisplayTeamLabel(holdingTeam, holdingTeamId)}
+                </div>
+                <div className="text-sm md:text-base font-bold text-[#E6D8C6]/85">
+                  เตรียมจำข้อมูลลับ 60 วินาที
+                </div>
+              </div>
+
+              {/* Saboteur Teams */}
+              <div className="flex flex-col items-center gap-3">
+                <span className="px-4 py-1.5 rounded-full bg-rose-500/20 border border-rose-400/70 text-rose-200 font-black text-lg md:text-xl">
+                  😈 ทีมแกล้ง
+                </span>
+                <div className="flex items-end justify-center gap-4">
+                  {spectatorTeamIds.map((tid) => (
+                    <div key={tid} className="flex flex-col items-center gap-1.5">
+                      <img
+                        src={getTeamCharSrc(teams[tid], tid)}
+                        alt={getDisplayTeamLabel(teams[tid], tid)}
+                        className="mn-bob h-36 md:h-48 w-auto object-contain drop-shadow-[0_0_24px_rgba(244,63,94,0.6)]"
+                      />
+                      <span className="text-xl md:text-2xl font-black text-rose-200">
+                        {getDisplayTeamLabel(teams[tid], tid)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+                <div className="text-sm md:text-base font-bold text-[#E6D8C6]/85">
+                  รอกดดับไฟ & ป่วนเวลาหน้าเวที!
+                </div>
+              </div>
+            </div>
+          </section>
+        ) : tf.phase === 'TOPIC_SELECT' ? (
           /* VERTICAL TOP-TO-BOTTOM BLIND MYSTERY GIFT BOXES (กล่องที่ 1 - กล่องที่ 5) */
           <section className="flex-1 min-h-0 flex flex-col items-center justify-center gap-3 max-w-3xl w-full mx-auto">
             <div className="flex items-center gap-3">
@@ -517,7 +586,10 @@ export const Game3ToyFactoryDisplay: React.FC<Game3ToyFactoryDisplayProps> = ({
                       {activeDs?.title}
                     </div>
                     <div className="text-xl md:text-3xl font-black text-[#F6C76A]">
-                      เรียงจาก {activeDs?.direction} ({unitLabel})
+                      {(activeDs?.direction || '').startsWith('เรียงจาก')
+                        ? activeDs?.direction
+                        : `เรียงจาก ${activeDs?.direction}`}{' '}
+                      ({unitLabel})
                     </div>
                   </div>
                 </>
@@ -618,7 +690,10 @@ export const Game3ToyFactoryDisplay: React.FC<Game3ToyFactoryDisplayProps> = ({
                   />
                   {errorsCount > 0 && (
                     <img
-                      src={MANOR_ASSETS.characters.krampusLaugh}
+                      src={MANOR_ASSETS.characters.krampusAngryCutout}
+                      onError={(e) => {
+                        e.currentTarget.src = MANOR_ASSETS.characters.krampusHost;
+                      }}
                       alt="ครามปุสหัวเราะ"
                       className="h-24 md:h-28 w-auto object-contain -ml-4 drop-shadow-[0_8px_18px_rgba(0,0,0,0.95)]"
                     />

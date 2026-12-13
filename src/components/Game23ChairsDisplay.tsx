@@ -327,7 +327,7 @@ export const Game23ChairsDisplay: React.FC<Game23ChairsDisplayProps> = ({
           >
             {isRevealed
               ? `— เฉลยปีที่ถูกต้อง: ${round.targetYear} —`
-              : `— วิ่งไปนั่งเก้าอี้ 1–10 หน้าห้อง! (${minY} – ${lastSeatYear}) —`}
+              : '— วิ่งไปนั่งเก้าอี้ 1–10 หน้าห้อง! —'}
           </div>
 
           <h1
@@ -385,7 +385,8 @@ export const Game23ChairsDisplay: React.FC<Game23ChairsDisplayProps> = ({
         aria-label="เก้าอี้โรงหนังย้อนเวลา 1 ถึง 10"
         className="absolute inset-x-0 bottom-0 z-30 h-[40vh] flex flex-col justify-end px-[2.4vw] pb-[2.2vh] gap-2"
       >
-        {/* Flanking Velvet Ribbon Tags: ⬅ ซ้ายสุด (1990) & ขวาสุด (1999) ➡ */}
+        {/* Flanking Velvet Ribbon Tags: ⬅ ซ้ายสุด (year) & ขวาสุด (year) ➡ (Hidden until choices open) */}
+        {isChoicesRevealed && (
         <div className="flex items-center justify-between px-1 pointer-events-none">
           <div
             className="inline-flex items-center px-3.5 py-1 rounded-r-full rounded-l-md font-black text-xs md:text-sm text-[#FFE28A] shadow-lg"
@@ -406,6 +407,7 @@ export const Game23ChairsDisplay: React.FC<Game23ChairsDisplayProps> = ({
             ขวาสุด ({lastSeatYear}) ➡
           </div>
         </div>
+        )}
 
         {/* 10 IDENTICAL-WIDTH PLUSH CRIMSON VELVET SEATS (`grid-cols-10`) */}
         <div className="grid grid-cols-10 gap-1.5 md:gap-2 xl:gap-2.5 w-full h-[29vh] items-end">

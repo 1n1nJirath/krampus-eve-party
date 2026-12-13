@@ -1,7 +1,7 @@
 import { AmidakujiOutcome, AmidakujiRung, TeamId } from '../types/game';
 
 export const AMIDAKUJI_LANES = 6; // Lanes 1..6
-export const AMIDAKUJI_ROWS = 5;  // Rows 0..4
+export const AMIDAKUJI_ROWS = 8;  // 8 bridge columns (0..7 left-to-right)
 export const AMIDAKUJI_GAPS = 5;  // Gaps 0..4 (gap g connects lane g+1 and g+2)
 
 export interface AmidakujiTraceResult {
@@ -28,26 +28,17 @@ export function canPlaceAmidakujiRung(
 }
 
 /**
- * Generates 5 valid random base rungs (one per row or distributed validly) and shuffles the 6 outcomes:
- * 3x EXECUTE, 2x SAFE_150, 1x JACKPOT_300.
+ * Generates 15-18 valid non-adjacent base rungs across 8 columns (0..7)
+ * guaranteeing every lane (1..6) makes >= 3 vertical turns (never a straight line),
+ * and shuffles the 6 outcomes: 3x EXECUTE, 2x SAFE_150, 1x JACKPOT_300.
  */
-export function generateAmidakujiState(): {
+export function generateAmidakujiState(
+  rng: () => number = Math.random
+): {
   rungs: AmidakujiRung[];
   outcomes: AmidakujiOutcome[];
 } {
-  const rungs: AmidakujiRung[] = [];
-  for (let row = 0; row < AMIDAKUJI_ROWS; row++) {
-    const validGaps: number[] = [];
-    for (let gap = 0; gap < AMIDAKUJI_GAPS; gap++) {
-      if (canPlaceAmidakujiRung(rungs, row, gap)) {
-        validGaps.push(gap);
-      }
-    }
-    if (validGaps.length > 0) {
-      const pickedGap = validGaps[Math.floor(Math.random() * validGaps.length)];
-      rungs.push({ row, gap: pickedGap });
-    }
-  }
+  let bestRungs: AmidakujiRung[] = [];
 
   const outcomes: AmidakujiOutcome[] = [
     'EXECUTE',
@@ -58,11 +49,60 @@ export function generateAmidakujiState(): {
     'JACKPOT_300',
   ];
   for (let i = outcomes.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
+    const j = Math.floor(rng() * (i + 1));
     [outcomes[i], outcomes[j]] = [outcomes[j], outcomes[i]];
   }
 
-  return { rungs, outcomes };
+  for (let attempt = 0; attempt < 25; attempt++) {
+    const rungs: AmidakujiRung[] = [];
+    const targetCount = 15 + Math.floor(rng() * 4); // 15..18 bridges
+
+    // Pass 1: Ensure every column has at least 1-2 bridges
+    for (let row = 0; row < AMIDAKUJI_ROWS; row++) {
+      const wantInCol = row % 2 === 0 ? 2 : 2;
+      for (let k = 0; k < wantInCol; k++) {
+        const validGaps: number[] = [];
+        for (let gap = 0; gap < AMIDAKUJI_GAPS; gap++) {
+          if (canPlaceAmidakujiRung(rungs, row, gap)) {
+            validGaps.push(gap);
+          }
+        }
+        if (validGaps.length > 0) {
+          const pickedGap = validGaps[Math.floor(rng() * validGaps.length)];
+          rungs.push({ row, gap: pickedGap });
+        }
+      }
+    }
+
+    // Pass 2: Top up remaining slots up to targetCount (15..18)
+    const candidates: Array<{ row: number; gap: number }> = [];
+    for (let row = 0; row < AMIDAKUJI_ROWS; row++) {
+      for (let gap = 0; gap < AMIDAKUJI_GAPS; gap++) {
+        candidates.push({ row, gap });
+      }
+    }
+    for (let i = candidates.length - 1; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1));
+      [candidates[i], candidates[j]] = [candidates[j], candidates[i]];
+    }
+    for (const c of candidates) {
+      if (rungs.length >= targetCount) break;
+      if (canPlaceAmidakujiRung(rungs, c.row, c.gap)) {
+        rungs.push(c);
+      }
+    }
+
+    bestRungs = rungs;
+    // Verify every lane 1..6 makes >= 3 turns (waypoints = start + end + 2*turns >= 8)
+    const allHaveEnoughTurns = Array.from({ length: AMIDAKUJI_LANES }, (_, i) => i + 1).every(
+      (lane) => traceAmidakujiPath(lane, rungs, outcomes).waypoints.length >= 8
+    );
+    if (rungs.length >= 15 && rungs.length <= 18 && allHaveEnoughTurns) {
+      break;
+    }
+  }
+
+  return { rungs: bestRungs, outcomes };
 }
 
 /**

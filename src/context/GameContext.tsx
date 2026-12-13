@@ -105,9 +105,14 @@ import {
 } from '../logic/toyFactoryLogic';
 import {
   buildPollMineSnakeOrder,
+  buildSavedPresetFromRound,
+  clearCustomGame1Presets,
   getPollMineTargetRange,
+  loadCustomGame1Presets,
+  mergeGame1CustomPresets,
   POLL_MINE_START_COINS,
   POLL_MINE_START_TORCHES,
+  saveCustomGame1Preset,
 } from '../logic/pollMine';
 import {
   applyGame4Part1TriviaReveal,
@@ -255,16 +260,32 @@ function normalizeGameState(raw: KrampusGameState): KrampusGameState {
       : Date.now();
   const activeMode: GameMode = raw.gameMode === 'demo' ? 'demo' : 'live';
   const modeBank = getQuestionsForMode(activeMode);
+  const customG1Map = activeMode === 'live' ? loadCustomGame1Presets() : {};
+  const mergedPresets = mergeGame1CustomPresets(modeBank.presets, customG1Map);
   const isSameModeId = (id: string) =>
     activeMode === 'demo' ? id.startsWith('demo-') : !id.startsWith('demo-');
-  const baseRound = createRoundFromPreset(modeBank.presets[0]);
+  const baseRound = createRoundFromPreset(mergedPresets[0]);
   const rawRound = (raw.round || {}) as Partial<RoundConfig>;
-  const mergedDuration = rawRound.durationSeconds ?? baseRound.durationSeconds;
+  // Auto-migrate stale cached Game 1 default round (rank=0) when user has NOT made custom edits
+  const isStaleDefaultG1Round =
+    activeMode === 'live' &&
+    rawRound.gameStage === 'POLL_MINE' &&
+    Object.keys(customG1Map).length === 0 &&
+    (rawRound.choices || []).some((c) => !c.rank || c.rank === 0);
+  const effectiveRawRound: Partial<RoundConfig> = isStaleDefaultG1Round
+    ? createRoundFromPreset(
+        findDefaultGame1PresetForSubRound(
+          mergedPresets,
+          rawRound.eightDoorsSubRound || 'SUB1_SURVIVAL'
+        ) || mergedPresets[0]
+      )
+    : rawRound;
+  const mergedDuration = effectiveRawRound.durationSeconds ?? baseRound.durationSeconds;
   const derivedTimerEndAt =
-    typeof rawRound.timerEndAt === 'number'
-      ? rawRound.timerEndAt
-      : rawRound.status === 'ACTIVE' && typeof rawRound.timerStartedAt === 'number'
-      ? rawRound.timerStartedAt + mergedDuration * 1000
+    typeof effectiveRawRound.timerEndAt === 'number'
+      ? effectiveRawRound.timerEndAt
+      : effectiveRawRound.status === 'ACTIVE' && typeof effectiveRawRound.timerStartedAt === 'number'
+      ? effectiveRawRound.timerStartedAt + mergedDuration * 1000
       : null;
 
   return {
@@ -276,7 +297,7 @@ function normalizeGameState(raw: KrampusGameState): KrampusGameState {
     updatedAt,
     serverTimestamp: updatedAt,
     teams: nextTeams,
-    presets: modeBank.presets,
+    presets: mergedPresets,
     toyFactoryDatasets:
       raw.toyFactoryDatasets &&
       raw.toyFactoryDatasets.length > 0 &&
@@ -304,10 +325,10 @@ function normalizeGameState(raw: KrampusGameState): KrampusGameState {
         : modeBank.lastManPart2Questions,
     round: {
       ...baseRound,
-      ...rawRound,
+      ...effectiveRawRound,
       timerEndAt: derivedTimerEndAt,
-      eightDoorsSubRound: rawRound.eightDoorsSubRound || 'SUB1_SURVIVAL',
-      auctionIteration: rawRound.auctionIteration || 1,
+      eightDoorsSubRound: effectiveRawRound.eightDoorsSubRound || 'SUB1_SURVIVAL',
+      auctionIteration: effectiveRawRound.auctionIteration || 1,
     },
   };
 }
@@ -353,7 +374,7 @@ export function computeRoundScoring(
   };
   const nextTeams = structuredClone(prev.teams);
   const r = prev.round;
-  const subs = prev.submissions;
+  let subs = prev.submissions;
   let nextChoices = [...r.choices];
   let lastOpenedDoorKey = r.lastOpenedDoorKey;
 
@@ -559,10 +580,18 @@ export function computeRoundScoring(
         };
       }
     }
+    const nextSubs = { ...subs };
     const resolvedYears: Partial<Record<TeamId, number>> = {};
     let maxDiff = 0;
-    for (const tid of TEAM_ORDER) {
-      const subVal = subs[tid]?.value;
+    const activeChronoTeams = getActiveTeamIds(prev.teams);
+    const shouldAutoTimeoutChrono =
+      r.chronoSubRound !== 'CHRONO_SUB3_FAST_FINGER' &&
+      (r.status === 'LOCKED' ||
+        r.isTimerRunning === false ||
+        (typeof r.timerEndAt === 'number' && Date.now() >= r.timerEndAt));
+
+    for (const tid of activeChronoTeams) {
+      const subVal = nextSubs[tid]?.value;
       let year: number | undefined =
         subVal !== undefined && subVal !== '' && !Number.isNaN(Number(subVal))
           ? Number(subVal)
@@ -575,20 +604,43 @@ export function computeRoundScoring(
           year = Number(claimedEntry[0]);
         }
       }
+      if (year === undefined && shouldAutoTimeoutChrono) {
+        const minY = r.yearMin ?? r.targetYear - 10;
+        const maxY = r.yearMax ?? r.targetYear + 10;
+        const farYear =
+          r.targetYear + 4 <= maxY
+            ? r.targetYear + 4
+            : r.targetYear - 4 >= minY
+            ? r.targetYear - 4
+            : Math.abs(maxY - r.targetYear) >= Math.abs(r.targetYear - minY)
+            ? maxY
+            : minY;
+        year = farYear;
+        nextSubs[tid] = {
+          teamId: tid,
+          value: farYear,
+          submittedAt: Date.now(),
+          elapsedMs: (r.durationSeconds || 30) * 1000,
+          locked: true,
+          isAutoTimeout: true,
+        };
+      }
       if (year === undefined) continue;
       resolvedYears[tid] = year;
       const d = Math.abs(year - r.targetYear);
       if (d > maxDiff) maxDiff = d;
     }
 
-    for (const tid of TEAM_ORDER) {
+    for (const tid of activeChronoTeams) {
       const year = resolvedYears[tid];
       if (year === undefined) continue;
       const res = scoreChronoTeam(r, tid, year, maxDiff);
       nextTeams[tid].coins += res.delta;
       const unitLabel = (r.yearMax ?? 2026) < 1000 ? '' : r.yearUnit === 'BE' ? 'พ.ศ.' : 'ค.ศ.';
-      summary.push(`${nextTeams[tid].name}: ตอบ ${unitLabel} ${year} — ${res.label}`);
+      const timeoutTag = nextSubs[tid]?.isAutoTimeout ? ' (หมดเวลา)' : '';
+      summary.push(`${nextTeams[tid].name}: ตอบ ${unitLabel} ${year}${timeoutTag} — ${res.label}`);
     }
+    subs = nextSubs;
   } else if (r.inputMode === 'MODE_C_BUZZER') {
     if (prev.buzzerQueue.length > 0) {
       const first = prev.buzzerQueue[0];
@@ -704,6 +756,7 @@ export function computeRoundScoring(
     nextState: {
       ...prev,
       teams: nextTeams,
+      submissions: subs,
       round: {
         ...prev.round,
         choices: nextChoices,
@@ -779,6 +832,8 @@ interface GameContextValue {
   setGame1TurnDuration: (seconds: 20 | 25 | 30) => void;
   undoTeamSnakePick: (teamId: TeamId) => void;
   setGame1DoorRevealMode: (mode: DoorRevealMode) => void;
+  saveGame1PresetEdits: () => boolean;
+  resetGame1PresetsToDefault: () => void;
   revealAllDoors: () => { summary: string[] };
   finishEightDoorsGame: () => void;
   switchEightDoorsSubRound: (
@@ -819,6 +874,7 @@ interface GameContextValue {
   calculateAndAwardOfflineChairs: (options?: { allowReaward?: boolean }) => { summary: string[] };
   // Game 3: THE TOY FACTORY CHAOS
   startToyFactoryGame: () => void;
+  advanceFromToyFactoryRoleAnnounce: () => void;
   toggleGame3CardsUnlocked: (unlocked?: boolean) => void;
   selectToyFactoryDataset: (teamId: TeamId, datasetId: string, boxIndex?: number) => void;
   startToyFactoryMemorize: () => void;
@@ -1259,8 +1315,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
 
       if (typeof serverNow === 'number') {
-        const diff = serverNow - Date.now();
-        clockOffsetRef.current = Math.abs(diff) > 1500 ? diff : 0;
+        clockOffsetRef.current = serverNow - Date.now();
       }
 
       if (prev.round.status !== 'REVEALED' && normalized.round.status === 'REVEALED') {
@@ -3092,7 +3147,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
           timerRemainingMs: durSec * 1000,
           status: 'IDLE',
           rewardsApplied: false,
-          briefingOpen: true,
+          briefingOpen: false,
           toyFactory: {
             roundIndex: 1,
             pairings,
@@ -3100,7 +3155,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
             selectedDatasetId: null,
             categoryBoxIndex: null,
             categoryRevealEndsAt: null,
-            phase: 'TOPIC_SELECT',
+            phase: 'ROLE_ANNOUNCE',
             prepEndsAt: null,
             assignments: [],
             blackoutUsedByTeams: [],
@@ -3112,6 +3167,27 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         },
       };
     });
+  }, [commitState]);
+
+  const advanceFromToyFactoryRoleAnnounce = useCallback(() => {
+    if (!acquireActionLock('host:advanceFromToyFactoryRoleAnnounce', 400)) return;
+    commitState((prev) => {
+      const tf = prev.round.toyFactory;
+      if (!tf || tf.phase !== 'ROLE_ANNOUNCE') return prev;
+      return {
+        ...prev,
+        round: {
+          ...prev.round,
+          status: 'IDLE',
+          briefingOpen: false,
+          toyFactory: {
+            ...tf,
+            phase: 'TOPIC_SELECT',
+          },
+        },
+      };
+    });
+    soundFX.playReveal();
   }, [commitState]);
 
   const selectToyFactoryDataset = useCallback(
@@ -3398,14 +3474,14 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
           timerRemainingMs: durSec * 1000,
           status: 'IDLE',
           rewardsApplied: false,
-          briefingOpen: true,
+          briefingOpen: false,
           toyFactory: {
             ...tf,
             roundIndex: nextIndex,
             selectedDatasetId: null,
             categoryBoxIndex: null,
             categoryRevealEndsAt: null,
-            phase: 'TOPIC_SELECT',
+            phase: 'ROLE_ANNOUNCE',
             prepEndsAt: null,
             assignments: [],
             blackoutUsedByTeams: [],
@@ -3443,6 +3519,73 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   // Switch between Sub-Rounds 1, 2 (2.1 / 2.2), and 3 of "THE DOORS OF DOOM"
   // Spec: Each Sub-Round (1, 2, 3) uses a separate question and resets all 8-12 doors to unopened.
+  const saveGame1PresetEdits = useCallback((): boolean => {
+    let saved = false;
+    commitState((prev) => {
+      if (prev.round.gameStage !== 'POLL_MINE') return prev;
+      const existingPreset =
+        prev.presets.find((p) => p.id === prev.round.presetId) ||
+        findDefaultGame1PresetForSubRound(
+          prev.presets,
+          prev.round.eightDoorsSubRound || 'SUB1_SURVIVAL'
+        );
+      const updatedPreset = buildSavedPresetFromRound(prev.round, existingPreset);
+      if ((prev.gameMode || 'live') === 'live') {
+        saveCustomGame1Preset(updatedPreset);
+      }
+      const hasPreset = prev.presets.some((p) => p.id === updatedPreset.id);
+      const nextPresets = hasPreset
+        ? prev.presets.map((p) => (p.id === updatedPreset.id ? updatedPreset : p))
+        : [...prev.presets, updatedPreset];
+      saved = true;
+      return {
+        ...prev,
+        presets: nextPresets,
+        round: {
+          ...prev.round,
+          presetId: updatedPreset.id,
+          title: updatedPreset.title,
+          subtitle: updatedPreset.subtitle,
+          questionText: updatedPreset.questionText,
+          choiceCount: updatedPreset.choiceCount,
+          choices: updatedPreset.choices.map((c, idx) => ({
+            ...c,
+            isOpened: prev.round.choices[idx]?.isOpened ?? false,
+          })),
+          correctChoices: updatedPreset.correctChoices,
+          trapChoices: updatedPreset.trapChoices,
+        },
+      };
+    });
+    return saved;
+  }, [commitState]);
+
+  const resetGame1PresetsToDefault = useCallback(() => {
+    clearCustomGame1Presets();
+    commitState((prev) => {
+      const modeBank = getQuestionsForMode(prev.gameMode || 'live');
+      const defaultG1 = modeBank.presets.filter((p) => p.gameStage === 'POLL_MINE');
+      const nonG1 = prev.presets.filter((p) => p.gameStage !== 'POLL_MINE');
+      const nextPresets = [...defaultG1, ...nonG1];
+      let nextRound = prev.round;
+      if (prev.round.gameStage === 'POLL_MINE') {
+        const matched =
+          findDefaultGame1PresetForSubRound(
+            nextPresets,
+            prev.round.eightDoorsSubRound || 'SUB1_SURVIVAL'
+          ) || defaultG1[0];
+        if (matched) {
+          nextRound = createRoundFromPreset(matched);
+        }
+      }
+      return {
+        ...prev,
+        presets: nextPresets,
+        round: nextRound,
+      };
+    });
+  }, [commitState]);
+
   const switchEightDoorsSubRound = useCallback(
     (
       subRound: EightDoorsSubRound,
@@ -3459,7 +3602,10 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         let baseRound = prev.round;
         if (isFreshSubRound) {
           const matchedPreset = findDefaultGame1PresetForSubRound(prev.presets, subRound);
-          if (matchedPreset && prev.round.presetId !== matchedPreset.id) {
+          if (
+            matchedPreset &&
+            (prev.round.presetId !== matchedPreset.id || prev.round.gameStage !== 'POLL_MINE')
+          ) {
             baseRound = createRoundFromPreset(matchedPreset);
           }
         }
@@ -3591,6 +3737,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
             rewardsApplied: false,
             briefingOpen:
               isEnteringGame1 ||
+              (subRound === 'SUB2_SNAKE_DRAFT' && prev.round.eightDoorsSubRound !== 'SUB2_SNAKE_DRAFT') ||
               (subRound === 'SUB3_POLARITY' && prev.round.eightDoorsSubRound !== 'SUB3_POLARITY'),
           },
         };
@@ -5603,10 +5750,19 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const extendActiveTimer = useCallback(
     (seconds: number = 15) => {
       const now = getAuthoritativeNow();
-      commitState((prev) => ({
-        ...prev,
-        round: extendRoundTimerState(prev.round, seconds, now),
-      }));
+      commitState((prev) => {
+        const cleanedSubmissions: typeof prev.submissions = {};
+        for (const [tid, sub] of Object.entries(prev.submissions || {})) {
+          if (sub && !sub.isAutoTimeout) {
+            cleanedSubmissions[tid as TeamId] = sub;
+          }
+        }
+        return {
+          ...prev,
+          submissions: cleanedSubmissions,
+          round: extendRoundTimerState(prev.round, seconds, now),
+        };
+      });
     },
     [commitState, getAuthoritativeNow]
   );
@@ -5700,6 +5856,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setGame1TurnDuration,
         undoTeamSnakePick,
         setGame1DoorRevealMode,
+        saveGame1PresetEdits,
+        resetGame1PresetsToDefault,
         revealAllDoors,
         finishEightDoorsGame,
         switchEightDoorsSubRound,
@@ -5721,6 +5879,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         clearAllOfflineChairs,
         calculateAndAwardOfflineChairs,
         startToyFactoryGame,
+        advanceFromToyFactoryRoleAnnounce,
         toggleGame3CardsUnlocked,
         selectToyFactoryDataset,
         startToyFactoryMemorize,

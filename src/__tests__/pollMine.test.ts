@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { INITIAL_GAME_STATE } from '../data/initialData';
+import { DEFAULT_PRESETS, INITIAL_GAME_STATE, createRoundFromPreset } from '../data/initialData';
+import { getPlayerRulesForRound } from '../logic/adminFlowLogic';
 import {
   appendQ3MissedDoorLog,
   applyPollMinePick,
   buildPollMineSnakeOrder,
+  buildSavedPresetFromRound,
   initPollMineGame,
+  mergeGame1CustomPresets,
   startPollMineQuestion,
 } from '../logic/pollMine';
 import { stripStaticDataForSync } from '../logic/syncLogic';
@@ -208,5 +211,41 @@ describe('Game 1: The Poll Mine (12 Doors / 4 Teams / Inflation Control)', () =>
     // Exact pick does not append to missed log
     state = applyPollMinePick(state, 'team2', 'L', 1200).nextState;
     expect(appendQ3MissedDoorLog(log1, state.round)).toHaveLength(1);
+  });
+
+  it('ships 3 score-free 12-item ranked default questions and persists score-free edits cleanly', () => {
+    const g1Presets = DEFAULT_PRESETS.filter((p) => p.gameStage === 'POLL_MINE');
+    expect(g1Presets).toHaveLength(3);
+    expect(g1Presets.map((p) => p.questionText)).toEqual([
+      'สาเหตุยอดฮิตที่ทำให้มาเรียน / มานัดสายที่สุด',
+      'พฤติกรรมที่เกิดขึ้นบ่อยที่สุดเวลาไปกินบุฟเฟ่ต์กับเพื่อน',
+      'แอปพลิเคชันที่เปิดใช้งานบ่อยที่สุดในชีวิตประจำวัน',
+    ]);
+    for (const p of g1Presets) {
+      expect(p.choices).toHaveLength(12);
+      const ranks = p.choices.map((c) => c.rank).sort((a, b) => (a ?? 0) - (b ?? 0));
+      expect(ranks).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+      expect(p.choices.every((c) => c.votes === undefined)).toBe(true);
+    }
+
+    // Simulate editing Q1 title & item label without any score field and saving
+    const editedRound = createRoundFromPreset(g1Presets[0]);
+    editedRound.questionText = 'คำถามทดสอบที่แก้ไขแล้ว';
+    editedRound.choices[0] = { ...editedRound.choices[0], label: 'คำตอบแก้ไขใหม่', rank: 1 };
+    const saved = buildSavedPresetFromRound(editedRound, g1Presets[0]);
+    const merged = mergeGame1CustomPresets(DEFAULT_PRESETS, { [saved.id]: saved });
+    const reloaded = merged.find((p) => p.id === 'pm-1')!;
+    expect(reloaded.questionText).toBe('คำถามทดสอบที่แก้ไขแล้ว');
+    expect(reloaded.choices[0].label).toBe('คำตอบแก้ไขใหม่');
+
+    // Verify updated finalized Game 1 rules copy on /play modal
+    const r1 = getPlayerRulesForRound(createRoundFromPreset(g1Presets[0]));
+    const r2 = getPlayerRulesForRound(createRoundFromPreset(g1Presets[1]));
+    const r3 = getPlayerRulesForRound(createRoundFromPreset(g1Presets[2]));
+    expect(r1.goal).toContain('#1–#5');
+    expect(r1.goal).toContain('+200 ฿');
+    expect(r2.goal).toContain('#3–#7');
+    expect(r3.goal).toContain('#12');
+    expect(r3.penalty).not.toContain('+300');
   });
 });

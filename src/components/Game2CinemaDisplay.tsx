@@ -154,7 +154,7 @@ export const Game2CinemaDisplay: React.FC<Game2CinemaDisplayProps> = ({
         if (!sub) return null;
         const year = Number(sub.value);
         if (!Number.isFinite(year)) return null;
-        const pct = Math.min(96, Math.max(4, ((year - minY) / span) * 100));
+        const pct = Math.min(93, Math.max(7, ((year - minY) / span) * 100));
         const res = scoreChronoTeam(round, tid, year, maxDiff);
         return {
           tid,
@@ -499,13 +499,13 @@ export const Game2CinemaDisplay: React.FC<Game2CinemaDisplayProps> = ({
           aria-label="เฉลยโรงหนังย้อนเวลา"
           className="absolute inset-x-0 top-[9vh] bottom-[31vh] z-20 flex flex-col justify-between px-[5vw] py-2 pointer-events-none"
         >
-          {/* BAND 1 (~20%): Compact Question + Golden Answer Plaque */}
-          <div className="h-[22%] min-h-0 flex flex-wrap items-center justify-between gap-4 px-2">
+          {/* BAND 1 (~20%): Full Untruncated Question + Golden Answer Plaque */}
+          <div className="min-h-[18%] shrink-0 flex flex-wrap items-center justify-between gap-4 px-2">
             <h1
-              className="flex-1 min-w-0 font-bold text-[#F8F1E3] truncate"
+              className="flex-1 min-w-0 font-bold text-[#F8F1E3] leading-snug"
               style={{
                 fontFamily: "'Noto Serif Thai', 'IBM Plex Sans Thai Looped', serif",
-                fontSize: 'clamp(1.25rem, 2.2vw, 2.75rem)',
+                fontSize: 'clamp(1.05rem, 1.85vw, 2.3rem)',
                 textShadow: '0 3px 12px rgba(0,0,0,0.95)',
               }}
             >
@@ -546,9 +546,9 @@ export const Game2CinemaDisplay: React.FC<Game2CinemaDisplayProps> = ({
                 />
               </div>
 
-              {/* Staggered Diegetic Team Character Pins (56px vertical step per colliding tier) */}
+              {/* Staggered Diegetic Team Character Pins (46px vertical step per colliding tier) */}
               {timelinePins.map((pin) => {
-                const liftPx = 14 + pin.tier * 56;
+                const liftPx = 12 + pin.tier * 46;
                 const deltaText =
                   pin.delta > 0 ? `+${pin.delta}` : pin.delta < 0 ? `${pin.delta}` : '0';
                 const deltaColor =
@@ -724,22 +724,52 @@ export const Game2CinemaDisplay: React.FC<Game2CinemaDisplayProps> = ({
                   }}
                 />
 
-                {/* Reactive Seat Label: Dim Team N vs Bright Gold ✓ Team N */}
-                <div
-                  className="relative z-10 flex items-center gap-1.5 font-extrabold tracking-wide transition-all duration-300"
-                  style={{
-                    fontSize: 'clamp(0.95rem, 1.35vw, 1.75rem)',
-                    color: hasAnswered ? '#F6C453' : 'rgba(205,191,176,0.45)',
-                    textShadow: hasAnswered
-                      ? `0 0 14px rgba(246,196,83,0.75), 0 2px 6px rgba(0,0,0,0.95)`
-                      : '0 2px 4px rgba(0,0,0,0.9)',
-                  }}
-                >
-                  {hasAnswered && <span aria-hidden="true">✓</span>}
-                  <span style={{ color: hasAnswered ? accent : undefined }}>
-                    {seatLabel || `Team ${idx + 1}`}
-                  </span>
-                </div>
+                {/* Reactive Seat Label: Guessed Year + Cash Delta on Reveal, else Team N */}
+                {(() => {
+                  const pin = isRevealed ? timelinePins.find((p) => p.tid === tid) : undefined;
+                  if (isRevealed && pin) {
+                    const deltaStr =
+                      pin.delta > 0 ? `+${pin.delta}` : pin.delta < 0 ? `${pin.delta}` : '0';
+                    const deltaClr =
+                      pin.delta > 0 ? '#6EE7B7' : pin.delta < 0 ? '#FF8A92' : '#F6C453';
+                    return (
+                      <div
+                        className="relative z-10 flex flex-col items-center leading-tight font-black tabular-nums"
+                        style={{ textShadow: '0 2px 8px rgba(0,0,0,0.95)' }}
+                      >
+                        <span
+                          className="text-[clamp(1rem,1.45vw,1.85rem)]"
+                          style={{ color: accent }}
+                        >
+                          {pin.year}
+                        </span>
+                        <span
+                          className="text-[clamp(0.95rem,1.35vw,1.7rem)]"
+                          style={{ color: deltaClr }}
+                        >
+                          {deltaStr} ฿
+                        </span>
+                      </div>
+                    );
+                  }
+                  return (
+                    <div
+                      className="relative z-10 flex items-center gap-1.5 font-extrabold tracking-wide transition-all duration-300"
+                      style={{
+                        fontSize: 'clamp(0.95rem, 1.35vw, 1.75rem)',
+                        color: hasAnswered ? '#F6C453' : 'rgba(205,191,176,0.45)',
+                        textShadow: hasAnswered
+                          ? `0 0 14px rgba(246,196,83,0.75), 0 2px 6px rgba(0,0,0,0.95)`
+                          : '0 2px 4px rgba(0,0,0,0.9)',
+                      }}
+                    >
+                      {hasAnswered && <span aria-hidden="true">✓</span>}
+                      <span style={{ color: hasAnswered ? accent : undefined }}>
+                        {seatLabel || `Team ${idx + 1}`}
+                      </span>
+                    </div>
+                  );
+                })()}
               </div>
             </div>
           );

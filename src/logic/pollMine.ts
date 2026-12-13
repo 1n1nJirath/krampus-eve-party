@@ -3,6 +3,8 @@ import {
   ChoiceOption,
   EightDoorsSubRound,
   KrampusGameState,
+  QuestionPreset,
+  RoundConfig,
   Team,
   TeamId,
 } from '../types/game';
@@ -237,12 +239,22 @@ export function applyPollMinePick(
 
     const expectedRank = nr.pollMineExpectedRank ?? 12;
     const unopenedDoors = nr.choices.filter((c) => !c.isOpened).length;
-    const doorIdx = doorKey
+    let doorIdx = doorKey
       ? nr.choices.findIndex((c) => c.key === doorKey && !c.isOpened)
       : -1;
 
     if (doorKey !== null && doorIdx === -1) {
       return { applied: false, nextState: state };
+    }
+
+    // Timeout auto-pick: guaranteed wrong-order door (never lucky #expectedRank!)
+    if (doorKey === null) {
+      const wrongDoors = nr.choices
+        .map((c, i) => ({ c, i }))
+        .filter(({ c }) => !c.isOpened && c.rank !== expectedRank);
+      if (wrongDoors.length > 0) {
+        doorIdx = wrongDoors[Math.floor(Math.random() * wrongDoors.length)].i;
+      }
     }
 
     const door = doorIdx >= 0 ? nr.choices[doorIdx] : null;
@@ -371,11 +383,21 @@ export function applyPollMinePick(
     return { applied: false, nextState: state };
   }
 
-  const doorIdx = doorKey
+  let doorIdx = doorKey
     ? nr.choices.findIndex((c) => c.key === doorKey && !c.isOpened)
     : -1;
   if (doorKey !== null && doorIdx === -1) {
     return { applied: false, nextState: state };
+  }
+
+  // Timeout auto-pick: guaranteed trap door (never lucky target!)
+  if (doorKey === null) {
+    const trapPool = nr.choices
+      .map((c, i) => ({ c, i }))
+      .filter(({ c }) => !c.isOpened && !isPollMineTargetRank(c.rank ?? 0, subRound));
+    if (trapPool.length > 0) {
+      doorIdx = trapPool[Math.floor(Math.random() * trapPool.length)].i;
+    }
   }
 
   const door = doorIdx >= 0 ? nr.choices[doorIdx] : null;
@@ -538,4 +560,120 @@ export function appendQ3MissedDoorLog(
       timestamp: out.timestamp,
     },
   ];
+}
+
+export const GAME1_CUSTOM_PRESETS_KEY = 'krampus_game1_custom_presets_v1';
+
+/**
+ * Loads Admin-saved custom Game 1 presets from localStorage (score-free: title + 12 ranked labels).
+ */
+export function loadCustomGame1Presets(): Record<string, QuestionPreset> {
+  try {
+    if (typeof localStorage === 'undefined') return {};
+    const raw = localStorage.getItem(GAME1_CUSTOM_PRESETS_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') return {};
+    return parsed as Record<string, QuestionPreset>;
+  } catch {
+    return {};
+  }
+}
+
+export function saveCustomGame1Preset(preset: QuestionPreset): Record<string, QuestionPreset> {
+  const existing = loadCustomGame1Presets();
+  const next = { ...existing, [preset.id]: preset };
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(GAME1_CUSTOM_PRESETS_KEY, JSON.stringify(next));
+    }
+  } catch {
+    // ignore storage quota errors
+  }
+  return next;
+}
+
+export function clearCustomGame1Presets(): void {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.removeItem(GAME1_CUSTOM_PRESETS_KEY);
+    }
+  } catch {
+    // ignore
+  }
+}
+
+export function mergeGame1CustomPresets(
+  basePresets: QuestionPreset[],
+  customMap: Record<string, QuestionPreset>
+): QuestionPreset[] {
+  if (!customMap || Object.keys(customMap).length === 0) return basePresets;
+  return basePresets.map((p) => {
+    const custom = customMap[p.id];
+    if (!custom || p.gameStage !== 'POLL_MINE') return p;
+    return {
+      ...p,
+      ...custom,
+      id: p.id,
+      gameStage: 'POLL_MINE',
+      choices: (custom.choices || p.choices).map((c, idx) => ({
+        key: c.key || p.choices[idx]?.key || String.fromCharCode(65 + idx),
+        label: String(c.label ?? '').trim() || p.choices[idx]?.label || `ตัวเลือก ${idx + 1}`,
+        rank: typeof c.rank === 'number' ? c.rank : idx + 1,
+        ...(c.logoUrl ? { logoUrl: c.logoUrl } : p.choices[idx]?.logoUrl ? { logoUrl: p.choices[idx].logoUrl } : {}),
+        isCorrect: Boolean(c.isCorrect),
+        isTrap: Boolean(c.isTrap),
+      })),
+    };
+  });
+}
+
+/**
+ * Builds a clean, score-free QuestionPreset from the currently edited Game 1 round.
+ */
+export function buildSavedPresetFromRound(
+  round: RoundConfig,
+  existingPreset?: QuestionPreset
+): QuestionPreset {
+  const sub: EightDoorsSubRound =
+    round.eightDoorsSubRound || existingPreset?.eightDoorsSubRound || 'SUB1_SURVIVAL';
+  const count = Math.max(8, Math.min(12, round.choiceCount || 12));
+  const targetRange = getPollMineTargetRange(sub);
+
+  const normalizedChoices: ChoiceOption[] = round.choices.slice(0, count).map((c, idx) => {
+    const rank = typeof c.rank === 'number' && c.rank >= 1 && c.rank <= count ? c.rank : idx + 1;
+    const isCorrect =
+      sub === 'SUB3_POLARITY'
+        ? rank === count
+        : rank >= targetRange.min && rank <= targetRange.max;
+    const isTrap = sub === 'SUB3_POLARITY' ? false : !isCorrect;
+    return {
+      key: c.key || String.fromCharCode(65 + idx),
+      label: String(c.label ?? '').trim() || `ตัวเลือก ${idx + 1}`,
+      rank,
+      ...(c.logoUrl ? { logoUrl: c.logoUrl } : {}),
+      isCorrect,
+      isTrap,
+    };
+  });
+
+  return {
+    id:
+      round.presetId ||
+      existingPreset?.id ||
+      (sub === 'SUB3_POLARITY' ? 'pm-3' : sub === 'SUB2_SNAKE_DRAFT' ? 'pm-2' : 'pm-1'),
+    gameStage: 'POLL_MINE',
+    inputMode: 'MODE_A_CHOICE',
+    eightDoorsSubRound: sub,
+    title: round.title || existingPreset?.title || 'ห้อง 1 · โถงประตู 12 บาน',
+    subtitle: round.subtitle || existingPreset?.subtitle || '',
+    questionText: round.questionText || existingPreset?.questionText || '',
+    choiceCount: count,
+    choices: normalizedChoices,
+    correctChoices: normalizedChoices.filter((c) => c.isCorrect).map((c) => c.key),
+    trapChoices: normalizedChoices.filter((c) => c.isTrap).map((c) => c.key),
+    rewardCoins: POLL_MINE_TARGET_REWARD,
+    penaltyCoins: 0,
+    durationSeconds: round.durationSeconds || 25,
+  };
 }

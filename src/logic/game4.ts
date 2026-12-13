@@ -44,12 +44,47 @@ export interface DeathDiceReadiness {
   canRollKrampusDice: boolean;
 }
 
+export function ensureGame4TeamStates(
+  lms: KrampusGameState['round']['lastMan'],
+  teams?: Partial<Record<TeamId, KrampusGameState['teams'][TeamId]>>
+): void {
+  if (!lms) return;
+  if (!lms.teamStates) {
+    lms.teamStates = {} as NonNullable<KrampusGameState['round']['lastMan']>['teamStates'];
+  }
+  for (const tid of TEAM_ORDER) {
+    const existing = lms.teamStates[tid];
+    const cursed = Boolean(teams?.[tid]?.toyFactoryCurse);
+    if (!existing) {
+      lms.teamStates[tid] = {
+        hearts: cursed ? GAME4_CURSED_HEARTS : GAME4_STARTING_HEARTS,
+        isGhost: false,
+        inKillingFloor: false,
+        mirrorShield: false,
+        activeCurse: null,
+        jetpacks: 0,
+        step: 0,
+        isDarkFogged: false,
+      };
+    } else {
+      existing.hearts = typeof existing.hearts === 'number' ? existing.hearts : GAME4_STARTING_HEARTS;
+      existing.isGhost = Boolean(existing.isGhost);
+      existing.inKillingFloor = Boolean(existing.inKillingFloor);
+      existing.mirrorShield = Boolean(existing.mirrorShield);
+      existing.activeCurse = existing.activeCurse ?? null;
+      existing.jetpacks = typeof existing.jetpacks === 'number' ? existing.jetpacks : 0;
+      existing.step = typeof existing.step === 'number' ? existing.step : 0;
+      existing.isDarkFogged = Boolean(existing.isDarkFogged);
+    }
+  }
+}
+
 export function getDeathDiceReadiness(
   state: KrampusGameState,
   now: number = Date.now()
 ): DeathDiceReadiness {
   const lms = state.round.lastMan;
-  if (!lms) {
+  if (!lms || !lms.teamStates) {
     return {
       kfTeams: [],
       spectatorTeams: [],
@@ -65,10 +100,10 @@ export function getDeathDiceReadiness(
   }
   const active = getActiveTeamIds(state.teams);
   const kfTeams = active.filter(
-    (tid) => !lms.teamStates[tid].isGhost && lms.teamStates[tid].inKillingFloor
+    (tid) => !lms.teamStates?.[tid]?.isGhost && Boolean(lms.teamStates?.[tid]?.inKillingFloor)
   );
   const spectatorTeams = active.filter(
-    (tid) => lms.teamStates[tid].isGhost || !lms.teamStates[tid].inKillingFloor
+    (tid) => Boolean(lms.teamStates?.[tid]?.isGhost) || !lms.teamStates?.[tid]?.inKillingFloor
   );
   const rolledKfTeams = kfTeams.filter((tid) => typeof lms.teamDiceRolls?.[tid] === 'number');
   const votedSpectatorTeams = spectatorTeams.filter(
@@ -270,6 +305,20 @@ export function applyGame4Part1TriviaReveal(
   const wrongTeams: TeamId[] = [];
 
   living.forEach((tid) => {
+    if (!next.submissions[tid]) {
+      const wrongChoices = question.choices.filter((c) => c.key !== question.correctKey);
+      const picked =
+        wrongChoices[Math.floor(rng() * Math.max(1, wrongChoices.length))]?.key ||
+        (question.correctKey === 'A' ? 'B' : 'A');
+      next.submissions[tid] = {
+        teamId: tid,
+        value: picked,
+        submittedAt: now,
+        elapsedMs: (next.round.durationSeconds || 45) * 1000,
+        locked: true,
+        isAutoTimeout: true,
+      };
+    }
     const val = String(next.submissions[tid]?.value || '');
     if (val === question.correctKey) {
       correctTeams.push(tid);
@@ -459,9 +508,10 @@ export function resolveGame4Minigame(
     lms.deathDiceModifier = modifier;
     lms.krampusDiceRoll = finalKrampusRoll;
     kfTeams.forEach((tid) => {
-      const tRoll = lms.teamDiceRolls[tid] ?? Math.floor(rng() * 6) + 1;
+      const hadRoll = typeof lms.teamDiceRolls[tid] === 'number';
+      const tRoll = hadRoll ? lms.teamDiceRolls[tid]! : 1;
       lms.teamDiceRolls[tid] = tRoll;
-      if (tRoll < finalKrampusRoll) hurt(tid);
+      if (!hadRoll || tRoll < finalKrampusRoll) hurt(tid);
       else survive(tid);
     });
   } else if (mg === 'POISONED_WINE') {
@@ -474,7 +524,11 @@ export function resolveGame4Minigame(
     }
     lms.poisonedChalices = poisoned;
     kfTeams.forEach((tid) => {
-      const pick = lms.chalicePicks[tid] || 1;
+      const hadPick = typeof lms.chalicePicks[tid] === 'number';
+      const pick = hadPick ? lms.chalicePicks[tid]! : poisoned[0];
+      if (!hadPick) {
+        lms.chalicePicks[tid] = pick;
+      }
       if (poisoned.includes(pick)) hurt(tid);
       else survive(tid);
     });
@@ -486,8 +540,11 @@ export function resolveGame4Minigame(
     kfTeams.forEach((tid) => {
       let lane = lms.amidakuji!.lanePicks?.[tid];
       if (!lane) {
-        const avail = [1, 2, 3, 4, 5, 6].filter((l) => !used.has(l));
-        const pool = avail.length > 0 ? avail : [1, 2, 3, 4, 5, 6];
+        const executeLanes = [1, 2, 3, 4, 5, 6].filter(
+          (l) => traceAmidakujiPath(l, allRungs, lms.amidakuji!.outcomes).outcome === 'EXECUTE'
+        );
+        const unusedExec = executeLanes.filter((l) => !used.has(l));
+        const pool = unusedExec.length > 0 ? unusedExec : executeLanes.length > 0 ? executeLanes : [1];
         lane = pool[Math.floor(rng() * pool.length)];
         used.add(lane);
         lms.amidakuji!.lanePicks = { ...(lms.amidakuji!.lanePicks || {}), [tid]: lane };
@@ -522,7 +579,10 @@ export function resolveGame4Minigame(
     lms.splitStealOutcome = outcome;
 
     if (outcome === 'ALL_SPLIT') {
-      kfTeams.forEach((tid) => survive(tid, 150));
+      kfTeams.forEach((tid) => {
+        if (lms.splitStealPicks?.[tid] === 'SPLIT') survive(tid, 150);
+        else hurt(tid);
+      });
     } else if (outcome === 'ALL_STEAL') {
       kfTeams.forEach((tid) => hurt(tid));
     } else {
@@ -577,16 +637,26 @@ export function startGame4Part2Escape(
   const next = cloneGameState(state);
   const lms = next.round.lastMan;
   if (!lms) return next;
+  ensureGame4TeamStates(lms, next.teams);
 
   const active = getActiveTeamIds(next.teams);
-  const allGhosts = active.every((tid) => lms.teamStates[tid].isGhost || lms.teamStates[tid].hearts <= 0);
-  const startSteps: Partial<Record<TeamId, number>> = {};
+  const allGhosts = active.every(
+    (tid) => (lms.teamStates?.[tid]?.isGhost ?? false) || (lms.teamStates?.[tid]?.hearts ?? 0) <= 0
+  );
+  const startSteps: Partial<Record<TeamId, number>> = {
+    team1: 0,
+    team2: 0,
+    team3: 0,
+    team4: 0,
+  };
 
   active.forEach((tid) => {
     const ts = lms.teamStates[tid];
     ts.inKillingFloor = false;
     ts.isDarkFogged = false;
-    next.teams[tid].isInKillingFloor = false;
+    if (next.teams[tid]) {
+      next.teams[tid].isInKillingFloor = false;
+    }
 
     if (allGhosts) {
       ts.isGhost = false;
@@ -599,11 +669,13 @@ export function startGame4Part2Escape(
     } else {
       ts.step = Math.min(
         GAME4_HEADSTART_MAX_STEPS,
-        Math.floor(Math.max(0, next.teams[tid].coins) / GAME4_HEADSTART_COINS_PER_STEP)
+        Math.floor(Math.max(0, next.teams[tid]?.coins ?? 0) / GAME4_HEADSTART_COINS_PER_STEP)
       );
     }
     startSteps[tid] = ts.step;
-    next.teams[tid].coins = 0;
+    if (next.teams[tid]) {
+      next.teams[tid].coins = 0;
+    }
   });
 
   lms.phase = 'PART2_QUESTION';
@@ -653,6 +725,7 @@ export function resolveGame4Part2Round(
   const next = cloneGameState(state);
   const lms = next.round.lastMan;
   if (!lms) return next;
+  ensureGame4TeamStates(lms, next.teams);
 
   const active = getActiveTeamIds(next.teams);
   const statements = getPart2Statements(question);

@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { GothicWineChalice } from '../components/GothicWineChalice';
 import {
   CheckCircle2,
   Delete,
@@ -42,6 +43,7 @@ import {
   isToyFactoryBlackoutActive,
   isToyFactoryPeekWindowOpen,
   isToyFactoryWildcard,
+  shouldMaskPlayClockForBlackout,
   shouldMountToyFactoryItems,
 } from '../logic/toyFactoryLogic';
 import {
@@ -53,7 +55,6 @@ import {
 } from '../logic/chronoLogic';
 import { formatMemberTag, normalizeTeamMembers } from '../logic/rosterLogic';
 import {
-  AMIDAKUJI_GAPS,
   AMIDAKUJI_ROWS,
   canPlaceAmidakujiRung,
   getCombinedAmidakujiRungs,
@@ -119,10 +120,27 @@ export const TeamController: React.FC = () => {
     typeof round.timerEndAt === 'number'
       ? Math.max(0, Math.ceil((round.timerEndAt - urgentNowMs) / 1000))
       : null;
+  const isTrapPlacementPhase =
+    round.gameStage === 'TIMEJINX' &&
+    round.chronoSubRound === 'CHRONO_SUB2_TRAP' &&
+    (round.chronoPhase === 'GAME2_2_TACTICAL_ALLOCATE' || round.chronoPhase === 'TRAP_PLACEMENT');
   const mobileDur = round.durationSeconds || 30;
-  const mobileUrgentThreshold = mobileDur <= 20 ? 5 : mobileDur <= 30 ? 8 : 10;
+  const mobileUrgentThreshold =
+    round.gameStage === 'TRIVIA_MURDER' || isTrapPlacementPhase
+      ? 10
+      : mobileDur <= 20
+      ? 5
+      : mobileDur <= 30
+      ? 8
+      : 10;
   const showMobileUrgentBorder =
     urgentSecLeft !== null && urgentSecLeft > 0 && urgentSecLeft <= mobileUrgentThreshold;
+  const isG4TimerExpired =
+    round.gameStage === 'TRIVIA_MURDER' &&
+    (round.status !== 'ACTIVE' ||
+      (round.isTimerRunning !== false &&
+        typeof round.timerEndAt === 'number' &&
+        urgentSecLeft === 0));
 
   // Read ?team=1..4 & ?token=XXXXXX from URL query parameter or localStorage
   // Strict team-lock: players cannot switch from Team A to Team B by editing ?team= in the URL.
@@ -294,14 +312,28 @@ export const TeamController: React.FC = () => {
   const [lmsPoisonPicks, setLmsPoisonPicks] = useState<number[]>([]);
   const [pendingChalicePick, setPendingChalicePick] = useState<number | null>(null);
   const [pendingAmidakujiLane, setPendingAmidakujiLane] = useState<number | null>(null);
-  const [part2Checked, setPart2Checked] = useState<number[]>([]);
+  const [pendingAmidakujiRung, setPendingAmidakujiRung] = useState<{ row: number; gap: number } | null>(null);
+  const [splitStealDraft, setSplitStealDraft] = useState<'SPLIT' | 'STEAL' | null>(null);
+  const [splitStealPredictDraft, setSplitStealPredictDraft] = useState<
+    'ALL_SPLIT' | 'MIXED' | 'ALL_STEAL' | null
+  >(null);
+  const [part2Answers, setPart2Answers] = useState<Record<number, boolean>>({});
 
   useEffect(() => {
     setLmsPoisonPicks([]);
     setPendingChalicePick(null);
     setPendingAmidakujiLane(null);
-    setPart2Checked([]);
-  }, [round.id, round.lastMan?.part1Round, round.lastMan?.part2QuestionIndex, round.lastMan?.phase]);
+    setPendingAmidakujiRung(null);
+    setSplitStealDraft(null);
+    setSplitStealPredictDraft(null);
+    setPart2Answers({});
+  }, [
+    round.id,
+    round.lastMan?.part1Round,
+    round.lastMan?.part2QuestionIndex,
+    round.lastMan?.phase,
+    round.lastMan?.activeMinigame,
+  ]);
   const isToyFactoryActive = round.gameStage === 'QUIXORT' && Boolean(round.toyFactory);
   useEffect(() => {
     if (!isToyFactoryActive) return;
@@ -1199,9 +1231,77 @@ export const TeamController: React.FC = () => {
                 <span className="px-2.5 py-0.5 rounded-full bg-[#2B2238] ring-1 ring-[#F6C76A]/60 text-[#F6C76A] font-manor-display text-[11px] font-bold truncate">
                   {round.title}
                 </span>
-                <CountdownTimer size="sm" />
+                {shouldMaskPlayClockForBlackout(round, selectedTeamId, toyNowMs) ? (
+                  <span
+                    className="px-3 py-1 rounded-xl bg-rose-950/95 border-2 border-rose-500/80 text-rose-200 font-mono font-black text-base animate-pulse"
+                    title="นาฬิกาถูกดับไฟชั่วคราว"
+                  >
+                    ??
+                  </span>
+                ) : (
+                  <CountdownTimer size="sm" />
+                )}
               </div>
-              {round.gameStage === 'TIMEJINX' &&
+              {round.gameStage === 'TRIVIA_MURDER' &&
+              round.lastMan &&
+              (round.lastMan.phase === 'PART1_MINIGAME' ||
+                round.lastMan.phase === 'PART1_MINIGAME_REVEAL' ||
+                round.lastMan.phase === 'MINIGAME_RULES' ||
+                round.lastMan.phase === 'KRAMPUS_TWIST' ||
+                round.lastMan.phase === 'PART1_TRIVIA_REVEAL') ? (() => {
+                const lms = round.lastMan!;
+                const myTs = lms.teamStates?.[selectedTeamId];
+                const isKf = Boolean(myTs && !myTs.isGhost && myTs.inKillingFloor);
+                const mg = lms.activeMinigame;
+                let mgTitle = '💀 ลานประหารคริสต์มาส';
+                let mgObjective = 'ติดตามผลบนจอใหญ่';
+                if (lms.phase === 'KRAMPUS_TWIST') {
+                  mgTitle = '👹 ประกาศหักมุมจาก KRAMPUS';
+                  mgObjective = 'เตรียมตัวเข้าสู่บททดสอบเอาชีวิตรอด!';
+                } else if (lms.phase === 'PART1_TRIVIA_REVEAL') {
+                  mgTitle = '⚖️ สรุปผลคำถามเอาชีวิตรอด';
+                  mgObjective = isKf ? 'ทีมคุณร่วงลงลานประหาร!' : 'ทีมคุณปลอดภัยอยู่โซนบน!';
+                } else if (lms.phase === 'MINIGAME_RULES') {
+                  mgTitle = '📖 กติกามินิเกม';
+                  mgObjective = 'ฟังกติกาบนจอกลางก่อนเริ่มเกม!';
+                } else if (lms.phase === 'PART1_MINIGAME_REVEAL') {
+                  mgTitle = '⚖️ เฉลยผลมินิเกม';
+                  mgObjective = 'ดูผลลัพธ์และเหรียญที่ได้บนจอใหญ่!';
+                } else if (mg === 'POISONED_WINE') {
+                  mgTitle = '🍷 โต๊ะเลี้ยงไวน์อาบยาพิษ';
+                  mgObjective = isKf
+                    ? 'เลือกแตะแก้วไวน์จริง 1 ใบ แล้วกดยืนยัน'
+                    : 'แตะแก้ว 1–2 ใบเพื่อหยดยาพิษ';
+                } else if (mg === 'AMIDAKUJI') {
+                  mgTitle = '🪜 บันไดผี 6 เส้น';
+                  mgObjective = isKf
+                    ? 'เลือกเส้นออกสตาร์ต #1–#6 ฝั่งซ้ายแล้วยืนยัน'
+                    : 'แตะช่อง + ระหว่างรางเพื่อวางสะพานเชื่อม';
+                } else if (mg === 'DEATH_DICE') {
+                  mgTitle = '🎲 ลูกเต๋ามรณะ';
+                  mgObjective = isKf
+                    ? 'ทอยลูกเต๋าประจำทีมสู้กับครามปุส!'
+                    : 'โหวตร่ายมนต์ +1 หรือ -1 แต้มให้ครามปุส';
+                } else if (mg === 'DARE_VOTE') {
+                  mgTitle = '⚖️ โหวตประหาร';
+                  mgObjective = isKf
+                    ? 'รอลุ้นผลโหวตชี้ชะตาจากทีมนอกลาน'
+                    : 'โหวตปล่อยรอด (SPARE) หรือประหาร (EXECUTE)';
+                } else if (mg === 'SPLIT_OR_STEAL') {
+                  mgTitle = '🤝 แบ่งหรือแย่ง (Split or Steal)';
+                  mgObjective = isKf
+                    ? 'เลือก SPLIT หรือ STEAL แล้วยืนยันคำตอบ'
+                    : 'ทายผลลานประหารรับโบนัส +100 ฿!';
+                }
+                return (
+                  <div className="space-y-0.5">
+                    <p className="font-manor-display text-sm md:text-base font-black text-[#FFF6EA] leading-snug">
+                      {mgTitle}
+                    </p>
+                    <p className="text-xs text-[#F6C76A] font-bold">{mgObjective}</p>
+                  </div>
+                );
+              })() : round.gameStage === 'TIMEJINX' &&
               round.chronoSubRound === 'CHRONO_SUB2_TRAP' &&
               round.chronoPhase !== 'YEAR_GUESS' ? (
                 <p className="font-manor-display text-sm md:text-base font-bold text-[#FFF6EA] leading-snug">
@@ -2687,6 +2787,29 @@ export const TeamController: React.FC = () => {
                   )}
                 </div>
 
+                {/* ROLE_ANNOUNCE: Pre-round role call before blind box selection */}
+                {tf.phase === 'ROLE_ANNOUNCE' && (
+                  <div className="flex-1 flex flex-col items-center justify-center rounded-3xl bg-[#1E1418] border-2 border-[#C89D54] p-6 text-center gap-3">
+                    <div className="text-5xl">
+                      {isSorting ? '🧩' : isHolding ? '🃏' : '😈'}
+                    </div>
+                    <h3 className="text-2xl font-black text-[#F6C76A]">
+                      {isSorting
+                        ? 'รอบนี้คุณคือ: ทีมเรียงหน้าเวที!'
+                        : isHolding
+                        ? 'รอบนี้คุณคือ: ทีมถือคำตอบ!'
+                        : 'รอบนี้คุณคือ: ทีมแกล้ง!'}
+                    </h3>
+                    <p className="text-sm font-bold text-[#F3E8D2] max-w-xs leading-relaxed">
+                      {isSorting
+                        ? 'เตรียมตัวขึ้นหน้าเวที และรอกดเลือกกล่องหมวดปริศนา 1–5!'
+                        : isHolding
+                        ? 'เตรียมจำข้อมูลลับ 12 ชิ้นภายใน 60 วินาที เพื่อบอกใบ้เพื่อน!'
+                        : 'เตรียมป่วนเวลาและกดดับไฟนาฬิกาเมื่อถึงช่วงเรียงหน้าเวที!'}
+                    </p>
+                  </div>
+                )}
+
                 {/* TOPIC_SELECT: Blind Mystery Gift Boxes 1-5 */}
                 {tf.phase === 'TOPIC_SELECT' && (
                   <div className="flex-1 flex flex-col gap-2.5">
@@ -2911,7 +3034,9 @@ export const TeamController: React.FC = () => {
                                 {tf.phase === 'PREP_10S'
                                   ? `เตรียมพร้อม... (${prepRemainingSec} วิ)`
                                   : isBlackoutRunning
-                                  ? '⚙️ กำลังดับไฟโรงงานและบังนาฬิกา 12 วินาที!'
+                                  ? tf.lastBlackoutTeamId === selectedTeamId
+                                    ? '⚙️ ทีมคุณกำลังดับไฟ! นาฬิกาทีมอื่นโดนปิดเป็น ?? 12 วิ!'
+                                    : '⚙️ มีทีมอื่นกดดับไฟอยู่ — นาฬิกาถูกปิดเป็น ?? 12 วิ!'
                                   : isFinalMinuteLocked
                                   ? '🔒 เข้าสู่นาทีสุดท้ายแล้ว ปุ่มดับไฟถูกล็อก!'
                                   : 'จับจังหวะดีๆ แล้วกดปุ่มเพื่อดับไฟโรงงาน & บังนาฬิกา 12 วิ!'}
@@ -3029,7 +3154,16 @@ export const TeamController: React.FC = () => {
             round.lastMan.phase === 'PART2_CLUE') &&
           (() => {
             const lms = round.lastMan;
-            const myState = lms.teamStates[selectedTeamId];
+            const myState = lms.teamStates?.[selectedTeamId] ?? {
+              hearts: 3,
+              isGhost: false,
+              inKillingFloor: false,
+              mirrorShield: false,
+              activeCurse: null,
+              jetpacks: 0,
+              step: 0,
+              isDarkFogged: false,
+            };
             const active = getActiveTeamIds(teams);
             const myCurse = myState.activeCurse ? CURSE_CATALOG[myState.activeCurse] : null;
             const isPart1 = lms.phase.startsWith('PART1_');
@@ -3176,11 +3310,13 @@ export const TeamController: React.FC = () => {
                           กำลังส่งคำตอบ [{String(pendingSubmission.payload?.value ?? '...')}]...
                         </div>
                       </div>
-                    ) : round.status !== 'ACTIVE' ? (
-                      <div className="flex-1 flex flex-col items-center justify-center rounded-3xl bg-[#2B1B24] border-2 border-[#C89D54] p-6 text-center gap-2">
-                        <Lock className="w-10 h-10 text-[#F6C76A] mb-1" />
-                        <div className="text-lg font-black text-[#FFF6EA]">
-                          ⏳ รอ Admin กดเริ่มจับเวลา 60 วินาที
+                    ) : isG4TimerExpired ? (
+                      <div className="flex-1 flex flex-col items-center justify-center rounded-3xl bg-[#2B1B24] border-2 border-rose-500/80 p-6 text-center gap-2">
+                        <Lock className="w-10 h-10 text-rose-400 mb-1" />
+                        <div className="text-lg font-black text-rose-200">
+                          {round.status !== 'ACTIVE'
+                            ? '⏳ รอ Admin กดเริ่มจับเวลา 60 วินาที'
+                            : '⏰ หมดเวลาส่งคำตอบแล้ว!'}
                         </div>
                       </div>
                     ) : (
@@ -3509,54 +3645,83 @@ export const TeamController: React.FC = () => {
                       </div>
                     )}
 
-                    {/* Poisoned Wine */}
+                    {/* Poisoned Wine — Tactile 2x2 Illustrated Chalices (NO text buttons) */}
                     {lms.activeMinigame === 'POISONED_WINE' && (!myState.inKillingFloor || myState.isGhost) && (() => {
                       const isPoisonConfirmed = Boolean(lms.poisonConfirmedTeams?.[selectedTeamId]);
+                      const confirmedList =
+                        lmsPoisonPicks.length > 0
+                          ? lmsPoisonPicks
+                          : (lms.poisonedChalices || []);
                       return (
-                        <div className="rounded-3xl bg-[#2B1B24] border-2 border-[#C89D54] p-5 text-center space-y-3">
-                          <h3 className="text-lg font-black text-[#F6C76A]">
-                            ☠️ วางยาพิษใส่แก้วไวน์ (เลือก 1–2 แก้ว แล้วกดยืนยัน)
-                          </h3>
+                        <div className="rounded-3xl bg-gradient-to-b from-[#2B121C] to-[#170A10] border-2 border-[#C89D54] p-4 text-center space-y-3 shadow-2xl">
+                          <div className="flex items-center justify-between gap-2">
+                            <h3 className="text-base font-black text-[#F6C76A]">
+                              ☠️ แอบวางยาพิษใส่แก้ว (1–2 แก้ว)
+                            </h3>
+                            <span className="px-2.5 py-0.5 rounded-full bg-[#120D0D] border border-emerald-400/60 text-emerald-300 text-xs font-black tabular-nums">
+                              เลือกแล้ว {isPoisonConfirmed ? confirmedList.length : lmsPoisonPicks.length}/2 แก้ว
+                            </span>
+                          </div>
+
+                          <div className="grid grid-cols-2 gap-3 p-3 rounded-2xl bg-[#380B15]/80 border border-[#C89D54]/40">
+                            {[1, 2, 3, 4].map((num) => {
+                              const picked = isPoisonConfirmed
+                                ? confirmedList.includes(num)
+                                : lmsPoisonPicks.includes(num);
+                              return (
+                                <button
+                                  key={num}
+                                  type="button"
+                                  disabled={isPoisonConfirmed || isG4TimerExpired || isAnyActionPending}
+                                  onClick={() => {
+                                    const next = picked
+                                      ? lmsPoisonPicks.filter((x) => x !== num)
+                                      : lmsPoisonPicks.length < 2
+                                      ? [...lmsPoisonPicks, num]
+                                      : [lmsPoisonPicks[1], num];
+                                    setLmsPoisonPicks(next);
+                                  }}
+                                  aria-label={`แก้วหมายเลข ${num}`}
+                                  className={`relative flex flex-col items-center justify-center rounded-2xl p-1.5 min-h-[120px] transition-all duration-300 cursor-pointer disabled:cursor-not-allowed ${
+                                    picked
+                                      ? 'bg-emerald-950/60 ring-2 ring-emerald-400 -translate-y-1.5 scale-[1.03] shadow-[0_0_24px_rgba(16,185,129,0.55)]'
+                                      : 'bg-[#1D0B12]/70 hover:bg-[#2B121C] opacity-85'
+                                  }`}
+                                >
+                                  {picked && (
+                                    <span className="absolute top-1.5 right-2 text-lg drop-shadow-[0_0_8px_rgba(52,211,153,0.95)] animate-bounce">
+                                      ☠️
+                                    </span>
+                                  )}
+                                  <div className="w-24 h-28">
+                                    <GothicWineChalice
+                                      numeral={num}
+                                      variant={picked ? 'poisoned' : 'normal'}
+                                    />
+                                  </div>
+                                </button>
+                              );
+                            })}
+                          </div>
+
                           {isPoisonConfirmed ? (
-                            <div className="rounded-2xl bg-emerald-950/80 border-2 border-emerald-400 p-4 space-y-1">
-                              <div className="text-lg font-black text-emerald-300">
-                                ✅ ยืนยันการวางยาพิษแล้ว!
+                            <div className="rounded-2xl bg-emerald-950/85 border-2 border-emerald-400 p-3.5 space-y-1">
+                              <div className="text-base font-black text-emerald-300">
+                                ✅ ยืนยันวางยาพิษเรียบร้อย! (#{confirmedList.join(', #')})
                               </div>
-                              <div className="text-xs font-bold text-[#F3E8D2]">
-                                แก้วที่เลือก: #{lmsPoisonPicks.length > 0 ? lmsPoisonPicks.join(', #') : (lms.poisonedChalices || []).join(', #')}
+                              <div className="text-xs font-bold text-[#F3E8D2]/85">
+                                รอทีมบนลานประหารเลือกดื่ม...
                               </div>
                             </div>
                           ) : (
-                            <>
-                              <div className="grid grid-cols-2 gap-2.5">
-                                {[1, 2, 3, 4].map((num) => {
-                                  const picked = lmsPoisonPicks.includes(num);
-                                  return (
-                                    <button
-                                      key={num}
-                                      type="button"
-                                      onClick={() => {
-                                        const next = picked
-                                          ? lmsPoisonPicks.filter((x) => x !== num)
-                                          : lmsPoisonPicks.length < 2
-                                          ? [...lmsPoisonPicks, num]
-                                          : [lmsPoisonPicks[1], num];
-                                        setLmsPoisonPicks(next);
-                                      }}
-                                      className={`min-h-[52px] py-3.5 rounded-2xl border-2 font-black text-base cursor-pointer ${
-                                        picked
-                                          ? 'bg-[#4A0E17] border-[#F6C76A] text-[#F6C76A] shadow'
-                                          : 'bg-[#1E1418] border-[#4A3D5E] text-[#F3E8D2]'
-                                      }`}
-                                    >
-                                      แก้วที่ #{num}
-                                    </button>
-                                  );
-                                })}
-                              </div>
+                            <div className="pt-1">
                               <SafeActionButton
                                 type="button"
-                                disabled={lmsPoisonPicks.length === 0 || isAnyActionPending}
+                                disabled={
+                                  lmsPoisonPicks.length === 0 ||
+                                  isG4TimerExpired ||
+                                  isAnyActionPending
+                                }
                                 loadingText="กำลังยืนยัน..."
                                 onClick={() =>
                                   lmsMinigameAction(selectedTeamId, {
@@ -3565,11 +3730,13 @@ export const TeamController: React.FC = () => {
                                     confirm: true,
                                   })
                                 }
-                                className="w-full min-h-[52px] py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-400 disabled:bg-slate-800 disabled:text-slate-500 text-[#120D0D] font-black text-base"
+                                className="w-full min-h-[54px] py-3.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-400 hover:from-emerald-400 hover:to-teal-300 disabled:from-slate-800 disabled:to-slate-800 disabled:text-slate-500 text-[#0B1410] font-black text-base shadow-[0_8px_24px_rgba(0,0,0,0.8)] border-2 border-white/25"
                               >
-                                ✅ ยืนยันการวางยาพิษ
+                                {isG4TimerExpired
+                                  ? '⏰ หมดเวลาแล้ว'
+                                  : `☠️ ยืนยันวางยาพิษ (${lmsPoisonPicks.length} แก้ว)`}
                               </SafeActionButton>
-                            </>
+                            </div>
                           )}
                         </div>
                       );
@@ -3577,203 +3744,409 @@ export const TeamController: React.FC = () => {
 
                     {lms.activeMinigame === 'POISONED_WINE' && myState.inKillingFloor && !myState.isGhost && (() => {
                       const pickedChalice = lms.chalicePicks[selectedTeamId];
+                      const activeChalice = pickedChalice ?? pendingChalicePick;
                       return (
-                        <div className="rounded-3xl bg-[#4A0E17] border-2 border-[#C89D54] p-5 text-center space-y-3">
-                          <h3 className="text-lg font-black text-[#FFF6EA]">
-                            เลือกหยิบแก้วไวน์ดื่มเอาชีวิตรอด!
+                        <div className="rounded-3xl bg-gradient-to-b from-[#3A0C16] to-[#1A080D] border-2 border-[#C89D54] p-4 text-center space-y-3 shadow-2xl">
+                          <h3 className="text-base font-black text-[#FFF6EA]">
+                            🍷 แตะเลือกแก้วไวน์ 1 ใบ แล้วยืนยัน!
                           </h3>
+
+                          <div className="grid grid-cols-2 gap-3 p-3 rounded-2xl bg-[#270810]/85 border border-[#C89D54]/45">
+                            {[1, 2, 3, 4].map((num) => {
+                              const isSelected = activeChalice === num;
+                              const isDimmed = activeChalice !== null && !isSelected;
+                              return (
+                                <button
+                                  key={num}
+                                  type="button"
+                                  disabled={Boolean(pickedChalice) || isG4TimerExpired || isAnyActionPending}
+                                  onClick={() => setPendingChalicePick(num)}
+                                  aria-label={`แก้วหมายเลข ${num}`}
+                                  className={`relative flex flex-col items-center justify-center rounded-2xl p-1.5 min-h-[120px] transition-all duration-300 cursor-pointer disabled:cursor-not-allowed ${
+                                    isSelected
+                                      ? 'bg-[#4A1A12]/80 ring-2 ring-[#F6C76A] -translate-y-2 scale-105 shadow-[0_0_28px_rgba(246,199,106,0.6)]'
+                                      : isDimmed
+                                      ? 'bg-[#16070B]/60 opacity-50'
+                                      : 'bg-[#1D0B12]/75 hover:bg-[#2F111A]'
+                                  }`}
+                                >
+                                  <div className="w-24 h-28">
+                                    <GothicWineChalice
+                                      numeral={num}
+                                      variant={isSelected ? 'selected' : 'normal'}
+                                    />
+                                  </div>
+                                </button>
+                              );
+                            })}
+                          </div>
+
                           {pickedChalice ? (
-                            <div className="rounded-2xl bg-emerald-950/80 border-2 border-emerald-400 p-4 space-y-1">
-                              <div className="text-lg font-black text-emerald-300">
-                                ✅ เลือกแก้วที่ {pickedChalice} แล้ว!
+                            <div className="rounded-2xl bg-emerald-950/85 border-2 border-emerald-400 p-3.5 space-y-1">
+                              <div className="text-base font-black text-emerald-300">
+                                ✅ ยืนยันดื่มแก้วหมายเลข {pickedChalice} แล้ว!
                               </div>
                               <div className="text-xs text-[#F3E8D2]">
                                 รอเปิดเฉลยแก้วมรณะบนจอใหญ่...
                               </div>
                             </div>
                           ) : (
-                            <div className="grid grid-cols-2 gap-2.5">
-                              {[1, 2, 3, 4].map((num) => (
-                                <button
-                                  key={num}
-                                  type="button"
-                                  disabled={isAnyActionPending}
-                                  onClick={() => setPendingChalicePick(num)}
-                                  className="min-h-[52px] py-4 rounded-2xl border-2 font-black text-base bg-[#1E1418] border-[#C89D54]/60 text-[#FFF6EA] hover:border-[#F6C76A] cursor-pointer"
-                                >
-                                  ดื่มแก้ว #{num}
-                                </button>
-                              ))}
-                            </div>
-                          )}
-
-                          {pendingChalicePick !== null && !pickedChalice && (
-                            <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
-                              <div className="max-w-sm w-full rounded-3xl bg-[#2B1B24] border-[3px] border-[#F6C76A] p-5 text-center space-y-4">
-                                <div className="text-xl font-black text-[#FFF6EA]">
-                                  ยืนยันเลือกแก้วที่ {pendingChalicePick}?
-                                </div>
-                                <div className="grid grid-cols-2 gap-2.5">
-                                  <button
-                                    type="button"
-                                    onClick={() => setPendingChalicePick(null)}
-                                    className="min-h-[48px] rounded-xl bg-slate-800 text-slate-200 font-black text-sm cursor-pointer"
-                                  >
-                                    เลือกใหม่
-                                  </button>
-                                  <SafeActionButton
-                                    type="button"
-                                    onClick={() => {
-                                      const chalice = pendingChalicePick;
-                                      setPendingChalicePick(null);
-                                      lmsMinigameAction(selectedTeamId, {
-                                        subType: 'CHALICE_PICK',
-                                        chalice,
-                                      });
-                                    }}
-                                    className="min-h-[48px] rounded-xl bg-emerald-500 text-[#120D0D] font-black text-sm"
-                                  >
-                                    ✅ ยืนยัน
-                                  </SafeActionButton>
-                                </div>
-                              </div>
+                            <div className="pt-1">
+                              <SafeActionButton
+                                type="button"
+                                disabled={
+                                  pendingChalicePick === null ||
+                                  isG4TimerExpired ||
+                                  isAnyActionPending
+                                }
+                                loadingText="กำลังยืนยัน..."
+                                onClick={() => {
+                                  if (pendingChalicePick === null || isG4TimerExpired) return;
+                                  const chalice = pendingChalicePick;
+                                  setPendingChalicePick(null);
+                                  lmsMinigameAction(selectedTeamId, {
+                                    subType: 'CHALICE_PICK',
+                                    chalice,
+                                  });
+                                }}
+                                className="w-full min-h-[54px] py-3.5 rounded-2xl bg-[#F6C76A] hover:bg-[#C89D54] disabled:bg-slate-800 disabled:text-slate-500 text-[#120D0D] font-black text-base shadow-[0_8px_24px_rgba(0,0,0,0.8)] border-2 border-[#FFF6EA]/30"
+                              >
+                                {isG4TimerExpired
+                                  ? '⏰ หมดเวลาแล้ว'
+                                  : pendingChalicePick !== null
+                                  ? `🍷 ยืนยันดื่มแก้วหมายเลข ${pendingChalicePick}`
+                                  : '🍷 แตะเลือกแก้วที่ต้องการดื่ม'}
+                              </SafeActionButton>
                             </div>
                           )}
                         </div>
                       );
                     })()}
 
-                    {/* Horizontal Amidakuji */}
+                    {/* Horizontal Amidakuji — Killing Floor: Vertical 1..6 Start-Lane Bars matching /display */}
                     {lms.activeMinigame === 'AMIDAKUJI' && lms.amidakuji && myState.inKillingFloor && !myState.isGhost && (() => {
                       const pickedLane = lms.amidakuji.lanePicks?.[selectedTeamId];
+                      const activeLane = pickedLane ?? pendingAmidakujiLane;
+                      const slot = ((Math.max(1, team.number) - 1) % 4) + 1;
                       return (
-                        <div className="rounded-3xl bg-[#2B1B24] border-2 border-[#C89D54] p-5 text-center space-y-3">
-                          <h3 className="text-lg font-black text-[#F6C76A]">
-                            🪜 Krampus Amidakuji • เลือกเส้นเริ่มต้นฝั่งซ้าย (1–6)
-                          </h3>
+                        <div className="rounded-3xl bg-[#1D1218] border-2 border-[#C89D54] p-4 space-y-3">
+                          <div className="text-center space-y-0.5">
+                            <h3 className="text-base font-black text-[#F6C76A]">
+                              🪜 เลือกเส้นออกสตาร์ตฝั่งซ้าย (#1 บน ➔ #6 ล่าง)
+                            </h3>
+                            <p className="text-[11px] font-bold text-[#E6D8C6]/80">
+                              เรียงตรงกับจอใหญ่ซ้ายไปขวาทุกเส้น!
+                            </p>
+                          </div>
+
+                          <div className="space-y-1.5">
+                            {[1, 2, 3, 4, 5, 6].map((lane) => {
+                              const isSelected = activeLane === lane;
+                              return (
+                                <button
+                                  key={lane}
+                                  type="button"
+                                  disabled={Boolean(pickedLane) || isG4TimerExpired || isAnyActionPending}
+                                  onClick={() => setPendingAmidakujiLane(lane)}
+                                  className={`w-full min-h-[46px] px-3 py-1.5 rounded-2xl border-2 flex items-center gap-3 transition-all cursor-pointer disabled:cursor-not-allowed ${
+                                    isSelected
+                                      ? 'bg-gradient-to-r from-[#3D1824] to-[#24131C] border-[#F6C76A] shadow-[0_0_18px_rgba(246,199,106,0.45)] scale-[1.01]'
+                                      : 'bg-[#130C10] border-[#C89D54]/40 hover:border-[#F6C76A]/80 opacity-85'
+                                  }`}
+                                >
+                                  <span
+                                    className={`w-11 h-10 rounded-xl font-mono font-black text-base flex items-center justify-center shrink-0 border ${
+                                      isSelected
+                                        ? 'bg-[#F6C76A] text-[#120D0D] border-white'
+                                        : 'bg-[#26161E] text-[#F6C76A] border-[#C89D54]/50'
+                                    }`}
+                                  >
+                                    #{lane}
+                                  </span>
+
+                                  <div className="flex-1 flex items-center gap-2 min-w-0">
+                                    {isSelected ? (
+                                      <>
+                                        <img
+                                          src={`/art/char-${slot}.png`}
+                                          alt={team.name}
+                                          className="w-9 h-9 object-contain shrink-0 drop-shadow-[0_0_10px_rgba(246,199,106,0.85)]"
+                                        />
+                                        <span className="text-xs font-black text-[#F6C76A] truncate">
+                                          ➔ ออกสตาร์ตเส้น #{lane}
+                                        </span>
+                                      </>
+                                    ) : (
+                                      <div className="w-full h-1 rounded-full bg-gradient-to-r from-[#C89D54]/60 to-[#C89D54]/15" />
+                                    )}
+                                  </div>
+
+                                  <span className="text-sm font-black text-[#C89D54] shrink-0">
+                                    ➔
+                                  </span>
+                                </button>
+                              );
+                            })}
+                          </div>
+
                           {pickedLane ? (
-                            <div className="rounded-2xl bg-emerald-950/80 border-2 border-emerald-400 p-4 space-y-1">
-                              <div className="text-lg font-black text-emerald-300">
-                                ✅ เลือกช่องที่ {pickedLane} แล้ว!
+                            <div className="rounded-2xl bg-emerald-950/85 border-2 border-emerald-400 p-3.5 text-center space-y-1">
+                              <div className="text-base font-black text-emerald-300">
+                                ✅ ยืนยันออกสตาร์ตเส้นที่ {pickedLane} แล้ว!
                               </div>
                               <div className="text-xs text-[#F3E8D2]">
                                 รอเปิดหมอกเฉลยเส้นทางบนจอใหญ่...
                               </div>
                             </div>
                           ) : (
-                            <div className="grid grid-cols-3 gap-2.5">
-                              {[1, 2, 3, 4, 5, 6].map((lane) => (
-                                <button
-                                  key={lane}
-                                  type="button"
-                                  disabled={isAnyActionPending}
-                                  onClick={() => setPendingAmidakujiLane(lane)}
-                                  className="min-h-[54px] rounded-2xl bg-[#F3E8D2] hover:bg-[#FFF6EA] border-2 border-[#C89D54] text-[#1E1610] font-mono font-black text-base cursor-pointer"
-                                >
-                                  ช่องที่ {lane}
-                                </button>
-                              ))}
-                            </div>
-                          )}
-
-                          {pendingAmidakujiLane !== null && !pickedLane && (
-                            <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
-                              <div className="max-w-sm w-full rounded-3xl bg-[#2B1B24] border-[3px] border-[#F6C76A] p-5 text-center space-y-4">
-                                <div className="text-xl font-black text-[#FFF6EA]">
-                                  ยืนยันเลือกช่องที่ {pendingAmidakujiLane}?
-                                </div>
-                                <div className="grid grid-cols-2 gap-2.5">
-                                  <button
-                                    type="button"
-                                    onClick={() => setPendingAmidakujiLane(null)}
-                                    className="min-h-[48px] rounded-xl bg-slate-800 text-slate-200 font-black text-sm cursor-pointer"
-                                  >
-                                    เลือกใหม่
-                                  </button>
-                                  <SafeActionButton
-                                    type="button"
-                                    onClick={() => {
-                                      const lane = pendingAmidakujiLane;
-                                      setPendingAmidakujiLane(null);
-                                      lmsMinigameAction(selectedTeamId, {
-                                        subType: 'AMIDAKUJI_PICK_LANE',
-                                        lane,
-                                      });
-                                    }}
-                                    className="min-h-[48px] rounded-xl bg-emerald-500 text-[#120D0D] font-black text-sm"
-                                  >
-                                    ✅ ยืนยัน
-                                  </SafeActionButton>
-                                </div>
-                              </div>
+                            <div className="pt-1">
+                              <SafeActionButton
+                                type="button"
+                                disabled={
+                                  pendingAmidakujiLane === null ||
+                                  isG4TimerExpired ||
+                                  isAnyActionPending
+                                }
+                                loadingText="กำลังยืนยัน..."
+                                onClick={() => {
+                                  if (pendingAmidakujiLane === null || isG4TimerExpired) return;
+                                  const lane = pendingAmidakujiLane;
+                                  setPendingAmidakujiLane(null);
+                                  lmsMinigameAction(selectedTeamId, {
+                                    subType: 'AMIDAKUJI_PICK_LANE',
+                                    lane,
+                                  });
+                                }}
+                                className="w-full min-h-[54px] py-3.5 rounded-2xl bg-[#F6C76A] hover:bg-[#C89D54] disabled:bg-slate-800 disabled:text-slate-500 text-[#120D0D] font-black text-base shadow-[0_8px_24px_rgba(0,0,0,0.8)] border-2 border-[#FFF6EA]/30"
+                              >
+                                {isG4TimerExpired
+                                  ? '⏰ หมดเวลาแล้ว'
+                                  : pendingAmidakujiLane !== null
+                                  ? `🚪 ยืนยันเลือกเส้นที่ ${pendingAmidakujiLane}`
+                                  : '🚪 แตะเลือกเส้นเริ่มต้น (1–6)'}
+                              </SafeActionButton>
                             </div>
                           )}
                         </div>
                       );
                     })()}
 
+                    {/* Horizontal Amidakuji — Safe & Ghost Spectators: Same-Axis Interactive Mini-Ladder */}
                     {lms.activeMinigame === 'AMIDAKUJI' && lms.amidakuji && (!myState.inKillingFloor || myState.isGhost) && (() => {
-                      const myRung = lms.amidakuji.teamRungs?.[selectedTeamId];
+                      const lockedRung = lms.amidakuji.teamRungs?.[selectedTeamId];
                       const otherTeamRungs = { ...(lms.amidakuji.teamRungs || {}) };
                       delete otherTeamRungs[selectedTeamId];
                       const existing = getCombinedAmidakujiRungs(lms.amidakuji.rungs, otherTeamRungs);
+                      const activeRung = lockedRung ?? pendingAmidakujiRung;
+                      const interactiveCols = [1, 3, 5, 7];
+                      const trackPct = [8, 25, 42, 58, 75, 92];
+                      const kfLaneTeams: Record<number, TeamId[]> = { 1: [], 2: [], 3: [], 4: [], 5: [], 6: [] };
+                      for (const [tid, l] of Object.entries(lms.amidakuji.lanePicks || {})) {
+                        if (typeof l === 'number' && kfLaneTeams[l]) kfLaneTeams[l].push(tid as TeamId);
+                      }
+
                       return (
-                        <div className="rounded-3xl bg-[#2B1B24] border-2 border-[#C89D54] p-4 space-y-3">
-                          <div className="text-center">
+                        <div className="rounded-3xl bg-[#1D1218] border-2 border-[#C89D54] p-3.5 space-y-3">
+                          <div className="text-center space-y-0.5">
                             <h3 className="text-base font-black text-[#F6C76A]">
-                              🌉 วางสะพานขวาง 1 อัน (ช่วยหรือแกล้งทีมลานประหาร!)
+                              ⚡ แตะช่อง + ระหว่างรางเพื่อวางสะพานป่วน 1 อัน
                             </h3>
-                            <div className="grid grid-cols-6 gap-1 mt-2 text-[10px] font-black">
+                            <p className="text-[11px] font-bold text-[#E6D8C6]/80">
+                              ซ้าย (#1–#6) ➔ ขวา (รางวัล) ตรงกับจอใหญ่ 100%
+                            </p>
+                          </div>
+
+                          {/* Direct-Manipulation Horizontal Mini-Ladder */}
+                          <div className="grid grid-cols-[44px_1fr_64px] gap-1.5 items-stretch h-[320px] rounded-2xl bg-[#11090E] border border-[#C89D54]/45 p-2">
+                            {/* Left Column: #1-#6 + Locked KF Mascot Heads */}
+                            <div className="relative h-full">
+                              {[1, 2, 3, 4, 5, 6].map((lane, idx) => {
+                                const kfs = kfLaneTeams[lane] || [];
+                                const isAffected =
+                                  activeRung && (activeRung.gap + 1 === lane || activeRung.gap + 2 === lane);
+                                return (
+                                  <div
+                                    key={lane}
+                                    className="absolute inset-x-0 -translate-y-1/2 flex items-center justify-end gap-0.5"
+                                    style={{ top: `${trackPct[idx]}%` }}
+                                  >
+                                    {kfs.length > 0 ? (
+                                      <img
+                                        src={`/art/char-${((Math.max(1, teams[kfs[0]]?.number ?? 1) - 1) % 4) + 1}.png`}
+                                        alt=""
+                                        className="w-5 h-5 object-contain"
+                                      />
+                                    ) : null}
+                                    <span
+                                      className={`px-1.5 py-0.5 rounded font-mono text-[11px] font-black ${
+                                        isAffected
+                                          ? 'bg-purple-600 text-white ring-1 ring-cyan-300'
+                                          : 'bg-[#26161E] text-[#F6C76A]'
+                                      }`}
+                                    >
+                                      #{lane}
+                                    </span>
+                                  </div>
+                                );
+                              })}
+                            </div>
+
+                            {/* Center Interactive Ladder Board */}
+                            <div className="relative h-full">
+                              <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="w-full h-full">
+                                {[0, 1, 2, 3, 4, 5].map((idx) => {
+                                  const y = trackPct[idx];
+                                  const isHighlighted =
+                                    activeRung && (activeRung.gap === idx || activeRung.gap + 1 === idx);
+                                  return (
+                                    <line
+                                      key={idx}
+                                      x1={0}
+                                      y1={y}
+                                      x2={100}
+                                      y2={y}
+                                      stroke={isHighlighted ? '#C084FC' : '#C89D54'}
+                                      strokeWidth={isHighlighted ? '2.2' : '1.2'}
+                                      strokeOpacity={isHighlighted ? '1' : '0.65'}
+                                    />
+                                  );
+                                })}
+
+                                {/* Subtle Dim Pre-Existing Bridges (Context Only) */}
+                                {existing.map((r, i) => {
+                                  const x = ((r.row + 0.5) / AMIDAKUJI_ROWS) * 100;
+                                  return (
+                                    <line
+                                      key={`bg-${i}`}
+                                      x1={x}
+                                      y1={trackPct[r.gap]}
+                                      x2={x}
+                                      y2={trackPct[r.gap + 1]}
+                                      stroke="#8E6B38"
+                                      strokeWidth="1.2"
+                                      strokeOpacity="0.45"
+                                    />
+                                  );
+                                })}
+
+                                {/* Live Preview / Locked Neon-Violet Bridge */}
+                                {activeRung && (() => {
+                                  const x = ((activeRung.row + 0.5) / AMIDAKUJI_ROWS) * 100;
+                                  return (
+                                    <g>
+                                      <line
+                                        x1={x}
+                                        y1={trackPct[activeRung.gap]}
+                                        x2={x}
+                                        y2={trackPct[activeRung.gap + 1]}
+                                        stroke="#C084FC"
+                                        strokeWidth="3.2"
+                                        strokeLinecap="round"
+                                      />
+                                      <circle cx={x} cy={trackPct[activeRung.gap]} r="2.6" fill="#38BDF8" />
+                                      <circle cx={x} cy={trackPct[activeRung.gap + 1]} r="2.6" fill="#38BDF8" />
+                                    </g>
+                                  );
+                                })()}
+                              </svg>
+
+                              {/* Thumb-Friendly Open '+' Bridge Targets Between Adjacent Rails */}
+                              {!lockedRung &&
+                                interactiveCols.map((row) => {
+                                  const leftPct = ((row + 0.5) / AMIDAKUJI_ROWS) * 100;
+                                  return [0, 1, 2, 3, 4].map((gap) => {
+                                    const valid = canPlaceAmidakujiRung(existing, row, gap);
+                                    if (!valid) return null;
+                                    const isPicked =
+                                      activeRung?.row === row && activeRung?.gap === gap;
+                                    const midY = (trackPct[gap] + trackPct[gap + 1]) / 2;
+                                    return (
+                                      <button
+                                        key={`tap-${row}-${gap}`}
+                                        type="button"
+                                        disabled={isG4TimerExpired || isAnyActionPending}
+                                        onClick={() => setPendingAmidakujiRung({ row, gap })}
+                                        aria-label={`วางสะพานเชื่อมเส้น ${gap + 1} และ ${gap + 2}`}
+                                        className={`absolute -translate-x-1/2 -translate-y-1/2 w-11 h-11 rounded-xl flex items-center justify-center font-black text-sm transition cursor-pointer ${
+                                          isPicked
+                                            ? 'bg-purple-600/90 border-2 border-cyan-300 text-white shadow-[0_0_14px_rgba(192,132,252,0.95)]'
+                                            : 'bg-[#26161E]/85 hover:bg-purple-900/80 border border-dashed border-[#F6C76A]/70 text-[#F6C76A]'
+                                        }`}
+                                        style={{ left: `${leftPct}%`, top: `${midY}%` }}
+                                      >
+                                        {isPicked ? '⚡' : '+'}
+                                      </button>
+                                    );
+                                  });
+                                })}
+                            </div>
+
+                            {/* Right Column: Color-Coded Destination Badges */}
+                            <div className="relative h-full">
                               {lms.amidakuji.outcomes.map((out, idx) => (
                                 <div
                                   key={idx}
-                                  className={`rounded-lg p-1 border ${
+                                  className={`absolute inset-x-0 -translate-y-1/2 px-1 py-0.5 rounded text-[10px] font-black text-center whitespace-nowrap border ${
                                     out === 'EXECUTE'
                                       ? 'bg-[#4A0E17] border-red-400 text-red-200'
                                       : out === 'JACKPOT_300'
                                       ? 'bg-amber-950 border-[#F6C76A] text-[#F6C76A]'
                                       : 'bg-emerald-950 border-emerald-400 text-emerald-200'
                                   }`}
+                                  style={{ top: `${trackPct[idx]}%` }}
                                 >
-                                  {idx + 1}: {out === 'EXECUTE' ? '💀-1' : out === 'JACKPOT_300' ? '👑+300' : '🕯️+150'}
+                                  {out === 'EXECUTE' ? '💀 -1' : out === 'JACKPOT_300' ? '👑 +300' : '🕯️ +150'}
                                 </div>
                               ))}
                             </div>
                           </div>
 
-                          <div className="space-y-1.5">
-                            {Array.from({ length: AMIDAKUJI_ROWS }).map((_, row) => (
-                              <div key={row} className="grid grid-cols-5 gap-1.5">
-                                {Array.from({ length: AMIDAKUJI_GAPS }).map((__, gap) => {
-                                  const isMine = myRung?.row === row && myRung?.gap === gap;
-                                  const valid = canPlaceAmidakujiRung(existing, row, gap);
-                                  return (
-                                    <button
-                                      key={gap}
-                                      type="button"
-                                      disabled={!valid || isAnyActionPending}
-                                      onClick={() =>
-                                        lmsMinigameAction(selectedTeamId, {
-                                          subType: 'AMIDAKUJI_PLACE_RUNG',
-                                          row,
-                                          gap,
-                                        })
-                                      }
-                                      className={`min-h-[42px] rounded-xl border text-[11px] font-black transition cursor-pointer ${
-                                        isMine
-                                          ? 'bg-emerald-500 border-white text-[#120D0D] shadow'
-                                          : valid
-                                          ? 'bg-[#1E1418] hover:bg-[#4A0E17] border-[#C89D54]/70 text-[#F6C76A]'
-                                          : 'bg-[#120D0D]/60 border-slate-800 text-slate-600 cursor-not-allowed'
-                                      }`}
-                                    >
-                                      {isMine ? '🌉 วางแล้ว' : valid ? `${gap + 1}-${gap + 2}` : '✕'}
-                                    </button>
-                                  );
-                                })}
+                          {/* Plain-Thai Readout + Sticky Confirm */}
+                          {lockedRung ? (
+                            <div className="rounded-2xl bg-emerald-950/85 border-2 border-emerald-400 p-3 text-center space-y-0.5">
+                              <div className="text-sm font-black text-emerald-300">
+                                ⚡ ยืนยันวางสะพานเชื่อม #{lockedRung.gap + 1} ↕ #{lockedRung.gap + 2} แล้ว!
                               </div>
-                            ))}
-                          </div>
+                              <div className="text-xs text-[#F3E8D2]/85">
+                                รอดูเส้นทางจริงบนจอใหญ่!
+                              </div>
+                            </div>
+                          ) : (
+                            <div className="space-y-2">
+                              <div className="text-center text-xs font-black text-purple-200">
+                                {pendingAmidakujiRung
+                                  ? `⚡ สะพานเชื่อมเส้น #${pendingAmidakujiRung.gap + 1} ↕ #${pendingAmidakujiRung.gap + 2}`
+                                  : 'แตะช่อง + ระหว่างรางเพื่อวางสะพาน'}
+                              </div>
+                              <div className="pt-1">
+                                <SafeActionButton
+                                  type="button"
+                                  disabled={
+                                    !pendingAmidakujiRung ||
+                                    isG4TimerExpired ||
+                                    isAnyActionPending
+                                  }
+                                  loadingText="กำลังวางสะพาน..."
+                                  onClick={() => {
+                                    if (!pendingAmidakujiRung || isG4TimerExpired) return;
+                                    const { row, gap } = pendingAmidakujiRung;
+                                    lmsMinigameAction(selectedTeamId, {
+                                      subType: 'AMIDAKUJI_PLACE_RUNG',
+                                      row,
+                                      gap,
+                                    });
+                                  }}
+                                  className="w-full min-h-[54px] py-3 rounded-2xl bg-gradient-to-r from-purple-500 to-cyan-400 hover:from-purple-400 hover:to-cyan-300 disabled:from-slate-800 disabled:to-slate-800 disabled:text-slate-500 text-[#0B0A12] font-black text-base shadow-[0_8px_24px_rgba(0,0,0,0.8)] border-2 border-white/25"
+                                >
+                                  {isG4TimerExpired
+                                    ? '⏰ หมดเวลาแล้ว'
+                                    : pendingAmidakujiRung
+                                    ? `⚡ ยืนยันวางสะพานเชื่อม #${pendingAmidakujiRung.gap + 1} ↕ #${pendingAmidakujiRung.gap + 2}`
+                                    : '⚡ แตะช่อง + เพื่อเลือกตำแหน่งสะพาน'}
+                                </SafeActionButton>
+                              </div>
+                            </div>
+                          )}
                         </div>
                       );
                     })()}
@@ -3839,90 +4212,136 @@ export const TeamController: React.FC = () => {
                       </div>
                     )}
 
-                    {/* Split or Steal */}
-                    {lms.activeMinigame === 'SPLIT_OR_STEAL' && myState.inKillingFloor && !myState.isGhost && (
-                      <div className="rounded-3xl bg-slate-900 border-2 border-amber-400 p-5 text-center space-y-3">
-                        <h3 className="text-lg font-black text-amber-300">
-                          🤝 หักหลังแบ่งสมบัติ (Split or Steal)
-                        </h3>
-                        <div className="grid grid-cols-1 gap-3">
-                          <SafeActionButton
-                            type="button"
-                            disabled={isAnyActionPending}
-                            loadingText="กำลังส่งคำตอบ..."
-                            onClick={() =>
-                              lmsMinigameAction(selectedTeamId, {
-                                subType: 'SPLIT_STEAL',
-                                choice: 'SPLIT',
-                              })
-                            }
-                            className={`py-4 rounded-2xl border-2 font-black text-base flex items-center justify-center gap-2 disabled:opacity-60 ${
-                              lms.splitStealPicks[selectedTeamId] === 'SPLIT'
-                                ? 'bg-emerald-500 text-black border-white'
-                                : 'bg-emerald-950 text-emerald-200 border-emerald-500'
-                            }`}
-                          >
-                            🤝 จับมือรอดไปด้วยกัน (SPLIT)
-                          </SafeActionButton>
-                          <SafeActionButton
-                            type="button"
-                            disabled={isAnyActionPending}
-                            loadingText="กำลังส่งคำตอบ..."
-                            onClick={() =>
-                              lmsMinigameAction(selectedTeamId, {
-                                subType: 'SPLIT_STEAL',
-                                choice: 'STEAL',
-                              })
-                            }
-                            className={`py-4 rounded-2xl border-2 font-black text-base flex items-center justify-center gap-2 disabled:opacity-60 ${
-                              lms.splitStealPicks[selectedTeamId] === 'STEAL'
-                                ? 'bg-red-600 text-white border-yellow-300'
-                                : 'bg-red-950 text-red-200 border-red-500'
-                            }`}
-                          >
-                            🗡️ แทงข้างหลัง! (STEAL +300 ฿)
-                          </SafeActionButton>
+                    {/* Split or Steal (2-step Select -> Confirm + strict 0s lock) */}
+                    {lms.activeMinigame === 'SPLIT_OR_STEAL' && myState.inKillingFloor && !myState.isGhost && (() => {
+                      const lockedChoice = lms.splitStealPicks?.[selectedTeamId];
+                      const activeChoice = lockedChoice || splitStealDraft;
+                      return (
+                        <div className="rounded-3xl bg-slate-900 border-2 border-amber-400 p-5 text-center space-y-3">
+                          <h3 className="text-lg font-black text-amber-300">
+                            🤝 หักหลังแบ่งสมบัติ (Split or Steal)
+                          </h3>
+                          {lockedChoice ? (
+                            <div className="rounded-2xl bg-emerald-950/75 border-2 border-emerald-400 p-4 text-center space-y-1">
+                              <div className="text-lg font-black text-emerald-200">
+                                🔒 ยืนยันแล้ว: {lockedChoice === 'SPLIT' ? '🤝 SPLIT' : '🗡️ STEAL'}
+                              </div>
+                              <div className="text-xs font-bold text-emerald-100/80">
+                                รอเฉลยพร้อมกันบนจอใหญ่...
+                              </div>
+                            </div>
+                          ) : (
+                            <>
+                              <div className="grid grid-cols-1 gap-3">
+                                <button
+                                  type="button"
+                                  disabled={isG4TimerExpired || isAnyActionPending}
+                                  onClick={() => setSplitStealDraft('SPLIT')}
+                                  className={`py-4 rounded-2xl border-2 font-black text-base flex items-center justify-center gap-2 transition disabled:opacity-50 disabled:cursor-not-allowed ${
+                                    activeChoice === 'SPLIT'
+                                      ? 'bg-emerald-500 text-black border-white shadow-lg'
+                                      : 'bg-emerald-950 text-emerald-200 border-emerald-500'
+                                  }`}
+                                >
+                                  🤝 จับมือรอดไปด้วยกัน (SPLIT)
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={isG4TimerExpired || isAnyActionPending}
+                                  onClick={() => setSplitStealDraft('STEAL')}
+                                  className={`py-4 rounded-2xl border-2 font-black text-base flex items-center justify-center gap-2 transition disabled:opacity-50 disabled:cursor-not-allowed ${
+                                    activeChoice === 'STEAL'
+                                      ? 'bg-red-600 text-white border-yellow-300 shadow-lg'
+                                      : 'bg-red-950 text-red-200 border-red-500'
+                                  }`}
+                                >
+                                  🗡️ แทงข้างหลัง! (STEAL +300 ฿)
+                                </button>
+                              </div>
+                              <SafeActionButton
+                                type="button"
+                                disabled={!splitStealDraft || isG4TimerExpired || isAnyActionPending}
+                                loadingText="กำลังยืนยันคำตอบ..."
+                                onClick={() => {
+                                  if (!splitStealDraft || isG4TimerExpired) return;
+                                  lmsMinigameAction(selectedTeamId, {
+                                    subType: 'SPLIT_STEAL',
+                                    choice: splitStealDraft,
+                                  });
+                                }}
+                                className="w-full min-h-[52px] py-3 rounded-2xl bg-[#F6C76A] hover:bg-[#C89D54] disabled:bg-slate-800 disabled:text-slate-500 text-[#120D0D] font-black text-base shadow-lg"
+                              >
+                                {isG4TimerExpired ? '⏰ หมดเวลาส่งคำตอบแล้ว' : '✅ ยืนยันคำตอบ'}
+                              </SafeActionButton>
+                            </>
+                          )}
                         </div>
-                      </div>
-                    )}
+                      );
+                    })()}
 
-                    {/* Split or Steal: Safe & Ghost Spectator Prediction (+100 ฿) */}
-                    {lms.activeMinigame === 'SPLIT_OR_STEAL' && (!myState.inKillingFloor || myState.isGhost) && (
-                      <div className="rounded-3xl bg-[#2B1B24] border-2 border-[#C89D54] p-5 text-center space-y-3">
-                        <h3 className="text-lg font-black text-[#F6C76A]">
-                          🔮 ทายผลลานประหาร (ทายถูก +100 ฿!)
-                        </h3>
-                        <div className="grid grid-cols-1 gap-2.5">
-                          {(
-                            [
-                              { id: 'ALL_SPLIT', label: '🤝 แบ่งกันหมด (All Split)' },
-                              { id: 'MIXED', label: '🗡️ มีคนหักหลัง (Mixed Split & Steal)' },
-                              { id: 'ALL_STEAL', label: '💥 แย่งชนกันยับ (All Steal)' },
-                            ] as const
-                          ).map((opt) => (
-                            <SafeActionButton
-                              key={opt.id}
-                              type="button"
-                              disabled={isAnyActionPending}
-                              loadingText="กำลังส่งคำทาย..."
-                              onClick={() =>
-                                lmsMinigameAction(selectedTeamId, {
-                                  subType: 'SPLIT_STEAL_PREDICT',
-                                  prediction: opt.id,
-                                })
-                              }
-                              className={`min-h-[50px] py-3 px-4 rounded-2xl border-2 font-black text-sm flex items-center justify-center gap-2 disabled:opacity-60 ${
-                                lms.splitStealPredictions?.[selectedTeamId] === opt.id
-                                  ? 'bg-[#F6C76A] text-[#120D0D] border-white'
-                                  : 'bg-slate-900 text-[#FFF6EA] border-[#C89D54]/50'
-                              }`}
-                            >
-                              {opt.label}
-                            </SafeActionButton>
-                          ))}
+                    {/* Split or Steal: Safe & Ghost Spectator Prediction (+100 ฿, 2-step Confirm) */}
+                    {lms.activeMinigame === 'SPLIT_OR_STEAL' && (!myState.inKillingFloor || myState.isGhost) && (() => {
+                      const lockedPred = lms.splitStealPredictions?.[selectedTeamId];
+                      const activePred = lockedPred || splitStealPredictDraft;
+                      return (
+                        <div className="rounded-3xl bg-[#2B1B24] border-2 border-[#C89D54] p-5 text-center space-y-3">
+                          <h3 className="text-lg font-black text-[#F6C76A]">
+                            🔮 ทายผลลานประหาร (ทายถูก +100 ฿!)
+                          </h3>
+                          {lockedPred ? (
+                            <div className="rounded-2xl bg-emerald-950/75 border-2 border-emerald-400 p-4 text-center space-y-1">
+                              <div className="text-base font-black text-emerald-200">
+                                🔒 ยืนยันคำทายแล้ว!
+                              </div>
+                              <div className="text-xs font-bold text-emerald-100/80">
+                                รอเฉลยพร้อมกันบนจอใหญ่...
+                              </div>
+                            </div>
+                          ) : (
+                            <>
+                              <div className="grid grid-cols-1 gap-2.5">
+                                {(
+                                  [
+                                    { id: 'ALL_SPLIT', label: '🤝 แบ่งกันหมด (All Split)' },
+                                    { id: 'MIXED', label: '🗡️ มีคนหักหลัง (Mixed Split & Steal)' },
+                                    { id: 'ALL_STEAL', label: '💥 แย่งชนกันยับ (All Steal)' },
+                                  ] as const
+                                ).map((opt) => (
+                                  <button
+                                    key={opt.id}
+                                    type="button"
+                                    disabled={isG4TimerExpired || isAnyActionPending}
+                                    onClick={() => setSplitStealPredictDraft(opt.id)}
+                                    className={`min-h-[50px] py-3 px-4 rounded-2xl border-2 font-black text-sm flex items-center justify-center gap-2 transition disabled:opacity-50 disabled:cursor-not-allowed ${
+                                      activePred === opt.id
+                                        ? 'bg-[#F6C76A] text-[#120D0D] border-white shadow-lg'
+                                        : 'bg-slate-900 text-[#FFF6EA] border-[#C89D54]/50'
+                                    }`}
+                                  >
+                                    {opt.label}
+                                  </button>
+                                ))}
+                              </div>
+                              <SafeActionButton
+                                type="button"
+                                disabled={!splitStealPredictDraft || isG4TimerExpired || isAnyActionPending}
+                                loadingText="กำลังยืนยันคำทาย..."
+                                onClick={() => {
+                                  if (!splitStealPredictDraft || isG4TimerExpired) return;
+                                  lmsMinigameAction(selectedTeamId, {
+                                    subType: 'SPLIT_STEAL_PREDICT',
+                                    prediction: splitStealPredictDraft,
+                                  });
+                                }}
+                                className="w-full min-h-[50px] py-3 rounded-2xl bg-[#F6C76A] hover:bg-[#C89D54] disabled:bg-slate-800 disabled:text-slate-500 text-[#120D0D] font-black text-base shadow-lg"
+                              >
+                                {isG4TimerExpired ? '⏰ หมดเวลาส่งคำทายแล้ว' : '✅ ยืนยันคำตอบ'}
+                              </SafeActionButton>
+                            </>
+                          )}
                         </div>
-                      </div>
-                    )}
+                      );
+                    })()}
 
                     {(((lms.activeMinigame === 'DARE_VOTE' && myState.inKillingFloor && !lms.dareTieBreakerActive) ||
                       (lms.activeMinigame === 'DARE_VOTE' && lms.dareTieBreakerActive && (!myState.inKillingFloor || myState.isGhost)))) && (
@@ -3962,12 +4381,51 @@ export const TeamController: React.FC = () => {
                   const hiddenIdx = restricted
                     ? lms.part2HiddenStatementByTeam?.[selectedTeamId] ?? 0
                     : null;
+                  const visibleStatements = statements.filter((st) => hiddenIdx !== st.index);
+                  const allVisibleAnswered =
+                    visibleStatements.length > 0 &&
+                    visibleStatements.every((st) => typeof part2Answers[st.index] === 'boolean');
+                  const trueIndices = visibleStatements
+                    .filter((st) => part2Answers[st.index] === true)
+                    .map((st) => st.index);
                   const unlocked =
                     (lms.phase === 'PART2_QUESTION' || lms.phase === 'PART2_CLUE') &&
-                    round.status === 'ACTIVE';
+                    round.status === 'ACTIVE' &&
+                    !isG4TimerExpired;
+                  const krampusGap = Math.max(
+                    0,
+                    Math.round((myState.step - lms.krampusStep) * 10) / 10
+                  );
 
                   return (
-                  <div className="flex-1 flex flex-col justify-between gap-3">
+                  <div className="flex-1 flex flex-col justify-between gap-3 pb-24">
+                    {/* Top Status Strip */}
+                    <div className="rounded-2xl bg-[#1E1418] border border-[#C89D54]/60 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs font-black">
+                      <span
+                        className={`px-2.5 py-1 rounded-full ${
+                          myState.isGhost && !restricted
+                            ? 'bg-sky-950 text-sky-200 border border-sky-400/60'
+                            : myState.isGhost && restricted
+                            ? 'bg-purple-950 text-purple-200 border border-purple-400/60'
+                            : 'bg-emerald-950 text-emerald-200 border border-emerald-400/60'
+                        }`}
+                      >
+                        {myState.isGhost && !restricted
+                          ? '👻 วิญญาณ · เลือก 3 ข้อ'
+                          : myState.isGhost && restricted
+                          ? '🌫️ วิญญาณติดหมอก · เลือก 2 ข้อ'
+                          : '🟢 ร่างมีชีวิต · เลือก 2 ข้อ'}
+                      </span>
+                      <div className="flex items-center gap-2">
+                        <span className="px-2.5 py-1 rounded-full bg-amber-400/15 text-[#F6C76A] border border-[#C89D54]/50 tabular-nums">
+                          ขั้นที่ {myState.step}/25
+                        </span>
+                        <span className="px-2.5 py-1 rounded-full bg-rose-950/80 text-rose-200 border border-rose-500/50 tabular-nums">
+                          👹 ห่าง Krampus {krampusGap} ขั้น
+                        </span>
+                      </div>
+                    </div>
+
                     {lms.phase !== 'CHAMPION' && round.questionText && (
                       <div className="rounded-2xl bg-[#1E1418] border-2 border-[#C89D54] p-4 space-y-1.5">
                         {p2Q.clueText && (
@@ -3977,13 +4435,6 @@ export const TeamController: React.FC = () => {
                         )}
                         <div className="text-base md:text-lg font-black text-[#FFF6EA] leading-snug">
                           {p2Q.questionText}
-                        </div>
-                        <div className="text-[11px] font-bold text-[#E6D8C6]/80">
-                          {myState.isGhost && !restricted
-                            ? '👻 คุณเป็นวิญญาณ — เห็นครบทั้ง 3 ข้อ (สูงสุด +3 ขั้น!)'
-                            : myState.isGhost && restricted
-                            ? '🌫️ วิญญาณติดหมอกมืด — ถูกปิด 1 ข้อ (สูงสุด +2 ขั้น)'
-                            : '🧑 คนเป็น — เห็น 2 ข้อ (สูงสุด +2 ขั้น) • ติ๊กเฉพาะข้อที่เป็น "จริง"'}
                         </div>
                       </div>
                     )}
@@ -4012,10 +4463,10 @@ export const TeamController: React.FC = () => {
                         <div className="text-2xl font-black text-white">กำลังส่งคำตอบ...</div>
                       </div>
                     ) : (
-                      <div className="space-y-2.5 pb-6">
+                      <div className="space-y-3">
                         {statements.map((st) => {
                           const isHidden = hiddenIdx === st.index;
-                          const isChecked = part2Checked.includes(st.index);
+                          const choice = part2Answers[st.index];
                           if (isHidden) {
                             return (
                               <div
@@ -4028,60 +4479,79 @@ export const TeamController: React.FC = () => {
                             );
                           }
                           return (
-                            <button
+                            <div
                               key={st.index}
-                              type="button"
-                              disabled={!unlocked}
-                              onClick={() => {
-                                setPart2Checked((prev) =>
-                                  prev.includes(st.index)
-                                    ? prev.filter((x) => x !== st.index)
-                                    : [...prev, st.index]
-                                );
-                              }}
-                              className={`w-full p-4 rounded-2xl border-2 text-left transition flex items-start gap-3 cursor-pointer ${
+                              className={`w-full p-4 rounded-2xl border-2 transition space-y-3 ${
                                 !unlocked
-                                  ? 'bg-slate-900 border-slate-700 text-slate-500 cursor-not-allowed opacity-70'
-                                  : isChecked
-                                  ? 'bg-emerald-950/90 border-emerald-400 text-[#FFF6EA] shadow'
-                                  : 'bg-[#2B1B24] border-[#C89D54]/60 text-[#F3E8D2] hover:border-[#F6C76A]'
+                                  ? 'bg-slate-900/80 border-slate-700 text-slate-400 opacity-75'
+                                  : typeof choice === 'boolean'
+                                  ? 'bg-[#2B1B24] border-[#F6C76A] text-[#FFF6EA] shadow-lg'
+                                  : 'bg-[#22161C] border-[#C89D54]/50 text-[#F3E8D2]'
                               }`}
                             >
-                              <span
-                                className={`w-7 h-7 rounded-lg border-2 flex items-center justify-center font-black text-sm shrink-0 mt-0.5 ${
-                                  isChecked
-                                    ? 'bg-emerald-400 border-white text-[#120D0D]'
-                                    : 'bg-[#120D0D] border-[#C89D54] text-[#F6C76A]'
-                                }`}
-                              >
-                                {isChecked ? '✓' : st.index + 1}
-                              </span>
-                              <div className="flex-1">
-                                <div className="text-xs font-black text-[#F6C76A]">
-                                  ข้อ {st.index + 1} {isChecked ? '(เลือก: จริง ✓)' : '(ไม่ได้ติ๊ก: เท็จ)'}
-                                </div>
-                                <div className="text-sm md:text-base font-bold leading-snug mt-0.5">
+                              <div className="flex items-start gap-2.5">
+                                <span className="w-7 h-7 rounded-lg bg-[#120D0D] border border-[#C89D54] text-[#F6C76A] font-black text-sm flex items-center justify-center shrink-0 mt-0.5">
+                                  {st.index + 1}
+                                </span>
+                                <div className="text-sm md:text-base font-bold leading-snug flex-1">
                                   {st.text}
                                 </div>
                               </div>
-                            </button>
+                              <div className="grid grid-cols-2 gap-2.5">
+                                <button
+                                  type="button"
+                                  disabled={!unlocked}
+                                  onClick={() =>
+                                    setPart2Answers((prev) => ({ ...prev, [st.index]: true }))
+                                  }
+                                  className={`min-h-[48px] py-2.5 rounded-xl border-2 font-black text-sm transition cursor-pointer disabled:cursor-not-allowed ${
+                                    choice === true
+                                      ? 'bg-emerald-500 text-slate-950 border-white shadow-[0_0_16px_rgba(16,185,129,0.55)]'
+                                      : 'bg-emerald-950/50 text-emerald-200 border-emerald-500/50 hover:border-emerald-300'
+                                  }`}
+                                >
+                                  ✅ จริง
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={!unlocked}
+                                  onClick={() =>
+                                    setPart2Answers((prev) => ({ ...prev, [st.index]: false }))
+                                  }
+                                  className={`min-h-[48px] py-2.5 rounded-xl border-2 font-black text-sm transition cursor-pointer disabled:cursor-not-allowed ${
+                                    choice === false
+                                      ? 'bg-rose-500 text-white border-white shadow-[0_0_16px_rgba(244,63,94,0.55)]'
+                                      : 'bg-rose-950/50 text-rose-200 border-rose-500/50 hover:border-rose-300'
+                                  }`}
+                                >
+                                  ❌ เท็จ
+                                </button>
+                              </div>
+                            </div>
                           );
                         })}
 
-                        <SafeActionButton
-                          type="button"
-                          disabled={!unlocked || isAnyActionPending}
-                          loadingText="กำลังส่งคำตอบ..."
-                          onClick={() =>
-                            submitTeamAnswer(
-                              selectedTeamId,
-                              part2Checked.length === 0 ? 'NONE' : part2Checked.join(',')
-                            )
-                          }
-                          className="w-full min-h-[54px] py-3.5 rounded-2xl bg-[#F6C76A] hover:bg-[#C89D54] disabled:bg-slate-800 disabled:text-slate-500 text-[#120D0D] font-black text-lg shadow-lg"
-                        >
-                          ✅ ส่งคำตอบ (เลือกจริง {part2Checked.length} ข้อ)
-                        </SafeActionButton>
+                        <div className="sticky bottom-2 z-20 pt-2">
+                          <SafeActionButton
+                            type="button"
+                            disabled={!unlocked || !allVisibleAnswered || isAnyActionPending}
+                            loadingText="กำลังส่งคำตอบ..."
+                            onClick={() => {
+                              if (!unlocked || !allVisibleAnswered) return;
+                              submitTeamAnswer(
+                                selectedTeamId,
+                                trueIndices.length === 0 ? 'NONE' : trueIndices.join(',')
+                              );
+                            }}
+                            className="w-full min-h-[56px] py-3.5 rounded-2xl bg-[#F6C76A] hover:bg-[#C89D54] disabled:bg-slate-800 disabled:text-slate-500 text-[#120D0D] font-black text-lg shadow-[0_8px_24px_rgba(0,0,0,0.85)] border-2 border-[#FFF6EA]/30"
+                          >
+                            {isG4TimerExpired
+                              ? '⏰ หมดเวลาส่งคำตอบแล้ว'
+                              : !allVisibleAnswered
+                              ? `🔒 กรุณาเลือก จริง/เท็จ ให้ครบ (${Object.keys(part2Answers).filter((k) => visibleStatements.some((s) => s.index === Number(k))).length}/${visibleStatements.length})`
+                              : '🔒 ยืนยันคำตอบ'}
+                          </SafeActionButton>
+                        </div>
                       </div>
                     )}
                   </div>
