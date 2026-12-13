@@ -6,11 +6,15 @@ import {
   getDatabase,
   off,
   onChildAdded,
+  onChildChanged,
   onValue,
   ref,
   remove,
+  serverTimestamp,
   set,
 } from 'firebase/database';
+
+let firebaseAppSeq = 0;
 import {
   ChoiceOption,
   Chrono22Phase,
@@ -1460,6 +1464,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
           {
             eventJson: JSON.stringify(event),
             timestamp: Date.now(),
+            serverTs: serverTimestamp(),
           }
         ).catch(() => {
           setActionSyncError('ส่งคำสั่งขึ้น Firebase ไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่อีกครั้ง');
@@ -1612,7 +1617,11 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (isFirebaseCloudActiveRef.current && firebaseDbRef.current) {
         set(
           ref(firebaseDbRef.current, `rooms/krampus_eve_room/acks/${actionId}`),
-          JSON.parse(JSON.stringify({ ...payload, timestamp: Date.now() }))
+          {
+            ...JSON.parse(JSON.stringify(payload)),
+            timestamp: Date.now(),
+            serverTs: serverTimestamp(),
+          }
         ).catch(() => {});
       } else {
         supaChannelRef.current
@@ -1635,7 +1644,11 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (isFirebaseCloudActiveRef.current && firebaseDbRef.current) {
         set(
           ref(firebaseDbRef.current, `rooms/krampus_eve_room/rejections/${actionId}`),
-          JSON.parse(JSON.stringify({ ...payload, timestamp: Date.now() }))
+          {
+            ...JSON.parse(JSON.stringify(payload)),
+            timestamp: Date.now(),
+            serverTs: serverTimestamp(),
+          }
         ).catch(() => {});
       } else {
         supaChannelRef.current
@@ -1970,18 +1983,26 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     // 3A. FIREBASE REALTIME DATABASE TRANSPORT (Primary — 10 GB/mo free quota + instant snapshot hydration)
     if (isFirebase) {
       let app: FirebaseApp | null = null;
+      let pruneReceiptsTimer: ReturnType<typeof setInterval> | null = null;
       try {
+        const uniqueAppName = `krampus-${++firebaseAppSeq}-${Math.random().toString(36).slice(2, 7)}`;
         app = initializeApp(
           {
             databaseURL: cleanUrl.replace(/\/$/, ''),
             ...(supabaseConfig.anonKey ? { apiKey: supabaseConfig.anonKey.trim() } : {}),
           },
-          `krampus_rtdb_${Date.now()}`
+          uniqueAppName
         );
         const db = getDatabase(app);
         firebaseDbRef.current = db;
         setConnectionMode('FIREBASE_CLOUD');
         setIsConnected(true);
+
+        const serverOffsetRef = ref(db, '.info/serverTimeOffset');
+        const serverTimeOffsetRef = { current: 0 };
+        let serverOffsetReady = false;
+        let hostAttachedServerTime = 0;
+        const getRtdbServerNow = () => Date.now() + serverTimeOffsetRef.current;
 
         const stateSyncRef = ref(db, 'rooms/krampus_eve_room/stateSync');
         const requestStateRef = ref(db, 'rooms/krampus_eve_room/requestState');
@@ -1989,6 +2010,53 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         const acksRef = ref(db, 'rooms/krampus_eve_room/acks');
         const rejectionsRef = ref(db, 'rooms/krampus_eve_room/rejections');
         const cloudSwitchRef = ref(db, 'rooms/krampus_eve_room/activeCloudConfig');
+
+        const pruneOldReceipts = () => {
+          if (unmounted || clientRoleRef.current !== 'HOST' || !serverOffsetReady) return;
+          const nowServer = getRtdbServerNow();
+          const pruneNode = (nodeRef: ReturnType<typeof ref>) => {
+            onValue(
+              nodeRef,
+              (snap) => {
+                if (unmounted || !snap.exists()) return;
+                const entries = snap.val() as Record<
+                  string,
+                  { serverTs?: number; timestamp?: number } | null
+                >;
+                if (!entries || typeof entries !== 'object') return;
+                for (const [key, entry] of Object.entries(entries)) {
+                  if (!entry) continue;
+                  const entryServerTs = typeof entry.serverTs === 'number' ? entry.serverTs : 0;
+                  const isExpired =
+                    entryServerTs > 0
+                      ? nowServer - entryServerTs > 30000
+                      : typeof entry.timestamp === 'number' &&
+                        Date.now() - entry.timestamp > 30000;
+                  if (isExpired) {
+                    remove(ref(db, `${nodeRef.key ? `rooms/krampus_eve_room/${nodeRef.key}` : ''}/${key}`)).catch(
+                      () => {}
+                    );
+                  }
+                }
+              },
+              { onlyOnce: true }
+            );
+          };
+          pruneNode(acksRef);
+          pruneNode(rejectionsRef);
+        };
+
+        onValue(serverOffsetRef, (snap) => {
+          if (unmounted) return;
+          serverTimeOffsetRef.current = Number(snap.val() ?? 0);
+          if (!serverOffsetReady) {
+            serverOffsetReady = true;
+            hostAttachedServerTime = getRtdbServerNow();
+            if (clientRoleRef.current === 'HOST') {
+              pruneOldReceipts();
+            }
+          }
+        });
 
         const flushFirebaseHostSync = () => {
           if (unmounted || clientRoleRef.current !== 'HOST') return;
@@ -2023,6 +2091,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         };
 
         if (clientRoleRef.current === 'HOST') {
+          pruneReceiptsTimer = setInterval(pruneOldReceipts, 30000);
+
           // Ensure Host stateVersion strictly exceeds any prior stateVersion stored in Firebase
           onValue(
             stateSyncRef,
@@ -2062,10 +2132,17 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
             } else if (rawVal?.teamId && rawVal?.type) {
               ev = rawVal as PlayerActionEvent;
             }
-            const ts = Number(rawVal?.timestamp || ev?.clientTimestamp || 0);
+            const entryTs = Number(rawVal?.serverTs || rawVal?.timestamp || ev?.clientTimestamp || 0);
+            const nowServer = getRtdbServerNow();
+            const isStaleQueued = serverOffsetReady
+              ? entryTs > 0 && entryTs < hostAttachedServerTime - 5000
+              : entryTs === 0;
             const isStaleHeartbeat =
-              ev?.type === 'PLAYER_HEARTBEAT' && ts > 0 && Date.now() - ts > 15000;
-            if (ev && ev.teamId && ev.type && !isStaleHeartbeat) {
+              serverOffsetReady &&
+              ev?.type === 'PLAYER_HEARTBEAT' &&
+              entryTs > 0 &&
+              nowServer - entryTs > 15000;
+            if (ev && ev.teamId && ev.type && !isStaleQueued && !isStaleHeartbeat) {
               handleIncomingPlayerActionRef.current(ev);
             }
             remove(snap.ref).catch(() => {});
@@ -2087,7 +2164,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
               applyIncomingStateRef.current(incomingState, payload.serverNow);
             }
           });
-          onChildAdded(acksRef, (snap) => {
+          const handleAckSnap = (snap: { val: () => { actionId?: string } | null; ref: ReturnType<typeof ref> }) => {
             if (unmounted) return;
             const ack = snap.val();
             if (ack?.actionId) {
@@ -2098,8 +2175,11 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
                 remove(snap.ref).catch(() => {});
               }
             }
-          });
-          onChildAdded(rejectionsRef, (snap) => {
+          };
+          onChildAdded(acksRef, handleAckSnap);
+          onChildChanged(acksRef, handleAckSnap);
+
+          const handleRejSnap = (snap: { val: () => { actionId?: string; teamId?: TeamId; reason?: string } | null; ref: ReturnType<typeof ref> }) => {
             if (unmounted) return;
             const rej = snap.val();
             if (rej?.actionId) {
@@ -2109,7 +2189,10 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
                 remove(snap.ref).catch(() => {});
               }
             }
-          });
+          };
+          onChildAdded(rejectionsRef, handleRejSnap);
+          onChildChanged(rejectionsRef, handleRejSnap);
+
           onValue(cloudSwitchRef, (snap) => {
             if (unmounted || clientRoleRef.current === 'HOST') return;
             const remoteCfg = snap.val() as (SupabaseConfig & { updatedAt?: number }) | null;
@@ -2140,10 +2223,15 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return () => {
           unmounted = true;
           clearBackoffTimer();
+          if (pruneReceiptsTimer) {
+            clearInterval(pruneReceiptsTimer);
+            pruneReceiptsTimer = null;
+          }
           if (requestStateTrailingTimerRef.current) {
             clearTimeout(requestStateTrailingTimerRef.current);
             requestStateTrailingTimerRef.current = null;
           }
+          off(serverOffsetRef);
           off(stateSyncRef);
           off(requestStateRef);
           off(playerActionsRef);
@@ -2156,6 +2244,10 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
           }
         };
       } catch {
+        if (pruneReceiptsTimer) {
+          clearInterval(pruneReceiptsTimer);
+          pruneReceiptsTimer = null;
+        }
         firebaseDbRef.current = null;
         if (app) {
           deleteApp(app).catch(() => {});
@@ -3688,15 +3780,15 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
           ...prev.round,
           presetId: updatedPreset.id,
           title: updatedPreset.title,
-          subtitle: updatedPreset.subtitle,
+          subtitle: updatedPreset.subtitle || prev.round.subtitle,
           questionText: updatedPreset.questionText,
-          choiceCount: updatedPreset.choiceCount,
-          choices: updatedPreset.choices.map((c, idx) => ({
+          choiceCount: updatedPreset.choiceCount ?? prev.round.choiceCount,
+          choices: (updatedPreset.choices || []).map((c, idx) => ({
             ...c,
             isOpened: prev.round.choices[idx]?.isOpened ?? false,
           })),
-          correctChoices: updatedPreset.correctChoices,
-          trapChoices: updatedPreset.trapChoices,
+          correctChoices: updatedPreset.correctChoices || [],
+          trapChoices: updatedPreset.trapChoices || [],
         },
       };
     });
@@ -4928,7 +5020,12 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (candidates.length > 0) {
         const picked = candidates[Math.floor(Math.random() * candidates.length)];
         const next = structuredClone(prev);
-        applyLmsMiseryPull(next, lms.miseryPullTeamId, picked, now);
+        if (next.round.lastMan?.teamStates?.[picked]) {
+          next.round.lastMan.teamStates[picked].inKillingFloor = true;
+          next.round.lastMan.phase = 'PART1_BLACK_MARKET';
+          next.round.lastMan.miseryPullTeamId = null;
+          next.round.lastMan.miseryEndsAt = null;
+        }
         return next;
       }
       lms.phase = 'PART1_BLACK_MARKET';
@@ -5693,7 +5790,6 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
               selectedDatasetId: null,
               phase: 'TOPIC_SELECT',
               prepEndsAt: null,
-              bufferEndsAt: null,
               assignments: [],
               revealSlots: [],
               mysterySpotlightActive: false,
@@ -5790,7 +5886,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const ensureTeamSessionTokens = useCallback(() => {
     if (clientRoleRef.current !== 'HOST') return;
     const prev = stateRef.current;
-    const existing = prev.teamSessionTokens || {};
+    const existing: Partial<Record<TeamId, string>> = prev.teamSessionTokens || {};
     const hasAllTokens = TEAM_ORDER.every((tid) => Boolean(existing[tid]));
     if (hasAllTokens) return;
     const defaults = createInitialTeamSessionTokens();
@@ -6029,7 +6125,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
           if (next.round.gameStage === 'TIMEJINX' && next.round.chronoSubRound === 'CHRONO_SUB2_TRAP') {
             next.round.chronoPhase = 'YEAR_GUESS';
           } else if (next.round.gameStage === 'TRIVIA_MURDER' && next.round.lastMan) {
-            if (next.round.lastMan.phase === 'PART1_MINIGAME' || next.round.lastMan.phase === 'PART1_MINIGAME_RULES') {
+            if (next.round.lastMan.phase === 'PART1_MINIGAME' || next.round.lastMan.phase === 'MINIGAME_RULES') {
               next.round.lastMan.phase = 'PART1_TRIVIA';
               next.round.lastMan.part1Round = Math.min(5, (next.round.lastMan.part1Round || 1) + 1);
             } else if (next.round.lastMan.phase.startsWith('PART2_')) {

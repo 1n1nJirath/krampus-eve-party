@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { ChevronLeft, ChevronRight, Play } from 'lucide-react';
 import { RoundConfig } from '../types/game';
 import { MANOR_ASSETS } from '../config/manorAssets';
+import { KRAMPUS_SPRITES } from '../utils/krampusSprites';
 import { Game4CastleBackdrop } from './Game4CastleBackdrop';
 
 export type Game4RuleSlideId =
@@ -493,10 +494,19 @@ export const Game4RulesOverlay: React.FC<Game4RulesOverlayProps> = ({ round, onC
             &ldquo;{slide.krampusQuote}&rdquo;
           </div>
           <img
-            src={MANOR_ASSETS.characters.krampusHost}
-            onError={(e) => {
-              e.currentTarget.src = '/art/krampus.png';
-            }}
+            src={
+              slide.id === 'DEATH_DICE'
+                ? KRAMPUS_SPRITES.dice
+                : slide.id === 'POISONED_WINE'
+                ? KRAMPUS_SPRITES.poison
+                : slide.id === 'AMIDAKUJI'
+                ? KRAMPUS_SPRITES.lantern
+                : slide.id === 'SPLIT_OR_STEAL'
+                ? KRAMPUS_SPRITES.gold
+                : slide.id === 'PART2_STAIRCASE'
+                ? KRAMPUS_SPRITES.chase
+                : KRAMPUS_SPRITES.gavel
+            }
             alt="Krampus"
             className="h-28 md:h-40 w-auto object-contain"
             style={{ filter: 'drop-shadow(0 8px 24px rgba(0,0,0,0.9))' }}

@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { MANOR_ASSETS } from '../config/manorAssets';
+import { KRAMPUS_SPRITES } from '../utils/krampusSprites';
 import { LastManStandingState, Team, TeamId } from '../types/game';
 import { soundFX } from '../utils/sound';
 import { Dice3DCube } from './Dice3DCube';
@@ -235,10 +236,10 @@ export const DeathDiceRitualStage: React.FC<DeathDiceRitualStageProps> = ({
 
       {/* UPPER ALTAR: Krampus's 2 Oversized Cursed Dice (Blood Die + Illusion Die) */}
       <div className="relative z-10 flex-1 min-h-0 flex items-center justify-center gap-[3.5vw]">
-        {/* Krampus Host Mascot */}
+        {/* Krampus Host Mascot (Death Dice = dice) */}
         <div className="hidden lg:flex flex-col items-center shrink-0">
           <img
-            src={MANOR_ASSETS.characters.krampusHost}
+            src={KRAMPUS_SPRITES.dice}
             alt="ครามปุส"
             className="h-[22vh] max-h-[210px] w-auto object-contain drop-shadow-[0_14px_26px_rgba(0,0,0,0.95)]"
           />

@@ -79,6 +79,7 @@ import { PoisonedWineTable } from '../components/PoisonedWineTable';
 import { AmidakujiBoard } from '../components/AmidakujiBoard';
 import { GAME4_ASSETS } from '../config/game4Assets';
 import { MANOR_ASSETS } from '../config/manorAssets';
+import { KRAMPUS_SPRITES, KrampusPose, resolveKrampusWithUrgency } from '../utils/krampusSprites';
 import {
   calculateOfflineChronoScores,
   CHRONO_WHEEL_WEDGES,
@@ -826,7 +827,69 @@ export const ProjectorDisplay: React.FC = () => {
           }`}
         >
           <img
-            src="/assets/art/krampus-host.webp"
+            src={(() => {
+              let pose: KrampusPose = 'gift';
+              const isG4Part2 =
+                round.gameStage === 'TRIVIA_MURDER' &&
+                Boolean(
+                  round.lastMan &&
+                    (round.lastMan.phase.startsWith('PART2_') || round.lastMan.phase === 'CHAMPION')
+                );
+              if (round.gameStage === 'LOBBY') {
+                pose = state.storySlideIndex === 1 ? 'lantern' : 'gift';
+              } else if (round.gameStage === 'POLL_MINE') {
+                const lowTorch = TEAM_ORDER.some((tid) => (teams[tid]?.shields ?? 3) <= 1);
+                if (round.doorsPhase === 'SUMMARY' || round.status === 'REVEALED') {
+                  pose = 'gold';
+                } else if (round.eightDoorsSubRound === 'DOORS_SUB3_ORDER' || lowTorch) {
+                  pose = 'lantern';
+                } else {
+                  pose = 'key';
+                }
+              } else if (round.gameStage === 'TIMEJINX') {
+                if (
+                  round.chronoPhase === 'WHEEL_SPIN' ||
+                  round.chronoPhase === 'EVENT_SPIN' ||
+                  round.chronoPhase === 'EVENT_REVEAL'
+                ) {
+                  pose = 'dice';
+                } else if (round.chronoPhase === 'TRAP_PLACEMENT') {
+                  pose = 'hourglass';
+                } else if (round.chronoSubRound === 'CHRONO_SUB3_CHAIRS' && round.status === 'ACTIVE') {
+                  pose = 'chase';
+                } else {
+                  pose = 'cinema';
+                }
+              } else if (round.gameStage === 'QUIXORT') {
+                if (round.toyFactory?.phase === 'MEMORIZE' || round.toyFactory?.phase === 'SORTING') {
+                  pose = 'hourglass';
+                } else if (round.toyFactory?.phase === 'ROUND_SUMMARY') {
+                  pose = 'gavel';
+                } else {
+                  pose = 'gift';
+                }
+              } else if (round.gameStage === 'TRIVIA_MURDER' && round.lastMan) {
+                const lms = round.lastMan;
+                if (isG4Part2) {
+                  pose = 'chase';
+                } else if (lms.phase === 'PART1_MINIGAME' || lms.phase === 'PART1_MINIGAME_RULES') {
+                  if (lms.activeMinigame === 'POISONED_WINE') pose = 'poison';
+                  else if (lms.activeMinigame === 'DEATH_DICE') pose = 'dice';
+                  else if (lms.activeMinigame === 'AMIDAKUJI') pose = 'lantern';
+                  else if (lms.activeMinigame === 'SPLIT_OR_STEAL') pose = 'gold';
+                  else pose = 'gavel';
+                } else {
+                  pose = 'gavel';
+                }
+              } else if (round.gameStage === 'FINALE') {
+                pose = 'gold';
+              }
+              return resolveKrampusWithUrgency(pose, {
+                isUrgentOrTimeout:
+                  showUrgentRedBorder || (urgentSecLeft !== null && urgentSecLeft <= 10),
+                exemptFromHourglass: isG4Part2,
+              });
+            })()}
             alt="Krampus Mascot"
             onError={() => setKrampusArtFailed(true)}
             className="w-full h-auto object-contain krampus-mascot-img"
@@ -855,7 +918,7 @@ export const ProjectorDisplay: React.FC = () => {
           <div className="max-w-4xl w-full py-4 px-8 rounded-2xl bg-gradient-to-r from-red-950 via-red-700 to-red-950 border-4 border-amber-400 shadow-[0_0_60px_rgba(220,38,38,0.9)] flex items-center justify-center gap-5 text-center">
             {!krampusAngryFailed ? (
               <img
-                src="/assets/art/krampus-angry.webp"
+                src={KRAMPUS_SPRITES.gavel}
                 alt="Angry Krampus"
                 onError={() => setKrampusAngryFailed(true)}
                 className="w-16 h-16 md:w-20 md:h-20 object-contain shrink-0 krampus-mascot-img"
@@ -1101,7 +1164,7 @@ export const ProjectorDisplay: React.FC = () => {
                   <div className="p-8 md:p-10 space-y-6">
                     <div className="flex items-center gap-6">
                       <img
-                        src="/assets/art/krampus-host.webp"
+                        src={KRAMPUS_SPRITES.gift}
                         alt="ครามปุส"
                         className="w-24 h-28 object-contain shrink-0 hidden sm:block drop-shadow-[0_10px_20px_rgba(0,0,0,0.7)]"
                       />
@@ -1557,10 +1620,7 @@ export const ProjectorDisplay: React.FC = () => {
                 {lms.phase === 'KRAMPUS_TWIST' && (
                   <div className="relative z-10 flex-1 flex flex-col items-center justify-center text-center gap-6 px-6">
                     <img
-                      src={MANOR_ASSETS.characters.krampusHost}
-                      onError={(e) => {
-                        e.currentTarget.src = '/art/krampus.png';
-                      }}
+                      src={KRAMPUS_SPRITES.gavel}
                       alt="Krampus"
                       className="h-36 md:h-44 w-auto object-contain transition-opacity duration-300"
                       style={{ filter: 'drop-shadow(0 8px 24px rgba(0,0,0,0.9))' }}
@@ -3518,7 +3578,7 @@ export const ProjectorDisplay: React.FC = () => {
                 &ldquo;ไปเข้าห้องน้ำให้เรียบร้อย เดี๋ยวกลับมาลุยต่อ~&rdquo;
               </div>
               <img
-                src={MANOR_ASSETS.characters.krampusHost}
+                src={KRAMPUS_SPRITES.lantern}
                 alt="Krampus"
                 className="h-28 md:h-36 w-auto object-contain drop-shadow-[0_12px_24px_rgba(0,0,0,0.9)]"
               />

@@ -1,6 +1,7 @@
 import React from 'react';
 import { LastManMinigameId } from '../types/game';
 import { MANOR_ASSETS } from '../config/manorAssets';
+import { KRAMPUS_SPRITES } from '../utils/krampusSprites';
 import { Dice3DCube } from './Dice3DCube';
 
 interface Game4MinigameRulesSlideProps {
@@ -133,7 +134,17 @@ export const Game4MinigameRulesSlide: React.FC<Game4MinigameRulesSlideProps> = (
             “{spec.krampusQuote}”
           </div>
           <img
-            src={MANOR_ASSETS.characters.krampusHost}
+            src={
+              minigameId === 'DEATH_DICE'
+                ? KRAMPUS_SPRITES.dice
+                : minigameId === 'POISONED_WINE'
+                ? KRAMPUS_SPRITES.poison
+                : minigameId === 'AMIDAKUJI'
+                ? KRAMPUS_SPRITES.lantern
+                : minigameId === 'SPLIT_OR_STEAL'
+                ? KRAMPUS_SPRITES.gold
+                : KRAMPUS_SPRITES.gavel
+            }
             alt="ครามปุส"
             className="h-28 md:h-36 w-auto object-contain drop-shadow-[0_10px_22px_rgba(0,0,0,0.95)]"
           />
@@ -174,13 +185,13 @@ export const Game4MinigameRulesSlide: React.FC<Game4MinigameRulesSlideProps> = (
             <>
               <div className="flex items-end justify-center gap-4">
                 <img
-                  src={MANOR_ASSETS.characters.krampusHost}
+                  src={KRAMPUS_SPRITES.lantern}
                   alt="ครามปุส"
                   className="h-24 md:h-32 w-auto object-contain"
                 />
                 <span className="text-3xl font-black text-[#F6C76A] pb-8">⚡</span>
                 <img
-                  src={MANOR_ASSETS.characters.krampusAngryCutout}
+                  src={KRAMPUS_SPRITES.gavel}
                   alt="ครามปุสเงา"
                   className="h-24 md:h-32 w-auto object-contain"
                   style={{ filter: 'drop-shadow(0 0 16px rgba(225,29,72,0.65))' }}

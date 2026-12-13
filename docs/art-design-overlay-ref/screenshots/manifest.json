@@ -1,0 +1,122 @@
+[
+  {
+    "filename": "01-mobile-register.webp",
+    "label": "Mobile /play · ลงทะเบียน 2 ขั้น (ไม่มี emoji picker)",
+    "route": "/play",
+    "bytes": 24338
+  },
+  {
+    "filename": "02-hub-mansion-intro.webp",
+    "label": "Display · หน้าปราสาท 4 มาสคอต + ครามปุส",
+    "route": "/display",
+    "bytes": 56026
+  },
+  {
+    "filename": "03-hub-4-rooms.webp",
+    "label": "Display · แผนที่ 4 ห้องคฤหาสน์ครามปุส",
+    "route": "/display",
+    "bytes": 57782
+  },
+  {
+    "filename": "04-game1-doors.webp",
+    "label": "Display · ห้อง 1 โถงประตู 12 บาน",
+    "route": "/display",
+    "bytes": 85228
+  },
+  {
+    "filename": "05-game2-1-cinema.webp",
+    "label": "Display · ห้อง 2.1 โรงหนังย้อนเวลา + เครื่องฉายตรงกลาง",
+    "route": "/display",
+    "bytes": 66060
+  },
+  {
+    "filename": "06-game2-2-wheel.webp",
+    "label": "Display · ห้อง 2.2 กงล้อ 12 ช่อง",
+    "route": "/display",
+    "bytes": 66462
+  },
+  {
+    "filename": "07-game2-2-killfeed.webp",
+    "label": "Display · ห้อง 2.2 Kill Feed 2 ฝั่ง (ซ้ายไล่จังหวะ / ขวาผลจริง)",
+    "route": "/display",
+    "bytes": 66514
+  },
+  {
+    "filename": "08-game2-3-chairs.webp",
+    "label": "Display · ห้อง 2.3 เก้าอี้โรงหนัง 1–10 (จอตรงไม่เอียง)",
+    "route": "/display",
+    "bytes": 66436
+  },
+  {
+    "filename": "09-game3-category-boxes.webp",
+    "label": "Display · ห้อง 3 กล่องของขวัญ 5 สีแนวนอน",
+    "route": "/display",
+    "bytes": 61550
+  },
+  {
+    "filename": "10-mobile-game3-boxes.webp",
+    "label": "Mobile /play · ห้อง 3 เลือกกล่องของขวัญ 5 สี",
+    "route": "/play",
+    "bytes": 29790
+  },
+  {
+    "filename": "11-game3-conveyor-12boxes.webp",
+    "label": "Display · ห้อง 3 สายพานกล่องของขวัญ 12 สีไม่ซ้ำ",
+    "route": "/display",
+    "bytes": 61680
+  },
+  {
+    "filename": "12-game4-poster-deathdice.webp",
+    "label": "Display · โปสเตอร์อินโทรมินิเกม Death Dice",
+    "route": "/display",
+    "bytes": 24738
+  },
+  {
+    "filename": "13-game4-poster-wine.webp",
+    "label": "Display · โปสเตอร์อินโทรมินิเกม Poisoned Wine",
+    "route": "/display",
+    "bytes": 25282
+  },
+  {
+    "filename": "14-game4-poster-amidakuji.webp",
+    "label": "Display · โปสเตอร์อินโทรมินิเกม Amidakuji",
+    "route": "/display",
+    "bytes": 24392
+  },
+  {
+    "filename": "15-game4-poster-splitsteal.webp",
+    "label": "Display · โปสเตอร์อินโทรมินิเกม Split or Steal",
+    "route": "/display",
+    "bytes": 25052
+  },
+  {
+    "filename": "16-game4-poster-darevote.webp",
+    "label": "Display · โปสเตอร์อินโทรมินิเกม Dare Vote",
+    "route": "/display",
+    "bytes": 24436
+  },
+  {
+    "filename": "17-game4-deathdice-stage.webp",
+    "label": "Display · ห้อง 4 Death Dice Ritual Stage",
+    "route": "/display",
+    "bytes": 69598
+  },
+  {
+    "filename": "18-game4-chase-intro.webp",
+    "label": "Display · ห้อง 4.2 ฉากเปิดเรื่องโดนครามปุสไล่ (Game4ChaseIntro)",
+    "route": "/display",
+    "bytes": 50490
+  },
+  {
+    "filename": "19-game4-part2-reveal.webp",
+    "label": "Display · ห้อง 4.2 เฉลยบันได 25 ขั้น (ผลลัพธ์ใต้บันได)",
+    "route": "/display",
+    "bytes": 57968
+  },
+  {
+    "filename": "20-finale-podium.webp",
+    "label": "Display · Finale แท่นรับรางวัล (FinalePodium)",
+    "route": "/display",
+    "bytes": 90786
+  }
+]

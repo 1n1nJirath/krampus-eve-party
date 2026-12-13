@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { PollMineTurnOutcome, RoundConfig, Team, TeamId } from '../types/game';
 import { getDisplayTeamLabel } from '../logic/adminFlowLogic';
 import { MANOR_ASSETS } from '../config/manorAssets';
+import { KRAMPUS_SPRITES } from '../utils/krampusSprites';
 import { getGame1TeamCharSrc } from './Game1TeamStageHud';
 import { soundFX } from '../utils/sound';
 
@@ -129,10 +130,7 @@ export const PollMineDoorRevealOverlay: React.FC<PollMineDoorRevealOverlayProps>
                   )}
                   {!isCorrect && (
                     <img
-                      src={MANOR_ASSETS.characters.krampusAngryCutout}
-                      onError={(e) => {
-                        e.currentTarget.src = MANOR_ASSETS.characters.krampusHost;
-                      }}
+                      src={outcome.eliminated ? KRAMPUS_SPRITES.gavel : KRAMPUS_SPRITES.chase}
                       alt="Krampus"
                       className="h-44 md:h-52 w-auto object-contain animate-pulse"
                       style={{ filter: 'drop-shadow(0 0 24px rgba(225,29,72,0.9))' }}

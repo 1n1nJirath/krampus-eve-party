@@ -5,6 +5,7 @@ import { getDisplayTeamLabel } from '../logic/adminFlowLogic';
 import { isToyFactoryBlackoutActive, isToyFactoryWildcard } from '../logic/toyFactoryLogic';
 import { computeSecondsLeft } from '../logic/syncLogic';
 import { MANOR_ASSETS } from '../config/manorAssets';
+import { KRAMPUS_SPRITES } from '../utils/krampusSprites';
 import '../styles/manorElements.css';
 
 interface Game3ToyFactoryDisplayProps {
@@ -324,7 +325,15 @@ export const Game3ToyFactoryDisplay: React.FC<Game3ToyFactoryDisplayProps> = ({
           {/* Dedicated Unobstructed Top-Right Hero Timer Zone + Free-Standing Krampus */}
           <div className="flex items-start gap-4 shrink-0">
             <img
-              src={MANOR_ASSETS.characters.krampusHost}
+              src={
+                isBlackout
+                  ? KRAMPUS_SPRITES.lantern
+                  : isRoundSummary
+                  ? KRAMPUS_SPRITES.gavel
+                  : tf.phase === 'MEMORIZE' || tf.phase === 'SORTING'
+                  ? KRAMPUS_SPRITES.hourglass
+                  : KRAMPUS_SPRITES.gift
+              }
               alt="ครามปุส"
               className="mn-float hidden md:block h-16 xl:h-24 w-auto object-contain drop-shadow-[0_8px_16px_rgba(0,0,0,0.9)]"
             />
@@ -690,11 +699,8 @@ export const Game3ToyFactoryDisplay: React.FC<Game3ToyFactoryDisplayProps> = ({
                   />
                   {errorsCount > 0 && (
                     <img
-                      src={MANOR_ASSETS.characters.krampusAngryCutout}
-                      onError={(e) => {
-                        e.currentTarget.src = MANOR_ASSETS.characters.krampusHost;
-                      }}
-                      alt="ครามปุสหัวเราะ"
+                      src={KRAMPUS_SPRITES.gavel}
+                      alt="ครามปุส"
                       className="h-24 md:h-28 w-auto object-contain -ml-4 drop-shadow-[0_8px_18px_rgba(0,0,0,0.95)]"
                     />
                   )}

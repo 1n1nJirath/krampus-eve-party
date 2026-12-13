@@ -11,6 +11,7 @@ import {
 } from '../logic/chronoLogic';
 import { computeSecondsLeft } from '../logic/syncLogic';
 import { MANOR_ASSETS } from '../config/manorAssets';
+import { resolveKrampusWithUrgency } from '../utils/krampusSprites';
 import { soundFX } from '../utils/sound';
 import '../styles/manorElements.css';
 
@@ -331,7 +332,10 @@ export const Game23ChairsDisplay: React.FC<Game23ChairsDisplayProps> = ({
           {krampusSpeech}
         </div>
         <img
-          src={MANOR_ASSETS.characters.krampusHost}
+          src={resolveKrampusWithUrgency(
+            round.status === 'ACTIVE' && isChoicesRevealed ? 'chase' : 'cinema',
+            { isUrgentOrTimeout: round.status === 'ACTIVE' && secondsLeft <= 10 }
+          )}
           alt="ครามปุส"
           className="mn-float w-full h-auto object-contain drop-shadow-[0_12px_22px_rgba(0,0,0,0.88)]"
         />

@@ -3,6 +3,7 @@ import { Crown, Check } from 'lucide-react';
 import { GameStage, RoundConfig, Team, TeamId } from '../types/game';
 import { TEAM_ORDER } from '../data/initialData';
 import { MANOR_ASSETS } from '../config/manorAssets';
+import { KRAMPUS_SPRITES } from '../utils/krampusSprites';
 import { getDisplayTeamLabel } from '../logic/adminFlowLogic';
 
 interface MansionIntroHubDisplayProps {
@@ -230,10 +231,10 @@ export const MansionIntroHubDisplay: React.FC<MansionIntroHubDisplayProps> = ({
             </ul>
           </div>
 
-          {/* Bottom-Left Free-Standing Krampus (No Circular Border) */}
+          {/* Bottom-Left Free-Standing Krampus (4-Room Map Hub = lantern) */}
           <div className="flex items-end">
             <img
-              src={MANOR_ASSETS.characters.krampusHost}
+              src={KRAMPUS_SPRITES.lantern}
               alt="ครามปุส"
               className="mn-float h-44 md:h-52 xl:h-64 w-auto object-contain drop-shadow-[0_14px_28px_rgba(0,0,0,0.92)]"
             />

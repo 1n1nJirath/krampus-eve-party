@@ -15,6 +15,7 @@ import {
 import { computeSecondsLeft } from '../logic/syncLogic';
 import { getDisplayTeamLabel } from '../logic/adminFlowLogic';
 import { MANOR_ASSETS } from '../config/manorAssets';
+import { resolveKrampusWithUrgency } from '../utils/krampusSprites';
 import { soundFX } from '../utils/sound';
 import '../styles/manorElements.css';
 
@@ -535,7 +536,9 @@ export const Game2CinemaDisplay: React.FC<Game2CinemaDisplayProps> = ({
             {krampusSpeech}
           </div>
           <img
-            src={MANOR_ASSETS.characters.krampusHost}
+            src={resolveKrampusWithUrgency('cinema', {
+              isUrgentOrTimeout: isActive && secondsLeft <= 10,
+            })}
             alt="ครามปุส"
             className="mn-float w-full h-auto object-contain"
             style={{ filter: 'drop-shadow(0 12px 20px rgba(0,0,0,0.85))' }}

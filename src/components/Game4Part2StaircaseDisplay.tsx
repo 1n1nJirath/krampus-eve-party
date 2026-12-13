@@ -12,6 +12,7 @@ import { getDisplayTeamLabel } from '../logic/adminFlowLogic';
 import { cleanPart2ClueText, getPart2Statements } from '../logic/game4';
 import { computeSecondsLeft } from '../logic/syncLogic';
 import { MANOR_ASSETS } from '../config/manorAssets';
+import { KRAMPUS_SPRITES } from '../utils/krampusSprites';
 import { soundFX } from '../utils/sound';
 import { Game4CastleBackdrop } from './Game4CastleBackdrop';
 import '../styles/manorElements.css';
@@ -288,10 +289,7 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
         <footer className="relative z-20 flex items-end justify-between gap-6">
           <div className="flex items-end gap-3">
             <img
-              src={MANOR_ASSETS.characters.krampusHost}
-              onError={(e) => {
-                e.currentTarget.src = '/art/krampus.png';
-              }}
+              src={KRAMPUS_SPRITES.chase}
               alt="Krampus"
               className="h-24 md:h-28 w-auto object-contain"
               style={{ filter: 'drop-shadow(0 8px 20px rgba(0,0,0,0.9))' }}
@@ -571,10 +569,7 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
           }}
         >
           <img
-            src={MANOR_ASSETS.characters.krampusAngryCutout}
-            onError={(e) => {
-              e.currentTarget.src = MANOR_ASSETS.characters.krampusHost;
-            }}
+            src={KRAMPUS_SPRITES.chase}
             alt="Krampus"
             className="mn-lurk h-24 md:h-28 w-auto object-contain"
             style={{ filter: 'drop-shadow(0 0 22px rgba(220,40,50,0.9))' }}

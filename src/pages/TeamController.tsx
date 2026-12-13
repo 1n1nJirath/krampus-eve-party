@@ -62,6 +62,7 @@ import {
   getCombinedAmidakujiRungs,
 } from '../logic/amidakuji';
 import { cleanPart2ClueText, getPart2EligibleIndices, getPart2Statements } from '../logic/game4';
+import { KRAMPUS_SPRITES, KrampusPose, resolveKrampusWithUrgency } from '../utils/krampusSprites';
 import { LastManShopItemId, TeamId, TeamMember } from '../types/game';
 import { CountdownTimer } from '../components/CountdownTimer';
 import { TeamSouthParkAvatar } from '../components/SouthParkArt';
@@ -1250,7 +1251,48 @@ export const TeamController: React.FC = () => {
           ) && (
           <div className="flex items-end gap-2.5">
             <img
-              src="/assets/art/krampus-host.webp"
+              src={(() => {
+                let pose: KrampusPose = 'gift';
+                if (round.gameStage === 'LOBBY') {
+                  pose = state.storySlideIndex === 1 ? 'lantern' : 'gift';
+                } else if (round.gameStage === 'POLL_MINE') {
+                  pose = round.eightDoorsSubRound === 'DOORS_SUB3_ORDER' ? 'lantern' : 'key';
+                } else if (round.gameStage === 'TIMEJINX') {
+                  if (round.chronoPhase === 'WHEEL_SPIN' || round.chronoPhase === 'EVENT_SPIN' || round.chronoPhase === 'EVENT_REVEAL') {
+                    pose = 'dice';
+                  } else if (round.chronoPhase === 'TRAP_PLACEMENT') {
+                    pose = 'hourglass';
+                  } else if (round.chronoSubRound === 'CHRONO_SUB3_CHAIRS' && round.status === 'ACTIVE') {
+                    pose = 'chase';
+                  } else {
+                    pose = 'cinema';
+                  }
+                } else if (round.gameStage === 'QUIXORT') {
+                  if (shouldMaskPlayClockForBlackout(round, selectedTeamId, toyNowMs)) {
+                    pose = 'lantern';
+                  } else if (round.toyFactory?.phase === 'MEMORIZE' || round.toyFactory?.phase === 'SORTING') {
+                    pose = 'hourglass';
+                  } else if (round.toyFactory?.phase === 'ROUND_SUMMARY') {
+                    pose = 'gavel';
+                  } else {
+                    pose = 'gift';
+                  }
+                } else if (round.gameStage === 'TRIVIA_MURDER' && round.lastMan) {
+                  const mg = round.lastMan.activeMinigame;
+                  if (round.lastMan.phase === 'PART1_MINIGAME' || round.lastMan.phase === 'PART1_MINIGAME_RULES') {
+                    if (mg === 'POISONED_WINE') pose = 'poison';
+                    else if (mg === 'DEATH_DICE') pose = 'dice';
+                    else if (mg === 'AMIDAKUJI') pose = 'lantern';
+                    else if (mg === 'SPLIT_OR_STEAL') pose = 'gold';
+                    else pose = 'gavel';
+                  } else {
+                    pose = 'gavel';
+                  }
+                }
+                return resolveKrampusWithUrgency(pose, {
+                  isUrgentOrTimeout: isPlayUrgent,
+                });
+              })()}
               alt="ครามปุส"
               className="w-16 h-20 object-contain shrink-0 drop-shadow-[0_6px_12px_rgba(0,0,0,0.65)]"
             />

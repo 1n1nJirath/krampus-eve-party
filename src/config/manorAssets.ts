@@ -1,3 +1,5 @@
+import { KRAMPUS_SPRITES } from '../utils/krampusSprites';
+
 /**
  * Central typed asset registry for THE KRAMPUS EVE.
  * Consolidates all raster art (backgrounds, characters, Krampus) and
@@ -47,10 +49,10 @@ export const MANOR_ASSETS = {
     frostbite: '/art/char-4.png',
     mascotCrimson: '/assets/art/mascot-crimson.webp',
     mascotEmerald: '/assets/art/mascot-emerald.webp',
-    krampusHost: '/assets/art/krampus-host.webp',
-    krampusAngryWebp: '/assets/art/krampus-angry.webp',
-    krampusCutout: '/assets/art/krampus.png',
-    krampusAngryCutout: '/assets/art/krampus-angry.png',
+    krampusHost: KRAMPUS_SPRITES.gift,
+    krampusAngryWebp: KRAMPUS_SPRITES.chase,
+    krampusCutout: KRAMPUS_SPRITES.gift,
+    krampusAngryCutout: KRAMPUS_SPRITES.chase,
   },
   elements: {
     doorArch: '/assets/elements/icon-door-arch.svg',
@@ -67,6 +69,8 @@ export const MANOR_ASSETS = {
     filmGrainOverlay: '/assets/elements/overlay-film-grain.svg',
   },
 } as const;
+
+import { KRAMPUS_SPRITES } from '../utils/krampusSprites';
 
 /** Natural width/height aspect ratio for char-1..char-4 full-body sprites. */
 export const CHAR_ASPECT_RATIOS = [0.537, 0.472, 0.43, 0.646] as const;

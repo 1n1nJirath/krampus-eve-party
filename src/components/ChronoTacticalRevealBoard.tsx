@@ -14,6 +14,7 @@ import {
 } from '../logic/chronoLogic';
 import { getDisplayTeamLabel } from '../logic/adminFlowLogic';
 import { MANOR_ASSETS } from '../config/manorAssets';
+import { KRAMPUS_SPRITES } from '../utils/krampusSprites';
 
 interface ChronoTacticalRevealBoardProps {
   round: RoundConfig;
@@ -125,7 +126,7 @@ export const ChronoTacticalRevealBoard: React.FC<ChronoTacticalRevealBoardProps>
         {/* Krampus cleanly anchored in upper-right margin so he NEVER covers Team 4's bottom debuff badge */}
         <div className="hidden md:flex items-center gap-2 shrink-0 pr-2 pointer-events-none">
           <img
-            src={MANOR_ASSETS.characters.krampusHost}
+            src={KRAMPUS_SPRITES.cinema}
             alt="Krampus"
             className="h-20 xl:h-24 w-auto object-contain drop-shadow-[0_8px_18px_rgba(0,0,0,0.9)]"
           />

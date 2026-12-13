@@ -5,6 +5,7 @@ import { AdminControl } from './pages/AdminControl';
 import { TeamController } from './pages/TeamController';
 import { PortalHome } from './pages/PortalHome';
 import { StageErrorBoundary } from './components/StageErrorBoundary';
+import { preloadKrampusSprites } from './utils/krampusSprites';
 
 function resolveRoute(): 'DISPLAY' | 'ADMIN' | 'PLAY' | 'HOME' {
   const path = window.location.pathname.toLowerCase();
@@ -27,6 +28,7 @@ export const App: React.FC = () => {
   const [route, setRoute] = useState<'DISPLAY' | 'ADMIN' | 'PLAY' | 'HOME'>(resolveRoute);
 
   useEffect(() => {
+    preloadKrampusSprites();
     const onPopState = () => setRoute(resolveRoute());
     window.addEventListener('popstate', onPopState);
     window.addEventListener('hashchange', onPopState);

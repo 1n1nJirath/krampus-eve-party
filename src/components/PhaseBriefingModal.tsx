@@ -2,6 +2,7 @@ import React from 'react';
 import { Play } from 'lucide-react';
 import { RoundConfig } from '../types/game';
 import { MANOR_ASSETS } from '../config/manorAssets';
+import { KRAMPUS_SPRITES } from '../utils/krampusSprites';
 import { Game4RulesOverlay } from './Game4RulesOverlay';
 
 export type PhaseBriefingKey =
@@ -363,7 +364,7 @@ const RoomVisualDiagram: React.FC<{
       <div className="flex items-end justify-center gap-3 md:gap-4">
         <div className="flex flex-col items-center gap-1 shrink-0">
           <img
-            src={MANOR_ASSETS.characters.krampusHost}
+            src={KRAMPUS_SPRITES.gift}
             alt="ตัวอย่างทีมเรียง"
             className="h-20 md:h-24 w-auto object-contain"
           />
@@ -392,7 +393,7 @@ const RoomVisualDiagram: React.FC<{
         </div>
         <div className="flex flex-col items-center gap-1 shrink-0">
           <img
-            src={MANOR_ASSETS.characters.krampusAngryCutout}
+            src={KRAMPUS_SPRITES.gavel}
             alt="ตัวอย่างทีมถือคำตอบ"
             className="h-20 md:h-24 w-auto object-contain"
           />
@@ -404,14 +405,14 @@ const RoomVisualDiagram: React.FC<{
       <div className="flex items-center gap-3.5" style={{ textShadow: SHADOW }}>
         <div className="flex items-center -space-x-2 shrink-0">
           <img
-            src={MANOR_ASSETS.characters.krampusAngryCutout}
+            src={KRAMPUS_SPRITES.chase}
             alt="ทีมแกล้ง 1"
             className="h-12 w-auto object-contain"
           />
           <img
-            src={MANOR_ASSETS.characters.krampusHost}
+            src={KRAMPUS_SPRITES.lantern}
             alt="ทีมแกล้ง 2"
-            className="h-12 w-auto object-contain opacity-85"
+            className="h-12 w-auto object-contain opacity-90"
           />
         </div>
         <div className="text-sm md:text-base font-black text-[#FCA5A5]">
@@ -515,10 +516,17 @@ export const PhaseBriefingModal: React.FC<PhaseBriefingModalProps> = ({
             &ldquo;{spec.krampusQuote}&rdquo;
           </div>
           <img
-            src={MANOR_ASSETS.characters.krampusHost}
-            onError={(e) => {
-              e.currentTarget.src = '/art/krampus.png';
-            }}
+            src={
+              phaseKey === 'GAME1_SUB3'
+                ? KRAMPUS_SPRITES.lantern
+                : phaseKey.startsWith('GAME1_')
+                ? KRAMPUS_SPRITES.key
+                : phaseKey === 'GAME2_SUB2'
+                ? KRAMPUS_SPRITES.dice
+                : phaseKey.startsWith('GAME2_')
+                ? KRAMPUS_SPRITES.cinema
+                : KRAMPUS_SPRITES.gift
+            }
             alt="ครามปุส"
             className="h-28 md:h-40 w-auto object-contain"
             style={{ filter: 'drop-shadow(0 8px 24px rgba(0,0,0,0.9))' }}

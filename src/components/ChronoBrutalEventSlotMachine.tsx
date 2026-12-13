@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { CHRONO_BRUTAL_EVENTS, getChronoBrutalEventMeta } from '../logic/chronoLogic';
 import { ChronoBrutalEventId, DisplayMode, RoundConfig, Team, TeamId } from '../types/game';
 import { soundFX } from '../utils/sound';
+import { KRAMPUS_SPRITES } from '../utils/krampusSprites';
 import { Game22EventExplainStage } from './Game22EventExplainStage';
 
 export interface ChronoBrutalEventSlotMachineProps {
@@ -187,7 +188,7 @@ export const ChronoBrutalEventSlotMachine: React.FC<ChronoBrutalEventSlotMachine
         {/* Krampus Mascot Perched on Top Center of Marquee */}
         <div className="absolute -top-2 md:-top-3 left-1/2 -translate-x-1/2 z-30 pointer-events-none">
           <img
-            src="/assets/art/krampus-host.webp"
+            src={KRAMPUS_SPRITES.dice}
             alt="Krampus"
             className={`w-24 h-24 md:w-28 md:h-28 object-contain drop-shadow-[0_10px_20px_rgba(0,0,0,0.75)] transition-transform duration-300 ${
               isSpinning ? 'scale-110 -rotate-3' : 'scale-100'

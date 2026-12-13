@@ -8,6 +8,7 @@ import {
   isTeamRichestRank1,
 } from '../logic/chronoLogic';
 import { MANOR_ASSETS } from '../config/manorAssets';
+import { KRAMPUS_SPRITES } from '../utils/krampusSprites';
 import { ChronoBrutalEventId, RoundConfig, Team, TeamId } from '../types/game';
 import '../styles/manorElements.css';
 
@@ -661,8 +662,8 @@ export const Game22EventExplainStage: React.FC<Game22EventExplainStageProps> = (
               {spec.krampusSpeech}
             </div>
             <DropInImg
-              primarySrc="/assets/game2/krampus.png"
-              fallbackSrc={MANOR_ASSETS.characters.krampusHost}
+              primarySrc={KRAMPUS_SPRITES.dice}
+              fallbackSrc={KRAMPUS_SPRITES.cinema}
               alt="ครามปุส"
               className="mn-float w-32 lg:w-40 h-auto object-contain drop-shadow-[0_14px_24px_rgba(0,0,0,0.88)]"
             />

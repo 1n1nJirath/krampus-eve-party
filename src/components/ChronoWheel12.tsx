@@ -13,6 +13,7 @@ import {
   TeamId,
 } from '../types/game';
 import { soundFX } from '../utils/sound';
+import { KRAMPUS_SPRITES } from '../utils/krampusSprites';
 
 const WHEEL_SLICE_PALETTE = [
   { bg: '#F5ECD8', text: '#1E1610' }, // Aged Parchment Cream
@@ -782,7 +783,7 @@ export const ChronoWheel12: React.FC<ChronoWheel12Props> = ({
         {/* Free-Standing Krampus Illustration Outside the Wheel (No Circular Border or Crop — Requirement #2) */}
         {!compact && (
           <img
-            src="/assets/art/krampus-host.webp"
+            src={KRAMPUS_SPRITES.dice}
             alt="Krampus"
             className="hidden md:block w-28 lg:w-36 h-auto object-contain shrink-0 pointer-events-none select-none drop-shadow-[0_12px_24px_rgba(0,0,0,0.75)] -ml-6 mb-2"
           />
