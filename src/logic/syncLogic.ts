@@ -63,6 +63,9 @@ const ROUND_SCOPED_ACTIONS = new Set<PlayerActionEvent['type']>([
   'TOY_BLACKOUT',
 ]);
 
+/** Single canonical urgency threshold (seconds) shared by red urgency borders & countdown warning ticks. */
+export const URGENT_THRESHOLD_SEC = 10;
+
 /**
  * Single canonical roundId helper shared by Host (`STATE_SYNC` & validation)
  * and `/play` (`PLAYER_ACTION`) across Lobby, Games 1–4, and Finale.

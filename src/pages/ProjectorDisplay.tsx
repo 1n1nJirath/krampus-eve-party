@@ -58,6 +58,7 @@ import { SafeActionButton } from '../components/SafeActionButton';
 import { MansionDoorDisplayCard } from '../components/MansionDoorCard';
 import { PollMineDoorRevealOverlay } from '../components/PollMineDoorRevealOverlay';
 import { Game1BottomMascotHud, Game1SummaryStage } from '../components/Game1TeamStageHud';
+import { URGENT_THRESHOLD_SEC } from '../logic/syncLogic';
 import { getPollMineTargetRange } from '../logic/pollMine';
 import { ChronoWheel12 } from '../components/ChronoWheel12';
 import { ChronoBrutalEventSlotMachine } from '../components/ChronoBrutalEventSlotMachine';
@@ -243,13 +244,15 @@ export const ProjectorDisplay: React.FC = () => {
   const isGame22TrapPlacement =
     round.gameStage === 'TIMEJINX' &&
     round.chronoSubRound === 'CHRONO_SUB2_TRAP' &&
-    (round.chronoPhase === 'GAME2_2_TACTICAL_ALLOCATE' ||
+    (round.chronoPhase === 'PRE_TRAP_WARNING' ||
+      round.chronoPhase === 'GAME2_2_TACTICAL_ALLOCATE' ||
       round.chronoPhase === 'TRAP_PLACEMENT');
   const isSpecialGame22View =
     round.gameStage === 'TIMEJINX' &&
     round.chronoSubRound === 'CHRONO_SUB2_TRAP' &&
     (round.chronoPhase === 'SPIN_WHEEL' ||
       round.chronoPhase === 'GAME2_2_EVENT' ||
+      round.chronoPhase === 'PRE_TRAP_WARNING' ||
       round.chronoPhase === 'GAME2_2_TACTICAL_ALLOCATE' ||
       round.chronoPhase === 'GAME2_2_TACTICAL_REVEAL' ||
       round.chronoPhase === 'TRAP_PLACEMENT');
@@ -620,9 +623,7 @@ export const ProjectorDisplay: React.FC = () => {
     typeof round.timerEndAt === 'number'
       ? Math.max(0, Math.ceil((round.timerEndAt - urgentNowMs) / 1000))
       : null;
-  const dur = round.durationSeconds || 30;
-  const urgentThreshold =
-    round.gameStage === 'TRIVIA_MURDER' ? 10 : dur <= 20 ? 5 : dur <= 30 ? 8 : 10;
+  const urgentThreshold = URGENT_THRESHOLD_SEC;
   const isGame3PrepUrgent =
     isToyFactoryDisplay &&
     round.toyFactory?.phase === 'PREP_10S' &&
@@ -1604,7 +1605,6 @@ export const ProjectorDisplay: React.FC = () => {
             const p1Q = p1List[(lms.part1Round - 1) % p1List.length];
             const p2Q = p2List[lms.part2QuestionIndex % p2List.length];
             const isPart2 = lms.phase.startsWith('PART2_') || lms.phase === 'CHAMPION';
-            const combatAlerts = (lms.killFeed || []).slice(0, 3);
 
             return (
               <div
@@ -1613,7 +1613,7 @@ export const ProjectorDisplay: React.FC = () => {
               >
                 {!isPart2 && <Game4CastleBackdrop />}
 
-                {/* Clean Top-Left Breadcrumb (Unobstructed Top-Right Hero Timer Zone, NO Cash Bar) */}
+                {/* Clean Top-Left Breadcrumb (Unobstructed Top-Right Hero Timer Zone, NO Cash Bar, NO Spoiler Feed) */}
                 {!isPart2 &&
                   lms.phase !== 'MINIGAME_RULES' &&
                   lms.phase !== 'PART1_MINIGAME_POSTER' && (
@@ -1622,16 +1622,6 @@ export const ProjectorDisplay: React.FC = () => {
                       <span className="text-sm md:text-lg font-black text-[#F6C76A] tracking-wide">
                         ห้อง 4 · ลานประหาร · รอบที่ {lms.part1Round}/5
                       </span>
-                      {combatAlerts.slice(0, 2).map((entry, idx) => (
-                        <span
-                          key={entry.id}
-                          className={`text-xs md:text-sm font-bold ${
-                            idx === 0 ? 'text-[#FCA5A5]' : 'text-[#E6D8C6]/75'
-                          }`}
-                        >
-                          {entry.icon} {entry.message}
-                        </span>
-                      ))}
                     </div>
                   </div>
                 )}
@@ -1858,7 +1848,7 @@ export const ProjectorDisplay: React.FC = () => {
                       const teamBadgesByChalice: Record<number, string[]> = { 1: [], 2: [], 3: [], 4: [] };
                       const teamIdsByChalice: Record<number, TeamId[]> = { 1: [], 2: [], 3: [], 4: [] };
                       active.forEach((tid) => {
-                        const pick = lms.chalicePicks[tid];
+                        const pick = lms.chalicePicks?.[tid];
                         if (pick && teamBadgesByChalice[pick]) {
                           teamBadgesByChalice[pick].push(getDisplayTeamLabel(teams[tid], tid));
                           teamIdsByChalice[pick].push(tid);
@@ -1896,7 +1886,7 @@ export const ProjectorDisplay: React.FC = () => {
                             </div>
                             <div className="flex flex-wrap justify-center gap-6">
                               {active
-                                .filter((tid) => !lms.teamStates[tid].isGhost && lms.teamStates[tid].inKillingFloor)
+                                .filter((tid) => !(lms.teamStates?.[tid]?.isGhost) && Boolean(lms.teamStates?.[tid]?.inKillingFloor))
                                 .map((tid) => (
                                   <DarevoteTrollWheel
                                     key={tid}
@@ -1932,7 +1922,7 @@ export const ProjectorDisplay: React.FC = () => {
                         : [];
                       const kfOrPicked = active.filter((tid) => {
                         if (isRev) return Boolean(lms.splitStealPicks?.[tid]);
-                        return !lms.teamStates[tid].isGhost && lms.teamStates[tid].inKillingFloor;
+                        return !(lms.teamStates?.[tid]?.isGhost) && Boolean(lms.teamStates?.[tid]?.inKillingFloor);
                       });
 
                       return (
@@ -2376,6 +2366,29 @@ export const ProjectorDisplay: React.FC = () => {
                 round={round}
                 teams={teams}
               />
+            ) : chronoSub === 'CHRONO_SUB2_TRAP' &&
+              chronoPhase === 'PRE_TRAP_WARNING' ? (
+              <div className="w-full h-screen flex flex-col items-center justify-center px-8 text-center">
+                <div className="relative w-[94vw] max-w-[1780px] h-[72vh] rounded-2xl bg-[#09080c]/95 border-2 border-[#C89D54]/60 shadow-[0_24px_64px_rgba(0,0,0,0.92)] overflow-hidden flex flex-col items-center justify-center gap-6 px-12">
+                  <div className="pointer-events-none absolute inset-y-0 left-0 w-[4vw] max-w-[72px] bg-[#4B0C16] border-r-2 border-[#C89D54]/45" />
+                  <div className="pointer-events-none absolute inset-y-0 right-0 w-[4vw] max-w-[72px] bg-[#4B0C16] border-l-2 border-[#C89D54]/45" />
+                  <span className="px-5 py-1.5 rounded-full bg-rose-950/90 border border-rose-400/60 text-rose-200 font-black text-lg tracking-wide">
+                    ห้อง 2 · พาร์ทที่ 2 · เตรียมเข้าสู่เฟสปากับดัก
+                  </span>
+                  <h2
+                    className="font-manor-display font-black text-5xl xl:text-7xl text-[#FFE28A] leading-tight"
+                    style={{ textShadow: '0 4px 24px rgba(246,199,106,0.45)' }}
+                  >
+                    💣 เตรียมเข้าสู่เฟสปากับดัก!
+                  </h2>
+                  <p className="text-2xl xl:text-3xl font-bold text-[#F3E8D2] max-w-4xl leading-relaxed">
+                    เตรียมเลือกเป้าหมายปาระเบิด &amp; ยกโล่บนมือถือ (25 วินาที)
+                  </p>
+                  <div className="text-lg font-semibold text-[#CBD5E1]">
+                    รอ Admin กดเริ่มจับเวลาเพื่อเปิดกระดานวางระเบิด...
+                  </div>
+                </div>
+              </div>
             ) : chronoSub === 'CHRONO_SUB2_TRAP' &&
               (chronoPhase === 'GAME2_2_TACTICAL_ALLOCATE' ||
                 chronoPhase === 'TRAP_PLACEMENT') ? (

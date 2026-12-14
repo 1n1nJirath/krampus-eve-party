@@ -45,6 +45,7 @@ export type ChronoSubRound =
 export type Chrono22Phase =
   | 'SPIN_WHEEL'
   | 'GAME2_2_EVENT'
+  | 'PRE_TRAP_WARNING'
   | 'GAME2_2_TACTICAL_ALLOCATE'
   | 'GAME2_2_TACTICAL_REVEAL'
   | 'YEAR_GUESS'
@@ -376,6 +377,8 @@ export interface ToyFactoryState {
   mysterySpotlightActive?: boolean;
   /** Game 3: Host toggle to unlock and reveal assigned player cards on /play after timer/round ends */
   game3CardsUnlocked?: boolean;
+  /** Optional subtle note shown when Box Selection timed out and auto-picked a box */
+  topicTimeoutMessage?: string | null;
 }
 
 export type RoundStatus = 'IDLE' | 'ACTIVE' | 'LOCKED' | 'REVEALED';

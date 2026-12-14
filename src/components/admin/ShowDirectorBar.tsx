@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { FastForward, Pause, Play, Plus, RotateCcw } from 'lucide-react';
 import { useGame } from '../../context/GameContext';
 import { computeSecondsLeft } from '../../logic/syncLogic';
@@ -45,6 +45,7 @@ export const ShowDirectorBar: React.FC<ShowDirectorBarProps> = ({
 
   const [nowMs, setNowMs] = useState<number>(() => getAuthoritativeNow());
   const [confirmUntil, setConfirmUntil] = useState<number>(0);
+  const lastAdvanceClickAtRef = useRef<number>(0);
 
   useEffect(() => {
     if (!confirmUntil) return;
@@ -73,10 +74,16 @@ export const ShowDirectorBar: React.FC<ShowDirectorBarProps> = ({
 
   const isConfirmArmed = Boolean(confirmWarning) && Date.now() <= confirmUntil;
   const handlePrimaryClick = () => {
-    if (confirmWarning && !isConfirmArmed) {
-      setConfirmUntil(Date.now() + 4000);
+    const now = Date.now();
+    if (now - lastAdvanceClickAtRef.current < 600) {
       return;
     }
+    if (confirmWarning && !isConfirmArmed) {
+      lastAdvanceClickAtRef.current = now;
+      setConfirmUntil(now + 4000);
+      return;
+    }
+    lastAdvanceClickAtRef.current = now;
     setConfirmUntil(0);
     onNext();
   };

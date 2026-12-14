@@ -2,10 +2,16 @@ import React, { useEffect, useRef, useState } from 'react';
 import { RoundConfig, Team, TeamId, ToyFactoryDataset } from '../types/game';
 import { TEAM_ORDER } from '../data/initialData';
 import { getDisplayTeamLabel } from '../logic/adminFlowLogic';
-import { isToyFactoryBlackoutActive, isToyFactoryWildcard } from '../logic/toyFactoryLogic';
-import { computeSecondsLeft } from '../logic/syncLogic';
+import {
+  formatToyFactoryDirection,
+  isToyFactoryBlackoutActive,
+  isToyFactoryWildcard,
+  TOY_FACTORY_PREP_SECONDS,
+} from '../logic/toyFactoryLogic';
+import { computeSecondsLeft, URGENT_THRESHOLD_SEC } from '../logic/syncLogic';
 import { MANOR_ASSETS } from '../config/manorAssets';
 import { KRAMPUS_SPRITES } from '../utils/krampusSprites';
+import { soundFX } from '../utils/sound';
 import '../styles/manorElements.css';
 
 interface Game3ToyFactoryDisplayProps {
@@ -90,11 +96,63 @@ export const Game3ToyFactoryDisplay: React.FC<Game3ToyFactoryDisplayProps> = ({
   }, [isBlackout]);
 
   const activeTimerSec = tf.phase === 'PREP_10S' ? prepSec : mainSec;
+  const isTimerCurrentlyRunning =
+    tf.phase === 'PREP_10S'
+      ? Boolean(tf.prepEndsAt)
+      : round.status === 'ACTIVE' && round.isTimerRunning !== false;
+  const phaseTotalSec =
+    tf.phase === 'PREP_10S' ? TOY_FACTORY_PREP_SECONDS : round.durationSeconds || 30;
+  const urgentLimit = phaseTotalSec <= 15 ? 5 : URGENT_THRESHOLD_SEC;
   const isUrgent =
     !isBlackout &&
+    isTimerCurrentlyRunning &&
     activeTimerSec > 0 &&
-    activeTimerSec <= 10 &&
-    tf.phase !== 'REVEAL_JUDGE';
+    activeTimerSec <= urgentLimit &&
+    tf.phase !== 'REVEAL_JUDGE' &&
+    tf.phase !== 'ROUND_SUMMARY' &&
+    tf.phase !== 'ROLE_ANNOUNCE';
+
+  const lastUrgentTickRef = useRef<number>(-1);
+  const prevTimerSecRef = useRef<number | null>(null);
+  const lastTimeUpPhaseRef = useRef<string | null>(null);
+
+  // Synchronized /display countdown warning ticks + 0s Time's Up Buzzer across TOPIC_SELECT, PREP_10S, and ACTION
+  useEffect(() => {
+    const isTimedPhase =
+      tf.phase === 'TOPIC_SELECT' || tf.phase === 'PREP_10S' || tf.phase === 'ACTION';
+    if (!isTimedPhase) {
+      lastUrgentTickRef.current = -1;
+      prevTimerSecRef.current = null;
+      return;
+    }
+    const prevSec = prevTimerSecRef.current;
+    prevTimerSecRef.current = activeTimerSec;
+
+    if (isTimerCurrentlyRunning && activeTimerSec > 0 && activeTimerSec <= urgentLimit) {
+      if (lastUrgentTickRef.current !== activeTimerSec) {
+        lastUrgentTickRef.current = activeTimerSec;
+        soundFX.playCountdownTick(activeTimerSec);
+      }
+    } else if (activeTimerSec > urgentLimit) {
+      lastUrgentTickRef.current = -1;
+    }
+
+    if (prevSec !== null && prevSec > 0 && activeTimerSec === 0) {
+      const key = `${tf.roundIndex}:${tf.phase}:${tf.prepEndsAt ?? round.timerEndAt ?? '0'}`;
+      if (lastTimeUpPhaseRef.current !== key) {
+        lastTimeUpPhaseRef.current = key;
+        soundFX.playTimeUp();
+      }
+    }
+  }, [
+    tf.phase,
+    tf.roundIndex,
+    tf.prepEndsAt,
+    round.timerEndAt,
+    activeTimerSec,
+    isTimerCurrentlyRunning,
+    urgentLimit,
+  ]);
 
   const isReveal = tf.phase === 'REVEAL_JUDGE';
   const isRoundSummary = tf.phase === 'ROUND_SUMMARY';
@@ -145,6 +203,13 @@ export const Game3ToyFactoryDisplay: React.FC<Game3ToyFactoryDisplayProps> = ({
       className="fixed inset-0 z-20 w-full h-screen overflow-hidden select-none bg-[#120D0D] text-[#FFF6EA]"
       style={{ fontFamily: "'IBM Plex Sans Thai Looped', sans-serif" }}
     >
+      {/* Synchronized Pulsing Red Urgency Border (Box-Select, Memorize, & Sorting) */}
+      {isUrgent && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-0 z-[90] border-[10px] border-rose-500 animate-pulse shadow-[inset_0_0_60px_rgba(225,29,72,0.75)]"
+        />
+      )}
       <style>{`
         @keyframes g3-pop-out {
           0% { opacity: 0; transform: translateY(28px) scale(0.7); }
@@ -302,22 +367,26 @@ export const Game3ToyFactoryDisplay: React.FC<Game3ToyFactoryDisplayProps> = ({
             </div>
 
             <h1
-              className="mt-1 font-black text-[#FFF6EA] leading-tight line-clamp-2"
+              className="mt-1 font-black text-[#FFF6EA] leading-tight"
               style={{
                 fontFamily: "'Noto Serif Thai', 'IBM Plex Sans Thai Looped', serif",
-                fontSize: 'clamp(1.6rem, 2.75vw, 3.1rem)',
+                fontSize: 'clamp(1.5rem, 2.5vw, 2.85rem)',
+                textWrap: 'balance',
               }}
             >
-              {categoryTitle}
+              {categoryTitle.includes('(Gross Floor Area)') ? (
+                <>
+                  {categoryTitle.split('(Gross Floor Area)')[0]}
+                  <span className="whitespace-nowrap">(Gross Floor Area)</span>
+                  {categoryTitle.split('(Gross Floor Area)')[1]}
+                </>
+              ) : (
+                categoryTitle
+              )}
             </h1>
             {!isBlindTopicPhase && !isRoleAnnounce && activeDs && (
               <div className="mt-1 text-base xl:text-2xl font-black text-[#F6C76A]">
-                {activeDs.direction.startsWith('เรียงจาก')
-                  ? activeDs.direction
-                  : `เรียงจาก ${activeDs.direction}`}{' '}
-                <span className="text-[#F3E8D2]/90 text-sm xl:text-lg font-bold">
-                  ({unitLabel})
-                </span>
+                {formatToyFactoryDirection(activeDs.direction, unitLabel)}
               </div>
             )}
           </div>
@@ -330,7 +399,7 @@ export const Game3ToyFactoryDisplay: React.FC<Game3ToyFactoryDisplayProps> = ({
                   ? KRAMPUS_SPRITES.lantern
                   : isRoundSummary
                   ? KRAMPUS_SPRITES.gavel
-                  : tf.phase === 'MEMORIZE' || tf.phase === 'SORTING'
+                  : tf.phase === 'PREP_10S' || tf.phase === 'ACTION'
                   ? KRAMPUS_SPRITES.hourglass
                   : KRAMPUS_SPRITES.gift
               }
@@ -582,6 +651,11 @@ export const Game3ToyFactoryDisplay: React.FC<Game3ToyFactoryDisplayProps> = ({
                     </div>
                   </div>
                   <div className="g3-pop-out space-y-2 max-w-4xl">
+                    {tf.topicTimeoutMessage && (
+                      <div className="inline-block px-4 py-1 rounded-full bg-amber-500/20 border border-amber-400/60 text-amber-200 font-bold text-sm">
+                        {tf.topicTimeoutMessage}
+                      </div>
+                    )}
                     <div className="text-sm md:text-lg font-black text-[#F6C76A] tracking-widest uppercase">
                       ✨ เปิดกล่องปริศนาที่ {boxNum} ✨
                     </div>
@@ -590,15 +664,13 @@ export const Game3ToyFactoryDisplay: React.FC<Game3ToyFactoryDisplayProps> = ({
                       style={{
                         fontFamily: "'Noto Serif Thai', 'IBM Plex Sans Thai Looped', serif",
                         textShadow: '0 4px 16px rgba(0,0,0,0.95)',
+                        textWrap: 'balance',
                       }}
                     >
                       {activeDs?.title}
                     </div>
                     <div className="text-xl md:text-3xl font-black text-[#F6C76A]">
-                      {(activeDs?.direction || '').startsWith('เรียงจาก')
-                        ? activeDs?.direction
-                        : `เรียงจาก ${activeDs?.direction}`}{' '}
-                      ({unitLabel})
+                      {formatToyFactoryDirection(activeDs?.direction, unitLabel)}
                     </div>
                   </div>
                 </>
@@ -771,24 +843,35 @@ export const Game3ToyFactoryDisplay: React.FC<Game3ToyFactoryDisplayProps> = ({
                             animationDelay: `${-(n * 0.37).toFixed(2)}s`,
                           }}
                         >
-                          {/* Enlarged Flush-Left Text Block Positioned Cleanly ABOVE Max Lid Swing Height */}
+                          {/* Full-Column Centered Label Zone Above Gift Box (Zero Truncation, Decoupled ? ตัวป่วน Badge) */}
                           <div
                             key={`${b.key}-${b.open ? 'open' : 'closed'}`}
-                            className={`relative z-20 w-full max-w-[164px] min-h-[76px] pb-7 flex flex-col justify-end items-start text-left leading-snug ${
+                            className={`relative z-20 w-full h-[108px] pb-3 px-1.5 flex flex-col justify-end items-center text-center leading-snug ${
                               b.open ? 'g3-pop-out' : ''
                             }`}
                             style={{ textShadow: '0 3px 8px rgba(0,0,0,0.98)' }}
                           >
-                            <span className="font-black text-sm md:text-base xl:text-lg text-[#FFFFFF] line-clamp-2 w-full">
+                            {/* Dedicated Top Badge Slot (Never collides with item title!) */}
+                            <div className="h-[24px] mb-1 flex items-center justify-center shrink-0">
                               {b.open && b.mystery && (
-                                <span className="inline-block mr-1.5 px-1.5 py-0.5 rounded bg-[#581C87] text-[#FDE68A] text-[10px] font-black align-middle">
-                                  🎭 ตัวป่วน (?)
+                                <span className="px-2 py-0.5 rounded-full bg-[#581C87] border border-fuchsia-300/60 text-[#FDE68A] text-[11px] font-black whitespace-nowrap shadow">
+                                  ? ตัวป่วน
                                 </span>
                               )}
+                            </div>
+
+                            <span
+                              className={`font-black text-[#FFFFFF] leading-snug w-full ${
+                                b.label.length > 22
+                                  ? 'text-[14px] xl:text-[15px]'
+                                  : 'text-[15px] xl:text-[17px]'
+                              }`}
+                              style={{ textWrap: 'balance' }}
+                            >
                               {b.label}
                             </span>
                             <span
-                              className={`text-xs md:text-sm xl:text-base font-extrabold tabular-nums mt-1 ${
+                              className={`text-xs xl:text-sm font-extrabold tabular-nums mt-0.5 ${
                                 b.verdict === 'CORRECT'
                                   ? 'text-[#6EE7B7]'
                                   : b.verdict === 'WRONG'

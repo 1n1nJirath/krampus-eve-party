@@ -17,6 +17,24 @@ export const GAME3_SECRET_TIME_CUT_MS = 10000;
 export const GAME3_BLACKOUT_LOCKOUT_SECONDS = 60;
 
 /**
+ * Formats Game 3 sorting direction without duplicating "เรียงจาก" or the unit suffix `(ตร.ม.)`.
+ */
+export function formatToyFactoryDirection(direction?: string, unitLabel?: string): string {
+  const rawDir = (direction || '').trim();
+  const cleanDir = rawDir
+    ? rawDir.startsWith('เรียงจาก')
+      ? rawDir
+      : `เรียงจาก ${rawDir}`
+    : 'เรียงจาก น้อยสุด ➔ มากสุด';
+  const unit = (unitLabel || '').trim();
+  if (!unit) return cleanDir;
+  if (cleanDir.includes(`(${unit})`)) {
+    return cleanDir;
+  }
+  return `${cleanDir} (${unit})`;
+}
+
+/**
  * Pure check for whether the Toy Factory 60s Memorization timer window is currently open (> 0s left).
  * The exact moment the 60s prep timer reaches 0 (`nowMs >= prepEndsAt`), returns false.
  */
@@ -137,6 +155,7 @@ export function applyToyDatasetSelection(
   tf.selectedDatasetId = datasetId;
   tf.categoryBoxIndex = boxIndex ?? dsIdx + 1;
   tf.categoryRevealEndsAt = now + GAME3_CATEGORY_REVEAL_MS;
+  tf.topicTimeoutMessage = null;
   if (!tf.usedDatasetIds.includes(datasetId)) {
     tf.usedDatasetIds = [...tf.usedDatasetIds, datasetId];
   }
@@ -149,6 +168,51 @@ export function applyToyDatasetSelection(
   next.round.subtitle = `${ds.title} (${ds.direction})`;
   next.round.questionText = `${ds.title} — ${ds.direction}`;
   return true;
+}
+
+/**
+ * Host-authoritative Box-Selection timeout auto-pick for Game 3 (`TOPIC_SELECT`):
+ * Selects one random currently unopened gift box from the first 5 boxes,
+ * routes it through `applyToyDatasetSelection`, and sets `topicTimeoutMessage`.
+ * Write-once guarded: returns `{ applied: false }` if no longer in `TOPIC_SELECT`.
+ */
+export function resolveToyFactoryTopicTimeout(
+  state: KrampusGameState,
+  now: number = Date.now(),
+  rng: () => number = Math.random
+): { applied: boolean; nextState: KrampusGameState } {
+  const tf = state.round.toyFactory;
+  if (state.round.gameStage !== 'QUIXORT' || !tf || tf.phase !== 'TOPIC_SELECT') {
+    return { applied: false, nextState: state };
+  }
+  const currentPair = tf.pairings[tf.roundIndex - 1];
+  if (!currentPair) {
+    return { applied: false, nextState: state };
+  }
+  const datasets =
+    state.toyFactoryDatasets || getQuestionsForMode(state.gameMode || 'live').toyFactoryDatasets;
+  const available = datasets
+    .slice(0, 5)
+    .map((ds, idx) => ({ ds, boxIndex: idx + 1 }))
+    .filter(({ ds }) => !tf.usedDatasetIds.includes(ds.id));
+  if (available.length === 0) {
+    return { applied: false, nextState: state };
+  }
+  const picked = available[Math.floor(rng() * available.length)];
+  const next = structuredClone(state);
+  const ok = applyToyDatasetSelection(
+    next,
+    currentPair.sortingTeamId,
+    picked.ds.id,
+    now,
+    true,
+    picked.boxIndex
+  );
+  if (!ok || !next.round.toyFactory) {
+    return { applied: false, nextState: state };
+  }
+  next.round.toyFactory.topicTimeoutMessage = `⏰ หมดเวลา — สุ่มเปิดกล่อง ${picked.boxIndex} ให้อัตโนมัติ`;
+  return { applied: true, nextState: next };
 }
 
 /**

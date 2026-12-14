@@ -3311,28 +3311,8 @@ export const TeamController: React.FC = () => {
               setTimeout(() => setLmsShopBusy(false), 350);
             };
 
-            const latestAction = lms.killFeed && lms.killFeed.length > 0 ? lms.killFeed[0] : null;
-
             return (
               <div className="flex-1 flex flex-col gap-3">
-                {/* Single Live Action Toast Banner (One at a time, High Contrast) */}
-                {latestAction && (
-                  <div
-                    key={latestAction.id}
-                    className="rounded-2xl bg-black border-2 border-amber-400 px-3.5 py-2.5 shadow-[0_0_20px_rgba(245,158,11,0.3)] flex items-center gap-2.5"
-                  >
-                    <span className="text-2xl shrink-0">{latestAction.icon}</span>
-                    <div className="min-w-0">
-                      <div className="text-[10px] font-mono font-black text-amber-400 uppercase tracking-wider">
-                        ⚡ LIVE ACTION
-                      </div>
-                      <div className="text-sm font-black text-white leading-snug">
-                        {latestAction.message}
-                      </div>
-                    </div>
-                  </div>
-                )}
-
                 {/* Part 1 Status Bar: Hearts & Zone (Hidden in Part 2 so Status/Step NEVER duplicate) */}
                 {isPart1 && (
                 <div className="rounded-2xl bg-slate-950 border-2 border-rose-500/70 p-3 space-y-2">
@@ -3515,7 +3495,7 @@ export const TeamController: React.FC = () => {
                         </h3>
                         <div className="grid grid-cols-1 gap-2">
                           {active
-                            .filter((tid) => !lms.teamStates[tid].isGhost && !lms.teamStates[tid].inKillingFloor)
+                            .filter((tid) => !(lms.teamStates?.[tid]?.isGhost) && !(lms.teamStates?.[tid]?.inKillingFloor))
                             .map((tid) => (
                               <SafeActionButton
                                 key={tid}
@@ -3575,8 +3555,8 @@ export const TeamController: React.FC = () => {
                             <div className="grid grid-cols-1 gap-1.5">
                               {active
                                 .filter((tid) => {
-                                  const ts = lms.teamStates[tid];
-                                  if (ts.isGhost) return false;
+                                  const ts = lms.teamStates?.[tid];
+                                  if (!ts || ts.isGhost) return false;
                                   if (lmsPendingTargetItem === 'CURSE_BOX') return ts.inKillingFloor;
                                   return tid !== selectedTeamId;
                                 })
@@ -3589,7 +3569,7 @@ export const TeamController: React.FC = () => {
                                     onClick={() => handleBuyWithDebounce(lmsPendingTargetItem, tid)}
                                     className="py-2 px-3 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-black text-xs text-left flex items-center gap-1.5"
                                   >
-                                    {teams[tid].icon} {teams[tid].name} ({lms.teamStates[tid].hearts} ❤️)
+                                    {teams[tid].icon} {teams[tid].name} ({lms.teamStates?.[tid]?.hearts ?? 0} ❤️)
                                   </SafeActionButton>
                                 ))}
                             </div>
@@ -3613,9 +3593,9 @@ export const TeamController: React.FC = () => {
                               (item.id === 'REVIVE_POTION' && myState.hearts >= 4);
                             const hasTargets =
                               item.needsTarget === 'KILLING_FLOOR'
-                                ? active.some((tid) => !lms.teamStates[tid].isGhost && lms.teamStates[tid].inKillingFloor)
+                                ? active.some((tid) => !(lms.teamStates?.[tid]?.isGhost) && Boolean(lms.teamStates?.[tid]?.inKillingFloor))
                                 : item.needsTarget === 'RIVAL_LIVING'
-                                ? active.some((tid) => tid !== selectedTeamId && !lms.teamStates[tid].isGhost)
+                                ? active.some((tid) => tid !== selectedTeamId && !(lms.teamStates?.[tid]?.isGhost))
                                 : true;
                             const disabled =
                               lmsShopBusy ||
@@ -3720,7 +3700,7 @@ export const TeamController: React.FC = () => {
                           <div className="rounded-2xl bg-emerald-950/75 border-2 border-emerald-400 p-4 text-center space-y-1">
                             <div className="text-base font-black text-emerald-200">
                               ✅ ยืนยันและล็อกคำตอบแล้ว:{' '}
-                              {lms.deathDiceSpectatorVotes[selectedTeamId] === 1
+                              {lms.deathDiceSpectatorVotes?.[selectedTeamId] === 1
                                 ? '🔥 เสริมมนต์ (+1)'
                                 : '❄️ คลายมนต์ (-1)'}
                             </div>
@@ -3937,16 +3917,19 @@ export const TeamController: React.FC = () => {
                     })()}
 
                     {lms.activeMinigame === 'POISONED_WINE' && myState.inKillingFloor && !myState.isGhost && (() => {
-                      const pickedChalice = lms.chalicePicks[selectedTeamId];
+                      const pickedChalice = lms.chalicePicks?.[selectedTeamId];
                       const activeChalice = pickedChalice ?? pendingChalicePick;
                       return (
                         <div className="rounded-3xl bg-gradient-to-b from-[#3A0C16] to-[#1A080D] border-2 border-[#C89D54] p-4 text-center space-y-3 shadow-2xl">
                           <h3 className="text-base font-black text-[#FFF6EA]">
-                            🍷 แตะเลือกแก้วไวน์ 1 ใบ แล้วยืนยัน!
+                            {pickedChalice
+                              ? `🍷 คุณดื่มแก้วหมายเลข ${pickedChalice} แล้ว`
+                              : '🍷 แตะเลือกแก้วไวน์ 1 ใบ แล้วยืนยัน!'}
                           </h3>
 
                           <div className="grid grid-cols-2 gap-3 p-3 rounded-2xl bg-[#270810]/85 border border-[#C89D54]/45">
                             {[1, 2, 3, 4].map((num) => {
+                              const isDrunk = pickedChalice === num;
                               const isSelected = activeChalice === num;
                               const isDimmed = activeChalice !== null && !isSelected;
                               return (
@@ -3957,17 +3940,24 @@ export const TeamController: React.FC = () => {
                                   onClick={() => setPendingChalicePick(num)}
                                   aria-label={`แก้วหมายเลข ${num}`}
                                   className={`relative flex flex-col items-center justify-center rounded-2xl p-1.5 min-h-[120px] transition-all duration-300 cursor-pointer disabled:cursor-not-allowed ${
-                                    isSelected
+                                    isDrunk
+                                      ? 'bg-[#1D171A]/90 ring-2 ring-emerald-400/90 shadow-[0_0_24px_rgba(16,185,129,0.4)]'
+                                      : isSelected
                                       ? 'bg-[#4A1A12]/80 ring-2 ring-[#F6C76A] -translate-y-2 scale-105 shadow-[0_0_28px_rgba(246,199,106,0.6)]'
                                       : isDimmed
-                                      ? 'bg-[#16070B]/60 opacity-50'
+                                      ? 'bg-[#16070B]/60 opacity-45'
                                       : 'bg-[#1D0B12]/75 hover:bg-[#2F111A]'
                                   }`}
                                 >
+                                  {isDrunk && (
+                                    <span className="absolute top-1.5 right-1.5 z-10 px-2 py-0.5 rounded-full bg-emerald-950/95 border border-emerald-400/80 text-[10px] font-black text-emerald-200 shadow">
+                                      ✓ ดื่มแล้ว
+                                    </span>
+                                  )}
                                   <div className="w-24 h-28">
                                     <GothicWineChalice
                                       numeral={num}
-                                      variant={isSelected ? 'selected' : 'normal'}
+                                      variant={isDrunk ? 'empty' : isSelected ? 'selected' : 'normal'}
                                     />
                                   </div>
                                 </button>
@@ -3978,10 +3968,7 @@ export const TeamController: React.FC = () => {
                           {pickedChalice ? (
                             <div className="rounded-2xl bg-emerald-950/85 border-2 border-emerald-400 p-3.5 space-y-1">
                               <div className="text-base font-black text-emerald-300">
-                                ✅ ยืนยันดื่มแก้วหมายเลข {pickedChalice} แล้ว!
-                              </div>
-                              <div className="text-xs text-[#F3E8D2]">
-                                รอเปิดเฉลยแก้วมรณะบนจอใหญ่...
+                                🔒 ดื่มแก้วหมายเลข {pickedChalice} แล้ว — รอเปิดผลบนจอใหญ่...
                               </div>
                             </div>
                           ) : (
@@ -3997,7 +3984,6 @@ export const TeamController: React.FC = () => {
                                 onClick={() => {
                                   if (pendingChalicePick === null || isG4TimerExpired) return;
                                   const chalice = pendingChalicePick;
-                                  setPendingChalicePick(null);
                                   lmsMinigameAction(selectedTeamId, {
                                     subType: 'CHALICE_PICK',
                                     chalice,

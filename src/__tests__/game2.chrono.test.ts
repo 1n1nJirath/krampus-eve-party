@@ -769,6 +769,7 @@ describe('Suite 3: Game 2 — THE CHRONO CRUSH (12-Wedge Wheel + 11 Gacha Effect
       'WHEEL_SPIN',
       'EVENT_SPIN',
       'EVENT_REVEAL',
+      'PRE_TRAP_WARNING',
       'TRAP_PLACEMENT',
       'KILL_FEED',
       'STAGE_BLANK',
@@ -777,10 +778,11 @@ describe('Suite 3: Game 2 — THE CHRONO CRUSH (12-Wedge Wheel + 11 Gacha Effect
       'REVEAL',
     ]);
 
-    // 2.2.3: Trap Placement FIRST -> Event AFTER
+    // 2.2.3: Pre-Trap Warning -> Trap Placement FIRST -> Event AFTER
     expect(
       getGame2SubRoundPhases({ chronoSubRound: 'CHRONO_SUB2_TRAP', presetId: 'tj-6' })
     ).toEqual([
+      'PRE_TRAP_WARNING',
       'TRAP_PLACEMENT',
       'EVENT_SPIN',
       'EVENT_REVEAL',
@@ -923,13 +925,21 @@ describe('Suite 3: Game 2 — THE CHRONO CRUSH (12-Wedge Wheel + 11 Gacha Effect
     const fineRow = result.feedRows.find((r) => r.kind === 'penalty' && r.from === 'team4');
     expect(fineRow && 'text' in fineRow ? fineRow.text : '').toContain('-300');
 
-    // Net Impact list sorted strictly descending by netTraps (team2: 2, team4: 1, team1: 0, team3: 0)
+    // Net Impact list ALWAYS preserves fixed team order: team1 -> team2 -> team3 -> team4
     expect(result.netImpacts.map((n) => [n.teamId, n.netTraps])).toEqual([
-      ['team2', 2],
-      ['team4', 1],
       ['team1', 0],
+      ['team2', 2],
       ['team3', 0],
+      ['team4', 1],
     ]);
+
+    // Shield block calculation accurately uses incoming rawAttacks even if summary rawTrapsReceived is 0
+    const staleSummaryRound = structuredClone(yearRound);
+    staleSummaryRound.chronoTeamSummaries!.team2.rawTrapsReceived = 0;
+    const staleFeed = buildChronoKillFeedData(staleSummaryRound, INITIAL_GAME_STATE.teams);
+    const fixedTeam2Shield = staleFeed.feedRows.find((r) => r.kind === 'defense' && r.from === 'team2');
+    expect(fixedTeam2Shield && 'text' in fixedTeam2Shield ? fixedTeam2Shield.text : '').toContain('กันได้ 1 ลูก');
+    expect(fixedTeam2Shield && 'text' in fixedTeam2Shield ? fixedTeam2Shield.text : '').not.toContain('ไม่มีใครปาใส่');
 
     // Year question handicap uses year unit
     expect(formatChronoHandicapText(yearRound, 'team2', 2)).toBe('ทายได้ทีละ 5 ปี');
@@ -944,5 +954,17 @@ describe('Suite 3: Game 2 — THE CHRONO CRUSH (12-Wedge Wheel + 11 Gacha Effect
     const qtyHandicap2 = formatChronoHandicapText(qtyRound, 'team2', 2);
     expect(qtyHandicap2).not.toContain('ปี');
     expect(qtyHandicap2).toContain('ร้อยล้านเครื่อง');
+  });
+
+  it('includes PRE_TRAP_WARNING interstitial before TRAP_PLACEMENT in Game 2.2.3 and resolves it cleanly', () => {
+    const r223 = createRoundFromPreset(DEFAULT_PRESETS.find((p) => p.id === 'tj-6')!);
+    const phases = getGame2SubRoundPhases(r223, { includeWheel: true });
+    const preIdx = phases.indexOf('PRE_TRAP_WARNING');
+    const trapIdx = phases.indexOf('TRAP_PLACEMENT');
+    expect(preIdx).toBeGreaterThan(-1);
+    expect(trapIdx).toBe(preIdx + 1);
+
+    r223.chronoPhase = 'PRE_TRAP_WARNING';
+    expect(resolveCurrentGame2Phase(r223)).toBe('PRE_TRAP_WARNING');
   });
 });

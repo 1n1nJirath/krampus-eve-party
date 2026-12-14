@@ -1852,7 +1852,10 @@ export function buildChronoKillFeedData(
     const s = summaries[tid];
     const fx = eventEffects.filter((e) => e.teamId === tid);
     const shieldsUsed = s?.shieldsActivated ?? 0;
-    const rawReceived = s?.rawTrapsReceived ?? 0;
+    const incomingFromAttacks = rawAttacks
+      .filter((a) => a.toTeamId === tid)
+      .reduce((sum, a) => sum + Math.max(0, Number(a.count || 0)), 0);
+    const rawReceived = Math.max(s?.rawTrapsReceived ?? 0, incomingFromAttacks);
     const shattered =
       (round.chronoActiveEvent === 'SHIELD_SHATTER' && shieldsUsed > 1) ||
       fx.some((e) => e.type === 'SHATTER');
@@ -1896,7 +1899,7 @@ export function buildChronoKillFeedData(
     }
   }
 
-  // 3. Final Net Impact sorted descending (tie-break by team1..team4 order)
+  // 3. Final Net Impact in FIXED TEAM ORDER (Team 1 -> Team 2 -> Team 3 -> Team 4)
   const netImpacts: ChronoNetImpactEntry[] = TEAM_ORDER.map((tid) => {
     const netTraps = Math.max(0, summaries[tid]?.netTrapsReceived ?? round.chronoTrueTraps?.[tid] ?? 0);
     return {
@@ -1904,9 +1907,6 @@ export function buildChronoKillFeedData(
       netTraps,
       handicapText: formatChronoHandicapText(round, tid, netTraps),
     };
-  }).sort((a, b) => {
-    if (b.netTraps !== a.netTraps) return b.netTraps - a.netTraps;
-    return TEAM_ORDER.indexOf(a.teamId) - TEAM_ORDER.indexOf(b.teamId);
   });
 
   return { feedRows, netImpacts };

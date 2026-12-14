@@ -6,6 +6,7 @@ export type Game2CanonicalPhase =
   | 'WHEEL_SPIN'
   | 'EVENT_SPIN'
   | 'EVENT_REVEAL'
+  | 'PRE_TRAP_WARNING'
   | 'TRAP_PLACEMENT'
   | 'KILL_FEED'
   | 'STAGE_BLANK'
@@ -25,6 +26,7 @@ const PHASE_LABELS: Record<Game2CanonicalPhase, string> = {
   WHEEL_SPIN: 'หมุนกงล้อ',
   EVENT_SPIN: 'สุ่ม Event',
   EVENT_REVEAL: 'เฉลย Event',
+  PRE_TRAP_WARNING: 'เตรียมวางกับดัก',
   TRAP_PLACEMENT: 'วางระเบิด/โล่',
   KILL_FEED: 'สรุปโจมตี',
   STAGE_BLANK: 'ฉากพร้อม (ซ่อนโจทย์)',
@@ -72,10 +74,10 @@ export function getGame2SubRoundPhases(
       seq.push('WHEEL_SPIN');
     }
     if (eventBeforePlacement) {
-      seq.push('EVENT_SPIN', 'EVENT_REVEAL', 'TRAP_PLACEMENT');
+      seq.push('EVENT_SPIN', 'EVENT_REVEAL', 'PRE_TRAP_WARNING', 'TRAP_PLACEMENT');
     } else {
-      // 2.2.3: Trap Placement FIRST -> Event AFTER
-      seq.push('TRAP_PLACEMENT', 'EVENT_SPIN', 'EVENT_REVEAL');
+      // 2.2.3: Pre-Trap Warning -> Trap Placement FIRST -> Event AFTER
+      seq.push('PRE_TRAP_WARNING', 'TRAP_PLACEMENT', 'EVENT_SPIN', 'EVENT_REVEAL');
     }
     seq.push('KILL_FEED', 'STAGE_BLANK', 'QUESTION_PREVIEW', 'ANSWERING', 'REVEAL');
     return seq;
@@ -101,6 +103,9 @@ export function resolveCurrentGame2Phase(round: RoundConfig): Game2CanonicalPhas
     if (cPhase === 'SPIN_WHEEL') return 'WHEEL_SPIN';
     if (cPhase === 'GAME2_2_EVENT') {
       return round.chronoActiveEvent ? 'EVENT_REVEAL' : 'EVENT_SPIN';
+    }
+    if (cPhase === 'PRE_TRAP_WARNING') {
+      return 'PRE_TRAP_WARNING';
     }
     if (cPhase === 'GAME2_2_TACTICAL_ALLOCATE' || cPhase === 'TRAP_PLACEMENT') {
       return 'TRAP_PLACEMENT';

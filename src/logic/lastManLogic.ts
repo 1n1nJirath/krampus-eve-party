@@ -253,22 +253,17 @@ export function applyLmsMinigameAction(
       ...(lms.poisonConfirmedTeams || {}),
       [teamId]: true,
     };
-    const teamNum = next.teams[teamId]?.number || 1;
-    pushLmsFeed(
-      next,
-      now,
-      '☠️',
-      `Team ${teamNum} ➔ วางยาแก้ว #${valid.join(', #')}`
-    );
   } else if (payload.subType === 'CHALICE_PICK') {
+    const chaliceNum = Math.round(Number(payload.chalice));
+    if (!Number.isFinite(chaliceNum) || chaliceNum < 1 || chaliceNum > 4) return false;
     if (!force && lms.chalicePicks?.[teamId] !== undefined) return false;
-    lms.chalicePicks = { ...lms.chalicePicks, [teamId]: Number(payload.chalice) };
+    lms.chalicePicks = { ...(lms.chalicePicks || {}), [teamId]: chaliceNum };
   } else if (payload.subType === 'SPLIT_STEAL' && payload.choice) {
     if (!force && lms.splitStealPicks?.[teamId] !== undefined) return false;
-    lms.splitStealPicks = { ...lms.splitStealPicks, [teamId]: payload.choice };
+    lms.splitStealPicks = { ...(lms.splitStealPicks || {}), [teamId]: payload.choice };
   } else if (payload.subType === 'DARE_VOTE' && payload.vote) {
     if (!force && lms.dareVotes?.[teamId] !== undefined) return false;
-    lms.dareVotes = { ...lms.dareVotes, [teamId]: payload.vote };
+    lms.dareVotes = { ...(lms.dareVotes || {}), [teamId]: payload.vote };
   } else if (payload.subType === 'DARE_TIE_SPIN') {
     const outcome = payload.result || (Math.random() < 0.5 ? 'SURVIVE' : 'EXECUTE');
     lms.dareTieBreakResults = {

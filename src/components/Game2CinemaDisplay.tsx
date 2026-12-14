@@ -12,7 +12,7 @@ import {
   getChronoBrutalEventMeta,
   getChronoShortUnit,
 } from '../logic/chronoLogic';
-import { computeSecondsLeft } from '../logic/syncLogic';
+import { computeSecondsLeft, URGENT_THRESHOLD_SEC } from '../logic/syncLogic';
 import { getDisplayTeamLabel } from '../logic/adminFlowLogic';
 import { MANOR_ASSETS } from '../config/manorAssets';
 import { resolveKrampusWithUrgency } from '../utils/krampusSprites';
@@ -73,6 +73,8 @@ export const Game2CinemaDisplay: React.FC<Game2CinemaDisplayProps> = ({
   const [customBgFailed, setCustomBgFailed] = useState(false);
   const [secondsLeft, setSecondsLeft] = useState<number>(round.durationSeconds);
   const lastSecRef = useRef(-1);
+  const prevSecRef = useRef<number | null>(null);
+  const prevStatusRef = useRef<string>(round.status);
   const timeUpKeyRef = useRef<string | null>(null);
 
   const chronoSub = round.chronoSubRound || 'CHRONO_SUB1_CLASSIC';
@@ -93,16 +95,32 @@ export const Game2CinemaDisplay: React.FC<Game2CinemaDisplayProps> = ({
   useEffect(() => {
     lastSecRef.current = -1;
     soundFX.cancelScheduledCountdown();
+    const prevStatus = prevStatusRef.current;
+    prevStatusRef.current = round.status;
+
     if (
       round.status !== 'ACTIVE' ||
       round.isTimerRunning === false ||
       (round.timerEndAt === null && round.timerStartedAt === null)
     ) {
-      setSecondsLeft(
+      const nextRem =
         round.timerRemainingMs !== null
           ? Math.max(0, Math.ceil(round.timerRemainingMs / 1000))
-          : round.durationSeconds
-      );
+          : round.durationSeconds;
+      if (
+        prevStatus === 'ACTIVE' &&
+        round.status === 'LOCKED' &&
+        prevSecRef.current !== null &&
+        prevSecRef.current > 0
+      ) {
+        const key = `${round.id}:locked:${round.timerStartedAt ?? 'x'}`;
+        if (timeUpKeyRef.current !== key) {
+          timeUpKeyRef.current = key;
+          soundFX.playTimeUp();
+        }
+      }
+      prevSecRef.current = nextRem;
+      setSecondsLeft(nextRem);
       return;
     }
     const endAt =
@@ -112,12 +130,14 @@ export const Game2CinemaDisplay: React.FC<Game2CinemaDisplayProps> = ({
 
     const tick = () => {
       const left = computeSecondsLeft(endAt, getAuthoritativeNow());
+      const prevSec = prevSecRef.current;
+      prevSecRef.current = left;
       setSecondsLeft(left);
       if (left !== lastSecRef.current) {
         lastSecRef.current = left;
-        if (left > 0 && left <= 10) soundFX.playCountdownTick(left);
+        if (left > 0 && left <= URGENT_THRESHOLD_SEC) soundFX.playCountdownTick(left);
       }
-      if (left === 0) {
+      if (left === 0 && (prevSec === null || prevSec > 0)) {
         const key = `${round.id}:${endAt}`;
         if (timeUpKeyRef.current !== key) {
           timeUpKeyRef.current = key;
@@ -139,7 +159,11 @@ export const Game2CinemaDisplay: React.FC<Game2CinemaDisplayProps> = ({
     getAuthoritativeNow,
   ]);
 
-  const isUrgent = isActive && round.isTimerRunning !== false && secondsLeft > 0 && secondsLeft <= 10;
+  const isUrgent =
+    isActive &&
+    round.isTimerRunning !== false &&
+    secondsLeft > 0 &&
+    secondsLeft <= URGENT_THRESHOLD_SEC;
 
   // Compute zero-overlap per-team reveal verdicts aligned directly above the 4 seated mascots
   const teamVerdicts: Record<TeamId, TeamRevealVerdict> = useMemo(() => {
@@ -305,13 +329,13 @@ export const Game2CinemaDisplay: React.FC<Game2CinemaDisplayProps> = ({
       ===================================================================== */}
       <section
         aria-label={isRevealed ? 'เฉลยโรงหนังย้อนเวลา' : 'จอภาพยนตร์ย้อนเวลา'}
-        className="absolute z-20 flex flex-col overflow-hidden rounded-2xl border-2 border-[#C89D54]/55 shadow-[0_24px_64px_rgba(0,0,0,0.92)]"
+        className="absolute z-20 flex flex-col overflow-hidden rounded-2xl border-2 border-[#C89D54]/60 shadow-[0_24px_64px_rgba(0,0,0,0.92)]"
         style={{
-          left: '4.5vw',
-          right: '4.5vw',
+          left: '2.5vw',
+          right: '2.5vw',
           top: '12.5vh',
           bottom: '30.5vh',
-          background: '#0d0a09',
+          background: '#09080c',
         }}
       >
         {/* Subtle Animated Film-Noise Grain & Projector Vignette */}
@@ -427,86 +451,70 @@ export const Game2CinemaDisplay: React.FC<Game2CinemaDisplayProps> = ({
                 </div>
               </div>
 
-              {/* LOWER CINEMA COMPARISON STAGE: 4 Zero-Overlap Spotlight Columns Directly Above Seated Mascots */}
-              <div className="flex-1 min-h-0 grid grid-cols-4 gap-[2.4vw] items-end pb-1">
+              {/* LOWER CINEMA COMPARISON STRIP: Unboxed 4-Column Layout Aligned Directly Over Each Mascot */}
+              <div className="flex-1 min-h-0 grid grid-cols-4 gap-[2.2vw] items-end pb-2 px-[4vw]">
                 {TEAM_ORDER.map((tid) => {
                   const v = teamVerdicts[tid];
                   const isExact = v.hasGuess && v.diff === 0;
                   const isClose = v.hasGuess && v.diff === 1;
-                  const barColor = isExact
-                    ? 'linear-gradient(90deg, #F59E0B, #FDE68A)'
-                    : isClose
-                    ? 'linear-gradient(90deg, #059669, #6EE7B7)'
-                    : v.diff === 2
-                    ? 'linear-gradient(90deg, #64748B, #CBD5E1)'
-                    : 'linear-gradient(90deg, #991B1B, #FB7185)';
 
                   return (
                     <div
                       key={tid}
-                      className="h-full flex flex-col justify-end items-center text-center gap-2 px-3 py-3 rounded-2xl"
-                      style={{
-                        background: isExact
-                          ? 'linear-gradient(180deg, rgba(246,196,83,0.18) 0%, rgba(246,196,83,0.05) 100%)'
-                          : 'linear-gradient(180deg, rgba(255,255,255,0.05) 0%, rgba(0,0,0,0.22) 100%)',
-                        border: isExact
-                          ? '1.5px solid rgba(246,196,83,0.75)'
-                          : '1px solid rgba(255,255,255,0.12)',
-                      }}
+                      className="h-full flex flex-col justify-end items-center text-center gap-2.5 px-2 py-2"
                     >
-                      {/* 1. Accuracy / Distance Pill (or Auto-Timeout Warning) */}
+                      {/* 1. LARGE Submitted Guess */}
+                      <div
+                        className="font-extrabold tabular-nums leading-tight whitespace-nowrap text-white"
+                        style={{
+                          fontSize: 'clamp(1.35rem, 2.05vw, 2.5rem)',
+                          textShadow: '0 3px 12px rgba(0,0,0,0.95)',
+                        }}
+                      >
+                        {v.hasGuess ? (
+                          formatChronoValue(v.guess, round)
+                        ) : (
+                          <span className="text-rose-300">หมดเวลา</span>
+                        )}
+                      </div>
+
+                      {/* 2. Clear Distance Pill */}
                       {v.isAutoTimeout ? (
-                        <span className="px-3 py-1 rounded-full bg-rose-950/95 border border-rose-400 text-rose-200 font-black text-xs xl:text-sm whitespace-nowrap">
+                        <span className="px-3.5 py-1 rounded-full bg-rose-950/90 border border-rose-400/70 text-rose-200 font-bold text-sm xl:text-base whitespace-nowrap">
                           ⏱️ หมดเวลา · ระบบสุ่มให้
                         </span>
                       ) : !v.hasGuess ? (
-                        <span className="px-3 py-1 rounded-full bg-slate-900/90 border border-slate-600 text-slate-300 font-black text-xs xl:text-sm whitespace-nowrap">
+                        <span className="px-3.5 py-1 rounded-full bg-slate-900/90 border border-slate-600 text-slate-300 font-bold text-sm xl:text-base whitespace-nowrap">
                           ไม่ได้ส่งคำตอบ
                         </span>
                       ) : isExact ? (
-                        <span className="px-3.5 py-1 rounded-full bg-[#F6C453] text-[#1A0F0A] font-black text-xs xl:text-base shadow-[0_0_20px_rgba(246,196,83,0.8)] whitespace-nowrap">
-                          🎯 ตรงเป๊ะ!
+                        <span className="px-4 py-1 rounded-full bg-[#F6C453] text-[#1A0F0A] font-black text-sm xl:text-lg shadow-[0_0_20px_rgba(246,196,83,0.75)] whitespace-nowrap">
+                          ★ ตรงเป๊ะ
                         </span>
                       ) : isClose ? (
-                        <span className="px-3 py-1 rounded-full bg-emerald-500/25 border border-emerald-400 text-emerald-200 font-black text-xs xl:text-sm whitespace-nowrap">
-                          ✨ ห่าง 1 {shortUnit}
+                        <span className="px-3.5 py-1 rounded-full bg-amber-500/25 border border-amber-300 text-amber-200 font-bold text-sm xl:text-base whitespace-nowrap">
+                          ห่าง 1 {shortUnit}
                         </span>
                       ) : (
-                        <span className="px-3 py-1 rounded-full bg-rose-950/85 border border-rose-500/70 text-rose-200 font-black text-xs xl:text-sm whitespace-nowrap">
+                        <span className="px-3.5 py-1 rounded-full bg-rose-950/85 border border-rose-400/60 text-rose-200 font-bold text-sm xl:text-base whitespace-nowrap">
                           ห่าง {v.diff} {shortUnit}
                         </span>
                       )}
 
-                      {v.isTrapBreaker && (
-                        <span className="px-2.5 py-0.5 rounded-full bg-amber-500/25 border border-amber-300 text-amber-200 font-black text-[11px] xl:text-xs whitespace-nowrap">
-                          🔥 ฝ่ากับดัก x2!
-                        </span>
-                      )}
-
-                      {/* 2. Clean Horizontal Closeness Bar */}
-                      <div className="w-full space-y-1">
-                        <div className="w-full h-3 rounded-full bg-black/75 border border-white/15 overflow-hidden">
-                          <div
-                            className="h-full rounded-full transition-all duration-700"
-                            style={{
-                              width: `${v.closenessPct}%`,
-                              background: barColor,
-                              boxShadow: isExact ? '0 0 14px rgba(246,196,83,0.85)' : undefined,
-                            }}
-                          />
-                        </div>
-                      </div>
-
-                      {/* 3. Guessed Answer Preview inside Beam */}
+                      {/* 3. HUGE High-Contrast Money Delta Badge */}
                       <div
-                        className="font-black tabular-nums leading-tight whitespace-nowrap"
-                        style={{
-                          fontSize: 'clamp(1rem, 1.45vw, 1.85rem)',
-                          color: v.accent,
-                          textShadow: '0 2px 8px rgba(0,0,0,0.95)',
-                        }}
+                        className={`px-5 py-1.5 rounded-2xl border-2 font-black tabular-nums whitespace-nowrap shadow-xl ${
+                          v.delta > 0
+                            ? 'bg-emerald-500/25 border-emerald-400 text-emerald-300 shadow-[0_0_24px_rgba(16,185,129,0.45)]'
+                            : v.delta < 0
+                            ? 'bg-rose-600/35 border-rose-400 text-rose-100 shadow-[0_0_20px_rgba(225,29,72,0.4)]'
+                            : 'bg-slate-800/75 border-slate-500/60 text-slate-300'
+                        }`}
+                        style={{ fontSize: 'clamp(1.35rem, 2.05vw, 2.45rem)' }}
                       >
-                        {v.hasGuess ? formatChronoValue(v.guess, round) : '—'}
+                        {v.delta > 0
+                          ? `+${v.delta.toLocaleString()} ฿${v.isTrapBreaker ? ' ⚡x2' : ''}`
+                          : `${v.delta.toLocaleString()} ฿`}
                       </div>
                     </div>
                   );
@@ -609,51 +617,23 @@ export const Game2CinemaDisplay: React.FC<Game2CinemaDisplayProps> = ({
                   }}
                 />
 
-                {/* Seat Front Readout: Guessed Answer + Huge Cash Delta on Reveal, else Team N */}
-                {isRevealed ? (
-                  <div
-                    className="relative z-10 flex flex-col items-center leading-tight font-black tabular-nums"
-                    style={{ textShadow: '0 2px 8px rgba(0,0,0,0.95)' }}
-                  >
-                    <span
-                      className="text-[clamp(0.85rem,1.2vw,1.5rem)] whitespace-nowrap"
-                      style={{ color: accent }}
-                    >
-                      {seatLabel}
-                    </span>
-                    <span
-                      className="text-[clamp(1.1rem,1.65vw,2.15rem)] whitespace-nowrap"
-                      style={{
-                        color:
-                          verdict.delta > 0
-                            ? '#6EE7B7'
-                            : verdict.delta < 0
-                            ? '#FF8A92'
-                            : '#F6C453',
-                      }}
-                    >
-                      {verdict.delta > 0
-                        ? `+${verdict.delta.toLocaleString()} ฿`
-                        : `${verdict.delta.toLocaleString()} ฿`}
-                    </span>
-                  </div>
-                ) : (
-                  <div
-                    className="relative z-10 flex items-center gap-1.5 font-extrabold tracking-wide transition-all duration-300"
-                    style={{
-                      fontSize: 'clamp(0.95rem, 1.35vw, 1.75rem)',
-                      color: hasAnswered ? '#F6C453' : 'rgba(205,191,176,0.45)',
-                      textShadow: hasAnswered
+                {/* Seat Front Readout: Clean Team Label */}
+                <div
+                  className="relative z-10 flex items-center gap-1.5 font-extrabold tracking-wide transition-all duration-300"
+                  style={{
+                    fontSize: 'clamp(0.95rem, 1.35vw, 1.75rem)',
+                    color: isRevealed || hasAnswered ? '#F6C453' : 'rgba(205,191,176,0.45)',
+                    textShadow:
+                      isRevealed || hasAnswered
                         ? '0 0 14px rgba(246,196,83,0.75), 0 2px 6px rgba(0,0,0,0.95)'
                         : '0 2px 4px rgba(0,0,0,0.9)',
-                    }}
-                  >
-                    {hasAnswered && <span aria-hidden="true">✓</span>}
-                    <span style={{ color: hasAnswered ? accent : undefined }}>
-                      {seatLabel || `Team ${idx + 1}`}
-                    </span>
-                  </div>
-                )}
+                  }}
+                >
+                  {!isRevealed && hasAnswered && <span aria-hidden="true">✓</span>}
+                  <span style={{ color: isRevealed || hasAnswered ? accent : undefined }}>
+                    {seatLabel || `Team ${idx + 1}`}
+                  </span>
+                </div>
               </div>
             </div>
           );

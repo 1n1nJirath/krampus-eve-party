@@ -1,6 +1,6 @@
 import React from 'react';
 
-export type ChaliceVisualVariant = 'normal' | 'selected' | 'poisoned' | 'safe' | 'dimmed';
+export type ChaliceVisualVariant = 'normal' | 'selected' | 'poisoned' | 'safe' | 'dimmed' | 'empty';
 
 interface GothicWineChaliceProps {
   numeral: number;
@@ -23,6 +23,7 @@ export const GothicWineChalice: React.FC<GothicWineChaliceProps> = ({
   const isPoison = variant === 'poisoned';
   const isSafe = variant === 'safe';
   const isSelected = variant === 'selected';
+  const isEmpty = variant === 'empty';
 
   const wineTop = isPoison ? '#34D399' : isSafe ? '#FDE68A' : '#B91C1C';
   const wineBottom = isPoison ? '#065F46' : isSafe ? '#D97706' : '#450A0A';
@@ -70,7 +71,7 @@ export const GothicWineChalice: React.FC<GothicWineChaliceProps> = ({
       <ellipse cx="90" cy="72" rx="74" ry="58" fill={`url(#${uid}-aura)`} />
 
       {/* Curling Mist / Toxic Flame Wisps Above Rim */}
-      {isPoison ? (
+      {isEmpty ? null : isPoison ? (
         <g className="animate-pulse">
           <path
             d="M54 36 C44 18, 66 8, 60 -6 C74 4, 72 22, 68 36 Z"
@@ -119,31 +120,45 @@ export const GothicWineChalice: React.FC<GothicWineChaliceProps> = ({
         strokeLinejoin="round"
       />
 
-      {/* Luminous Wine Liquid Inside Bowl */}
-      <path
-        d="M42 62 Q90 54 138 62 L133 85 C128 114, 109 126, 90 128 C71 126, 52 114, 47 85 Z"
-        fill={`url(#${uid}-wine)`}
-      />
+      {/* Luminous Wine Liquid Inside Bowl (Omitted when Empty / Already Drunk) */}
+      {!isEmpty ? (
+        <>
+          <path
+            d="M42 62 Q90 54 138 62 L133 85 C128 114, 109 126, 90 128 C71 126, 52 114, 47 85 Z"
+            fill={`url(#${uid}-wine)`}
+          />
 
-      {/* Liquid Surface Elliptical Shimmer */}
-      <ellipse
-        cx="90"
-        cy="62"
-        rx="47"
-        ry="7.5"
-        fill={wineTop}
-        opacity="0.85"
-        stroke={rimHighlight}
-        strokeWidth="1.5"
-      />
-      <path
-        d="M58 62 Q90 67 122 62"
-        fill="none"
-        stroke="#FFF6EA"
-        strokeOpacity="0.45"
-        strokeWidth="1.6"
-        strokeLinecap="round"
-      />
+          {/* Liquid Surface Elliptical Shimmer */}
+          <ellipse
+            cx="90"
+            cy="62"
+            rx="47"
+            ry="7.5"
+            fill={wineTop}
+            opacity="0.85"
+            stroke={rimHighlight}
+            strokeWidth="1.5"
+          />
+          <path
+            d="M58 62 Q90 67 122 62"
+            fill="none"
+            stroke="#FFF6EA"
+            strokeOpacity="0.45"
+            strokeWidth="1.6"
+            strokeLinecap="round"
+          />
+        </>
+      ) : (
+        /* Subtle empty-glass interior sheen */
+        <path
+          d="M52 96 Q90 124 128 96"
+          fill="none"
+          stroke="#FFF6EA"
+          strokeOpacity="0.22"
+          strokeWidth="2"
+          strokeLinecap="round"
+        />
+      )}
 
       {/* Effervescent Bubbles */}
       {isPoison ? (

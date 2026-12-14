@@ -419,7 +419,9 @@ export function enterGame4MinigamePoster(
   const next = cloneGameState(state);
   const lms = next.round.lastMan;
   if (!lms || !lms.activeMinigame) return next;
+  ensureGame4TeamStates(lms, next.teams);
   lms.phase = 'PART1_MINIGAME_POSTER';
+  lms.killFeed = [];
   next.round.status = 'IDLE';
   next.round.isTimerRunning = false;
   next.round.timerStartedAt = null;
@@ -440,7 +442,9 @@ export function enterGame4MinigameRules(
   const next = cloneGameState(state);
   const lms = next.round.lastMan;
   if (!lms || !lms.activeMinigame) return next;
+  ensureGame4TeamStates(lms, next.teams);
   lms.phase = 'MINIGAME_RULES';
+  lms.killFeed = [];
   next.round.status = 'IDLE';
   next.round.isTimerRunning = false;
   next.round.timerStartedAt = null;
@@ -462,8 +466,10 @@ export function enterGame4AutoMinigame(
   const next = cloneGameState(state);
   const lms = next.round.lastMan;
   if (!lms || !lms.activeMinigame) return next;
+  ensureGame4TeamStates(lms, next.teams);
 
   lms.phase = 'PART1_MINIGAME';
+  lms.killFeed = [];
   lms.poisonedChalices = [];
   lms.poisonConfirmedTeams = {};
   lms.chalicePicks = {};
@@ -539,10 +545,17 @@ export function resolveGame4Minigame(
   const next = cloneGameState(state);
   const lms = next.round.lastMan;
   if (!lms) return next;
+  ensureGame4TeamStates(lms, next.teams);
+  lms.teamDiceRolls = lms.teamDiceRolls || {};
+  lms.chalicePicks = lms.chalicePicks || {};
+  lms.poisonedChalices = Array.isArray(lms.poisonedChalices) ? lms.poisonedChalices : [];
+  lms.splitStealPicks = lms.splitStealPicks || {};
+  lms.dareVotes = lms.dareVotes || {};
+  lms.deathDiceSpectatorVotes = lms.deathDiceSpectatorVotes || {};
 
   const active = getActiveTeamIds(next.teams);
   const kfTeams = active.filter(
-    (tid) => !lms.teamStates[tid].isGhost && lms.teamStates[tid].inKillingFloor
+    (tid) => !(lms.teamStates?.[tid]?.isGhost) && Boolean(lms.teamStates?.[tid]?.inKillingFloor)
   );
   const mg = lms.activeMinigame;
 
@@ -719,6 +732,7 @@ export function startGame4Part2Escape(
   const lms = next.round.lastMan;
   if (!lms) return next;
   ensureGame4TeamStates(lms, next.teams);
+  lms.killFeed = [];
 
   const active = getActiveTeamIds(next.teams);
   const allGhosts = active.every(
@@ -807,6 +821,7 @@ export function resolveGame4Part2Round(
   const lms = next.round.lastMan;
   if (!lms) return next;
   ensureGame4TeamStates(lms, next.teams);
+  lms.killFeed = [];
 
   const active = getActiveTeamIds(next.teams);
   const statements = getPart2Statements(question);

@@ -42,7 +42,7 @@ const OUTCOME_META = {
   },
 } as const;
 
-const TRACK_Y_PCT = [10, 26, 42, 58, 74, 90];
+const TRACK_Y_PCT = [8.33, 25, 41.67, 58.33, 75, 91.67];
 const REVEAL_DURATION_MS = 3200;
 
 function getTeamCharSrc(team: Team | undefined, tid: TeamId): string {
@@ -163,7 +163,7 @@ export const AmidakujiBoard: React.FC<AmidakujiBoardProps> = ({
 
   return (
     <div
-      className="flex-1 min-h-0 w-full max-w-full flex flex-col justify-between gap-2 px-4 py-1 overflow-hidden"
+      className="flex-1 min-h-0 h-full max-h-[1080px] w-full max-w-[1920px] mx-auto flex flex-col justify-between gap-2 px-4 py-1 overflow-hidden"
       style={{ textShadow: '0 4px 14px rgba(0,0,0,0.95)' }}
     >
       <style>{`
@@ -191,8 +191,8 @@ export const AmidakujiBoard: React.FC<AmidakujiBoardProps> = ({
         </h3>
       </div>
 
-      {/* Ornate Wrought-Iron & Brushed-Brass Gothic Architectural Archway */}
-      <div className="relative flex-1 min-h-0 max-h-[calc(100vh-195px)] w-full max-w-[1680px] mx-auto rounded-[32px] border-[3px] border-[#C89D54]/70 bg-gradient-to-b from-[#1A0E15]/85 via-[#120A0F]/90 to-[#1B0D14]/85 shadow-[inset_0_0_60px_rgba(0,0,0,0.9),0_18px_50px_rgba(0,0,0,0.85)] px-4 md:px-6 py-4 overflow-hidden">
+      {/* Ornate Wrought-Iron & Brushed-Brass Gothic Architectural Archway (Strict 16:9 Non-Overflow) */}
+      <div className="relative flex-1 min-h-0 w-full max-w-[1680px] mx-auto rounded-[28px] border-[3px] border-[#C89D54]/70 bg-gradient-to-b from-[#1A0E15]/85 via-[#120A0F]/90 to-[#1B0D14]/85 shadow-[inset_0_0_60px_rgba(0,0,0,0.9),0_18px_50px_rgba(0,0,0,0.85)] px-4 md:px-6 py-3 overflow-hidden">
         {/* Corner Lanterns */}
         <span aria-hidden="true" className="absolute top-2 left-3 text-xl drop-shadow-[0_0_12px_rgba(246,199,106,0.9)]">
           🏮
@@ -207,42 +207,41 @@ export const AmidakujiBoard: React.FC<AmidakujiBoardProps> = ({
           🏮
         </span>
 
-        {/* 6-Track Full-Height Grid */}
-        <div className="relative w-full h-full grid grid-cols-[190px_1fr_175px] md:grid-cols-[240px_1fr_205px] gap-3 items-stretch">
-          {/* LEFT START GATES (#1-#6) + OVERSIZED TEAM MASCOTS (76px-92px) */}
-          <div className="relative w-full h-full">
-            {[1, 2, 3, 4, 5, 6].map((lane, idx) => {
+        {/* 6-Track Full-Height Equal-Row Grid */}
+        <div className="relative w-full h-full grid grid-cols-[180px_1fr_170px] md:grid-cols-[225px_1fr_195px] gap-3 items-stretch min-h-0">
+          {/* LEFT START GATES (#1-#6) + COMPACT TEAM MASCOTS (Zero Clipping) */}
+          <div className="grid grid-rows-6 w-full h-full min-h-0">
+            {[1, 2, 3, 4, 5, 6].map((lane) => {
               const pickedTeams = picksByLane[lane] || [];
               return (
                 <div
                   key={lane}
-                  className="absolute left-0 right-0 -translate-y-1/2 flex items-center justify-end gap-2.5 pr-1"
-                  style={{ top: `${TRACK_Y_PCT[idx]}%` }}
+                  className="flex items-center justify-end gap-2 pr-1 min-h-0"
                 >
-                  {/* Oversized Mascot Tokens + Crisp Team Pill */}
-                  <div className="flex items-center -space-x-4">
+                  {/* Compact Mascot Tokens + Crisp Team Pill */}
+                  <div className="flex items-center -space-x-3">
                     {pickedTeams.map((tid) => {
                       const tColor = TEAM_COLORS[tid] || '#F6C76A';
                       return (
                         <div key={tid} className="relative flex flex-col items-center">
                           <div
-                            className="w-[72px] h-[72px] md:w-[86px] md:h-[86px] rounded-full bg-[#1C1118]/95 border-[3px] flex items-center justify-center overflow-hidden shadow-xl"
+                            className="w-11 h-11 md:w-14 md:h-14 rounded-full bg-[#1C1118]/95 border-2 flex items-center justify-center overflow-hidden shadow-lg"
                             style={{
                               borderColor: tColor,
-                              boxShadow: `0 0 22px ${tColor}`,
+                              boxShadow: `0 0 18px ${tColor}`,
                             }}
                           >
                             <img
-                              src={getTeamCharSrc(teams[tid], tid)}
-                              alt={getDisplayTeamLabel(teams[tid], tid)}
+                              src={getTeamCharSrc(teams?.[tid], tid)}
+                              alt={getDisplayTeamLabel(teams?.[tid], tid)}
                               className="w-full h-full object-contain scale-110"
                             />
                           </div>
                           <span
-                            className="-mt-2.5 px-2 py-0.5 rounded-full text-[11px] font-black text-white border border-white/40 shadow"
+                            className="-mt-2 px-1.5 py-0.5 rounded-full text-[10px] font-black text-white border border-white/40 shadow leading-none"
                             style={{ backgroundColor: tColor }}
                           >
-                            {getDisplayTeamLabel(teams[tid], tid)}
+                            {getDisplayTeamLabel(teams?.[tid], tid)}
                           </span>
                         </div>
                       );
@@ -250,7 +249,7 @@ export const AmidakujiBoard: React.FC<AmidakujiBoardProps> = ({
                   </div>
 
                   {/* Glowing Brass Gate Crest */}
-                  <div className="w-12 h-12 md:w-14 md:h-14 rounded-2xl bg-gradient-to-br from-[#3A2315] to-[#1A0F12] border-2 border-[#F6C76A] flex items-center justify-center font-mono font-black text-2xl md:text-3xl text-[#FDE68A] shadow-[0_0_16px_rgba(246,199,106,0.4)] shrink-0">
+                  <div className="w-10 h-10 md:w-12 md:h-12 rounded-xl bg-gradient-to-br from-[#3A2315] to-[#1A0F12] border-2 border-[#F6C76A] flex items-center justify-center font-mono font-black text-xl md:text-2xl text-[#FDE68A] shadow-[0_0_14px_rgba(246,199,106,0.4)] shrink-0">
                     #{lane}
                   </div>
                 </div>
@@ -355,7 +354,7 @@ export const AmidakujiBoard: React.FC<AmidakujiBoardProps> = ({
                 })}
             </svg>
 
-            {/* Animated Large Mascot Token (68px-78px) Riding Each Comet Tip */}
+            {/* Animated Compact Mascot Token Riding Each Comet Tip */}
             {isRevealed &&
               teamTraces.map(({ tid, pts }) => {
                 const interp = interpolatePolyline(pts, traceProgress);
@@ -364,16 +363,16 @@ export const AmidakujiBoard: React.FC<AmidakujiBoardProps> = ({
                   <div
                     key={`rider-${tid}`}
                     aria-hidden="true"
-                    className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 w-[66px] h-[66px] md:w-[76px] md:h-[76px] rounded-full border-[3px] bg-[#160D12]/95 overflow-hidden"
+                    className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 w-12 h-12 md:w-14 md:h-14 rounded-full border-2 bg-[#160D12]/95 overflow-hidden"
                     style={{
                       left: `${interp.x}%`,
                       top: `${interp.y}%`,
                       borderColor: tColor,
-                      boxShadow: `0 0 24px ${tColor}`,
+                      boxShadow: `0 0 20px ${tColor}`,
                     }}
                   >
                     <img
-                      src={getTeamCharSrc(teams[tid], tid)}
+                      src={getTeamCharSrc(teams?.[tid], tid)}
                       alt=""
                       className="w-full h-full object-contain scale-110"
                     />
@@ -412,8 +411,8 @@ export const AmidakujiBoard: React.FC<AmidakujiBoardProps> = ({
             )}
           </div>
 
-          {/* RIGHT DESTINATION SHRINES (#1-#6) */}
-          <div className="relative w-full h-full">
+          {/* RIGHT DESTINATION SHRINES (#1-#6) — Equal 6-Row Grid */}
+          <div className="grid grid-rows-6 w-full h-full min-h-0">
             {amidakuji.outcomes.map((out, idx) => {
               const meta = OUTCOME_META[out] || OUTCOME_META.EXECUTE;
               const arrivals = finishedEndLanes.get(idx + 1) || [];
@@ -421,13 +420,12 @@ export const AmidakujiBoard: React.FC<AmidakujiBoardProps> = ({
               return (
                 <div
                   key={idx}
-                  className={`absolute left-0 right-0 -translate-y-1/2 pl-2 flex items-center gap-2.5 font-black transition-all duration-300 ${
+                  className={`pl-2 flex items-center gap-2 font-black transition-all duration-300 min-h-0 ${
                     meta.textCls
-                  } ${meta.glow} ${hasArrival ? 'scale-110' : ''}`}
-                  style={{ top: `${TRACK_Y_PCT[idx]}%` }}
+                  } ${meta.glow} ${hasArrival ? 'scale-105' : ''}`}
                 >
-                  <span className="text-4xl md:text-5xl leading-none shrink-0">{meta.icon}</span>
-                  <span className="text-xl md:text-2xl whitespace-nowrap">{meta.label}</span>
+                  <span className="text-3xl md:text-4xl leading-none shrink-0">{meta.icon}</span>
+                  <span className="text-lg md:text-xl whitespace-nowrap">{meta.label}</span>
                 </div>
               );
             })}

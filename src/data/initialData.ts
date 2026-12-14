@@ -750,7 +750,7 @@ export const DEFAULT_TOY_FACTORY_DATASETS: ToyFactoryDataset[] = [
       { id: 'tf2-8', label: 'Last Christmas - Wham!', realValue: '1.1B', isMystery: true, isMysteryWildcard: true },
       { id: 'tf2-9', label: 'Billie Jean', realValue: '2.3B' },
       { id: 'tf2-10', label: 'Gangnam Style - PSY', realValue: '6.1B' },
-      { id: 'tf2-11', label: 'Despacito - Luis Fonsi ft. Daddy Yankee', realValue: '9.0B' },
+      { id: 'tf2-11', label: 'Despacito - Luis Fonsi', realValue: '9.0B' },
       { id: 'tf2-12', label: 'Baby Shark', realValue: '17B' },
     ],
   },
@@ -762,16 +762,16 @@ export const DEFAULT_TOY_FACTORY_DATASETS: ToyFactoryDataset[] = [
     items: [
       { id: 'tf3-1', label: 'นนทบุรี', realValue: '0 คน (ภท. 0 + พท. 0)' },
       { id: 'tf3-2', label: 'ระนอง', realValue: '1 คน (ภท. 1 + พท. 0)' },
-      { id: 'tf3-3', label: 'ประจวบคีรีขันธ์', realValue: '2 คน (ภท. 2 + พท. 0)', isMystery: true, isMysteryWildcard: true },
+      { id: 'tf3-3', label: 'ประจวบ\u200Bคีรีขันธ์', realValue: '2 คน (ภท. 2 + พท. 0)', isMystery: true, isMysteryWildcard: true },
       { id: 'tf3-4', label: 'กระบี่', realValue: '3 คน (ภท. 3 + พท. 0)' },
-      { id: 'tf3-5', label: 'นครศรีธรรมราช', realValue: '4 คน (ภท. 4 + พท. 0)' },
-      { id: 'tf3-6', label: 'พระนครศรีอยุธยา', realValue: '5 คน (ภท. 5 + พท. 0)' },
+      { id: 'tf3-5', label: 'นคร\u200Bศรีธรรมราช', realValue: '4 คน (ภท. 4 + พท. 0)' },
+      { id: 'tf3-6', label: 'พระนคร\u200Bศรีอยุธยา', realValue: '5 คน (ภท. 5 + พท. 0)' },
       { id: 'tf3-7', label: 'ขอนแก่น', realValue: '6 คน (ภท. 3 + พท. 3)', isMystery: true, isMysteryWildcard: true },
-      { id: 'tf3-8', label: 'อุบลราชธานี', realValue: '7 คน (ภท. 4 + พท. 3)' },
+      { id: 'tf3-8', label: 'อุบล\u200Bราชธานี', realValue: '7 คน (ภท. 4 + พท. 3)' },
       { id: 'tf3-9', label: 'อุดรธานี', realValue: '8 คน (ภท. 4 + พท. 4)' },
       { id: 'tf3-10', label: 'ศรีสะเกษ', realValue: '9 คน (ภท. 7 + พท. 2)', isMystery: true, isMysteryWildcard: true },
       { id: 'tf3-11', label: 'บุรีรัมย์', realValue: '10 คน (ภท. 10 + พท. 0)' },
-      { id: 'tf3-12', label: 'นครราชสีมา', realValue: '13 คน (ภท. 3 + พท. 10)' },
+      { id: 'tf3-12', label: 'นคร\u200Bราชสีมา', realValue: '13 คน (ภท. 3 + พท. 10)' },
     ],
   },
   {
@@ -790,7 +790,7 @@ export const DEFAULT_TOY_FACTORY_DATASETS: ToyFactoryDataset[] = [
       { id: 'tf4-8', label: 'MRT ห้วยขวาง – MRT สีลม', realValue: '9 สถานี' },
       { id: 'tf4-9', label: 'BTS แบริ่ง – BTS พร้อมพงษ์', realValue: '10 สถานี', isMystery: true, isMysteryWildcard: true },
       { id: 'tf4-10', label: 'MRT บางซื่อ – MRT สุขุมวิท', realValue: '12 สถานี' },
-      { id: 'tf4-11', label: 'BTS สยาม – BTS มหาวิทยาลัยเกษตรศาสตร์', realValue: '13 สถานี', isMystery: true, isMysteryWildcard: true },
+      { id: 'tf4-11', label: 'BTS สยาม – BTS ม.เกษตรศาสตร์', realValue: '13 สถานี', isMystery: true, isMysteryWildcard: true },
       { id: 'tf4-12', label: 'BTS หมอชิต – BTS คูคต', realValue: '17 สถานี' },
     ],
   },
@@ -800,18 +800,18 @@ export const DEFAULT_TOY_FACTORY_DATASETS: ToyFactoryDataset[] = [
     direction: 'เรียงจาก น้อยสุด ➔ มากสุด (ตร.ม.)',
     unitLabel: 'ตร.ม.',
     items: [
-      { id: 'tf5-1', label: 'อาคารมหาจุฬาลงกรณ์', realValue: '~2,326 ตร.ม.' },
+      { id: 'tf5-1', label: 'อาคาร\u200Bมหาจุฬาลงกรณ์', realValue: '~2,326 ตร.ม.' },
       { id: 'tf5-2', label: 'หอประชุมจุฬาฯ', realValue: '~5,800 ตร.ม.' },
-      { id: 'tf5-3', label: 'อาคารเทพทวาราวดี', realValue: '~15,237 ตร.ม.' },
+      { id: 'tf5-3', label: 'อาคาร\u200Bเทพทวาราวดี', realValue: '~15,237 ตร.ม.' },
       { id: 'tf5-4', label: 'อาคารเกษม อุทยานิน', realValue: '~21,591 ตร.ม.', isMystery: true, isMysteryWildcard: true },
-      { id: 'tf5-5', label: 'อาคารมหาวชิรุณหิศ (ตึก mathcom)', realValue: '~27,500 ตร.ม.' },
+      { id: 'tf5-5', label: 'อาคาร\u200Bมหาวชิรุณหิศ', realValue: '~27,500 ตร.ม.' },
       { id: 'tf5-6', label: 'อาคารจามจุรี 10', realValue: '~36,100 ตร.ม.' },
       { id: 'tf5-7', label: 'อาคารอปร.', realValue: '~48,603 ตร.ม.' },
-      { id: 'tf5-8', label: 'อาคารมหามกุฏ', realValue: '~56,760 ตร.ม.' },
-      { id: 'tf5-9', label: 'สยามสแควร์วัน', realValue: '~76,000 ตร.ม.', isMystery: true, isMysteryWildcard: true },
-      { id: 'tf5-10', label: 'ศูนย์การค้า MBK Center / มาบุญครอง', realValue: '~140,000 ตร.ม.' },
-      { id: 'tf5-11', label: 'สามย่านมิตรทาวน์', realValue: '~222,000 ตร.ม.', isMystery: true, isMysteryWildcard: true },
-      { id: 'tf5-12', label: 'จามจุรีสแควร์', realValue: '~278,000 ตร.ม.' },
+      { id: 'tf5-8', label: 'อาคาร\u200Bมหามกุฏ', realValue: '~56,760 ตร.ม.' },
+      { id: 'tf5-9', label: 'สยาม\u200Bสแควร์วัน', realValue: '~76,000 ตร.ม.', isMystery: true, isMysteryWildcard: true },
+      { id: 'tf5-10', label: 'MBK Center (มาบุญครอง)', realValue: '~140,000 ตร.ม.' },
+      { id: 'tf5-11', label: 'สามย่าน\u200Bมิตรทาวน์', realValue: '~222,000 ตร.ม.', isMystery: true, isMysteryWildcard: true },
+      { id: 'tf5-12', label: 'จามจุรี\u200Bสแควร์', realValue: '~278,000 ตร.ม.' },
     ],
   },
 ];
@@ -1223,7 +1223,7 @@ export function createDefaultLastManRoundStock(): Record<LastManShopItemId, numb
 export function createInitialLastManState(teams: Record<TeamId, Team>): LastManStandingState {
   const teamStates = {} as Record<TeamId, LastManTeamState>;
   TEAM_ORDER.forEach((tid) => {
-    const cursed = Boolean(teams[tid]?.toyFactoryCurse);
+    const cursed = Boolean(teams?.[tid]?.toyFactoryCurse);
     const startingHearts = cursed ? 2 : 3;
     teamStates[tid] = {
       hearts: startingHearts,

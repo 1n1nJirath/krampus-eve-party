@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { isDisplayAudioAllowed } from '../utils/audioGate';
+import { URGENT_THRESHOLD_SEC } from '../logic/syncLogic';
 import { soundFX } from '../utils/sound';
 import { bgmEngine } from '../utils/bgm';
 
@@ -33,5 +34,7 @@ describe('Global Display-Only Audio Gate', () => {
     mockRoute('/display');
     expect(isDisplayAudioAllowed()).toBe(true);
     expect(soundFX.enabled).toBe(true);
+    expect(URGENT_THRESHOLD_SEC).toBe(10);
+    expect(() => soundFX.playTimeUp()).not.toThrow();
   });
 });

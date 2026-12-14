@@ -112,6 +112,7 @@ import {
 } from '../logic/chronoLogic';
 import {
   isToyFactoryWildcard,
+  resolveToyFactoryTopicTimeout,
   startToyFactoryMemorizePhase,
   TOY_FACTORY_SORTING_DEFAULT_SECONDS,
 } from '../logic/toyFactoryLogic';
@@ -888,6 +889,7 @@ interface GameContextValue {
   advanceGame1SnakeTurn: () => void;
   enterGame1Summary: () => void;
   drawChronoBrutalEvent: (forcedEventId?: ChronoBrutalEventId) => void;
+  openChronoPreTrapWarning: () => void;
   startChronoTacticalAllocatePhase: () => void;
   revealChronoTacticalPhase: () => void;
   toggleChronoShowTacticalReveal: () => void;
@@ -3345,6 +3347,24 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     commitState,
   ]);
 
+  const openChronoPreTrapWarning = useCallback(() => {
+    soundFX.playReveal();
+    commitState((prev) => ({
+      ...prev,
+      round: {
+        ...prev.round,
+        chronoSubRound: 'CHRONO_SUB2_TRAP',
+        chronoPhase: 'PRE_TRAP_WARNING',
+        status: 'IDLE',
+        isTimerRunning: false,
+        timerStartedAt: null,
+        timerEndAt: null,
+        timerRemainingMs: 25 * 1000,
+        briefingOpen: false,
+      },
+    }));
+  }, [commitState]);
+
   const startChronoTacticalAllocatePhase = useCallback(() => {
     const now = getAuthoritativeNow();
     soundFX.playReveal();
@@ -4237,14 +4257,16 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
           customDurationSeconds ??
           (isGame1Sub1Or2 ? SNAKE_DRAFT_TURN_SECONDS : prev.round.durationSeconds);
         if (prev.round.gameStage === 'QUIXORT' && prev.round.toyFactory?.phase === 'TOPIC_SELECT') {
+          const boxSelectSec = customDurationSeconds ?? 20;
           return {
             ...prev,
             round: {
               ...prev.round,
-              durationSeconds: durationSec,
-              timerStartedAt: null,
-              timerEndAt: null,
-              timerRemainingMs: durationSec * 1000,
+              durationSeconds: boxSelectSec,
+              timerStartedAt: now,
+              timerEndAt: now + boxSelectSec * 1000,
+              timerRemainingMs: boxSelectSec * 1000,
+              isTimerRunning: true,
               status: 'ACTIVE',
               briefingOpen: false,
             },
@@ -4317,6 +4339,12 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         // Never prematurely lock/end a Game 1 turn that is already awaiting next turn
         if (prev.round.pollMineTurnPhase === 'AWAITING_NEXT_TURN') {
           return prev;
+        }
+      }
+      if (prev.round.gameStage === 'QUIXORT' && prev.round.toyFactory?.phase === 'TOPIC_SELECT') {
+        const g3Timeout = resolveToyFactoryTopicTimeout(prev, now);
+        if (g3Timeout.applied) {
+          return g3Timeout.nextState;
         }
       }
       if (
@@ -5093,6 +5121,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
             })),
             correctChoices: [q.correctKey],
             durationSeconds: LMS_PART1_DURATION_SECONDS,
+            isTimerRunning: true,
             timerStartedAt: now,
             timerEndAt: now + LMS_PART1_DURATION_SECONDS * 1000,
             timerRemainingMs: null,
@@ -6173,6 +6202,12 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
           return timeoutRes.nextState;
         }
       }
+      if (prev.round.gameStage === 'QUIXORT' && prev.round.toyFactory?.phase === 'TOPIC_SELECT') {
+        const g3Timeout = resolveToyFactoryTopicTimeout(prev, now);
+        if (g3Timeout.applied) {
+          return g3Timeout.nextState;
+        }
+      }
       return {
         ...prev,
         round: expireRoundTimerState(prev.round),
@@ -6370,6 +6405,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         settleChronoWheelSpin,
         setChronoForcedGachaEffect,
         drawChronoBrutalEvent,
+        openChronoPreTrapWarning,
         startChronoTacticalAllocatePhase,
         revealChronoTacticalPhase,
         toggleChronoShowTacticalReveal,

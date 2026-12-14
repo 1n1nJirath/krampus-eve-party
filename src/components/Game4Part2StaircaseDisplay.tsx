@@ -328,11 +328,11 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
   // =========================================================================
   const stepLeftPct = (step: number) => {
     const s = Math.max(0, Math.min(25, step));
-    return 5 + (s / 25) * 86;
+    return 6 + (s / 25) * 80;
   };
   const stepBottomPct = (step: number) => {
     const s = Math.max(0, Math.min(25, step));
-    return 5 + (s / 25) * 56;
+    return 6 + (s / 25) * 54;
   };
 
   const breakdownByTeam: Record<string, (typeof lms.part2RevealBreakdown extends Array<infer T> | undefined ? T : never)> = {};
@@ -411,7 +411,7 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
 
   return (
     <div
-      className="fixed inset-0 z-20 w-full h-screen overflow-hidden select-none bg-[#120D0D] text-[#FFF6EA]"
+      className="fixed inset-0 z-20 w-full h-screen max-w-[1920px] max-h-[1080px] mx-auto overflow-hidden select-none bg-[#120D0D] text-[#FFF6EA]"
       style={{ fontFamily: "'IBM Plex Sans Thai Looped', sans-serif" }}
     >
       <Game4CastleBackdrop />
@@ -494,7 +494,7 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
         {/* Glowing Golden Arched Throne Portal at Step 25 */}
         <div
           className="mn-glow absolute flex flex-col items-center"
-          style={{ left: '91%', bottom: '61%', transform: 'translateX(-50%)' }}
+          style={{ left: '88%', bottom: '60%', transform: 'translateX(-50%)' }}
         >
           <span className="text-3xl mb-1 drop-shadow">👑</span>
           <div

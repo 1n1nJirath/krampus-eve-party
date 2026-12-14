@@ -27,7 +27,7 @@ function getTeamCharSrc(team: Team | undefined, tid: TeamId): string {
 const GothicCandelabra: React.FC<{ side: 'left' | 'right' }> = ({ side }) => (
   <div
     aria-hidden="true"
-    className={`pointer-events-none hidden lg:flex flex-col items-center absolute bottom-[12%] z-10 ${
+    className={`pointer-events-none hidden lg:flex flex-col items-center absolute bottom-[28%] z-10 ${
       side === 'left' ? 'left-[2%]' : 'right-[2%]'
     }`}
   >
@@ -92,14 +92,14 @@ export const PoisonedWineTable: React.FC<PoisonedWineTableProps> = ({
         </h3>
       </div>
 
-      {/* Sweeping Dark Crimson-Velvet Gothic Banquet Table (Lower 45%) */}
+      {/* Sweeping Dark Crimson-Velvet Gothic Banquet Table (Lower 34%) */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 bottom-0 h-[44%] z-0"
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-[34%] z-0"
       >
         {/* Tabletop Perspective Surface */}
         <div
-          className="absolute inset-x-[3%] top-0 h-28 rounded-t-[48px] border-t-4 border-[#C89D54]/80"
+          className="absolute inset-x-[3%] top-0 h-24 rounded-t-[48px] border-t-4 border-[#C89D54]/80"
           style={{
             background:
               'linear-gradient(180deg, #58101C 0%, #3A0A13 65%, #23060B 100%)',
@@ -123,8 +123,8 @@ export const PoisonedWineTable: React.FC<PoisonedWineTableProps> = ({
       <GothicCandelabra side="left" />
       <GothicCandelabra side="right" />
 
-      {/* 4 Colossal Banquet Chalices + Overhead Spotlights + Large Team Mascots */}
-      <div className="relative z-10 flex-1 min-h-0 grid grid-cols-4 gap-4 md:gap-8 items-end pb-[4.2vh] max-w-6xl w-full mx-auto">
+      {/* 4 Colossal Banquet Chalices Resting Squarely on Tabletop + Medallions on Apron Below */}
+      <div className="relative z-10 flex-1 min-h-0 grid grid-cols-4 gap-4 md:gap-8 items-end pb-[2vh] max-w-6xl w-full mx-auto">
         {[1, 2, 3, 4].map((num) => {
           const isPoison = isRevealed && poisonedChalices.includes(num);
           const isSafe = isRevealed && !isPoison;
@@ -160,13 +160,13 @@ export const PoisonedWineTable: React.FC<PoisonedWineTableProps> = ({
 
               {/* Large Team Mascots Standing Directly Behind Their Chosen Goblet */}
               {drinkerIds.length > 0 && (
-                <div className="relative z-10 flex items-end justify-center -space-x-6 -mb-10 pointer-events-none">
+                <div className="relative z-10 flex items-end justify-center -space-x-6 -mb-8 pointer-events-none">
                   {drinkerIds.map((tid) => (
                     <img
                       key={tid}
                       src={getTeamCharSrc(teams?.[tid], tid)}
                       alt={teams?.[tid]?.name || tid}
-                      className={`h-[140px] md:h-[175px] w-auto object-contain transition-all duration-500 ${
+                      className={`h-[120px] md:h-[155px] w-auto object-contain transition-all duration-500 ${
                         isPoison ? 'grayscale brightness-75' : 'mn-bob'
                       }`}
                       style={{
@@ -179,14 +179,14 @@ export const PoisonedWineTable: React.FC<PoisonedWineTableProps> = ({
                 </div>
               )}
 
-              {/* Colossal Illustrated Wine Chalice */}
+              {/* Colossal Illustrated Wine Chalice — Pedestal Base Rests Squarely on Tabletop Surface */}
               <div
                 className={`relative z-20 transition-all duration-500 ${
                   isPoison ? 'scale-105' : ''
                 }`}
                 style={{
-                  height: 'clamp(220px, 27vh, 310px)',
-                  width: 'clamp(165px, 20vh, 235px)',
+                  height: 'clamp(190px, 24vh, 270px)',
+                  width: 'clamp(145px, 18vh, 205px)',
                   filter: isPoison
                     ? 'drop-shadow(0 0 36px rgba(52, 211, 153, 0.95))'
                     : isSafe
@@ -201,10 +201,10 @@ export const PoisonedWineTable: React.FC<PoisonedWineTableProps> = ({
                 />
               </div>
 
-              {/* Embossed Gilded Brass Numeral Medallion on Velvet Apron */}
-              <div className="relative z-30 -mt-3 flex flex-col items-center gap-1.5">
+              {/* Embossed Gilded Brass Numeral Medallion & Reveal Pills Anchored on Velvet Apron Below Gold Trim */}
+              <div className="relative z-30 h-[23vh] pt-4 flex flex-col items-center justify-start gap-2">
                 <div
-                  className={`w-14 h-14 md:w-16 md:h-16 rounded-full flex items-center justify-center font-manor-display text-3xl md:text-4xl font-black border-[3px] shadow-[0_8px_20px_rgba(0,0,0,0.9)] ${
+                  className={`w-14 h-14 md:w-16 md:h-16 rounded-full flex items-center justify-center font-manor-display text-3xl md:text-4xl font-black border-[3px] shadow-[0_8px_20px_rgba(0,0,0,0.9)] shrink-0 ${
                     isPoison
                       ? 'bg-[#064E3B] border-emerald-400 text-emerald-200'
                       : isSafe
@@ -215,18 +215,30 @@ export const PoisonedWineTable: React.FC<PoisonedWineTableProps> = ({
                   {num}
                 </div>
 
-                {/* Dramatic Reveal Outcome Badge / Team Pills */}
+                {/* Dramatic Reveal Outcome Badge / Team Pills (Zero Reward/Penalty Text on Unpicked Goblets) */}
                 <div className="min-h-[2.75rem] flex flex-col items-center justify-start gap-0.5 text-center">
                   {isRevealed ? (
-                    <div
-                      className={`px-3 py-0.5 rounded-full text-lg md:text-2xl font-black whitespace-nowrap ${
-                        isPoison
-                          ? 'bg-emerald-950/90 text-emerald-300 drop-shadow-[0_0_14px_rgba(52,211,153,0.9)]'
-                          : 'bg-amber-950/85 text-[#FDE68A] drop-shadow-[0_0_14px_rgba(246,199,106,0.8)]'
-                      }`}
-                    >
-                      {isPoison ? '☠️ ยาพิษ! -1 ❤️' : '✨ ปลอดภัย! +150 ฿'}
-                    </div>
+                    drinkerIds.length > 0 ? (
+                      <div
+                        className={`px-3 py-0.5 rounded-full text-lg md:text-2xl font-black whitespace-nowrap ${
+                          isPoison
+                            ? 'bg-emerald-950/90 text-emerald-300 drop-shadow-[0_0_14px_rgba(52,211,153,0.9)]'
+                            : 'bg-amber-950/85 text-[#FDE68A] drop-shadow-[0_0_14px_rgba(246,199,106,0.8)]'
+                        }`}
+                      >
+                        {isPoison ? '☠️ ยาพิษ! -1 ❤️' : '✨ ปลอดภัย! +150 ฿'}
+                      </div>
+                    ) : (
+                      <div
+                        className={`px-3 py-0.5 rounded-full text-sm md:text-base font-bold whitespace-nowrap ${
+                          isPoison
+                            ? 'bg-emerald-950/70 text-emerald-300/80 border border-emerald-500/35'
+                            : 'bg-[#1C1116]/75 text-[#E6D8C6]/75 border border-[#C89D54]/30'
+                        }`}
+                      >
+                        {isPoison ? '☠️ ยาพิษ · ไม่มีทีมเลือก' : 'ปลอดภัย · ไม่มีทีมเลือก'}
+                      </div>
+                    )
                   ) : drinkerIds.length > 0 ? (
                     <div className="text-sm md:text-base font-black text-[#F6C76A]">
                       {drinkers.join(' · ')}

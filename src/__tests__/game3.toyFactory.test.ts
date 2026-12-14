@@ -8,6 +8,7 @@ import {
   applyToyDatasetSelection,
   applyToyFactoryBlackout,
   applyToyFactoryFinalize,
+  formatToyFactoryDirection,
   GAME3_BLACKOUT_DURATION_MS,
   GAME3_BLACKOUT_LOCKOUT_SECONDS,
   GAME3_CATEGORY_REVEAL_MS,
@@ -15,6 +16,7 @@ import {
   isToyFactoryBlackoutActive,
   isToyFactoryPeekWindowOpen,
   isToyFactoryWildcard,
+  resolveToyFactoryTopicTimeout,
   shouldMountToyFactoryItems,
   startToyFactoryMemorizePhase,
   TOY_FACTORY_PREP_MS,
@@ -232,5 +234,33 @@ describe('Suite 4: Game 3 — THE TOY FACTORY (Blind Box + 60s Memorize + Clock 
       expect(n.label.length).toBeGreaterThan(0);
       expect(n.realValue).toBe('');
     });
+  });
+
+  it('auto-picks an unopened gift box on TOPIC_SELECT timeout once and never duplicates direction units', () => {
+    // 1. Subtitle unit formatter never duplicates (ตร.ม.) (ตร.ม.)
+    expect(formatToyFactoryDirection('เรียงจาก น้อยสุด ➔ มากสุด (ตร.ม.)', 'ตร.ม.')).toBe(
+      'เรียงจาก น้อยสุด ➔ มากสุด (ตร.ม.)'
+    );
+    expect(formatToyFactoryDirection('น้อยสุด ➔ มากสุด', 'คน')).toBe(
+      'เรียงจาก น้อยสุด ➔ มากสุด (คน)'
+    );
+
+    // 2. Box Selection timeout auto-picks an unopened box and rejects duplicate calls
+    const state = makeToyFactoryState();
+    state.round.toyFactory!.usedDatasetIds = [
+      DEFAULT_TOY_FACTORY_DATASETS[0].id,
+      DEFAULT_TOY_FACTORY_DATASETS[1].id,
+    ];
+    const timeoutRes = resolveToyFactoryTopicTimeout(state, 5000, () => 0);
+    expect(timeoutRes.applied).toBe(true);
+    const nextTf = timeoutRes.nextState.round.toyFactory!;
+    expect(nextTf.phase).toBe('TOPIC_REVEAL');
+    expect(nextTf.selectedDatasetId).toBe(DEFAULT_TOY_FACTORY_DATASETS[2].id);
+    expect(nextTf.categoryBoxIndex).toBe(3);
+    expect(nextTf.topicTimeoutMessage).toContain('สุ่มเปิดกล่อง 3');
+
+    // Duplicate timeout trigger is ignored once in TOPIC_REVEAL
+    const dupRes = resolveToyFactoryTopicTimeout(timeoutRes.nextState, 5100);
+    expect(dupRes.applied).toBe(false);
   });
 });

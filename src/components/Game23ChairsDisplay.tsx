@@ -9,7 +9,7 @@ import {
   formatChronoRevealAnswer,
   getChronoShortUnit,
 } from '../logic/chronoLogic';
-import { computeSecondsLeft } from '../logic/syncLogic';
+import { computeSecondsLeft, URGENT_THRESHOLD_SEC } from '../logic/syncLogic';
 import { MANOR_ASSETS } from '../config/manorAssets';
 import { resolveKrampusWithUrgency } from '../utils/krampusSprites';
 import { soundFX } from '../utils/sound';
@@ -41,6 +41,8 @@ export const Game23ChairsDisplay: React.FC<Game23ChairsDisplayProps> = ({
   const [customBgFailed, setCustomBgFailed] = useState(false);
   const [secondsLeft, setSecondsLeft] = useState<number>(round.durationSeconds);
   const lastSecRef = useRef(-1);
+  const prevSecRef = useRef<number | null>(null);
+  const prevStatusRef = useRef<string>(round.status);
   const timeUpKeyRef = useRef<string | null>(null);
 
   const isRevealed = round.status === 'REVEALED';
@@ -62,16 +64,36 @@ export const Game23ChairsDisplay: React.FC<Game23ChairsDisplayProps> = ({
   const isChoicesRevealed = round.status !== 'IDLE' || Boolean(round.game23ChoicesRevealed);
   const assignments = useMemo(() => getNormalizedChairAssignments(round), [round]);
 
-  // Real-time authoritative countdown driven by timerEndAt
+  // Real-time authoritative countdown driven by timerEndAt (with simultaneous lock-transition buzzer)
   useEffect(() => {
     lastSecRef.current = -1;
     soundFX.cancelScheduledCountdown();
-    if (round.status !== 'ACTIVE' || (round.timerEndAt === null && round.timerStartedAt === null)) {
-      setSecondsLeft(
+    const prevStatus = prevStatusRef.current;
+    prevStatusRef.current = round.status;
+
+    if (
+      round.status !== 'ACTIVE' ||
+      round.isTimerRunning === false ||
+      (round.timerEndAt === null && round.timerStartedAt === null)
+    ) {
+      const nextRem =
         round.timerRemainingMs !== null
           ? Math.max(0, Math.ceil(round.timerRemainingMs / 1000))
-          : round.durationSeconds
-      );
+          : round.durationSeconds;
+      if (
+        prevStatus === 'ACTIVE' &&
+        round.status === 'LOCKED' &&
+        prevSecRef.current !== null &&
+        prevSecRef.current > 0
+      ) {
+        const key = `${round.id}:locked:${round.timerStartedAt ?? 'x'}`;
+        if (timeUpKeyRef.current !== key) {
+          timeUpKeyRef.current = key;
+          soundFX.playTimeUp();
+        }
+      }
+      prevSecRef.current = nextRem;
+      setSecondsLeft(nextRem);
       return;
     }
     const endAt =
@@ -81,12 +103,14 @@ export const Game23ChairsDisplay: React.FC<Game23ChairsDisplayProps> = ({
 
     const tick = () => {
       const left = computeSecondsLeft(endAt, getAuthoritativeNow());
+      const prevSec = prevSecRef.current;
+      prevSecRef.current = left;
       setSecondsLeft(left);
       if (left !== lastSecRef.current) {
         lastSecRef.current = left;
-        if (left > 0 && left <= 10) soundFX.playCountdownTick(left);
+        if (left > 0 && left <= URGENT_THRESHOLD_SEC) soundFX.playCountdownTick(left);
       }
-      if (left === 0) {
+      if (left === 0 && (prevSec === null || prevSec > 0)) {
         const key = `${round.id}:${endAt}`;
         if (timeUpKeyRef.current !== key) {
           timeUpKeyRef.current = key;
@@ -100,6 +124,7 @@ export const Game23ChairsDisplay: React.FC<Game23ChairsDisplayProps> = ({
   }, [
     round.id,
     round.status,
+    round.isTimerRunning,
     round.timerEndAt,
     round.timerStartedAt,
     round.timerRemainingMs,
@@ -107,11 +132,11 @@ export const Game23ChairsDisplay: React.FC<Game23ChairsDisplayProps> = ({
     getAuthoritativeNow,
   ]);
 
-  const totalSec = Math.max(1, round.durationSeconds);
-  const ringRadius = 46;
-  const ringCircumference = 2 * Math.PI * ringRadius;
-  const ringDash = (ringCircumference * Math.min(secondsLeft, totalSec)) / totalSec;
-  const isFinal5 = isActive && secondsLeft > 0 && secondsLeft <= 5;
+  const isUrgent =
+    isActive &&
+    round.isTimerRunning !== false &&
+    secondsLeft > 0 &&
+    secondsLeft <= URGENT_THRESHOLD_SEC;
 
   const questionText = round.questionText || round.title || 'ทายปีเหตุการณ์ประวัติศาสตร์';
   const questionFontClass =
@@ -132,6 +157,13 @@ export const Game23ChairsDisplay: React.FC<Game23ChairsDisplayProps> = ({
       className="fixed inset-0 z-20 w-full h-screen overflow-hidden select-none bg-[#120D0D] text-[#F3E8D2]"
       style={{ fontFamily: "'IBM Plex Sans Thai Looped', sans-serif" }}
     >
+      {/* Pulsing Red Urgency Border (Synchronized with <= URGENT_THRESHOLD_SEC ticks) */}
+      {isUrgent && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-0 z-[90] border-[10px] border-rose-500 animate-pulse shadow-[inset_0_0_60px_rgba(225,29,72,0.75)]"
+        />
+      )}
       {/* =====================================================================
           1. FULL-BLEED VINTAGE CINEMA AUDITORIUM BACKDROP (UNIFIED WITH 2.1)
       ===================================================================== */}
@@ -243,11 +275,11 @@ export const Game23ChairsDisplay: React.FC<Game23ChairsDisplayProps> = ({
           <span
             aria-label={`เหลือเวลา ${secondsLeft} วินาที`}
             className={`font-black tabular-nums leading-none ${
-              isFinal5 ? 'text-[#E11D48] animate-pulse' : 'text-[#F6C76A]'
+              isUrgent ? 'text-[#E11D48] animate-pulse' : 'text-[#F6C76A]'
             }`}
             style={{
               fontSize: 'clamp(3.2rem, 5.4vw, 6.2rem)',
-              textShadow: isFinal5
+              textShadow: isUrgent
                 ? '0 0 28px rgba(225,29,72,0.85), 0 4px 16px rgba(0,0,0,0.95)'
                 : '0 0 24px rgba(246,199,106,0.45), 0 4px 16px rgba(0,0,0,0.95)',
             }}
@@ -258,74 +290,123 @@ export const Game23ChairsDisplay: React.FC<Game23ChairsDisplayProps> = ({
       </header>
 
       {/* =====================================================================
-          3. SINGLE FOCAL QUESTION ON CENTER CINEMA SCREEN
+          3. UNIFIED FULL-WIDTH BLACK CINEMA SCREEN FRAME (FLUSH ABOVE CHAIRS)
       ===================================================================== */}
       <section
         aria-label="จอภาพยนตร์คำถาม"
-        className="absolute z-20 flex flex-col items-center justify-center"
+        className="absolute z-20 flex flex-col overflow-hidden rounded-2xl border-2 border-[#C89D54]/60 shadow-[0_24px_64px_rgba(0,0,0,0.92)]"
         style={{
-          left: '22%',
-          right: '22%',
-          top: '15.5%',
-          bottom: '42%',
+          left: '2.5vw',
+          right: '2.5vw',
+          top: '12.5vh',
+          bottom: '39.5vh',
+          background: '#09080c',
         }}
       >
         <div
           aria-hidden="true"
-          className="absolute inset-0 pointer-events-none"
+          className="pointer-events-none absolute inset-0"
           style={{
-            clipPath: 'polygon(3% 4%, 97% 0%, 100% 100%, 0% 98%)',
             background: isRevealed
-              ? 'radial-gradient(ellipse 75% 70% at 50% 45%, rgba(72,46,32,0.92) 0%, rgba(28,18,17,0.96) 62%, rgba(12,8,9,0.98) 100%)'
-              : 'radial-gradient(ellipse 72% 68% at 50% 48%, rgba(46,30,28,0.92) 0%, rgba(22,14,16,0.96) 62%, rgba(11,7,9,0.98) 100%)',
-            boxShadow: 'inset 0 0 54px rgba(0,0,0,0.85)',
+              ? 'radial-gradient(ellipse 75% 70% at 50% 45%, rgba(72,46,32,0.88) 0%, rgba(20,14,14,0.96) 62%, #09080c 100%)'
+              : 'radial-gradient(ellipse 76% 72% at 50% 45%, rgba(42,28,24,0.88) 0%, rgba(16,11,11,0.96) 65%, #09080c 100%)',
+            boxShadow: 'inset 0 0 64px rgba(0,0,0,0.9)',
           }}
-        >
-          <img
-            src={MANOR_ASSETS.elements.filmGrainOverlay}
-            alt=""
-            className="mn-grain absolute inset-0 w-full h-full object-cover opacity-35 mix-blend-screen"
-          />
-        </div>
+        />
+        <img
+          src={MANOR_ASSETS.elements.filmGrainOverlay}
+          alt=""
+          aria-hidden="true"
+          className="mn-grain pointer-events-none absolute inset-0 w-full h-full object-cover opacity-30 mix-blend-screen"
+        />
 
-        {isQuestionRevealed && (
-        <div className="relative z-10 w-full h-full flex flex-col items-center justify-center gap-3 px-[6%] py-[4%] text-center">
-          <h1
-            className={`font-bold text-[#F3E8D2] leading-[1.35] max-w-[96%] ${questionFontClass}`}
-            style={{
-              fontFamily: "'IBM Plex Sans Thai Looped', 'Noto Serif Thai', sans-serif",
-              textShadow: '0 0 22px rgba(255,230,190,0.3), 0 3px 10px rgba(0,0,0,0.88)',
-            }}
-          >
-            {questionText}
-          </h1>
+        {/* Crimson Velvet Theater Curtains Framing Outer Edges */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-0 left-0 w-[3.8vw] max-w-[70px] z-20"
+          style={{
+            background:
+              'repeating-linear-gradient(90deg, #4B0C16 0px, #7A1625 14px, #3A0810 26px, #681220 38px)',
+            boxShadow: 'inset -12px 0 24px rgba(0,0,0,0.75), 10px 0 28px rgba(0,0,0,0.8)',
+            borderRight: '2px solid rgba(200,157,84,0.45)',
+          }}
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-0 right-0 w-[3.8vw] max-w-[70px] z-20"
+          style={{
+            background:
+              'repeating-linear-gradient(270deg, #4B0C16 0px, #7A1625 14px, #3A0810 26px, #681220 38px)',
+            boxShadow: 'inset 12px 0 24px rgba(0,0,0,0.75), -10px 0 28px rgba(0,0,0,0.8)',
+            borderLeft: '2px solid rgba(200,157,84,0.45)',
+          }}
+        />
 
-          {isRevealed && (
-            <div
-              className="font-black tabular-nums tracking-[0.06em] text-[#FFE28A] px-6 py-1.5 rounded-full border-2 border-[#F6C453] bg-[#1D1112]/90 shadow-[0_0_28px_rgba(246,196,83,0.55)]"
-              style={{
-                fontSize: 'clamp(1.6rem, 3vw, 3.8rem)',
-                lineHeight: 1.1,
-                textShadow: '0 0 24px rgba(246,196,83,0.8), 0 4px 12px rgba(0,0,0,0.95)',
-              }}
-            >
-              ★ เฉลย: {formatChronoRevealAnswer(round.targetYear, round)} ★
-            </div>
+        {/* Center Question & Answer Spotlight */}
+        <div className="relative z-10 flex-1 min-h-0 flex flex-col items-center justify-center gap-3 px-[8vw] py-[2vh] text-center">
+          {isQuestionRevealed && (
+            <>
+              <h1
+                className={`font-bold text-[#F8F1E3] leading-[1.3] max-w-[92%] ${questionFontClass}`}
+                style={{
+                  fontFamily: "'Noto Serif Thai', 'IBM Plex Sans Thai Looped', serif",
+                  textShadow: '0 0 22px rgba(255,230,190,0.32), 0 3px 10px rgba(0,0,0,0.9)',
+                }}
+              >
+                {questionText}
+              </h1>
+
+              {isRevealed && (
+                <div
+                  className="font-black tabular-nums tracking-[0.04em] text-[#FFE28A] px-7 py-1.5 rounded-full border-2 border-[#F6C453] bg-[#1D1112]/95 shadow-[0_0_32px_rgba(246,196,83,0.55)]"
+                  style={{
+                    fontSize: 'clamp(1.6rem, 3.1vw, 3.6rem)',
+                    lineHeight: 1.1,
+                    textShadow: '0 0 24px rgba(246,196,83,0.8), 0 4px 12px rgba(0,0,0,0.95)',
+                  }}
+                >
+                  ★ เฉลย: {formatChronoRevealAnswer(round.targetYear, round)} ★
+                </div>
+              )}
+            </>
           )}
         </div>
+
+        {/* Bottom Edge Bar Inside Black Cinema Screen: ⬅ ซ้ายสุด & ขวาสุด ➡ (Never Collides With Chair 1/10 Badges!) */}
+        {isChoicesRevealed && (
+          <div className="relative z-30 shrink-0 flex items-center justify-between px-[5vw] py-2 bg-black/55 border-t border-[#C89D54]/30 pointer-events-none">
+            <div
+              className="inline-flex items-center px-4 py-1 rounded-r-full rounded-l-md font-black text-sm md:text-base text-[#FFE28A] shadow-lg"
+              style={{
+                background: 'linear-gradient(90deg, #6E1725 0%, #4A0E17 75%, rgba(74,14,23,0.2) 100%)',
+                borderLeft: '4px solid #F6C76A',
+              }}
+            >
+              ⬅ ซ้ายสุด ({minY})
+            </div>
+            <div
+              className="inline-flex items-center px-4 py-1 rounded-l-full rounded-r-md font-black text-sm md:text-base text-[#FFE28A] shadow-lg"
+              style={{
+                background: 'linear-gradient(270deg, #6E1725 0%, #4A0E17 75%, rgba(74,14,23,0.2) 100%)',
+                borderRight: '4px solid #F6C76A',
+              }}
+            >
+              ขวาสุด ({lastSeatYear}) ➡
+            </div>
+          </div>
         )}
       </section>
 
-      {/* FREE-STANDING KRAMPUS MASCOT ON RIGHT SIDE (NO CIRCULAR FRAME) */}
+      {/* FREE-STANDING KRAMPUS MASCOT BESIDE RIGHT FRAME CORNER (NEVER BLOCKS TEXT OR ขวาสุด) */}
       <div
-        className="absolute z-20 flex flex-col items-center pointer-events-none"
-        style={{ right: '3.5%', top: '26%', width: 'clamp(7rem, 11vw, 14rem)' }}
+        className="absolute z-30 flex flex-col items-center pointer-events-none"
+        style={{ right: '4.5%', top: '16%', width: 'clamp(6rem, 8.8vw, 11rem)' }}
       >
         <div
           className="mb-1 font-bold text-[#F6C76A] text-center -rotate-2 whitespace-nowrap"
           style={{
             fontFamily: "'Mali', 'IBM Plex Sans Thai Looped', cursive",
-            fontSize: 'clamp(0.9rem, 1.4vw, 1.85rem)',
+            fontSize: 'clamp(0.85rem, 1.25vw, 1.65rem)',
             textShadow: '0 2px 8px rgba(0,0,0,0.95)',
           }}
         >
@@ -334,7 +415,7 @@ export const Game23ChairsDisplay: React.FC<Game23ChairsDisplayProps> = ({
         <img
           src={resolveKrampusWithUrgency(
             round.status === 'ACTIVE' && isChoicesRevealed ? 'chase' : 'cinema',
-            { isUrgentOrTimeout: round.status === 'ACTIVE' && secondsLeft <= 10 }
+            { isUrgentOrTimeout: isUrgent }
           )}
           alt="ครามปุส"
           className="mn-float w-full h-auto object-contain drop-shadow-[0_12px_22px_rgba(0,0,0,0.88)]"
@@ -346,31 +427,8 @@ export const Game23ChairsDisplay: React.FC<Game23ChairsDisplayProps> = ({
       ===================================================================== */}
       <footer
         aria-label="เก้าอี้โรงหนังย้อนเวลา 1 ถึง 10"
-        className="absolute inset-x-0 bottom-0 z-30 h-[40vh] flex flex-col justify-end px-[2.4vw] pb-[2.2vh] gap-2"
+        className="absolute inset-x-0 bottom-0 z-30 h-[38.5vh] flex flex-col justify-end px-[2.4vw] pb-[2vh] gap-2"
       >
-        {/* Flanking Velvet Ribbon Tags: ⬅ ซ้ายสุด (year) & ขวาสุด (year) ➡ (Hidden until choices open) */}
-        {isChoicesRevealed && (
-        <div className="flex items-center justify-between px-1 pointer-events-none">
-          <div
-            className="inline-flex items-center px-3.5 py-1 rounded-r-full rounded-l-md font-black text-xs md:text-sm text-[#FFE28A] shadow-lg"
-            style={{
-              background: 'linear-gradient(90deg, #6E1725 0%, #4A0E17 75%, rgba(74,14,23,0.2) 100%)',
-              borderLeft: '4px solid #F6C76A',
-            }}
-          >
-            ⬅ ซ้ายสุด ({minY})
-          </div>
-          <div
-            className="inline-flex items-center px-3.5 py-1 rounded-l-full rounded-r-md font-black text-xs md:text-sm text-[#FFE28A] shadow-lg"
-            style={{
-              background: 'linear-gradient(270deg, #6E1725 0%, #4A0E17 75%, rgba(74,14,23,0.2) 100%)',
-              borderRight: '4px solid #F6C76A',
-            }}
-          >
-            ขวาสุด ({lastSeatYear}) ➡
-          </div>
-        </div>
-        )}
 
         {/* 10 IDENTICAL-WIDTH PLUSH CRIMSON VELVET SEATS (`grid-cols-10`) */}
         <div className="grid grid-cols-10 gap-1.5 md:gap-2 xl:gap-2.5 w-full h-[29vh] items-end">
@@ -431,12 +489,12 @@ export const Game23ChairsDisplay: React.FC<Game23ChairsDisplayProps> = ({
                           }}
                         >
                           <div
-                            className={`mb-0.5 px-1.5 py-0.5 rounded-full font-black tabular-nums whitespace-nowrap text-[9px] xl:text-[11px] shadow-lg ${
+                            className={`mb-1 px-3 py-1 rounded-full font-extrabold tabular-nums whitespace-nowrap text-sm xl:text-lg shadow-xl ${
                               isExact
-                                ? 'bg-[#F6C76A] text-[#1A0F0A]'
+                                ? 'bg-amber-400 text-slate-950'
                                 : isClose
-                                ? 'bg-[#FDE68A] text-[#1A0F0A]'
-                                : 'bg-[#4A0E17]/95 text-[#FF9A9A] border border-[#FF6B7B]/60'
+                                ? 'bg-emerald-500 text-slate-950'
+                                : 'bg-rose-600 text-white border border-rose-300'
                             }`}
                           >
                             {getDisplayTeamLabel(team, tid)} · {deltaText}
@@ -498,23 +556,25 @@ export const Game23ChairsDisplay: React.FC<Game23ChairsDisplayProps> = ({
 
                   {/* Bold High-Contrast Year Plaque Centered on Backrest */}
                   <div
-                    className="font-black tabular-nums tracking-tight leading-none transition-all duration-300"
+                    className={`tabular-nums tracking-tight leading-none transition-all duration-300 ${
+                      isExact || isClose
+                        ? 'text-3xl xl:text-4xl font-black text-white'
+                        : 'text-2xl xl:text-3xl font-bold text-slate-200'
+                    }`}
                     style={{
-                      fontSize: 'clamp(1rem, 1.5vw, 2.05rem)',
-                      color: isExact ? '#FFE28A' : isClose ? '#FDE68A' : '#F8F1E3',
-                      textShadow: '0 2px 8px rgba(0,0,0,0.95)',
+                      textShadow: '0 2px 10px rgba(0,0,0,0.95)',
                       transitionDelay: isChoicesRevealed && !isRevealed ? `${idx * 45}ms` : '0ms',
                     }}
                   >
                     {showYear ? yr : '?'}
                   </div>
 
-                  {/* Subtle Reveal Marker */}
-                  <div className="min-h-[16px] text-[10px] xl:text-xs font-extrabold">
+                  {/* Enlarged Reveal Offset Marker */}
+                  <div className="min-h-[22px] text-sm xl:text-base font-bold">
                     {isExact ? (
                       <span className="text-[#FFE28A]">★ ตรงเป๊ะ</span>
                     ) : isClose ? (
-                      <span className="text-[#FDE68A]/90">±{diff} ปี</span>
+                      <span className="text-[#FDE68A]">±{diff} ปี</span>
                     ) : (
                       <span className="text-[#C89D54]/50">·</span>
                     )}

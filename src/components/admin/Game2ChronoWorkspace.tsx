@@ -75,6 +75,7 @@ export const Game2ChronoWorkspace: React.FC<Game2ChronoWorkspaceProps> = ({
     setChronoForcedGachaEffect,
     setGame2SpinSpeed,
     drawChronoBrutalEvent,
+    openChronoPreTrapWarning,
     startChronoTacticalAllocatePhase,
     revealChronoTacticalPhase,
     toggleChronoShowTacticalReveal,
@@ -276,20 +277,23 @@ export const Game2ChronoWorkspace: React.FC<Game2ChronoWorkspaceProps> = ({
                 nextLabel = '▶ เปิดหน้าสุ่ม Event';
                 onNextClick = openChronoEventStage;
               } else {
-                nextLabel = '▶ เปิดวางระเบิด & ยกโล่ (25 วิ)';
-                onNextClick = startChronoTacticalAllocatePhase;
+                nextLabel = '▶ เตรียมเข้าสู่เฟสปากับดัก';
+                onNextClick = openChronoPreTrapWarning;
               }
             } else if (currentPhase === 'EVENT_SPIN') {
               nextLabel = '▶ กดสุ่ม Event โหด!';
               onNextClick = () => drawChronoBrutalEvent();
             } else if (currentPhase === 'EVENT_REVEAL') {
               if (isEventBeforePlacement) {
-                nextLabel = '▶ เปิดวางระเบิด & ยกโล่ (25 วิ)';
-                onNextClick = startChronoTacticalAllocatePhase;
+                nextLabel = '▶ เตรียมเข้าสู่เฟสปากับดัก';
+                onNextClick = openChronoPreTrapWarning;
               } else {
                 nextLabel = '▶ สรุปการโจมตี & ป้องกัน (Kill Feed)';
                 onNextClick = revealChronoTacticalPhase;
               }
+            } else if (currentPhase === 'PRE_TRAP_WARNING') {
+              nextLabel = '▶ เริ่มเฟสปากับดัก (เริ่มจับเวลา 25 วิ)';
+              onNextClick = startChronoTacticalAllocatePhase;
             } else if (currentPhase === 'TRAP_PLACEMENT') {
               if (!isEventBeforePlacement && !round.chronoActiveEvent) {
                 nextLabel = '▶ ไปสุ่ม Event หลังวางระเบิด ➔';
