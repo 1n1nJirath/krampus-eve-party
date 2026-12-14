@@ -3,11 +3,14 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { createInitialLastManState, INITIAL_GAME_STATE } from '../data/initialData';
 import {
+  DARE_WHEEL_SLICES,
   enterGame4AutoMinigame,
   enterGame4MinigamePoster,
   getDefaultPart2KrampusSpeed,
   resolveGame4Minigame,
   resolveGame4Part2Round,
+  selectNextDareWheelSlice,
+  spinDareVoteTieBreakerWheel,
   startGame4Part2Escape,
 } from '../logic/game4';
 import { applyLmsMinigameAction } from '../logic/lastManLogic';
@@ -540,5 +543,47 @@ describe('Game 4 Forensic Matrix (RTDB Round-Trip, Spoilers, Poisoned Wine, Race
       JSON.stringify(stripStaticDataForSync(base))
     ).length;
     expect(finaleBytes).toBeLessThan(3072);
+  });
+
+  it('Case 8: Dare Vote tie (1 vs 1) triggers DarevoteTrollWheel, applies SURVIVE/EXECUTE, and never repeats slices until exhausted', () => {
+    // 1. Tie (1 SPARE vs 1 EXECUTE) arms dareTieBreakerActive without prematurely resolving
+    let state = makeGame4Base();
+    state.teams.team1.coins = 1000;
+    state.round.lastMan!.teamStates.team1.inKillingFloor = true;
+    state.round.lastMan!.teamStates.team2.inKillingFloor = true;
+    state.round.lastMan!.teamStates.team3.inKillingFloor = false;
+    state.round.lastMan!.teamStates.team4.inKillingFloor = false;
+    state.round.lastMan!.activeMinigame = 'DARE_VOTE';
+    state = enterGame4AutoMinigame(state, 10_000, 30);
+    applyLmsMinigameAction(state, 'team3', { subType: 'DARE_VOTE', vote: 'SPARE' }, 11_000);
+    applyLmsMinigameAction(state, 'team4', { subType: 'DARE_VOTE', vote: 'EXECUTE' }, 11_100);
+
+    const armed = resolveGame4Minigame(state, 12_000, () => 0);
+    expect(armed.round.lastMan!.dareTieBreakerActive).toBe(true);
+    expect(armed.round.lastMan!.phase).toBe('PART1_MINIGAME');
+    expect(armed.round.status).toBe('LOCKED');
+
+    // 2. Spinning the authoritative wheel picks a slice, applies outcome, records usedDareWheelSliceIds, and stays < 3 KB
+    const spun = spinDareVoteTieBreakerWheel(armed, 13_000, () => 0); // index 0 = dw_spare_1 (SURVIVE)
+    expect(spun.round.lastMan!.phase).toBe('PART1_MINIGAME_REVEAL');
+    expect(spun.round.lastMan!.activeDareWheelSliceId).toBe(DARE_WHEEL_SLICES[0].id);
+    expect(spun.round.lastMan!.usedDareWheelSliceIds).toEqual([DARE_WHEEL_SLICES[0].id]);
+    expect(spun.teams.team1.coins).toBe(1150);
+    expect(spun.round.lastMan!.teamStates.team1.hearts).toBe(3);
+
+    const spunSynced = simulateRtdbRoundTrip(spun);
+    expect(spunSynced.round.lastMan?.activeDareWheelSliceId).toBe(DARE_WHEEL_SLICES[0].id);
+    expect(new TextEncoder().encode(JSON.stringify(stripStaticDataForSync(spun))).length).toBeLessThan(3072);
+
+    // 3. Strictly non-repeating across all 10 consecutive spins even with deterministic rng = () => 0
+    let used: string[] = [];
+    const seen = new Set<string>();
+    for (let i = 0; i < DARE_WHEEL_SLICES.length; i++) {
+      const { slice, nextUsedIds } = selectNextDareWheelSlice(used, () => 0);
+      expect(seen.has(slice.id)).toBe(false);
+      seen.add(slice.id);
+      used = nextUsedIds;
+    }
+    expect(seen.size).toBe(DARE_WHEEL_SLICES.length);
   });
 });

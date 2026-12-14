@@ -25,6 +25,165 @@ export const GAME4_PART1_TRIVIA_REWARD = 250;
 export const GAME4_PART1_SOLE_SURVIVOR = 500;
 export const GAME4_PART1_ALL_SAFE_BONUS = 100;
 export const GAME4_MINIGAME_SURVIVE_BONUS = 150;
+
+export interface DareWheelSlice {
+  id: string;
+  shortLabel: string;
+  taunt: string;
+  result: 'SURVIVE' | 'EXECUTE';
+  color: string;
+}
+
+/**
+ * 10 cheeky Game-2.2-style Krampus Troll Wheel slices for Dare Vote tie-breakers
+ * (strictly alternating SURVIVE / EXECUTE around the wheel).
+ */
+export const DARE_WHEEL_SLICES: readonly DareWheelSlice[] = [
+  {
+    id: 'dw_spare_1',
+    shortLabel: '💚 รอดเฉย!',
+    taunt: 'ครามปุสใจดีหนึ่งวัน (รอดเฉย!)',
+    result: 'SURVIVE',
+    color: '#10B981',
+  },
+  {
+    id: 'dw_exec_1',
+    shortLabel: '💀 หมั่นไส้!',
+    taunt: 'ครามปุสหมั่นไส้เป็นการส่วนตัว (ประหาร! -1 ❤️)',
+    result: 'EXECUTE',
+    color: '#991B1B',
+  },
+  {
+    id: 'dw_spare_2',
+    shortLabel: '💚 ดวงแข็ง!',
+    taunt: 'ดวงแข็งกว่าหิน (รอดหวุดหวิด!)',
+    result: 'SURVIVE',
+    color: '#059669',
+  },
+  {
+    id: 'dw_exec_2',
+    shortLabel: '💀 เกือบรอด!',
+    taunt: 'เกือบรอดแล้วเชียว... แต่ไม่! (ประหาร -1 ❤️)',
+    result: 'EXECUTE',
+    color: '#7F1D1D',
+  },
+  {
+    id: 'dw_spare_3',
+    shortLabel: '💚 ติดสินบน!',
+    taunt: 'ติดสินบนกวางเรนเดียร์สำเร็จ (ปล่อยรอด!)',
+    result: 'SURVIVE',
+    color: '#0D9488',
+  },
+  {
+    id: 'dw_exec_3',
+    shortLabel: '💀 ดวงกุด!',
+    taunt: 'ดวงกุดสุดในลานประหาร (โดนเชือด -1 ❤️)',
+    result: 'EXECUTE',
+    color: '#B91C1C',
+  },
+  {
+    id: 'dw_spare_4',
+    shortLabel: '💚 สวรรค์เมตตา!',
+    taunt: 'สวรรค์เมตตาเด็กดื้อ (รอดตัวไป!)',
+    result: 'SURVIVE',
+    color: '#16A34A',
+  },
+  {
+    id: 'dw_exec_4',
+    shortLabel: '💀 เพื่อนไม่รัก!',
+    taunt: 'เพื่อนไม่รัก ครามปุสก็ไม่รัก (ประหาร -1 ❤️)',
+    result: 'EXECUTE',
+    color: '#881337',
+  },
+  {
+    id: 'dw_spare_5',
+    shortLabel: '💚 รอดแบบงงๆ!',
+    taunt: 'รอดแบบงงๆ ทั้งห้อง (0 ❤️)',
+    result: 'SURVIVE',
+    color: '#047857',
+  },
+  {
+    id: 'dw_exec_5',
+    shortLabel: '💀 หมดโปร!',
+    taunt: 'หมดโปรโมชันความปราณี (ประหาร -1 ❤️)',
+    result: 'EXECUTE',
+    color: '#9F1239',
+  },
+] as const;
+
+/**
+ * Selects a strictly non-repeating Dare Vote Troll Wheel slice.
+ * Only resets the used pool once every slice in `DARE_WHEEL_SLICES` has been spun.
+ */
+export function selectNextDareWheelSlice(
+  usedIds: string[] = [],
+  rng: () => number = Math.random
+): { slice: DareWheelSlice; nextUsedIds: string[] } {
+  const usedSet = new Set(usedIds);
+  const available = DARE_WHEEL_SLICES.filter((s) => !usedSet.has(s.id));
+  const pool = available.length > 0 ? available : [...DARE_WHEEL_SLICES];
+  const idx = Math.min(pool.length - 1, Math.max(0, Math.floor(rng() * pool.length)));
+  const slice = pool[idx];
+  const nextUsedIds = available.length > 0 ? [...usedIds, slice.id] : [slice.id];
+  return { slice, nextUsedIds };
+}
+
+/**
+ * Authoritatively spins the Dare Vote Troll Wheel on a tie, records non-repeating slice ID,
+ * applies SURVIVE (+150฿, 0❤️) or EXECUTE (-1❤️) to all Killing Floor teams, and reveals.
+ */
+export function spinDareVoteTieBreakerWheel(
+  state: KrampusGameState,
+  now: number = Date.now(),
+  rng: () => number = Math.random
+): KrampusGameState {
+  const next = cloneGameState(state);
+  const lms = next.round.lastMan;
+  if (!lms) return next;
+  ensureGame4TeamStates(lms, next.teams);
+
+  const active = getActiveTeamIds(next.teams);
+  const kfTeams = active.filter(
+    (tid) => !(lms.teamStates?.[tid]?.isGhost) && Boolean(lms.teamStates?.[tid]?.inKillingFloor)
+  );
+
+  const { slice, nextUsedIds } = selectNextDareWheelSlice(lms.usedDareWheelSliceIds || [], rng);
+  lms.usedDareWheelSliceIds = nextUsedIds;
+  lms.activeDareWheelSliceId = slice.id;
+  lms.dareTieBreakerActive = true;
+  const results: Partial<Record<TeamId, 'SURVIVE' | 'EXECUTE'>> = {};
+
+  kfTeams.forEach((tid) => {
+    results[tid] = slice.result;
+    if (slice.result === 'EXECUTE') {
+      const ts = lms.teamStates[tid];
+      ts.hearts = Math.max(0, ts.hearts - 1);
+      if (ts.hearts <= 0) ts.isGhost = true;
+    } else if (next.teams[tid]) {
+      next.teams[tid].coins += GAME4_MINIGAME_SURVIVE_BONUS;
+    }
+  });
+  lms.dareTieBreakResults = results;
+
+  active.forEach((tid) => {
+    lms.teamStates[tid].inKillingFloor = false;
+    if (next.teams[tid]) next.teams[tid].isInKillingFloor = false;
+  });
+
+  lms.lastMinigame = 'DARE_VOTE';
+  const prevUsed = lms.usedMinigames || [];
+  if (!prevUsed.includes('DARE_VOTE')) {
+    lms.usedMinigames = [...prevUsed, 'DARE_VOTE'];
+  }
+  lms.phase = 'PART1_MINIGAME_REVEAL';
+  next.round.status = 'REVEALED';
+  next.round.isTimerRunning = false;
+  next.round.timerStartedAt = null;
+  next.round.timerEndAt = null;
+  next.round.timerRemainingMs = 0;
+  next.updatedAt = now;
+  return next;
+}
 export const GAME4_HEADSTART_COINS_PER_STEP = 500;
 export const GAME4_HEADSTART_MAX_STEPS = 5;
 
@@ -496,6 +655,7 @@ export function enterGame4AutoMinigame(
   lms.dareVotes = {};
   lms.dareTieBreakerActive = false;
   lms.dareTieBreakResults = {};
+  lms.activeDareWheelSliceId = null;
   lms.krampusDiceRoll = null;
   lms.deathDiceBaseKrampusRoll = null;
   lms.deathDiceModifier = 0;
@@ -670,10 +830,27 @@ export function resolveGame4Minigame(
     let execCount = 0;
     let spareCount = 0;
     nonFloorTeams.forEach((tid) => {
-      const v = lms.dareVotes[tid];
+      const v = lms.dareVotes?.[tid];
       if (v === 'EXECUTE') execCount += 1;
       else if (v === 'SPARE') spareCount += 1;
     });
+    // TIE (e.g. 1 vs 1, 2 vs 2, 0 vs 0) -> Trigger DarevoteTrollWheel Tie-Breaker!
+    if (execCount === spareCount && kfTeams.length > 0) {
+      if (!lms.dareTieBreakerActive) {
+        lms.dareTieBreakerActive = true;
+        lms.activeDareWheelSliceId = null;
+        lms.dareTieBreakResults = {};
+        next.round.status = 'LOCKED';
+        next.round.isTimerRunning = false;
+        next.round.timerStartedAt = null;
+        next.round.timerEndAt = null;
+        next.round.timerRemainingMs = 0;
+        next.updatedAt = now;
+        return next;
+      }
+      // If wheel is already armed and Admin clicks Reveal/Spin, spin the authoritative wheel now!
+      return spinDareVoteTieBreakerWheel(state, now, rng);
+    }
     const executeAll = execCount > spareCount;
     kfTeams.forEach((tid) => {
       if (executeAll) hurt(tid);

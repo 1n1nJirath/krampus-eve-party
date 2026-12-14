@@ -141,10 +141,10 @@ export const Game23ChairsDisplay: React.FC<Game23ChairsDisplayProps> = ({
   const questionText = round.questionText || round.title || 'ทายปีเหตุการณ์ประวัติศาสตร์';
   const questionFontClass =
     questionText.length > 65
-      ? 'text-[clamp(1.2rem,2vw,2.45rem)]'
+      ? 'text-[clamp(1.8rem,2.85vw,3.1rem)]'
       : questionText.length > 40
-      ? 'text-[clamp(1.45rem,2.4vw,2.9rem)]'
-      : 'text-[clamp(1.7rem,2.9vw,3.5rem)]';
+      ? 'text-[clamp(2.15rem,3.35vw,3.6rem)]'
+      : 'text-[clamp(2.5rem,3.85vw,4.15rem)]';
 
   const krampusSpeech = isRevealed
     ? 'ใครนั่งผิดเก้าอี้โดนหักเงิน!'

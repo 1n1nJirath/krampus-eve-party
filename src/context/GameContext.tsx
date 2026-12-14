@@ -3360,6 +3360,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   ]);
 
   const openChronoPreTrapWarning = useCallback(() => {
+    if (!acquireActionLock('host:chronoTrapTransition', 650)) return;
     soundFX.playReveal();
     commitState((prev) => ({
       ...prev,
@@ -3375,9 +3376,10 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         briefingOpen: false,
       },
     }));
-  }, [commitState]);
+  }, [acquireActionLock, commitState]);
 
   const startChronoTacticalAllocatePhase = useCallback(() => {
+    if (!acquireActionLock('host:chronoTrapTransition', 650)) return;
     const now = getAuthoritativeNow();
     soundFX.playReveal();
     commitState((prev) => ({

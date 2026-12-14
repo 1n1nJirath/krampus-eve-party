@@ -146,6 +146,10 @@ function sanitizeLastManState(
       rawLms.dareTieBreakResults && typeof rawLms.dareTieBreakResults === 'object'
         ? { ...rawLms.dareTieBreakResults }
         : {},
+    usedDareWheelSliceIds: Array.isArray(rawLms.usedDareWheelSliceIds)
+      ? rawLms.usedDareWheelSliceIds
+      : [],
+    activeDareWheelSliceId: rawLms.activeDareWheelSliceId ?? null,
     soulSacrificeUsedRound:
       rawLms.soulSacrificeUsedRound && typeof rawLms.soulSacrificeUsedRound === 'object'
         ? { ...rawLms.soulSacrificeUsedRound }

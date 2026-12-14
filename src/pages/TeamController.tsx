@@ -2373,6 +2373,29 @@ export const TeamController: React.FC = () => {
                   </div>
                 </div>
               ) : chronoSub === 'CHRONO_SUB2_TRAP' &&
+                chronoPhase === 'PRE_TRAP_WARNING' ? (
+                /* Sub2 Phase 2.2.3 Pre-Trap Warning Interstitial on Mobile */
+                <div className="flex-1 flex flex-col items-center justify-center rounded-3xl bg-gradient-to-b from-[#3A0C16] via-[#1E0A10] to-[#12090D] border-2 border-amber-400 p-6 text-center gap-4 my-auto shadow-2xl">
+                  <div className="px-4 py-1 rounded-full bg-rose-950/90 border border-rose-400/70 text-rose-200 text-xs font-black tracking-wide">
+                    ⚠️ เตรียมเข้าสู่เฟส 2.2.3 · ปากับดัก &amp; ยกโล่
+                  </div>
+                  <div className="text-5xl animate-pulse">💣</div>
+                  <h3 className="text-xl font-black text-[#FFE28A] leading-snug">
+                    ⚠️ เตรียมตัว! รอบต่อไปคือเฟสปาระเบิด &amp; ยกโล่ — เตรียมเล็งเป้าหมาย!
+                  </h3>
+                  <div className="flex flex-wrap items-center justify-center gap-2 text-xs font-mono">
+                    <span className="px-3.5 py-1.5 rounded-xl bg-red-950/90 border border-red-400 text-amber-200 font-bold">
+                      💣 ระเบิดของคุณ: {myQuota} ลูก
+                    </span>
+                    <span className="px-3.5 py-1.5 rounded-xl bg-sky-950/90 border border-sky-400 text-sky-200 font-bold">
+                      🛡️ โล่ของคุณ: {myShieldInv} อัน
+                    </span>
+                  </div>
+                  <p className="text-xs font-bold text-slate-300">
+                    รอ Admin กดเริ่มจับเวลา 25 วินาที...
+                  </p>
+                </div>
+              ) : chronoSub === 'CHRONO_SUB2_TRAP' &&
                 chronoPhase === 'GAME2_2_TACTICAL_REVEAL' ? (
                 /* Sub2 Phase 4: Tactical Reveal Summary on Mobile */
                 <div className="flex-1 flex flex-col items-center justify-center rounded-3xl bg-slate-900 border-2 border-amber-400 p-6 text-center gap-3 my-auto">
@@ -4327,19 +4350,17 @@ export const TeamController: React.FC = () => {
                       );
                     })()}
 
-                    {/* Dare Vote + Tie Breaker */}
-                    {lms.activeMinigame === 'DARE_VOTE' && lms.dareTieBreakerActive && myState.inKillingFloor && !myState.isGhost && (
-                      <DarevoteTrollWheel
-                        teamLabel={`${getDisplayTeamLabel(team, selectedTeamId)} • วงล้อชี้ชะตา (Tie-Breaker)`}
-                        settledResult={lms.dareTieBreakResults?.[selectedTeamId]}
-                        canSpin={!lms.dareTieBreakResults?.[selectedTeamId] && !isAnyActionPending}
-                        onSpinComplete={(res) =>
-                          lmsMinigameAction(selectedTeamId, {
-                            subType: 'DARE_TIE_SPIN',
-                            result: res,
-                          })
-                        }
-                      />
+                    {/* Dare Vote + Tie Breaker (Synchronized Suspense Card while /display Spins DarevoteTrollWheel) */}
+                    {lms.activeMinigame === 'DARE_VOTE' && lms.dareTieBreakerActive && (
+                      <div className="rounded-3xl bg-gradient-to-b from-[#3A0C16] via-[#1E0A10] to-[#12090D] border-2 border-[#F6C76A] p-6 text-center space-y-3 shadow-2xl">
+                        <div className="text-5xl animate-pulse">🎡</div>
+                        <h3 className="text-xl font-black text-[#F6C76A]">
+                          ⚖️ ผลโหวตเสมอกัน!
+                        </h3>
+                        <p className="text-sm font-bold text-[#F3E8D2]">
+                          🎡 กำลังหมุนกงล้อวัดดวงชี้ชะตาบนจอใหญ่ — ลุ้นพร้อมกันเลย!
+                        </p>
+                      </div>
                     )}
 
                     {lms.activeMinigame === 'DARE_VOTE' && !lms.dareTieBreakerActive && !myState.inKillingFloor && (() => {

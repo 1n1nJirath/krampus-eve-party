@@ -412,6 +412,9 @@ export const Game4LmsWorkspace: React.FC<Game4LmsWorkspaceProps> = ({ onGoToFina
                       : '🔒 รอทอยเต๋า & โหวตมนต์ครบ (หรือกด ⏩ จบเวลา)';
                     p1NextAction = rollKrampusDeathDice;
                     p1NextDisabled = !diceReadiness.canRollKrampusDice;
+                  } else if (lms.phase === 'PART1_MINIGAME' && lms.activeMinigame === 'DARE_VOTE' && lms.dareTieBreakerActive) {
+                    p1NextLabel = '🎡 หมุนกงล้อวัดดวงชี้ชะตา!';
+                    p1NextAction = revealLastManMinigame;
                   } else if (lms.phase === 'PART1_MINIGAME') {
                     p1NextLabel = '▶ เฉลยมินิเกม & ตัดสิน ❤️';
                     p1NextAction = revealLastManMinigame;

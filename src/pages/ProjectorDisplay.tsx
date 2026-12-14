@@ -1932,23 +1932,25 @@ export const ProjectorDisplay: React.FC = () => {
                             ⚖️ โหวตประหาร vs ปล่อยรอด
                           </div>
                           {lms.dareTieBreakerActive ? (
-                            <div className="space-y-4">
-                              <div className="text-[#FCA5A5] font-black text-xl animate-pulse">
-                                ⚖️ ผลโหวตเสมอ! คนบนลานประหารสุ่มกงล้อ รอด / ไม่รอด รายกลุ่ม!
+                            <div className="w-full max-w-4xl flex flex-col items-center gap-3">
+                              <div className="text-[#FCA5A5] font-black text-xl md:text-2xl">
+                                ⚖️ ผลโหวตเสมอ ({spareCount} vs {execCount})! ครามปุสหมุนกงล้อวัดดวงชี้ชะตา!
                               </div>
-                              <div className="flex flex-wrap justify-center gap-6">
-                                {active
-                                  .filter((tid) => !(lms.teamStates?.[tid]?.isGhost) && Boolean(lms.teamStates?.[tid]?.inKillingFloor))
-                                  .map((tid) => (
-                                    <DarevoteTrollWheel
-                                      key={tid}
-                                      teamLabel={getDisplayTeamLabel(teams[tid], tid)}
-                                      settledResult={lms.dareTieBreakResults?.[tid]}
-                                      canSpin={false}
-                                      onSpinComplete={() => {}}
-                                    />
-                                  ))}
-                              </div>
+                              <DarevoteTrollWheel
+                                teamLabel={
+                                  active
+                                    .filter((tid) => Boolean(lms.dareTieBreakResults?.[tid]) || (!(lms.teamStates?.[tid]?.isGhost) && Boolean(lms.teamStates?.[tid]?.inKillingFloor)))
+                                    .map((tid) => getDisplayTeamLabel(teams[tid], tid))
+                                    .join(' · ') || 'ทีมบนลานประหาร'
+                                }
+                                activeSliceId={lms.activeDareWheelSliceId}
+                                settledResult={
+                                  Object.values(lms.dareTieBreakResults || {})[0]
+                                }
+                                canSpin={false}
+                                size="lg"
+                                onSpinComplete={() => {}}
+                              />
                             </div>
                           ) : isRev ? (
                             <div className="w-full max-w-4xl flex flex-col items-center gap-5">
@@ -2463,29 +2465,47 @@ export const ProjectorDisplay: React.FC = () => {
                 teams={teams}
               />
             ) : chronoSub === 'CHRONO_SUB2_TRAP' &&
-              chronoPhase === 'PRE_TRAP_WARNING' ? (
-              <div className="w-full h-screen flex flex-col items-center justify-center px-8 text-center">
-                <div className="relative w-[94vw] max-w-[1780px] h-[72vh] rounded-2xl bg-[#09080c]/95 border-2 border-[#C89D54]/60 shadow-[0_24px_64px_rgba(0,0,0,0.92)] overflow-hidden flex flex-col items-center justify-center gap-6 px-12">
-                  <div className="pointer-events-none absolute inset-y-0 left-0 w-[4vw] max-w-[72px] bg-[#4B0C16] border-r-2 border-[#C89D54]/45" />
-                  <div className="pointer-events-none absolute inset-y-0 right-0 w-[4vw] max-w-[72px] bg-[#4B0C16] border-l-2 border-[#C89D54]/45" />
-                  <span className="px-5 py-1.5 rounded-full bg-rose-950/90 border border-rose-400/60 text-rose-200 font-black text-lg tracking-wide">
-                    ห้อง 2 · พาร์ทที่ 2 · เตรียมเข้าสู่เฟสปากับดัก
-                  </span>
-                  <h2
-                    className="font-manor-display font-black text-5xl xl:text-7xl text-[#FFE28A] leading-tight"
-                    style={{ textShadow: '0 4px 24px rgba(246,199,106,0.45)' }}
-                  >
-                    💣 เตรียมเข้าสู่เฟสปากับดัก!
-                  </h2>
-                  <p className="text-2xl xl:text-3xl font-bold text-[#F3E8D2] max-w-4xl leading-relaxed">
-                    เตรียมเลือกเป้าหมายปาระเบิด &amp; ยกโล่บนมือถือ (25 วินาที)
-                  </p>
-                  <div className="text-lg font-semibold text-[#CBD5E1]">
-                    รอ Admin กดเริ่มจับเวลาเพื่อเปิดกระดานวางระเบิด...
+              chronoPhase === 'PRE_TRAP_WARNING' ? (() => {
+              const activeEv = getChronoBrutalEventMeta(round.chronoActiveEvent);
+              return (
+                <div className="w-full h-screen max-w-[1920px] max-h-[1080px] mx-auto flex flex-col items-center justify-center px-8 text-center overflow-hidden">
+                  <div className="relative w-[94vw] max-w-[1780px] h-[74vh] rounded-2xl bg-[#09080c]/95 border-2 border-[#C89D54]/65 shadow-[0_24px_64px_rgba(0,0,0,0.92)] overflow-hidden flex flex-col items-center justify-center gap-5 px-14">
+                    <div className="pointer-events-none absolute inset-y-0 left-0 w-[4vw] max-w-[72px] bg-[#4B0C16] border-r-2 border-[#C89D54]/45" />
+                    <div className="pointer-events-none absolute inset-y-0 right-0 w-[4vw] max-w-[72px] bg-[#4B0C16] border-l-2 border-[#C89D54]/45" />
+                    <span className="px-6 py-1.5 rounded-full bg-rose-950/90 border-2 border-rose-400/75 text-rose-200 font-black text-lg md:text-xl tracking-wide shadow-lg">
+                      ⚠️ เตรียมเข้าสู่เฟส 2.2.3 · ปากับดัก &amp; ยกโล่
+                    </span>
+                    <h2
+                      className="font-manor-display font-black text-4xl md:text-6xl xl:text-7xl text-[#FFE28A] leading-tight max-w-5xl"
+                      style={{ textShadow: '0 4px 24px rgba(246,199,106,0.5)' }}
+                    >
+                      💣 ระวังระเบิดลงหัว! เตรียมเลือกเป้าหมายบนมือถือ
+                    </h2>
+                    {activeEv && (
+                      <div className="inline-flex items-center gap-2.5 px-5 py-2 rounded-2xl bg-amber-950/75 border border-amber-400/60 text-amber-200 text-lg md:text-xl font-black">
+                        <span>{activeEv.icon}</span>
+                        <span>อีเวนต์รอบนี้: {activeEv.title.replace(/^\d+\.\s*/, '')} — {activeEv.ruleSummary}</span>
+                      </div>
+                    )}
+                    <div className="flex items-center justify-center gap-4 pt-2">
+                      <img
+                        src={KRAMPUS_SPRITES.hourglass}
+                        alt="Krampus Warning"
+                        className="h-28 md:h-36 w-auto object-contain drop-shadow-[0_10px_22px_rgba(0,0,0,0.9)]"
+                      />
+                      <div className="text-left space-y-1">
+                        <p className="text-xl md:text-2xl font-bold text-[#F3E8D2]">
+                          เตรียมเล็งเป้าหมายปาระเบิด 💣 และกดยกโล่ 🛡️ (25 วินาที)
+                        </p>
+                        <div className="text-base md:text-lg font-semibold text-[#CBD5E1]">
+                          ⏳ รอ Admin กดเข้าสู่เฟสปาระเบิด 2.2.3...
+                        </div>
+                      </div>
+                    </div>
                   </div>
                 </div>
-              </div>
-            ) : chronoSub === 'CHRONO_SUB2_TRAP' &&
+              );
+            })() : chronoSub === 'CHRONO_SUB2_TRAP' &&
               (chronoPhase === 'GAME2_2_TACTICAL_ALLOCATE' ||
                 chronoPhase === 'TRAP_PLACEMENT') ? (
               <Game22TrapPlacementDisplay

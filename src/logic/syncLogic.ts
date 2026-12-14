@@ -912,6 +912,12 @@ export function stripStaticDataForSync(state: KrampusGameState): CompactSyncStat
               ? { poisonConfirmedTeams: lms.poisonConfirmedTeams }
               : {}),
             ...(lms.dareTieBreakerActive ? { dareTieBreakerActive: true } : {}),
+            ...(lms.activeDareWheelSliceId
+              ? { activeDareWheelSliceId: lms.activeDareWheelSliceId }
+              : {}),
+            ...(lms.usedDareWheelSliceIds?.length
+              ? { usedDareWheelSliceIds: lms.usedDareWheelSliceIds }
+              : {}),
             ...(lms.dareTieBreakResults && Object.keys(lms.dareTieBreakResults).length
               ? { dareTieBreakResults: lms.dareTieBreakResults }
               : {}),

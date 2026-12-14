@@ -214,10 +214,10 @@ export const Game2CinemaDisplay: React.FC<Game2CinemaDisplayProps> = ({
   const questionText = round.questionText || round.title || 'ทายคำตอบให้ใกล้เคียงที่สุด';
   const questionFontClass =
     questionText.length > 72
-      ? 'text-[clamp(1.2rem,2.05vw,2.45rem)]'
+      ? 'text-[clamp(1.85rem,2.9vw,3.15rem)]'
       : questionText.length > 44
-      ? 'text-[clamp(1.45rem,2.5vw,3rem)]'
-      : 'text-[clamp(1.75rem,3vw,3.6rem)]';
+      ? 'text-[clamp(2.2rem,3.4vw,3.65rem)]'
+      : 'text-[clamp(2.55rem,3.9vw,4.25rem)]';
 
   const krampusSpeech = isRevealed
     ? 'เฉลยแล้วน้า~'
@@ -423,27 +423,30 @@ export const Game2CinemaDisplay: React.FC<Game2CinemaDisplayProps> = ({
               </div>
             )
           ) : (
-            /* CLEAN CINEMATIC SPOTLIGHT REVEAL (2 LAYERS — ZERO OVERLAPPING PINS) */
-            <div className="flex-1 min-h-0 flex flex-col justify-between gap-3">
-              {/* UPPER CINEMA FOCAL ZONE: Question Recap + MASSIVE Gold Answer Plaque */}
-              <div className="shrink-0 flex flex-col items-center text-center gap-2 pt-1">
+            /* CLEAN CINEMATIC SPOTLIGHT REVEAL: Top Question -> True Center Gold Answer -> Bottom 4-Team Strip */
+            <div className="flex-1 min-h-0 flex flex-col justify-between gap-2">
+              {/* TOP ZONE: Enlarged Question Recap Cleanly Padded Below Top Rim */}
+              <div className="shrink-0 flex flex-col items-center text-center pt-2 px-4">
                 <h1
-                  className="font-bold text-[#F3E8D2]/95 leading-snug line-clamp-2 max-w-[92%]"
+                  className="font-extrabold text-[#F8F1E3] leading-snug line-clamp-2 max-w-[94%]"
                   style={{
                     fontFamily: "'Noto Serif Thai', 'IBM Plex Sans Thai Looped', serif",
-                    fontSize: 'clamp(1.05rem, 1.7vw, 2.05rem)',
-                    textShadow: '0 3px 10px rgba(0,0,0,0.95)',
+                    fontSize: 'clamp(1.45rem, 2.35vw, 2.75rem)',
+                    textShadow: '0 3px 12px rgba(0,0,0,0.95)',
                   }}
                 >
                   {questionText}
                 </h1>
+              </div>
 
-                <div className="inline-flex items-center gap-3 px-7 py-2 rounded-full border-2 border-[#F6C453] bg-gradient-to-b from-[#2A1712]/95 to-[#160B0A]/95 shadow-[0_0_40px_rgba(246,196,83,0.55)]">
+              {/* TRUE CENTER FOCAL ZONE: Unobstructed Glowing Gold Answer Spotlight */}
+              <div className="flex-1 min-h-0 flex items-center justify-center py-2">
+                <div className="inline-flex items-center gap-3 px-9 py-3 rounded-full border-[3px] border-[#F6C453] bg-gradient-to-b from-[#2E1912]/95 to-[#160B0A]/95 shadow-[0_0_52px_rgba(246,196,83,0.65)]">
                   <span
                     className="font-black tracking-wide text-[#FFE28A] tabular-nums whitespace-nowrap"
                     style={{
-                      fontSize: 'clamp(1.5rem, 2.9vw, 3.4rem)',
-                      textShadow: '0 0 24px rgba(246,196,83,0.8)',
+                      fontSize: 'clamp(2rem, 3.6vw, 4.2rem)',
+                      textShadow: '0 0 28px rgba(246,196,83,0.85), 0 4px 12px rgba(0,0,0,0.95)',
                     }}
                   >
                     ★ เฉลย: {formatChronoRevealAnswer(round.targetYear, round)} ★
@@ -451,8 +454,8 @@ export const Game2CinemaDisplay: React.FC<Game2CinemaDisplayProps> = ({
                 </div>
               </div>
 
-              {/* LOWER CINEMA COMPARISON STRIP: Unboxed 4-Column Layout Aligned Directly Over Each Mascot */}
-              <div className="flex-1 min-h-0 grid grid-cols-4 gap-[2.2vw] items-end pb-2 px-[4vw]">
+              {/* BOTTOM STRIP: Unboxed 4-Column Layout Anchored Flush Above Seated Mascots */}
+              <div className="shrink-0 grid grid-cols-4 gap-[2.2vw] items-end pb-1 px-[4vw]">
                 {TEAM_ORDER.map((tid) => {
                   const v = teamVerdicts[tid];
                   const isExact = v.hasGuess && v.diff === 0;

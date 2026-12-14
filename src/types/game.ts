@@ -289,6 +289,10 @@ export interface LastManStandingState {
   poisonSources?: Partial<Record<number, TeamId>>;
   dareTieBreakerActive?: boolean;
   dareTieBreakResults?: Partial<Record<TeamId, 'SURVIVE' | 'EXECUTE'>>;
+  /** Strictly non-repeating Dare Vote Troll Wheel slice history across rounds */
+  usedDareWheelSliceIds?: string[];
+  /** Authoritative selected slice ID for the active Dare Vote tie-breaker spin */
+  activeDareWheelSliceId?: string | null;
   soulSacrificeUsedRound?: Partial<Record<TeamId, number>>;
   amidakuji?: AmidakujiState;
   part2RevealBreakdown?: Part2RevealBreakdownEntry[];
