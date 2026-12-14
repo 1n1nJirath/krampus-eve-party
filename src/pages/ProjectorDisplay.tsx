@@ -23,6 +23,7 @@ import {
   Projector,
 } from 'lucide-react';
 import { useGame } from '../context/GameContext';
+import { getPart2QuestionByIndex } from '../logic/game4';
 import { soundFX } from '../utils/sound';
 import { bgmEngine, BgmTrack } from '../utils/bgm';
 import {
@@ -1647,7 +1648,7 @@ export const ProjectorDisplay: React.FC = () => {
             const p1List = state.lastManPart1Questions || fallbackBank.lastManPart1Questions;
             const p2List = state.lastManPart2Questions || fallbackBank.lastManPart2Questions;
             const p1Q = p1List[(lms.part1Round - 1) % p1List.length];
-            const p2Q = p2List[lms.part2QuestionIndex % p2List.length];
+            const p2Q = getPart2QuestionByIndex(p2List, lms.part2QuestionIndex, lms.part2QuestionOrder);
             const isPart2 = lms.phase.startsWith('PART2_') || lms.phase === 'CHAMPION';
 
             return (

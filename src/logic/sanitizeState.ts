@@ -99,6 +99,9 @@ function sanitizeLastManState(
     phase: rawLms.phase || 'PART1_TRIVIA',
     part1Round: typeof rawLms.part1Round === 'number' ? rawLms.part1Round : 1,
     part2QuestionIndex: typeof rawLms.part2QuestionIndex === 'number' ? rawLms.part2QuestionIndex : 0,
+    part2QuestionOrder: Array.isArray(rawLms.part2QuestionOrder)
+      ? rawLms.part2QuestionOrder.filter((id): id is string => typeof id === 'string' && id.length > 0)
+      : [],
     krampusStep: typeof rawLms.krampusStep === 'number' ? rawLms.krampusStep : 0,
     winnerTeamId: rawLms.winnerTeamId ?? null,
     miseryPullTeamId: rawLms.miseryPullTeamId ?? null,

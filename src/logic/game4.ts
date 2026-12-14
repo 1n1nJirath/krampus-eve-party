@@ -938,6 +938,118 @@ export function openAmidakujiSummary(
   return next;
 }
 
+const EMERGENCY_PART2_QUESTION: LastManPart2Question = {
+  id: 'p2-emergency',
+  clueText: 'เลือกเฉพาะข้อที่ใช่ให้ถูกต้อง',
+  questionText: 'สำนวนไทยที่ถูกต้อง',
+  choices: [
+    { key: 'A', label: 'น้ำขึ้นให้รีบตัก' },
+    { key: 'B', label: 'ทำดีได้ดี ทำชั่วได้ชั่ว' },
+    { key: 'C', label: 'ตบมือข้างเดียว... ดังแปะ' },
+  ],
+  statements: [
+    { index: 0, text: 'น้ำขึ้นให้รีบตัก', isMatch: true, isTrue: true },
+    { index: 1, text: 'ทำดีได้ดี ทำชั่วได้ชั่ว', isMatch: true, isTrue: true },
+    { index: 2, text: 'ตบมือข้างเดียว... ดังแปะ', isMatch: false, isTrue: false },
+  ],
+  correctKey: 'A',
+  durationSeconds: 40,
+};
+
+function shuffleInPlace<T>(arr: T[], rng: () => number): T[] {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    const tmp = arr[i];
+    arr[i] = arr[j];
+    arr[j] = tmp;
+  }
+  return arr;
+}
+
+/** Count how many statements (0..3) are true/match on a Part 2 question. */
+export function countPart2TrueStatements(question: LastManPart2Question): 0 | 1 | 2 | 3 {
+  const statements = getPart2Statements(question);
+  const count = statements.reduce((acc, s) => acc + (s.isMatch ?? s.isTrue ? 1 : 0), 0);
+  return Math.max(0, Math.min(3, count)) as 0 | 1 | 2 | 3;
+}
+
+/**
+ * Host-authoritative Balanced Stratified Random Deck for Game 4 Part 2.
+ * Partitions questions into 4 buckets by true-statement count (0, 1, 2, 3),
+ * shuffles each bucket, and emits balanced 4-question blocks ([0,1,2,3] shuffled)
+ * while avoiding adjacent-block boundary repeats whenever an alternative exists.
+ */
+export function buildBalancedPart2QuestionDeck(
+  questions: LastManPart2Question[],
+  rng: () => number = Math.random
+): string[] {
+  if (!Array.isArray(questions) || questions.length === 0) return [];
+  const buckets: Record<0 | 1 | 2 | 3, string[]> = { 0: [], 1: [], 2: [], 3: [] };
+  const seen = new Set<string>();
+
+  for (const q of questions) {
+    if (!q?.id || seen.has(q.id)) continue;
+    seen.add(q.id);
+    const count = countPart2TrueStatements(q);
+    buckets[count].push(q.id);
+  }
+
+  ([0, 1, 2, 3] as const).forEach((k) => {
+    shuffleInPlace(buckets[k], rng);
+  });
+
+  const deck: string[] = [];
+  let lastBucketKey: (0 | 1 | 2 | 3) | null = null;
+
+  while (true) {
+    const activeKeys = ([0, 1, 2, 3] as const).filter((k) => buckets[k].length > 0);
+    if (activeKeys.length === 0) break;
+
+    const blockKeys = shuffleInPlace([...activeKeys], rng);
+    if (lastBucketKey !== null && blockKeys.length > 1 && blockKeys[0] === lastBucketKey) {
+      const swapIdx = blockKeys.findIndex((k, idx) => idx > 0 && k !== lastBucketKey);
+      if (swapIdx > 0) {
+        const tmp = blockKeys[0];
+        blockKeys[0] = blockKeys[swapIdx];
+        blockKeys[swapIdx] = tmp;
+      }
+    }
+
+    for (const k of blockKeys) {
+      const nextId = buckets[k].pop();
+      if (nextId !== undefined) {
+        deck.push(nextId);
+        lastBucketKey = k;
+      }
+    }
+  }
+
+  return deck;
+}
+
+/**
+ * Single authoritative lookup for the active Game 4 Part 2 question across Host, Display, Play, and Admin.
+ * Never shuffles locally — always follows Host's `part2QuestionOrder` with safe modulo & emergency fallback.
+ */
+export function getPart2QuestionByIndex(
+  questions: LastManPart2Question[] | undefined,
+  index: number | undefined,
+  orderIds?: string[]
+): LastManPart2Question {
+  const list = Array.isArray(questions) && questions.length > 0 ? questions : [EMERGENCY_PART2_QUESTION];
+  const safeIdx = typeof index === 'number' && Number.isFinite(index) && index >= 0 ? Math.floor(index) : 0;
+
+  if (Array.isArray(orderIds) && orderIds.length > 0) {
+    const targetId = orderIds[safeIdx % orderIds.length];
+    if (targetId) {
+      const found = list.find((q) => q.id === targetId);
+      if (found) return found;
+    }
+  }
+
+  return list[safeIdx % list.length] || EMERGENCY_PART2_QUESTION;
+}
+
 /**
  * Transitions from Part 1 to Part 2 (25-Step Staircase):
  * - Head Start: 500 Coins = +1 step (max +5 steps at 2,500 Coins), resets coins to 0
@@ -948,7 +1060,8 @@ export function startGame4Part2Escape(
   state: KrampusGameState,
   firstQuestion: LastManPart2Question,
   now: number = Date.now(),
-  rng: () => number = Math.random
+  rng: () => number = Math.random,
+  questionOrder?: string[]
 ): KrampusGameState {
   const next = cloneGameState(state);
   const lms = next.round.lastMan;
@@ -997,6 +1110,18 @@ export function startGame4Part2Escape(
 
   lms.phase = 'PART2_CLUE';
   lms.part2QuestionIndex = 0;
+  const fallbackPool =
+    Array.isArray(next.lastManPart2Questions) && next.lastManPart2Questions.length > 0
+      ? next.lastManPart2Questions
+      : [firstQuestion];
+  let resolvedOrder =
+    Array.isArray(questionOrder) && questionOrder.length > 0
+      ? [...questionOrder]
+      : buildBalancedPart2QuestionDeck(fallbackPool, rng);
+  if (firstQuestion?.id && resolvedOrder[0] !== firstQuestion.id) {
+    resolvedOrder = [firstQuestion.id, ...resolvedOrder.filter((id) => id !== firstQuestion.id)];
+  }
+  lms.part2QuestionOrder = resolvedOrder;
   lms.krampusStep = 0;
   lms.winnerTeamId = null;
   lms.part2StartSteps = startSteps;

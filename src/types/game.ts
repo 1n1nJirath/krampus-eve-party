@@ -266,6 +266,8 @@ export interface LastManStandingState {
   phase: LastManPhase;
   part1Round: number; // 1..4
   part2QuestionIndex: number; // 0-based
+  /** Host-authoritative balanced shuffled question ID order for Game 4 Part 2 */
+  part2QuestionOrder?: string[];
   krampusStep: number; // starts 0, +1.5 per Part 2 question
   winnerTeamId: TeamId | null;
   miseryPullTeamId: TeamId | null;

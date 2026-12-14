@@ -132,11 +132,13 @@ import {
 } from '../logic/pollMine';
 import {
   applyGame4Part1TriviaReveal,
+  buildBalancedPart2QuestionDeck,
   enterGame4AutoMinigame,
   enterGame4MinigamePoster,
   enterGame4MinigameRules,
   generateHiddenStatementsMap,
   getDeathDiceReadiness,
+  getPart2QuestionByIndex,
   openAmidakujiSummary,
   resolveGame4Minigame,
   resolveGame4Part2Round,
@@ -5304,7 +5306,9 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         prev.lastManPart2Questions && prev.lastManPart2Questions.length > 0
           ? prev.lastManPart2Questions
           : getQuestionsForMode(prev.gameMode || 'live').lastManPart2Questions;
-      return startGame4Part2Escape(prev, p2List[0], now);
+      const deck = buildBalancedPart2QuestionDeck(p2List);
+      const firstQ = getPart2QuestionByIndex(p2List, 0, deck);
+      return startGame4Part2Escape(prev, firstQ, now, Math.random, deck);
     });
   }, [commitState, getAuthoritativeNow]);
 
@@ -5318,7 +5322,9 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
           prev.lastManPart2Questions && prev.lastManPart2Questions.length > 0
             ? prev.lastManPart2Questions
             : getQuestionsForMode(prev.gameMode || 'live').lastManPart2Questions;
-        return startGame4Part2Escape(prev, p2List[0], now);
+        const deck = buildBalancedPart2QuestionDeck(p2List);
+        const firstQ = getPart2QuestionByIndex(p2List, 0, deck);
+        return startGame4Part2Escape(prev, firstQ, now, Math.random, deck);
       }
 
       const nextRound = lms.part1Round + 1;
@@ -5391,7 +5397,10 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const p2List =
         next.lastManPart2Questions ||
         getQuestionsForMode(next.gameMode || 'live').lastManPart2Questions;
-      const q = p2List[lms.part2QuestionIndex % p2List.length];
+      if (!lms.part2QuestionOrder || lms.part2QuestionOrder.length === 0) {
+        lms.part2QuestionOrder = buildBalancedPart2QuestionDeck(p2List);
+      }
+      const q = getPart2QuestionByIndex(p2List, lms.part2QuestionIndex, lms.part2QuestionOrder);
       lms.phase = 'PART2_QUESTION';
       lms.part2RevealBreakdown = [];
       lms.part2PossessionPairs = [];
@@ -5436,7 +5445,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const p2List =
         prev.lastManPart2Questions ||
         getQuestionsForMode(prev.gameMode || 'live').lastManPart2Questions;
-      const q = p2List[lms.part2QuestionIndex % p2List.length];
+      const q = getPart2QuestionByIndex(p2List, lms.part2QuestionIndex, lms.part2QuestionOrder);
       return resolveGame4Part2Round(prev, q, now);
     });
   }, [commitState, getAuthoritativeNow]);
@@ -5451,8 +5460,17 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const p2List =
         next.lastManPart2Questions ||
         getQuestionsForMode(next.gameMode || 'live').lastManPart2Questions;
-      const nextIdx = (lms.part2QuestionIndex + 1) % p2List.length;
-      const q = p2List[nextIdx];
+      if (!lms.part2QuestionOrder || lms.part2QuestionOrder.length === 0) {
+        lms.part2QuestionOrder = buildBalancedPart2QuestionDeck(p2List);
+      }
+      const deckLen = Math.max(1, lms.part2QuestionOrder.length || p2List.length);
+      let nextIdx = (lms.part2QuestionIndex ?? 0) + 1;
+      if (nextIdx >= deckLen) {
+        // Completed a full balanced cycle -> reshuffle a fresh balanced deck
+        lms.part2QuestionOrder = buildBalancedPart2QuestionDeck(p2List);
+        nextIdx = 0;
+      }
+      const q = getPart2QuestionByIndex(p2List, nextIdx, lms.part2QuestionOrder);
       lms.part2QuestionIndex = nextIdx;
       lms.phase = 'PART2_QUESTION';
       lms.part2RevealBreakdown = [];
@@ -5996,7 +6014,13 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         } else if (prev.round.gameStage === 'TRIVIA_MURDER' && prev.round.lastMan) {
           const lms = structuredClone(prev.round.lastMan);
           if (lms.phase.startsWith('PART2_')) {
-            const q2 = bank.lastManPart2Questions[lms.part2QuestionIndex % bank.lastManPart2Questions.length];
+            lms.part2QuestionOrder = buildBalancedPart2QuestionDeck(bank.lastManPart2Questions);
+            lms.part2QuestionIndex = 0;
+            const q2 = getPart2QuestionByIndex(
+              bank.lastManPart2Questions,
+              lms.part2QuestionIndex,
+              lms.part2QuestionOrder
+            );
             lms.phase = 'PART2_CLUE';
             nextRound = {
               ...nextRound,

@@ -3,7 +3,7 @@ import { EyeOff, Skull } from 'lucide-react';
 import { useGame } from '../../context/GameContext';
 import { getActiveTeamIds } from '../../data/initialData';
 import { getQuestionsForMode } from '../../logic/questionModeLogic';
-import { getDeathDiceReadiness, getPart2Statements, cleanPart2ClueText } from '../../logic/game4';
+import { getDeathDiceReadiness, getPart2QuestionByIndex, getPart2Statements, cleanPart2ClueText } from '../../logic/game4';
 import { LastManMinigameId } from '../../types/game';
 import { SafeActionButton } from '../SafeActionButton';
 import { RoundStepperBar } from './RoundStepperBar';
@@ -75,7 +75,9 @@ export const Game4LmsWorkspace: React.FC<Game4LmsWorkspaceProps> = ({ onGoToFina
   }, [isPart2Phase, lms, subTab]);
 
   const currentP1Q = lms ? p1List[(lms.part1Round - 1) % p1List.length] : p1List[0];
-  const currentP2Q = lms ? p2List[lms.part2QuestionIndex % p2List.length] : p2List[0];
+  const currentP2Q = lms
+    ? getPart2QuestionByIndex(p2List, lms.part2QuestionIndex, lms.part2QuestionOrder)
+    : p2List[0];
 
   return (
     <div className="space-y-4">

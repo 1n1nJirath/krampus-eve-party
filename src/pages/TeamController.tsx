@@ -63,7 +63,7 @@ import {
   getCombinedAmidakujiRungs,
   traceAmidakujiPath,
 } from '../logic/amidakuji';
-import { cleanPart2ClueText, getPart2EligibleIndices, getPart2Statements } from '../logic/game4';
+import { cleanPart2ClueText, getPart2EligibleIndices, getPart2QuestionByIndex, getPart2Statements } from '../logic/game4';
 import { getQuestionsForMode } from '../logic/questionModeLogic';
 import { KRAMPUS_SPRITES, KrampusPose, resolveKrampusWithUrgency } from '../utils/krampusSprites';
 import { LastManShopItemId, TeamId, TeamMember } from '../types/game';
@@ -4666,7 +4666,7 @@ export const TeamController: React.FC = () => {
                     state.lastManPart2Questions && state.lastManPart2Questions.length > 0
                       ? state.lastManPart2Questions
                       : getQuestionsForMode(state.gameMode || 'live').lastManPart2Questions;
-                  const p2Q = p2List[(lms.part2QuestionIndex ?? 0) % p2List.length];
+                  const p2Q = getPart2QuestionByIndex(p2List, lms.part2QuestionIndex ?? 0, lms.part2QuestionOrder);
                   const statements = getPart2Statements(p2Q);
                   const isGhostRole = Boolean(myState.isGhost);
                   const eligibleIndices = getPart2EligibleIndices(isGhostRole);

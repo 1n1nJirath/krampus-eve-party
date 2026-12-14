@@ -1,12 +1,19 @@
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { createInitialLastManState, INITIAL_GAME_STATE } from '../data/initialData';
 import {
+  createInitialLastManState,
+  DEFAULT_LAST_MAN_PART2_QUESTIONS,
+  INITIAL_GAME_STATE,
+} from '../data/initialData';
+import {
+  buildBalancedPart2QuestionDeck,
+  countPart2TrueStatements,
   DARE_WHEEL_SLICES,
   enterGame4AutoMinigame,
   enterGame4MinigamePoster,
   getDefaultPart2KrampusSpeed,
+  getPart2QuestionByIndex,
   openAmidakujiSummary,
   resolveGame4Minigame,
   resolveGame4Part2Round,
@@ -637,5 +644,93 @@ describe('Game 4 Forensic Matrix (RTDB Round-Trip, Spoilers, Poisoned Wine, Race
     expect(summaryHtml).toContain('Team 4');
     expect(summaryHtml).toContain('เสา #1');
     expect(summaryHtml).toContain('เสา #4');
+  });
+
+  it('Game 4 Part 2 Master Sheet bank (25 questions) + Balanced Stratified Deck + <3KB Zero-Leak RTDB Sync', () => {
+    // 1. Validate all 25 imported questions & bucket distribution (0:6, 1:5, 2:9, 3:5)
+    expect(DEFAULT_LAST_MAN_PART2_QUESTIONS).toHaveLength(25);
+    const bucketCounts: Record<0 | 1 | 2 | 3, number> = { 0: 0, 1: 0, 2: 0, 3: 0 };
+    const idSet = new Set<string>();
+    for (const q of DEFAULT_LAST_MAN_PART2_QUESTIONS) {
+      expect(q.id).toBeTruthy();
+      expect(idSet.has(q.id)).toBe(false);
+      idSet.add(q.id);
+      expect(q.statements).toHaveLength(3);
+      for (const st of q.statements!) {
+        expect(typeof st.text).toBe('string');
+        expect(st.text.trim().length).toBeGreaterThan(0);
+        expect(typeof st.isMatch).toBe('boolean');
+        expect(st.isTrue).toBe(st.isMatch);
+      }
+      bucketCounts[countPart2TrueStatements(q)] += 1;
+    }
+    expect(bucketCounts).toEqual({ 0: 6, 1: 5, 2: 9, 3: 5 });
+
+    // 2. Deterministic seeded RNG helper to verify balanced 4-question blocks & different orders
+    const makeRng = (seed: number) => {
+      let s = seed >>> 0;
+      return () => {
+        s = (1664525 * s + 1013904223) >>> 0;
+        return s / 4294967296;
+      };
+    };
+
+    const byId = new Map(DEFAULT_LAST_MAN_PART2_QUESTIONS.map((q) => [q.id, q]));
+    const deckA = buildBalancedPart2QuestionDeck(DEFAULT_LAST_MAN_PART2_QUESTIONS, makeRng(101));
+    const deckB = buildBalancedPart2QuestionDeck(DEFAULT_LAST_MAN_PART2_QUESTIONS, makeRng(909));
+    expect(deckA).toHaveLength(25);
+    expect(new Set(deckA).size).toBe(25);
+    expect(deckA).not.toEqual(deckB);
+
+    // First 5 full blocks (20 questions) must each contain exactly one from each bucket [0,1,2,3]
+    for (let block = 0; block < 5; block++) {
+      const slice = deckA.slice(block * 4, block * 4 + 4);
+      const countsInBlock = slice.map((id) => countPart2TrueStatements(byId.get(id)!)).sort();
+      expect(countsInBlock).toEqual([0, 1, 2, 3]);
+      if (block > 0) {
+        const prevTail = countPart2TrueStatements(byId.get(deckA[block * 4 - 1])!);
+        const currHead = countPart2TrueStatements(byId.get(deckA[block * 4])!);
+        expect(currHead).not.toBe(prevTail);
+      }
+    }
+
+    // Edge cases: empty bank & wrap-around index never return undefined
+    expect(buildBalancedPart2QuestionDeck([])).toEqual([]);
+    const fallbackQ = getPart2QuestionByIndex([], 99, []);
+    expect(fallbackQ.statements).toHaveLength(3);
+    const wrappedQ = getPart2QuestionByIndex(DEFAULT_LAST_MAN_PART2_QUESTIONS, 27, deckA);
+    expect(wrappedQ.id).toBe(deckA[2]);
+
+    // 3. Host-authoritative part2QuestionOrder survives RTDB sync < 3 KB with Zero-Leak before Reveal
+    let state = makeGame4Base();
+    const firstQ = getPart2QuestionByIndex(DEFAULT_LAST_MAN_PART2_QUESTIONS, 0, deckA);
+    state = startGame4Part2Escape(state, firstQ, 50_000, makeRng(42), deckA);
+    state.round.lastMan!.phase = 'PART2_QUESTION';
+    state.round.status = 'ACTIVE';
+
+    const compact = stripStaticDataForSync(state);
+    const byteSize = new TextEncoder().encode(JSON.stringify(compact)).length;
+    expect(byteSize).toBeLessThan(3072);
+
+    const syncedBeforeReveal = simulateRtdbRoundTrip(state);
+    expect(syncedBeforeReveal.round.lastMan?.part2QuestionOrder).toEqual(deckA);
+    // Zero-Leak: statements must have isMatch/isTrue stripped to false before PART2_REVEAL
+    for (const q of syncedBeforeReveal.lastManPart2Questions || []) {
+      for (const st of q.statements || []) {
+        expect(st.isMatch).toBe(false);
+        expect(st.isTrue).toBe(false);
+      }
+    }
+
+    // After PART2_REVEAL, true flags are restored cleanly
+    const revealed = resolveGame4Part2Round(state, firstQ, 60_000, makeRng(7));
+    const syncedAfterReveal = simulateRtdbRoundTrip(revealed);
+    const syncedFirstQ = getPart2QuestionByIndex(
+      syncedAfterReveal.lastManPart2Questions,
+      0,
+      syncedAfterReveal.round.lastMan?.part2QuestionOrder
+    );
+    expect(syncedFirstQ.id).toBe(firstQ.id);
+    expect(countPart2TrueStatements(syncedFirstQ)).toBe(countPart2TrueStatements(firstQ));
   });
 });

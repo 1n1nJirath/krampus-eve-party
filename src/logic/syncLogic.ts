@@ -42,6 +42,7 @@ import {
   applySnakePickToState,
 } from './doorsLogic';
 import { applyPollMinePick } from './pollMine';
+import { getPart2QuestionByIndex } from './game4';
 import { areAllActiveTeamsSubmitted } from './adminFlowLogic';
 import {
   applyLmsBuyItem,
@@ -848,6 +849,10 @@ export function stripStaticDataForSync(state: KrampusGameState): CompactSyncStat
             phase: lms.phase,
             part1Round: lms.part1Round,
             part2QuestionIndex: lms.part2QuestionIndex,
+            ...(lms.part2QuestionOrder?.length &&
+            (lms.phase.startsWith('PART2_') || lms.phase === 'CHAMPION')
+              ? { part2QuestionOrder: lms.part2QuestionOrder }
+              : {}),
             krampusStep: lms.krampusStep,
             ...(lms.activeMinigame !== undefined ? { activeMinigame: lms.activeMinigame } : {}),
             ...(lms.lastMinigame !== undefined ? { lastMinigame: lms.lastMinigame } : {}),
@@ -1354,9 +1359,11 @@ export function rehydrateStateFromLocal(
   const lmsAutoChoices: ChoiceOption[] | undefined =
     rawRound.gameStage === 'TRIVIA_MURDER' && rawRound.lastMan && !Array.isArray(rawRound.choices)
       ? rawRound.lastMan.phase.startsWith('PART2_') || rawRound.lastMan.phase === 'CHAMPION'
-        ? modeBank.lastManPart2Questions[
-            (rawRound.lastMan.part2QuestionIndex || 0) % modeBank.lastManPart2Questions.length
-          ]?.choices.map((c) => ({ key: c.key, label: c.label }))
+        ? getPart2QuestionByIndex(
+            modeBank.lastManPart2Questions,
+            rawRound.lastMan.part2QuestionIndex || 0,
+            rawRound.lastMan.part2QuestionOrder
+          )?.choices.map((c) => ({ key: c.key, label: c.label }))
         : modeBank.lastManPart1Questions[
             Math.max(0, (rawRound.lastMan.part1Round || 1) - 1) %
               modeBank.lastManPart1Questions.length

@@ -967,245 +967,300 @@ export const DEFAULT_LAST_MAN_PART1_QUESTIONS: LastManPart1Question[] = [
   },
 ];
 
+function makePart2Question(
+  id: string,
+  questionText: string,
+  clueText: string,
+  items: [
+    [string, boolean],
+    [string, boolean],
+    [string, boolean]
+  ],
+  durationSeconds = 40
+): LastManPart2Question {
+  const keys: Array<'A' | 'B' | 'C'> = ['A', 'B', 'C'];
+  const firstTrueIdx = items.findIndex(([, isMatch]) => isMatch);
+  return {
+    id,
+    clueText,
+    questionText,
+    choices: items.map(([label], idx) => ({ key: keys[idx], label })),
+    statements: items.map(([text, isMatch], index) => ({
+      index: index as 0 | 1 | 2,
+      text,
+      isMatch,
+      isTrue: isMatch,
+    })),
+    correctKey: firstTrueIdx >= 0 ? keys[firstTrueIdx] : 'A',
+    durationSeconds,
+  };
+}
+
+/**
+ * 25 ready-to-use Game 4 Part 2 questions imported from Master Sheet (`Slide7 - รวมคำถาม`).
+ * Balanced across all 4 true-count buckets:
+ *   - 0 true: 6 questions
+ *   - 1 true: 5 questions
+ *   - 2 true: 9 questions
+ *   - 3 true: 5 questions
+ */
 export const DEFAULT_LAST_MAN_PART2_QUESTIONS: LastManPart2Question[] = [
-  {
-    id: 'lms-p2-1',
-    clueText: 'พระเอกชุดเกราะแดงทองที่เพิ่งคว้าออสการ์จากหนังนักฟิสิกส์',
-    questionText: 'ภาพยนตร์ที่ "โรเบิร์ต ดาวนีย์ จูเนียร์" ร่วมแสดง',
-    choices: [
-      { key: 'A', label: 'Iron Man' },
-      { key: 'B', label: 'Oppenheimer' },
-      { key: 'C', label: 'The Dark Knight' },
-    ],
-    statements: [
-      { index: 0, text: 'Iron Man', isMatch: true, isTrue: true },
-      { index: 1, text: 'Oppenheimer', isMatch: true, isTrue: true },
-      { index: 2, text: 'The Dark Knight', isMatch: false, isTrue: false },
-    ],
-    correctKey: 'A',
-    durationSeconds: 30,
-  },
-  {
-    id: 'lms-p2-2',
-    clueText: 'วงร็อกขวัญใจมหาชน เจ้าของคอนเสิร์ตใหญ่ราชมังฯ',
-    questionText: 'เพลงของวง "Bodyslam"',
-    choices: [
-      { key: 'A', label: 'แสงสุดท้าย' },
-      { key: 'B', label: 'คุกเข่า' },
-      { key: 'C', label: 'เรือเล็กควรออกจากฝั่ง' },
-    ],
-    statements: [
-      { index: 0, text: 'แสงสุดท้าย', isMatch: true, isTrue: true },
-      { index: 1, text: 'คุกเข่า', isMatch: false, isTrue: false },
-      { index: 2, text: 'เรือเล็กควรออกจากฝั่ง', isMatch: true, isTrue: true },
-    ],
-    correctKey: 'A',
-    durationSeconds: 30,
-  },
-  {
-    id: 'lms-p2-3',
-    clueText: 'แก๊งของเล่นมีชีวิตของ Pixar ที่โตมากับพวกเรา',
-    questionText: 'ตัวละครในจักรวาล "Toy Story"',
-    choices: [
-      { key: 'A', label: 'บัซ ไลท์เยียร์' },
-      { key: 'B', label: 'ไมค์ วาซาวสกี้' },
-      { key: 'C', label: 'เจสซี่ (คาวเกิร์ล)' },
-    ],
-    statements: [
-      { index: 0, text: 'บัซ ไลท์เยียร์', isMatch: true, isTrue: true },
-      { index: 1, text: 'ไมค์ วาซาวสกี้', isMatch: false, isTrue: false },
-      { index: 2, text: 'เจสซี่ (คาวเกิร์ล)', isMatch: true, isTrue: true },
-    ],
-    correctKey: 'A',
-    durationSeconds: 30,
-  },
-  {
-    id: 'lms-p2-4',
-    clueText: 'วงเกิร์ลกรุ๊ประดับโลกที่ขึ้นเวที Coachella มาแล้ว',
-    questionText: 'เพลงของวง "BLACKPINK"',
-    choices: [
-      { key: 'A', label: 'Pink Venom' },
-      { key: 'B', label: 'How You Like That' },
-      { key: 'C', label: 'Kill This Love' },
-    ],
-    statements: [
-      { index: 0, text: 'Pink Venom', isMatch: true, isTrue: true },
-      { index: 1, text: 'How You Like That', isMatch: true, isTrue: true },
-      { index: 2, text: 'Kill This Love', isMatch: true, isTrue: true },
-    ],
-    correctKey: 'A',
-    durationSeconds: 30,
-  },
-  {
-    id: 'lms-p2-5',
-    clueText: 'ระวังโดนหลอก! ลองเช็กให้ดีว่าแต่ละเรื่องเป็นค่ายไหน',
-    questionText: 'ภาพยนตร์จากค่าย "GDH 559"',
-    choices: [
-      { key: 'A', label: 'สัปเหร่อ' },
-      { key: 'B', label: 'ธี่หยด' },
-      { key: 'C', label: '4 KINGS' },
-    ],
-    statements: [
-      { index: 0, text: 'สัปเหร่อ', isMatch: false, isTrue: false },
-      { index: 1, text: 'ธี่หยด', isMatch: false, isTrue: false },
-      { index: 2, text: '4 KINGS', isMatch: false, isTrue: false },
-    ],
-    correctKey: 'A',
-    durationSeconds: 30,
-  },
-  {
-    id: 'lms-p2-6',
-    clueText: 'หุ่นยนต์แมวสีฟ้าจากอนาคตและผองเพื่อน',
-    questionText: 'ของวิเศษในเรื่อง "โดราเอมอน"',
-    choices: [
-      { key: 'A', label: 'คอปเตอร์ไม้ไผ่' },
-      { key: 'B', label: 'วุ้นแปลภาษา' },
-      { key: 'C', label: 'ผ้าคลุมล่องหน (ฮอกวอตส์)' },
-    ],
-    statements: [
-      { index: 0, text: 'คอปเตอร์ไม้ไผ่', isMatch: true, isTrue: true },
-      { index: 1, text: 'วุ้นแปลภาษา', isMatch: true, isTrue: true },
-      { index: 2, text: 'ผ้าคลุมล่องหน (ฮอกวอตส์)', isMatch: false, isTrue: false },
-    ],
-    correctKey: 'A',
-    durationSeconds: 30,
-  },
-  {
-    id: 'lms-p2-7',
-    clueText: 'แอปในมือถือที่เราเปิดกันแทบทุกวัน',
-    questionText: 'แอปที่อยู่ภายใต้บริษัท "Meta"',
-    choices: [
-      { key: 'A', label: 'Instagram' },
-      { key: 'B', label: 'Threads' },
-      { key: 'C', label: 'TikTok' },
-    ],
-    statements: [
-      { index: 0, text: 'Instagram', isMatch: true, isTrue: true },
-      { index: 1, text: 'Threads', isMatch: true, isTrue: true },
-      { index: 2, text: 'TikTok', isMatch: false, isTrue: false },
-    ],
-    correctKey: 'A',
-    durationSeconds: 30,
-  },
-  {
-    id: 'lms-p2-8',
-    clueText: 'เมนูอาหารไทยยอดฮิตตามร้านตามสั่งและร้านส้มตำ',
-    questionText: 'เมนูที่ปกติใส่ "กะทิ" เป็นส่วนผสมหลัก',
-    choices: [
-      { key: 'A', label: 'แกงเขียวหวาน' },
-      { key: 'B', label: 'แกงส้มชะอมกุ้ง' },
-      { key: 'C', label: 'ต้มข่าไก่' },
-    ],
-    statements: [
-      { index: 0, text: 'แกงเขียวหวาน', isMatch: true, isTrue: true },
-      { index: 1, text: 'แกงส้มชะอมกุ้ง', isMatch: false, isTrue: false },
-      { index: 2, text: 'ต้มข่าไก่', isMatch: true, isTrue: true },
-    ],
-    correctKey: 'A',
-    durationSeconds: 30,
-  },
-  {
-    id: 'lms-p2-9',
-    clueText: 'แก๊งโจรสลัดหมวกฟางแห่งแกรนด์ไลน์',
-    questionText: 'สมาชิกกลุ่มโจรสลัดหมวกฟางใน "One Piece"',
-    choices: [
-      { key: 'A', label: 'โรโรโนอา โซโล' },
-      { key: 'B', label: 'พอร์ตแกส ดี. เอส' },
-      { key: 'C', label: 'โทนี่ โทนี่ ช็อปเปอร์' },
-    ],
-    statements: [
-      { index: 0, text: 'โรโรโนอา โซโล', isMatch: true, isTrue: true },
-      { index: 1, text: 'พอร์ตแกส ดี. เอส', isMatch: false, isTrue: false },
-      { index: 2, text: 'โทนี่ โทนี่ ช็อปเปอร์', isMatch: true, isTrue: true },
-    ],
-    correctKey: 'A',
-    durationSeconds: 30,
-  },
-  {
-    id: 'lms-p2-10',
-    clueText: 'ซุปตาร์สาวไทยสุดฮอตเจ้าของฉายา "ตัวมัม"',
-    questionText: 'เพลงของ "BOWKYLION"',
-    choices: [
-      { key: 'A', label: 'ลงใจ' },
-      { key: 'B', label: 'วาดไว้' },
-      { key: 'C', label: 'นะหน้าทอง' },
-    ],
-    statements: [
-      { index: 0, text: 'ลงใจ', isMatch: true, isTrue: true },
-      { index: 1, text: 'วาดไว้', isMatch: true, isTrue: true },
-      { index: 2, text: 'นะหน้าทอง', isMatch: false, isTrue: false },
-    ],
-    correctKey: 'A',
-    durationSeconds: 30,
-  },
-  {
-    id: 'lms-p2-11',
-    clueText: 'โลกเวทมนตร์ของเด็กชายผู้รอดชีวิต',
-    questionText: 'บ้านทั้ง 4 ของโรงเรียน "ฮอกวอตส์"',
-    choices: [
-      { key: 'A', label: 'กริฟฟินดอร์' },
-      { key: 'B', label: 'แอบนิเกชัน' },
-      { key: 'C', label: 'ฮัฟเฟิลพัฟ' },
-    ],
-    statements: [
-      { index: 0, text: 'กริฟฟินดอร์', isMatch: true, isTrue: true },
-      { index: 1, text: 'แอบนิเกชัน', isMatch: false, isTrue: false },
-      { index: 2, text: 'ฮัฟเฟิลพัฟ', isMatch: true, isTrue: true },
-    ],
-    correctKey: 'A',
-    durationSeconds: 30,
-  },
-  {
-    id: 'lms-p2-12',
-    clueText: 'การ์ตูนเจ้าหญิงดิสนีย์ในความทรงจำวัยเด็ก',
-    questionText: 'ภาพยนตร์ที่ "เอลซ่า" ปรากฏตัว',
-    choices: [
-      { key: 'A', label: 'Frozen' },
-      { key: 'B', label: 'Tangled (ราพันเซล)' },
-      { key: 'C', label: 'Ralph Breaks the Internet' },
-    ],
-    statements: [
-      { index: 0, text: 'Frozen', isMatch: true, isTrue: true },
-      { index: 1, text: 'Tangled (ราพันเซล)', isMatch: false, isTrue: false },
-      { index: 2, text: 'Ralph Breaks the Internet', isMatch: true, isTrue: true },
-    ],
-    correctKey: 'A',
-    durationSeconds: 30,
-  },
-  {
-    id: 'lms-p2-13',
-    clueText: 'เทศกาลคริสต์มาสและเพลงฮิตประจำเดือนธันวาคม',
-    questionText: 'สัญลักษณ์ของเทศกาล "คริสต์มาส"',
-    choices: [
-      { key: 'A', label: 'ลูกกวาดไม้เท้า (Candy Cane)' },
-      { key: 'B', label: 'ตะเกียงฟักทอง (Jack-o-Lantern)' },
-      { key: 'C', label: 'กวางเรนเดียร์รูดอล์ฟ' },
-    ],
-    statements: [
-      { index: 0, text: 'ลูกกวาดไม้เท้า (Candy Cane)', isMatch: true, isTrue: true },
-      { index: 1, text: 'ตะเกียงฟักทอง (Jack-o-Lantern)', isMatch: false, isTrue: false },
-      { index: 2, text: 'กวางเรนเดียร์รูดอล์ฟ', isMatch: true, isTrue: true },
-    ],
-    correctKey: 'A',
-    durationSeconds: 30,
-  },
-  {
-    id: 'lms-p2-14',
-    clueText: 'แบรนด์กาแฟและเครื่องดื่มยอดฮิตที่เห็นได้ทั่วเมืองไทย',
-    questionText: 'ร้านที่มีต้นกำเนิดจาก "ประเทศไทย"',
-    choices: [
-      { key: 'A', label: 'Café Amazon' },
-      { key: 'B', label: 'ชาตรามือ' },
-      { key: 'C', label: 'Starbucks' },
-    ],
-    statements: [
-      { index: 0, text: 'Café Amazon', isMatch: true, isTrue: true },
-      { index: 1, text: 'ชาตรามือ', isMatch: true, isTrue: true },
-      { index: 2, text: 'Starbucks', isMatch: false, isTrue: false },
-    ],
-    correctKey: 'A',
-    durationSeconds: 30,
-  },
+  // Bucket 2 (index 0: [T, T, F])
+  makePart2Question(
+    'p2-133',
+    'สำนวนไทยหักมุม (ข้อใดเป็นสำนวนไทยที่ถูกต้อง)',
+    'เช็กคำให้ดี มีข้อหนึ่งโดนแปลงมุกหักมุม',
+    [
+      ['น้ำขึ้นให้รีบตัก', true],
+      ['ทำดีได้ดี ทำชั่วได้ชั่ว', true],
+      ['ตบมือข้างเดียว... ดังแปะ', false],
+    ]
+  ),
+  // Bucket 2 (index 1: [T, F, T])
+  makePart2Question(
+    'p2-186',
+    'เกาะไหนอยู่ฝั่งอ่าวไทย?',
+    'แยกให้ออกระหว่างฝั่งอ่าวไทยกับฝั่งทะเลอันดามัน',
+    [
+      ['เกาะช้าง จ.ตราด', true],
+      ['เกาะหลีเป๊ะ', false],
+      ['เกาะเต่า จ.สุราษฎร์ธานี', true],
+    ]
+  ),
+  // Bucket 0 (6 questions)
+  makePart2Question(
+    'p2-135',
+    'หนึ่งใน "พรหมวิหาร 4" (Four Sublime States)',
+    'เมตตา กรุณา มุทิตา อุเบกขา — ภาษาอังกฤษตรงกับคำไหนบ้าง?',
+    [
+      ['Gratitude', false],
+      ['Humility', false],
+      ['Forgiveness', false],
+    ]
+  ),
+  makePart2Question(
+    'p2-136',
+    'นักเตะที่เคยได้รางวัล "บัลลงดอร์" (Ballon d\'Or)',
+    'ระดับตำนานทุกคน แต่เคยได้บัลลงดอร์จริงไหม?',
+    [
+      ['Thierry Henry', false],
+      ['Andrés Iniesta', false],
+      ['Neymar', false],
+    ]
+  ),
+  makePart2Question(
+    'p2-137',
+    'หนังที่ชนะรางวัล Oscar สาขา "ภาพยนตร์ยอดเยี่ยม" (Best Picture)',
+    'หนังดังขึ้นหิ้งทุกเรื่อง แต่เคยชูถ้วย Best Picture จริงไหม?',
+    [
+      ['The Shawshank Redemption', false],
+      ['Inception', false],
+      ['La La Land', false],
+    ]
+  ),
+  makePart2Question(
+    'p2-138',
+    'ตัวละครการ์ตูนที่มี "นิ้วมือครบ 5 นิ้ว" ต่อข้าง',
+    'ลองนึกภาพมือการ์ตูนคลาสสิกให้ดี มีกี่นิ้วกันแน่?',
+    [
+      ['มิกกี้ เมาส์', false],
+      ['สพันจ์บ็อบ', false],
+      ['โฮเมอร์ ซิมป์สัน', false],
+    ]
+  ),
+  makePart2Question(
+    'p2-193',
+    'จังหวัดไหนมีชายฝั่งติดอ่าวไทยหรือทะเลอันดามัน?',
+    'ระวังทะเลสาบกับจังหวัดภาคใต้ตอนในที่ไม่มีชายฝั่งทะเล',
+    [
+      ['พัทลุง', false],
+      ['ยะลา', false],
+      ['นครนายก', false],
+    ]
+  ),
+  makePart2Question(
+    'p2-197',
+    'เพื่อนพิมพ์หน้าปกรายงานมาให้ตรวจ ชื่อมหาวิทยาลัยข้อไหนถูกต้องตามชื่อทางการทุกตัวอักษร?',
+    'เพ่งดูตัวสะกดและการเรียงคำให้ละเอียดทุกตัวอักษร',
+    [
+      ['มหาวิทยาลัยจุฬาลงกรณ์', false],
+      ['มหาวิทยาลัยศรีนครินทร์วิโรฒ', false],
+      ['มหาวิทยาลัยธรรมศาตร์', false],
+    ]
+  ),
+  // Bucket 1 (5 questions)
+  makePart2Question(
+    'p2-139',
+    'หนังที่ "Keanu Reeves" แสดง',
+    'พระเอกสายบู๊หน้าเข้มยุค 2000s เล่นเรื่องไหนจริง?',
+    [
+      ['Constantine', true],
+      ['Equilibrium', false],
+      ['Max Payne', false],
+    ]
+  ),
+  makePart2Question(
+    'p2-141',
+    'เจ้าหญิงดิสนีย์ "อย่างเป็นทางการ" (Official Princess Lineup)',
+    'ไม่ใช่ตัวละครหญิงดิสนีย์ทุกคนที่อยู่ในไลน์อัพทางการนะ',
+    [
+      ['Mulan', true],
+      ['Elsa', false],
+      ['Anna', false],
+    ]
+  ),
+  makePart2Question(
+    'p2-183',
+    'มองตรงมาที่จอ ห้ามก้ม! บนคีย์บอร์ดอังกฤษ QWERTY ปกติ ปุ่มคู่ไหนอยู่ติดกันในแถวเดียวกัน?',
+    'ลองไล่นิ้วในหัวตามแถว QWERTY / ASDF / ZXCV',
+    [
+      ['R กับ Y', false],
+      ['J กับ L', false],
+      ['N กับ M', true],
+    ]
+  ),
+  makePart2Question(
+    'p2-202',
+    'ข้อใดจัดเป็น "สุภาษิต" (ไม่ใช่คำพังเพยหรือสำนวน)?',
+    'สุภาษิตเน้นคำสอนตรงๆ ไม่ใช่คำเปรียบเทียบประชดประชัน',
+    [
+      ['ทำดีได้ดี ทำชั่วได้ชั่ว', true],
+      ['รำไม่ดีโทษปี่โทษกลอง', false],
+      ['มือถือสากปากถือศีล', false],
+    ]
+  ),
+  makePart2Question(
+    'p2-204',
+    'ตุ๊กตา "Labubu" ของแท้ มีฟันแหลมเรียงกันกี่ซี่?',
+    'สายอาร์ตทอยลองนับฟันเจ้าปีศาจตัวจ้อยในหัวดูสิ',
+    [
+      ['7 ซี่', false],
+      ['8 ซี่', false],
+      ['9 ซี่', true],
+    ]
+  ),
+  // Remaining Bucket 2 (7 questions)
+  makePart2Question(
+    'p2-143',
+    'หนึ่งใน "นิวรณ์ 5" (Five Hindrances)',
+    'ธรรมะหมวดกิเลสที่ขวางกั้นจิตใจไม่ให้สงบ',
+    [
+      ['กามฉันทะ', true],
+      ['ถีนมิทธะ', true],
+      ['ความเย่อหยิ่งมืดบอด', false],
+    ]
+  ),
+  makePart2Question(
+    'p2-145',
+    'กีฬาที่มีแข่งชิงเหรียญใน "โอลิมปิกฤดูร้อน 2024" (ปารีส)',
+    'นึกถึงสนามแข่งที่ปารีส 2024 มีชนิดกีฬาไหนบ้าง',
+    [
+      ['เบรกแดนซ์ (Breaking)', true],
+      ['ปีนหน้าผาจำลอง (Sport Climbing)', true],
+      ['ฟุตซอล (Futsal)', false],
+    ]
+  ),
+  makePart2Question(
+    'p2-182',
+    'เพลงไหนในหนัง KPop Demon Hunters เป็นเพลงของวง Saja Boys?',
+    'แยกเพลงของบอยแบนด์ปีศาจออกจากฝั่งเกิร์ลกรุ๊ปให้ถูก',
+    [
+      ['Soda Pop', true],
+      ['Your Idol', true],
+      ['Golden', false],
+    ]
+  ),
+  makePart2Question(
+    'p2-199',
+    'ปุ่ม Shift พังทั้งสองข้าง! ใช้แป้นไทยเกษมณีบนคอม พิมพ์ชื่อจังหวัดไหนได้ครบโดยไม่กด Shift?',
+    'เช็กพยัญชนะ สระ และวรรณยุกต์ว่าตัวไหนต้องยกแคร่',
+    [
+      ['ภูเก็ต', false],
+      ['เลย', true],
+      ['ชลบุรี', true],
+    ]
+  ),
+  makePart2Question(
+    'p2-200',
+    'ประเทศที่มีพรมแดนติดกับประเทศเพื่อนบ้านมากที่สุด',
+    'มหาอำนาจพื้นที่กว้างใหญ่ที่มีพรมแดนติด 14 ประเทศ',
+    [
+      ['จีน', true],
+      ['รัสเซีย', true],
+      ['แอฟริกาใต้', false],
+    ]
+  ),
+  makePart2Question(
+    'p2-201',
+    'ใครได้รางวัลโนเบล 2 ครั้งใน 2 สาขาที่ต่างกัน?',
+    'ต้อง 2 ครั้ง และ "คนละสาขา" ด้วยนะ',
+    [
+      ['มารี กูรี', true],
+      ['ไลนัส พอลิง', true],
+      ['จอห์น บาร์ดีน', false],
+    ]
+  ),
+  makePart2Question(
+    'p2-203',
+    'แชมป์รายการใดที่แมนยู "ไม่เคยได้สัมผัสเลย" นับตั้งแต่ปี 2014 เป็นต้นมา?',
+    'เช็กถ้วยแชมป์ยุคหลังเซอร์อเล็กซ์ตั้งแต่ปี 2014',
+    [
+      ['พรีเมียร์ลีก (Premier League)', true],
+      ['ยูฟ่า แชมเปียนส์ลีก (UCL)', true],
+      ['ยูฟ่า ยูโรปา ลีก (Europa League)', false],
+    ]
+  ),
+  // Bucket 3 (5 questions)
+  makePart2Question(
+    'p2-146',
+    'นักฟุตบอลอาชีพที่มีตัวตนอยู่จริง',
+    'ชื่อแปลกจนเหมือนตั้งเล่น แต่มีตัวตนในสนามจริงไหม?',
+    [
+      ['Creedence Clearwater Couto', true],
+      ['Yaya Banana', true],
+      ['Marvelous Nakamba', true],
+    ]
+  ),
+  makePart2Question(
+    'p2-147',
+    'แบรนด์ที่เป็นเจ้าของเดียวกันกับ "Louis Vuitton" (เครือ LVMH)',
+    'อาณาจักรแบรนด์หรู LVMH ครอบครองแบรนด์ไหนไว้บ้าง',
+    [
+      ['Dior', true],
+      ['Tiffany & Co.', true],
+      ['Sephora', true],
+    ]
+  ),
+  makePart2Question(
+    'p2-190',
+    'ถ้าเพื่อนบอกว่าเลี้ยงแมวโคราช คนในกลุ่มจะเรียกแมวพันธุ์นี้ด้วยชื่อไหนได้อีก?',
+    'ชื่อเรียกโบราณของแมวมงคลสีเทาเงินแห่งเมืองย่าโม',
+    [
+      ['แมวสีสวาด', true],
+      ['แมวมาเลศ', true],
+      ['แมวดอกเลา', true],
+    ]
+  ),
+  makePart2Question(
+    'p2-198',
+    'ในคำอธิบาย “ต้มยำกุ้ง” ของยูเนสโก มีการเอ่ยชื่อวัตถุดิบไหนไว้โดยตรงบ้าง?',
+    'มรดกภูมิปัญญาทางวัฒนธรรมของไทยในทะเบียน UNESCO',
+    [
+      ['ข่า', true],
+      ['ใบมะกรูด', true],
+      ['หอมแดง', true],
+    ]
+  ),
+  makePart2Question(
+    'p2-205',
+    'ประเทศใดไม่มีแม่น้ำหรือลำธาร "ตามธรรมชาติ" ที่มีน้ำไหลบนผิวดินตลอดทั้งปี แม้แต่สายเดียว?',
+    'กลุ่มประเทศทะเลทรายแถบคาบสมุทรอาหรับ',
+    [
+      ['กาตาร์', true],
+      ['คูเวต', true],
+      ['ซาอุดิอาระเบีย', true],
+    ]
+  ),
 ];
 
 export function createDefaultLastManRoundStock(): Record<LastManShopItemId, number> {

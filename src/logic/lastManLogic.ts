@@ -6,6 +6,7 @@ import {
   TEAM_ORDER,
 } from '../data/initialData';
 import { getQuestionsForMode } from './questionModeLogic';
+import { buildBalancedPart2QuestionDeck, getPart2QuestionByIndex } from './game4';
 import {
   canPlaceAmidakujiRung,
   getCombinedAmidakujiRungs,
@@ -530,10 +531,12 @@ export function applyLmsStartPart2Escape(next: KrampusGameState, now: number): b
     next.lastManPart2Questions && next.lastManPart2Questions.length > 0
       ? next.lastManPart2Questions
       : getQuestionsForMode(next.gameMode || 'live').lastManPart2Questions;
-  const q = p2List[0];
+  const deck = buildBalancedPart2QuestionDeck(p2List);
+  const q = getPart2QuestionByIndex(p2List, 0, deck);
 
   lms.phase = 'PART2_CLUE';
   lms.part2QuestionIndex = 0;
+  lms.part2QuestionOrder = deck;
   lms.krampusStep = 0;
   lms.winnerTeamId = null;
   lms.part2StartSteps = startSteps;
@@ -570,7 +573,7 @@ export function applyLmsPart2Reveal(next: KrampusGameState, now: number): boolea
   const p2List =
     next.lastManPart2Questions ||
     getQuestionsForMode(next.gameMode || 'live').lastManPart2Questions;
-  const q = p2List[lms.part2QuestionIndex % p2List.length];
+  const q = getPart2QuestionByIndex(p2List, lms.part2QuestionIndex, lms.part2QuestionOrder);
   const active = getActiveTeamIds(next.teams);
 
   const correctTeams = active
