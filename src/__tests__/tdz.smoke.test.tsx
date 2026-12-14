@@ -386,4 +386,64 @@ describe('TDZ & Render Smoke Test across /admin and /display', () => {
     mockState.round.lastMan.phase = 'PART2_QUESTION';
     expect(renderToStaticMarkup(<TeamController />)).toBeTruthy();
   });
+
+  it('renders ProjectorDisplay, TeamController, and MonitorSidebar across RTDB-stripped AMIDAKUJI & PART2 phases without TypeError', async () => {
+    const { ProjectorDisplay } = await import('../pages/ProjectorDisplay');
+    const { TeamController } = await import('../pages/TeamController');
+    const { MonitorSidebar } = await import('../components/admin/MonitorSidebar');
+    const { sanitizeGameState } = await import('../logic/sanitizeState');
+    const { stripStaticDataForSync, rehydrateStateFromLocal } = await import('../logic/syncLogic');
+    const { enterGame4AutoMinigame } = await import('../logic/game4');
+
+    const stripEmpty = (v: unknown): unknown => {
+      if (Array.isArray(v)) {
+        const arr = v.map(stripEmpty).filter((x) => x !== undefined);
+        return arr.length === 0 ? undefined : arr;
+      }
+      if (v && typeof v === 'object') {
+        const out: Record<string, unknown> = {};
+        for (const [k, val] of Object.entries(v as Record<string, unknown>)) {
+          const c = stripEmpty(val);
+          if (c !== undefined) out[k] = c;
+        }
+        return Object.keys(out).length === 0 ? undefined : out;
+      }
+      return v;
+    };
+
+    const roundTrip = (s: KrampusGameState): KrampusGameState =>
+      sanitizeGameState(
+        rehydrateStateFromLocal(
+          (stripEmpty(stripStaticDataForSync(s)) || {}) as Partial<KrampusGameState>,
+          INITIAL_GAME_STATE
+        )
+      );
+
+    // 1. AMIDAKUJI (team1 safe spectator -> exercises MonitorSidebar bridge grid; team2 killing floor)
+    let am = structuredClone(INITIAL_GAME_STATE);
+    am.teams.team1.isRegistered = true;
+    am.round.gameStage = 'TRIVIA_MURDER';
+    am.round.lastMan = createInitialLastManState(am.teams);
+    am.round.lastMan.activeMinigame = 'AMIDAKUJI';
+    am.round.lastMan.teamStates.team1.inKillingFloor = false;
+    am.round.lastMan.teamStates.team2.inKillingFloor = true;
+    am = enterGame4AutoMinigame(am, 10_000, 30);
+    mockState = roundTrip(am);
+
+    expect(renderToStaticMarkup(<ProjectorDisplay />)).toBeTruthy();
+    expect(renderToStaticMarkup(<TeamController />)).toBeTruthy();
+    expect(renderToStaticMarkup(<MonitorSidebar />)).toBeTruthy();
+
+    // 2. PART2_QUESTION -> PART2_REVEAL -> CHAMPION
+    for (const phase of ['PART2_QUESTION', 'PART2_REVEAL', 'CHAMPION'] as const) {
+      const p2 = structuredClone(mockState);
+      p2.round.lastMan!.phase = phase;
+      p2.round.lastMan!.winnerTeamId = phase === 'CHAMPION' ? 'team1' : null;
+      mockState = roundTrip(p2);
+
+      expect(renderToStaticMarkup(<ProjectorDisplay />)).toBeTruthy();
+      expect(renderToStaticMarkup(<TeamController />)).toBeTruthy();
+      expect(renderToStaticMarkup(<MonitorSidebar />)).toBeTruthy();
+    }
+  });
 });

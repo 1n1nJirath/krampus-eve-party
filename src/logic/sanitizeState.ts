@@ -72,20 +72,24 @@ function sanitizeLastManState(
   }
 
   let normalizedAmidakuji: AmidakujiState | undefined = rawLms.amidakuji;
-  if (rawLms.amidakuji && typeof rawLms.amidakuji === 'object') {
+  if (
+    (rawLms.amidakuji && typeof rawLms.amidakuji === 'object') ||
+    rawLms.activeMinigame === 'AMIDAKUJI'
+  ) {
+    const srcAm = rawLms.amidakuji && typeof rawLms.amidakuji === 'object' ? rawLms.amidakuji : undefined;
     normalizedAmidakuji = {
-      rungs: Array.isArray(rawLms.amidakuji.rungs) ? rawLms.amidakuji.rungs : [],
+      rungs: Array.isArray(srcAm?.rungs) ? srcAm.rungs : [],
       outcomes:
-        Array.isArray(rawLms.amidakuji.outcomes) && rawLms.amidakuji.outcomes.length > 0
-          ? rawLms.amidakuji.outcomes
+        Array.isArray(srcAm?.outcomes) && srcAm.outcomes.length > 0
+          ? srcAm.outcomes
           : ['EXECUTE', 'SAFE_150', 'JACKPOT_300', 'EXECUTE', 'SAFE_150', 'EXECUTE'],
       lanePicks:
-        rawLms.amidakuji.lanePicks && typeof rawLms.amidakuji.lanePicks === 'object'
-          ? { ...rawLms.amidakuji.lanePicks }
+        srcAm?.lanePicks && typeof srcAm.lanePicks === 'object'
+          ? { ...srcAm.lanePicks }
           : {},
       teamRungs:
-        rawLms.amidakuji.teamRungs && typeof rawLms.amidakuji.teamRungs === 'object'
-          ? { ...rawLms.amidakuji.teamRungs }
+        srcAm?.teamRungs && typeof srcAm.teamRungs === 'object'
+          ? { ...srcAm.teamRungs }
           : {},
     };
   }

@@ -5315,8 +5315,10 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       lms.curseRolledThisRound = false;
       lms.roundStock = createDefaultLastManRoundStock();
       TEAM_ORDER.forEach((tid) => {
-        lms.teamStates[tid].mirrorShield = false;
-        lms.teamStates[tid].activeCurse = null;
+        if (lms.teamStates?.[tid]) {
+          lms.teamStates[tid].mirrorShield = false;
+          lms.teamStates[tid].activeCurse = null;
+        }
       });
       return {
         ...prev,
@@ -5370,24 +5372,27 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const q = p2List[lms.part2QuestionIndex % p2List.length];
       lms.phase = 'PART2_QUESTION';
       lms.part2RevealBreakdown = [];
+      lms.part2PossessionPairs = [];
+      lms.part2CollapsedCaughtTeams = [];
       next.submissions = {};
       const durSec = q.durationSeconds || LMS_PART2_DURATION_SECONDS;
+      const safeChoices = Array.isArray(q.choices) ? q.choices : [];
       next.round = {
         ...next.round,
         title: `ช่วงที่ 2 • ข้อที่ ${lms.part2QuestionIndex + 1}: บันไดหนีตาย 25 ขั้น`,
         subtitle:
-          q.choices.length >= 4
-            ? '60 วินาที • กดปุ่มสี A / B / C / D ให้ไวที่สุด!'
-            : '60 วินาที • กดปุ่มสี A / B / C ให้ไวที่สุด!',
+          (q.clueText || '').replace(/^(?:💡\s*)?(?:คำใบ้|เบาะแส)\s*[:：]\s*/i, '').trim() ||
+          'แตะเลือกเฉพาะข้อที่ใช่ (ตัดสินใจถูกข้อละ +1 ขั้น)',
         questionText: q.questionText,
-        choiceCount: q.choices.length,
-        choices: q.choices.map((c) => ({
+        choiceCount: safeChoices.length || 3,
+        choices: safeChoices.map((c) => ({
           key: c.key,
           label: c.label,
           isCorrect: c.key === q.correctKey,
         })),
-        correctChoices: [q.correctKey],
+        correctChoices: q.correctKey ? [q.correctKey] : [],
         durationSeconds: durSec,
+        isTimerRunning: true,
         timerStartedAt: now,
         timerEndAt: now + durSec * 1000,
         timerRemainingMs: null,
@@ -5429,6 +5434,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       lms.part2QuestionIndex = nextIdx;
       lms.phase = 'PART2_QUESTION';
       lms.part2RevealBreakdown = [];
+      lms.part2PossessionPairs = [];
+      lms.part2CollapsedCaughtTeams = [];
       lms.part2HiddenStatementByTeam = generateHiddenStatementsMap();
       next.submissions = {};
       const durSec = q.durationSeconds || 40;
@@ -5440,6 +5447,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         questionText: q.questionText,
         choiceCount: 3,
         durationSeconds: durSec,
+        isTimerRunning: false,
         timerStartedAt: null,
         timerEndAt: null,
         timerRemainingMs: durSec * 1000,

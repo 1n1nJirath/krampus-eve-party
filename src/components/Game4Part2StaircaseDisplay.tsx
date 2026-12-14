@@ -170,7 +170,7 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
   if (isQuestionPhase) {
     return (
       <div
-        className="fixed inset-0 z-20 w-full h-screen overflow-hidden flex flex-col justify-between px-[4vw] py-[3.2vh] select-none text-[#FFF6EA]"
+        className="fixed inset-0 z-20 w-full h-screen max-w-[1920px] max-h-[1080px] mx-auto overflow-hidden flex flex-col justify-between px-[4vw] py-[3.2vh] select-none text-[#FFF6EA]"
         style={{ fontFamily: "'IBM Plex Sans Thai Looped', sans-serif" }}
       >
         <Game4CastleBackdrop intensity="deep" />
