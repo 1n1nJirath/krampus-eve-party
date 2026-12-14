@@ -1067,6 +1067,18 @@ export function startGame4Part2Escape(
   const lms = next.round.lastMan;
   if (!lms) return next;
   ensureGame4TeamStates(lms, next.teams);
+
+  // Write-once idempotency guard: if Part 2 was already initialized in an entry phase,
+  // never double-deduct coins or overwrite starting steps/positions.
+  if (
+    lms.part2Initialized &&
+    (lms.phase === 'PART2_INTRO' ||
+      lms.phase === 'PART2_STAIRCASE_PREVIEW' ||
+      lms.phase === 'PART2_CLUE')
+  ) {
+    return next;
+  }
+
   lms.killFeed = [];
 
   const active = getActiveTeamIds(next.teams);
@@ -1079,9 +1091,16 @@ export function startGame4Part2Escape(
     team3: 0,
     team4: 0,
   };
+  const startingStepBreakdown: Partial<Record<TeamId, { moneyBefore: number; bonusSteps: number }>> = {
+    team1: { moneyBefore: 0, bonusSteps: 0 },
+    team2: { moneyBefore: 0, bonusSteps: 0 },
+    team3: { moneyBefore: 0, bonusSteps: 0 },
+    team4: { moneyBefore: 0, bonusSteps: 0 },
+  };
 
   active.forEach((tid) => {
     const ts = lms.teamStates[tid];
+    const moneyBefore = Math.max(0, next.teams[tid]?.coins ?? 0);
     ts.inKillingFloor = false;
     ts.isDarkFogged = false;
     if (next.teams[tid]) {
@@ -1092,15 +1111,19 @@ export function startGame4Part2Escape(
       ts.isGhost = false;
       ts.hearts = 1;
       ts.step = 0;
+      startingStepBreakdown[tid] = { moneyBefore, bonusSteps: 0 };
     } else if (ts.isGhost || ts.hearts <= 0) {
       ts.isGhost = true;
       ts.hearts = 0;
       ts.step = 0;
+      startingStepBreakdown[tid] = { moneyBefore, bonusSteps: 0 };
     } else {
-      ts.step = Math.min(
+      const bonusSteps = Math.min(
         GAME4_HEADSTART_MAX_STEPS,
-        Math.floor(Math.max(0, next.teams[tid]?.coins ?? 0) / GAME4_HEADSTART_COINS_PER_STEP)
+        Math.floor(moneyBefore / GAME4_HEADSTART_COINS_PER_STEP)
       );
+      ts.step = bonusSteps;
+      startingStepBreakdown[tid] = { moneyBefore, bonusSteps };
     }
     startSteps[tid] = ts.step;
     if (next.teams[tid]) {
@@ -1108,7 +1131,9 @@ export function startGame4Part2Escape(
     }
   });
 
-  lms.phase = 'PART2_CLUE';
+  lms.phase = 'PART2_INTRO';
+  lms.part2Initialized = true;
+  lms.startingStepBreakdown = startingStepBreakdown;
   lms.part2QuestionIndex = 0;
   const fallbackPool =
     Array.isArray(next.lastManPart2Questions) && next.lastManPart2Questions.length > 0
@@ -1133,15 +1158,49 @@ export function startGame4Part2Escape(
   next.submissions = {};
   next.round = {
     ...next.round,
-    id: `lms-p2-q0-${now}`,
+    id: `lms-p2-intro-${now}`,
     inputMode: 'MODE_A_CHOICE',
     title: 'ช่วงที่ 2 • บันไดสู่บัลลังก์ 25 ขั้น',
     subtitle: firstQuestion.clueText || '',
     questionText: firstQuestion.questionText,
     durationSeconds: firstQuestion.durationSeconds || 40,
+    isTimerRunning: false,
     timerStartedAt: null,
     timerEndAt: null,
     timerRemainingMs: (firstQuestion.durationSeconds || 40) * 1000,
+    status: 'IDLE',
+    rewardsApplied: false,
+    lastMan: lms,
+  };
+  return next;
+}
+
+/**
+ * Transitions from Stage 1 (PART2_INTRO / PART2_CLUE) to Stage 2 (PART2_STAIRCASE_PREVIEW),
+ * showing all 4 teams standing on their real starting rungs on the 25-step staircase before Q1.
+ */
+export function enterGame4Part2StaircasePreview(
+  state: KrampusGameState,
+  now: number = Date.now()
+): KrampusGameState {
+  const next = cloneGameState(state);
+  const lms = next.round.lastMan;
+  if (!lms) return next;
+  ensureGame4TeamStates(lms, next.teams);
+
+  lms.phase = 'PART2_STAIRCASE_PREVIEW';
+  lms.part2RevealBreakdown = [];
+  lms.part2PossessionPairs = [];
+  lms.part2CollapsedCaughtTeams = [];
+  next.submissions = {};
+  next.round = {
+    ...next.round,
+    id: `lms-p2-preview-${now}`,
+    title: 'ช่วงที่ 2 • ตำแหน่งเริ่มต้นบนบันได 25 ขั้น',
+    subtitle: 'เตรียมตัว! คำถามข้อที่ 1 กำลังจะเริ่ม...',
+    isTimerRunning: false,
+    timerStartedAt: null,
+    timerEndAt: null,
     status: 'IDLE',
     rewardsApplied: false,
     lastMan: lms,

@@ -139,6 +139,45 @@ function sanitizeLastManState(
       rawLms.part2StartSteps && typeof rawLms.part2StartSteps === 'object'
         ? { ...rawLms.part2StartSteps }
         : { team1: 0, team2: 0, team3: 0, team4: 0 },
+    part2Initialized: Boolean(rawLms.part2Initialized),
+    startingStepBreakdown: {
+      team1: {
+        moneyBefore: Number(rawLms.startingStepBreakdown?.team1?.moneyBefore ?? 0),
+        bonusSteps: Number(
+          rawLms.startingStepBreakdown?.team1?.bonusSteps ??
+            rawLms.part2StartSteps?.team1 ??
+            normalizedTeamStates.team1.step ??
+            0
+        ),
+      },
+      team2: {
+        moneyBefore: Number(rawLms.startingStepBreakdown?.team2?.moneyBefore ?? 0),
+        bonusSteps: Number(
+          rawLms.startingStepBreakdown?.team2?.bonusSteps ??
+            rawLms.part2StartSteps?.team2 ??
+            normalizedTeamStates.team2.step ??
+            0
+        ),
+      },
+      team3: {
+        moneyBefore: Number(rawLms.startingStepBreakdown?.team3?.moneyBefore ?? 0),
+        bonusSteps: Number(
+          rawLms.startingStepBreakdown?.team3?.bonusSteps ??
+            rawLms.part2StartSteps?.team3 ??
+            normalizedTeamStates.team3.step ??
+            0
+        ),
+      },
+      team4: {
+        moneyBefore: Number(rawLms.startingStepBreakdown?.team4?.moneyBefore ?? 0),
+        bonusSteps: Number(
+          rawLms.startingStepBreakdown?.team4?.bonusSteps ??
+            rawLms.part2StartSteps?.team4 ??
+            normalizedTeamStates.team4.step ??
+            0
+        ),
+      },
+    },
     poisonConfirmedTeams:
       rawLms.poisonConfirmedTeams && typeof rawLms.poisonConfirmedTeams === 'object'
         ? { ...rawLms.poisonConfirmedTeams }

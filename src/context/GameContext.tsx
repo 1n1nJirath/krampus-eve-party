@@ -136,6 +136,7 @@ import {
   enterGame4AutoMinigame,
   enterGame4MinigamePoster,
   enterGame4MinigameRules,
+  enterGame4Part2StaircasePreview,
   generateHiddenStatementsMap,
   getDeathDiceReadiness,
   getPart2QuestionByIndex,
@@ -942,6 +943,7 @@ interface GameContextValue {
   advanceFromLastManMinigame: () => void;
   triggerLastManFreezeWarning: () => void;
   startLastManPart2Escape: () => void;
+  openLastManPart2StaircasePreview: () => void;
   openLastManPart2Question: () => void;
   revealLastManPart2Question: () => void;
   nextLastManPart2Question: () => void;
@@ -5386,6 +5388,13 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }));
   }, [commitState]);
 
+  const openLastManPart2StaircasePreview = useCallback(() => {
+    if (!acquireActionLock('host:openLastManPart2StaircasePreview', 400)) return;
+    const now = getAuthoritativeNow();
+    soundFX.playReveal();
+    commitState((prev) => enterGame4Part2StaircasePreview(prev, now));
+  }, [commitState, getAuthoritativeNow]);
+
   const openLastManPart2Question = useCallback(() => {
     if (!acquireActionLock('host:openLastManPart2Question', 450)) return;
     const now = getAuthoritativeNow();
@@ -6021,7 +6030,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
               lms.part2QuestionIndex,
               lms.part2QuestionOrder
             );
-            lms.phase = 'PART2_CLUE';
+            lms.phase = 'PART2_INTRO';
             nextRound = {
               ...nextRound,
               questionText: q2.clueText,
@@ -6502,6 +6511,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         advanceFromLastManMinigame,
         triggerLastManFreezeWarning,
         startLastManPart2Escape,
+        openLastManPart2StaircasePreview,
         openLastManPart2Question,
         revealLastManPart2Question,
         nextLastManPart2Question,

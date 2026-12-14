@@ -910,6 +910,14 @@ export function stripStaticDataForSync(state: KrampusGameState): CompactSyncStat
             ...(lms.part2StartSteps && Object.keys(lms.part2StartSteps).length
               ? { part2StartSteps: lms.part2StartSteps }
               : {}),
+            ...(lms.part2Initialized ? { part2Initialized: true } : {}),
+            ...(lms.startingStepBreakdown &&
+            Object.keys(lms.startingStepBreakdown).length &&
+            (lms.phase === 'PART2_INTRO' ||
+              lms.phase === 'PART2_STAIRCASE_PREVIEW' ||
+              lms.phase === 'PART2_CLUE')
+              ? { startingStepBreakdown: lms.startingStepBreakdown }
+              : {}),
             ...(lms.part2HiddenStatementByTeam && Object.keys(lms.part2HiddenStatementByTeam).length
               ? { part2HiddenStatementByTeam: lms.part2HiddenStatementByTeam }
               : {}),

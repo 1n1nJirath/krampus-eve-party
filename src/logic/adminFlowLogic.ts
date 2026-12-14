@@ -52,6 +52,8 @@ export function deriveLiveScreenPhase(round: RoundConfig): LiveScreenPhase {
     const phase = round.lastMan.phase;
     if (
       phase === 'KRAMPUS_TWIST' ||
+      phase === 'PART2_INTRO' ||
+      phase === 'PART2_STAIRCASE_PREVIEW' ||
       phase === 'PART2_CLUE' ||
       (phase === 'PART1_TRIVIA' && round.status === 'IDLE')
     ) {

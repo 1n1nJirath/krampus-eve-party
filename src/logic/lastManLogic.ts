@@ -393,7 +393,11 @@ export function applyLmsUseJetpack(next: KrampusGameState, teamId: TeamId, now: 
     !ts ||
     ts.isGhost ||
     ts.jetpacks <= 0 ||
-    (lms.phase !== 'PART2_CLUE' && lms.phase !== 'PART2_QUESTION' && lms.phase !== 'PART2_REVEAL')
+    (lms.phase !== 'PART2_INTRO' &&
+      lms.phase !== 'PART2_STAIRCASE_PREVIEW' &&
+      lms.phase !== 'PART2_CLUE' &&
+      lms.phase !== 'PART2_QUESTION' &&
+      lms.phase !== 'PART2_REVEAL')
   ) {
     return false;
   }
@@ -534,7 +538,8 @@ export function applyLmsStartPart2Escape(next: KrampusGameState, now: number): b
   const deck = buildBalancedPart2QuestionDeck(p2List);
   const q = getPart2QuestionByIndex(p2List, 0, deck);
 
-  lms.phase = 'PART2_CLUE';
+  lms.phase = 'PART2_INTRO';
+  lms.part2Initialized = true;
   lms.part2QuestionIndex = 0;
   lms.part2QuestionOrder = deck;
   lms.krampusStep = 0;

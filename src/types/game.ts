@@ -155,6 +155,8 @@ export type LastManPhase =
   | 'PART1_MINIGAME'
   | 'PART1_MINIGAME_REVEAL'
   | 'PART1_GREED_TAX'
+  | 'PART2_INTRO'
+  | 'PART2_STAIRCASE_PREVIEW'
   | 'PART2_CLUE'
   | 'PART2_QUESTION'
   | 'PART2_REVEAL'
@@ -288,6 +290,10 @@ export interface LastManStandingState {
   greedTaxReport: Array<{ teamId: TeamId; before: number; after: number; lost: number }>;
   teamStates: Record<TeamId, LastManTeamState>;
   part2StartSteps?: Partial<Record<TeamId, number>>;
+  /** Write-once idempotency flag so reloading/re-entering Part 2 never double-deducts coins */
+  part2Initialized?: boolean;
+  /** Per-team pre-run coin-to-starting-step conversion record for PART2_INTRO & PART2_STAIRCASE_PREVIEW */
+  startingStepBreakdown?: Partial<Record<TeamId, { moneyBefore: number; bonusSteps: number }>>;
   // Game 4 Overhaul fields
   poisonConfirmedTeams?: Partial<Record<TeamId, boolean>>;
   poisonSources?: Partial<Record<number, TeamId>>;

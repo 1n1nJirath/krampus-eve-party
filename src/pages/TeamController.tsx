@@ -1245,7 +1245,9 @@ export const TeamController: React.FC = () => {
           !(
             round.gameStage === 'TRIVIA_MURDER' &&
             round.lastMan &&
-            (round.lastMan.phase === 'PART2_CLUE' ||
+            (round.lastMan.phase === 'PART2_INTRO' ||
+              round.lastMan.phase === 'PART2_STAIRCASE_PREVIEW' ||
+              round.lastMan.phase === 'PART2_CLUE' ||
               round.lastMan.phase === 'PART2_QUESTION' ||
               round.lastMan.phase === 'PART2_REVEAL' ||
               round.lastMan.phase === 'CHAMPION')
@@ -1462,7 +1464,10 @@ export const TeamController: React.FC = () => {
           !(
             round.gameStage === 'TRIVIA_MURDER' &&
             round.lastMan &&
-            (round.lastMan.phase === 'KRAMPUS_TWIST' || round.lastMan.phase === 'PART2_CLUE')
+            (round.lastMan.phase === 'KRAMPUS_TWIST' ||
+              round.lastMan.phase === 'PART2_INTRO' ||
+              round.lastMan.phase === 'PART2_STAIRCASE_PREVIEW' ||
+              round.lastMan.phase === 'PART2_CLUE')
           ) && (
             <div className="flex-1 flex flex-col items-center justify-center rounded-3xl bg-[#EFE2D2] text-[#352D45] border-[3px] border-[#352D45] shadow-[0_7px_0_#352D45] p-8 text-center my-2 space-y-3">
               <TeamSouthParkAvatar slotNumber={team.number} className="w-20 h-20" />
@@ -3313,6 +3318,8 @@ export const TeamController: React.FC = () => {
           round.lastMan &&
           (round.status !== 'IDLE' ||
             round.lastMan.phase === 'KRAMPUS_TWIST' ||
+            round.lastMan.phase === 'PART2_INTRO' ||
+            round.lastMan.phase === 'PART2_STAIRCASE_PREVIEW' ||
             round.lastMan.phase === 'PART2_CLUE') &&
           (() => {
             const lms = round.lastMan;
@@ -4658,7 +4665,9 @@ export const TeamController: React.FC = () => {
                 })()}
 
                 {/* PART2: SELECT / DON'T SELECT ("เลือกเฉพาะข้อที่ใช่" — Living [0,1], Ghost [0,1,2]) */}
-                {(lms.phase === 'PART2_CLUE' ||
+                {(lms.phase === 'PART2_INTRO' ||
+                  lms.phase === 'PART2_STAIRCASE_PREVIEW' ||
+                  lms.phase === 'PART2_CLUE' ||
                   lms.phase === 'PART2_QUESTION' ||
                   lms.phase === 'PART2_REVEAL' ||
                   lms.phase === 'CHAMPION') && (() => {
@@ -4759,24 +4768,41 @@ export const TeamController: React.FC = () => {
                       </div>
                     </div>
 
-                    {/* ZONE 2 & 3 — Part 2 Rules Interstitial (`PART2_CLUE`) OR Active Question Tiles */}
-                    {lms.phase === 'PART2_CLUE' ? (
-                      <div className="relative z-10 flex-1 flex flex-col justify-center gap-3 py-4">
-                        <div className="rounded-3xl bg-[#1A0E16]/90 border-2 border-[#C89D54] p-5 space-y-3 text-center shadow-2xl">
+                    {/* ZONE 2 & 3 — Part 2 Pre-Run Rules (`PART2_INTRO`), Staircase Preview (`PART2_STAIRCASE_PREVIEW`), OR Active Question Tiles */}
+                    {lms.phase === 'PART2_INTRO' || lms.phase === 'PART2_CLUE' ? (
+                      <div className="relative z-10 flex-1 flex flex-col justify-center gap-3 py-3">
+                        <div className="rounded-3xl bg-[#1A0E16]/90 border-2 border-[#C89D54] p-5 space-y-3.5 text-center shadow-2xl">
                           <div className="text-xs font-mono font-black text-[#F6C76A] uppercase tracking-widest">
-                            🪜 กติกา · ช่วงที่ 2 · บันไดหนีตาย 25 ขั้น
+                            ห้อง 4.2 · บันไดหนีตาย 25 ขั้น
                           </div>
                           <h3 className="font-manor-display text-2xl font-black text-[#FFF6EA]">
-                            ไต่ให้ถึงขั้น 25 ก่อนครามปุสไล่ทัน!
+                            🏁 จุดเริ่มต้นของคุณ: ขั้น {lms.startingStepBreakdown?.[selectedTeamId]?.bonusSteps ?? myState.step}
                           </h3>
                           <div className="rounded-2xl bg-black/45 border border-white/10 p-3.5 text-left space-y-2 text-xs sm:text-sm font-bold text-[#F3E8D2]">
-                            <div>• 🕯️ <span className="text-amber-300">ร่างมีชีวิต</span>: เห็น 2 ข้อ (A, B) ตัดสินถูกข้อละ +1 (สูงสุด +2 ขั้น)</div>
-                            <div>• 👻 <span className="text-sky-300">วิญญาณ</span>: เห็นครบ 3 ข้อ (A, B, C) สูงสุด +3 ขั้น · แซงคนเป็นเพื่อสิงร่างคืนชีพ!</div>
-                            <div>• ⭕ ไม่เลือกข้อไหนเลยก็กดยืนยันได้ · <span className="text-rose-300">ไม่กดยืนยันถอย -1 ขั้น</span></div>
-                            <div>• 👹 ครามปุสพังบันไดไล่ขึ้น <span className="text-rose-300">+1.5 ➔ +2 ขั้น/ข้อ</span></div>
+                            <div><span className="text-amber-400 font-black">1.</span> เงินทุก 500 ฿ = เริ่มสูงขึ้น 1 ขั้น (สูงสุด 5 ขั้น · วิญญาณเริ่มขั้น 0)</div>
+                            <div><span className="text-amber-400 font-black">2.</span> มี 3 ข้อความ เลือกเฉพาะข้อที่ใช่ (รอดเลือกได้ 2 ข้อ · วิญญาณเลือกได้ 3 ข้อ)</div>
+                            <div><span className="text-amber-400 font-black">3.</span> ตัดสินใจถูกข้อละ +1 ขั้น (ไม่เลือกเลยก็กดยืนยันได้ · ไม่กดยืนยันถอย -1)</div>
+                            <div><span className="text-amber-400 font-black">4.</span> ครามปุสไล่ขึ้นมาทุกรอบ (+1.5 ถึง +2 ขั้น) โดนตามทัน = วิญญาณ</div>
+                            <div><span className="text-amber-400 font-black">5.</span> วิญญาณปีนแซงทีมที่รอด = สิงร่างกลับมามีชีวิต!</div>
+                            <div><span className="text-amber-400 font-black">6.</span> ถึงขั้น 25 ก่อน (หรือรอดเป็นทีมสุดท้าย) = ชนะ!</div>
                           </div>
                           <div className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-full bg-amber-950/75 border border-amber-400/60 text-xs font-black text-amber-200">
-                            ⏳ รอ Admin เปิดโจทย์ข้อที่ 1... (จุดสตาร์ตของคุณ: ขั้น {myState.step}/25)
+                            ⏳ รอ GM พาไปดูตำแหน่งเริ่มต้นบนบันไดจริง...
+                          </div>
+                        </div>
+                      </div>
+                    ) : lms.phase === 'PART2_STAIRCASE_PREVIEW' ? (
+                      <div className="relative z-10 flex-1 flex flex-col justify-center gap-3 py-4">
+                        <div className="rounded-3xl bg-[#1A0E16]/90 border-2 border-[#C89D54] p-6 space-y-4 text-center shadow-2xl">
+                          <div className="text-4xl">🪜</div>
+                          <div className="text-xs font-mono font-black text-[#F6C76A] uppercase tracking-widest">
+                            ห้อง 4.2 · ตำแหน่งเริ่มต้นบนบันไดจริง
+                          </div>
+                          <h3 className="font-manor-display text-xl sm:text-2xl font-black text-[#FFF6EA] leading-snug">
+                            👀 ดูตำแหน่งเริ่มต้นของทีมคุณบนจอใหญ่! เตรียมรับคำถามข้อที่ 1...
+                          </h3>
+                          <div className="inline-flex items-center justify-center gap-2 px-5 py-2 rounded-full bg-amber-950/80 border border-[#F6C76A]/70 text-sm font-black text-[#F6C76A]">
+                            🏁 {myState.isGhost ? '👻 วิญญาณ · เริ่มที่ขั้น 0' : `ประจำจุดสตาร์ต: ขั้น ${myState.step} / 25`}
                           </div>
                         </div>
                       </div>
@@ -4905,6 +4931,8 @@ export const TeamController: React.FC = () => {
 
                     {/* ZONE 4 — Always-Active Sticky Dynamic Confirm Footer (Supports 0 Selections Cleanly!) */}
                     {lms.phase !== 'CHAMPION' &&
+                      lms.phase !== 'PART2_INTRO' &&
+                      lms.phase !== 'PART2_STAIRCASE_PREVIEW' &&
                       lms.phase !== 'PART2_CLUE' &&
                       !(confirmedSub && lms.phase === 'PART2_QUESTION') &&
                       !(pendingSubmission && lms.phase === 'PART2_QUESTION') && (

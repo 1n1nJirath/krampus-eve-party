@@ -38,6 +38,7 @@ export const Game4LmsWorkspace: React.FC<Game4LmsWorkspaceProps> = ({ onGoToFina
     openLastManAmidakujiSummary,
     advanceFromLastManMinigame,
     startLastManPart2Escape,
+    openLastManPart2StaircasePreview,
     openLastManPart2Question,
     revealLastManPart2Question,
     nextLastManPart2Question,
@@ -666,21 +667,14 @@ export const Game4LmsWorkspace: React.FC<Game4LmsWorkspaceProps> = ({ onGoToFina
 
           {/* ================= PART 2 TAB ================= */}
           {subTab === 'PART2' && (() => {
-            const isClueStandby =
-              lms.phase === 'PART2_CLUE' ||
-              (lms.phase === 'PART2_QUESTION' && round.status === 'IDLE');
+            const isIntroPhase =
+              lms.phase === 'PART2_INTRO' || lms.phase === 'PART2_CLUE';
+            const isPreviewPhase = lms.phase === 'PART2_STAIRCASE_PREVIEW';
+            const isQIdle = lms.phase === 'PART2_QUESTION' && round.status === 'IDLE';
             const isQActive = lms.phase === 'PART2_QUESTION' && round.status === 'ACTIVE';
             const isQLocked = lms.phase === 'PART2_QUESTION' && round.status === 'LOCKED';
             const isP2Revealed = lms.phase === 'PART2_REVEAL';
             const isChamp = lms.phase === 'CHAMPION';
-
-            const activeStep: 1 | 2 | 3 | 4 = !isPart2Phase
-              ? 1
-              : isClueStandby
-              ? 2
-              : isQActive || isQLocked
-              ? 3
-              : 4;
 
             return (
               <div className="space-y-4">
@@ -703,17 +697,31 @@ export const Game4LmsWorkspace: React.FC<Game4LmsWorkspaceProps> = ({ onGoToFina
                 {/* Shared ShowDirectorBar for Game 4 Part 2 */}
                 {(() => {
                   const p2Phases = [
-                    { id: 'CLUE', label: '1. ซ่อนโจทย์' },
-                    { id: 'QUESTION', label: '2. จับเวลาตอบ' },
-                    { id: 'REVEAL', label: '3. เฉลย & Krampus' },
+                    { id: 'INTRO', label: '1. กติกา & จุดเริ่ม' },
+                    { id: 'PREVIEW', label: '2. ตำแหน่งบนบันได' },
+                    { id: 'QUESTION', label: '3. จับเวลาตอบ' },
+                    { id: 'REVEAL', label: '4. เฉลย & Krampus' },
                   ];
-                  const curP2 = isChamp || isP2Revealed ? 'REVEAL' : isQActive || isQLocked ? 'QUESTION' : 'CLUE';
+                  const curP2 =
+                    isChamp || isP2Revealed
+                      ? 'REVEAL'
+                      : isQActive || isQLocked || isQIdle
+                      ? 'QUESTION'
+                      : isPreviewPhase
+                      ? 'PREVIEW'
+                      : 'INTRO';
                   const curIdx = p2Phases.findIndex((p) => p.id === curP2);
 
                   let p2NextLabel = '▶ เปิดคำถาม & เริ่มจับเวลา';
                   let p2NextAction = openLastManPart2Question;
-                  if (isQActive || isQLocked) {
-                    p2NextLabel = '▶ เฉลย & เดินหน้า (+Krampus 1 ขั้น)';
+                  if (isIntroPhase) {
+                    p2NextLabel = '▶ ดูตำแหน่งเริ่มต้นบนบันไดจริง';
+                    p2NextAction = openLastManPart2StaircasePreview;
+                  } else if (isPreviewPhase) {
+                    p2NextLabel = '▶ เปิดคำถามข้อที่ 1 (เริ่มจับเวลา)';
+                    p2NextAction = openLastManPart2Question;
+                  } else if (isQActive || isQLocked) {
+                    p2NextLabel = '▶ เฉลย & เดินหน้า (+Krampus)';
                     p2NextAction = revealLastManPart2Question;
                   } else if (isP2Revealed) {
                     p2NextLabel = '▶ ข้อถัดไป';

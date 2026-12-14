@@ -46,6 +46,46 @@ const TEAM_GLOW: Record<TeamId, string> = {
   team4: 'rgba(56,189,248,0.85)',
 };
 
+const TEAM_DOT_BG: Record<TeamId, string> = {
+  team1: 'bg-rose-400',
+  team2: 'bg-emerald-400',
+  team3: 'bg-amber-400',
+  team4: 'bg-sky-400',
+};
+
+const PART2_RULES: ReadonlyArray<{ num: number; primary: string; secondary: string }> = [
+  {
+    num: 1,
+    primary: 'เงินทุก 500 ฿ = เริ่มสูงขึ้น 1 ขั้น',
+    secondary: 'ได้สูงสุด 5 ขั้น · วิญญาณเริ่มที่พื้น ขั้น 0',
+  },
+  {
+    num: 2,
+    primary: 'แต่ละข้อมี 3 ข้อความ เลือกเฉพาะข้อที่ใช่',
+    secondary: 'ทีมรอดเลือกได้สูงสุด 2 ข้อ · วิญญาณเลือกได้สูงสุด 3 ข้อ',
+  },
+  {
+    num: 3,
+    primary: 'ตัดสินใจถูกข้อละ +1 ขั้น',
+    secondary: 'ไม่เลือกเลยก็กดยืนยันได้ · ไม่กดยืนยัน = ถอยลง 1 ขั้น',
+  },
+  {
+    num: 4,
+    primary: 'ครามปุสไล่ตามขึ้นมาทุกรอบ (+1.5 ถึง +2 ขั้น)',
+    secondary: 'ทำลายบันไดข้างหลังทิ้ง · โดนตามทัน = กลายเป็นวิญญาณ',
+  },
+  {
+    num: 5,
+    primary: 'วิญญาณยังตอบต่อได้ (ได้สิทธิ์ครบ 3 ข้อ)',
+    secondary: 'ปีนแซงทีมที่ยังรอด = สิงร่างกลับมามีชีวิต',
+  },
+  {
+    num: 6,
+    primary: 'ถึงขั้น 25 ก่อน (หรือรอดเป็นทีมสุดท้าย) = ชนะ!',
+    secondary: 'ขึ้นสู่ประตูบัลลังก์ขั้นที่ 25 เพื่อคว้าชัยชนะแห่งค่ำคืนนี้',
+  },
+];
+
 function getTeamCharSrc(team: Team | undefined, tid: TeamId): string {
   const n = team?.number ?? Number(tid.replace('team', ''));
   const slot = ((Math.max(1, n) - 1) % 4) + 1;
@@ -71,7 +111,8 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
   const timeUpKeyRef = useRef<string | null>(null);
 
   const active = getActiveTeamIds(teams);
-  const isRulesInterstitial = lms.phase === 'PART2_CLUE';
+  const isRulesInterstitial = lms.phase === 'PART2_INTRO' || lms.phase === 'PART2_CLUE';
+  const isStaircasePreview = lms.phase === 'PART2_STAIRCASE_PREVIEW';
   const isQuestionPhase = lms.phase === 'PART2_QUESTION';
   const isReveal = lms.phase === 'PART2_REVEAL';
   const isChampion = lms.phase === 'CHAMPION';
@@ -179,105 +220,190 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
   const isUrgent = isQuestionPhase && round.status === 'ACTIVE' && secondsLeft > 0 && secondsLeft <= 10;
 
   // =========================================================================
-  // 0. DEDICATED PART 2 RULES INTERSTITIAL (`PART2_CLUE`)
+  // 0. STAGE 1 — BOXLESS 2-COLUMN PRE-RUN RULES & STARTING STEPS (`PART2_INTRO`)
   // =========================================================================
   if (isRulesInterstitial) {
     return (
       <div
-        className="fixed inset-0 z-20 w-full h-screen max-w-[1920px] max-h-[1080px] mx-auto overflow-hidden flex flex-col justify-between px-[4vw] py-[3.5vh] select-none text-[#FFF6EA]"
+        className="fixed inset-0 z-20 w-full h-screen max-w-[1920px] max-h-[1080px] mx-auto overflow-hidden flex flex-col justify-between px-[4.5vw] py-[3.2vh] select-none text-[#FFF6EA]"
         style={{ fontFamily: "'IBM Plex Sans Thai Looped', sans-serif" }}
       >
         <Game4CastleBackdrop intensity="deep" />
 
-        <header className="relative z-20 text-center space-y-2" style={{ textShadow: SHADOW }}>
-          <div className="text-sm md:text-lg font-mono font-black text-[#F6C76A] tracking-[0.22em] uppercase">
-            กติกา · ห้อง 4 · ช่วงที่ 2 (THE FINAL ESCAPE)
-          </div>
-          <h1
-            className="font-black text-[#FFF6EA] leading-tight"
-            style={{
-              fontFamily: "'Noto Serif Thai', 'IBM Plex Sans Thai Looped', serif",
-              fontSize: 'clamp(2.4rem, 4.4vw, 4.5rem)',
-            }}
-          >
-            🪜 บันไดหนีตาย 25 ขั้น
-          </h1>
-          <p className="text-lg md:text-2xl font-bold text-[#F6C76A]">
-            ไต่ให้ถึงประตูขั้นที่ 25 ก่อนครามปุสทำลายบันไดไล่ทัน!
-          </p>
-        </header>
-
-        <main className="relative z-20 flex-1 min-h-0 flex flex-col items-center justify-center gap-6 max-w-6xl mx-auto w-full">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 w-full" style={{ textShadow: SHADOW }}>
-            <div className="space-y-2 text-center px-4">
-              <div className="text-4xl">🕯️</div>
-              <div className="text-xl md:text-2xl font-black text-amber-300">
-                ร่างมีชีวิต (เลือกข้อ A · B)
-              </div>
-              <p className="text-base md:text-lg font-bold text-[#F3E8D2]/90 leading-relaxed">
-                เห็น 2 ตัวเลือกแรก · แตะเลือกเฉพาะข้อที่ใช่ (ไม่เลือกเลยก็ได้) ตัดสินใจถูกข้อละ <span className="text-emerald-300">+1 ขั้น</span> (สูงสุด +2)
-              </p>
+        {/* TOP ROW: Left Title (`ห้อง 4.2 · บันไดหนีตาย` / `ก่อนออกวิ่ง`) + Right Krampus Speech Bubble */}
+        <header className="relative z-20 flex items-start justify-between gap-6 shrink-0" style={{ textShadow: SHADOW }}>
+          <div className="space-y-1">
+            <div className="text-base md:text-xl font-black text-[#F6C76A] tracking-[0.14em]">
+              ห้อง 4.2 · บันไดหนีตาย
             </div>
-            <div className="space-y-2 text-center px-4">
-              <div className="text-4xl">👻</div>
-              <div className="text-xl md:text-2xl font-black text-sky-300">
-                วิญญาณ (เห็นครบ A · B · C)
-              </div>
-              <p className="text-base md:text-lg font-bold text-[#F3E8D2]/90 leading-relaxed">
-                เห็นครบ 3 ตัวเลือก (สูงสุด <span className="text-sky-300">+3 ขั้น</span>) · หากไต่แซงร่างมีชีวิตจะ <span className="text-amber-300">สิงร่างคืนชีพ</span> ทันที!
-              </p>
-            </div>
-            <div className="space-y-2 text-center px-4">
-              <div className="text-4xl">👹</div>
-              <div className="text-xl md:text-2xl font-black text-rose-400">
-                ครามปุสพังบันไดไล่หลัง!
-              </div>
-              <p className="text-base md:text-lg font-bold text-[#F3E8D2]/90 leading-relaxed">
-                ไม่กดยืนยันถอย <span className="text-rose-300">-1 ขั้น</span> · ครามปุสพังบันได <span className="text-rose-300">+1.5 ขั้น</span> (ข้อ 1–3) และเร่งเป็น <span className="text-rose-300">+2.0 ขั้น</span> (ข้อ 4+)!
-              </p>
-            </div>
+            <h1
+              className="font-black text-[#FFF6EA] leading-none"
+              style={{
+                fontFamily: "'Noto Serif Thai', 'IBM Plex Sans Thai Looped', serif",
+                fontSize: 'clamp(2.8rem, 4.8vw, 5rem)',
+              }}
+            >
+              ก่อนออกวิ่ง
+            </h1>
           </div>
 
-          {/* Starting Head-Start Mascot Lineup */}
-          <div className="flex flex-wrap items-end justify-center gap-8 pt-2">
-            {active.map((tid) => {
-              const ts = lms.teamStates?.[tid];
-              const step = ts?.step ?? 0;
-              return (
-                <div key={tid} className="flex flex-col items-center gap-1.5">
-                  <img
-                    src={getTeamCharSrc(teams[tid], tid)}
-                    alt={getDisplayTeamLabel(teams[tid], tid)}
-                    className={`h-24 md:h-28 w-auto object-contain ${ts?.isGhost ? 'opacity-75 grayscale-[30%]' : 'mn-bob'}`}
-                    style={{ filter: `drop-shadow(0 0 18px ${TEAM_GLOW[tid]})` }}
-                  />
-                  <div className={`text-lg font-black ${TEAM_TEXT_COLORS[tid]}`}>
-                    {ts?.isGhost ? '👻 ' : '🕯️ '}
-                    {getDisplayTeamLabel(teams[tid], tid)}
-                  </div>
-                  <div className="px-3 py-0.5 rounded-full bg-black/60 border border-[#F6C76A]/60 text-sm font-black text-[#F6C76A]">
-                    สตาร์ตขั้นที่ {step}/25
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </main>
-
-        <footer className="relative z-20 flex items-center justify-between gap-4" style={{ textShadow: SHADOW }}>
-          <div className="flex items-end gap-3">
+          <div className="flex items-center gap-4 shrink-0">
+            <div className="relative px-5 py-2.5 rounded-2xl bg-[#1A0E16]/85 border border-[#F6C76A]/55 text-base md:text-xl font-black text-[#FFF6EA] shadow-xl">
+              &ldquo;ข้าจะไล่ตามไปทุกขั้นเลย~&rdquo;
+            </div>
             <img
               src={KRAMPUS_SPRITES.chase}
               alt="Krampus"
-              className="h-24 w-auto object-contain"
-              style={{ filter: 'drop-shadow(0 8px 20px rgba(0,0,0,0.9))' }}
+              className="h-24 md:h-28 w-auto object-contain mn-lurk"
+              style={{ filter: 'drop-shadow(0 8px 24px rgba(220,38,38,0.65))' }}
             />
-            <span className="mb-5 text-lg md:text-xl font-black text-[#F6C76A]">
-              &ldquo;แปลงเงิน 500 ฿ = +1 ขั้น (สูงสุด +5) แล้ว... เตรียมตัววิ่ง!&rdquo;
-            </span>
           </div>
-          <div className="text-base md:text-lg font-black text-[#E6D8C6]">
-            ⏳ รอ Admin เปิดโจทย์ข้อที่ 1
+        </header>
+
+        {/* MAIN 2-COLUMN BOXLESS STAGE */}
+        <main className="relative z-20 flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-[1.08fr_1fr] gap-10 xl:gap-14 items-center py-2">
+          {/* LEFT COLUMN: จุดเริ่มของแต่ละทีม (Team 1–4 + ครามปุส) */}
+          <section aria-label="จุดเริ่มของแต่ละทีม" className="space-y-4" style={{ textShadow: SHADOW }}>
+            <h2 className="text-xl md:text-2xl font-black text-[#F6C76A] tracking-wide border-b border-[#F6C76A]/25 pb-2">
+              จุดเริ่มของแต่ละทีม
+            </h2>
+
+            <div className="space-y-3.5">
+              {active.map((tid) => {
+                const ts = lms.teamStates?.[tid];
+                const isGhost = Boolean(ts?.isGhost);
+                const breakdown = lms.startingStepBreakdown?.[tid];
+                const bonusSteps = breakdown?.bonusSteps ?? lms.part2StartSteps?.[tid] ?? ts?.step ?? 0;
+                const moneyBefore = breakdown?.moneyBefore ?? 0;
+                const conversionSubtitle = isGhost
+                  ? '👻 วิญญาณ · เริ่มที่พื้น'
+                  : moneyBefore > 0
+                  ? `เหรียญ ${moneyBefore.toLocaleString()} ฿ = +${bonusSteps}`
+                  : '0 ฿ · เริ่มที่พื้น';
+                const trackPct = Math.max(0, Math.min(100, (bonusSteps / 25) * 100));
+
+                return (
+                  <div key={tid} className="grid grid-cols-[56px_1fr_auto] items-center gap-4">
+                    <img
+                      src={getTeamCharSrc(teams[tid], tid)}
+                      alt={getDisplayTeamLabel(teams[tid], tid)}
+                      className={`h-14 w-14 object-contain ${isGhost ? 'opacity-70 grayscale-[35%]' : 'mn-bob'}`}
+                      style={{ filter: `drop-shadow(0 0 14px ${TEAM_GLOW[tid]})` }}
+                    />
+
+                    <div className="min-w-0 space-y-1.5">
+                      <div className="flex items-baseline justify-between gap-2">
+                        <span className={`text-xl md:text-2xl font-black ${TEAM_TEXT_COLORS[tid]} truncate`}>
+                          {getDisplayTeamLabel(teams[tid], tid)}
+                        </span>
+                        <span className="text-xs md:text-sm font-bold text-[#E6D8C6]/80 whitespace-nowrap">
+                          {conversionSubtitle}
+                        </span>
+                      </div>
+
+                      {/* 25-Tick Mini Progress Track */}
+                      <div className="relative h-3 flex items-center">
+                        <div className="w-full h-[3px] rounded-full bg-white/15 relative">
+                          <div
+                            className={`absolute left-0 top-0 h-full rounded-full ${TEAM_DOT_BG[tid]} opacity-70`}
+                            style={{ width: `${trackPct}%` }}
+                          />
+                          {[0, 5, 10, 15, 20, 25].map((tick) => (
+                            <span
+                              key={tick}
+                              className="absolute top-1/2 -translate-y-1/2 w-[2px] h-2 bg-white/30"
+                              style={{ left: `${(tick / 25) * 100}%` }}
+                            />
+                          ))}
+                        </div>
+                        <span
+                          className={`absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-3.5 h-3.5 rounded-full ${TEAM_DOT_BG[tid]} ring-2 ring-white/80`}
+                          style={{
+                            left: `${trackPct}%`,
+                            boxShadow: `0 0 14px ${TEAM_GLOW[tid]}`,
+                          }}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="text-right min-w-[96px]">
+                      <span className="text-2xl md:text-3xl font-black tabular-nums text-[#FFF6EA]">
+                        ขั้น {bonusSteps}
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
+
+              {/* Krampus Bottom Row */}
+              <div className="grid grid-cols-[56px_1fr_auto] items-center gap-4 pt-2 border-t border-rose-500/25">
+                <img
+                  src={KRAMPUS_SPRITES.chase}
+                  alt="ครามปุส"
+                  className="h-14 w-14 object-contain"
+                  style={{ filter: 'drop-shadow(0 0 16px rgba(244,63,94,0.85))' }}
+                />
+                <div className="min-w-0 space-y-1.5">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="text-xl md:text-2xl font-black text-rose-400">ครามปุส</span>
+                    <span className="text-xs md:text-sm font-bold text-rose-200/80 whitespace-nowrap">
+                      ไล่ขึ้นมาทุกรอบ (+1.5 ➔ +2 ขั้น)
+                    </span>
+                  </div>
+                  <div className="relative h-3 flex items-center">
+                    <div className="w-full h-[3px] rounded-full bg-rose-500/20 relative">
+                      {[0, 5, 10, 15, 20, 25].map((tick) => (
+                        <span
+                          key={tick}
+                          className="absolute top-1/2 -translate-y-1/2 w-[2px] h-2 bg-rose-300/30"
+                          style={{ left: `${(tick / 25) * 100}%` }}
+                        />
+                      ))}
+                    </div>
+                    <span
+                      className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-3.5 h-3.5 rounded-full bg-rose-500 ring-2 ring-rose-200"
+                      style={{ left: '0%', boxShadow: '0 0 16px rgba(244,63,94,0.95)' }}
+                    />
+                  </div>
+                </div>
+                <div className="text-right min-w-[96px]">
+                  <span className="text-2xl md:text-3xl font-black tabular-nums text-rose-400">
+                    ขั้น 0
+                  </span>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* RIGHT COLUMN: กติกา (Unboxed Numbered List 1–6 with Gold Numerals) */}
+          <section aria-label="กติกา" className="space-y-4" style={{ textShadow: SHADOW }}>
+            <h2 className="text-xl md:text-2xl font-black text-[#F6C76A] tracking-wide border-b border-[#F6C76A]/25 pb-2">
+              กติกา
+            </h2>
+
+            <ol className="space-y-3.5">
+              {PART2_RULES.map((rule) => (
+                <li key={rule.num} className="grid grid-cols-[36px_1fr] items-start gap-3">
+                  <span className="text-2xl md:text-3xl font-black tabular-nums text-amber-400 leading-none pt-0.5">
+                    {rule.num}
+                  </span>
+                  <div className="space-y-0.5">
+                    <div className="text-lg md:text-xl font-black text-[#FFF6EA] leading-snug">
+                      {rule.primary}
+                    </div>
+                    <div className="text-sm md:text-base font-bold text-[#E6D8C6]/80 leading-snug">
+                      {rule.secondary}
+                    </div>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </section>
+        </main>
+
+        <footer className="relative z-20 flex items-center justify-end pt-1" style={{ textShadow: SHADOW }}>
+          <div className="text-sm md:text-base font-black text-[#E6D8C6]/85">
+            ⏳ รอ Admin พาไปดูตำแหน่งเริ่มต้นบนบันไดจริง...
           </div>
         </footer>
       </div>
@@ -595,8 +721,27 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
 
       <Game4CastleBackdrop />
 
-      {/* TOP-LEFT ORIGINAL REFERENCE REVEAL HEADER (`A จริง · B จริง · C ไม่จริง` + Krampus Tension Callout) */}
+      {/* TOP-LEFT HEADER: Starting Position Preview OR Reveal Truth Readout */}
       <header className="relative z-30 flex items-start justify-between gap-6 px-[3.5vw] pt-[2.2vh]">
+        {isStaircasePreview ? (
+          <div className="max-w-[66vw] space-y-1.5" style={{ textShadow: SHADOW }}>
+            <div className="text-sm md:text-lg font-black text-[#F6C76A]">
+              ห้อง 4.2 · บันไดหนีตาย
+            </div>
+            <h1
+              className="font-black text-[#FFF6EA] leading-tight"
+              style={{
+                fontFamily: "'Noto Serif Thai', 'IBM Plex Sans Thai Looped', serif",
+                fontSize: 'clamp(2.1rem, 3.8vw, 4rem)',
+              }}
+            >
+              ตำแหน่งเริ่มต้นบนบันไดจริง
+            </h1>
+            <div className="text-base md:text-2xl font-black text-amber-400">
+              🔥 เตรียมตัว! ข้อที่ 1 กำลังจะเริ่ม...
+            </div>
+          </div>
+        ) : (
         <div className="max-w-[66vw] space-y-1.5" style={{ textShadow: SHADOW }}>
           <div className="text-sm md:text-lg font-black text-[#F6C76A]">
             ห้อง 4 · บันไดหนีตาย · เฉลยข้อ {questionNumber}
@@ -637,11 +782,14 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
               : `👹 ครามปุสทำลายบันไดถึงขั้น ${displayedKrampusStep}!`}
           </div>
         </div>
+        )}
 
         {/* Active Choreography Phase Indicator */}
         <div className="text-right pt-1 shrink-0" style={{ textShadow: SHADOW }}>
           <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-black/60 border border-[#F6C76A]/50 text-sm md:text-base font-black text-[#F6C76A]">
-            {actorStage >= 0 && actorStage < 4 && active[actorStage]
+            {isStaircasePreview
+              ? '🏁 ประจำจุดสตาร์ตพร้อมออกวิ่ง!'
+              : actorStage >= 0 && actorStage < 4 && active[actorStage]
               ? `🏃‍♂️ ${getDisplayTeamLabel(teams[active[actorStage]], active[actorStage])} กำลังก้าวขึ้นบันได...`
               : actorStage === 4
               ? `👹 ครามปุสพังบันไดถึงขั้น ${displayedKrampusStep}!`
@@ -762,8 +910,17 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
                 zIndex: vis.isActiveHopper ? 45 : 30 + idx,
               }}
             >
+              {/* Floating Starting-Step Badge during PART2_STAIRCASE_PREVIEW */}
+              {isStaircasePreview && (
+                <span
+                  className="mb-1 px-2.5 py-0.5 rounded-full text-xs md:text-sm font-black whitespace-nowrap bg-black/80 border border-[#F6C76A]/75 text-[#F6C76A] shadow-xl tabular-nums"
+                  style={{ textShadow: SHADOW }}
+                >
+                  ขั้น {vis.step}
+                </span>
+              )}
               {/* Floating Delta Badge ONLY on the Currently Hopping Character (Zero Overlap!) */}
-              {vis.showBadge && b && (
+              {!isStaircasePreview && vis.showBadge && b && (
                 <span
                   className={`mb-1 px-2.5 py-0.5 rounded-full text-sm md:text-base font-black whitespace-nowrap border-2 shadow-xl ${
                     b.stepsClimbed > 0
@@ -815,10 +972,10 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
         })}
       </section>
 
-      {/* CLEAN 4-ROW BOTTOM-RIGHT SUMMARY LEDGER (`[✓/✗/–] [Team] [ถูก X/3] [ขั้น Y]`) */}
-      {isReveal && (
+      {/* CLEAN 4-ROW BOTTOM-RIGHT SUMMARY LEDGER (Starting Preview OR Round Reveal) */}
+      {(isReveal || isStaircasePreview) && (
         <aside
-          aria-label="สรุปผลรอบนี้"
+          aria-label={isStaircasePreview ? 'จุดเริ่มต้นของแต่ละทีม' : 'สรุปผลรอบนี้'}
           className="fixed bottom-[2.4vh] right-[2.8vw] z-40 rounded-2xl bg-[#120A10]/88 backdrop-blur-md border border-[#C89D54]/55 px-4 py-3 shadow-2xl min-w-[320px] md:min-w-[390px]"
           style={{ textShadow: SHADOW }}
         >
@@ -828,11 +985,31 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
               const ts = lms.teamStates?.[tid];
               const maxChoices = b?.wasGhostBefore ? 3 : 2;
               const delta = b?.stepsClimbed ?? 0;
-              const statusIcon = delta > 0 ? '✓' : delta < 0 ? '✗' : '–';
-              const iconColor =
-                delta > 0 ? 'text-emerald-400' : delta < 0 ? 'text-rose-400' : 'text-amber-300';
-              const detailText =
-                delta < 0 ? 'ไม่ได้ตอบ (-1)' : `ถูก ${delta}/${maxChoices}`;
+              const statusIcon = isStaircasePreview
+                ? ts?.isGhost
+                  ? '👻'
+                  : '🏁'
+                : delta > 0
+                ? '✓'
+                : delta < 0
+                ? '✗'
+                : '–';
+              const iconColor = isStaircasePreview
+                ? ts?.isGhost
+                  ? 'text-sky-300'
+                  : 'text-amber-300'
+                : delta > 0
+                ? 'text-emerald-400'
+                : delta < 0
+                ? 'text-rose-400'
+                : 'text-amber-300';
+              const detailText = isStaircasePreview
+                ? ts?.isGhost
+                  ? 'วิญญาณ'
+                  : 'พร้อมออกวิ่ง'
+                : delta < 0
+                ? 'ไม่ได้ตอบ (-1)'
+                : `ถูก ${delta}/${maxChoices}`;
               return (
                 <div
                   key={tid}
@@ -840,7 +1017,7 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
                 >
                   <span className={`text-center ${iconColor}`}>{statusIcon}</span>
                   <span className={`${TEAM_TEXT_COLORS[tid]} truncate`}>
-                    {ts?.isGhost ? '👻 ' : ''}
+                    {!isStaircasePreview && ts?.isGhost ? '👻 ' : ''}
                     {getDisplayTeamLabel(teams[tid], tid)}
                   </span>
                   <span className="text-[#E6D8C6]/90 text-xs md:text-sm font-bold whitespace-nowrap">

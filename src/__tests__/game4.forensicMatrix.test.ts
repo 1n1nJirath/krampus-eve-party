@@ -13,6 +13,7 @@ import {
   DARE_WHEEL_SLICES,
   enterGame4AutoMinigame,
   enterGame4MinigamePoster,
+  enterGame4Part2StaircasePreview,
   getDefaultPart2KrampusSpeed,
   getPart2QuestionByIndex,
   openAmidakujiSummary,
@@ -150,9 +151,9 @@ describe('Game 4 Forensic Matrix (RTDB Round-Trip, Spoilers, Poisoned Wine, Race
     );
     expect(wineHtml).toContain('โต๊ะเลี้ยงไวน์อาบยาพิษ');
 
-    // 1C. Part 2 Staircase (PART2_CLUE Rules, PART2_QUESTION & PART2_REVEAL) after RTDB round-trip
+    // 1C. Part 2 Staircase (PART2_INTRO Rules, PART2_STAIRCASE_PREVIEW, PART2_QUESTION & PART2_REVEAL) after RTDB round-trip
     let p2State = startGame4Part2Escape(makeGame4Base(), SAMPLE_P2_Q1, 10_000, () => 0);
-    expect(p2State.round.lastMan!.phase).toBe('PART2_CLUE');
+    expect(p2State.round.lastMan!.phase).toBe('PART2_INTRO');
     const rtdbP2Clue = simulateRtdbRoundTrip(p2State);
     const p2ClueHtml = renderToStaticMarkup(
       React.createElement(Game4Part2StaircaseDisplay, {
@@ -164,7 +165,8 @@ describe('Game 4 Forensic Matrix (RTDB Round-Trip, Spoilers, Poisoned Wine, Race
         getAuthoritativeNow: () => 10_500,
       })
     );
-    expect(p2ClueHtml).toContain('บันไดหนีตาย 25 ขั้น');
+    expect(p2ClueHtml).toContain('ก่อนออกวิ่ง');
+    expect(p2ClueHtml).toContain('จุดเริ่มของแต่ละทีม');
 
     p2State.round.lastMan!.phase = 'PART2_QUESTION';
     const rtdbP2Q = simulateRtdbRoundTrip(p2State);
@@ -742,5 +744,81 @@ describe('Game 4 Forensic Matrix (RTDB Round-Trip, Spoilers, Poisoned Wine, Race
     );
     expect(syncedFirstQ.id).toBe(firstQ.id);
     expect(countPart2TrueStatements(syncedFirstQ)).toBe(countPart2TrueStatements(firstQ));
+  });
+
+  it('Game 4.2 3-stage pre-question flow: PART2_INTRO (idempotent starting steps) -> PART2_STAIRCASE_PREVIEW -> PART2_QUESTION (< 3KB RTDB)', () => {
+    const base = makeGame4Base();
+    base.teams.team1.coins = 2800; // +5 (capped)
+    base.teams.team2.coins = 2150; // +4
+    base.teams.team3.coins = 1100; // +2
+    base.teams.team4.coins = 1500;
+    base.round.lastMan!.teamStates.team4.isGhost = true;
+    base.round.lastMan!.teamStates.team4.hearts = 0; // Ghost -> 0
+
+    // Stage 1: Enter PART2_INTRO
+    const intro = startGame4Part2Escape(base, DEFAULT_LAST_MAN_PART2_QUESTIONS[0], 20_000, () => 0);
+    expect(intro.round.lastMan!.phase).toBe('PART2_INTRO');
+    expect(intro.round.lastMan!.part2Initialized).toBe(true);
+    expect(intro.round.lastMan!.krampusStep).toBe(0);
+    expect(intro.round.lastMan!.teamStates.team1.step).toBe(5);
+    expect(intro.round.lastMan!.teamStates.team2.step).toBe(4);
+    expect(intro.round.lastMan!.teamStates.team3.step).toBe(2);
+    expect(intro.round.lastMan!.teamStates.team4.step).toBe(0);
+    expect(intro.round.lastMan!.startingStepBreakdown?.team1).toEqual({ moneyBefore: 2800, bonusSteps: 5 });
+    expect(intro.round.lastMan!.startingStepBreakdown?.team2).toEqual({ moneyBefore: 2150, bonusSteps: 4 });
+    expect(intro.round.lastMan!.startingStepBreakdown?.team3).toEqual({ moneyBefore: 1100, bonusSteps: 2 });
+    expect(intro.round.lastMan!.startingStepBreakdown?.team4).toEqual({ moneyBefore: 1500, bonusSteps: 0 });
+
+    // Idempotency: re-calling startGame4Part2Escape does NOT reset steps or wipe startingStepBreakdown
+    const reentered = startGame4Part2Escape(intro, DEFAULT_LAST_MAN_PART2_QUESTIONS[0], 21_000, () => 0);
+    expect(reentered.round.lastMan!.teamStates.team1.step).toBe(5);
+    expect(reentered.round.lastMan!.teamStates.team2.step).toBe(4);
+    expect(reentered.round.lastMan!.teamStates.team3.step).toBe(2);
+    expect(reentered.round.lastMan!.startingStepBreakdown?.team1).toEqual({ moneyBefore: 2800, bonusSteps: 5 });
+
+    // RTDB round-trip & < 3KB on Stage 1
+    expect(new TextEncoder().encode(JSON.stringify(stripStaticDataForSync(intro))).length).toBeLessThan(3072);
+    const rtdbIntro = simulateRtdbRoundTrip(intro);
+    const introHtml = renderToStaticMarkup(
+      React.createElement(Game4Part2StaircaseDisplay, {
+        round: rtdbIntro.round,
+        lms: rtdbIntro.round.lastMan!,
+        teams: rtdbIntro.teams,
+        question: DEFAULT_LAST_MAN_PART2_QUESTIONS[0],
+        submissions: rtdbIntro.submissions,
+        getAuthoritativeNow: () => 22_000,
+      })
+    );
+    expect(introHtml).toContain('ก่อนออกวิ่ง');
+    expect(introHtml).toContain('จุดเริ่มของแต่ละทีม');
+    expect(introHtml).toContain('ข้าจะไล่ตามไปทุกขั้นเลย~');
+    expect(introHtml).toContain('ขั้น 5');
+    expect(introHtml).toContain('ขั้น 4');
+    expect(introHtml).toContain('ขั้น 2');
+    expect(introHtml).not.toContain('บ้าน ');
+
+    // Stage 2: Enter PART2_STAIRCASE_PREVIEW (actual 25-step staircase before Q1)
+    const preview = enterGame4Part2StaircasePreview(intro, 25_000);
+    expect(preview.round.lastMan!.phase).toBe('PART2_STAIRCASE_PREVIEW');
+    expect(preview.round.lastMan!.teamStates.team1.step).toBe(5);
+    expect(preview.round.lastMan!.krampusStep).toBe(0);
+    expect(new TextEncoder().encode(JSON.stringify(stripStaticDataForSync(preview))).length).toBeLessThan(3072);
+
+    const rtdbPreview = simulateRtdbRoundTrip(preview);
+    const previewHtml = renderToStaticMarkup(
+      React.createElement(Game4Part2StaircaseDisplay, {
+        round: rtdbPreview.round,
+        lms: rtdbPreview.round.lastMan!,
+        teams: rtdbPreview.teams,
+        question: DEFAULT_LAST_MAN_PART2_QUESTIONS[0],
+        submissions: rtdbPreview.submissions,
+        getAuthoritativeNow: () => 26_000,
+      })
+    );
+    expect(previewHtml).toContain('ตำแหน่งเริ่มต้นบนบันไดจริง');
+    expect(previewHtml).toContain('พร้อมออกวิ่ง');
+    expect(previewHtml).toContain('ขั้น 5');
+    expect(previewHtml).toContain('ขั้น 4');
+    expect(previewHtml).toContain('ขั้น 2');
   });
 });
