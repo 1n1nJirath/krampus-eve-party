@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import {
   createInitialLastManState,
+  DEFAULT_LAST_MAN_PART1_QUESTIONS,
   DEFAULT_LAST_MAN_PART2_QUESTIONS,
   INITIAL_GAME_STATE,
 } from '../data/initialData';
@@ -646,8 +647,17 @@ describe('Game 4 Forensic Matrix (RTDB Round-Trip, Spoilers, Poisoned Wine, Race
     expect(summaryHtml).toContain('เสา #4');
   });
 
-  it('Game 4 Part 2 Master Sheet bank (25 questions) + Balanced Stratified Deck + <3KB Zero-Leak RTDB Sync', () => {
-    // 1. Validate all 25 imported questions & bucket distribution (0:6, 1:5, 2:9, 3:5)
+  it('Game 4 Part 1 (5 questions) & Part 2 (25 questions) Master Sheet bank + Balanced Stratified Deck + <3KB Zero-Leak RTDB Sync', () => {
+    // 0. Validate all 5 imported Game 4.1 Trivia questions
+    expect(DEFAULT_LAST_MAN_PART1_QUESTIONS).toHaveLength(5);
+    for (const q1 of DEFAULT_LAST_MAN_PART1_QUESTIONS) {
+      expect(q1.id).toBeTruthy();
+      expect(q1.questionText.trim().length).toBeGreaterThan(0);
+      expect(q1.choices).toHaveLength(4);
+      expect(['A', 'B', 'C', 'D']).toContain(q1.correctKey);
+    }
+
+    // 1. Validate all 25 imported Part 2 questions & bucket distribution (0:6, 1:5, 2:8, 3:6)
     expect(DEFAULT_LAST_MAN_PART2_QUESTIONS).toHaveLength(25);
     const bucketCounts: Record<0 | 1 | 2 | 3, number> = { 0: 0, 1: 0, 2: 0, 3: 0 };
     const idSet = new Set<string>();
@@ -664,7 +674,7 @@ describe('Game 4 Forensic Matrix (RTDB Round-Trip, Spoilers, Poisoned Wine, Race
       }
       bucketCounts[countPart2TrueStatements(q)] += 1;
     }
-    expect(bucketCounts).toEqual({ 0: 6, 1: 5, 2: 9, 3: 5 });
+    expect(bucketCounts).toEqual({ 0: 6, 1: 5, 2: 8, 3: 6 });
 
     // 2. Deterministic seeded RNG helper to verify balanced 4-question blocks & different orders
     const makeRng = (seed: number) => {

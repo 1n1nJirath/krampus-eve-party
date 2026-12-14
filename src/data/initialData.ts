@@ -911,59 +911,59 @@ export const CURSE_CATALOG: Record<LastManCurseId, { name: string; icon: string;
 
 export const DEFAULT_LAST_MAN_PART1_QUESTIONS: LastManPart1Question[] = [
   {
-    id: 'lms-p1-1',
-    questionText: 'ในตำนานยุโรป Krampus มักออกล่าเด็กดื้อในคืนวันที่เท่าไหร่ของเดือนธันวาคม?',
+    id: 'p1-150',
+    questionText: 'ก่อนจะชื่อ “หมูเด้ง” อีกสองชื่อที่สวนสัตว์เปิดเขาเขียวให้โหวตคือคู่ไหน?',
     choices: [
-      { key: 'A', label: '5 ธันวาคม (Krampusnacht)' },
-      { key: 'B', label: '24 ธันวาคม (Christmas Eve)' },
-      { key: 'C', label: '31 ธันวาคม (New Year Eve)' },
-      { key: 'D', label: '13 ธันวาคม (St. Lucia Day)' },
-    ],
-    correctKey: 'A',
-  },
-  {
-    id: 'lms-p1-2',
-    questionText: 'กวางเรนเดียร์ของซานตาคลอสตัวไหนที่มีจมูกสีแดงเรืองแสงเป็นผู้นำขบวน?',
-    choices: [
-      { key: 'A', label: 'Dasher (แดชเชอร์)' },
-      { key: 'B', label: 'Rudolph (รูดอล์ฟ)' },
-      { key: 'C', label: 'Blitzen (บลิตเซน)' },
-      { key: 'D', label: 'Comet (โคเมต)' },
-    ],
-    correctKey: 'B',
-  },
-  {
-    id: 'lms-p1-3',
-    questionText: 'สีประจำชุดของซานตาคลอสในยุคดั้งเดิมก่อนโฆษณา Coca-Cola มักเป็นสีอะไร?',
-    choices: [
-      { key: 'A', label: 'สีดำล้วน' },
-      { key: 'B', label: 'สีทองและม่วง' },
-      { key: 'C', label: 'สีเขียวหรือน้ำตาล' },
-      { key: 'D', label: 'สีฟ้าขาว' },
+      { key: 'A', label: 'หมูแดง กับ หมูกรอบ' },
+      { key: 'B', label: 'หมูสับ กับ หมูยอ' },
+      { key: 'C', label: 'หมูแดง กับ หมูสับ' },
+      { key: 'D', label: 'หมูยอ กับ หมูกรอบ' },
     ],
     correctKey: 'C',
   },
   {
-    id: 'lms-p1-4',
-    questionText: 'ตามตำนานของ Krampus สิ่งที่มันพกติดตัวไว้ฟาดเด็กดื้อและจับใส่กระสอบคืออะไร?',
+    id: 'p1-154',
+    questionText: 'ตีสอง คนคุยส่ง “iydot” มาแล้วกดลบ ถ้าเขาลืมเปลี่ยนจากอังกฤษเป็นไทยเกษมณี เขาพิมพ์ว่าอะไร?',
     choices: [
-      { key: 'A', label: 'กิ่งไม้เบิร์ชและโซ่ตรวน' },
-      { key: 'B', label: 'ไม้เท้าแคนดี้เคนยักษ์' },
-      { key: 'C', label: 'ถุงเท้ายาวสีแดง' },
-      { key: 'D', label: 'กระดิ่งทองคำ' },
+      { key: 'A', label: 'รักนะ' },
+      { key: 'B', label: 'รักอะ' },
+      { key: 'C', label: 'รักแก' },
+      { key: 'D', label: 'รอนะ' },
     ],
     correctKey: 'A',
   },
   {
-    id: 'lms-p1-5',
-    questionText: 'ในตำนานคริสต์มาสยุโรป เด็กดื้อที่ไม่เชื่อฟังจะได้รับอะไรในถุงเท้าแทนของขวัญ?',
+    id: 'p1-163',
+    questionText: 'ถ้าย้อนเวลาไปซื้อของที่ 7-Eleven สาขาแรกของประเทศไทย ต้องบอกแท็กซี่ไปย่านไหน?',
     choices: [
-      { key: 'A', label: 'ช็อกโกแลตเหรียญทอง' },
-      { key: 'B', label: 'ก้อนถ่านหินสีดำ' },
-      { key: 'C', label: 'ขนมปังขิงรูปคน' },
-      { key: 'D', label: 'ลูกกวาดเปปเปอร์มินต์' },
+      { key: 'A', label: 'พัฒน์พงษ์' },
+      { key: 'B', label: 'สยามสแควร์' },
+      { key: 'C', label: 'ประตูน้ำ' },
+      { key: 'D', label: 'เยาวราช' },
     ],
-    correctKey: 'B',
+    correctKey: 'A',
+  },
+  {
+    id: 'p1-164',
+    questionText: 'เจฟ ซาเตอร์ ตั้งชื่อภาษาอังกฤษของเพลง “ซ่อน(ไม่)หา” ว่าอะไร?',
+    choices: [
+      { key: 'A', label: 'Hide' },
+      { key: 'B', label: 'Fade' },
+      { key: 'C', label: 'Lost' },
+      { key: 'D', label: 'Ghost' },
+    ],
+    correctKey: 'D',
+  },
+  {
+    id: 'p1-176',
+    questionText: 'ในโอลิมปิกปารีส 2024 กีฬาอะไรทำเหรียญให้ไทยมากที่สุด เมื่อนับรวมทุกสี?',
+    choices: [
+      { key: 'A', label: 'ยกน้ำหนัก' },
+      { key: 'B', label: 'เทควันโด' },
+      { key: 'C', label: 'แบดมินตัน' },
+      { key: 'D', label: 'มวยสากล' },
+    ],
+    correctKey: 'A',
   },
 ];
 
@@ -1001,19 +1001,19 @@ function makePart2Question(
  * Balanced across all 4 true-count buckets:
  *   - 0 true: 6 questions
  *   - 1 true: 5 questions
- *   - 2 true: 9 questions
- *   - 3 true: 5 questions
+ *   - 2 true: 8 questions
+ *   - 3 true: 6 questions
  */
 export const DEFAULT_LAST_MAN_PART2_QUESTIONS: LastManPart2Question[] = [
   // Bucket 2 (index 0: [T, T, F])
   makePart2Question(
-    'p2-133',
-    'สำนวนไทยหักมุม (ข้อใดเป็นสำนวนไทยที่ถูกต้อง)',
-    'เช็กคำให้ดี มีข้อหนึ่งโดนแปลงมุกหักมุม',
+    'p2-143',
+    'หนึ่งใน "นิวรณ์ 5" (Five Hindrances)',
+    'ธรรมะที่เป็นเครื่องกั้นจิตใจไม่ให้บรรลุความดี ลองแปลคำศัพท์ภาษาอังกฤษดู!',
     [
-      ['น้ำขึ้นให้รีบตัก', true],
-      ['ทำดีได้ดี ทำชั่วได้ชั่ว', true],
-      ['ตบมือข้างเดียว... ดังแปะ', false],
+      ['กามฉันทะ', true],
+      ['ถีนมิทธะ', true],
+      ['ความเย่อหยิ่งมืดบอด', false],
     ]
   ),
   // Bucket 2 (index 1: [T, F, T])
@@ -1031,7 +1031,7 @@ export const DEFAULT_LAST_MAN_PART2_QUESTIONS: LastManPart2Question[] = [
   makePart2Question(
     'p2-135',
     'หนึ่งใน "พรหมวิหาร 4" (Four Sublime States)',
-    'เมตตา กรุณา มุทิตา อุเบกขา — ภาษาอังกฤษตรงกับคำไหนบ้าง?',
+    'ระวังสับสนกับหลักธรรมข้ออื่น! ลองแปลความหมายภาษาอังกฤษเป็นไทยทีละคำ',
     [
       ['Gratitude', false],
       ['Humility', false],
@@ -1041,7 +1041,7 @@ export const DEFAULT_LAST_MAN_PART2_QUESTIONS: LastManPart2Question[] = [
   makePart2Question(
     'p2-136',
     'นักเตะที่เคยได้รางวัล "บัลลงดอร์" (Ballon d\'Or)',
-    'ระดับตำนานทุกคน แต่เคยได้บัลลงดอร์จริงไหม?',
+    'ทุกคนล้วนเป็นซูเปอร์สตาร์ระดับโลก แต่เคยไปถึงบัลลงดอร์จริงๆ หรือไม่?',
     [
       ['Thierry Henry', false],
       ['Andrés Iniesta', false],
@@ -1051,7 +1051,7 @@ export const DEFAULT_LAST_MAN_PART2_QUESTIONS: LastManPart2Question[] = [
   makePart2Question(
     'p2-137',
     'หนังที่ชนะรางวัล Oscar สาขา "ภาพยนตร์ยอดเยี่ยม" (Best Picture)',
-    'หนังดังขึ้นหิ้งทุกเรื่อง แต่เคยชูถ้วย Best Picture จริงไหม?',
+    'หนังดังระดับตำนานและขวัญใจมหาชน แต่บางเรื่องอาจชวดรางวัลใหญ่!',
     [
       ['The Shawshank Redemption', false],
       ['Inception', false],
@@ -1061,7 +1061,7 @@ export const DEFAULT_LAST_MAN_PART2_QUESTIONS: LastManPart2Question[] = [
   makePart2Question(
     'p2-138',
     'ตัวละครการ์ตูนที่มี "นิ้วมือครบ 5 นิ้ว" ต่อข้าง',
-    'ลองนึกภาพมือการ์ตูนคลาสสิกให้ดี มีกี่นิ้วกันแน่?',
+    'นึกภาพมือของตัวละครการ์ตูนคลาสสิกเหล่านี้ให้ดี นับนิ้วครบ 5 นิ้วจริงหรือเปล่า?',
     [
       ['มิกกี้ เมาส์', false],
       ['สพันจ์บ็อบ', false],
@@ -1092,7 +1092,7 @@ export const DEFAULT_LAST_MAN_PART2_QUESTIONS: LastManPart2Question[] = [
   makePart2Question(
     'p2-139',
     'หนังที่ "Keanu Reeves" แสดง',
-    'พระเอกสายบู๊หน้าเข้มยุค 2000s เล่นเรื่องไหนจริง?',
+    'แนวแอ็กชัน-ไซไฟ-แฟนตาซียุค 2000s ที่พระเอกใส่สูท/โค้ทเท่ๆ เหมือนกัน!',
     [
       ['Constantine', true],
       ['Equilibrium', false],
@@ -1102,7 +1102,7 @@ export const DEFAULT_LAST_MAN_PART2_QUESTIONS: LastManPart2Question[] = [
   makePart2Question(
     'p2-141',
     'เจ้าหญิงดิสนีย์ "อย่างเป็นทางการ" (Official Princess Lineup)',
-    'ไม่ใช่ตัวละครหญิงดิสนีย์ทุกคนที่อยู่ในไลน์อัพทางการนะ',
+    'ระวังกับดัก! ไม่ใช่เจ้าหญิงดิสนีย์ทุกคนที่จะอยู่ในทำเนียบ Official Lineup',
     [
       ['Mulan', true],
       ['Elsa', false],
@@ -1120,16 +1120,6 @@ export const DEFAULT_LAST_MAN_PART2_QUESTIONS: LastManPart2Question[] = [
     ]
   ),
   makePart2Question(
-    'p2-202',
-    'ข้อใดจัดเป็น "สุภาษิต" (ไม่ใช่คำพังเพยหรือสำนวน)?',
-    'สุภาษิตเน้นคำสอนตรงๆ ไม่ใช่คำเปรียบเทียบประชดประชัน',
-    [
-      ['ทำดีได้ดี ทำชั่วได้ชั่ว', true],
-      ['รำไม่ดีโทษปี่โทษกลอง', false],
-      ['มือถือสากปากถือศีล', false],
-    ]
-  ),
-  makePart2Question(
     'p2-204',
     'ตุ๊กตา "Labubu" ของแท้ มีฟันแหลมเรียงกันกี่ซี่?',
     'สายอาร์ตทอยลองนับฟันเจ้าปีศาจตัวจ้อยในหัวดูสิ',
@@ -1139,21 +1129,21 @@ export const DEFAULT_LAST_MAN_PART2_QUESTIONS: LastManPart2Question[] = [
       ['9 ซี่', true],
     ]
   ),
-  // Remaining Bucket 2 (7 questions)
   makePart2Question(
-    'p2-143',
-    'หนึ่งใน "นิวรณ์ 5" (Five Hindrances)',
-    'ธรรมะหมวดกิเลสที่ขวางกั้นจิตใจไม่ให้สงบ',
+    'p2-206',
+    'ภาพยนตร์เรื่องใดสร้างในนามค่าย "GDH" (นับหลังเปลี่ยนชื่อจาก GTH)?',
+    'ระวังหนังฮิตยุค GTH กับหนังที่สร้างหลังเปลี่ยนชื่อเป็น GDH 559!',
     [
-      ['กามฉันทะ', true],
-      ['ถีนมิทธะ', true],
-      ['ความเย่อหยิ่งมืดบอด', false],
+      ['พี่มาก..พระโขนง', false],
+      ['ไอฟาย..แต๊งกิ้ว..เลิฟยู้', false],
+      ['ฉลาดเกมส์โกง', true],
     ]
   ),
+  // Remaining Bucket 2 (6 questions)
   makePart2Question(
     'p2-145',
     'กีฬาที่มีแข่งชิงเหรียญใน "โอลิมปิกฤดูร้อน 2024" (ปารีส)',
-    'นึกถึงสนามแข่งที่ปารีส 2024 มีชนิดกีฬาไหนบ้าง',
+    'โอลิมปิกปารีส 2024 มีบรรจุกีฬายอดฮิตยุคใหม่ แต่มีหนึ่งอย่างที่ไม่มีแข่ง!',
     [
       ['เบรกแดนซ์ (Breaking)', true],
       ['ปีนหน้าผาจำลอง (Sport Climbing)', true],
@@ -1182,17 +1172,17 @@ export const DEFAULT_LAST_MAN_PART2_QUESTIONS: LastManPart2Question[] = [
   ),
   makePart2Question(
     'p2-200',
-    'ประเทศที่มีพรมแดนติดกับประเทศเพื่อนบ้านมากที่สุด',
-    'มหาอำนาจพื้นที่กว้างใหญ่ที่มีพรมแดนติด 14 ประเทศ',
+    'ประเทศใดมีพรมแดนทางบกติดกับประเทศอื่นมากที่สุดในโลก?',
+    'มหาอำนาจพื้นที่กว้างใหญ่ที่มีพรมแดนติด 14 ประเทศเท่ากัน',
     [
       ['จีน', true],
       ['รัสเซีย', true],
-      ['แอฟริกาใต้', false],
+      ['บราซิล', false],
     ]
   ),
   makePart2Question(
     'p2-201',
-    'ใครได้รางวัลโนเบล 2 ครั้งใน 2 สาขาที่ต่างกัน?',
+    'บุคคลใดเคยได้รับรางวัลโนเบลใน 2 สาขาที่ต่างกัน?',
     'ต้อง 2 ครั้ง และ "คนละสาขา" ด้วยนะ',
     [
       ['มารี กูรี', true],
@@ -1210,11 +1200,11 @@ export const DEFAULT_LAST_MAN_PART2_QUESTIONS: LastManPart2Question[] = [
       ['ยูฟ่า ยูโรปา ลีก (Europa League)', false],
     ]
   ),
-  // Bucket 3 (5 questions)
+  // Bucket 3 (6 questions)
   makePart2Question(
     'p2-146',
     'นักฟุตบอลอาชีพที่มีตัวตนอยู่จริง',
-    'ชื่อแปลกจนเหมือนตั้งเล่น แต่มีตัวตนในสนามจริงไหม?',
+    'ชื่อแต่ละคนฟังดูเหมือนตัวละครสมมติหรือมุกตลก แต่มีตัวตนจริงกี่คนกันแน่?',
     [
       ['Creedence Clearwater Couto', true],
       ['Yaya Banana', true],
@@ -1224,7 +1214,7 @@ export const DEFAULT_LAST_MAN_PART2_QUESTIONS: LastManPart2Question[] = [
   makePart2Question(
     'p2-147',
     'แบรนด์ที่เป็นเจ้าของเดียวกันกับ "Louis Vuitton" (เครือ LVMH)',
-    'อาณาจักรแบรนด์หรู LVMH ครอบครองแบรนด์ไหนไว้บ้าง',
+    'อาณาจักรแบรนด์หรูและบิวตี้ระดับโลก เช็กให้ดีว่าแบรนด์ไหนอยู่ในเครือ LVMH บ้าง',
     [
       ['Dior', true],
       ['Tiffany & Co.', true],
@@ -1249,6 +1239,16 @@ export const DEFAULT_LAST_MAN_PART2_QUESTIONS: LastManPart2Question[] = [
       ['ข่า', true],
       ['ใบมะกรูด', true],
       ['หอมแดง', true],
+    ]
+  ),
+  makePart2Question(
+    'p2-202',
+    'สำนวน/สุภาษิตไทยข้อใดต่อไปนี้ เขียนได้ถูกต้องตามพจนานุกรมฉบับราชบัณฑิตฯ',
+    'เพ่งดูคำสะกดทุกพยางค์ให้ชัวร์ก่อนตัดสินใจ!',
+    [
+      ['กงเกวียนกำเกวียน', true],
+      ['ผัดวันประกันพรุ่ง', true],
+      ['จับแพะชนแกะ', true],
     ]
   ),
   makePart2Question(
