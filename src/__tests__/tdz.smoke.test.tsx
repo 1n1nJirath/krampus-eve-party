@@ -32,12 +32,24 @@ const noop = () => {};
 const noopRes = () => ({ summary: [] });
 
 vi.mock('../context/GameContext', () => ({
+  storeTeamSessionToken: () => {},
+  getStoredTeamSessionToken: () => '',
   useGame: () => ({
     state: mockState,
     lanIp: 'localhost',
     connectionMode: 'BROWSER_SYNC',
     isConnected: true,
     teamHeartbeats: {},
+    pendingActions: {},
+    actionSyncError: null,
+    clearActionSyncError: noop,
+    syncStalled: false,
+    requestManualSync: noop,
+    registerTeam: noop,
+    bailoutNiceShield: noop,
+    submitSnakeDraftPick: noop,
+    updateTeamName: noop,
+    forceSyncAllScreens: noop,
     undoCount: 0,
     getAuthoritativeNow: () => Date.now(),
     undoHostTransition: noop,
@@ -316,5 +328,62 @@ describe('TDZ & Render Smoke Test across /admin and /display', () => {
     // Finale
     mockState.round.gameStage = 'FINALE';
     expect(renderToStaticMarkup(<ProjectorDisplay />)).toBeTruthy();
+  });
+
+  it('renders TeamController across Game 1, Game 2, Game 3, and Game 4 active states without ReferenceError', async () => {
+    (globalThis as unknown as { window?: unknown }).window = {
+      location: { search: '?team=1', href: 'http://localhost/play?team=1' },
+      history: { replaceState: noop },
+      addEventListener: noop,
+      removeEventListener: noop,
+      setTimeout,
+      clearTimeout,
+    };
+    (globalThis as unknown as { localStorage?: unknown }).localStorage = {
+      getItem: () => null,
+      setItem: noop,
+      removeItem: noop,
+    };
+
+    const { TeamController } = await import('../pages/TeamController');
+    mockState.teams.team1.isRegistered = true;
+
+    // Game 1 active
+    mockState.round = {
+      ...mockState.round,
+      ...DEFAULT_PRESETS[0],
+      gameStage: 'POLL_MINE',
+      eightDoorsSubRound: 'SUB1_SURVIVAL',
+      status: 'ACTIVE',
+      isTimerRunning: true,
+      timerEndAt: Date.now() + 5000, // <= 10s exercises isPlayUrgent!
+    };
+    expect(renderToStaticMarkup(<TeamController />)).toBeTruthy();
+
+    // Game 2 active
+    const g2 = DEFAULT_PRESETS.find((p) => p.gameStage === 'TIMEJINX')!;
+    mockState.round = {
+      ...mockState.round,
+      ...g2,
+      gameStage: 'TIMEJINX',
+      chronoSubRound: 'CHRONO_SUB1_CLASSIC',
+      status: 'ACTIVE',
+      isTimerRunning: true,
+      timerEndAt: Date.now() + 5000,
+    };
+    expect(renderToStaticMarkup(<TeamController />)).toBeTruthy();
+
+    // Game 3 active (TOPIC_SELECT)
+    mockState.round.gameStage = 'QUIXORT';
+    mockState.round.toyFactory = makeSmokeToyFactory();
+    expect(renderToStaticMarkup(<TeamController />)).toBeTruthy();
+
+    // Game 4 active (Part 1 Trivia + Part 2 Select/Don't Select)
+    mockState.round.gameStage = 'TRIVIA_MURDER';
+    mockState.round.lastMan = createInitialLastManState(mockState.teams);
+    mockState.round.lastMan.phase = 'PART1_TRIVIA';
+    expect(renderToStaticMarkup(<TeamController />)).toBeTruthy();
+    mockState.round.lastMan.phase = 'PART2_QUESTION';
+    expect(renderToStaticMarkup(<TeamController />)).toBeTruthy();
   });
 });

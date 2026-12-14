@@ -63,6 +63,7 @@ import {
   getCombinedAmidakujiRungs,
 } from '../logic/amidakuji';
 import { cleanPart2ClueText, getPart2EligibleIndices, getPart2Statements } from '../logic/game4';
+import { getQuestionsForMode } from '../logic/questionModeLogic';
 import { KRAMPUS_SPRITES, KrampusPose, resolveKrampusWithUrgency } from '../utils/krampusSprites';
 import { LastManShopItemId, TeamId, TeamMember } from '../types/game';
 import { CountdownTimer } from '../components/CountdownTimer';
@@ -141,6 +142,12 @@ export const TeamController: React.FC = () => {
       : 10;
   const showMobileUrgentBorder =
     urgentSecLeft !== null && urgentSecLeft > 0 && urgentSecLeft <= mobileUrgentThreshold;
+  const isPlayUrgent = Boolean(
+    round.status === 'ACTIVE' &&
+      round.isTimerRunning !== false &&
+      urgentSecLeft !== null &&
+      urgentSecLeft <= 10
+  );
   const isG4TimerExpired =
     round.gameStage === 'TRIVIA_MURDER' &&
     (round.status !== 'ACTIVE' ||

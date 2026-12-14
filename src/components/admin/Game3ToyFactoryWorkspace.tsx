@@ -4,6 +4,7 @@ import { useGame } from '../../context/GameContext';
 import { TEAM_ORDER } from '../../data/initialData';
 import { isToyFactoryBlackoutActive, isToyFactoryWildcard } from '../../logic/toyFactoryLogic';
 import { SafeActionButton } from '../SafeActionButton';
+import { RoundStepperBar } from './RoundStepperBar';
 import { ShowDirectorBar } from './ShowDirectorBar';
 
 interface Game3ToyFactoryWorkspaceProps {

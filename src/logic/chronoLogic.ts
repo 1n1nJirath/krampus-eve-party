@@ -20,6 +20,7 @@ import {
   GameState,
   KrampusGameState,
   RoundConfig,
+  Team,
   TeamId,
 } from '../types/game';
 import { cloneGameState } from './lobbyLogic';

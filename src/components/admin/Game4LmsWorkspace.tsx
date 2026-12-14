@@ -6,6 +6,7 @@ import { getQuestionsForMode } from '../../logic/questionModeLogic';
 import { getDeathDiceReadiness, getPart2Statements, cleanPart2ClueText } from '../../logic/game4';
 import { LastManMinigameId } from '../../types/game';
 import { SafeActionButton } from '../SafeActionButton';
+import { RoundStepperBar } from './RoundStepperBar';
 import { ShowDirectorBar } from './ShowDirectorBar';
 
 const ALL_MINIGAMES: Array<{ id: LastManMinigameId; label: string }> = [
