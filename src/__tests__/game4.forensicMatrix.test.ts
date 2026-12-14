@@ -14,6 +14,7 @@ import { sanitizeGameState } from '../logic/sanitizeState';
 import { getPlayerRulesForRound } from '../logic/adminFlowLogic';
 import {
   applyPlayerAction,
+  computeSecondsLeft,
   getCanonicalRoundId,
   rehydrateStateFromLocal,
   stripStaticDataForSync,
@@ -459,5 +460,36 @@ describe('Game 4 Forensic Matrix (RTDB Round-Trip, Spoilers, Poisoned Wine, Race
     const rules = getPlayerRulesForRound(sTwoSteal.round);
     expect(rules.title).toContain('Split or Steal');
     expect(rules.howToPlay.join(' ')).toContain('2 ทีมขึ้นไป');
+  });
+
+  it('Case 6: Authoritative server-clock timer preserves timerEndAt/isTimerRunning over RTDB even under +/- 5min device clock skew', () => {
+    // True server time = 1_700_000_000_000
+    const trueServerNow = 1_700_000_000_000;
+    // Host laptop clock is 5 minutes BEHIND server; phone clock is 5 minutes AHEAD of server
+    const hostLocalClock = trueServerNow - 300_000;
+    const phoneLocalClock = trueServerNow + 300_000;
+    const hostServerOffset = trueServerNow - hostLocalClock; // +300_000
+    const phoneServerOffset = trueServerNow - phoneLocalClock; // -300_000
+
+    // Host starts 30s timer using shared server clock
+    const hostAuthoritativeNow = hostLocalClock + hostServerOffset;
+    let state = makeGame4Base();
+    state.round.status = 'ACTIVE';
+    state.round.isTimerRunning = true;
+    state.round.durationSeconds = 30;
+    state.round.timerStartedAt = hostAuthoritativeNow;
+    state.round.timerEndAt = hostAuthoritativeNow + 30_000;
+    state.round.timerRemainingMs = 30_000;
+
+    // Round-trip through stripStaticDataForSync -> Firebase RTDB -> rehydrate -> sanitize
+    const synced = simulateRtdbRoundTrip(state);
+    expect(synced.round.isTimerRunning).toBe(true);
+    expect(synced.round.timerEndAt).toBe(trueServerNow + 30_000);
+    expect(synced.round.durationSeconds).toBe(30);
+
+    // Phone computes remaining seconds using its shared server clock offset (NOT raw phoneLocalClock!)
+    const phoneAuthoritativeNow = phoneLocalClock + phoneServerOffset;
+    expect(computeSecondsLeft(synced.round.timerEndAt, phoneAuthoritativeNow)).toBe(30);
+    expect(computeSecondsLeft(synced.round.timerEndAt, hostAuthoritativeNow)).toBe(30);
   });
 });

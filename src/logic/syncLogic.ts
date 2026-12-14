@@ -987,13 +987,6 @@ export function stripStaticDataForSync(state: KrampusGameState): CompactSyncStat
   // Compact Game 2.2 Tactical Reveal: omit verbose legacy chronoKillFeed & Host-only gacha override to stay well under < 3 KB
   delete compactRound.chronoForcedGachaEffect;
   delete compactRound.chronoKillFeed;
-  if (
-    compactRound.gameStage === 'QUIXORT' &&
-    compactRound.status === 'ACTIVE' &&
-    compactRound.isTimerRunning === true
-  ) {
-    delete compactRound.isTimerRunning;
-  }
   if (compactRound.chronoPhase !== 'SPIN_WHEEL') {
     delete compactRound.chronoLastSpin;
   }

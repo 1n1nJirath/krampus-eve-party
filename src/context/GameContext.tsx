@@ -1121,6 +1121,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   >('BROWSER_SYNC');
   const [isConnected, setIsConnected] = useState<boolean>(true);
   const clockOffsetRef = useRef<number>(0);
+  const rtdbServerTimeOffsetRef = useRef<number>(0);
+  const rtdbServerOffsetReadyRef = useRef<boolean>(false);
 
   const [supabaseConfig, setSupabaseConfig] = useState<SupabaseConfig>(() => {
     const env = (import.meta as any).env || {};
@@ -1170,6 +1172,9 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const firebaseDbRef = useRef<Database | null>(null);
 
   const getAuthoritativeNow = useCallback(() => {
+    if (isFirebaseCloudActiveRef.current && rtdbServerOffsetReadyRef.current) {
+      return Date.now() + rtdbServerTimeOffsetRef.current;
+    }
     return Date.now() + clockOffsetRef.current;
   }, []);
 
@@ -1255,7 +1260,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const compactState = stripStaticDataForSync(stamped);
     const payload = {
       state: compactState,
-      serverNow: Date.now(),
+      serverNow: getAuthoritativeNow(),
       stateVersion: stamped.stateVersion,
       updatedAt: stamped.updatedAt,
     };
@@ -1263,7 +1268,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       console.debug('[Sync] STATE_SYNC size:', new Blob([JSON.stringify(payload)]).size, 'bytes');
     }
     return payload;
-  }, []);
+  }, [getAuthoritativeNow]);
 
   // Host-only dedicated Roster Sync helper (BroadcastChannel + Firebase RTDB /roster node)
   // Keeps gameplay STATE_SYNC strictly < 3 KB while ensuring 4-team members always reach /play & /display
@@ -1352,7 +1357,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
           bcRef.current.postMessage({
             type: 'STATE_SYNC',
             state: stripStaticDataForSync(stamped),
-            serverNow: Date.now(),
+            serverNow: getAuthoritativeNow(),
           });
         } catch {
           // ignore
@@ -1439,7 +1444,10 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         );
       }
 
-      if (typeof serverNow === 'number') {
+      if (
+        typeof serverNow === 'number' &&
+        !(isFirebaseCloudActiveRef.current && rtdbServerOffsetReadyRef.current)
+      ) {
         clockOffsetRef.current = serverNow - Date.now();
       }
 
@@ -1756,7 +1764,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const handleIncomingPlayerAction = useCallback(
     (event: PlayerActionEvent) => {
       if (clientRoleRef.current !== 'HOST') return;
-      const hostNow = Date.now();
+      const hostNow = getAuthoritativeNow();
       const prev = stateRef.current;
       const res = applyPlayerAction(prev, event, hostNow);
 
@@ -2150,7 +2158,10 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
         onValue(serverOffsetRef, (snap) => {
           if (unmounted) return;
-          serverTimeOffsetRef.current = Number(snap.val() ?? 0);
+          const offset = Number(snap.val() ?? 0);
+          serverTimeOffsetRef.current = offset;
+          rtdbServerTimeOffsetRef.current = offset;
+          rtdbServerOffsetReadyRef.current = true;
           if (!serverOffsetReady) {
             serverOffsetReady = true;
             hostAttachedServerTime = getRtdbServerNow();
@@ -2336,6 +2347,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
         return () => {
           unmounted = true;
+          rtdbServerOffsetReadyRef.current = false;
           clearBackoffTimer();
           if (pruneReceiptsTimer) {
             clearInterval(pruneReceiptsTimer);

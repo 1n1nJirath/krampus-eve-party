@@ -107,25 +107,27 @@ export const TeamController: React.FC = () => {
   } = useGame();
   const { round, teams, submissions = {}, buzzerQueue = [] } = state;
 
-  const [urgentNowMs, setUrgentNowMs] = useState<number>(() => getAuthoritativeNow());
+  const [, setUrgentTick] = useState<number>(0);
   useEffect(() => {
     if (
       round.status !== 'ACTIVE' ||
       round.isTimerRunning === false ||
-      typeof round.timerEndAt !== 'number'
+      typeof round.timerEndAt !== 'number' ||
+      round.timerEndAt <= 0
     ) {
       return;
     }
-    setUrgentNowMs(getAuthoritativeNow());
-    const id = setInterval(() => setUrgentNowMs(getAuthoritativeNow()), 200);
+    setUrgentTick((t) => t + 1);
+    const id = setInterval(() => setUrgentTick((t) => t + 1), 200);
     return () => clearInterval(id);
-  }, [round.status, round.isTimerRunning, round.timerEndAt, getAuthoritativeNow]);
+  }, [round.status, round.isTimerRunning, round.timerEndAt]);
 
   const urgentSecLeft =
     round.status === 'ACTIVE' &&
     round.isTimerRunning !== false &&
-    typeof round.timerEndAt === 'number'
-      ? Math.max(0, Math.ceil((round.timerEndAt - urgentNowMs) / 1000))
+    typeof round.timerEndAt === 'number' &&
+    round.timerEndAt > 0
+      ? Math.max(0, Math.ceil((round.timerEndAt - getAuthoritativeNow()) / 1000))
       : null;
   const isTrapPlacementPhase =
     round.gameStage === 'TIMEJINX' &&
