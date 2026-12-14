@@ -66,13 +66,22 @@ export function hydrateMembersFromWire(
     }));
 }
 
+export function formatMemberYearBadge(year?: string): string {
+  const clean = (year || '').trim();
+  if (!clean) return '';
+  if (clean === 'บัณฑิต' || clean === 'ปี บัณฑิต' || clean === 'ปีบัณฑิต') {
+    return 'บัณฑิต';
+  }
+  return clean.startsWith('ปี') ? clean : `ปี ${clean}`;
+}
+
 export function formatMemberTag(
   member: Pick<TeamMember, 'name' | 'dept' | 'year'>
 ): string {
   const name = (member.name || '').trim();
   const dept = (member.dept || '').trim();
-  const year = (member.year || '').trim();
-  const meta = [dept, year ? (year.startsWith('ปี') ? year : `ปี ${year}`) : '']
+  const yearBadge = formatMemberYearBadge(member.year);
+  const meta = [dept, yearBadge]
     .filter(Boolean)
     .join(' ');
   return meta ? `${name} (${meta})` : name;

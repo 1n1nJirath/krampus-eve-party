@@ -320,6 +320,7 @@ export function sanitizeGameState(
   return {
     ...base,
     ...raw,
+    rosterVersion: typeof raw.rosterVersion === 'number' ? raw.rosterVersion : base.rosterVersion ?? 0,
     teams,
     round: sanitizedRound,
     submissions:

@@ -44,7 +44,7 @@ import {
   getNormalizedChairAssignments,
   scoreGame13ChairAssignment,
 } from '../logic/adminFlowLogic';
-import { normalizeTeamMembers } from '../logic/rosterLogic';
+import { formatMemberYearBadge, normalizeTeamMembers } from '../logic/rosterLogic';
 import { STORY_SLIDES } from '../data/storySlides';
 import { CountdownTimer } from '../components/CountdownTimer';
 import {
@@ -808,8 +808,9 @@ export const ProjectorDisplay: React.FC = () => {
         </>
       )}
 
-      {/* Krampus Character Integration (Prominent Floating on Lobby/Standby, Non-Intrusive Corner on Active Screens) */}
+      {/* Krampus Character Integration (Never overlap Lobby 4-column roster or dedicated full-stage layouts) */}
       {!krampusArtFailed &&
+        round.gameStage !== 'LOBBY' &&
         round.gameStage !== 'WORLD_MAP' &&
         !isGame2CinemaAuditorium &&
         !isGame13Amphitheater &&
@@ -1005,8 +1006,8 @@ export const ProjectorDisplay: React.FC = () => {
             STAGE 0.1: LOBBY VIEW (The Christmas Manor UI Kit)
         ========================================================== */}
         {round.gameStage === 'LOBBY' && (
-          <div className="relative flex-1 flex flex-col justify-between p-6 md:p-8 rounded-3xl overflow-hidden">
-            {/* Design Draft 1: Full-Bleed Manor Gate Backdrop */}
+          <div className="relative flex-1 flex flex-col justify-between px-8 pt-4 pb-3 h-screen max-h-screen overflow-hidden">
+            {/* Full-Bleed Manor Gate Backdrop */}
             <img
               src="/assets/art/bg-lobby.webp"
               alt="คฤหาสน์อิฐแดงกลางหิมะ"
@@ -1017,124 +1018,139 @@ export const ProjectorDisplay: React.FC = () => {
               className="pointer-events-none absolute inset-0"
               style={{
                 background:
-                  'linear-gradient(180deg, rgba(22,13,24,0.82) 0%, rgba(43,34,56,0.58) 50%, rgba(22,13,24,0.86) 100%)',
+                  'linear-gradient(180deg, rgba(13,11,22,0.86) 0%, rgba(18,16,30,0.72) 50%, rgba(13,11,22,0.92) 100%)',
               }}
             />
 
-            {/* Compact High-Readability Title */}
-            <div className="relative z-10 text-center pt-0.5 pb-1">
-              <div className="inline-block px-5 py-1 rounded-full bg-[#3B2430]/95 border-2 border-[#F6C76A] text-[#F6C76A] font-manor-display text-sm md:text-base font-bold tracking-wide mb-1 shadow-[0_6px_20px_rgba(0,0,0,0.5)]">
+            {/* Clean Top Header (No stray X button) */}
+            <div className="relative z-10 text-center shrink-0 pb-2">
+              <div className="inline-block px-5 py-0.5 rounded-full bg-[#241E35]/95 border border-[#F6C76A]/75 text-[#F6C76A] font-manor-display text-sm font-bold tracking-wide mb-1 shadow-[0_6px_20px_rgba(0,0,0,0.5)]">
                 ค่ายสอนเขตฯสะเมิง x โรงเรียนบ้านกอสะเลียม
               </div>
               <h1
-                className="font-manor-display text-4xl md:text-5xl font-bold text-[#FFF6EA] tracking-wide leading-none"
+                className="font-manor-display text-4xl font-bold text-[#FFF6EA] tracking-wide leading-tight"
                 style={{
-                  textShadow: '0 4px 0 rgba(22,13,24,0.9), 0 10px 28px rgba(0,0,0,0.85)',
+                  textShadow: '0 4px 0 rgba(13,11,22,0.95), 0 10px 28px rgba(0,0,0,0.9)',
                 }}
               >
-                THE KRAMPUS EVE • ลงทะเบียน 4 กลุ่ม
+                THE KRAMPUS EVE · ลงทะเบียน 4 กลุ่ม
               </h1>
             </div>
 
-            {/* 4-Column Tall Vertical Registration Cards (Enlarged Typography for Room Readability) */}
-            <div className="relative z-10 grid grid-cols-4 gap-3.5 max-w-[98rem] w-full mx-auto flex-1 min-h-0 py-1.5">
+            {/* 4-Column High-Contrast Charcoal-Indigo Frosted Panels (Zero Krampus Overlap) */}
+            <div className="relative z-10 grid grid-cols-4 gap-4 max-w-[1840px] w-full mx-auto flex-1 min-h-0 py-1">
               {TEAM_ORDER.map((tid) => {
                 const team = teams[tid];
                 const isRegistered = Boolean(team.isRegistered);
                 const members = normalizeTeamMembers(team, state.defaultRosters?.[tid]);
-                const rowSizeClass =
-                  members.length <= 8
-                    ? 'py-1.5 text-base md:text-lg'
-                    : members.length <= 12
-                    ? 'py-1 text-sm md:text-base'
-                    : 'py-0.5 text-xs md:text-sm';
                 const teamAccentBar =
                   team.number === 1
-                    ? '#ef4444'
+                    ? '#EF4444'
                     : team.number === 2
-                    ? '#10b981'
+                    ? '#10B981'
                     : team.number === 3
-                    ? '#eab308'
-                    : '#38bdf8';
+                    ? '#EAB308'
+                    : '#38BDF8';
+                const teamTopGlow =
+                  team.number === 1
+                    ? 'rgba(239,68,68,0.22)'
+                    : team.number === 2
+                    ? 'rgba(16,185,129,0.22)'
+                    : team.number === 3
+                    ? 'rgba(234,179,8,0.22)'
+                    : 'rgba(56,189,248,0.22)';
 
                 return (
                   <div
                     key={tid}
-                    className={`h-full min-h-0 rounded-3xl overflow-hidden flex flex-col transition-all backdrop-blur-md ${
-                      isRegistered
-                        ? 'bg-[#3B2430]/95 ring-2 ring-[#F6C76A] shadow-[0_12px_32px_rgba(12,6,18,0.65)]'
-                        : 'bg-[#2B2238]/90 ring-2 ring-[#4A3D5E] shadow-[0_10px_24px_rgba(12,6,18,0.5)]'
-                    }`}
+                    className="h-full min-h-0 rounded-3xl overflow-hidden flex flex-col backdrop-blur-md transition-all"
+                    style={{
+                      background: `radial-gradient(120% 45% at 50% 0%, ${teamTopGlow} 0%, rgba(20,18,34,0.94) 60%)`,
+                      boxShadow: isRegistered
+                        ? `0 14px 36px rgba(0,0,0,0.65), inset 0 0 0 2px ${teamAccentBar}`
+                        : '0 12px 28px rgba(0,0,0,0.55), inset 0 0 0 1px rgba(148,163,184,0.22)',
+                    }}
                   >
-                    {/* Card Header with Design Draft 1 Vertical Accent Bar */}
-                    <div className="shrink-0 px-4 py-2.5 border-b border-[#4A3D5E]/80 flex items-center justify-between gap-2 bg-[#2B2238]/75">
-                      <div className="flex items-center gap-2 min-w-0">
+                    {/* Crisp 2-Line Team Header */}
+                    <div className="shrink-0 px-4 pt-3 pb-2.5 border-b border-white/10 bg-black/20">
+                      <div className="flex items-center justify-between gap-2 mb-1.5">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span
+                            className="w-2 h-6 rounded-full shrink-0"
+                            style={{ background: teamAccentBar }}
+                          />
+                          <span className="font-manor-display text-xl font-bold text-[#F8FAFC] tracking-wide">
+                            Team {team.number}
+                          </span>
+                        </div>
                         <span
-                          className="w-2.5 h-8 rounded-full shrink-0"
-                          style={{ background: teamAccentBar }}
-                        />
-                        <span className="font-manor-display text-xl md:text-2xl font-bold text-[#FFF6EA] truncate">
-                          Team {team.number} {team.icon}
+                          className={`px-2.5 py-0.5 rounded-full text-xs font-extrabold shrink-0 ${
+                            isRegistered
+                              ? 'bg-emerald-500/20 text-[#6EE7B7] ring-1 ring-emerald-400/60'
+                              : 'bg-amber-500/15 text-[#FDE68A] ring-1 ring-amber-400/40'
+                          }`}
+                        >
+                          {isRegistered ? '✅ ยืนยันแล้ว' : 'รอลงทะเบียน'}
                         </span>
                       </div>
-                      <span
-                        className={`px-3 py-1 rounded-full text-xs md:text-sm font-extrabold shrink-0 ${
-                          isRegistered
-                            ? 'bg-emerald-500/25 text-[#6EE7B7] ring-1 ring-[#6EE7B7]/60'
-                            : 'bg-[#3B2430] text-[#CDBFB0] ring-1 ring-[#4A3D5E]'
-                        }`}
-                      >
-                        {isRegistered ? 'ลงทะเบียนแล้ว' : 'รอลงทะเบียน'}
-                      </span>
-                    </div>
 
-                    {/* Card Body */}
-                    <div className="px-3.5 py-2.5 flex-1 min-h-0 flex flex-col gap-2 text-[#FFF6EA]">
-                      <div className="shrink-0 flex items-center gap-3">
+                      <div className="flex items-center gap-2.5 min-h-[44px]">
                         <TeamSouthParkAvatar
                           slotNumber={team.number}
-                          className={`w-12 h-12 shrink-0 ${!isRegistered ? 'opacity-75 grayscale-[30%]' : ''}`}
+                          className={`w-11 h-11 shrink-0 object-contain ${!isRegistered ? 'opacity-80' : ''}`}
                         />
-                        <div className="min-w-0">
-                          <div className="font-manor-display text-lg md:text-xl font-bold leading-tight truncate text-[#FFF6EA]">
-                            {team.name}
-                          </div>
-                          <div className="text-xs md:text-sm font-bold text-[#F6C76A]">
-                            {isRegistered ? '✅ Sub-GM ยืนยันแล้ว' : '⏳ รอ Sub-GM ยืนยัน'}
+                        <div className="min-w-0 flex-1">
+                          <div className="font-manor-display text-lg font-bold leading-snug text-[#F8FAFC] break-words line-clamp-2">
+                            {isRegistered ? team.name : 'รอตั้งชื่อทีม...'}
                           </div>
                         </div>
                       </div>
+                    </div>
 
-                      {/* Strict 1-Member-Per-Row Vertical List (Enlarged Name | Dept | Year) */}
-                      <div className="rounded-2xl bg-[#2B2238]/85 ring-1 ring-[#4A3D5E] p-2.5 flex-1 min-h-0 flex flex-col">
-                        <div className="shrink-0 flex items-center justify-between text-xs md:text-sm font-black text-[#CDBFB0] px-1.5 pb-1 border-b border-[#4A3D5E]/60 mb-1.5">
-                          <span>👥 สมาชิก ({members.length} คน)</span>
-                          <span className="text-xs font-bold text-[#F6C76A]">ชื่อ | ภาควิชา | ปี</span>
-                        </div>
-                        <div className="flex-1 min-h-0 flex flex-col gap-1.5 overflow-y-auto pr-0.5">
-                          {members.map((member, mIdx) => (
+                    {/* Back-of-Hall Member List (Zebra Striping, Enlarged Typography, Clean ปี 1..4 / บัณฑิต) */}
+                    <div className="px-3 py-2 flex-1 min-h-0 flex flex-col">
+                      <div className="shrink-0 flex items-center justify-between text-xs font-bold text-[#94A3B8] px-2 pb-1 mb-1 border-b border-white/10">
+                        <span>สมาชิก {members.length} คน</span>
+                        <span className="text-[#CBD5E1]">ภาควิชา · ชั้นปี</span>
+                      </div>
+                      <div className="flex-1 min-h-0 flex flex-col justify-start gap-0.5 overflow-hidden">
+                        {members.slice(0, 13).map((member, mIdx) => {
+                          const yearText = formatMemberYearBadge(member.year);
+                          const isGrad = yearText === 'บัณฑิต';
+                          return (
                             <div
                               key={member.id || mIdx}
-                              className={`w-full rounded-xl bg-[#3B2430]/95 ring-1 ring-[#4A3D5E]/80 px-2.5 flex items-center justify-between gap-2 shrink-0 ${rowSizeClass}`}
+                              className={`w-full rounded-lg px-2.5 flex-1 max-h-[46px] min-h-[30px] flex items-center justify-between gap-2 ${
+                                mIdx % 2 === 0 ? 'bg-white/[0.045]' : 'bg-white/[0.015]'
+                              }`}
                             >
-                              <span className="font-black text-[#FFF6EA] truncate min-w-0 flex-1">
-                                {mIdx + 1}. {member.name}
+                              <span className="text-[17px] font-bold text-[#F8FAFC] truncate min-w-0 flex-1 leading-tight">
+                                <span className="text-[#94A3B8] font-semibold mr-1.5 tabular-nums text-[15px]">
+                                  {mIdx + 1}.
+                                </span>
+                                {member.name}
                               </span>
-                              <div className="flex items-center gap-1.5 shrink-0">
+                              <div className="flex items-center gap-2 shrink-0">
                                 {member.dept && (
-                                  <span className="px-2 py-0.5 rounded-md bg-[#2B2238] text-[#F3E8D2] text-xs md:text-sm font-bold truncate max-w-[96px]">
+                                  <span className="text-[13px] font-medium text-[#B8C7E0] truncate max-w-[92px]">
                                     {member.dept}
                                   </span>
                                 )}
-                                {member.year && (
-                                  <span className="px-2 py-0.5 rounded-md bg-[#F6C76A]/25 text-[#F6C76A] ring-1 ring-[#F6C76A]/50 text-xs md:text-sm font-mono font-black whitespace-nowrap">
-                                    {member.year.startsWith('ปี') ? member.year : `ปี ${member.year}`}
+                                {yearText && (
+                                  <span
+                                    className={`px-2 py-0.5 rounded-md text-xs font-bold whitespace-nowrap ${
+                                      isGrad
+                                        ? 'bg-[#F6C76A]/20 text-[#FDE68A] ring-1 ring-[#F6C76A]/55'
+                                        : 'bg-slate-800/90 text-[#E2E8F0] ring-1 ring-slate-600/60'
+                                    }`}
+                                  >
+                                    {yearText}
                                   </span>
                                 )}
                               </div>
                             </div>
-                          ))}
-                        </div>
+                          );
+                        })}
                       </div>
                     </div>
                   </div>
@@ -1142,9 +1158,9 @@ export const ProjectorDisplay: React.FC = () => {
               })}
             </div>
 
-            {/* Bottom Paper Note */}
-            <div className="relative z-10 pb-1 text-center">
-              <span className="inline-block px-5 py-2 rounded-2xl bg-[#3B2430]/92 ring-2 ring-[#4A3D5E] text-xs md:text-sm font-bold text-[#E6D8C6] shadow-lg">
+            {/* Compact Bottom Footer */}
+            <div className="relative z-10 pt-1 text-center shrink-0">
+              <span className="inline-block px-5 py-1.5 rounded-full bg-[#161322]/90 ring-1 ring-white/15 text-xs font-semibold text-[#CBD5E1]">
                 สแกน QR เข้าหน้า /play เพื่อตรวจสอบรายชื่อสมาชิกและกดยืนยันทีม • หลังเริ่มเกม 1 ชื่อทีมและสมาชิกจะถูกล็อก
               </span>
             </div>

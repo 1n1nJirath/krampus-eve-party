@@ -375,6 +375,9 @@ export function applyPlayerAction(
         ...(incomingMembers ? { members: incomingMembers } : {}),
         isRegistered: true,
       };
+      if (Array.isArray(payload.members) || Array.isArray(payload.roster)) {
+        next.rosterVersion = (next.rosterVersion || 0) + 1;
+      }
       ok = true;
       break;
     }
@@ -1193,12 +1196,13 @@ export function stripStaticDataForSync(state: KrampusGameState): CompactSyncStat
     SYNC_MAX_PROCESSED_ACTION_IDS
   );
 
-  // 4b. Compact teams: omit static strings (name, motto, color, icon) when unchanged from INITIAL_TEAMS
+  // 4b. Compact teams: include wire members only in LOBBY so mid-game STATE_SYNC stays strictly < 3 KB
+  const isLobbySync = state.round.gameStage === 'LOBBY';
   const compactTeams = {} as CompactSyncState['teams'];
   for (const tid of TEAM_ORDER) {
     const t = state.teams[tid];
     const def = INITIAL_TEAMS[tid];
-    const wireMembers = compactMembersForWire(t.members);
+    const wireMembers = isLobbySync ? compactMembersForWire(t.members) : undefined;
     compactTeams[tid] = {
       id: t.id,
       coins: t.coins,
@@ -1211,7 +1215,7 @@ export function stripStaticDataForSync(state: KrampusGameState): CompactSyncStat
       ...(t.isRegistered ? { isRegistered: true } : {}),
       ...(wireMembers && wireMembers.length > 0
         ? { m: wireMembers }
-        : t.roster && JSON.stringify(t.roster) !== JSON.stringify(def.roster || [])
+        : isLobbySync && t.roster && JSON.stringify(t.roster) !== JSON.stringify(def.roster || [])
         ? { roster: t.roster }
         : {}),
       ...(t.toyFactoryCurse ? { toyFactoryCurse: true } : {}),
@@ -1221,6 +1225,7 @@ export function stripStaticDataForSync(state: KrampusGameState): CompactSyncStat
   const compact: CompactSyncState = {
     version: state.version,
     stateVersion: state.stateVersion,
+    ...(typeof state.rosterVersion === 'number' ? { rosterVersion: state.rosterVersion } : {}),
     updatedAt: state.updatedAt,
     serverTimestamp: state.serverTimestamp,
     roomCode: state.roomCode,

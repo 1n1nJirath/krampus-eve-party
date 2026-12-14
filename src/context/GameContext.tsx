@@ -1262,6 +1262,76 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return payload;
   }, []);
 
+  // Host-only dedicated Roster Sync helper (BroadcastChannel + Firebase RTDB /roster node)
+  // Keeps gameplay STATE_SYNC strictly < 3 KB while ensuring 4-team members always reach /play & /display
+  const broadcastRosterSync = useCallback((stamped: KrampusGameState) => {
+    if (clientRoleRef.current !== 'HOST') return;
+    const rosterVersion = stamped.rosterVersion || 1;
+    const teamsRoster = {} as Record<TeamId, { members?: TeamMember[]; roster?: string[] }>;
+    for (const tid of TEAM_ORDER) {
+      teamsRoster[tid] = {
+        members: stamped.teams[tid]?.members || [],
+        roster: stamped.teams[tid]?.roster || [],
+      };
+    }
+    if (bcRef.current) {
+      try {
+        bcRef.current.postMessage({
+          type: 'ROSTER_SYNC',
+          rosterVersion,
+          teams: teamsRoster,
+        });
+      } catch {
+        // ignore
+      }
+    }
+    if (isSupabaseCloudActiveRef.current && isFirebaseCloudActiveRef.current && firebaseDbRef.current) {
+      set(ref(firebaseDbRef.current, 'rooms/krampus_eve_room/roster'), {
+        rosterVersion,
+        teamsJson: JSON.stringify(teamsRoster),
+        updatedAt: stamped.updatedAt || Date.now(),
+      }).catch(() => {});
+    }
+  }, []);
+
+  const applyIncomingRosterSync = useCallback(
+    (
+      incomingVersion: number,
+      incomingTeams: Partial<Record<TeamId, { members?: TeamMember[]; roster?: string[] }>>
+    ) => {
+      if (clientRoleRef.current === 'HOST') return;
+      if (!incomingTeams || typeof incomingTeams !== 'object') return;
+      const prev = stateRef.current;
+      const currentVer = prev.rosterVersion || 0;
+      if (incomingVersion < currentVer) return;
+      const nextTeams = { ...prev.teams };
+      for (const tid of TEAM_ORDER) {
+        const entry = incomingTeams[tid];
+        if (!entry) continue;
+        const members = Array.isArray(entry.members) ? entry.members : nextTeams[tid].members;
+        const roster =
+          Array.isArray(entry.roster) && entry.roster.length > 0
+            ? entry.roster
+            : members && members.length > 0
+            ? members.map((m) => m.name)
+            : nextTeams[tid].roster;
+        nextTeams[tid] = {
+          ...nextTeams[tid],
+          ...(members ? { members } : {}),
+          ...(roster ? { roster } : {}),
+        };
+      }
+      const nextState: KrampusGameState = {
+        ...prev,
+        rosterVersion: incomingVersion,
+        teams: nextTeams,
+      };
+      stateRef.current = nextState;
+      setState(nextState);
+    },
+    []
+  );
+
   // Host-only state broadcast helper (never called from /play or /display)
   // Always broadcasts over BOTH local BroadcastChannel (0ms same-device sync) AND Cloud (Firebase/Supabase)
   const broadcastAuthoritativeState = useCallback(
@@ -1337,6 +1407,25 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
       if (!shouldAcceptIncomingState(prev, normalized)) {
         return;
+      }
+
+      // Preserve synced team members during active gameplay when compact STATE_SYNC omits wire members
+      if (normalized.round.gameStage !== 'LOBBY') {
+        const rawTeams = (incoming as Partial<CompactSyncState & KrampusGameState>).teams;
+        for (const tid of TEAM_ORDER) {
+          const rawTeam = rawTeams?.[tid] as { m?: unknown; members?: unknown } | undefined;
+          const hasIncomingMembers = Boolean(rawTeam && (rawTeam.m || rawTeam.members));
+          if (!hasIncomingMembers && prev.teams[tid]?.members && prev.teams[tid].members!.length > 0) {
+            normalized.teams[tid] = {
+              ...normalized.teams[tid],
+              members: prev.teams[tid].members,
+              roster: prev.teams[tid].roster,
+            };
+          }
+        }
+      }
+      if ((prev.rosterVersion || 0) > (normalized.rosterVersion || 0)) {
+        normalized.rosterVersion = prev.rosterVersion;
       }
 
       if (normalized.stateVersion > 0) {
@@ -1680,6 +1769,9 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
           soundFX.playSubmit();
         }
         commitState(() => res.nextState);
+        if (event.type === 'REGISTER_TEAM') {
+          broadcastRosterSync(res.nextState);
+        }
       } else if (res.status === 'DUPLICATE') {
         emitActionAck(event.actionId, event.teamId);
         broadcastAuthoritativeState(stateRef.current);
@@ -1762,6 +1854,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         if (!msg) return;
         if (msg.type === 'STATE_SYNC' && msg.state) {
           applyIncomingStateRef.current(msg.state, msg.serverNow);
+        } else if (msg.type === 'ROSTER_SYNC' && msg.teams) {
+          applyIncomingRosterSync(Number(msg.rosterVersion || 0), msg.teams);
         } else if (msg.type === 'REQUEST_STATE') {
           if (clientRoleRef.current === 'HOST') {
             bc.postMessage({
@@ -1769,6 +1863,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
               state: stripStaticDataForSync(stateRef.current),
               serverNow: Date.now(),
             });
+            broadcastRosterSync(stateRef.current);
           }
         } else if (msg.type === 'PLAYER_ACTION' && msg.payload) {
           if (clientRoleRef.current === 'HOST') {
@@ -2008,6 +2103,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         const getRtdbServerNow = () => Date.now() + serverTimeOffsetRef.current;
 
         const stateSyncRef = ref(db, 'rooms/krampus_eve_room/stateSync');
+        const rosterRef = ref(db, 'rooms/krampus_eve_room/roster');
         const requestStateRef = ref(db, 'rooms/krampus_eve_room/requestState');
         const playerActionsRef = ref(db, 'rooms/krampus_eve_room/playerActions');
         const acksRef = ref(db, 'rooms/krampus_eve_room/acks');
@@ -2071,6 +2167,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
             stateVersion: payload.stateVersion,
             updatedAt: payload.updatedAt,
           }).catch(() => {});
+          broadcastRosterSync(stateRef.current);
         };
 
         const sendThrottledFirebaseHostSync = () => {
@@ -2167,6 +2264,17 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
               applyIncomingStateRef.current(incomingState, payload.serverNow);
             }
           });
+          onValue(rosterRef, (snap) => {
+            if (unmounted) return;
+            const payload = snap.val() as { rosterVersion?: number; teamsJson?: string } | null;
+            if (!payload || typeof payload.teamsJson !== 'string') return;
+            try {
+              const parsedTeams = JSON.parse(payload.teamsJson);
+              applyIncomingRosterSync(Number(payload.rosterVersion || 1), parsedTeams);
+            } catch {
+              // ignore malformed roster json
+            }
+          });
           const handleAckSnap = (snap: { val: () => { actionId?: string } | null; ref: ReturnType<typeof ref> }) => {
             if (unmounted) return;
             const ack = snap.val();
@@ -2236,6 +2344,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
           }
           off(serverOffsetRef);
           off(stateSyncRef);
+          off(rosterRef);
           off(requestStateRef);
           off(playerActionsRef);
           off(acksRef);
@@ -4531,22 +4640,33 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const updateTeamProfile = useCallback(
     (teamId: TeamId, patch: Partial<Team>) => {
-      commitState((prev) => ({
-        ...prev,
-        teams: {
-          ...prev.teams,
-          [teamId]: {
-            ...prev.teams[teamId],
-            ...patch,
+      const touchesRoster = Boolean(patch.members || patch.roster);
+      let updatedSnapshot: KrampusGameState | null = null;
+      commitState((prev) => {
+        const next: KrampusGameState = {
+          ...prev,
+          ...(touchesRoster ? { rosterVersion: (prev.rosterVersion || 0) + 1 } : {}),
+          teams: {
+            ...prev.teams,
+            [teamId]: {
+              ...prev.teams[teamId],
+              ...patch,
+            },
           },
-        },
-      }));
+        };
+        updatedSnapshot = next;
+        return next;
+      });
+      if (touchesRoster && updatedSnapshot) {
+        broadcastRosterSync(updatedSnapshot);
+      }
     },
-    [commitState]
+    [commitState, broadcastRosterSync]
   );
 
   const updateAllTeamProfiles = useCallback(
     (updates: Partial<Record<TeamId, Partial<Team>>>) => {
+      let updatedSnapshot: KrampusGameState | null = null;
       commitState((prev) => {
         const nextTeams = { ...prev.teams };
         for (const tid of TEAM_ORDER) {
@@ -4557,13 +4677,19 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
             };
           }
         }
-        return {
+        const next: KrampusGameState = {
           ...prev,
+          rosterVersion: (prev.rosterVersion || 0) + 1,
           teams: nextTeams,
         };
+        updatedSnapshot = next;
+        return next;
       });
+      if (updatedSnapshot) {
+        broadcastRosterSync(updatedSnapshot);
+      }
     },
-    [commitState]
+    [commitState, broadcastRosterSync]
   );
 
   const undoLastTransaction = useCallback(() => {
@@ -5850,18 +5976,21 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (clientRoleRef.current !== 'HOST') return;
     const prev = stateRef.current;
     const nextVersion = Math.max(prev.stateVersion || 0, prev.version || 0) + 100;
+    const nextRosterVersion = (prev.rosterVersion || 0) + 1;
     const now = Date.now();
     const stamped: KrampusGameState = {
       ...prev,
       version: nextVersion,
       stateVersion: nextVersion,
+      rosterVersion: nextRosterVersion,
       updatedAt: now,
       serverTimestamp: now,
     };
     stateRef.current = stamped;
     setState(stamped);
     broadcastAuthoritativeState(stamped);
-  }, [broadcastAuthoritativeState]);
+    broadcastRosterSync(stamped);
+  }, [broadcastAuthoritativeState, broadcastRosterSync]);
 
   const toggleTeamTokenLock = useCallback((enabled: boolean) => {
     if (clientRoleRef.current !== 'HOST') return;

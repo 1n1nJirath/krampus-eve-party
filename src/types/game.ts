@@ -714,6 +714,8 @@ export interface KrampusGameState {
   storySlideIndex?: number | null;
   /** Configurable prefilled rosters per team */
   defaultRosters?: Record<TeamId, string[]>;
+  /** Monotonic roster sync version bumped whenever Host/Sub-GM edits members */
+  rosterVersion?: number;
   showLeaderboardOverlay: boolean;
   /** Phase to return to when Host closes a mid-game Leaderboard overlay */
   leaderboardReturnPhase?: GameStage | null;

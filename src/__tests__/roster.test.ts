@@ -3,9 +3,14 @@ import { INITIAL_GAME_STATE } from '../data/initialData';
 import {
   buildRosterCsvTemplate,
   formatMemberTag,
+  formatMemberYearBadge,
   parseRosterBulkText,
 } from '../logic/rosterLogic';
-import { rehydrateStateFromLocal, stripStaticDataForSync } from '../logic/syncLogic';
+import {
+  applyPlayerAction,
+  rehydrateStateFromLocal,
+  stripStaticDataForSync,
+} from '../logic/syncLogic';
 
 describe('Roster Name+Dept+Year & Compact Sync', () => {
   it('parses TSV from Google Sheets/Excel and CSV with UTF-8 BOM in both column orders', () => {
@@ -62,5 +67,57 @@ describe('Roster Name+Dept+Year & Compact Sync', () => {
       year: '2',
     });
     expect(hydrated.teams.team1.roster).toEqual(['สมชาย', 'สมหญิง']);
+  });
+
+  it('formats บัณฑิต cleanly without ปี prefix and keeps mid-game STATE_SYNC < 3 KB with 48 members', () => {
+    expect(formatMemberYearBadge('บัณฑิต')).toBe('บัณฑิต');
+    expect(formatMemberYearBadge('ปี บัณฑิต')).toBe('บัณฑิต');
+    expect(formatMemberYearBadge('1')).toBe('ปี 1');
+    expect(formatMemberTag({ name: 'บอล', dept: 'Marine', year: 'บัณฑิต' })).toBe(
+      'บอล (Marine บัณฑิต)'
+    );
+
+    const state = structuredClone(INITIAL_GAME_STATE);
+    state.rosterVersion = 3;
+    for (const tid of ['team1', 'team2', 'team3', 'team4'] as const) {
+      state.teams[tid].members = Array.from({ length: 12 }, (_, idx) => ({
+        id: `${tid}-m-${idx + 1}`,
+        name: `สมาชิก${idx + 1}`,
+        dept: 'Marine',
+        year: idx === 11 ? 'บัณฑิต' : String((idx % 4) + 1),
+      }));
+      state.teams[tid].roster = state.teams[tid].members!.map((m) => m.name);
+    }
+
+    // In LOBBY, rosterVersion & wire members are included
+    const lobbyCompact = stripStaticDataForSync(state);
+    expect(lobbyCompact.rosterVersion).toBe(3);
+    expect(lobbyCompact.teams.team1.m).toHaveLength(12);
+
+    // During active gameplay, wire members are omitted so STATE_SYNC stays strictly < 3 KB
+    state.round.gameStage = 'POLL_MINE';
+    const gameCompact = stripStaticDataForSync(state);
+    expect(gameCompact.teams.team1.m).toBeUndefined();
+    const wireBytes = new TextEncoder().encode(JSON.stringify(gameCompact)).length;
+    expect(wireBytes).toBeLessThan(3072);
+
+    // REGISTER_TEAM with updated members bumps rosterVersion
+    state.round.gameStage = 'LOBBY';
+    const res = applyPlayerAction(
+      state,
+      {
+        type: 'REGISTER_TEAM',
+        teamId: 'team1',
+        actionId: 'act-roster-bump',
+        clientTimestamp: Date.now(),
+        payload: {
+          name: 'ทีมใหม่',
+          members: [{ id: 'm1', name: 'นิว', dept: 'Geo', year: '2' }],
+        },
+      },
+      Date.now()
+    );
+    expect(res.status).toBe('APPLIED');
+    expect(res.nextState.rosterVersion).toBe(4);
   });
 });

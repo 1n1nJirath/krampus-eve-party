@@ -69,6 +69,7 @@ import { CountdownTimer } from '../components/CountdownTimer';
 import { TeamSouthParkAvatar } from '../components/SouthParkArt';
 import { SafeActionButton, useSafeClick } from '../components/SafeActionButton';
 import { MobileMansionDoorButton } from '../components/MansionDoorCard';
+import { GiftBox, pickBoxColor } from '../components/manor/GiftBox';
 import { Dice3DCube } from '../components/Dice3DCube';
 import { DarevoteTrollWheel } from '../components/DarevoteTrollWheel';
 import { GAME4_ASSETS } from '../config/game4Assets';
@@ -230,6 +231,8 @@ export const TeamController: React.FC = () => {
   const [newMemberName, setNewMemberName] = useState<string>('');
   const [newMemberDept, setNewMemberDept] = useState<string>('');
   const [newMemberYear, setNewMemberYear] = useState<string>('');
+  const lastSyncedRosterVersionRef = useRef<number>(-1);
+  const hasLocalMemberEditsRef = useRef<boolean>(false);
   const [rulesDrawerOpen, setRulesDrawerOpen] = useState<boolean>(false);
   const [confirmDoorKey, setConfirmDoorKey] = useState<string | null>(null);
   const [confirmedDatasetId, setConfirmedDatasetId] = useState<string | null>(null);
@@ -272,17 +275,38 @@ export const TeamController: React.FC = () => {
   );
   const [privateSpinRevealedRoundId, setPrivateSpinRevealedRoundId] = useState<string | null>(null);
 
+  const incomingRosterVersion = state.rosterVersion || 0;
+  const targetRegTid = selectedTeamId || regSlotId;
+  const targetRegTeam = teams[targetRegTid];
+  const targetRegMembersJson = JSON.stringify(
+    normalizeTeamMembers(targetRegTeam || teams.team1, state.defaultRosters?.[targetRegTid])
+  );
+
   useEffect(() => {
-    const targetTid = selectedTeamId || regSlotId;
-    const t = teams[targetTid];
-    if (t) {
-      setRegSlotId(targetTid);
-      setRegTeamName(t.isRegistered ? t.name : '');
-      setRegTeamMotto(t.motto || 'แก๊งเด็กดื้อท้าชนครามปุส!');
-      setRegTeamIcon(t.icon || '🛡️');
-      setRegTeamMembers(normalizeTeamMembers(t, state.defaultRosters?.[targetTid]));
+    const t = teams[targetRegTid];
+    if (!t) return;
+    setRegSlotId(targetRegTid);
+    setRegTeamName(t.isRegistered ? t.name : '');
+    setRegTeamMotto(t.motto || 'แก๊งเด็กดื้อท้าชนครามปุส!');
+    setRegTeamIcon(t.icon || '🛡️');
+    setRegTeamMembers(normalizeTeamMembers(t, state.defaultRosters?.[targetRegTid]));
+    lastSyncedRosterVersionRef.current = incomingRosterVersion;
+    hasLocalMemberEditsRef.current = false;
+  }, [targetRegTid]);
+
+  // Overwrite local /play registration member list immediately whenever Host updates rosterVersion or team members
+  useEffect(() => {
+    const t = teams[targetRegTid];
+    if (!t) return;
+    const versionChanged = incomingRosterVersion !== lastSyncedRosterVersionRef.current;
+    if (versionChanged || !hasLocalMemberEditsRef.current) {
+      setRegTeamMembers(normalizeTeamMembers(t, state.defaultRosters?.[targetRegTid]));
+      lastSyncedRosterVersionRef.current = incomingRosterVersion;
+      if (versionChanged) {
+        hasLocalMemberEditsRef.current = false;
+      }
     }
-  }, [selectedTeamId]);
+  }, [incomingRosterVersion, targetRegMembersJson, targetRegTid]);
 
   // Local draft inputs before pressing Confirm
   const [draftChoice, setDraftChoice] = useState<string | null>(null);
@@ -636,10 +660,18 @@ export const TeamController: React.FC = () => {
       setRegSlotId(tid);
       const t = teams[tid];
       setRegTeamName(t.isRegistered ? t.name : '');
-      setRegTeamMotto(t.motto || 'พร้อมลุยคืนคริสต์มาสอีฟ!');
+      setRegTeamMotto(t.motto || 'แก๊งเด็กดื้อท้าชนครามปุส!');
       setRegTeamIcon(t.icon);
       setRegTeamMembers(normalizeTeamMembers(t, state.defaultRosters?.[tid]));
+      hasLocalMemberEditsRef.current = false;
     };
+
+    const teamSlotPalette = [
+      { color: '#FCA5A5', bar: '#EF4444', glow: 'rgba(239,68,68,0.45)', subtitle: 'อัศวินโค้ทแดง · กลุ่มที่ 1' },
+      { color: '#6EE7B7', bar: '#10B981', glow: 'rgba(16,185,129,0.42)', subtitle: 'ผู้พิทักษ์ผ้าพันคอ · กลุ่มที่ 2' },
+      { color: '#FDE68A', bar: '#EAB308', glow: 'rgba(234,179,8,0.42)', subtitle: 'ภาคีกวางเรนเดียร์ · กลุ่มที่ 3' },
+      { color: '#8CC8F0', bar: '#38BDF8', glow: 'rgba(56,189,248,0.42)', subtitle: 'ทายาทหมวกทรงสูง · กลุ่มที่ 4' },
+    ][(Math.max(1, activeSlotTeam.number) - 1) % 4];
 
     const scrollFieldIntoViewOnMobile = (e: React.FocusEvent<HTMLInputElement>) => {
       const target = e.currentTarget;
@@ -653,21 +685,56 @@ export const TeamController: React.FC = () => {
     };
 
     return (
-      <div className="play-scroll-viewport min-h-[100dvh] w-full overflow-y-auto overscroll-y-contain bg-[#1e1828] text-[#EFE2D2] flex flex-col justify-start p-4 pb-28 relative">
+      <div className="play-scroll-viewport min-h-[100dvh] w-full overflow-y-auto overscroll-y-contain bg-[#161221] text-[#FFF6EA] flex flex-col justify-start p-4 pb-28 relative">
         <div
-          className="pointer-events-none fixed inset-0 bg-cover bg-center"
-          style={{ backgroundImage: "url('/art/manor-exterior.png')" }}
+          className="pointer-events-none fixed inset-0 bg-cover bg-center opacity-55"
+          style={{ backgroundImage: "url('/assets/art/bg-lobby.webp')" }}
         />
         <div
           className="pointer-events-none fixed inset-0"
           style={{
             background:
-              'linear-gradient(180deg, rgba(35,28,46,0.86) 0%, rgba(35,28,46,0.80) 50%, rgba(25,19,34,0.92) 100%)',
+              'linear-gradient(180deg, rgba(16,12,26,0.88) 0%, rgba(22,18,34,0.84) 48%, rgba(14,10,22,0.96) 100%)',
           }}
         />
-        <div className="relative z-10 max-w-md w-full mx-auto pt-1 pb-16 space-y-4">
+        <div className="relative z-10 max-w-md w-full mx-auto pt-1 pb-20 space-y-4">
+          {/* Slim Top Bar */}
+          <div className="flex items-center justify-between gap-2 pt-0.5">
+            {selectedTeamId && activeSlotTeam.isRegistered ? (
+              <button
+                type="button"
+                onClick={() => setIsEditingRegistration(false)}
+                className="inline-flex items-center gap-1 min-h-[40px] pr-2.5 text-sm font-semibold text-[#CBD5E1] hover:text-white touch-manipulation"
+              >
+                <span>&lt;</span>
+                <span>กลับหน้าควบคุม</span>
+              </button>
+            ) : !selectedTeamId ? (
+              <span className="inline-flex items-center gap-1 min-h-[40px] text-sm font-semibold text-[#94A3B8]">
+                &lt; เปลี่ยนทีม
+              </span>
+            ) : (
+              <span className="text-xs font-semibold text-[#94A3B8]">ลงทะเบียนทีม</span>
+            )}
+            <div className="flex items-center gap-2">
+              <span
+                className={`px-2.5 py-1 rounded-full text-[11px] font-bold flex items-center gap-1.5 ${
+                  syncStalled
+                    ? 'bg-amber-500/20 text-amber-200 ring-1 ring-amber-400/50'
+                    : 'bg-emerald-500/15 text-emerald-200 ring-1 ring-emerald-400/40'
+                }`}
+              >
+                <span>{syncStalled ? '🟡' : '🟢'}</span>
+                <span>{syncStalled ? 'กำลังซิงก์...' : 'เชื่อมต่อ Host แล้ว'}</span>
+              </span>
+              <span className="px-2.5 py-1 rounded-full bg-[#F6C76A]/15 text-[#F6C76A] ring-1 ring-[#F6C76A]/40 text-[11px] font-bold">
+                ลงทะเบียน
+              </span>
+            </div>
+          </div>
+
           {syncStalled && (
-            <div className="rounded-2xl bg-amber-950/95 border-2 border-amber-400 p-3 text-xs text-amber-100 flex items-center justify-between gap-2 shadow-lg">
+            <div className="rounded-2xl bg-amber-950/90 border border-amber-400/60 p-3 text-xs text-amber-100 flex items-center justify-between gap-2 shadow-lg">
               <div className="flex items-center gap-2 font-bold">
                 <AlertTriangle className="w-4 h-4 text-amber-300 shrink-0" />
                 <span>ยังไม่ได้รับข้อมูลจาก Host</span>
@@ -675,14 +742,14 @@ export const TeamController: React.FC = () => {
               <button
                 type="button"
                 onClick={requestManualSync}
-                className="min-h-[48px] px-3.5 py-2 rounded-xl bg-amber-400 text-black font-black shrink-0 touch-manipulation"
+                className="min-h-[40px] px-3 py-1.5 rounded-xl bg-amber-400 text-black font-black shrink-0 touch-manipulation"
               >
-                Reconnect / Sync
+                ซิงก์ใหม่
               </button>
             </div>
           )}
           {actionSyncError && (
-            <div className="rounded-2xl bg-red-950/95 border-2 border-red-400 p-3 text-xs text-red-100 flex items-center justify-between gap-2 shadow-lg">
+            <div className="rounded-2xl bg-red-950/95 border border-red-400/70 p-3 text-xs text-red-100 flex items-center justify-between gap-2 shadow-lg">
               <div className="flex items-center gap-2 font-bold">
                 <AlertTriangle className="w-4 h-4 text-red-300 shrink-0" />
                 <span>{actionSyncError}</span>
@@ -690,218 +757,137 @@ export const TeamController: React.FC = () => {
               <button
                 type="button"
                 onClick={clearActionSyncError}
-                className="min-h-[48px] min-w-[48px] flex items-center justify-center rounded-xl hover:bg-red-900 text-red-200 shrink-0 touch-manipulation"
+                className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl hover:bg-red-900 text-red-200 shrink-0 touch-manipulation"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
           )}
-          {/* Header Banner (The Christmas Manor UI Kit) */}
-          <div className="rounded-3xl bg-[#B94B50] border-[3px] border-[#352D45] shadow-[0_7px_0_#352D45] p-4 text-center select-none">
-            <div className="inline-block px-3 py-0.5 rounded-full bg-[#E5B86C] text-[#352D45] border-2 border-[#352D45] font-manor-display text-xs font-extrabold uppercase mb-1">
-              THE CHRISTMAS MANOR • SUB-GM REGISTRATION
+
+          {/* Optional Slot Picker ONLY if device is not yet bound to a team */}
+          {!selectedTeamId && (
+            <div className="rounded-2xl bg-[#241D33]/90 ring-1 ring-white/15 p-3 space-y-2.5">
+              <div className="text-xs font-bold text-[#F6C76A] uppercase tracking-wider">
+                เลือกทีมของคุณ (Team 1 – 4)
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                {TEAM_ORDER.map((tid) => {
+                  const t = teams[tid];
+                  const isSelected = regSlotId === tid;
+                  const isTaken = Boolean(t.isRegistered);
+                  return (
+                    <button
+                      key={tid}
+                      type="button"
+                      onClick={() => handlePickSlot(tid)}
+                      className={`min-h-[72px] p-2.5 rounded-xl text-left transition flex flex-col justify-between touch-manipulation ${
+                        isSelected
+                          ? 'bg-[#3B2A42] ring-2 ring-[#F6C76A]'
+                          : 'bg-[#1B1528]/90 ring-1 ring-white/10 hover:ring-white/25'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between w-full">
+                        <span className="text-xs font-bold text-[#F6C76A]">TEAM {t.number}</span>
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white/10 text-[#E2E8F0]">
+                          {isTaken ? 'ลงทะเบียนแล้ว' : 'ว่าง'}
+                        </span>
+                      </div>
+                      <div className="text-sm font-bold text-[#FFF6EA] truncate mt-1">
+                        {isTaken ? t.name : `Team ${t.number}`}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-            <h1
-              className="font-manor-display text-2xl font-bold text-[#EFE2D2]"
-              style={{ textShadow: '0 3px 0 #352D45' }}
-            >
-              ลงทะเบียนทีมประจำกลุ่ม
-            </h1>
-            <p className="text-xs font-bold text-[#EFE2D2]/90 mt-0.5">
-              1. เลือก Slot ทีม (1-4) • 2. ตั้งชื่อทีม • 3. กด Submit ส่งขึ้นจอใหญ่!
-            </p>
+          )}
+
+          {/* Hero Character Header */}
+          <div className="flex items-end gap-4 px-1 pt-1">
+            <div className="relative w-[116px] h-[126px] shrink-0 flex items-end justify-center">
+              <div
+                aria-hidden="true"
+                className="absolute left-1/2 bottom-1 w-[116px] h-[116px] -ml-[58px] rounded-full blur-md"
+                style={{ background: `radial-gradient(circle, ${teamSlotPalette.glow} 0%, rgba(0,0,0,0) 72%)` }}
+              />
+              <TeamSouthParkAvatar
+                slotNumber={activeSlotTeam.number}
+                className="relative w-[114px] h-[120px] object-contain"
+              />
+            </div>
+            <div className="flex flex-col gap-0.5 pb-2 min-w-0 flex-1">
+              <span className="text-xs font-bold tracking-[0.14em] uppercase text-[#CBD5E1]">
+                TEAM {activeSlotTeam.number}
+              </span>
+              <h1
+                className="font-manor-display text-2xl font-bold leading-tight truncate"
+                style={{ color: teamSlotPalette.color }}
+              >
+                {activeSlotTeam.isRegistered ? activeSlotTeam.name : `Team ${activeSlotTeam.number}`}
+              </h1>
+              <span className="text-xs text-[#94A3B8] truncate">{teamSlotPalette.subtitle}</span>
+            </div>
           </div>
 
-          {/* Step 1: Pick Team Slot ONLY if device is not yet bound to a team (Issue #2: Strict Own-Team Isolation) */}
-          {!selectedTeamId ? (
-          <div className="rounded-3xl bg-[#EFE2D2] text-[#352D45] border-[3px] border-[#352D45] shadow-[0_7px_0_#352D45] p-4">
-            <div className="font-manor-display text-xs uppercase text-[#B94B50] font-extrabold mb-2.5">
-              STEP 1: เลือก SLOT ทีมของคุณ (TEAM 1 - 4)
-            </div>
-            <div className="grid grid-cols-2 gap-2.5">
-              {TEAM_ORDER.map((tid) => {
-                const t = teams[tid];
-                const isSelected = regSlotId === tid;
-                const isTaken = Boolean(t.isRegistered);
-
-                return (
-                  <button
-                    key={tid}
-                    type="button"
-                    onClick={() => handlePickSlot(tid)}
-                    className={`min-h-[104px] p-3 rounded-2xl border-[3px] border-[#352D45] text-left transition-all flex flex-col justify-between touch-manipulation select-none ${
-                      isSelected
-                        ? 'bg-[#E5B86C] text-[#352D45] shadow-[0_4px_0_#352D45] scale-[1.02]'
-                        : isTaken
-                        ? 'bg-[#536B59] text-[#EFE2D2] hover:brightness-110'
-                        : 'bg-white/80 text-[#352D45] hover:bg-white'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between w-full mb-1">
-                      <span
-                        className={`text-xs font-manor-display font-bold px-2 py-0.5 rounded-lg border border-[#352D45] ${
-                          isSelected
-                            ? 'bg-[#352D45] text-[#E5B86C]'
-                            : 'bg-[#352D45] text-[#EFE2D2]'
-                        }`}
-                      >
-                        TEAM {t.number}
-                      </span>
-                      <TeamSouthParkAvatar slotNumber={t.number} className="w-10 h-10" />
-                    </div>
-
-                    <div className="font-manor-display font-bold text-sm truncate">
-                      {isTaken ? `${t.icon} ${t.name}` : 'ว่าง (กดเลือกได้)'}
-                    </div>
-
-                    <div className="mt-1">
-                      {isTaken ? (
-                        <span
-                          className={`inline-block px-2 py-0.5 rounded text-[10px] font-black border border-[#352D45] ${
-                            isSelected ? 'bg-[#536B59] text-[#EFE2D2]' : 'bg-[#EFE2D2] text-[#352D45]'
-                          }`}
-                        >
-                          ✅ พร้อมลุย!
-                        </span>
-                      ) : (
-                        <span
-                          className={`inline-block px-2 py-0.5 rounded text-[10px] font-bold ${
-                            isSelected ? 'bg-[#352D45]/15 text-[#352D45]' : 'bg-[#D8C6B5] text-[#352D45]'
-                          }`}
-                        >
-                          🟢 Slot ว่างอยู่
-                        </span>
-                      )}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Quick Reconnect Button if this slot is already registered */}
-            {activeSlotTeam.isRegistered && (
-              <div className="mt-3 pt-3 border-t border-[#352D45]/20 flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs text-[#3c5041] font-bold">
-                  Slot นี้ลงทะเบียนชื่อ “{activeSlotTeam.name}” แล้ว
-                </span>
+          {/* Single Sleek Dark-Frosted Registration Card */}
+          <form
+            onSubmit={safeSubmitRegistration}
+            className="rounded-[24px] bg-[#241D33]/92 backdrop-blur-md ring-1 ring-white/15 p-4 space-y-4 shadow-[0_18px_40px_rgba(0,0,0,0.45)]"
+          >
+            {/* 1. Team Name Field */}
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <label htmlFor="reg-team-name" className="text-xs font-bold text-[#CBD5E1]">
+                  ชื่อทีม · ขึ้นจอใหญ่ทันที
+                </label>
                 <button
                   type="button"
                   onClick={() => {
-                    handleSelectTeam(regSlotId);
-                    setIsEditingRegistration(false);
+                    const randomName =
+                      funnySampleNames[Math.floor(Math.random() * funnySampleNames.length)];
+                    setRegTeamName(randomName);
                   }}
-                  className="min-h-[48px] px-4 py-2.5 rounded-xl bg-[#536B59] hover:bg-[#435848] text-[#EFE2D2] font-manor-display font-bold text-xs border-2 border-[#352D45] shadow-[0_3px_0_#352D45] shrink-0 touch-manipulation"
+                  className="px-3 py-1.5 rounded-full bg-[#F6C76A]/15 hover:bg-[#F6C76A]/25 text-[#F6C76A] ring-1 ring-[#F6C76A]/35 text-xs font-bold shrink-0 touch-manipulation"
                 >
-                  เข้าควบคุมทีมนี้ต่อทันที ➔
+                  🎲 สุ่มชื่อกวนๆ
                 </button>
               </div>
-            )}
-          </div>
-          ) : (
-          <div className="rounded-3xl bg-[#F3E8D2] text-[#1E1610] border-2 border-[#C89D54] shadow-xl p-4 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-3 min-w-0">
-              <TeamSouthParkAvatar slotNumber={activeSlotTeam.number} className="w-12 h-12 shrink-0" />
-              <div className="min-w-0">
-                <div className="text-[11px] font-black uppercase text-[#4A0E17]">
-                  ทีมของคุณ (ล็อกเฉพาะทีมนี้)
-                </div>
-                <div className="font-manor-display text-lg font-black text-[#1E1610] truncate">
-                  TEAM {activeSlotTeam.number} • {activeSlotTeam.icon} {activeSlotTeam.name}
-                </div>
-              </div>
-            </div>
-            {activeSlotTeam.isRegistered && (
-              <button
-                type="button"
-                onClick={() => setIsEditingRegistration(false)}
-                className="min-h-[44px] px-3.5 py-2 rounded-xl bg-[#4A0E17] text-[#F3E8D2] border border-[#C89D54] font-black text-xs shrink-0 touch-manipulation"
-              >
-                กลับหน้าควบคุม ➔
-              </button>
-            )}
-          </div>
-          )}
-
-          {/* Step 2: Team Name & Icon Registration Form */}
-          <form
-            onSubmit={safeSubmitRegistration}
-            className="rounded-3xl bg-[#EFE2D2] text-[#352D45] border-[3px] border-[#352D45] shadow-[0_7px_0_#352D45] p-4 space-y-3.5"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <span className="font-manor-display text-xs uppercase text-[#B94B50] font-extrabold">
-                STEP 2: ตั้งชื่อทีมสำหรับ TEAM {activeSlotTeam.number}
-              </span>
-              <button
-                type="button"
-                onClick={() => {
-                  const randomName =
-                    funnySampleNames[Math.floor(Math.random() * funnySampleNames.length)];
-                  setRegTeamName(randomName);
-                }}
-                className="min-h-[48px] px-3.5 py-2 rounded-xl bg-[#352D45] hover:bg-[#493e5e] text-[#E5B86C] text-xs font-bold shrink-0 touch-manipulation"
-              >
-                🎲 สุ่มชื่อกวนๆ
-              </button>
-            </div>
-
-            <div>
-              <label className="block text-xs font-extrabold text-[#352D45] mb-1">
-                ชื่อทีมของคุณ (จะเด้งขึ้นจอใหญ่ /display ทันที):
-              </label>
               <input
+                id="reg-team-name"
                 type="text"
                 maxLength={32}
                 value={regTeamName}
                 onFocus={scrollFieldIntoViewOnMobile}
                 onChange={(e) => setRegTeamName(e.target.value)}
                 placeholder={`พิมพ์ชื่อทีมกลุ่มที่ ${activeSlotTeam.number}...`}
-                className="w-full min-h-[48px] px-4 py-3 rounded-2xl bg-white border-[3px] border-[#352D45] focus:border-[#B94B50] text-[#352D45] font-extrabold text-base focus:outline-none touch-manipulation"
+                className="w-full min-h-[48px] px-4 py-3 rounded-2xl bg-[#181324] ring-1 ring-white/15 focus:ring-2 focus:ring-[#F6C76A] text-[#FFF6EA] placeholder:text-[#7A728A] font-bold text-base focus:outline-none touch-manipulation"
               />
             </div>
 
-            <div>
-              <label className="block text-xs font-extrabold text-[#352D45] mb-1.5">
-                เลือกไอคอนประจำกลุ่ม:
-              </label>
-              <div className="grid grid-cols-5 gap-2">
-                {iconOptions.map((ic) => (
-                  <button
-                    key={ic}
-                    type="button"
-                    onClick={() => setRegTeamIcon(ic)}
-                    className={`min-h-[48px] py-2 rounded-xl text-2xl border-2 border-[#352D45] flex items-center justify-center transition touch-manipulation select-none ${
-                      regTeamIcon === ic
-                        ? 'bg-[#E5B86C] scale-105 shadow-[0_3px_0_#352D45]'
-                        : 'bg-white/80 hover:bg-white'
-                    }`}
-                  >
-                    {ic}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-[#352D45]/85 mb-1">
-                สโลแกน / คำขวัญข่มขวัญทีมอื่น (ไม่บังคับ):
+            {/* 2. Optional Slogan Field */}
+            <div className="space-y-1.5">
+              <label htmlFor="reg-team-motto" className="block text-xs font-bold text-[#CBD5E1]">
+                สโลแกนข่มขวัญ · ไม่บังคับ
               </label>
               <input
+                id="reg-team-motto"
                 type="text"
                 maxLength={45}
                 value={regTeamMotto}
                 onFocus={scrollFieldIntoViewOnMobile}
                 onChange={(e) => setRegTeamMotto(e.target.value)}
                 placeholder="เช่น เด็กดื้อพร้อมบวกครามปุส!"
-                className="w-full min-h-[48px] px-3.5 py-2.5 rounded-xl bg-white border-2 border-[#352D45]/60 text-[#352D45] text-base font-bold focus:outline-none focus:border-[#B94B50] touch-manipulation"
+                className="w-full min-h-[46px] px-4 py-2.5 rounded-2xl bg-[#181324] ring-1 ring-white/15 focus:ring-2 focus:ring-[#F6C76A] text-[#FFF6EA] placeholder:text-[#7A728A] font-semibold text-sm focus:outline-none touch-manipulation"
               />
             </div>
 
+            {/* 3. Synced Team Members Pill Cloud */}
             {state.isProfileLocked ? (
-              <div className="rounded-2xl bg-[#4A0E17] border-2 border-[#C89D54] p-4 text-center space-y-2">
-                <div className="text-sm font-black text-[#F3E8D2]">
+              <div className="rounded-2xl bg-[#3A1624] ring-1 ring-[#F6C76A]/50 p-4 text-center space-y-2">
+                <div className="text-sm font-black text-[#FFF6EA]">
                   🔒 เกมเริ่มแล้ว! ชื่อทีมและรายชื่อสมาชิกถูกล็อกถาวร
                 </div>
-                <p className="text-xs text-[#F3E8D2]/80">
+                <p className="text-xs text-[#CBD5E1]">
                   ไม่สามารถแก้ไขชื่อทีมหรือรายชื่อสมาชิกได้ในระหว่างเกม
                 </p>
                 {activeSlotTeam.isRegistered && (
@@ -911,129 +897,132 @@ export const TeamController: React.FC = () => {
                       handleSelectTeam(regSlotId);
                       setIsEditingRegistration(false);
                     }}
-                    className="w-full min-h-[48px] py-3 rounded-xl bg-[#C89D54] text-[#120D0D] font-black text-sm"
+                    className="w-full min-h-[48px] py-3 rounded-xl bg-[#F6C76A] text-[#1D1528] font-black text-sm"
                   >
                     กลับเข้าสู่หน้าควบคุม {getDisplayTeamLabel(activeSlotTeam)} ➔
                   </button>
                 )}
               </div>
             ) : (
-            <div>
-              <label className="block text-xs font-bold text-[#352D45]/85 mb-1.5">
-                รายชื่อสมาชิกในทีม (แตะ ✕ เพื่อลบ หรือพิมพ์เพิ่ม):
-              </label>
-              {(() => {
-                const addMember = () => {
-                  const trimmed = newMemberName.trim();
-                  if (!trimmed || regTeamMembers.length >= 15) return;
-                  const newMember: TeamMember = {
-                    id: `${regSlotId}-m-${Date.now().toString(36)}`,
-                    name: trimmed,
-                    dept: newMemberDept.trim(),
-                    year: newMemberYear.trim(),
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-[#CBD5E1]">
+                    สมาชิกในทีม · {regTeamMembers.length} คน
+                  </span>
+                </div>
+                {(() => {
+                  const addMember = () => {
+                    const trimmed = newMemberName.trim();
+                    if (!trimmed || regTeamMembers.length >= 15) return;
+                    const newMember: TeamMember = {
+                      id: `${regSlotId}-m-${Date.now().toString(36)}`,
+                      name: trimmed,
+                      dept: newMemberDept.trim(),
+                      year: newMemberYear.trim(),
+                    };
+                    hasLocalMemberEditsRef.current = true;
+                    setRegTeamMembers((prev) => [...prev, newMember]);
+                    setNewMemberName('');
+                    setNewMemberDept('');
+                    setNewMemberYear('');
                   };
-                  setRegTeamMembers((prev) => [...prev, newMember]);
-                  setNewMemberName('');
-                  setNewMemberDept('');
-                  setNewMemberYear('');
-                };
-                const removeMember = (idx: number) => {
-                  setRegTeamMembers((prev) => prev.filter((_, i) => i !== idx));
-                };
-                return (
-                  <div className="space-y-2">
-                    <div className="flex flex-wrap gap-1.5 p-2.5 rounded-xl bg-white/90 border-2 border-[#352D45]/40 min-h-[48px]">
-                      {regTeamMembers.length === 0 ? (
-                        <span className="text-xs text-[#352D45]/50 font-bold py-1">
-                          ยังไม่มีสมาชิก — พิมพ์ชื่อ ภาควิชา ปี ด้านล่างแล้วกด + เพิ่ม
-                        </span>
-                      ) : (
-                        regTeamMembers.map((member, idx) => (
-                          <span
-                            key={member.id || `${member.name}-${idx}`}
-                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#4A0E17] text-[#F3E8D2] border border-[#C89D54] text-xs font-bold"
-                          >
-                            <span>{formatMemberTag(member)}</span>
-                            <button
-                              type="button"
-                              onClick={() => removeMember(idx)}
-                              className="text-[#C89D54] hover:text-white font-black px-0.5 cursor-pointer"
-                              aria-label={`ลบ ${member.name}`}
-                            >
-                              ✕
-                            </button>
+                  const removeMember = (idx: number) => {
+                    hasLocalMemberEditsRef.current = true;
+                    setRegTeamMembers((prev) => prev.filter((_, i) => i !== idx));
+                  };
+                  return (
+                    <div className="space-y-2.5">
+                      <div className="flex flex-wrap gap-1.5 p-2.5 rounded-2xl bg-[#181324] ring-1 ring-white/10 min-h-[52px]">
+                        {regTeamMembers.length === 0 ? (
+                          <span className="text-xs text-[#7A728A] font-medium py-1 px-1">
+                            ยังไม่มีสมาชิก — พิมพ์ชื่อด้านล่างแล้วกด + เพิ่มชื่อ
                           </span>
-                        ))
-                      )}
+                        ) : (
+                          regTeamMembers.map((member, idx) => (
+                            <span
+                              key={member.id || `${member.name}-${idx}`}
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#2C243D] text-[#FFF6EA] ring-1 ring-white/15 text-xs font-semibold"
+                            >
+                              <span>{member.name}</span>
+                              <button
+                                type="button"
+                                onClick={() => removeMember(idx)}
+                                className="text-[#F6C76A] hover:text-white font-bold px-0.5 cursor-pointer"
+                                aria-label={`ลบ ${member.name}`}
+                              >
+                                ×
+                              </button>
+                            </span>
+                          ))
+                        )}
+                      </div>
+                      <div className="grid grid-cols-12 gap-1.5">
+                        <input
+                          type="text"
+                          value={newMemberName}
+                          onFocus={scrollFieldIntoViewOnMobile}
+                          onChange={(e) => setNewMemberName(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              addMember();
+                            }
+                          }}
+                          placeholder="ชื่อเล่น"
+                          className="col-span-5 min-h-[44px] px-3 py-2 rounded-xl bg-[#181324] ring-1 ring-white/15 text-[#FFF6EA] placeholder:text-[#7A728A] text-xs font-semibold focus:outline-none focus:ring-[#F6C76A] touch-manipulation"
+                        />
+                        <input
+                          type="text"
+                          value={newMemberDept}
+                          onFocus={scrollFieldIntoViewOnMobile}
+                          onChange={(e) => setNewMemberDept(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              addMember();
+                            }
+                          }}
+                          placeholder="ภาควิชา"
+                          className="col-span-4 min-h-[44px] px-2.5 py-2 rounded-xl bg-[#181324] ring-1 ring-white/15 text-[#FFF6EA] placeholder:text-[#7A728A] text-xs font-semibold focus:outline-none focus:ring-[#F6C76A] touch-manipulation"
+                        />
+                        <input
+                          type="text"
+                          value={newMemberYear}
+                          onFocus={scrollFieldIntoViewOnMobile}
+                          onChange={(e) => setNewMemberYear(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              addMember();
+                            }
+                          }}
+                          placeholder="ปี"
+                          className="col-span-3 min-h-[44px] px-2 py-2 rounded-xl bg-[#181324] ring-1 ring-white/15 text-[#FFF6EA] placeholder:text-[#7A728A] text-xs font-semibold text-center focus:outline-none focus:ring-[#F6C76A] touch-manipulation"
+                        />
+                      </div>
+                      <button
+                        type="button"
+                        onClick={addMember}
+                        className="w-full min-h-[44px] px-4 py-2 rounded-full bg-transparent text-[#F6C76A] ring-1 ring-[#F6C76A]/55 hover:bg-[#F6C76A]/10 font-bold text-xs touch-manipulation"
+                      >
+                        + เพิ่มชื่อ
+                      </button>
                     </div>
-                    <div className="grid grid-cols-12 gap-1.5">
-                      <input
-                        type="text"
-                        value={newMemberName}
-                        onFocus={scrollFieldIntoViewOnMobile}
-                        onChange={(e) => setNewMemberName(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') {
-                            e.preventDefault();
-                            addMember();
-                          }
-                        }}
-                        placeholder="ชื่อ-นามสกุล / ชื่อเล่น"
-                        className="col-span-6 min-h-[48px] px-3 py-2 rounded-xl bg-white border-2 border-[#352D45]/60 text-[#352D45] text-xs sm:text-sm font-bold focus:outline-none focus:border-[#B94B50] touch-manipulation"
-                      />
-                      <input
-                        type="text"
-                        value={newMemberDept}
-                        onFocus={scrollFieldIntoViewOnMobile}
-                        onChange={(e) => setNewMemberDept(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') {
-                            e.preventDefault();
-                            addMember();
-                          }
-                        }}
-                        placeholder="ภาควิชา"
-                        className="col-span-4 min-h-[48px] px-2.5 py-2 rounded-xl bg-white border-2 border-[#352D45]/60 text-[#352D45] text-xs sm:text-sm font-bold focus:outline-none focus:border-[#B94B50] touch-manipulation"
-                      />
-                      <input
-                        type="text"
-                        value={newMemberYear}
-                        onFocus={scrollFieldIntoViewOnMobile}
-                        onChange={(e) => setNewMemberYear(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') {
-                            e.preventDefault();
-                            addMember();
-                          }
-                        }}
-                        placeholder="ปี"
-                        className="col-span-2 min-h-[48px] px-2 py-2 rounded-xl bg-white border-2 border-[#352D45]/60 text-[#352D45] text-xs sm:text-sm font-bold text-center focus:outline-none focus:border-[#B94B50] touch-manipulation"
-                      />
-                    </div>
-                    <button
-                      type="button"
-                      onClick={addMember}
-                      className="w-full min-h-[48px] px-4 py-2 rounded-xl bg-[#4A0E17] text-[#F3E8D2] border-2 border-[#C89D54] font-black text-xs touch-manipulation"
-                    >
-                      + เพิ่มสมาชิก (ชื่อ / ภาควิชา / ปี)
-                    </button>
-                  </div>
-                );
-              })()}
-            </div>
+                  );
+                })()}
+              </div>
             )}
 
+            {/* Sticky Bottom Primary CTA */}
             <button
               type="submit"
               disabled={isSubmittingReg || Boolean(pendingRegistration)}
               onClick={(e) => e.stopPropagation()}
-              className="w-full min-h-[54px] py-4 rounded-2xl bg-[#536B59] hover:bg-[#435848] active:scale-[0.99] disabled:opacity-60 disabled:cursor-not-allowed text-[#EFE2D2] font-manor-display font-bold text-lg border-[3px] border-[#352D45] shadow-[0_5px_0_#352D45] flex items-center justify-center gap-2 transition touch-manipulation select-none"
+              className="w-full min-h-[54px] py-3.5 rounded-2xl bg-[#F6C76A] hover:brightness-105 active:scale-[0.99] disabled:opacity-60 disabled:cursor-not-allowed text-[#1E1629] font-manor-display font-bold text-lg shadow-[0_8px_24px_rgba(246,199,106,0.28)] flex items-center justify-center gap-2 transition touch-manipulation select-none"
             >
               {isSubmittingReg || pendingRegistration ? (
-                <Loader2 className="w-6 h-6 animate-spin text-[#E5B86C]" />
-              ) : (
-                <CheckCircle2 className="w-6 h-6 stroke-[3] text-[#E5B86C]" />
-              )}
+                <Loader2 className="w-5 h-5 animate-spin" />
+              ) : null}
               <span>
                 {pendingRegistration
                   ? pendingRegistration.attempts >= 2
@@ -1041,7 +1030,7 @@ export const TeamController: React.FC = () => {
                     : 'กำลังส่งชื่อทีม...'
                   : isSubmittingReg
                   ? 'กำลังส่งชื่อทีม...'
-                  : 'Submit ส่งชื่อทีมขึ้นจอใหญ่!'}
+                  : 'ส่งชื่อทีมขึ้นจอใหญ่'}
               </span>
             </button>
           </form>
@@ -2908,71 +2897,111 @@ export const TeamController: React.FC = () => {
                   </div>
                 )}
 
-                {/* TOPIC_SELECT: Blind Mystery Gift Boxes 1-5 */}
+                {/* TOPIC_SELECT: 5 Illustrated Colorful Gift Boxes (2-Step Select -> Confirm) */}
                 {tf.phase === 'TOPIC_SELECT' && (
-                  <div className="flex-1 flex flex-col gap-2.5">
+                  <div className="flex-1 flex flex-col">
                     {isSorting ? (
                       <>
-                        <div className="rounded-xl bg-emerald-950/60 border border-emerald-400 p-3 text-center">
-                          <div className="text-sm font-black text-emerald-200">
-                            🎁 ตาทีมคุณเลือกกล่องหมวดปริศนา! (แตะ 2 ครั้งเพื่อยืนยัน)
+                        {/* Krampus Prompt Callout */}
+                        <div className="flex items-end gap-2.5 pt-1 pb-2">
+                          <img
+                            src={KRAMPUS_SPRITES.gift}
+                            alt="ครามปุส"
+                            className="w-[68px] h-[82px] object-contain shrink-0"
+                          />
+                          <div className="px-4 py-2.5 rounded-[18px_18px_18px_4px] bg-[#3B2430] ring-1 ring-white/10">
+                            <div className="text-lg font-bold leading-snug text-[#FFF6EA]">
+                              เลือกกล่องของขวัญ 1 ใบ
+                            </div>
+                            <div className="text-xs text-[#CDBFB0]">
+                              ในกล่องคือหมวดที่ต้องเรียง
+                            </div>
                           </div>
                         </div>
-                        <div className="flex flex-col gap-2">
+
+                        {/* 2-Column Tactile Gift Box Grid */}
+                        <div className="grid grid-cols-2 gap-3 pt-2 content-start flex-1">
                           {datasets.slice(0, 5).map((ds, dIdx) => {
                             const used = tf.usedDatasetIds.includes(ds.id);
-                            const isPendingConfirm = confirmedDatasetId === ds.id;
+                            const chosen = confirmedDatasetId === ds.id;
+                            const [bg, ribbon] = pickBoxColor(dIdx + 1);
                             return (
-                              <SafeActionButton
+                              <button
                                 key={ds.id}
                                 type="button"
                                 disabled={used || isAnyActionPending}
-                                loadingText="กำลังเปิดกล่อง..."
-                                onClick={() => {
-                                  if (!isPendingConfirm) {
-                                    setConfirmedDatasetId(ds.id);
-                                  } else {
-                                    setConfirmedDatasetId(null);
-                                    selectToyFactoryDataset(selectedTeamId, ds.id, dIdx + 1);
-                                  }
-                                }}
-                                className={`p-3.5 rounded-2xl border-2 text-left transition-all ${
+                                aria-pressed={chosen}
+                                onClick={() => setConfirmedDatasetId(chosen ? null : ds.id)}
+                                className={`min-h-[146px] flex flex-col items-center justify-end gap-2.5 px-2 pt-3.5 pb-3 rounded-[20px] transition-all active:scale-[0.97] disabled:cursor-not-allowed touch-manipulation ${
                                   used
-                                    ? 'bg-slate-900/50 border-slate-800 text-slate-500 opacity-55 cursor-not-allowed'
-                                    : isPendingConfirm
-                                    ? 'bg-[#C89D54] border-white text-[#120D0D] shadow-lg'
-                                    : 'bg-[#4A0E17]/80 hover:bg-[#4A0E17] border-[#C89D54] text-[#F3E8D2] active:scale-[0.98]'
+                                    ? 'bg-[#221A2B]/65 opacity-45'
+                                    : chosen
+                                    ? 'bg-[#4A2E38] border-2 border-amber-300 shadow-[0_0_20px_rgba(251,191,36,0.3)]'
+                                    : 'bg-[#2D2238]/90 ring-1 ring-white/15 hover:ring-amber-300/40'
                                 }`}
                               >
-                                <div className="flex items-center justify-between gap-2">
-                                  <span className="font-black text-base">
-                                    🎁 กล่องปริศนาที่ {dIdx + 1}
-                                  </span>
-                                  {used ? (
-                                    <span className="px-2 py-0.5 rounded bg-slate-800 text-[10px] font-bold">
-                                      เปิดแล้ว
-                                    </span>
-                                  ) : isPendingConfirm ? (
-                                    <span className="px-2 py-0.5 rounded bg-[#120D0D] text-[#C89D54] text-[10px] font-black">
-                                      แตะอีกครั้งเพื่อเปิดกล่อง ✓
-                                    </span>
-                                  ) : (
-                                    <span className="text-xs font-bold text-[#F6C76A]">
-                                      ❓ หมวดปริศนา
-                                    </span>
-                                  )}
+                                <div style={{ paddingTop: 22 }}>
+                                  <GiftBox
+                                    n={dIdx + 1}
+                                    bg={used ? '#3E3342' : bg}
+                                    ribbon={used ? '#5B4E60' : ribbon}
+                                    size="88px"
+                                    glow={chosen}
+                                    isOpen={chosen && !used}
+                                  />
                                 </div>
-                              </SafeActionButton>
+                                <span
+                                  className="text-sm font-bold"
+                                  style={{
+                                    color: used ? '#9A8E98' : chosen ? '#FDE68A' : '#E6D8C6',
+                                  }}
+                                >
+                                  {used ? 'เปิดไปแล้ว' : `กล่อง ${dIdx + 1}`}
+                                </span>
+                              </button>
                             );
                           })}
                         </div>
+
+                        {/* Sticky Bottom Gold Confirm CTA */}
+                        {(() => {
+                          const chosenIdx = datasets.slice(0, 5).findIndex((d) => d.id === confirmedDatasetId);
+                          const ready = chosenIdx >= 0;
+                          return (
+                            <SafeActionButton
+                              type="button"
+                              disabled={!ready || isAnyActionPending}
+                              loadingText="กำลังเปิดกล่อง..."
+                              onClick={() => {
+                                if (!ready || !confirmedDatasetId) return;
+                                const id = confirmedDatasetId;
+                                setConfirmedDatasetId(null);
+                                selectToyFactoryDataset(selectedTeamId, id, chosenIdx + 1);
+                              }}
+                              className={`mt-4 mb-1 w-full min-h-[54px] rounded-2xl text-lg font-bold transition touch-manipulation ${
+                                ready
+                                  ? 'bg-[#F6C76A] text-[#1E1629] shadow-[0_8px_24px_rgba(246,199,106,0.3)]'
+                                  : 'bg-[#2B2238] text-[#9A8E98] ring-1 ring-white/10'
+                              }`}
+                            >
+                              {ready ? `เปิดกล่อง ${chosenIdx + 1}` : 'เลือกกล่องของขวัญ 1 ใบ'}
+                            </SafeActionButton>
+                          );
+                        })()}
                       </>
                     ) : (
-                      <div className="flex-1 flex flex-col items-center justify-center rounded-3xl bg-[#2B1B24] border-2 border-[#C89D54] p-6 text-center">
-                        <div className="text-3xl mb-2 animate-bounce">🎁</div>
-                        <h3 className="text-lg font-black text-[#FFF6EA]">
+                      <div className="flex-1 flex flex-col items-center justify-center rounded-3xl bg-[#241D33]/90 ring-1 ring-white/15 p-6 text-center gap-3">
+                        <div className="pt-6">
+                          <GiftBox n="?" bg="#9B4DCA" ribbon="#7CF0C8" size="120px" showBow={false} />
+                        </div>
+                        <h3 className="text-xl font-bold text-[#FFF6EA]">
                           รอ {getDisplayTeamLabel(teams[sortingTeamId], sortingTeamId)} เลือกกล่องปริศนา...
                         </h3>
+                        <p className="text-sm text-[#CDBFB0]">
+                          {isHolding
+                            ? 'พอเปิดกล่อง ทุกคนในทีมจะได้คำตอบในมือถือ จำไว้ให้ดี'
+                            : 'รอดูหมวดบนจอใหญ่ แล้วเตรียมป่วนได้เลย'}
+                        </p>
                       </div>
                     )}
                   </div>
