@@ -189,6 +189,8 @@ export interface AmidakujiState {
   outcomes: AmidakujiOutcome[];
   lanePicks: Partial<Record<TeamId, number>>;
   teamRungs: Partial<Record<TeamId, AmidakujiRung>>;
+  /** Strictly manual Admin-triggered summary screen flag (NEVER auto-advances) */
+  showSummary?: boolean;
 }
 
 export type LastManMinigameId =

@@ -137,6 +137,7 @@ import {
   enterGame4MinigameRules,
   generateHiddenStatementsMap,
   getDeathDiceReadiness,
+  openAmidakujiSummary,
   resolveGame4Minigame,
   resolveGame4Part2Round,
   startGame4Part2Escape,
@@ -935,6 +936,7 @@ interface GameContextValue {
   enterLastManMinigame: () => void;
   rollKrampusDeathDice: () => void;
   revealLastManMinigame: () => void;
+  openLastManAmidakujiSummary: () => void;
   advanceFromLastManMinigame: () => void;
   triggerLastManFreezeWarning: () => void;
   startLastManPart2Escape: () => void;
@@ -5288,6 +5290,12 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     });
   }, [commitState, getAuthoritativeNow]);
 
+  const openLastManAmidakujiSummary = useCallback(() => {
+    const now = getAuthoritativeNow();
+    soundFX.playReveal();
+    commitState((prev) => openAmidakujiSummary(prev, now));
+  }, [commitState, getAuthoritativeNow]);
+
   const startLastManPart2Escape = useCallback(() => {
     const now = getAuthoritativeNow();
     soundFX.playReveal();
@@ -6466,6 +6474,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         enterLastManMinigame,
         rollKrampusDeathDice,
         revealLastManMinigame,
+        openLastManAmidakujiSummary,
         advanceFromLastManMinigame,
         triggerLastManFreezeWarning,
         startLastManPart2Escape,

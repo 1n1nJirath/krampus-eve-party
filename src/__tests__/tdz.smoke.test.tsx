@@ -98,6 +98,7 @@ vi.mock('../context/GameContext', () => ({
     enterLastManMinigame: noop,
     rollKrampusDeathDice: noop,
     revealLastManMinigame: noop,
+    openLastManAmidakujiSummary: noop,
     advanceFromLastManMinigame: noop,
     triggerLastManFreezeWarning: noop,
     startLastManPart2Escape: noop,

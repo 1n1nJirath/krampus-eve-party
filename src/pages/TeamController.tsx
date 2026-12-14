@@ -61,6 +61,7 @@ import {
   AMIDAKUJI_SPECTATOR_COLS,
   canPlaceAmidakujiRung,
   getCombinedAmidakujiRungs,
+  traceAmidakujiPath,
 } from '../logic/amidakuji';
 import { cleanPart2ClueText, getPart2EligibleIndices, getPart2Statements } from '../logic/game4';
 import { getQuestionsForMode } from '../logic/questionModeLogic';
@@ -4038,7 +4039,7 @@ export const TeamController: React.FC = () => {
                         <div className="rounded-3xl bg-[#1D1218] border-2 border-[#C89D54] p-4 space-y-3">
                           <div className="text-center space-y-0.5">
                             <h3 className="text-base font-black text-[#F6C76A]">
-                              🪜 เลือกเส้นออกสตาร์ตฝั่งซ้าย (#1 บน ➔ #6 ล่าง)
+                              🪜 เลือกเสาเริ่มต้นด้านบน (#1 ซ้าย ➔ #6 ขวา)
                             </h3>
                             <p className="text-[11px] font-bold text-[#E6D8C6]/80">
                               เรียงตรงกับจอใหญ่ซ้ายไปขวาทุกเส้น!
@@ -4580,7 +4581,69 @@ export const TeamController: React.FC = () => {
                 )}
 
                 {/* PART1_MINIGAME_REVEAL / PART1_GREED_TAX */}
-                {(lms.phase === 'PART1_MINIGAME_REVEAL' || lms.phase === 'PART1_GREED_TAX') && (
+                {(lms.phase === 'PART1_MINIGAME_REVEAL' || lms.phase === 'PART1_GREED_TAX') && (() => {
+                  if (
+                    lms.phase === 'PART1_MINIGAME_REVEAL' &&
+                    lms.activeMinigame === 'AMIDAKUJI' &&
+                    lms.amidakuji?.showSummary
+                  ) {
+                    const myLane = lms.amidakuji.lanePicks?.[selectedTeamId];
+                    const allRungs = getCombinedAmidakujiRungs(
+                      lms.amidakuji.rungs,
+                      lms.amidakuji.teamRungs
+                    );
+                    const traced =
+                      typeof myLane === 'number'
+                        ? traceAmidakujiPath(myLane, allRungs, lms.amidakuji.outcomes)
+                        : null;
+                    return (
+                      <div className="flex-1 flex flex-col items-center justify-center rounded-3xl bg-[#1A0E16] border-2 border-[#C89D54] p-6 text-center gap-3 shadow-2xl">
+                        <div className="text-xs font-mono font-black text-[#F6C76A] uppercase tracking-widest">
+                          📊 สรุปผลบันไดผี · ของทีมคุณ
+                        </div>
+                        {traced ? (
+                          <>
+                            <div className="text-4xl">
+                              {traced.outcome === 'EXECUTE'
+                                ? '💀'
+                                : traced.outcome === 'JACKPOT_300'
+                                ? '👑'
+                                : '🕯️'}
+                            </div>
+                            <div className="text-lg font-black text-[#FFF6EA]">
+                              เสา #{traced.startLane} ➔ ช่อง #{traced.endLane}
+                            </div>
+                            <div
+                              className={`px-4 py-2 rounded-2xl border-2 text-lg font-black ${
+                                traced.outcome === 'EXECUTE'
+                                  ? 'bg-rose-950/90 border-rose-400 text-rose-200'
+                                  : traced.outcome === 'JACKPOT_300'
+                                  ? 'bg-amber-950/90 border-[#F6C76A] text-[#FDE68A]'
+                                  : 'bg-emerald-950/90 border-emerald-400 text-emerald-200'
+                              }`}
+                            >
+                              {traced.outcome === 'EXECUTE'
+                                ? '💀 โดนกับดัก · -1 ❤️'
+                                : traced.outcome === 'JACKPOT_300'
+                                ? '👑 แจ็กพอต · +300 ฿'
+                                : '🕯️ รอดปลอดภัย · +150 ฿'}
+                            </div>
+                          </>
+                        ) : (
+                          <>
+                            <div className="text-4xl">🛡️</div>
+                            <div className="text-lg font-black text-[#FFF6EA]">
+                              ทีมคุณอยู่นอกลานประหาร
+                            </div>
+                            <div className="px-4 py-1.5 rounded-2xl bg-slate-900 border border-slate-600 text-sm font-black text-slate-200">
+                              รอดปลอดภัย (0 ❤️)
+                            </div>
+                          </>
+                        )}
+                      </div>
+                    );
+                  }
+                  return (
                   <div className="flex-1 flex flex-col items-center justify-center rounded-3xl bg-slate-900 border-2 border-amber-400/60 p-6 text-center gap-2">
                     <div className="text-4xl">
                       {lms.phase === 'PART1_GREED_TAX' ? '💸' : '⚖️'}
@@ -4591,7 +4654,8 @@ export const TeamController: React.FC = () => {
                         : 'เฉลยผลลานประหารบนจอใหญ่แล้ว!'}
                     </h3>
                   </div>
-                )}
+                  );
+                })()}
 
                 {/* PART2: SELECT / DON'T SELECT ("เลือกเฉพาะข้อที่ใช่" — Living [0,1], Ghost [0,1,2]) */}
                 {(lms.phase === 'PART2_CLUE' ||

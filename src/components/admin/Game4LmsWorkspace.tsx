@@ -35,6 +35,7 @@ export const Game4LmsWorkspace: React.FC<Game4LmsWorkspaceProps> = ({ onGoToFina
     enterLastManMinigame,
     rollKrampusDeathDice,
     revealLastManMinigame,
+    openLastManAmidakujiSummary,
     advanceFromLastManMinigame,
     startLastManPart2Escape,
     openLastManPart2Question,
@@ -418,6 +419,14 @@ export const Game4LmsWorkspace: React.FC<Game4LmsWorkspaceProps> = ({ onGoToFina
                   } else if (lms.phase === 'PART1_MINIGAME') {
                     p1NextLabel = '▶ เฉลยมินิเกม & ตัดสิน ❤️';
                     p1NextAction = revealLastManMinigame;
+                  } else if (
+                    lms.phase === 'PART1_MINIGAME_REVEAL' &&
+                    lms.activeMinigame === 'AMIDAKUJI' &&
+                    lms.amidakuji &&
+                    !lms.amidakuji.showSummary
+                  ) {
+                    p1NextLabel = '📊 เปิดหน้าสรุปผล (ใครโดนอะไร)';
+                    p1NextAction = openLastManAmidakujiSummary;
                   } else if (
                     lms.phase === 'PART1_MINIGAME_REVEAL' ||
                     (lms.phase === 'PART1_TRIVIA_REVEAL' && !lms.activeMinigame)

@@ -689,7 +689,7 @@ export function enterGame4AutoMinigame(
         }
       }
     }
-    lms.amidakuji = { rungs, outcomes, lanePicks: {}, teamRungs };
+    lms.amidakuji = { rungs, outcomes, lanePicks: {}, teamRungs, showSummary: false };
   } else {
     lms.amidakuji = undefined;
   }
@@ -825,6 +825,8 @@ export function resolveGame4Minigame(
       else if (traced.outcome === 'JACKPOT_300') survive(tid, 300);
       else survive(tid, 150);
     });
+    // Strictly keep showSummary = false on reveal; Admin manually opens the Summary screen
+    lms.amidakuji.showSummary = false;
   } else if (mg === 'DARE_VOTE') {
     const nonFloorTeams = active.filter((tid) => !kfTeams.includes(tid));
     let execCount = 0;
@@ -913,6 +915,25 @@ export function resolveGame4Minigame(
   next.round.timerStartedAt = null;
   next.round.timerEndAt = null;
   next.round.timerRemainingMs = 0;
+  next.updatedAt = now;
+  return next;
+}
+
+/**
+ * Strictly manual Admin transition to display the Amidakuji round summary (`ใครโดนอะไร`).
+ * Never triggered by timers or auto-advance.
+ */
+export function openAmidakujiSummary(
+  state: KrampusGameState,
+  now: number = Date.now()
+): KrampusGameState {
+  const next = cloneGameState(state);
+  const lms = next.round.lastMan;
+  if (!lms || !lms.amidakuji) return next;
+  lms.amidakuji = {
+    ...lms.amidakuji,
+    showSummary: true,
+  };
   next.updatedAt = now;
   return next;
 }

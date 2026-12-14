@@ -91,6 +91,7 @@ function sanitizeLastManState(
         srcAm?.teamRungs && typeof srcAm.teamRungs === 'object'
           ? { ...srcAm.teamRungs }
           : {},
+      showSummary: Boolean(srcAm?.showSummary),
     };
   }
 

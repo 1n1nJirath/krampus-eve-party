@@ -7,6 +7,7 @@ import {
   enterGame4AutoMinigame,
   enterGame4MinigamePoster,
   getDefaultPart2KrampusSpeed,
+  openAmidakujiSummary,
   resolveGame4Minigame,
   resolveGame4Part2Round,
   selectNextDareWheelSlice,
@@ -585,5 +586,56 @@ describe('Game 4 Forensic Matrix (RTDB Round-Trip, Spoilers, Poisoned Wine, Race
       used = nextUsedIds;
     }
     expect(seen.size).toBe(DARE_WHEEL_SLICES.length);
+  });
+
+  it('Case 9: Vertical Amidakuji stays on board after reveal (never auto-advances) and renders manual Summary only when Admin triggers openAmidakujiSummary', () => {
+    let state = makeGame4Base();
+    state.round.lastMan!.activeMinigame = 'AMIDAKUJI';
+    state.round.lastMan!.teamStates.team1.inKillingFloor = true;
+    state.round.lastMan!.teamStates.team2.inKillingFloor = true;
+    state.round.lastMan!.teamStates.team3.inKillingFloor = false;
+    state.round.lastMan!.teamStates.team4.inKillingFloor = false;
+    state = enterGame4AutoMinigame(state, 10_000, 30);
+    applyLmsMinigameAction(state, 'team1', { subType: 'AMIDAKUJI_PICK_LANE', lane: 1 }, 10_500);
+    applyLmsMinigameAction(state, 'team2', { subType: 'AMIDAKUJI_PICK_LANE', lane: 4 }, 10_600);
+
+    // Reveal does NOT auto-open summary
+    const revealed = resolveGame4Minigame(state, 12_000, () => 0);
+    expect(revealed.round.lastMan!.phase).toBe('PART1_MINIGAME_REVEAL');
+    expect(revealed.round.lastMan!.amidakuji?.showSummary).toBe(false);
+
+    const boardHtml = renderToStaticMarkup(
+      React.createElement(AmidakujiBoard, {
+        amidakuji: revealed.round.lastMan!.amidakuji!,
+        isRevealed: true,
+        teams: revealed.teams,
+      })
+    );
+    expect(boardHtml).toContain('บันไดผี 6 เสาแนวตั้ง');
+    expect(boardHtml).not.toContain('สรุปผลบันไดผี');
+
+    // Manual Admin trigger opens Summary cleanly and survives RTDB round-trip < 3 KB
+    const summaryState = openAmidakujiSummary(revealed, 15_000);
+    expect(summaryState.round.lastMan!.amidakuji?.showSummary).toBe(true);
+    const syncedSummary = simulateRtdbRoundTrip(summaryState);
+    expect(syncedSummary.round.lastMan!.amidakuji?.showSummary).toBe(true);
+    expect(
+      new TextEncoder().encode(JSON.stringify(stripStaticDataForSync(summaryState))).length
+    ).toBeLessThan(3072);
+
+    const summaryHtml = renderToStaticMarkup(
+      React.createElement(AmidakujiBoard, {
+        amidakuji: syncedSummary.round.lastMan!.amidakuji!,
+        isRevealed: true,
+        teams: syncedSummary.teams,
+      })
+    );
+    expect(summaryHtml).toContain('สรุปผลบันไดผี');
+    expect(summaryHtml).toContain('Team 1');
+    expect(summaryHtml).toContain('Team 2');
+    expect(summaryHtml).toContain('Team 3');
+    expect(summaryHtml).toContain('Team 4');
+    expect(summaryHtml).toContain('เสา #1');
+    expect(summaryHtml).toContain('เสา #4');
   });
 });
