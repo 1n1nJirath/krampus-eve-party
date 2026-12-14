@@ -105,7 +105,7 @@ export const TeamController: React.FC = () => {
     lmsUseJetpack,
     sendPlayerHeartbeat,
   } = useGame();
-  const { round, teams, submissions, buzzerQueue } = state;
+  const { round, teams, submissions = {}, buzzerQueue = [] } = state;
 
   const [urgentNowMs, setUrgentNowMs] = useState<number>(() => getAuthoritativeNow());
   useEffect(() => {
@@ -1046,9 +1046,10 @@ export const TeamController: React.FC = () => {
     );
   }
 
-  const team = teams[selectedTeamId];
-  const mySubmission = submissions[selectedTeamId];
-  const myBuzzerEntry = buzzerQueue.find((b) => b.teamId === selectedTeamId);
+  const team = teams?.[selectedTeamId];
+  if (!team) return null;
+  const mySubmission = submissions?.[selectedTeamId];
+  const myBuzzerEntry = (buzzerQueue || []).find((b) => b.teamId === selectedTeamId);
   const isRoundActive = round.status === 'ACTIVE';
   const isRevealed = round.status === 'REVEALED';
   const isEightDoorsGame = round.gameStage === 'POLL_MINE' && round.inputMode === 'MODE_A_CHOICE';
@@ -4427,10 +4428,10 @@ export const TeamController: React.FC = () => {
                           {lockedChoice ? (
                             <div className="rounded-2xl bg-emerald-950/75 border-2 border-emerald-400 p-4 text-center space-y-1">
                               <div className="text-lg font-black text-emerald-200">
-                                🔒 ยืนยันแล้ว: {lockedChoice === 'SPLIT' ? '🤝 SPLIT' : '🗡️ STEAL'}
+                                🔒 ยืนยันเลือก {lockedChoice === 'SPLIT' ? '🤝 SPLIT' : '🗡️ STEAL'} แล้ว
                               </div>
                               <div className="text-xs font-bold text-emerald-100/80">
-                                รอเฉลยพร้อมกันบนจอใหญ่...
+                                รอเปิดผลบนจอใหญ่...
                               </div>
                             </div>
                           ) : (
@@ -4578,7 +4579,7 @@ export const TeamController: React.FC = () => {
                     state.lastManPart2Questions && state.lastManPart2Questions.length > 0
                       ? state.lastManPart2Questions
                       : getQuestionsForMode(state.gameMode || 'live').lastManPart2Questions;
-                  const p2Q = p2List[lms.part2QuestionIndex % p2List.length];
+                  const p2Q = p2List[(lms.part2QuestionIndex ?? 0) % p2List.length];
                   const statements = getPart2Statements(p2Q);
                   const isGhostRole = Boolean(myState.isGhost);
                   const eligibleIndices = getPart2EligibleIndices(isGhostRole);

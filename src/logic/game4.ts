@@ -664,26 +664,33 @@ export function resolveGame4Minigame(
     });
   } else if (mg === 'SPLIT_OR_STEAL') {
     const stealers = kfTeams.filter((tid) => lms.splitStealPicks?.[tid] === 'STEAL');
+    const splitters = kfTeams.filter((tid) => lms.splitStealPicks?.[tid] === 'SPLIT');
+
+    // Case A (ALL_SPLIT): 0 stealers -> split 300฿ pot (+150฿ for 2 teams, +100฿ for 3-4 teams)
+    // Case B (MIXED): exactly 1 stealer & >=1 splitter -> sole stealer takes +300฿, splitters lose -1❤️
+    // Case C (ALL_STEAL / Pot Bust): 2+ stealers (or 1 stealer with 0 splitters) -> ALL lose -1❤️ & 0฿
     const outcome: SplitStealOutcome =
       stealers.length === 0
         ? 'ALL_SPLIT'
-        : stealers.length === kfTeams.length && kfTeams.length > 1
-        ? 'ALL_STEAL'
-        : 'MIXED';
+        : stealers.length === 1 && splitters.length >= 1
+        ? 'MIXED'
+        : 'ALL_STEAL';
     lms.splitStealOutcome = outcome;
 
     if (outcome === 'ALL_SPLIT') {
+      const splitShare = kfTeams.length >= 3 ? 100 : 150;
       kfTeams.forEach((tid) => {
-        if (lms.splitStealPicks?.[tid] === 'SPLIT') survive(tid, 150);
+        if (lms.splitStealPicks?.[tid] === 'SPLIT') survive(tid, splitShare);
         else hurt(tid);
       });
-    } else if (outcome === 'ALL_STEAL') {
-      kfTeams.forEach((tid) => hurt(tid));
-    } else {
+    } else if (outcome === 'MIXED') {
       kfTeams.forEach((tid) => {
         if (lms.splitStealPicks?.[tid] === 'STEAL') survive(tid, 300);
         else hurt(tid);
       });
+    } else {
+      // 2+ stealers collide -> pot busts! Everyone on Killing Floor gets 0฿ and -1❤️
+      kfTeams.forEach((tid) => hurt(tid));
     }
 
     // Approach 1 Spectator Prediction (+100 ฿ on exact match)

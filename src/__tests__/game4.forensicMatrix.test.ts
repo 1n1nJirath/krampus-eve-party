@@ -11,6 +11,7 @@ import {
 } from '../logic/game4';
 import { applyLmsMinigameAction } from '../logic/lastManLogic';
 import { sanitizeGameState } from '../logic/sanitizeState';
+import { getPlayerRulesForRound } from '../logic/adminFlowLogic';
 import {
   applyPlayerAction,
   getCanonicalRoundId,
@@ -364,5 +365,99 @@ describe('Game 4 Forensic Matrix (RTDB Round-Trip, Spoilers, Poisoned Wine, Race
     const strippedMg = simulateRtdbRoundTrip(mgState);
     const resolvedMg = resolveGame4Minigame(strippedMg, 35_000, () => 0);
     expect(resolvedMg.round.lastMan!.phase).toBe('PART1_MINIGAME_REVEAL');
+  });
+
+  it('Case 5: Split or Steal confirm syncs during PART1_MINIGAME, write-once locks, and 2/3/4-team scoring + rules', () => {
+    const makeSplitState = (kfIds: Array<'team1' | 'team2' | 'team3' | 'team4'>) => {
+      let s = makeGame4Base();
+      s.teamSessionTokens = { team1: 'T1', team2: 'T2', team3: 'T3', team4: 'T4' };
+      (['team1', 'team2', 'team3', 'team4'] as const).forEach((tid) => {
+        s.teams[tid].coins = 1000;
+        s.round.lastMan!.teamStates[tid].hearts = 3;
+        s.round.lastMan!.teamStates[tid].inKillingFloor = kfIds.includes(tid);
+      });
+      s.round.lastMan!.activeMinigame = 'SPLIT_OR_STEAL';
+      s = enterGame4AutoMinigame(s, 10_000, 30);
+      return s;
+    };
+
+    // (a) 3 SPLIT -> +100 ฿ each, 0 ♥ + verify STATE_SYNC preserves splitStealPicks BEFORE reveal!
+    let sAllSplit = makeSplitState(['team1', 'team2', 'team3']);
+    const rConfirm = applyPlayerAction(
+      sAllSplit,
+      {
+        type: 'LMS_MINIGAME_ACTION',
+        teamId: 'team1',
+        payload: { subType: 'SPLIT_STEAL', choice: 'SPLIT' },
+        clientTimestamp: 11_000,
+        actionId: 'ss-act-1',
+        roundId: getCanonicalRoundId(sAllSplit),
+        teamToken: 'T1',
+      },
+      11_050
+    );
+    expect(rConfirm.status).toBe('APPLIED');
+    // Crucial: compact STATE_SYNC MUST include splitStealPicks during PART1_MINIGAME so /play shows locked receipt!
+    const syncedDuringPlay = simulateRtdbRoundTrip(rConfirm.nextState);
+    expect(syncedDuringPlay.round.lastMan?.splitStealPicks?.team1).toBe('SPLIT');
+
+    // Write-once lock prevents changing SPLIT -> STEAL
+    const rOverwrite = applyPlayerAction(
+      rConfirm.nextState,
+      {
+        type: 'LMS_MINIGAME_ACTION',
+        teamId: 'team1',
+        payload: { subType: 'SPLIT_STEAL', choice: 'STEAL' },
+        clientTimestamp: 11_100,
+        actionId: 'ss-act-2',
+        roundId: getCanonicalRoundId(rConfirm.nextState),
+        teamToken: 'T1',
+      },
+      11_150
+    );
+    expect(rOverwrite.status).toBe('REJECTED');
+
+    sAllSplit = rConfirm.nextState;
+    applyLmsMinigameAction(sAllSplit, 'team2', { subType: 'SPLIT_STEAL', choice: 'SPLIT' }, 11_200);
+    applyLmsMinigameAction(sAllSplit, 'team3', { subType: 'SPLIT_STEAL', choice: 'SPLIT' }, 11_300);
+    sAllSplit = resolveGame4Minigame(sAllSplit, 12_000, () => 0);
+    expect(sAllSplit.round.lastMan!.splitStealOutcome).toBe('ALL_SPLIT');
+    expect(sAllSplit.teams.team1.coins).toBe(1100);
+    expect(sAllSplit.teams.team2.coins).toBe(1100);
+    expect(sAllSplit.teams.team3.coins).toBe(1100);
+    expect(sAllSplit.round.lastMan!.teamStates.team1.hearts).toBe(3);
+
+    // (b) 1 STEAL + 2 SPLIT -> sole stealer +300 ฿ (0 ♥), splitters 0 ฿ (-1 ♥)
+    let sOneSteal = makeSplitState(['team1', 'team2', 'team3']);
+    applyLmsMinigameAction(sOneSteal, 'team1', { subType: 'SPLIT_STEAL', choice: 'STEAL' }, 11_000);
+    applyLmsMinigameAction(sOneSteal, 'team2', { subType: 'SPLIT_STEAL', choice: 'SPLIT' }, 11_100);
+    applyLmsMinigameAction(sOneSteal, 'team3', { subType: 'SPLIT_STEAL', choice: 'SPLIT' }, 11_200);
+    sOneSteal = resolveGame4Minigame(sOneSteal, 12_000, () => 0);
+    expect(sOneSteal.round.lastMan!.splitStealOutcome).toBe('MIXED');
+    expect(sOneSteal.teams.team1.coins).toBe(1300);
+    expect(sOneSteal.round.lastMan!.teamStates.team1.hearts).toBe(3);
+    expect(sOneSteal.teams.team2.coins).toBe(1000);
+    expect(sOneSteal.round.lastMan!.teamStates.team2.hearts).toBe(2);
+    expect(sOneSteal.teams.team3.coins).toBe(1000);
+    expect(sOneSteal.round.lastMan!.teamStates.team3.hearts).toBe(2);
+
+    // (c) 2 STEAL + 1 SPLIT -> pot busts! ALL get 0 ฿ and -1 ♥ (nobody gets +300 ฿!)
+    let sTwoSteal = makeSplitState(['team1', 'team2', 'team3']);
+    applyLmsMinigameAction(sTwoSteal, 'team1', { subType: 'SPLIT_STEAL', choice: 'STEAL' }, 11_000);
+    applyLmsMinigameAction(sTwoSteal, 'team2', { subType: 'SPLIT_STEAL', choice: 'STEAL' }, 11_100);
+    applyLmsMinigameAction(sTwoSteal, 'team3', { subType: 'SPLIT_STEAL', choice: 'SPLIT' }, 11_200);
+    sTwoSteal = resolveGame4Minigame(sTwoSteal, 12_000, () => 0);
+    expect(sTwoSteal.round.lastMan!.splitStealOutcome).toBe('ALL_STEAL');
+    expect(sTwoSteal.teams.team1.coins).toBe(1000);
+    expect(sTwoSteal.teams.team2.coins).toBe(1000);
+    expect(sTwoSteal.teams.team3.coins).toBe(1000);
+    expect(sTwoSteal.round.lastMan!.teamStates.team1.hearts).toBe(2);
+    expect(sTwoSteal.round.lastMan!.teamStates.team2.hearts).toBe(2);
+    expect(sTwoSteal.round.lastMan!.teamStates.team3.hearts).toBe(2);
+
+    // Rules modal returns explicit 2/3/4-team Split or Steal rules
+    const rules = getPlayerRulesForRound(sTwoSteal.round);
+    expect(rules.title).toContain('Split or Steal');
+    expect(rules.howToPlay.join(' ')).toContain('2 ทีมขึ้นไป');
   });
 });

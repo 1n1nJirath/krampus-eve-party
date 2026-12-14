@@ -1950,7 +1950,7 @@ export const ProjectorDisplay: React.FC = () => {
                               const rewardBadge = !isRev
                                 ? null
                                 : outcome === 'ALL_SPLIT'
-                                ? { text: '+150 ฿', positive: true }
+                                ? { text: kfOrPicked.length >= 3 ? '+100 ฿' : '+150 ฿', positive: true }
                                 : outcome === 'ALL_STEAL'
                                 ? { text: '-1 ❤️', positive: false }
                                 : pick === 'STEAL'

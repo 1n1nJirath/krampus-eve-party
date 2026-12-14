@@ -886,15 +886,13 @@ export function stripStaticDataForSync(state: KrampusGameState): CompactSyncStat
             ...(isLmsMinigameRevealed && lms.poisonedChalices?.length
               ? { poisonedChalices: lms.poisonedChalices }
               : {}),
-            ...(isLmsMinigameRevealed && lms.chalicePicks && Object.keys(lms.chalicePicks).length
+            ...(lms.chalicePicks && Object.keys(lms.chalicePicks).length
               ? { chalicePicks: lms.chalicePicks }
               : {}),
-            ...(isLmsMinigameRevealed &&
-            lms.splitStealPicks &&
-            Object.keys(lms.splitStealPicks).length
+            ...(lms.splitStealPicks && Object.keys(lms.splitStealPicks).length
               ? { splitStealPicks: lms.splitStealPicks }
               : {}),
-            ...(isLmsMinigameRevealed && lms.dareVotes && Object.keys(lms.dareVotes).length
+            ...(lms.dareVotes && Object.keys(lms.dareVotes).length
               ? { dareVotes: lms.dareVotes }
               : {}),
             ...(lms.krampusDiceRoll !== null && lms.krampusDiceRoll !== undefined

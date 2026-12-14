@@ -434,16 +434,31 @@ describe('TDZ & Render Smoke Test across /admin and /display', () => {
     expect(renderToStaticMarkup(<TeamController />)).toBeTruthy();
     expect(renderToStaticMarkup(<MonitorSidebar />)).toBeTruthy();
 
-    // 2. PART2_QUESTION -> PART2_REVEAL -> CHAMPION
-    for (const phase of ['PART2_QUESTION', 'PART2_REVEAL', 'CHAMPION'] as const) {
+    // 2. PART2_CLUE -> PART2_QUESTION -> PART2_REVEAL -> CHAMPION rendered separately as team1, team2, team3, team4
+    for (const phase of ['PART2_CLUE', 'PART2_QUESTION', 'PART2_REVEAL', 'CHAMPION'] as const) {
       const p2 = structuredClone(mockState);
+      p2.teams.team1.isRegistered = true;
+      p2.teams.team2.isRegistered = true;
+      p2.teams.team3.isRegistered = true;
+      p2.teams.team4.isRegistered = true;
       p2.round.lastMan!.phase = phase;
-      p2.round.lastMan!.winnerTeamId = phase === 'CHAMPION' ? 'team1' : null;
+      p2.round.lastMan!.winnerTeamId = phase === 'CHAMPION' ? 'team2' : null;
       mockState = roundTrip(p2);
 
       expect(renderToStaticMarkup(<ProjectorDisplay />)).toBeTruthy();
-      expect(renderToStaticMarkup(<TeamController />)).toBeTruthy();
       expect(renderToStaticMarkup(<MonitorSidebar />)).toBeTruthy();
+
+      for (const teamNum of [1, 2, 3, 4] as const) {
+        (globalThis as unknown as { window?: unknown }).window = {
+          location: { search: `?team=${teamNum}`, href: `http://localhost/play?team=${teamNum}` },
+          history: { replaceState: noop },
+          addEventListener: noop,
+          removeEventListener: noop,
+          setTimeout,
+          clearTimeout,
+        };
+        expect(renderToStaticMarkup(<TeamController />)).toBeTruthy();
+      }
     }
   });
 });

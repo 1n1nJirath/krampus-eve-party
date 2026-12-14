@@ -575,13 +575,14 @@ describe('Suite 8: Host-Authoritative Realtime Sync & Monotonic Versioning', () 
     expect(liveClient.round.toyFactory?.revealSlots[0].verdict).toBeUndefined();
     expect(liveClient.toyFactoryDatasets?.[0].items[0].realValue).toBe('');
 
-    // Game 4 trivia correctKey & secret minigame choices stripped during ACTIVE
+    // Game 4 trivia correctKey & secret poisonedChalices stripped during ACTIVE
+    // (while chalicePicks & splitStealPicks sync so /play locks immediately & /display shows 🔒 เลือกแล้ว)
     expect(liveClient.round.correctChoices).toEqual([]);
     expect(liveClient.lastManPart1Questions?.[0].correctKey).toBe('');
     expect(liveClient.lastManPart2Questions?.[0].correctKey).toBe('');
     expect(liveClient.round.lastMan?.poisonedChalices).toEqual([]);
-    expect(liveClient.round.lastMan?.chalicePicks).toEqual({});
-    expect(liveClient.round.lastMan?.splitStealPicks).toEqual({});
+    expect(liveClient.round.lastMan?.chalicePicks).toEqual({ team1: 2 });
+    expect(liveClient.round.lastMan?.splitStealPicks).toEqual({ team2: 'STEAL' });
 
     // Now Host triggers REVEAL -> all answer keys are present
     const revealedHost = structuredClone(state);
