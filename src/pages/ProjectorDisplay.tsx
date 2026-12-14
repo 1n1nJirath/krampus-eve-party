@@ -1927,21 +1927,21 @@ export const ProjectorDisplay: React.FC = () => {
                       const isTie = execCount === spareCount;
 
                       return (
-                        <div className="flex-1 flex flex-col justify-center items-center text-center space-y-5 px-4">
-                          <div className="font-manor-display text-4xl md:text-6xl font-bold text-[#F6C76A]">
+                        <div className="flex-1 min-h-0 flex flex-col justify-center items-center text-center gap-2 px-4 overflow-hidden">
+                          <div className="font-manor-display text-3xl md:text-5xl font-bold text-[#F6C76A] shrink-0">
                             ⚖️ โหวตประหาร vs ปล่อยรอด
                           </div>
                           {lms.dareTieBreakerActive ? (
-                            <div className="w-full max-w-4xl flex flex-col items-center gap-3">
-                              <div className="text-[#FCA5A5] font-black text-xl md:text-2xl">
-                                ⚖️ ผลโหวตเสมอ ({spareCount} vs {execCount})! ครามปุสหมุนกงล้อวัดดวงชี้ชะตา!
+                            <div className="w-full flex-1 min-h-0 flex flex-col items-center justify-center gap-1">
+                              <div className="text-[#FCA5A5] font-black text-lg md:text-2xl shrink-0">
+                                ⚖️ ผลโหวตเสมอ ({spareCount} vs {execCount})! ครามปุสหมุนกงล้อชี้ชะตา!
                               </div>
                               <DarevoteTrollWheel
                                 teamLabel={
                                   active
                                     .filter((tid) => Boolean(lms.dareTieBreakResults?.[tid]) || (!(lms.teamStates?.[tid]?.isGhost) && Boolean(lms.teamStates?.[tid]?.inKillingFloor)))
                                     .map((tid) => getDisplayTeamLabel(teams[tid], tid))
-                                    .join(' · ') || 'ทีมบนลานประหาร'
+                                    .join(' • ') || 'ทีมบนลานประหาร'
                                 }
                                 activeSliceId={lms.activeDareWheelSliceId}
                                 settledResult={

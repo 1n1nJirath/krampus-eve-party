@@ -12,9 +12,14 @@ interface DarevoteTrollWheelProps {
   size?: 'md' | 'lg';
 }
 
+const SHADOW = '0 4px 18px rgba(0,0,0,0.96)';
+
 /**
- * Cheeky Game-2.2-Style Krampus Tie-Breaker Troll Wheel (10 alternating SURVIVE / EXECUTE slices)
- * with false-stop bounce deceleration physics, deterministic pointer landing, and /display-only tick SFX.
+ * Boxless, Oversized Iconic Skull-vs-Heart Krampus Tie-Breaker Wheel (10 alternating slices).
+ * - Zero rectangular box containers
+ * - Icon-only wedges (💀 vs 💚) with zero curved/clipped text
+ * - Unboxed theatrical Krampus taunt & verdict typography beneath the wheel
+ * - Deterministic pointer landing + strict timer/SFX cleanup on unmount or skip
  */
 export const DarevoteTrollWheel: React.FC<DarevoteTrollWheelProps> = ({
   teamLabel,
@@ -28,11 +33,25 @@ export const DarevoteTrollWheel: React.FC<DarevoteTrollWheelProps> = ({
   const [spinning, setSpinning] = useState(false);
   const [landedSlice, setLandedSlice] = useState<DareWheelSlice | null>(null);
   const animatedSliceIdRef = useRef<string | null>(null);
+  const localTimersRef = useRef<number[]>([]);
 
   const sliceDeg = 360 / DARE_WHEEL_SLICES.length;
 
+  const clearLocalTimers = () => {
+    localTimersRef.current.forEach((id) => window.clearTimeout(id));
+    localTimersRef.current = [];
+  };
+
+  useEffect(() => {
+    return () => {
+      clearLocalTimers();
+    };
+  }, []);
+
   // Authoritative Host-driven spin animation when `activeSliceId` arrives on /display
   useEffect(() => {
+    clearLocalTimers();
+
     if (!activeSliceId) {
       animatedSliceIdRef.current = null;
       setLandedSlice(null);
@@ -43,33 +62,31 @@ export const DarevoteTrollWheel: React.FC<DarevoteTrollWheelProps> = ({
     animatedSliceIdRef.current = activeSliceId;
 
     const targetIdx = DARE_WHEEL_SLICES.findIndex((s) => s.id === activeSliceId);
-    const slice = DARE_WHEEL_SLICES[targetIdx >= 0 ? targetIdx : 0];
-    const centerDeg = (targetIdx >= 0 ? targetIdx : 0) * sliceDeg + sliceDeg / 2;
+    const safeIdx = targetIdx >= 0 ? targetIdx : 0;
+    const slice = DARE_WHEEL_SLICES[safeIdx];
+    const centerDeg = safeIdx * sliceDeg + sliceDeg / 2;
     const baseTarget = 360 * 6 + (360 - centerDeg);
 
     setSpinning(true);
     setLandedSlice(null);
 
+    const schedule = (ms: number, fn: () => void) => {
+      localTimersRef.current.push(window.setTimeout(fn, ms));
+    };
+
     // /display-only rhythmic wheel tick cues during spin deceleration
-    const tickTimers: number[] = [];
     const tickDelays = [120, 260, 420, 620, 860, 1140, 1460, 1840, 2280, 2760];
     tickDelays.forEach((ms, i) => {
-      tickTimers.push(
-        window.setTimeout(() => {
-          soundFX.playTick(i >= 7);
-        }, ms)
-      );
+      schedule(ms, () => {
+        soundFX.playTick(i >= 7);
+      });
     });
 
     // False-stop tease then bounce cleanly onto authoritative target slice
     setAngle(baseTarget - 34);
-    const t1 = window.setTimeout(() => {
-      setAngle(baseTarget + 12);
-    }, 2600);
-    const t2 = window.setTimeout(() => {
-      setAngle(baseTarget);
-    }, 3200);
-    const t3 = window.setTimeout(() => {
+    schedule(2600, () => setAngle(baseTarget + 12));
+    schedule(3200, () => setAngle(baseTarget));
+    schedule(3850, () => {
       setSpinning(false);
       setLandedSlice(slice);
       if (slice.result === 'EXECUTE') {
@@ -78,13 +95,10 @@ export const DarevoteTrollWheel: React.FC<DarevoteTrollWheelProps> = ({
         soundFX.playReveal();
       }
       onSpinComplete(slice.result);
-    }, 3850);
+    });
 
     return () => {
-      tickTimers.forEach((id) => window.clearTimeout(id));
-      window.clearTimeout(t1);
-      window.clearTimeout(t2);
-      window.clearTimeout(t3);
+      clearLocalTimers();
     };
   }, [activeSliceId, onSpinComplete, sliceDeg]);
 
@@ -102,24 +116,25 @@ export const DarevoteTrollWheel: React.FC<DarevoteTrollWheelProps> = ({
 
   const handleLocalSpin = () => {
     if (!canSpin || spinning || settledResult || activeSliceId) return;
+    clearLocalTimers();
     setSpinning(true);
     const chosenIdx = Math.floor(Math.random() * DARE_WHEEL_SLICES.length);
     const chosen = DARE_WHEEL_SLICES[chosenIdx];
     const targetCenter = chosenIdx * sliceDeg + sliceDeg / 2;
     const baseTarget = 360 * 6 + (360 - targetCenter);
 
+    const schedule = (ms: number, fn: () => void) => {
+      localTimersRef.current.push(window.setTimeout(fn, ms));
+    };
+
     setAngle(baseTarget - 34);
-    window.setTimeout(() => {
-      setAngle(baseTarget + 12);
-      window.setTimeout(() => {
-        setAngle(baseTarget);
-        window.setTimeout(() => {
-          setSpinning(false);
-          setLandedSlice(chosen);
-          onSpinComplete(chosen.result);
-        }, 650);
-      }, 600);
-    }, 2600);
+    schedule(2600, () => setAngle(baseTarget + 12));
+    schedule(3200, () => setAngle(baseTarget));
+    schedule(3850, () => {
+      setSpinning(false);
+      setLandedSlice(chosen);
+      onSpinComplete(chosen.result);
+    });
   };
 
   const gradientStops = DARE_WHEEL_SLICES.map(
@@ -128,36 +143,75 @@ export const DarevoteTrollWheel: React.FC<DarevoteTrollWheelProps> = ({
 
   const isLarge = size === 'lg';
   const resolvedSlice =
-    landedSlice || (activeSliceId && !spinning ? DARE_WHEEL_SLICES.find((s) => s.id === activeSliceId) || null : null);
+    landedSlice ||
+    (activeSliceId && !spinning
+      ? DARE_WHEEL_SLICES.find((s) => s.id === activeSliceId) || null
+      : null);
 
   return (
     <div
-      className={`rounded-3xl bg-[#1D0F18]/95 border-[3px] border-[#C89D54] ${
-        isLarge ? 'p-5 md:p-6 gap-4 max-w-2xl w-full' : 'p-4 gap-3'
-      } flex flex-col items-center text-center shadow-[0_20px_60px_rgba(0,0,0,0.88)]`}
+      className="relative flex flex-col items-center justify-center gap-3 text-center select-none w-full"
+      style={{ textShadow: SHADOW }}
     >
-      <div className={`${isLarge ? 'text-lg md:text-2xl' : 'text-sm'} font-black text-[#F6C76A]`}>
+      {/* Unboxed Target Team Label */}
+      <div className={`${isLarge ? 'text-xl md:text-2xl' : 'text-sm'} font-black text-[#F6C76A] tracking-wide`}>
         {teamLabel}
       </div>
 
-      <div className={`relative flex items-center justify-center ${isLarge ? 'w-72 h-72 md:w-80 md:h-80' : 'w-44 h-44'}`}>
-        {/* Top Gilded Pointer */}
+      {/* Oversized Floating Wheel Over Radial Atmospheric Spotlight Halo */}
+      <div
+        className="relative flex items-center justify-center"
+        style={{
+          width: isLarge ? 'clamp(380px, 53vh, 580px)' : '11rem',
+          height: isLarge ? 'clamp(380px, 53vh, 580px)' : '11rem',
+        }}
+      >
+        {/* Subtle Radial Warm-Amber / Crimson Spotlight Halo */}
         <div
-          className={`absolute left-1/2 -translate-x-1/2 z-20 w-0 h-0 border-l-transparent border-r-transparent border-t-[#F6C76A] drop-shadow-[0_4px_10px_rgba(0,0,0,0.95)] ${
-            isLarge
-              ? '-top-3 border-l-[16px] border-r-[16px] border-t-[28px]'
-              : '-top-2.5 border-l-[10px] border-r-[10px] border-t-[18px]'
-          }`}
+          aria-hidden="true"
+          className="pointer-events-none absolute -inset-10 rounded-full blur-3xl opacity-75"
+          style={{
+            background:
+              resolvedSlice?.result === 'SURVIVE'
+                ? 'radial-gradient(circle, rgba(16,185,129,0.5) 0%, rgba(246,199,106,0.2) 48%, transparent 72%)'
+                : resolvedSlice?.result === 'EXECUTE'
+                ? 'radial-gradient(circle, rgba(225,29,72,0.55) 0%, rgba(153,27,27,0.22) 48%, transparent 72%)'
+                : 'radial-gradient(circle, rgba(246,199,106,0.34) 0%, rgba(153,27,27,0.28) 48%, transparent 74%)',
+          }}
         />
 
-        {/* Rotating 10-Slice Cheeky Troll Wheel */}
+        {/* Tactile Metallic Gold Pointer Needle at 12 O'Clock Rim */}
         <div
-          className={`rounded-full border-4 border-[#F6C76A] shadow-[0_0_40px_rgba(246,199,106,0.45)] relative overflow-hidden ${
-            isLarge ? 'w-68 h-68 md:w-76 md:h-76' : 'w-40 h-40'
+          aria-hidden="true"
+          className={`pointer-events-none absolute left-1/2 -translate-x-1/2 z-30 ${
+            isLarge ? '-top-5 w-12 h-14' : '-top-3 w-7 h-9'
           }`}
+          style={{ filter: 'drop-shadow(0 6px 12px rgba(0,0,0,0.95))' }}
+        >
+          <svg viewBox="0 0 48 56" className="w-full h-full overflow-visible">
+            <defs>
+              <linearGradient id="dare-needle-gold" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stopColor="#854D0E" />
+                <stop offset="35%" stopColor="#FEF08A" />
+                <stop offset="65%" stopColor="#F59E0B" />
+                <stop offset="100%" stopColor="#713F12" />
+              </linearGradient>
+            </defs>
+            <path
+              d="M24 54 L6 14 C4 8, 10 2, 24 2 C38 2, 44 8, 42 14 Z"
+              fill="url(#dare-needle-gold)"
+              stroke="#FFF6EA"
+              strokeWidth="2.2"
+              strokeLinejoin="round"
+            />
+            <circle cx="24" cy="14" r="5.5" fill="#7F1D1D" stroke="#FEF08A" strokeWidth="1.8" />
+          </svg>
+        </div>
+
+        {/* Rotating 10-Slice Icon-Only Wheel (Skull 💀 vs Heart 💚 ONLY) */}
+        <div
+          className="relative w-full h-full rounded-full border-[6px] border-[#F6C76A] shadow-[0_0_60px_rgba(246,199,106,0.45),0_20px_50px_rgba(0,0,0,0.95)] overflow-hidden"
           style={{
-            width: isLarge ? '100%' : '10rem',
-            height: isLarge ? '100%' : '10rem',
             background: `conic-gradient(${gradientStops})`,
             transform: `rotate(${angle}deg)`,
             transition: spinning
@@ -165,69 +219,92 @@ export const DarevoteTrollWheel: React.FC<DarevoteTrollWheelProps> = ({
               : 'transform 0.55s ease-out',
           }}
         >
+          {/* Crisp Antique-Gold Radial Spoke Dividers */}
+          {DARE_WHEEL_SLICES.map((s, idx) => (
+            <div
+              key={`spoke-${s.id}`}
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 flex justify-center"
+              style={{ transform: `rotate(${idx * sliceDeg}deg)` }}
+            >
+              <div className="w-[2px] h-1/2 bg-[#F6C76A]/65" />
+            </div>
+          ))}
+
+          {/* Large Centered Icon-Only Emblems (ZERO text labels!) */}
           {DARE_WHEEL_SLICES.map((s, idx) => {
             const deg = idx * sliceDeg + sliceDeg / 2;
+            const icon = s.result === 'SURVIVE' ? '💚' : '💀';
             return (
               <div
                 key={s.id}
-                className="absolute inset-0 flex items-start justify-center pt-3 pointer-events-none"
+                className={`pointer-events-none absolute inset-0 flex items-start justify-center ${
+                  isLarge ? 'pt-7 md:pt-10' : 'pt-2.5'
+                }`}
                 style={{ transform: `rotate(${deg}deg)` }}
               >
                 <span
+                  aria-label={s.result === 'SURVIVE' ? 'รอด' : 'ประหาร'}
                   className={`${
-                    isLarge ? 'text-xs md:text-sm' : 'text-[9px]'
-                  } font-black text-white drop-shadow-[0_2px_3px_rgba(0,0,0,0.95)] whitespace-nowrap`}
+                    isLarge ? 'text-4xl md:text-5xl' : 'text-lg'
+                  } leading-none drop-shadow-[0_4px_10px_rgba(0,0,0,0.95)]`}
                 >
-                  {s.shortLabel}
+                  {icon}
                 </span>
               </div>
             );
           })}
+
+          {/* Ornate Center Krampus Medallion Hub */}
           <div
-            className={`absolute inset-[36%] rounded-full bg-[#120D0D] border-2 border-[#F6C76A] flex items-center justify-center ${
-              isLarge ? 'text-3xl md:text-4xl' : 'text-lg'
-            } shadow-inner`}
+            className={`absolute inset-[37%] rounded-full bg-gradient-to-b from-[#2A141D] to-[#0D070A] border-4 border-[#F6C76A] flex items-center justify-center shadow-[0_0_28px_rgba(0,0,0,0.95)] ${
+              isLarge ? 'text-5xl md:text-6xl' : 'text-lg'
+            }`}
           >
             👹
           </div>
         </div>
       </div>
 
-      {/* Cheeky Krampus Verdict Banner */}
-      {resolvedSlice ? (
-        <div
-          className={`w-full px-5 py-3 rounded-2xl border-2 space-y-1 shadow-xl ${
-            resolvedSlice.result === 'SURVIVE'
-              ? 'bg-emerald-950/90 border-emerald-400 text-emerald-100'
-              : 'bg-rose-950/90 border-rose-400 text-rose-100'
-          }`}
-        >
-          <div className={`${isLarge ? 'text-xl md:text-2xl' : 'text-sm'} font-black`}>
-            {resolvedSlice.taunt}
+      {/* Unboxed Theatrical Typographic Verdict Reveal Below Wheel */}
+      <div className="min-h-[82px] flex flex-col items-center justify-center gap-1 pt-1">
+        {resolvedSlice ? (
+          <>
+            <div
+              className={`${
+                isLarge ? 'text-2xl md:text-4xl' : 'text-base'
+              } font-black leading-snug ${
+                resolvedSlice.result === 'SURVIVE'
+                  ? 'text-emerald-300 drop-shadow-[0_0_24px_rgba(16,185,129,0.9)]'
+                  : 'text-rose-400 drop-shadow-[0_0_24px_rgba(244,63,94,0.95)]'
+              }`}
+            >
+              {resolvedSlice.taunt}
+            </div>
+            <div className={`${isLarge ? 'text-xl md:text-3xl' : 'text-sm'} font-black text-[#F6C76A]`}>
+              {resolvedSlice.result === 'SURVIVE'
+                ? '💚 รอดชีวิต! (+150 ฿ · 0 ❤️)'
+                : '💀 โดนประหาร! (-1 ❤️)'}
+            </div>
+          </>
+        ) : spinning ? (
+          <div className="text-xl md:text-3xl font-black text-[#F6C76A] animate-pulse">
+            🎡 กงล้อครามปุสกำลังหมุนชี้ชะตา...
           </div>
-          <div className="text-sm md:text-base font-bold text-[#F6C76A]">
-            {resolvedSlice.result === 'SURVIVE'
-              ? '💚 รอดชีวิต! รับ +150 ฿ (0 ❤️)'
-              : '💀 โดนประหาร! เสีย -1 ❤️'}
+        ) : canSpin ? (
+          <button
+            type="button"
+            onClick={handleLocalSpin}
+            className="min-h-[48px] px-6 py-2.5 rounded-full bg-[#C89D54] hover:bg-[#F6C76A] text-[#120D0D] font-black text-base shadow-xl cursor-pointer"
+          >
+            🎡 หมุนวงล้อชี้ชะตา!
+          </button>
+        ) : (
+          <div className="text-lg md:text-2xl font-bold text-[#F3E8D2]/90">
+            ⏳ รอ Admin กดหมุนกงล้อวัดดวงชี้ชะตา!
           </div>
-        </div>
-      ) : spinning ? (
-        <div className="text-base md:text-xl font-black text-[#F6C76A] animate-pulse">
-          🎡 กงล้อครามปุสกำลังหมุนชี้ชะตา...
-        </div>
-      ) : canSpin ? (
-        <button
-          type="button"
-          onClick={handleLocalSpin}
-          className="w-full min-h-[48px] px-4 py-2 rounded-xl bg-[#C89D54] hover:bg-[#F6C76A] text-[#120D0D] font-black text-sm shadow cursor-pointer"
-        >
-          🎡 หมุนวงล้อชี้ชะตา!
-        </button>
-      ) : (
-        <div className="text-sm md:text-base font-bold text-[#F3E8D2]/90">
-          ⏳ รอ Admin กดหมุนกงล้อวัดดวงชี้ชะตา!
-        </div>
-      )}
+        )}
+      </div>
     </div>
   );
 };
