@@ -1548,10 +1548,6 @@ export const ProjectorDisplay: React.FC = () => {
                           }))
                       : [];
 
-                  const isJustOpened =
-                    round.pollMineTurnPhase === 'AWAITING_NEXT_TURN' &&
-                    round.pollMineActiveRevealDoorKey === choice.key;
-
                   return (
                     <MansionDoorDisplayCard
                       key={choice.key}
@@ -1567,7 +1563,7 @@ export const ProjectorDisplay: React.FC = () => {
                       isRankLast={rank === round.choiceCount}
                       choiceCount={round.choiceCount}
                       subRound={subRound}
-                      isJustOpened={isJustOpened}
+                      isJustOpened={false}
                       openedByTeamId={choice.openedByTeamId}
                       teams={teams}
                       pickedByBadges={pickedByBadges}

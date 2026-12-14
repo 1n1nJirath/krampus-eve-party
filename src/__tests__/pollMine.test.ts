@@ -11,8 +11,9 @@ import {
   initPollMineGame,
   mergeGame1CustomPresets,
   startPollMineQuestion,
+  submitGame1DoorPick,
 } from '../logic/pollMine';
-import { stripStaticDataForSync } from '../logic/syncLogic';
+import { applyPlayerAction, stripStaticDataForSync } from '../logic/syncLogic';
 import { ChoiceOption, KrampusGameState } from '../types/game';
 
 function make12Choices(): ChoiceOption[] {
@@ -260,5 +261,55 @@ describe('Game 1: The Poll Mine (12 Doors / 4 Teams / Inflation Control)', () =>
     expect(r2.goal).toContain('#3–#7');
     expect(r3.goal).toContain('#12');
     expect(r3.penalty).not.toContain('+300');
+  });
+
+  it('routes /play POLL_MINE_PICK and /admin submitGame1DoorPick through one unified reveal state and rejects duplicate turn triggers', () => {
+    const base = startPollMineQuestion(makeReadyState(), 1, make12Choices(), 25, 1000);
+
+    // 1. /play action path
+    const playRes = applyPlayerAction(
+      base,
+      {
+        type: 'POLL_MINE_PICK',
+        teamId: 'team1',
+        actionId: 'play-door-a',
+        clientTimestamp: 1100,
+        payload: { doorKey: 'A' },
+      },
+      1100
+    );
+    expect(playRes.status).toBe('APPLIED');
+    expect(playRes.nextState.round.pollMineTurnPhase).toBe('AWAITING_NEXT_TURN');
+    expect(playRes.nextState.round.pollMineActiveRevealDoorKey).toBe('A');
+    expect(playRes.nextState.round.pollMineLastTurnOutcome).toMatchObject({
+      teamId: 'team1',
+      doorKey: 'A',
+      isCorrect: true,
+    });
+
+    // Duplicate trigger in the same turn is rejected while AWAITING_NEXT_TURN
+    const dupRes = applyPlayerAction(
+      playRes.nextState,
+      {
+        type: 'POLL_MINE_PICK',
+        teamId: 'team1',
+        actionId: 'play-door-b-dup',
+        clientTimestamp: 1150,
+        payload: { doorKey: 'B' },
+      },
+      1150
+    );
+    expect(dupRes.status).toBe('REJECTED');
+
+    // 2. /admin proxy / Simulate path produces the exact same unified reveal state
+    const adminRes = submitGame1DoorPick(base, 'team1', 'A', 1100);
+    expect(adminRes.applied).toBe(true);
+    expect(adminRes.nextState.round.pollMineTurnPhase).toBe('AWAITING_NEXT_TURN');
+    expect(adminRes.nextState.round.pollMineActiveRevealDoorKey).toBe('A');
+    expect(adminRes.nextState.round.pollMineLastTurnOutcome).toMatchObject({
+      teamId: 'team1',
+      doorKey: 'A',
+      isCorrect: true,
+    });
   });
 });

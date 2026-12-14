@@ -216,11 +216,6 @@ export const MansionDoorDisplayCard: React.FC<MansionDoorDisplayProps> = ({
                 >
                   #{rank}
                 </span>
-                {typeof votes === 'number' && votes > 0 && (
-                  <span className="text-[11px] xl:text-xs font-bold text-[#F6C76A]">
-                    {votes}%
-                  </span>
-                )}
               </div>
             ) : (
               <span className="relative z-10 font-mono font-black text-xl text-[#F6C76A]">

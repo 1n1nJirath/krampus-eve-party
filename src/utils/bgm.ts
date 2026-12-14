@@ -3,6 +3,8 @@
 // Completely separated from SFX (sound.ts) with atomic stop/mute and self-terminating notes
 // so audio can NEVER get stuck or drone indefinitely.
 
+import { isDisplayAudioAllowed } from './audioGate';
+
 export type BgmTrack = 'LOUNGE' | 'SUSPENSE' | 'PANIC' | 'VICTORY' | 'OFF';
 export type Game4BgmMode = 'OFF' | 'PART1_TRIVIA' | 'MINIGAME' | 'PART2_NORMAL' | 'PART2_CLIMAX' | 'FINALE';
 
@@ -62,7 +64,7 @@ class BgmManager {
   }
 
   private isEffectivelyAllowed(): boolean {
-    return this.displayMounted && this.hostEnabled && !this.muted;
+    return isDisplayAudioAllowed() && this.displayMounted && this.hostEnabled && !this.muted;
   }
 
   private notify() {

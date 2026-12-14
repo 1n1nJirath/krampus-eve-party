@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { PollMineTurnOutcome, RoundConfig, Team, TeamId } from '../types/game';
 import { getDisplayTeamLabel } from '../logic/adminFlowLogic';
-import { MANOR_ASSETS } from '../config/manorAssets';
 import { KRAMPUS_SPRITES } from '../utils/krampusSprites';
 import { getGame1TeamCharSrc } from './Game1TeamStageHud';
 import { soundFX } from '../utils/sound';
@@ -19,11 +18,11 @@ const TEAM_COLORS: Record<TeamId, string> = {
 };
 
 /**
- * Single Unified Reveal Overlay for Game 1 (1.1, 1.2, and 1.3),
+ * Single Unified Cinematic Zoom-In Door Reveal for Game 1 (1.1, 1.2, and 1.3),
  * driven PURELY by `round.pollMineTurnPhase === 'AWAITING_NEXT_TURN'` and `round.pollMineLastTurnOutcome`.
- * - NEVER auto-closes before Admin clicks `▶ คิวทีมถัดไป`
- * - NEVER reveals `#rank` during Q1.1 or Q1.2 active turns
- * - Displays the picking team's full-body mascot beside the door with single-line `whitespace-nowrap` badges
+ * - Solid dark-manor zoom stage (no blurry duplicate doors behind a translucent popup)
+ * - Door swings open to reveal `#Rank` + Team's Own Mascot inside the doorway (HIT) or `#Rank` + Krampus inside the doorway (MISS)
+ * - NEVER displays vote counts
  */
 export const PollMineDoorRevealOverlay: React.FC<PollMineDoorRevealOverlayProps> = ({
   round,
@@ -31,24 +30,32 @@ export const PollMineDoorRevealOverlay: React.FC<PollMineDoorRevealOverlayProps>
 }) => {
   const outcome: PollMineTurnOutcome | null | undefined = round.pollMineLastTurnOutcome;
   const isAwaiting = round.pollMineTurnPhase === 'AWAITING_NEXT_TURN' && Boolean(outcome);
+  const [zoomedIn, setZoomedIn] = useState(false);
   const [doorOpen, setDoorOpen] = useState(false);
   const playedKeyRef = useRef<number | null>(null);
 
   useEffect(() => {
     if (!isAwaiting || !outcome) {
+      setZoomedIn(false);
       setDoorOpen(false);
       return;
     }
     if (playedKeyRef.current !== outcome.timestamp) {
       playedKeyRef.current = outcome.timestamp;
+      setZoomedIn(false);
       setDoorOpen(false);
       soundFX.playCountdownTick(3);
-      const t = window.setTimeout(() => {
+      const tZoom = window.setTimeout(() => setZoomedIn(true), 30);
+      const tOpen = window.setTimeout(() => {
         setDoorOpen(true);
         soundFX.playDoorOpen(outcome.isCorrect);
       }, 380);
-      return () => window.clearTimeout(t);
+      return () => {
+        window.clearTimeout(tZoom);
+        window.clearTimeout(tOpen);
+      };
     } else {
+      setZoomedIn(true);
       setDoorOpen(true);
     }
   }, [isAwaiting, outcome]);
@@ -61,115 +68,156 @@ export const PollMineDoorRevealOverlay: React.FC<PollMineDoorRevealOverlayProps>
   const teamColor = TEAM_COLORS[outcome.teamId] || '#F6C76A';
   const doorObj = outcome.doorIndex >= 0 ? round.choices[outcome.doorIndex] : undefined;
   const doorLabel = doorObj?.label || '';
+  const displayRank =
+    typeof outcome.revealedRank === 'number' && outcome.revealedRank > 0
+      ? outcome.revealedRank
+      : typeof doorObj?.rank === 'number' && doorObj.rank > 0
+      ? doorObj.rank
+      : null;
   const doorTitle = outcome.doorKey ? `เปิดประตู ${outcome.doorKey}` : 'หมดเวลา!';
   const isCorrect = outcome.isCorrect;
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/82 backdrop-blur-sm select-none pointer-events-none px-8"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0E0910] select-none pointer-events-none px-8 overflow-hidden"
       style={{ fontFamily: "'IBM Plex Sans Thai Looped', sans-serif" }}
     >
-      <div className="relative flex flex-col items-center gap-5 max-w-4xl w-full">
-        {/* Top Picking Team Banner */}
+      {/* Subtle Dark Manor Spotlight Backdrop */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0"
+        style={{
+          background: isCorrect
+            ? 'radial-gradient(circle at 50% 48%, rgba(16,185,129,0.22) 0%, rgba(246,199,106,0.08) 38%, rgba(14,9,16,0.98) 76%)'
+            : 'radial-gradient(circle at 50% 48%, rgba(225,29,72,0.24) 0%, rgba(74,14,23,0.14) 38%, rgba(14,9,16,0.98) 76%)',
+        }}
+      />
+
+      {/* Zoom-In Door Stage */}
+      <div
+        className="relative z-10 flex flex-col items-center gap-4 max-w-3xl w-full transition-transform duration-500 ease-out"
+        style={{
+          transform: zoomedIn ? 'scale(1)' : 'scale(0.84)',
+        }}
+      >
+        {/* Top Picking Team Pill */}
         <div
-          className="px-6 py-2 rounded-full bg-[#1C1216] border-2 text-[#FFF6EA] font-black text-xl md:text-2xl shadow-2xl whitespace-nowrap"
-          style={{ borderColor: teamColor, boxShadow: `0 0 24px ${teamColor}80` }}
+          className="px-6 py-1.5 rounded-full bg-[#1C1216] border-2 text-[#FFF6EA] font-black text-xl md:text-2xl shadow-2xl whitespace-nowrap"
+          style={{ borderColor: teamColor, boxShadow: `0 0 24px ${teamColor}75` }}
         >
           {teamLabel} {doorTitle}
         </div>
 
-        {/* Center Stage: Picking Team Full-Body Mascot + 3D Arched Door */}
-        <div className="flex items-end justify-center gap-8 md:gap-12">
-          {/* Picking Team Full-Body Mascot Standing Right Beside the Door */}
-          <div className="flex flex-col items-center gap-2 shrink-0">
-            <img
-              src={getGame1TeamCharSrc(team, outcome.teamId)}
-              alt={teamLabel}
-              className={`h-44 md:h-60 w-auto object-contain transition-all ${
-                doorOpen && isCorrect ? 'animate-bounce' : ''
-              }`}
-              style={{
-                filter: `drop-shadow(0 0 26px ${teamColor}) drop-shadow(0 10px 20px rgba(0,0,0,0.95))`,
-              }}
-            />
-            <span
-              className="px-4 py-1 rounded-full font-black text-base md:text-lg text-white whitespace-nowrap shadow-lg"
-              style={{ backgroundColor: teamColor }}
-            >
-              {teamLabel}
-            </span>
-          </div>
-
-          {/* 3D Arched Door Frame */}
+        {/* Single Centered 3D Arched Doorway (Mascot/Krampus + #Rank INSIDE the doorway) */}
+        <div
+          className="relative w-[310px] h-[420px] md:w-[360px] md:h-[470px]"
+          style={{ perspective: '1400px' }}
+        >
+          {/* Outer Wooden Arch Frame */}
           <div
-            className={`relative w-[240px] h-[330px] md:w-[290px] md:h-[395px] transition-transform duration-300 ${
-              !doorOpen ? 'scale-105 animate-pulse' : 'scale-100'
+            className="absolute -inset-3 bg-[#3A2318] border-4 border-[#C9973F]/55 shadow-[0_28px_70px_rgba(0,0,0,0.9)]"
+            style={{ borderRadius: '180px 180px 16px 16px' }}
+          />
+
+          {/* Interior Doorway */}
+          <div
+            className={`relative w-full h-full flex flex-col items-center justify-between pt-6 pb-4 px-5 overflow-hidden border-4 ${
+              isCorrect
+                ? 'border-emerald-400 bg-gradient-to-b from-emerald-500/35 via-emerald-950/92 to-[#081A10] shadow-[0_0_70px_rgba(52,211,153,0.7)]'
+                : 'border-rose-500 bg-gradient-to-b from-rose-700/45 via-[#4A0E17]/95 to-[#120407] shadow-[0_0_70px_rgba(225,29,72,0.7)]'
             }`}
-            style={{ perspective: '1200px' }}
+            style={{ borderRadius: '170px 170px 12px 12px' }}
           >
-            {/* Interior Doorway */}
-            <div
-              className={`absolute inset-0 flex flex-col items-center justify-center gap-3 p-5 overflow-hidden border-4 ${
-                isCorrect
-                  ? 'border-emerald-400 bg-gradient-to-b from-emerald-500/35 via-emerald-900/80 to-[#081A10] shadow-[0_0_60px_rgba(52,211,153,0.75)]'
-                  : 'border-rose-500 bg-gradient-to-b from-rose-700/45 via-[#4A0E17]/90 to-[#120407] shadow-[0_0_60px_rgba(225,29,72,0.75)]'
-              }`}
-              style={{ borderRadius: '150px 150px 14px 14px' }}
-            >
-              {doorOpen && (
-                <>
-                  {isQ3 && isCorrect && typeof outcome.revealedRank === 'number' && (
-                    <div className="px-5 py-1 rounded-full bg-[#F6C76A] text-[#120D0D] font-mono font-black text-4xl md:text-5xl shadow-xl whitespace-nowrap">
-                      {outcome.revealedRank === 1 ? '👑 #1' : `#${outcome.revealedRank}`}
+            {doorOpen && (
+              <>
+                {/* Huge Crisp Rank Numeral (#1, #2, #8...) — NEVER vote counts */}
+                <div className="flex flex-col items-center gap-1 z-10">
+                  {displayRank !== null && (
+                    <div
+                      className={`px-6 py-1 rounded-full font-mono font-black text-5xl md:text-6xl leading-none shadow-2xl whitespace-nowrap ${
+                        isCorrect
+                          ? 'bg-[#F6C76A] text-[#120D0D]'
+                          : 'bg-rose-950/90 text-rose-200 border-2 border-rose-400/70'
+                      }`}
+                    >
+                      {displayRank === 1 ? '👑 #1' : `#${displayRank}`}
                     </div>
                   )}
-                  {isCorrect && doorObj?.logoUrl && (
-                    <div className="w-20 h-20 rounded-2xl bg-[#FFF6EA] p-2 ring-2 ring-[#F6C76A] shadow-lg flex items-center justify-center">
-                      <img src={doorObj.logoUrl} alt={doorLabel} className="w-full h-full object-contain" />
-                    </div>
-                  )}
-                  {!isCorrect && (
+                </div>
+
+                {/* Centerpiece Inside Doorway: Team's Own Mascot (HIT) OR Krampus (MISS) */}
+                <div className="flex-1 min-h-0 flex items-center justify-center relative z-10 w-full">
+                  {isCorrect ? (
+                    <img
+                      src={getGame1TeamCharSrc(team, outcome.teamId)}
+                      alt={teamLabel}
+                      className="h-44 md:h-52 w-auto object-contain"
+                      style={{
+                        filter: `drop-shadow(0 0 26px ${teamColor}) drop-shadow(0 12px 24px rgba(0,0,0,0.95))`,
+                      }}
+                    />
+                  ) : (
                     <img
                       src={outcome.eliminated ? KRAMPUS_SPRITES.gavel : KRAMPUS_SPRITES.chase}
                       alt="Krampus"
-                      className="h-44 md:h-52 w-auto object-contain animate-pulse"
-                      style={{ filter: 'drop-shadow(0 0 24px rgba(225,29,72,0.9))' }}
+                      className="h-44 md:h-52 w-auto object-contain"
+                      style={{
+                        filter: 'drop-shadow(0 0 28px rgba(225,29,72,0.9)) drop-shadow(0 12px 24px rgba(0,0,0,0.95))',
+                      }}
                     />
                   )}
-                  {doorLabel && (
-                    <div className="text-center font-black text-lg md:text-xl text-[#FFF6EA] leading-snug line-clamp-2">
-                      {doorLabel}
-                    </div>
-                  )}
-                </>
-              )}
-            </div>
+                </div>
 
-            {/* Swinging Wooden Door Leaf */}
-            <div
-              className="absolute inset-0 flex flex-col items-center justify-center border-4 border-[#3A2218]"
-              style={{
-                borderRadius: '150px 150px 14px 14px',
-                transformOrigin: 'left center',
-                transform: doorOpen ? 'rotateY(-108deg)' : 'rotateY(0deg)',
-                transition: 'transform 560ms cubic-bezier(0.22, 1, 0.36, 1)',
-                backfaceVisibility: 'hidden',
-                background: 'repeating-linear-gradient(90deg, #6E3A22 0 36px, #582D1A 36px 40px)',
-                boxShadow: 'inset 0 0 30px rgba(0,0,0,0.7)',
-              }}
-            >
-              <div className="font-mono font-black text-4xl md:text-5xl text-[#F6C76A] drop-shadow-lg">
-                {outcome.doorKey || '⏱️'}
-              </div>
+                {/* Optional Logo + Team Name Tag inside threshold */}
+                <div className="flex items-center justify-center gap-2 z-10">
+                  {doorObj?.logoUrl && (
+                    <img
+                      src={doorObj.logoUrl}
+                      alt={doorLabel}
+                      className="w-8 h-8 rounded-lg object-contain bg-[#FFF6EA] p-0.5 ring-1 ring-[#F6C76A]"
+                    />
+                  )}
+                  <span
+                    className="px-3.5 py-0.5 rounded-full font-black text-sm text-white whitespace-nowrap shadow"
+                    style={{ backgroundColor: isCorrect ? teamColor : '#9F1239' }}
+                  >
+                    {isCorrect ? teamLabel : 'KRAMPUS!'}
+                  </span>
+                </div>
+              </>
+            )}
+          </div>
+
+          {/* Swinging Wooden Door Leaf */}
+          <div
+            className="absolute inset-0 flex flex-col items-center justify-center border-4 border-[#3A2218]"
+            style={{
+              borderRadius: '170px 170px 12px 12px',
+              transformOrigin: 'left center',
+              transform: doorOpen ? 'rotateY(-112deg)' : 'rotateY(0deg)',
+              transition: 'transform 560ms cubic-bezier(0.22, 1, 0.36, 1)',
+              backfaceVisibility: 'hidden',
+              background: 'repeating-linear-gradient(90deg, #6E3A22 0 36px, #582D1A 36px 40px)',
+              boxShadow: 'inset 0 0 30px rgba(0,0,0,0.7)',
+            }}
+          >
+            <div className="font-mono font-black text-5xl md:text-6xl text-[#F6C76A] drop-shadow-lg">
+              {outcome.doorKey || '⏱️'}
             </div>
           </div>
         </div>
 
-        {/* Single-Line Outcome Pill (STRICTLY whitespace-nowrap, ZERO #rank leak in Q1.1/Q1.2) */}
+        {/* Clean Answer Text & Concise Reward/Penalty Readout Anchored Below Threshold */}
         {doorOpen && (
-          <div className="flex flex-col items-center gap-2 text-center">
+          <div className="flex flex-col items-center gap-2 text-center mt-1">
+            {doorLabel && (
+              <div className="font-manor-display font-bold text-2xl md:text-3xl text-[#FFF6EA] leading-snug max-w-2xl">
+                {doorLabel}
+              </div>
+            )}
+
             <div
-              className={`px-7 py-2.5 rounded-full font-black text-2xl md:text-3xl whitespace-nowrap shadow-2xl border-2 ${
+              className={`px-7 py-2 rounded-full font-black text-xl md:text-2xl whitespace-nowrap shadow-2xl border-2 ${
                 isCorrect
                   ? 'bg-emerald-950/90 border-emerald-400 text-emerald-200'
                   : 'bg-rose-950/95 border-rose-400 text-rose-200'
@@ -177,7 +225,7 @@ export const PollMineDoorRevealOverlay: React.FC<PollMineDoorRevealOverlayProps>
             >
               {isQ3
                 ? isCorrect
-                  ? `✅ ถูกลำดับ! · #${outcome.revealedRank ?? ''}`
+                  ? `✅ ถูกลำดับ! · #${displayRank ?? ''}`
                   : '❌ ผิดลำดับ! · -1 🔥 (ประตูปิดกลับ)'
                 : isCorrect
                 ? '✅ ถูกเป้าหมาย · +200 ฿ · +1 🔥'
@@ -185,22 +233,22 @@ export const PollMineDoorRevealOverlay: React.FC<PollMineDoorRevealOverlayProps>
             </div>
 
             {outcome.eliminated && (
-              <div className="px-5 py-1.5 rounded-full bg-rose-700 text-white font-black text-lg md:text-xl whitespace-nowrap shadow-lg animate-pulse">
+              <div className="px-5 py-1.5 rounded-full bg-rose-700 text-white font-black text-base md:text-lg whitespace-nowrap shadow-lg">
                 💀 คบเพลิงหมดตอนเปิดได้ &lt; 3 บาน — {teamLabel} ตกรอบทันที!
               </div>
             )}
             {outcome.revived && (
-              <div className="px-5 py-1.5 rounded-full bg-amber-500 text-[#120D0D] font-black text-lg md:text-xl whitespace-nowrap shadow-lg">
+              <div className="px-5 py-1.5 rounded-full bg-amber-500 text-[#120D0D] font-black text-base md:text-lg whitespace-nowrap shadow-lg">
                 🔥 คบเพลิงหมด! บังคับกู้ชีพ -500 ฿ ➔ +2 🔥
               </div>
             )}
             {outcome.allTrapsTriggered && (
-              <div className="px-5 py-1.5 rounded-full bg-rose-600 text-white font-black text-lg md:text-xl whitespace-nowrap shadow-lg">
+              <div className="px-5 py-1.5 rounded-full bg-rose-600 text-white font-black text-base md:text-lg whitespace-nowrap shadow-lg">
                 💥 หลบกับดักหมดทั้ง 7 บาน! หัก -200 ฿ ทุกทีม!
               </div>
             )}
 
-            <div className="text-sm md:text-base font-bold text-[#F6C76A]/90 pt-1">
+            <div className="text-sm font-bold text-[#F6C76A]/90 pt-0.5">
               ⏳ รอ Admin กด ▶ คิวทีมถัดไป...
             </div>
           </div>

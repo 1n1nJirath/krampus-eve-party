@@ -4,6 +4,7 @@
 // 3D Mansion Door creak/latch SFX, and MC Soundboard effects.
 
 import { bgmEngine } from './bgm';
+import { isDisplayAudioAllowed } from './audioGate';
 
 export type SoundboardSfxId = 'DRUMROLL' | 'FANFARE' | 'KRAMPUS_LAUGH' | 'FAIL_HORN' | 'TIMEOUT_GONG';
 
@@ -19,7 +20,7 @@ class SoundManager {
   private _enabled: boolean = true;
 
   public get enabled(): boolean {
-    return this._enabled;
+    return this._enabled && isDisplayAudioAllowed();
   }
 
   public set enabled(val: boolean) {
@@ -470,6 +471,7 @@ class SoundManager {
   }
 
   public playSoundboard(sfx: SoundboardSfxId) {
+    if (!this.enabled) return;
     switch (sfx) {
       case 'DRUMROLL':
         this.playDrumroll();
