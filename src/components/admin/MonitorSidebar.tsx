@@ -992,7 +992,7 @@ export const MonitorSidebar: React.FC = () => {
                           <div className="grid grid-cols-5 gap-1">
                             {Array.from({ length: 10 }, (_, idx) => {
                               const chairNum = idx + 1;
-                              const chairYear = round.minYear + idx;
+                              const chairYear = (round.yearMin ?? 1990) + idx;
                               const ownerTid = TEAM_ORDER.find(
                                 (otherTid) =>
                                   Number(submissions[otherTid]?.value) === chairYear
@@ -1180,7 +1180,7 @@ export const MonitorSidebar: React.FC = () => {
                                   const isCorrect =
                                     Boolean(c.isCorrect) ||
                                     round.correctChoices.includes(c.key) ||
-                                    currentLmsP1Q?.correctChoice === c.key;
+                                    currentLmsP1Q?.correctKey === c.key;
                                   return (
                                     <button
                                       key={c.key}
@@ -1351,25 +1351,28 @@ export const MonitorSidebar: React.FC = () => {
                                     <span className="text-[10px] text-amber-300 font-bold">
                                       🪜 เลือกเส้น (1–6):
                                     </span>
-                                    {Array.from({ length: AMIDAKUJI_LANES }, (_, i) => (
-                                      <button
-                                        key={i}
-                                        type="button"
-                                        onClick={() =>
-                                          lmsMinigameAction(tid, {
-                                            subType: 'AMIDAKUJI_PICK_LANE',
-                                            lane: i,
-                                          })
-                                        }
-                                        className={`px-2 py-0.5 rounded font-mono font-bold text-[10px] border ${
-                                          lms.amidakuji?.lanePicks?.[tid] === i
-                                            ? 'bg-amber-400 text-slate-950 border-white'
-                                            : 'bg-slate-800 text-white border-slate-700'
-                                        }`}
-                                      >
-                                        เส้น {i + 1}
-                                      </button>
-                                    ))}
+                                    {Array.from({ length: AMIDAKUJI_LANES }, (_, i) => {
+                                      const laneNum = i + 1;
+                                      return (
+                                        <button
+                                          key={laneNum}
+                                          type="button"
+                                          onClick={() =>
+                                            lmsMinigameAction(tid, {
+                                              subType: 'AMIDAKUJI_PICK_LANE',
+                                              lane: laneNum,
+                                            })
+                                          }
+                                          className={`px-2 py-0.5 rounded font-mono font-bold text-[10px] border ${
+                                            lms.amidakuji?.lanePicks?.[tid] === laneNum
+                                              ? 'bg-amber-400 text-slate-950 border-white'
+                                              : 'bg-slate-800 text-white border-slate-700'
+                                          }`}
+                                        >
+                                          เส้น {laneNum}
+                                        </button>
+                                      );
+                                    })}
                                   </div>
                                 ) : (
                                   <div className="space-y-1">
@@ -1400,11 +1403,13 @@ export const MonitorSidebar: React.FC = () => {
                                     <div className="flex flex-wrap gap-1">
                                       {Array.from({ length: AMIDAKUJI_GAPS }, (_, g) => {
                                         const row = amidakujiRowDrafts[tid] ?? 0;
-                                        const placed = lms.amidakuji?.playerRungs[tid];
+                                        const placed = lms.amidakuji?.teamRungs?.[tid];
                                         const isMine = placed?.row === row && placed?.gap === g;
+                                        const otherTeamRungs = { ...(lms.amidakuji?.teamRungs || {}) };
+                                        delete otherTeamRungs[tid];
                                         const combined = getCombinedAmidakujiRungs(
-                                          lms.amidakuji!,
-                                          tid
+                                          lms.amidakuji?.rungs || [],
+                                          otherTeamRungs
                                         );
                                         const canPlace = canPlaceAmidakujiRung(combined, row, g);
                                         return (
