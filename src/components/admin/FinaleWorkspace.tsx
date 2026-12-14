@@ -9,13 +9,32 @@ export const FinaleWorkspace: React.FC = () => {
   const {
     state,
     setGameStage,
-    setShowLeaderboardOverlay,
+    updateRoundConfig,
     resetAllGameData,
   } = useGame();
 
   const { teams, round } = state;
   const championId = round.lastMan?.winnerTeamId;
   const finaleRanked = computeFinaleSharedRanking(state);
+  const revealStep = Math.max(0, Math.min(4, round.finaleRevealStep ?? 0));
+
+  const nextStepLabels: Record<number, string> = {
+    0: '▶ 1. ประกาศอันดับ 4 (💀 WASTED)',
+    1: '▶ 2. ประกาศอันดับ 3 (💀 WASTED)',
+    2: '▶ 3. ประกาศอันดับ 2 (💀 WASTED)',
+    3: '▶ 4. 👑 มอบมงกุฎแชมป์อันดับ 1!',
+    4: '🏆 ประกาศครบทุกอันดับแล้ว!',
+  };
+
+  const handleAdvanceFinaleStep = () => {
+    if (round.gameStage !== 'FINALE') {
+      setGameStage('FINALE');
+      updateRoundConfig({ finaleRevealStep: 0 });
+      return;
+    }
+    const nextStep = Math.min(4, revealStep + 1);
+    updateRoundConfig({ finaleRevealStep: nextStep });
+  };
 
   const [copied, setCopied] = useState(false);
 
@@ -77,15 +96,42 @@ export const FinaleWorkspace: React.FC = () => {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <SafeActionButton
-              type="button"
-              loadingText="กำลังเปิด Finale..."
-              onClick={() => setGameStage('FINALE')}
-              className="min-h-[56px] px-6 py-3 rounded-2xl bg-gradient-to-r from-amber-400 to-yellow-500 hover:from-amber-300 hover:to-yellow-400 text-slate-950 font-black text-base flex items-center gap-2 shadow-[0_0_24px_rgba(251,191,36,0.4)]"
-            >
-              <Trophy className="w-5 h-5" />
-              <span>▶ เปิดหน้า Finale (แชมป์ 1ST + แถบ WASTED อันดับ 2–4)</span>
-            </SafeActionButton>
+            {round.gameStage !== 'FINALE' ? (
+              <SafeActionButton
+                type="button"
+                loadingText="กำลังเปิด Finale..."
+                onClick={() => {
+                  setGameStage('FINALE');
+                  updateRoundConfig({ finaleRevealStep: 0 });
+                }}
+                className="min-h-[56px] px-6 py-3 rounded-2xl bg-gradient-to-r from-amber-400 to-yellow-500 hover:from-amber-300 hover:to-yellow-400 text-slate-950 font-black text-base flex items-center gap-2 shadow-[0_0_24px_rgba(251,191,36,0.4)]"
+              >
+                <Trophy className="w-5 h-5" />
+                <span>▶ เปิดหน้า Finale (เตรียมประกาศอันดับ #4 ➔ #1)</span>
+              </SafeActionButton>
+            ) : (
+              <>
+                <SafeActionButton
+                  type="button"
+                  disabled={revealStep >= 4}
+                  loadingText="กำลังประกาศ..."
+                  onClick={handleAdvanceFinaleStep}
+                  className="min-h-[56px] px-6 py-3 rounded-2xl bg-gradient-to-r from-amber-400 to-yellow-500 hover:from-amber-300 hover:to-yellow-400 disabled:from-emerald-600 disabled:to-emerald-700 disabled:text-white text-slate-950 font-black text-base flex items-center gap-2 shadow-[0_0_24px_rgba(251,191,36,0.45)]"
+                >
+                  <Trophy className="w-5 h-5" />
+                  <span>{nextStepLabels[revealStep]}</span>
+                </SafeActionButton>
+                {revealStep > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => updateRoundConfig({ finaleRevealStep: 0 })}
+                    className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 font-bold text-xs"
+                  >
+                    ↺ เริ่มประกาศใหม่
+                  </button>
+                )}
+              </>
+            )}
 
             <button
               type="button"

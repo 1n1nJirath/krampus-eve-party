@@ -191,8 +191,8 @@ export const AmidakujiBoard: React.FC<AmidakujiBoardProps> = ({
         </h3>
       </div>
 
-      {/* Ornate Wrought-Iron & Brushed-Brass Gothic Architectural Archway (Strict 16:9 Non-Overflow) */}
-      <div className="relative flex-1 min-h-0 w-full max-w-[1680px] mx-auto rounded-[28px] border-[3px] border-[#C89D54]/70 bg-gradient-to-b from-[#1A0E15]/85 via-[#120A0F]/90 to-[#1B0D14]/85 shadow-[inset_0_0_60px_rgba(0,0,0,0.9),0_18px_50px_rgba(0,0,0,0.85)] px-4 md:px-6 py-3 overflow-hidden">
+      {/* Ornate Wrought-Iron & Brushed-Brass Gothic Architectural Archway (Strict 68vh / 16:9 Non-Overflow) */}
+      <div className="relative flex-1 min-h-0 max-h-[68vh] w-full max-w-[1640px] mx-auto my-auto rounded-[28px] border-[3px] border-[#C89D54]/70 bg-gradient-to-b from-[#1A0E15]/85 via-[#120A0F]/90 to-[#1B0D14]/85 shadow-[inset_0_0_60px_rgba(0,0,0,0.9),0_18px_50px_rgba(0,0,0,0.85)] px-4 md:px-6 py-2.5 overflow-hidden">
         {/* Corner Lanterns */}
         <span aria-hidden="true" className="absolute top-2 left-3 text-xl drop-shadow-[0_0_12px_rgba(246,199,106,0.9)]">
           🏮
@@ -225,10 +225,10 @@ export const AmidakujiBoard: React.FC<AmidakujiBoardProps> = ({
                       return (
                         <div key={tid} className="relative flex flex-col items-center">
                           <div
-                            className="w-11 h-11 md:w-14 md:h-14 rounded-full bg-[#1C1118]/95 border-2 flex items-center justify-center overflow-hidden shadow-lg"
+                            className="w-9 h-9 md:w-11 md:h-11 rounded-full bg-[#1C1118]/95 border-2 flex items-center justify-center overflow-hidden shadow-lg"
                             style={{
                               borderColor: tColor,
-                              boxShadow: `0 0 18px ${tColor}`,
+                              boxShadow: `0 0 14px ${tColor}`,
                             }}
                           >
                             <img
@@ -249,7 +249,7 @@ export const AmidakujiBoard: React.FC<AmidakujiBoardProps> = ({
                   </div>
 
                   {/* Glowing Brass Gate Crest */}
-                  <div className="w-10 h-10 md:w-12 md:h-12 rounded-xl bg-gradient-to-br from-[#3A2315] to-[#1A0F12] border-2 border-[#F6C76A] flex items-center justify-center font-mono font-black text-xl md:text-2xl text-[#FDE68A] shadow-[0_0_14px_rgba(246,199,106,0.4)] shrink-0">
+                  <div className="w-9 h-9 md:w-11 md:h-11 rounded-xl bg-gradient-to-br from-[#3A2315] to-[#1A0F12] border-2 border-[#F6C76A] flex items-center justify-center font-mono font-black text-lg md:text-xl text-[#FDE68A] shadow-[0_0_12px_rgba(246,199,106,0.4)] shrink-0">
                     #{lane}
                   </div>
                 </div>
@@ -424,8 +424,8 @@ export const AmidakujiBoard: React.FC<AmidakujiBoardProps> = ({
                     meta.textCls
                   } ${meta.glow} ${hasArrival ? 'scale-105' : ''}`}
                 >
-                  <span className="text-3xl md:text-4xl leading-none shrink-0">{meta.icon}</span>
-                  <span className="text-lg md:text-xl whitespace-nowrap">{meta.label}</span>
+                  <span className="text-2xl md:text-3xl leading-none shrink-0">{meta.icon}</span>
+                  <span className="text-base md:text-lg whitespace-nowrap">{meta.label}</span>
                 </div>
               );
             })}

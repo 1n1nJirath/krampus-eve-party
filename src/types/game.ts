@@ -580,6 +580,8 @@ export interface RoundConfig {
   chronoFastFingerClaims?: Record<string, TeamId>;
   toyFactory?: ToyFactoryState;
   lastMan?: LastManStandingState;
+  /** Sequential Finale reveal step (0 = suspense lineup, 1 = #4 WASTED, 2 = #3 WASTED, 3 = #2 WASTED, 4 = #1 CHAMPION) */
+  finaleRevealStep?: number;
   /** Post-Registration Intro Sequence: Slide 1 ('MANSION') -> Slide 2 Single Game Hub ('HALL') */
   introStep?: 'MANSION' | 'HALL';
   yearPenaltyPerDiff: number; // Coins lost per 1 year off (e.g. 50 or 150)

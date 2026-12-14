@@ -5,6 +5,7 @@ import { createInitialLastManState, INITIAL_GAME_STATE } from '../data/initialDa
 import {
   enterGame4AutoMinigame,
   enterGame4MinigamePoster,
+  getDefaultPart2KrampusSpeed,
   resolveGame4Minigame,
   resolveGame4Part2Round,
   startGame4Part2Escape,
@@ -137,8 +138,23 @@ describe('Game 4 Forensic Matrix (RTDB Round-Trip, Spoilers, Poisoned Wine, Race
     );
     expect(wineHtml).toContain('โต๊ะเลี้ยงไวน์อาบยาพิษ');
 
-    // 1C. Part 2 Staircase (PART2_QUESTION & PART2_REVEAL) after RTDB round-trip
+    // 1C. Part 2 Staircase (PART2_CLUE Rules, PART2_QUESTION & PART2_REVEAL) after RTDB round-trip
     let p2State = startGame4Part2Escape(makeGame4Base(), SAMPLE_P2_Q1, 10_000, () => 0);
+    expect(p2State.round.lastMan!.phase).toBe('PART2_CLUE');
+    const rtdbP2Clue = simulateRtdbRoundTrip(p2State);
+    const p2ClueHtml = renderToStaticMarkup(
+      React.createElement(Game4Part2StaircaseDisplay, {
+        round: rtdbP2Clue.round,
+        lms: rtdbP2Clue.round.lastMan!,
+        teams: rtdbP2Clue.teams,
+        question: SAMPLE_P2_Q1,
+        submissions: rtdbP2Clue.submissions,
+        getAuthoritativeNow: () => 10_500,
+      })
+    );
+    expect(p2ClueHtml).toContain('บันไดหนีตาย 25 ขั้น');
+
+    p2State.round.lastMan!.phase = 'PART2_QUESTION';
     const rtdbP2Q = simulateRtdbRoundTrip(p2State);
     const p2QHtml = renderToStaticMarkup(
       React.createElement(Game4Part2StaircaseDisplay, {
@@ -164,7 +180,8 @@ describe('Game 4 Forensic Matrix (RTDB Round-Trip, Spoilers, Poisoned Wine, Race
         getAuthoritativeNow: () => 16_000,
       })
     );
-    expect(p2RevHtml).toContain('บันไดสู่บัลลังก์');
+    expect(p2RevHtml).toContain('จริง');
+    expect(p2RevHtml).toContain('ไม่จริง');
   });
 
   it('Case 2: Zero poison spoilers in killFeed, CHALICE_PICK write-once lock, empty goblet SVG, and unpicked goblet copy', () => {
@@ -491,5 +508,37 @@ describe('Game 4 Forensic Matrix (RTDB Round-Trip, Spoilers, Poisoned Wine, Race
     const phoneAuthoritativeNow = phoneLocalClock + phoneServerOffset;
     expect(computeSecondsLeft(synced.round.timerEndAt, phoneAuthoritativeNow)).toBe(30);
     expect(computeSecondsLeft(synced.round.timerEndAt, hostAuthoritativeNow)).toBe(30);
+  });
+
+  it('Case 7: Poisoned Wine hides pickers before reveal, Krampus speed escalates +1.5 -> +2.0, and Finale step stays < 3 KB', () => {
+    const base = makeGame4Base();
+    // Poisoned Wine before reveal MUST NOT leak team name on goblet
+    const hiddenHtml = renderToStaticMarkup(
+      React.createElement(PoisonedWineTable, {
+        isRevealed: false,
+        poisonedChalices: [],
+        chalicePicks: { team1: 2 },
+        teamBadgesByChalice: { 1: [], 2: ['Team 1'], 3: [], 4: [] },
+        teams: base.teams,
+        teamIdsByChalice: { 1: [], 2: ['team1'], 3: [], 4: [] },
+      })
+    );
+    expect(hiddenHtml).not.toContain('Team 1');
+    expect(hiddenHtml).toContain('ยืนยันแก้วแล้ว 1 ทีม');
+
+    // Krampus speed: +1.5 in R1-3 (idx 0..2, steps <= 12), +2.0 in R4+ (idx >= 3) or living step > 12
+    expect(getDefaultPart2KrampusSpeed(0, base.round.lastMan!.teamStates)).toBe(1.5);
+    expect(getDefaultPart2KrampusSpeed(2, base.round.lastMan!.teamStates)).toBe(1.5);
+    expect(getDefaultPart2KrampusSpeed(3, base.round.lastMan!.teamStates)).toBe(2.0);
+    base.round.lastMan!.teamStates.team1.step = 13;
+    expect(getDefaultPart2KrampusSpeed(1, base.round.lastMan!.teamStates)).toBe(2.0);
+
+    // Finale revealStep sync stays strictly < 3 KB
+    base.round.gameStage = 'FINALE';
+    base.round.finaleRevealStep = 3;
+    const finaleBytes = new TextEncoder().encode(
+      JSON.stringify(stripStaticDataForSync(base))
+    ).length;
+    expect(finaleBytes).toBeLessThan(3072);
   });
 });

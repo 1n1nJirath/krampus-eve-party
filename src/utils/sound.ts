@@ -760,6 +760,63 @@ class SoundManager {
       this.scheduleTone(880, 0.4, 'sine', 0.22, 0.08);
     }
   }
+  /**
+   * Grand Finale: Dramatic GTA-style WASTED bass drop + metallic stamp + buzzer sting (/display only).
+   */
+  public playWastedStamp() {
+    if (!this.enabled) return;
+    try {
+      bgmEngine.duck(1400);
+    } catch {}
+    // Deep sub-bass drop
+    this.scheduleTone(110, 0.75, 'sine', 0.65, 0, 28);
+    this.scheduleTone(82.4, 0.65, 'sawtooth', 0.34, 0.02, 32);
+    // Heavy stamp impact noise + low buzzer sting
+    this.scheduleNoiseBurst(0.24, 0.55, 0.02, 650, 1.2);
+    this.scheduleTone(146.83, 0.45, 'square', 0.22, 0.08, 110);
+  }
+
+  /**
+   * Grand Finale: Suspense snare drumroll + rising heartbeat tension before revealing rank (/display only).
+   */
+  public playFinaleDrumroll() {
+    if (!this.enabled) return;
+    for (let i = 0; i < 10; i++) {
+      const t = i * 0.065;
+      const vol = 0.14 + (i / 10) * 0.24;
+      this.scheduleNoiseBurst(0.055, vol, t, 1700 + i * 160, 2.2);
+    }
+    this.scheduleTone(190, 0.65, 'sawtooth', 0.18, 0.05, 440);
+  }
+
+  /**
+   * Grand Finale: Triumphant #1 Champion orchestral victory fanfare + fireworks sparkle + applause (/display only).
+   */
+  public playChampionFanfare() {
+    if (!this.enabled) return;
+    try {
+      bgmEngine.duck(2400);
+    } catch {}
+    // Triumphant C-major brass fanfare arpeggio + grand sustained chord
+    const fanfare = [
+      { f: 523.25, t: 0.0, d: 0.18 },
+      { f: 659.25, t: 0.14, d: 0.18 },
+      { f: 783.99, t: 0.28, d: 0.22 },
+      { f: 1046.5, t: 0.46, d: 0.95 },
+    ];
+    fanfare.forEach(({ f, t, d }) => {
+      this.scheduleTone(f, d, 'triangle', 0.36, t);
+      this.scheduleTone(f * 0.5, d, 'sawtooth', 0.18, t);
+    });
+    // Grand sustained chord
+    [523.25, 659.25, 783.99, 1046.5].forEach((f) => {
+      this.scheduleTone(f, 1.4, 'sine', 0.2, 0.5);
+    });
+    // Fireworks crackle + warm applause noise swell
+    this.scheduleNoiseBurst(0.28, 0.32, 0.48, 3800, 1.4);
+    this.scheduleNoiseBurst(0.24, 0.28, 0.82, 4600, 1.8);
+    this.scheduleNoiseBurst(1.1, 0.22, 0.6, 1800, 0.9);
+  }
 }
 
 export const soundFX = new SoundManager();

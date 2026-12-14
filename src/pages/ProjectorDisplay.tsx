@@ -330,9 +330,53 @@ export const ProjectorDisplay: React.FC = () => {
     return computeSharedTeamsRanking(teams);
   }, [teams]);
 
+  // Trigger sequential Finale SFX & celebratory confetti strictly on /display
+  const prevFinaleStepRef = useRef<number>(-1);
+  useEffect(() => {
+    if (round.gameStage !== 'FINALE') {
+      prevFinaleStepRef.current = -1;
+      return;
+    }
+    const step = Math.max(0, Math.min(4, round.finaleRevealStep ?? 0));
+    if (step === prevFinaleStepRef.current) return;
+    prevFinaleStepRef.current = step;
+
+    if (step === 1 || step === 2 || step === 3) {
+      if (step >= 2) soundFX.playFinaleDrumroll();
+      const stampTimer = window.setTimeout(() => {
+        soundFX.playWastedStamp();
+      }, step >= 2 ? 480 : 120);
+      return () => window.clearTimeout(stampTimer);
+    }
+    if (step === 4) {
+      soundFX.playChampionFanfare();
+      confetti({
+        particleCount: 140,
+        spread: 110,
+        origin: { y: 0.55 },
+        colors: ['#F6C76A', '#10B981', '#FDE68A', '#FFFFFF'],
+      });
+      const burst2 = window.setTimeout(() => {
+        confetti({
+          particleCount: 90,
+          spread: 130,
+          origin: { x: 0.25, y: 0.6 },
+          colors: ['#F6C76A', '#34D399', '#FFF6EA'],
+        });
+        confetti({
+          particleCount: 90,
+          spread: 130,
+          origin: { x: 0.75, y: 0.6 },
+          colors: ['#F6C76A', '#34D399', '#FFF6EA'],
+        });
+      }, 650);
+      return () => window.clearTimeout(burst2);
+    }
+  }, [round.gameStage, round.finaleRevealStep]);
+
   // Trigger confetti & Dynamic Tension BGM for Game 4 & Finale
   useEffect(() => {
-    if (showLeaderboardOverlay || round.gameStage === 'FINALE') {
+    if (showLeaderboardOverlay) {
       confetti({
         particleCount: 90,
         spread: 75,
@@ -1874,43 +1918,95 @@ export const ProjectorDisplay: React.FC = () => {
                       />
                     )}
 
-                    {lms.activeMinigame === 'DARE_VOTE' && (
-                      <div className="flex-1 flex flex-col justify-center items-center text-center space-y-6">
-                        <div className="font-manor-display text-4xl md:text-6xl font-bold text-[#F6C76A]">
-                          ⚖️ โหวตประหาร vs ปล่อยรอด
+                    {lms.activeMinigame === 'DARE_VOTE' && (() => {
+                      const isRev = lms.phase === 'PART1_MINIGAME_REVEAL';
+                      const voteEntries = Object.entries(lms.dareVotes || {}) as Array<[TeamId, 'SPARE' | 'EXECUTE']>;
+                      const spareCount = voteEntries.filter(([, v]) => v === 'SPARE').length;
+                      const execCount = voteEntries.filter(([, v]) => v === 'EXECUTE').length;
+                      const executeAll = execCount > spareCount;
+                      const isTie = execCount === spareCount;
+
+                      return (
+                        <div className="flex-1 flex flex-col justify-center items-center text-center space-y-5 px-4">
+                          <div className="font-manor-display text-4xl md:text-6xl font-bold text-[#F6C76A]">
+                            ⚖️ โหวตประหาร vs ปล่อยรอด
+                          </div>
+                          {lms.dareTieBreakerActive ? (
+                            <div className="space-y-4">
+                              <div className="text-[#FCA5A5] font-black text-xl animate-pulse">
+                                ⚖️ ผลโหวตเสมอ! คนบนลานประหารสุ่มกงล้อ รอด / ไม่รอด รายกลุ่ม!
+                              </div>
+                              <div className="flex flex-wrap justify-center gap-6">
+                                {active
+                                  .filter((tid) => !(lms.teamStates?.[tid]?.isGhost) && Boolean(lms.teamStates?.[tid]?.inKillingFloor))
+                                  .map((tid) => (
+                                    <DarevoteTrollWheel
+                                      key={tid}
+                                      teamLabel={getDisplayTeamLabel(teams[tid], tid)}
+                                      settledResult={lms.dareTieBreakResults?.[tid]}
+                                      canSpin={false}
+                                      onSpinComplete={() => {}}
+                                    />
+                                  ))}
+                              </div>
+                            </div>
+                          ) : isRev ? (
+                            <div className="w-full max-w-4xl flex flex-col items-center gap-5">
+                              {/* Score Tally */}
+                              <div className="text-2xl md:text-4xl font-black text-[#FFF6EA]">
+                                ผลโหวต: <span className="text-emerald-300">💚 ปล่อยรอด {spareCount} เสียง</span>{' '}
+                                <span className="text-slate-400">vs</span>{' '}
+                                <span className="text-rose-400">💀 ประหาร {execCount} เสียง</span>
+                              </div>
+
+                              {/* Per-Voter Breakdown Pills */}
+                              {voteEntries.length > 0 && (
+                                <div className="flex flex-wrap justify-center gap-3">
+                                  {voteEntries.map(([tid, vote]) => (
+                                    <div
+                                      key={tid}
+                                      className={`px-4 py-2 rounded-2xl border-2 text-base md:text-lg font-black flex items-center gap-2 ${
+                                        vote === 'SPARE'
+                                          ? 'bg-emerald-950/80 border-emerald-400 text-emerald-200'
+                                          : 'bg-rose-950/80 border-rose-500 text-rose-200'
+                                      }`}
+                                    >
+                                      <span>{getDisplayTeamLabel(teams[tid], tid)}</span>
+                                      <span>➔</span>
+                                      <span>{vote === 'SPARE' ? '💚 ปล่อยรอด' : '💀 ประหาร'}</span>
+                                    </div>
+                                  ))}
+                                </div>
+                              )}
+
+                              {/* Unmistakable Dramatic Final Verdict Banner */}
+                              <div
+                                className={`px-8 py-4 rounded-3xl border-[3px] shadow-2xl space-y-1 ${
+                                  executeAll
+                                    ? 'bg-rose-950/90 border-rose-400 text-rose-100 shadow-[0_0_45px_rgba(244,63,94,0.65)]'
+                                    : 'bg-emerald-950/90 border-emerald-400 text-emerald-100 shadow-[0_0_45px_rgba(16,185,129,0.6)]'
+                                }`}
+                              >
+                                <div className="text-3xl md:text-5xl font-black">
+                                  {executeAll
+                                    ? '💀 มติประหาร! โดนหัก -1 ❤️'
+                                    : '💚 มติปล่อยรอด! รอดปลอดภัย (+150 ฿ · 0 ❤️)'}
+                                </div>
+                                {isTie && (
+                                  <div className="text-sm md:text-lg font-bold text-amber-300">
+                                    ⚖️ คะแนนโหวตเสมอกัน — ยกประโยชน์ให้ผู้ต้องหารอดชีวิต!
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                          ) : (
+                            <div className="text-2xl md:text-4xl font-black text-[#FFF6EA]">
+                              ทีมปลอดภัย & วิญญาณ โหวตว่าจะ ปล่อยรอด (SPARE) หรือ ประหาร (EXECUTE)!
+                            </div>
+                          )}
                         </div>
-                        {lms.dareTieBreakerActive ? (
-                          <div className="space-y-4">
-                            <div className="text-[#FCA5A5] font-black text-xl animate-pulse">
-                              ⚖️ ผลโหวตเสมอ! คนบนลานประหารสุ่มกงล้อ รอด / ไม่รอด รายกลุ่ม!
-                            </div>
-                            <div className="flex flex-wrap justify-center gap-6">
-                              {active
-                                .filter((tid) => !(lms.teamStates?.[tid]?.isGhost) && Boolean(lms.teamStates?.[tid]?.inKillingFloor))
-                                .map((tid) => (
-                                  <DarevoteTrollWheel
-                                    key={tid}
-                                    teamLabel={getDisplayTeamLabel(teams[tid], tid)}
-                                    settledResult={lms.dareTieBreakResults?.[tid]}
-                                    canSpin={false}
-                                    onSpinComplete={() => {}}
-                                  />
-                                ))}
-                            </div>
-                          </div>
-                        ) : (
-                          <div className="text-2xl md:text-4xl font-black text-[#FFF6EA]">
-                            {lms.phase === 'PART1_MINIGAME_REVEAL'
-                              ? `ผลโหวต: 💚 ปล่อยรอด ${
-                                  Object.values(lms.dareVotes || {}).filter((v) => v === 'SPARE').length
-                                } เสียง vs 💀 ประหาร ${
-                                  Object.values(lms.dareVotes || {}).filter((v) => v === 'EXECUTE').length
-                                } เสียง`
-                              : 'ทีมปลอดภัย & วิญญาณ โหวตว่าจะ ปล่อยรอด (SPARE) หรือ ประหาร (EXECUTE)!'}
-                          </div>
-                        )}
-                      </div>
-                    )}
+                      );
+                    })()}
 
                     {lms.activeMinigame === 'SPLIT_OR_STEAL' && (() => {
                       const isRev = lms.phase === 'PART1_MINIGAME_REVEAL';
@@ -3349,31 +3445,46 @@ export const ProjectorDisplay: React.FC = () => {
               with shared competition ranks and team names/avatars.
       ============================================================ */}
       {/* ============================================================
-          4A. FINALE SCREEN — 16:9 BOXLESS HERO CHAMPION + GTA WASTED LOSERS
+          4A. GRAND CHAMPION FINALE — SEQUENTIAL #4 -> #3 -> #2 GTA WASTED -> #1 CROWNING
       ============================================================ */}
       {round.gameStage === 'FINALE' &&
         (() => {
           const finaleRanked = computeFinaleSharedRanking(state);
+          const revealStep = Math.max(0, Math.min(4, round.finaleRevealStep ?? 0));
+          // Order of elimination: index 3 (#4) at step>=1, index 2 (#3) at step>=2, index 1 (#2) at step>=3, index 0 (#1) crowned at step>=4
+          const isEliminatedAtStep = (rankIdx: number) => {
+            if (rankIdx === 3) return revealStep >= 1;
+            if (rankIdx === 2) return revealStep >= 2;
+            if (rankIdx === 1) return revealStep >= 3;
+            return false;
+          };
           const champion = finaleRanked[0];
-          const losers = finaleRanked.slice(1, 4);
           const champSlot = champion ? ((Math.max(1, champion.team.number) - 1) % 4) + 1 : 1;
           const champStep = champion
             ? round.lastMan?.teamStates?.[champion.team.id]?.step ?? null
             : null;
+          const champMembers = champion?.team.members?.map((m) => m.name).filter(Boolean) || [];
 
           return (
             <div
-              className="fixed inset-0 z-40 w-screen h-screen overflow-hidden flex flex-col justify-between px-8 py-6 bg-[#120D0D] text-[#FFF6EA] select-none"
+              className="fixed inset-0 z-40 w-screen h-screen max-w-[1920px] max-h-[1080px] mx-auto overflow-hidden flex flex-col justify-between px-8 py-5 bg-[#120D0D] text-[#FFF6EA] select-none"
               style={{ fontFamily: "'IBM Plex Sans Thai Looped', sans-serif" }}
             >
               <style>{`
                 @keyframes g4-wasted-slam {
-                  0% { opacity: 0; transform: scale(1.45); }
-                  70% { opacity: 1; transform: scale(0.96); }
-                  100% { opacity: 1; transform: scale(1); }
+                  0% { opacity: 0; transform: scale(1.65) rotate(-14deg); }
+                  70% { opacity: 1; transform: scale(0.95) rotate(-10deg); }
+                  100% { opacity: 1; transform: scale(1) rotate(-10deg); }
                 }
                 .g4-wasted-slam {
-                  animation: g4-wasted-slam 550ms cubic-bezier(0.22, 1, 0.36, 1) 700ms both;
+                  animation: g4-wasted-slam 480ms cubic-bezier(0.22, 1, 0.36, 1) both;
+                }
+                @keyframes g4-crown-descend {
+                  0% { opacity: 0; transform: translateY(-60px) scale(1.4); }
+                  100% { opacity: 1; transform: translateY(0px) scale(1); }
+                }
+                .g4-crown-descend {
+                  animation: g4-crown-descend 700ms cubic-bezier(0.22, 1, 0.36, 1) both;
                 }
               `}</style>
 
@@ -3385,10 +3496,12 @@ export const ProjectorDisplay: React.FC = () => {
               />
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-0"
+                className="pointer-events-none absolute inset-0 transition-all duration-700"
                 style={{
                   background:
-                    'radial-gradient(ellipse 65% 55% at 50% 34%, rgba(246,199,106,0.22) 0%, rgba(18,13,13,0.88) 65%, rgba(8,5,8,0.97) 100%)',
+                    revealStep >= 4
+                      ? 'radial-gradient(ellipse 70% 60% at 50% 38%, rgba(246,199,106,0.34) 0%, rgba(16,185,129,0.16) 38%, rgba(12,8,12,0.92) 72%, rgba(8,5,8,0.98) 100%)'
+                      : 'radial-gradient(ellipse 65% 55% at 50% 34%, rgba(246,199,106,0.18) 0%, rgba(18,13,13,0.9) 65%, rgba(8,5,8,0.98) 100%)',
                 }}
               />
 
@@ -3398,31 +3511,35 @@ export const ProjectorDisplay: React.FC = () => {
                 style={{ textShadow: '0 4px 16px rgba(0,0,0,0.95)' }}
               >
                 <div className="text-xs md:text-base font-black text-[#F6C76A] tracking-[0.25em] uppercase">
-                  THE KRAMPUS EVE · FINAL RESULTS
+                  THE KRAMPUS EVE · GRAND FINALE CEREMONY
                 </div>
                 <h2
                   className="text-3xl md:text-5xl font-black text-[#FFF6EA]"
                   style={{ fontFamily: "'Noto Serif Thai', 'IBM Plex Sans Thai Looped', serif" }}
                 >
-                  ผู้พิชิตบัลลังก์คริสต์มาส
+                  {revealStep >= 4
+                    ? '👑 ผู้พิชิตบัลลังก์คริสต์มาส!'
+                    : revealStep === 3
+                    ? 'เหลือผู้รอดชีวิตทีมสุดท้าย...'
+                    : 'คำพิพากษาจัดอันดับคืนคริสต์มาสอีฟ'}
                 </h2>
               </header>
 
-              {/* Hero Champion Showcase (1ST CHAMPION) */}
-              {champion && (
-                <section className="relative z-10 flex-1 min-h-0 flex flex-col items-center justify-center text-center gap-2">
+              {/* STEP 4: EPIC #1 GRAND CHAMPION HERO STAGE */}
+              {revealStep >= 4 && champion ? (
+                <section className="relative z-10 flex-1 min-h-0 flex flex-col items-center justify-center text-center gap-2.5">
                   <div className="relative flex flex-col items-center">
-                    <span className="text-4xl md:text-5xl -mb-2 animate-bounce drop-shadow-[0_0_20px_rgba(246,199,106,0.95)]">
+                    <span className="g4-crown-descend text-5xl md:text-6xl -mb-2 drop-shadow-[0_0_26px_rgba(246,199,106,0.98)]">
                       👑
                     </span>
                     <img
                       src={`/art/char-${champSlot}.png`}
                       alt={champion.team.name}
-                      className="h-44 md:h-56 xl:h-64 w-auto object-contain drop-shadow-[0_0_42px_rgba(246,199,106,0.85)]"
+                      className="h-44 md:h-52 xl:h-60 w-auto object-contain drop-shadow-[0_0_48px_rgba(246,199,106,0.92)]"
                     />
                   </div>
-                  <div className="px-5 py-1 rounded-full bg-[#F6C76A] text-[#120D0D] font-black text-sm md:text-base tracking-widest uppercase shadow-lg">
-                    🏆 CHAMPION · อันดับ 1
+                  <div className="px-6 py-1 rounded-full bg-gradient-to-r from-[#F6C76A] via-amber-300 to-emerald-300 text-[#120D0D] font-black text-sm md:text-lg tracking-widest uppercase shadow-xl">
+                    🏆 GRAND CHAMPION · อันดับ 1
                   </div>
                   <div
                     className="text-3xl md:text-5xl xl:text-6xl font-black text-[#FFF6EA] whitespace-normal max-w-5xl leading-tight"
@@ -3430,52 +3547,115 @@ export const ProjectorDisplay: React.FC = () => {
                   >
                     {champion.team.icon} {champion.team.name}
                   </div>
-                  <div className="text-base md:text-xl font-bold text-[#F6C76A]">
-                    {champStep !== null && champStep >= 25
-                      ? 'พิชิตขั้นที่ 25'
-                      : `ผู้รอดชีวิตอันดับสูงสุด (${champion.team.coins.toLocaleString()} ฿)`}
+                  <div className="flex flex-wrap items-center justify-center gap-3 text-base md:text-xl font-black text-[#F6C76A]">
+                    <span>
+                      {champStep !== null && champStep >= 25
+                        ? '🪜 พิชิตบันไดขั้นที่ 25'
+                        : '🛡️ ผู้รอดชีวิตอันดับสูงสุด'}
+                    </span>
+                    <span className="text-emerald-300">
+                      · 💰 {champion.team.coins.toLocaleString()} ฿
+                    </span>
                   </div>
+                  {champMembers.length > 0 && (
+                    <div className="max-w-4xl flex flex-wrap items-center justify-center gap-2 pt-1">
+                      {champMembers.map((name, i) => (
+                        <span
+                          key={i}
+                          className="px-3 py-0.5 rounded-full bg-black/55 border border-[#F6C76A]/45 text-xs md:text-sm font-bold text-[#F3E8D2]"
+                        >
+                          {name}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </section>
+              ) : (
+                /* STEPS 0..3: 4-TEAM SEQUENTIAL ELIMINATION LINEUP (#4 -> #3 -> #2 WASTED) */
+                <section className="relative z-10 flex-1 min-h-0 grid grid-cols-4 gap-5 max-w-7xl w-full mx-auto items-center">
+                  {finaleRanked.map(({ team, rank }, idx) => {
+                    const slot = ((Math.max(1, team.number) - 1) % 4) + 1;
+                    const wasted = isEliminatedAtStep(idx);
+                    const isSpotlight =
+                      (revealStep === 1 && idx === 3) ||
+                      (revealStep === 2 && idx === 2) ||
+                      (revealStep === 3 && idx === 1);
+                    return (
+                      <div
+                        key={team.id}
+                        className={`relative rounded-3xl border-2 p-5 flex flex-col items-center text-center gap-2 transition-all duration-700 ${
+                          wasted
+                            ? 'bg-black/65 border-rose-800/60 grayscale contrast-125 opacity-60 scale-95'
+                            : isSpotlight
+                            ? 'bg-rose-950/60 border-rose-400 scale-105 shadow-[0_0_40px_rgba(244,63,94,0.6)]'
+                            : 'bg-[#1A1018]/80 border-[#C89D54]/60 shadow-[0_0_30px_rgba(246,199,106,0.2)]'
+                        }`}
+                      >
+                        <div className="relative flex items-center justify-center w-full py-2">
+                          <img
+                            src={`/art/char-${slot}.png`}
+                            alt={team.name}
+                            className={`h-36 md:h-44 w-auto object-contain transition-all duration-700 ${
+                              wasted ? 'brightness-75' : 'mn-bob'
+                            }`}
+                          />
+                          {wasted && (
+                            <div className="g4-wasted-slam pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2 bg-black/85 border-y-2 border-rose-600 py-1.5 flex items-center justify-center shadow-2xl">
+                              <span
+                                className="font-black text-3xl md:text-4xl tracking-[0.2em] text-[#DC2626] uppercase"
+                                style={{
+                                  WebkitTextStroke: '1.5px #000',
+                                  textShadow: '0 4px 12px rgba(0,0,0,0.98)',
+                                }}
+                              >
+                                WASTED
+                              </span>
+                            </div>
+                          )}
+                        </div>
+                        <div className="text-sm md:text-base font-black text-[#F6C76A]">
+                          {wasted ? `อันดับ ${rank}` : '❓ รอประกาศผล'}
+                        </div>
+                        <div className="text-lg md:text-2xl font-black text-[#FFF6EA] leading-snug">
+                          {team.icon} {team.name}
+                        </div>
+                      </div>
+                    );
+                  })}
                 </section>
               )}
 
-              {/* GTA-Style WASTED Losers Showcase (2ND, 3RD, 4TH) */}
-              <section className="relative z-10 shrink-0 grid grid-cols-3 gap-6 max-w-6xl w-full mx-auto items-end pt-2">
-                {losers.map(({ team, rank }) => {
-                  const slot = ((Math.max(1, team.number) - 1) % 4) + 1;
-                  return (
-                    <div key={team.id} className="relative flex flex-col items-center text-center gap-1.5">
-                      <div className="relative flex items-center justify-center w-full">
-                        <img
-                          src={`/art/char-${slot}.png`}
-                          alt={team.name}
-                          className="h-28 md:h-36 w-auto object-contain grayscale contrast-125 brightness-[0.65]"
-                        />
-                        {/* GTA WASTED Cinematic Band */}
-                        <div className="g4-wasted-slam pointer-events-none absolute inset-x-4 top-1/2 -translate-y-1/2 bg-black/75 py-1 flex items-center justify-center">
-                          <span
-                            className="font-black text-3xl md:text-4xl xl:text-5xl tracking-[0.2em] text-[#DC2626] uppercase"
-                            style={{
-                              WebkitTextStroke: '1.5px #000',
-                              textShadow: '0 4px 12px rgba(0,0,0,0.98)',
-                            }}
-                          >
-                            WASTED
-                          </span>
+              {/* Bottom WASTED Strip on Step 4 (Ranks #2, #3, #4) */}
+              {revealStep >= 4 && (
+                <section className="relative z-10 shrink-0 grid grid-cols-3 gap-6 max-w-5xl w-full mx-auto items-end pt-2">
+                  {finaleRanked.slice(1, 4).map(({ team, rank }) => {
+                    const slot = ((Math.max(1, team.number) - 1) % 4) + 1;
+                    return (
+                      <div key={team.id} className="relative flex flex-col items-center text-center gap-1 opacity-70">
+                        <div className="relative flex items-center justify-center w-full">
+                          <img
+                            src={`/art/char-${slot}.png`}
+                            alt={team.name}
+                            className="h-24 md:h-28 w-auto object-contain grayscale contrast-125 brightness-[0.65]"
+                          />
+                          <div className="g4-wasted-slam pointer-events-none absolute inset-x-4 top-1/2 -translate-y-1/2 bg-black/80 py-0.5 flex items-center justify-center">
+                            <span
+                              className="font-black text-2xl md:text-3xl tracking-[0.18em] text-[#DC2626] uppercase"
+                              style={{ WebkitTextStroke: '1px #000' }}
+                            >
+                              WASTED
+                            </span>
+                          </div>
+                        </div>
+                        <div className="text-xs font-black text-slate-400">อันดับ {rank}</div>
+                        <div className="text-sm md:text-base font-black text-[#E6D8C6] truncate max-w-full">
+                          {team.icon} {team.name}
                         </div>
                       </div>
-                      <div className="text-xs md:text-sm font-black text-slate-400">
-                        อันดับ {rank}
-                      </div>
-                      <div
-                        className="text-base md:text-xl font-black text-[#E6D8C6] whitespace-normal leading-snug max-w-full"
-                        style={{ textShadow: '0 2px 8px rgba(0,0,0,0.98)' }}
-                      >
-                        {team.icon} {team.name}
-                      </div>
-                    </div>
-                  );
-                })}
-              </section>
+                    );
+                  })}
+                </section>
+              )}
             </div>
           );
         })()}

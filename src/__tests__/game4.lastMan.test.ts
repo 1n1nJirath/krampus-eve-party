@@ -261,8 +261,8 @@ describe('Suite 5: Game 4 — THE LAST MAN STANDING (4 กลุ่ม 48 คน
       { ghostTeamId: 'team2', humanTeamId: 'team1', atStep: 12 },
     ]);
 
-    // Krampus Collapse: krampusStep 2 -> 3; team4 (step 1 <= 3) turned Ghost + Dark Fog
-    expect(state.round.lastMan!.krampusStep).toBe(3);
+    // Krampus Collapse: krampusStep 2 -> 3.5 (+1.5 in R1-3); team4 (step 1 <= 3.5) turned Ghost + Dark Fog
+    expect(state.round.lastMan!.krampusStep).toBe(3.5);
     expect(state.round.lastMan!.teamStates.team4.isGhost).toBe(true);
     expect(state.round.lastMan!.teamStates.team4.step).toBe(1);
     expect(state.round.lastMan!.teamStates.team4.isDarkFogged).toBe(true);

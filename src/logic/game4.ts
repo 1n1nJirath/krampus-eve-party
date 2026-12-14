@@ -28,6 +28,23 @@ export const GAME4_MINIGAME_SURVIVE_BONUS = 150;
 export const GAME4_HEADSTART_COINS_PER_STEP = 500;
 export const GAME4_HEADSTART_MAX_STEPS = 5;
 
+/**
+ * Escalating Krampus staircase speed:
+ * - Rounds 1–3 (questionIndex 0..2) while no living team has passed step 12: +1.5 steps/round
+ * - Round 4+ (questionIndex >= 3) OR once any living team passes step 12: +2.0 steps/round
+ */
+export function getDefaultPart2KrampusSpeed(
+  part2QuestionIndex: number,
+  teamStates?: Partial<Record<TeamId, LastManTeamState>>,
+  activeTeams: TeamId[] = TEAM_ORDER
+): number {
+  const anyLivingPast12 = activeTeams.some((tid) => {
+    const ts = teamStates?.[tid];
+    return ts && !ts.isGhost && ts.step > 12;
+  });
+  return part2QuestionIndex >= 3 || anyLivingPast12 ? 2.0 : 1.5;
+}
+
 export const KRAMPUS_BLOOD_DIE_FACES = [1, 1, 2, 2, 3, 3] as const;
 export const KRAMPUS_ILLUSION_DIE_FACES = [0, 1, 2, 2, 3, 4] as const;
 
@@ -780,7 +797,7 @@ export function startGame4Part2Escape(
     }
   });
 
-  lms.phase = 'PART2_QUESTION';
+  lms.phase = 'PART2_CLUE';
   lms.part2QuestionIndex = 0;
   lms.krampusStep = 0;
   lms.winnerTeamId = null;
@@ -905,8 +922,9 @@ export function resolveGame4Part2Round(
     }
   });
 
-  // 3. Krampus Collapse (+1 step/question)
-  lms.krampusStep = Math.min(25, lms.krampusStep + 1);
+  // 3. Krampus Collapse (+1.5 steps/round in R1-3, +2.0 steps/round from R4+ or once any living team passes step 12)
+  const krampusAdvance = getDefaultPart2KrampusSpeed(lms.part2QuestionIndex, lms.teamStates, active);
+  lms.krampusStep = Math.min(25, Math.round((lms.krampusStep + krampusAdvance) * 10) / 10);
   const collapsedCaught: TeamId[] = [];
   active.forEach((tid) => {
     const ts = lms.teamStates[tid];

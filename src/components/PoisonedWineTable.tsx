@@ -73,10 +73,15 @@ const GothicCandelabra: React.FC<{ side: 'left' | 'right' }> = ({ side }) => (
 export const PoisonedWineTable: React.FC<PoisonedWineTableProps> = ({
   isRevealed,
   poisonedChalices,
+  chalicePicks,
   teamBadgesByChalice,
   teams,
   teamIdsByChalice,
 }) => {
+  const lockedDrinkerCount = Object.values(chalicePicks || {}).filter(
+    (v) => typeof v === 'number' && v >= 1 && v <= 4
+  ).length;
+
   return (
     <div
       className="relative flex-1 min-h-0 w-full flex flex-col justify-between pt-2 pb-0 px-4 overflow-hidden"
@@ -90,6 +95,11 @@ export const PoisonedWineTable: React.FC<PoisonedWineTableProps> = ({
         <h3 className="font-manor-display text-3xl md:text-5xl font-bold text-[#FFF6EA]">
           {isRevealed ? 'เฉลยแก้วไวน์ต้องคำสาป!' : 'เลือกแก้ว 1–4 เพื่อเอาชีวิตรอด'}
         </h3>
+        {!isRevealed && (
+          <div className="inline-flex items-center gap-2 px-4 py-1 rounded-full bg-black/55 border border-[#F6C76A]/45 text-xs md:text-sm font-black text-[#F6C76A]">
+            <span>🔒 ยืนยันแก้วแล้ว {lockedDrinkerCount} ทีม · ซ่อนตัวเลือกไว้จนกว่าจะหมดเวลา!</span>
+          </div>
+        )}
       </div>
 
       {/* Sweeping Dark Crimson-Velvet Gothic Banquet Table (Lower 34%) */}
@@ -135,8 +145,6 @@ export const PoisonedWineTable: React.FC<PoisonedWineTableProps> = ({
             ? 'poisoned'
             : isSafe
             ? 'safe'
-            : drinkerIds.length > 0
-            ? 'selected'
             : 'normal';
 
           return (
@@ -158,8 +166,8 @@ export const PoisonedWineTable: React.FC<PoisonedWineTableProps> = ({
                 }}
               />
 
-              {/* Large Team Mascots Standing Directly Behind Their Chosen Goblet */}
-              {drinkerIds.length > 0 && (
+              {/* Large Team Mascots Revealed ONLY When Timer Expires / Reveal Triggers (Zero Spoiler!) */}
+              {isRevealed && drinkerIds.length > 0 && (
                 <div className="relative z-10 flex items-end justify-center -space-x-6 -mb-8 pointer-events-none">
                   {drinkerIds.map((tid) => (
                     <img
@@ -239,10 +247,6 @@ export const PoisonedWineTable: React.FC<PoisonedWineTableProps> = ({
                         {isPoison ? '☠️ ยาพิษ · ไม่มีทีมเลือก' : 'ปลอดภัย · ไม่มีทีมเลือก'}
                       </div>
                     )
-                  ) : drinkerIds.length > 0 ? (
-                    <div className="text-sm md:text-base font-black text-[#F6C76A]">
-                      {drinkers.join(' · ')}
-                    </div>
                   ) : null}
 
                   {isRevealed && drinkers.length > 0 && (
