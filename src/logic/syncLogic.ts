@@ -664,6 +664,8 @@ export interface CompactRoundConfig
   targetYear?: number;
   /** When `choices` matches the preset's static choices, only opened door keys are sent. */
   openedDoorKeys?: string[];
+  /** Compact map of doorKey -> TeamId that opened it (preserves opener attribution in < 3 KB sync). */
+  openedDoorOwners?: Partial<Record<string, TeamId>>;
 }
 
 export interface CompactSyncState
@@ -1172,9 +1174,18 @@ export function stripStaticDataForSync(state: KrampusGameState): CompactSyncStat
     }
     if (choicesMatchPresetStatic(state.round.choices, preset.choices)) {
       const openedDoorKeys = state.round.choices.filter((c) => c.isOpened).map((c) => c.key);
+      const openedDoorOwners: Partial<Record<string, TeamId>> = {};
+      for (const c of state.round.choices) {
+        if (c.isOpened && c.openedByTeamId) {
+          openedDoorOwners[c.key] = c.openedByTeamId;
+        }
+      }
       delete compactRound.choices;
       if (openedDoorKeys.length > 0) {
         compactRound.openedDoorKeys = openedDoorKeys;
+      }
+      if (Object.keys(openedDoorOwners).length > 0) {
+        compactRound.openedDoorOwners = openedDoorOwners;
       }
     }
   }
@@ -1359,14 +1370,18 @@ export function rehydrateStateFromLocal(
     ? matchedPreset.choices.map((c) => ({
         ...c,
         isOpened: openedSet.has(c.key) || Boolean(c.isOpened),
+        ...(rawRound.openedDoorOwners?.[c.key]
+          ? { openedByTeamId: rawRound.openedDoorOwners[c.key] }
+          : {}),
       }))
     : baseRound.choices;
   const rehydratedChoices: ChoiceOption[] = rawChoicesList.map((c) =>
     sanitizeChoiceForSync(c, isRevealed)
   );
 
-  const { openedDoorKeys: _omitOpenedKeys, ...restRound } = rawRound;
+  const { openedDoorKeys: _omitOpenedKeys, openedDoorOwners: _omitOpenedOwners, ...restRound } = rawRound;
   void _omitOpenedKeys;
+  void _omitOpenedOwners;
 
   const mergedDuration = restRound.durationSeconds ?? baseRound.durationSeconds;
   const derivedTimerEndAt =

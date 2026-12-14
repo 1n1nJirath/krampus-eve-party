@@ -1787,6 +1787,7 @@ export const TeamController: React.FC = () => {
                         }
                         selectedBadgeText={isSelected ? '🚪 เลือกบานนี้' : undefined}
                         selectedVariant="GOLD"
+                        hideDoorKey={subRound === 'SUB3_POLARITY'}
                         onClick={() => {
                           setDraftChoice(choice.key);
                           setConfirmDoorKey(choice.key);

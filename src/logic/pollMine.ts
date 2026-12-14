@@ -259,13 +259,17 @@ export function applyPollMinePick(
       return { applied: false, nextState: state };
     }
 
-    // Timeout auto-pick: guaranteed wrong-order door (never lucky #expectedRank!)
+    // Timeout auto-pick: guaranteed wrong-order door (fallback to any unopened door)
     if (doorKey === null) {
       const wrongDoors = nr.choices
         .map((c, i) => ({ c, i }))
         .filter(({ c }) => !c.isOpened && c.rank !== expectedRank);
-      if (wrongDoors.length > 0) {
-        doorIdx = wrongDoors[Math.floor(Math.random() * wrongDoors.length)].i;
+      const anyUnopened = nr.choices
+        .map((c, i) => ({ c, i }))
+        .filter(({ c }) => !c.isOpened);
+      const pool = wrongDoors.length > 0 ? wrongDoors : anyUnopened;
+      if (pool.length > 0) {
+        doorIdx = pool[Math.floor(Math.random() * pool.length)].i;
       }
     }
 
@@ -347,6 +351,7 @@ export function applyPollMinePick(
       torchDelta: -1,
       revived,
       eliminated: wasEliminated,
+      isTimeout: doorKey === null,
       timestamp: now,
     };
     nr.pollMineLastFeedback = {
@@ -361,6 +366,8 @@ export function applyPollMinePick(
         ? `💀 คบเพลิงหมด (เปิดได้ < 3 บาน) — ตกรอบทันที!`
         : revived
         ? `❌ ผิดลำดับ (-1 🔥) ➔ กู้ชีพ -500 ฿ (+2 🔥)`
+        : doorKey === null
+        ? `⏰ หมดเวลา — สุ่มเปิดให้อัตโนมัติ! -1 🔥`
         : `❌ ผิดลำดับ! -1 🔥`,
     };
 
@@ -393,13 +400,17 @@ export function applyPollMinePick(
     return { applied: false, nextState: state };
   }
 
-  // Timeout auto-pick: guaranteed trap door (never lucky target!)
+  // Timeout auto-pick: guaranteed trap door (fallback to any unopened door)
   if (doorKey === null) {
     const trapPool = nr.choices
       .map((c, i) => ({ c, i }))
       .filter(({ c }) => !c.isOpened && !isPollMineTargetRank(c.rank ?? 0, subRound));
-    if (trapPool.length > 0) {
-      doorIdx = trapPool[Math.floor(Math.random() * trapPool.length)].i;
+    const anyUnopened = nr.choices
+      .map((c, i) => ({ c, i }))
+      .filter(({ c }) => !c.isOpened);
+    const pool = trapPool.length > 0 ? trapPool : anyUnopened;
+    if (pool.length > 0) {
+      doorIdx = pool[Math.floor(Math.random() * pool.length)].i;
     }
   }
 
@@ -489,6 +500,7 @@ export function applyPollMinePick(
     torchDelta: deltaTorches,
     revived,
     allTrapsTriggered: trapExhausted,
+    isTimeout: doorKey === null,
     timestamp: now,
   };
 
@@ -505,6 +517,51 @@ export function applyPollMinePick(
 }
 
 export const submitGame1DoorPick = applyPollMinePick;
+
+/**
+ * Host-authoritative turn timeout auto-pick for Game 1 (1.1, 1.2, and 1.3):
+ * Picks one random currently unopened door on behalf of the active turn team
+ * and transitions into the exact same AWAITING_NEXT_TURN Zoom-In Reveal state
+ * WITHOUT prematurely ending the question or game.
+ */
+export function resolveGame1TurnTimeout(
+  state: KrampusGameState,
+  now: number = Date.now()
+): { applied: boolean; nextState: KrampusGameState } {
+  const r = state.round;
+  if (r.gameStage !== 'POLL_MINE' || r.inputMode !== 'MODE_A_CHOICE') {
+    return { applied: false, nextState: state };
+  }
+  if (
+    r.pollMineTurnPhase === 'AWAITING_NEXT_TURN' ||
+    r.pollMineTurnPhase === 'QUESTION_REVEAL' ||
+    r.pollMineTurnPhase === 'GAME1_SUMMARY'
+  ) {
+    return { applied: false, nextState: state };
+  }
+  const hasUnopened = r.choices.some((c) => !c.isOpened);
+  if (!hasUnopened) {
+    return { applied: false, nextState: state };
+  }
+  const subRound = r.eightDoorsSubRound || 'SUB1_SURVIVAL';
+  const order =
+    r.snakeDraftOrder && r.snakeDraftOrder.length > 0
+      ? r.snakeDraftOrder
+      : buildPollMineCyclicOrder(
+          state.teams,
+          subRound === 'SUB2_SNAKE_DRAFT' ? 2 : subRound === 'SUB3_POLARITY' ? 3 : 1,
+          r.nextTurnTeamIndex ?? 0
+        );
+  if (order.length === 0) {
+    return { applied: false, nextState: state };
+  }
+  const idx = r.snakeDraftIndex ?? 0;
+  const activeTid = order[idx % order.length];
+  if (!activeTid) {
+    return { applied: false, nextState: state };
+  }
+  return applyPollMinePick(state, activeTid, null, now);
+}
 
 /**
  * Step B (Admin clicks ▶ คิวทีมถัดไป or ▶ เฉลยอันดับทั้งหมด):

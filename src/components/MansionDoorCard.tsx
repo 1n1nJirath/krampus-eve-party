@@ -205,7 +205,7 @@ export const MansionDoorDisplayCard: React.FC<MansionDoorDisplayProps> = ({
               }}
             />
 
-            {isFullReveal && typeof rank === 'number' && rank > 0 ? (
+            {(isOpened || isFullReveal) && typeof rank === 'number' && rank > 0 ? (
               <div className="relative z-10 flex flex-col items-center">
                 <span
                   className="font-mono font-black text-3xl xl:text-5xl leading-none"
@@ -255,20 +255,27 @@ export const MansionDoorDisplayCard: React.FC<MansionDoorDisplayProps> = ({
             </span>
 
             {openedByTeamId ? (
-              <div className="relative z-10 mt-0.5 inline-flex items-center gap-1.5 rounded-full bg-[#1C1216]/95 border border-[#F6C76A]/80 pl-0.5 pr-2 py-0.5 shadow-md">
-                <div className="w-7 h-7 xl:w-8 xl:h-8 rounded-full overflow-hidden border border-[#F6C76A] bg-[#2A1B22] shrink-0">
-                  <img
-                    src={getDoorTeamCharSrc(teams?.[openedByTeamId], openedByTeamId)}
-                    alt={getDisplayTeamLabel(teams?.[openedByTeamId], openedByTeamId)}
-                    className="w-full h-full object-cover object-top"
-                  />
-                </div>
-                <span className="text-[10px] xl:text-xs font-black text-[#FFF6EA] whitespace-nowrap">
-                  {getDisplayTeamLabel(teams?.[openedByTeamId], openedByTeamId)}
+              <div className="relative z-10 mt-auto flex flex-col items-center justify-end gap-0.5 shrink-0">
+                <img
+                  src={getDoorTeamCharSrc(teams?.[openedByTeamId], openedByTeamId)}
+                  alt={getDisplayTeamLabel(teams?.[openedByTeamId], openedByTeamId)}
+                  className="h-12 xl:h-16 w-auto object-contain drop-shadow-[0_4px_10px_rgba(0,0,0,0.85)]"
+                />
+                <span
+                  className="px-2 py-0.5 rounded-full font-black text-[10px] xl:text-[11px] text-[#FFF6EA] whitespace-nowrap shadow"
+                  style={{
+                    backgroundColor:
+                      teams?.[openedByTeamId]?.color ||
+                      (['#EF4444', '#10B981', '#EAB308', '#38BDF8'][
+                        (Number(openedByTeamId.replace('team', '')) - 1) % 4
+                      ] ?? '#3B2430'),
+                  }}
+                >
+                  Team {teams?.[openedByTeamId]?.number ?? openedByTeamId.replace('team', '')}
                 </span>
               </div>
             ) : isFullReveal ? (
-              <span className="relative z-10 text-[10px] font-bold text-[#CDBFB0]/60 whitespace-nowrap">
+              <span className="relative z-10 mt-auto text-[10px] font-bold text-[#CDBFB0]/60 whitespace-nowrap">
                 ไม่มีทีมเปิด
               </span>
             ) : null}
@@ -305,8 +312,26 @@ export interface MobileMansionDoorButtonProps {
   pickedByLabel?: string;
   selectedBadgeText?: string;
   selectedVariant?: 'GOLD' | 'EMERALD' | 'CRIMSON';
+  hideDoorKey?: boolean;
   disabled?: boolean;
   onClick: () => void;
+}
+
+function renderSplitAppLabel(label: string) {
+  if (label.includes('แอปธนาคาร') && label.includes('(')) {
+    const idx = label.indexOf('(');
+    const line1 = label.slice(0, idx).trim();
+    const line2 = label.slice(idx).trim();
+    return (
+      <>
+        <span className="block">{line1}</span>
+        <span className="block text-[13px] font-medium text-[#E6D8C6]/85 whitespace-nowrap">
+          {line2}
+        </span>
+      </>
+    );
+  }
+  return label;
 }
 
 /**
@@ -323,6 +348,7 @@ export const MobileMansionDoorButton: React.FC<MobileMansionDoorButtonProps> = (
   isPickedLocked = false,
   pickedByLabel,
   selectedBadgeText,
+  hideDoorKey = false,
   disabled = false,
   onClick,
 }) => {
@@ -357,17 +383,19 @@ export const MobileMansionDoorButton: React.FC<MobileMansionDoorButtonProps> = (
           : 'bg-[#3B2430] ring-2 ring-[#4A3D5E] hover:ring-[#F6C76A]/80'
       }`}
     >
-      <span
-        className={`w-10 h-10 rounded-xl font-mono font-black text-xl flex items-center justify-center shrink-0 ${
-          isOpened
-            ? isSafe
-              ? 'bg-emerald-400 text-[#2B2238]'
-              : 'bg-red-500 text-white'
-            : 'bg-[#2B2238] text-[#F6C76A] ring-1 ring-[#F6C76A]/50'
-        }`}
-      >
-        {doorKey}
-      </span>
+      {!hideDoorKey && (
+        <span
+          className={`w-10 h-10 rounded-xl font-mono font-black text-xl flex items-center justify-center shrink-0 ${
+            isOpened
+              ? isSafe
+                ? 'bg-emerald-400 text-[#2B2238]'
+                : 'bg-red-500 text-white'
+              : 'bg-[#2B2238] text-[#F6C76A] ring-1 ring-[#F6C76A]/50'
+          }`}
+        >
+          {doorKey}
+        </span>
+      )}
 
       {logoUrl && !logoError && (
         <img
@@ -379,7 +407,7 @@ export const MobileMansionDoorButton: React.FC<MobileMansionDoorButtonProps> = (
       )}
 
       <div className="flex-1 min-w-0 font-manor-display font-medium text-base text-[#FFF6EA] leading-snug break-words">
-        {label}
+        {renderSplitAppLabel(label)}
       </div>
 
       {isOpened ? (

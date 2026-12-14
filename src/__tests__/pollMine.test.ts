@@ -10,10 +10,11 @@ import {
   enterPollMineSummary,
   initPollMineGame,
   mergeGame1CustomPresets,
+  resolveGame1TurnTimeout,
   startPollMineQuestion,
   submitGame1DoorPick,
 } from '../logic/pollMine';
-import { applyPlayerAction, stripStaticDataForSync } from '../logic/syncLogic';
+import { applyPlayerAction, rehydrateStateFromLocal, stripStaticDataForSync } from '../logic/syncLogic';
 import { ChoiceOption, KrampusGameState } from '../types/game';
 
 function make12Choices(): ChoiceOption[] {
@@ -311,5 +312,42 @@ describe('Game 1: The Poll Mine (12 Doors / 4 Teams / Inflation Control)', () =>
       doorKey: 'A',
       isCorrect: true,
     });
+  });
+
+  it('auto-picks a random unopened door on turn timeout in 1.1, 1.2, and 1.3 without prematurely ending the game, and preserves openedByTeamId across STATE_SYNC', () => {
+    for (const qNum of [1, 2, 3] as const) {
+      let state = startPollMineQuestion(makeReadyState(), qNum, make12Choices(), 25, 1000);
+      const tRes = resolveGame1TurnTimeout(state, 1200);
+      expect(tRes.applied).toBe(true);
+      state = tRes.nextState;
+
+      // Never ends the question/game prematurely on turn 1 timeout!
+      expect(state.round.pollMineTurnPhase).toBe('AWAITING_NEXT_TURN');
+      expect(state.round.pollMinePendingQuestionEnd).toBe(false);
+      expect(state.round.pollMineLastTurnOutcome?.isTimeout).toBe(true);
+      expect(state.round.pollMineLastTurnOutcome?.doorKey).toBeTruthy();
+
+      // Write-once idempotency: second timeout call during AWAITING_NEXT_TURN is ignored
+      const dupTimeout = resolveGame1TurnTimeout(state, 1250);
+      expect(dupTimeout.applied).toBe(false);
+
+      // Advances cleanly to turn 2 (team2)
+      state = advancePollMineNextTurn(state, 1300);
+      expect(state.round.pollMineTurnPhase).toBe('PICKING');
+      expect(state.round.status).toBe('ACTIVE');
+    }
+
+    // Verify openedByTeamId survives compact STATE_SYNC (< 3 KB) for 1.1/1.2 mid-game & final reveal
+    const pm1Preset = DEFAULT_PRESETS.find((p) => p.id === 'pm-1')!;
+    let syncState = startPollMineQuestion(makeReadyState(), 1, pm1Preset.choices, 25, 1000);
+    syncState.round.presetId = pm1Preset.id;
+    syncState = submitGame1DoorPick(syncState, 'team1', pm1Preset.choices[0].key, 1100).nextState;
+
+    const compact = stripStaticDataForSync(syncState);
+    expect(new TextEncoder().encode(JSON.stringify(compact)).length).toBeLessThan(3072);
+    const hydrated = rehydrateStateFromLocal(compact);
+    const openedDoor = hydrated.round.choices.find((c) => c.key === pm1Preset.choices[0].key);
+    expect(openedDoor?.isOpened).toBe(true);
+    expect(openedDoor?.openedByTeamId).toBe('team1');
   });
 });

@@ -487,6 +487,7 @@ export interface RoundConfig {
     revived?: boolean;
     eliminated?: boolean;
     allTrapsTriggered?: boolean;
+    isTimeout?: boolean;
     timestamp: number;
   } | null;
 

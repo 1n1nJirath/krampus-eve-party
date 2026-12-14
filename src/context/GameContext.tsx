@@ -126,6 +126,7 @@ import {
   mergeGame1CustomPresets,
   POLL_MINE_START_COINS,
   POLL_MINE_START_TORCHES,
+  resolveGame1TurnTimeout,
   saveCustomGame1Preset,
 } from '../logic/pollMine';
 import {
@@ -4306,7 +4307,18 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const lockRound = useCallback(() => {
     soundFX.playTimeUp();
+    const now = getAuthoritativeNow();
     commitState((prev) => {
+      if (prev.round.gameStage === 'POLL_MINE' && prev.round.inputMode === 'MODE_A_CHOICE') {
+        const timeoutRes = resolveGame1TurnTimeout(prev, now);
+        if (timeoutRes.applied) {
+          return timeoutRes.nextState;
+        }
+        // Never prematurely lock/end a Game 1 turn that is already awaiting next turn
+        if (prev.round.pollMineTurnPhase === 'AWAITING_NEXT_TURN') {
+          return prev;
+        }
+      }
       if (
         prev.round.status === 'LOCKED' &&
         prev.round.timerRemainingMs === 0 &&
@@ -4326,7 +4338,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         },
       };
     });
-  }, [commitState]);
+  }, [commitState, getAuthoritativeNow]);
 
   const revealRound = useCallback(() => {
     if (!acquireActionLock('host:revealRound', 500)) {
@@ -6153,11 +6165,20 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   );
 
   const expireActiveTimerNow = useCallback(() => {
-    commitState((prev) => ({
-      ...prev,
-      round: expireRoundTimerState(prev.round),
-    }));
-  }, [commitState]);
+    const now = getAuthoritativeNow();
+    commitState((prev) => {
+      if (prev.round.gameStage === 'POLL_MINE' && prev.round.inputMode === 'MODE_A_CHOICE') {
+        const timeoutRes = resolveGame1TurnTimeout(prev, now);
+        if (timeoutRes.applied) {
+          return timeoutRes.nextState;
+        }
+      }
+      return {
+        ...prev,
+        round: expireRoundTimerState(prev.round),
+      };
+    });
+  }, [commitState, getAuthoritativeNow]);
 
   const clearSecurityWarnings = useCallback(() => {
     if (clientRoleRef.current !== 'HOST') return;

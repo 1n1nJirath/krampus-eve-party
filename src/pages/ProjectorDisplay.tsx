@@ -1536,12 +1536,13 @@ export const ProjectorDisplay: React.FC = () => {
                   const rank = choice.rank ?? round.choiceCount;
                   const isSafe = rank >= safeMin && rank <= safeMax;
 
-                  const pickedByBadges: Array<{ id: string; icon: string; name: string; color?: string; tag?: string }> =
+                  const pickedByBadges: Array<{ id: string; teamId: TeamId; icon: string; name: string; color?: string; tag?: string }> =
                     subRound === 'SUB1_SURVIVAL' || subRound === 'SUB2_SNAKE_DRAFT'
                       ? (round.snakeDraftPicks || [])
                           .filter((p) => p.doorKey === choice.key)
                           .map((p, idx) => ({
                             id: `${p.teamId}-${idx}`,
+                            teamId: p.teamId,
                             icon: teams[p.teamId]?.icon || '🔥',
                             name: `T${teams[p.teamId]?.number || ''}`,
                             color: teams[p.teamId]?.color,
@@ -1564,7 +1565,7 @@ export const ProjectorDisplay: React.FC = () => {
                       choiceCount={round.choiceCount}
                       subRound={subRound}
                       isJustOpened={false}
-                      openedByTeamId={choice.openedByTeamId}
+                      openedByTeamId={choice.openedByTeamId || pickedByBadges[0]?.teamId}
                       teams={teams}
                       pickedByBadges={pickedByBadges}
                       isProjectorMode={effectiveDisplayMode === 'projector'}

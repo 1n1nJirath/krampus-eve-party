@@ -286,22 +286,29 @@ export const Game13AmphitheaterDisplay: React.FC<Game13AmphitheaterDisplayProps>
                   </div>
                 </div>
 
-                {/* Opening Team Avatar Medallion (NEVER say "ไม่มีทีมเปิด" when a team opened it) */}
+                {/* Full-Body Standing Team Mascot Inside Opened Doorway */}
                 {openerId ? (
-                  <div className="relative z-10 inline-flex items-center gap-1.5 rounded-full bg-[#1C1216]/95 border border-[#F6C76A]/85 pl-0.5 pr-2 py-0.5 shadow-md">
-                    <div className="w-7 h-7 xl:w-8 xl:h-8 rounded-full overflow-hidden border border-[#F6C76A] bg-[#2A1B22] shrink-0">
-                      <img
-                        src={getTeamCharSrc(teams[openerId], openerId)}
-                        alt={getDisplayTeamLabel(teams[openerId], openerId)}
-                        className="w-full h-full object-cover object-top"
-                      />
-                    </div>
-                    <span className="text-[10px] xl:text-xs font-black text-[#FFF6EA] whitespace-nowrap">
-                      {getDisplayTeamLabel(teams[openerId], openerId)}
+                  <div className="relative z-10 mt-auto flex flex-col items-center justify-end gap-0.5 shrink-0">
+                    <img
+                      src={getTeamCharSrc(teams[openerId], openerId)}
+                      alt={getDisplayTeamLabel(teams[openerId], openerId)}
+                      className="h-12 xl:h-16 w-auto object-contain drop-shadow-[0_4px_10px_rgba(0,0,0,0.85)]"
+                    />
+                    <span
+                      className="px-2 py-0.5 rounded-full font-black text-[10px] xl:text-[11px] text-[#FFF6EA] whitespace-nowrap shadow"
+                      style={{
+                        backgroundColor:
+                          teams[openerId]?.color ||
+                          (['#EF4444', '#10B981', '#EAB308', '#38BDF8'][
+                            (Number(openerId.replace('team', '')) - 1) % 4
+                          ] ?? '#3B2430'),
+                      }}
+                    >
+                      Team {teams[openerId]?.number ?? openerId.replace('team', '')}
                     </span>
                   </div>
                 ) : (
-                  <span className="relative z-10 text-[10px] font-bold text-[#CDBFB0]/60 whitespace-nowrap">
+                  <span className="relative z-10 mt-auto text-[10px] font-bold text-[#CDBFB0]/60 whitespace-nowrap">
                     ไม่มีทีมเปิด
                   </span>
                 )}
@@ -342,40 +349,36 @@ export const Game13AmphitheaterDisplay: React.FC<Game13AmphitheaterDisplayProps>
                 className="pointer-events-none absolute right-2.5 top-[52%] w-3 h-3 rounded-full bg-gradient-to-br from-[#F6C76A] to-[#8C5E1F] ring-1 ring-[#2A180D] shadow"
               />
 
-              {/* Top Antique Brass Number Crest */}
-              <div
-                className="relative z-10 px-2.5 py-0.5 rounded-full font-extrabold tabular-nums tracking-wide text-xs shadow"
-                style={{
-                  background: 'linear-gradient(180deg, #3A2218 0%, #20120C 100%)',
-                  color: '#F6C76A',
-                  border: '1.5px solid rgba(246,199,106,0.8)',
-                }}
-              >
-                {idx + 1} ({choice.key})
-              </div>
-
-              {/* Center Enlarged 1:1 Icon + Generous Vertical Gap + Bold Cream Label */}
+              {/* Pixel-Locked Uniform Logo + 2-Line App Name (NO door numbers/letters) */}
               {isQuestionRevealed ? (
-                <div className="relative z-10 my-auto flex flex-col items-center justify-center gap-2.5 text-center w-full px-1">
-                  <ChoiceEmblem choice={choice} />
+                <div className="relative z-10 pt-8 xl:pt-10 flex flex-col items-center justify-start text-center w-full px-1 flex-1">
+                  <div className="h-[72px] xl:h-[88px] flex items-center justify-center shrink-0">
+                    <ChoiceEmblem choice={choice} />
+                  </div>
                   <div
-                    className="font-extrabold text-[#F3E8D2] leading-snug line-clamp-2 px-1"
+                    className="h-[48px] flex flex-col items-center justify-start pt-2 font-extrabold text-[#F3E8D2] leading-tight px-1 shrink-0"
                     style={{
-                      fontSize: 'clamp(0.85rem, 1.12vw, 1.32rem)',
+                      fontSize: 'clamp(0.85rem, 1.08vw, 1.25rem)',
                       textShadow: '0 2px 6px rgba(0,0,0,0.95), 0 0 14px rgba(24,12,8,0.9)',
                     }}
                   >
-                    {choice.label}
+                    {choice.label.includes('แอปธนาคาร') && choice.label.includes('(') ? (
+                      <>
+                        <span className="block whitespace-nowrap">
+                          {choice.label.slice(0, choice.label.indexOf('(')).trim()}
+                        </span>
+                        <span className="block text-[12px] xl:text-[13px] font-semibold text-[#E6D8C6]/85 whitespace-nowrap">
+                          {choice.label.slice(choice.label.indexOf('(')).trim()}
+                        </span>
+                      </>
+                    ) : (
+                      <span className="line-clamp-2">{choice.label}</span>
+                    )}
                   </div>
                 </div>
               ) : (
-                <div className="relative z-10 my-auto" />
+                <div className="relative z-10 flex-1" />
               )}
-
-              {/* Subtle Bottom Door Number */}
-              <div className="relative z-10 text-[10px] font-bold text-[#F3E8D2]/75 drop-shadow">
-                ประตู {idx + 1}
-              </div>
             </div>
           </div>
         </div>

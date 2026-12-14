@@ -107,6 +107,11 @@ export const PollMineDoorRevealOverlay: React.FC<PollMineDoorRevealOverlayProps>
         >
           {teamLabel} {doorTitle}
         </div>
+        {outcome.isTimeout && (
+          <div className="px-4 py-1 rounded-full bg-amber-500/20 border border-amber-400/60 text-amber-200 font-bold text-sm whitespace-nowrap">
+            ⏰ หมดเวลา — สุ่มเปิดให้อัตโนมัติ
+          </div>
+        )}
 
         {/* Single Centered 3D Arched Doorway (Mascot/Krampus + #Rank INSIDE the doorway) */}
         <div
