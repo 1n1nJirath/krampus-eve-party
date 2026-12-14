@@ -34,14 +34,7 @@ export const App: React.FC = () => {
     const onPopState = () => setRoute(resolveRoute());
     window.addEventListener('popstate', onPopState);
     window.addEventListener('hashchange', onPopState);
-    useEffect(() => {
-    if (route !== 'DISPLAY') {
-      soundFX.stopAll();
-      bgmEngine.setDisplayMounted(false);
-    }
-  }, [route]);
-
-  return () => {
+    return () => {
       window.removeEventListener('popstate', onPopState);
       window.removeEventListener('hashchange', onPopState);
     };

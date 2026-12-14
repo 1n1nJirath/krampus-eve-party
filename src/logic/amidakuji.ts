@@ -59,7 +59,7 @@ export function generateAmidakujiState(
 
   for (let attempt = 0; attempt < 30; attempt++) {
     const rungs: AmidakujiRung[] = [];
-    const targetCount = 14 + Math.floor(rng() * 3); // 14..16 bridges strictly in Krampus columns
+    const targetCount = 15 + Math.floor(rng() * 3); // 15..17 bridges strictly in Krampus columns
 
     // Pass 1: Place 2 non-adjacent bridges in each of the 7 Krampus columns (14 bridges)
     for (const row of AMIDAKUJI_KRAMPUS_COLS) {
