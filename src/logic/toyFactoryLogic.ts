@@ -10,11 +10,15 @@ import {
 
 export const TOY_FACTORY_PREP_SECONDS = 60;
 export const TOY_FACTORY_PREP_MS = 60000;
-export const TOY_FACTORY_SORTING_DEFAULT_SECONDS = 120;
+export const SORTING_DURATION_SEC = 120;
+export const TOY_FACTORY_SORTING_DEFAULT_SECONDS = SORTING_DURATION_SEC;
 export const GAME3_CATEGORY_REVEAL_MS = 3200;
-export const GAME3_BLACKOUT_DURATION_MS = 12000;
+export const BLACKOUT_DURATION_SEC = 20;
+export const GAME3_BLACKOUT_DURATION_MS = BLACKOUT_DURATION_SEC * 1000;
 export const GAME3_SECRET_TIME_CUT_MS = 10000;
 export const GAME3_BLACKOUT_LOCKOUT_SECONDS = 60;
+export const GAME3_MAX_REWARD = 800;
+export const GAME3_SABOTEUR_CO_SORT_REWARD = Math.floor(GAME3_MAX_REWARD * 0.5); // +400 ฿ (all-or-nothing 12/12)
 
 /**
  * Formats Game 3 sorting direction without duplicating "เรียงจาก" or the unit suffix `(ตร.ม.)`.
@@ -154,7 +158,8 @@ export function applyToyDatasetSelection(
 
   tf.selectedDatasetId = datasetId;
   tf.categoryBoxIndex = boxIndex ?? dsIdx + 1;
-  tf.categoryRevealEndsAt = now + GAME3_CATEGORY_REVEAL_MS;
+  // Admin-controlled gate: stay on TOPIC_REVEAL with timer paused until Admin advances!
+  tf.categoryRevealEndsAt = null;
   tf.topicTimeoutMessage = null;
   if (!tf.usedDatasetIds.includes(datasetId)) {
     tf.usedDatasetIds = [...tf.usedDatasetIds, datasetId];
@@ -162,7 +167,12 @@ export function applyToyDatasetSelection(
   tf.phase = 'TOPIC_REVEAL';
   tf.prepEndsAt = null;
   tf.assignments = assignments;
+  tf.saboteurSubmissions = {};
   next.round.status = 'ACTIVE';
+  next.round.isTimerRunning = false;
+  next.round.timerStartedAt = null;
+  next.round.timerEndAt = null;
+  next.round.timerRemainingMs = null;
   next.round.briefingOpen = false;
   next.round.title = `ห้อง 3 โรงงานของเล่น · รอบ ${tf.roundIndex}/${tf.pairings.length}`;
   next.round.subtitle = `${ds.title} (${ds.direction})`;
@@ -216,19 +226,153 @@ export function resolveToyFactoryTopicTimeout(
 }
 
 /**
- * Transitions from `TOPIC_REVEAL` into `PREP_10S` (60s Memorization phase).
+ * Step 1 (Admin-controlled): Enters `PREP_10S` (60s Memorization) with timer PAUSED by default.
+ * Pass `autoStartTimer = true` only when explicitly starting the timer immediately.
  */
 export function startToyFactoryMemorizePhase(
+  next: KrampusGameState,
+  now: number = Date.now(),
+  autoStartTimer: boolean = false
+): boolean {
+  const tf = next.round.toyFactory;
+  if (!tf || (tf.phase !== 'TOPIC_REVEAL' && tf.phase !== 'TOPIC_SELECT' && tf.phase !== 'PREP_10S')) {
+    return false;
+  }
+  tf.phase = 'PREP_10S';
+  tf.categoryRevealEndsAt = null;
+  tf.prepEndsAt = autoStartTimer ? now + TOY_FACTORY_PREP_MS : null;
+  next.round.durationSeconds = TOY_FACTORY_PREP_SECONDS;
+  next.round.status = 'ACTIVE';
+  next.round.isTimerRunning = autoStartTimer;
+  next.round.timerStartedAt = autoStartTimer ? now : null;
+  next.round.timerEndAt = autoStartTimer ? now + TOY_FACTORY_PREP_MS : null;
+  next.round.timerRemainingMs = TOY_FACTORY_PREP_MS;
+  return true;
+}
+
+/**
+ * Step 2 (Admin-controlled): Starts the 60s Memorization countdown timer.
+ */
+export function startToyFactoryMemorizeTimer(
   next: KrampusGameState,
   now: number = Date.now()
 ): boolean {
   const tf = next.round.toyFactory;
-  if (!tf || (tf.phase !== 'TOPIC_REVEAL' && tf.phase !== 'TOPIC_SELECT')) return false;
-  tf.phase = 'PREP_10S';
-  tf.categoryRevealEndsAt = null;
+  if (!tf || tf.phase !== 'PREP_10S') return false;
   tf.prepEndsAt = now + TOY_FACTORY_PREP_MS;
+  next.round.durationSeconds = TOY_FACTORY_PREP_SECONDS;
   next.round.status = 'ACTIVE';
   next.round.isTimerRunning = true;
+  next.round.timerStartedAt = now;
+  next.round.timerEndAt = now + TOY_FACTORY_PREP_MS;
+  next.round.timerRemainingMs = TOY_FACTORY_PREP_MS;
+  return true;
+}
+
+/**
+ * Step 3 (Admin-controlled): Enters `ACTION` (120s Sorting) with `SORTING_DURATION_SEC = 120`
+ * and timer PAUSED by default (NEVER inherits 20s from TOPIC_SELECT!).
+ */
+export function enterToyFactorySortingPhase(
+  next: KrampusGameState,
+  now: number = Date.now(),
+  autoStartTimer: boolean = false
+): boolean {
+  const tf = next.round.toyFactory;
+  if (!tf) return false;
+  const dur =
+    typeof tf.sortingDurationSec === 'number' && tf.sortingDurationSec >= 60
+      ? tf.sortingDurationSec
+      : SORTING_DURATION_SEC;
+  tf.phase = 'ACTION';
+  tf.sortingDurationSec = dur;
+  tf.prepEndsAt = null;
+  tf.blackoutEndAt = null;
+  tf.saboteurSubmissions = tf.saboteurSubmissions || {};
+  next.round.durationSeconds = dur;
+  next.round.status = 'ACTIVE';
+  next.round.isTimerRunning = autoStartTimer;
+  next.round.timerStartedAt = autoStartTimer ? now : null;
+  next.round.timerEndAt = autoStartTimer ? now + dur * 1000 : null;
+  next.round.timerRemainingMs = dur * 1000;
+  return true;
+}
+
+/**
+ * Step 4 (Admin-controlled): Starts the 120s Sorting countdown timer.
+ */
+export function startToyFactorySortingTimer(
+  next: KrampusGameState,
+  now: number = Date.now()
+): boolean {
+  const tf = next.round.toyFactory;
+  if (!tf || tf.phase !== 'ACTION') return false;
+  const dur =
+    typeof tf.sortingDurationSec === 'number' && tf.sortingDurationSec >= 60
+      ? tf.sortingDurationSec
+      : SORTING_DURATION_SEC;
+  tf.sortingDurationSec = dur;
+  next.round.durationSeconds = dur;
+  next.round.status = 'ACTIVE';
+  next.round.isTimerRunning = true;
+  next.round.timerStartedAt = now;
+  next.round.timerEndAt = now + dur * 1000;
+  next.round.timerRemainingMs = dur * 1000;
+  return true;
+}
+
+/**
+ * Parallel Saboteur Co-Sorting submission (write-once per saboteur team during ACTION).
+ * Evaluates all-or-nothing: 12/12 exact match => +400 ฿ (50% of +800 ฿); <12 => 0 ฿.
+ */
+export function applyToyFactorySaboteurSort(
+  next: KrampusGameState,
+  saboteurTeamId: TeamId,
+  orderedItemIds: string[],
+  now: number = Date.now()
+): boolean {
+  const tf = next.round.toyFactory;
+  if (!tf || tf.phase !== 'ACTION' || next.round.status !== 'ACTIVE') return false;
+  if (next.round.isTimerRunning === false) return false;
+  if (typeof next.round.timerEndAt === 'number' && now > next.round.timerEndAt) return false;
+
+  const currentPair = tf.pairings[tf.roundIndex - 1];
+  if (!currentPair) return false;
+  if (
+    saboteurTeamId === currentPair.sortingTeamId ||
+    saboteurTeamId === currentPair.holdingTeamId
+  ) {
+    return false;
+  }
+
+  const existing = tf.saboteurSubmissions || {};
+  if (existing[saboteurTeamId]) return false; // Write-once lock
+
+  const datasets =
+    next.toyFactoryDatasets || getQuestionsForMode(next.gameMode || 'live').toyFactoryDatasets;
+  const ds = datasets.find((d) => d.id === tf.selectedDatasetId);
+  const trueItems = ds?.items || [];
+  if (trueItems.length === 0 || !Array.isArray(orderedItemIds) || orderedItemIds.length !== trueItems.length) {
+    return false;
+  }
+
+  let correctCount = 0;
+  for (let i = 0; i < trueItems.length; i++) {
+    if (orderedItemIds[i] === trueItems[i].id) {
+      correctCount += 1;
+    }
+  }
+  const rewardCoins = correctCount === trueItems.length ? GAME3_SABOTEUR_CO_SORT_REWARD : 0;
+
+  tf.saboteurSubmissions = {
+    ...existing,
+    [saboteurTeamId]: {
+      orderedItemIds: [...orderedItemIds],
+      submittedAt: now,
+      correctCount,
+      rewardCoins,
+    },
+  };
   return true;
 }
 
@@ -321,12 +465,26 @@ export function applyToyFactoryFinalize(next: KrampusGameState): boolean {
   const holdingTeam = next.teams[currentPair.holdingTeamId];
 
   if (wrongCount === 0) {
-    sortingTeam.coins += 800;
+    sortingTeam.coins += GAME3_MAX_REWARD;
     holdingTeam.coins += 300;
   } else {
     sortingTeam.coins = Math.max(0, sortingTeam.coins - wrongCount * 100);
     holdingTeam.toyFactoryCurse = true;
   }
+
+  // Parallel Saboteur Co-Sorting: All-or-Nothing Half Reward (+400 ฿ for 12/12 exact, 0 ฿ otherwise)
+  const sabSubs = tf.saboteurSubmissions || {};
+  (Object.keys(sabSubs) as TeamId[]).forEach((tid) => {
+    if (tid === currentPair.sortingTeamId || tid === currentPair.holdingTeamId) return;
+    const sub = sabSubs[tid];
+    const team = next.teams[tid];
+    if (!sub || !team) return;
+    const reward = typeof sub.rewardCoins === 'number' ? sub.rewardCoins : 0;
+    if (reward > 0) {
+      team.coins += reward;
+    }
+  });
+
   tf.phase = 'ROUND_SUMMARY';
   next.round.status = 'REVEALED';
   next.round.rewardsApplied = true;

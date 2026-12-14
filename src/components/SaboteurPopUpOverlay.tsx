@@ -68,7 +68,7 @@ export const SaboteurPopUpOverlay: React.FC<{ state: KrampusGameState }> = ({ st
         key: `g3-blackout:${round.id}:${tf.roundIndex}:${tid}:${tf.blackoutEndAt}`,
         teamId: tid,
         headline: `😈 ${getDisplayTeamLabel(team, tid)} ดับไฟนาฬิกา!`,
-        subline: '⚙️ ฟันเฟืองดับไฟทำงาน! ปิดไฟโรงงานและบังนาฬิกา 12 วินาที!',
+        subline: '⚙️ ฟันเฟืองดับไฟทำงาน! ปิดไฟโรงงานและบังนาฬิกา 20 วินาที!',
         accentColor: TEAM_COLORS[tid],
       });
     }

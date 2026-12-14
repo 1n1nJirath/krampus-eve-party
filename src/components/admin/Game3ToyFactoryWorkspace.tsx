@@ -50,7 +50,9 @@ export const Game3ToyFactoryWorkspace: React.FC<Game3ToyFactoryWorkspaceProps> =
     advanceFromToyFactoryRoleAnnounce,
     selectToyFactoryDataset,
     startToyFactoryMemorize,
+    beginToyFactoryMemorizeTimer,
     startToyFactoryActionPhase,
+    beginToyFactoryActionTimer,
     enterToyFactoryRevealPhase,
     judgeToyFactorySlot,
     revealAllToyFactorySlots,
@@ -227,11 +229,11 @@ export const Game3ToyFactoryWorkspace: React.FC<Game3ToyFactoryWorkspaceProps> =
                 </span>
                 <span className="px-2.5 py-1.5 rounded-xl bg-amber-950 border border-amber-500/50 text-amber-200 font-black inline-flex items-center gap-1.5">
                   <img src={`/art/char-${((teams[pair.holdingTeamId].number - 1) % 4) + 1}.png`} alt="" className="w-5 h-5 object-contain" />
-                  🃏 กลุ่มถือคำตอบ: Team {teams[pair.holdingTeamId].number}
+                  🃏 ทีมถือตัวเลือก: Team {teams[pair.holdingTeamId].number}
                 </span>
                 <span className="px-2.5 py-1.5 rounded-xl bg-emerald-950 border border-emerald-500/50 text-emerald-200 font-black inline-flex items-center gap-1.5">
                   <img src={`/art/char-${((teams[pair.sortingTeamId].number - 1) % 4) + 1}.png`} alt="" className="w-5 h-5 object-contain" />
-                  🧩 กลุ่มต้องไปเรียงหน้าเวที: Team {teams[pair.sortingTeamId].number}
+                  🧩 ทีมเล่น: Team {teams[pair.sortingTeamId].number}
                 </span>
                 <span className="px-2.5 py-1.5 rounded-xl bg-rose-950 border border-rose-500/50 text-rose-200 font-black inline-flex items-center gap-1.5">
                   😈 กลุ่มแกล้ง (⚙️ ดับไฟ):{' '}
@@ -252,7 +254,7 @@ export const Game3ToyFactoryWorkspace: React.FC<Game3ToyFactoryWorkspaceProps> =
                       type="button"
                       onClick={() => setGame3SortingDuration(sec)}
                       className={`px-2 py-0.5 rounded font-black text-[11px] ${
-                        (round.durationSeconds || 120) === sec
+                        (tf.sortingDurationSec || 120) === sec
                           ? 'bg-amber-400 text-slate-950'
                           : 'text-slate-300 hover:text-white'
                       }`}
@@ -293,12 +295,13 @@ export const Game3ToyFactoryWorkspace: React.FC<Game3ToyFactoryWorkspaceProps> =
 
             {/* Shared ShowDirectorBar */}
             {(() => {
+              const sortDur = tf.sortingDurationSec || 120;
               const g3Phases = [
                 { id: 'ROLE_ANNOUNCE', label: '0. ประกาศบทบาท' },
                 { id: 'TOPIC_SELECT', label: '1. เลือกกล่อง' },
                 { id: 'TOPIC_REVEAL', label: '2. เปิดกล่อง' },
                 { id: 'PREP_10S', label: '3. จำ 60 วิ' },
-                { id: 'ACTION', label: `4. เรียง ${round.durationSeconds || 120} วิ` },
+                { id: 'ACTION', label: `4. เรียง ${sortDur} วิ` },
                 { id: 'REVEAL_JUDGE', label: '5. ตรวจคำตอบ' },
                 { id: 'ROUND_SUMMARY', label: '6. สรุปคะแนนรอบ' },
               ];
@@ -319,18 +322,28 @@ export const Game3ToyFactoryWorkspace: React.FC<Game3ToyFactoryWorkspaceProps> =
                   g3NextLabel = '▶ ปลดล็อกให้เลือกกล่องปริศนา';
                   g3NextAction = startTimer;
                 } else {
-                  g3NextLabel = '⏳ รอทีมเรียงเลือกกล่อง 1–5...';
+                  g3NextLabel = '⏳ รอทีมเล่นเลือกกล่อง 1–5...';
                   g3NextAction = () => {};
                 }
               } else if (tf.phase === 'TOPIC_REVEAL') {
-                g3NextLabel = '▶ เข้าสู่ช่วงจำข้อมูล (60 วิ)';
+                g3NextLabel = '▶ เข้าสู่ช่วงจำข้อมูล (60 วิ · ยังไม่จับเวลา)';
                 g3NextAction = startToyFactoryMemorize;
               } else if (tf.phase === 'PREP_10S') {
-                g3NextLabel = `▶ จับเวลาเรียงหน้าเวที (${round.durationSeconds || 120} วิ)`;
-                g3NextAction = startToyFactoryActionPhase;
+                if (!round.isTimerRunning) {
+                  g3NextLabel = '▶ เริ่มจับเวลาจำข้อมูล (60 วิ)';
+                  g3NextAction = beginToyFactoryMemorizeTimer;
+                } else {
+                  g3NextLabel = `▶ เข้าสู่ช่วงเรียง (${sortDur} วิ · ยังไม่จับเวลา)`;
+                  g3NextAction = startToyFactoryActionPhase;
+                }
               } else if (tf.phase === 'ACTION') {
-                g3NextLabel = '▶ เข้าหน้าตรวจคำตอบ';
-                g3NextAction = enterToyFactoryRevealPhase;
+                if (!round.isTimerRunning) {
+                  g3NextLabel = `▶ เริ่มจับเวลาเรียง (${sortDur} วิ)`;
+                  g3NextAction = beginToyFactoryActionTimer;
+                } else {
+                  g3NextLabel = '▶ เข้าหน้าตรวจคำตอบ';
+                  g3NextAction = enterToyFactoryRevealPhase;
+                }
               } else if (tf.phase === 'REVEAL_JUDGE') {
                 g3NextLabel = '▶ สรุปคะแนนรอบนี้';
                 g3NextAction = finalizeToyFactoryRound;

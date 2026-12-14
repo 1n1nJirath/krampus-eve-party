@@ -244,13 +244,22 @@ function sanitizeToyFactoryState(
     categoryRevealEndsAt: rawTf.categoryRevealEndsAt ?? null,
     phase: rawTf.phase || 'ROLE_ANNOUNCE',
     prepEndsAt: rawTf.prepEndsAt ?? null,
+    sortingDurationSec:
+      typeof rawTf.sortingDurationSec === 'number' && rawTf.sortingDurationSec >= 60
+        ? rawTf.sortingDurationSec
+        : 120,
     assignments: Array.isArray(rawTf.assignments) ? rawTf.assignments : [],
     blackoutUsedByTeams: Array.isArray(rawTf.blackoutUsedByTeams) ? rawTf.blackoutUsedByTeams : [],
     blackoutEndAt: rawTf.blackoutEndAt ?? null,
     lastBlackoutTeamId: rawTf.lastBlackoutTeamId ?? null,
+    saboteurSubmissions:
+      rawTf.saboteurSubmissions && typeof rawTf.saboteurSubmissions === 'object'
+        ? { ...rawTf.saboteurSubmissions }
+        : {},
     revealSlots: Array.isArray(rawTf.revealSlots) ? rawTf.revealSlots : [],
     mysterySpotlightActive: Boolean(rawTf.mysterySpotlightActive),
     game3CardsUnlocked: Boolean(rawTf.game3CardsUnlocked),
+    topicTimeoutMessage: rawTf.topicTimeoutMessage ?? null,
   };
 }
 

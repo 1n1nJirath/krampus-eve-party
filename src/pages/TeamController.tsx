@@ -99,6 +99,7 @@ export const TeamController: React.FC = () => {
     claimChronoYear,
     selectToyFactoryDataset,
     triggerToyFactoryBlackout,
+    submitToyFactorySaboteurSort,
     lmsSoulSacrifice,
     lmsMiseryPull,
     lmsBuyItem,
@@ -157,6 +158,36 @@ export const TeamController: React.FC = () => {
       (round.isTimerRunning !== false &&
         typeof round.timerEndAt === 'number' &&
         urgentSecLeft === 0));
+
+  const [saboteurOrder, setSaboteurOrder] = useState<string[]>([]);
+  const [saboteurSwapIdx, setSaboteurSwapIdx] = useState<number | null>(null);
+
+  // Initialize shuffled 12-item order for Saboteur Co-Sorting ONLY when dataset/round changes
+  // (NEVER resets when Clock Blackout is triggered!)
+  const g3SelectedDatasetId = round.toyFactory?.selectedDatasetId ?? null;
+  const g3RoundIndex = round.toyFactory?.roundIndex ?? 0;
+  useEffect(() => {
+    if (round.gameStage !== 'QUIXORT' || !g3SelectedDatasetId) {
+      setSaboteurOrder([]);
+      setSaboteurSwapIdx(null);
+      return;
+    }
+    const datasets =
+      state.toyFactoryDatasets && state.toyFactoryDatasets.length > 0
+        ? state.toyFactoryDatasets
+        : getQuestionsForMode(state.gameMode || 'live').toyFactoryDatasets;
+    const ds = datasets.find((d) => d.id === g3SelectedDatasetId);
+    if (!ds || ds.items.length === 0) return;
+    const ids = ds.items.map((it) => it.id);
+    for (let i = ids.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = ids[i];
+      ids[i] = ids[j];
+      ids[j] = tmp;
+    }
+    setSaboteurOrder(ids);
+    setSaboteurSwapIdx(null);
+  }, [round.gameStage, g3SelectedDatasetId, g3RoundIndex]);
 
   // Read ?team=1..4 & ?token=XXXXXX from URL query parameter or localStorage
   // Strict team-lock: players cannot switch from Team A to Team B by editing ?team= in the URL.
@@ -2922,9 +2953,9 @@ export const TeamController: React.FC = () => {
                     </div>
                     <h3 className="text-2xl font-black text-[#F6C76A]">
                       {isSorting
-                        ? 'รอบนี้คุณคือ: ทีมเรียงหน้าเวที!'
+                        ? 'รอบนี้คุณคือ: ทีมเล่น!'
                         : isHolding
-                        ? 'รอบนี้คุณคือ: ทีมถือคำตอบ!'
+                        ? 'รอบนี้คุณคือ: ทีมถือตัวเลือก!'
                         : 'รอบนี้คุณคือ: ทีมแกล้ง!'}
                     </h3>
                     <p className="text-sm font-bold text-[#F3E8D2] max-w-xs leading-relaxed">
@@ -2932,7 +2963,7 @@ export const TeamController: React.FC = () => {
                         ? 'เตรียมตัวขึ้นหน้าเวที และรอกดเลือกกล่องหมวดปริศนา 1–5!'
                         : isHolding
                         ? 'เตรียมจำข้อมูลลับ 12 ชิ้นภายใน 60 วินาที เพื่อบอกใบ้เพื่อน!'
-                        : 'เตรียมป่วนเวลาและกดดับไฟนาฬิกาเมื่อถึงช่วงเรียงหน้าเวที!'}
+                        : 'เตรียมป่วนเวลา กดดับไฟ 20 วิ และเรียง 12 ช่องลุ้นโบนัสครึ่งแต้ม (+400 ฿)!'}
                     </p>
                   </div>
                 )}
@@ -3185,64 +3216,197 @@ export const TeamController: React.FC = () => {
                               {tf.phase === 'PREP_10S'
                                 ? `เตรียมพร้อม! เริ่มเรียงใน ${prepRemainingSec} วิ`
                                 : isBlackoutRunning
-                                ? '⚙️ ฟันเฟืองดับไฟทำงาน! นาฬิกาดับ 12 วิ รีบเรียงต่อ!'
+                                ? '⚙️ ฟันเฟืองดับไฟทำงาน! นาฬิกาดับ 20 วิ รีบเรียงต่อ!'
                                 : 'ตะโกนถามเพื่อน แล้ววิ่งไปเรียงลำดับหน้าเวที!'}
                             </h3>
                             <p className="text-xs text-emerald-200 font-semibold">
-                              ห้ามเดินไปแอบดูมือถือทีมถือข้อมูล! ฟังคำตอบจากปากเพื่อนเท่านั้น
+                              ห้ามเดินไปแอบดูมือถือทีมถือตัวเลือก! ฟังคำตอบจากปากเพื่อนเท่านั้น
                             </p>
                           </div>
                         )}
 
-                        {isSpectator && (
-                          <div className="flex-1 flex flex-col justify-between gap-3">
-                            <div className="rounded-2xl bg-slate-900 border border-slate-700 p-4 text-center">
-                              <div className="text-xs font-bold text-slate-300">
-                                {tf.phase === 'PREP_10S'
-                                  ? `เตรียมพร้อม... (${prepRemainingSec} วิ)`
-                                  : isBlackoutRunning
-                                  ? tf.lastBlackoutTeamId === selectedTeamId
-                                    ? '⚙️ ทีมคุณกำลังดับไฟ! นาฬิกาทีมอื่นโดนปิดเป็น ?? 12 วิ!'
-                                    : '⚙️ มีทีมอื่นกดดับไฟอยู่ — นาฬิกาถูกปิดเป็น ?? 12 วิ!'
-                                  : isFinalMinuteLocked
-                                  ? '🔒 เข้าสู่นาทีสุดท้ายแล้ว ปุ่มดับไฟถูกล็อก!'
-                                  : 'จับจังหวะดีๆ แล้วกดปุ่มเพื่อดับไฟโรงงาน & บังนาฬิกา 12 วิ!'}
-                              </div>
-                            </div>
+                        {isSpectator && (() => {
+                          const mySabSub = tf.saboteurSubmissions?.[selectedTeamId];
+                          const activeDatasets =
+                            state.toyFactoryDatasets && state.toyFactoryDatasets.length > 0
+                              ? state.toyFactoryDatasets
+                              : getQuestionsForMode(state.gameMode || 'live').toyFactoryDatasets;
+                          const curDs = activeDatasets.find((d) => d.id === tf.selectedDatasetId);
+                          const itemById = new Map((curDs?.items || []).map((it) => [it.id, it]));
+                          const displayOrder =
+                            saboteurOrder.length === (curDs?.items.length || 0)
+                              ? saboteurOrder
+                              : (curDs?.items || []).map((it) => it.id);
+                          const canEditSabSort =
+                            tf.phase === 'ACTION' &&
+                            round.status === 'ACTIVE' &&
+                            round.isTimerRunning !== false &&
+                            !mySabSub;
 
-                            <SafeActionButton
-                              type="button"
-                              disabled={!canClickBlackout}
-                              loadingText="กำลังดับไฟนาฬิกา..."
-                              onClick={() => triggerToyFactoryBlackout(selectedTeamId)}
-                              className={`flex-1 min-h-[150px] rounded-3xl border-4 border-black p-6 flex flex-col items-center justify-center gap-2 font-black transition-all ${
-                                canClickBlackout
-                                  ? 'bg-[#4A0E17] hover:bg-[#6A1622] active:scale-95 text-[#FFF6EA] border-[#C89D54] shadow-[6px_6px_0px_#000] animate-pulse'
-                                  : 'bg-slate-800 text-slate-400 cursor-not-allowed opacity-75'
-                              }`}
-                            >
-                              <span className="text-4xl">⚙️</span>
-                              <span className="text-2xl">
-                                {isBlackoutRunning
-                                  ? '⚙️ กำลังดับไฟอยู่...'
-                                  : isFinalMinuteLocked && tf.phase === 'ACTION'
-                                  ? '🔒 ล็อกช่วงนาทีสุดท้าย'
-                                  : '⚙️ ดับไฟนาฬิกา'}
-                              </span>
-                              <span className="text-xs font-bold">
-                                {usedBlackoutCharge
-                                  ? 'ทีมคุณใช้สิทธิ์ดับไฟรอบนี้แล้ว (1 ครั้ง/รอบ)'
-                                  : isBlackoutRunning
-                                  ? 'รอให้ไฟติดก่อนจึงกดซ้ำได้'
-                                  : isFinalMinuteLocked && tf.phase === 'ACTION'
-                                  ? 'ใช้ได้เฉพาะก่อนเข้า 60 วินาทีสุดท้าย'
-                                  : tf.phase !== 'ACTION'
-                                  ? 'กดได้เฉพาะช่วงเรียงหน้าเวทีเท่านั้น'
-                                  : 'ดับไฟโรงงาน & บังนาฬิกา 12 วิ (1 ครั้ง/รอบ)'}
-                              </span>
-                            </SafeActionButton>
-                          </div>
-                        )}
+                          const moveSabItem = (fromIdx: number, toIdx: number) => {
+                            if (!canEditSabSort) return;
+                            if (toIdx < 0 || toIdx >= displayOrder.length) return;
+                            const copy = [...displayOrder];
+                            const [moved] = copy.splice(fromIdx, 1);
+                            copy.splice(toIdx, 0, moved);
+                            setSaboteurOrder(copy);
+                            setSaboteurSwapIdx(null);
+                          };
+
+                          const handleTapSabItem = (idx: number) => {
+                            if (!canEditSabSort) return;
+                            if (saboteurSwapIdx === null) {
+                              setSaboteurSwapIdx(idx);
+                            } else if (saboteurSwapIdx === idx) {
+                              setSaboteurSwapIdx(null);
+                            } else {
+                              const copy = [...displayOrder];
+                              const tmp = copy[saboteurSwapIdx];
+                              copy[saboteurSwapIdx] = copy[idx];
+                              copy[idx] = tmp;
+                              setSaboteurOrder(copy);
+                              setSaboteurSwapIdx(null);
+                            }
+                          };
+
+                          return (
+                            <div className="flex-1 flex flex-col gap-2.5 min-h-0">
+                              {/* STICKY TOP BAR: One-Time ❄️ ดับไฟนาฬิกา (20 วิ) — NEVER Resets Local Sort Order */}
+                              <div className="sticky top-0 z-20 rounded-2xl bg-[#1A0D14]/95 backdrop-blur-md border border-[#C89D54]/55 p-2.5 shadow-xl space-y-2">
+                                <div className="flex items-center justify-between gap-2">
+                                  <div className="text-[11px] font-bold text-[#F3E8D2] leading-snug">
+                                    {tf.phase === 'PREP_10S'
+                                      ? round.isTimerRunning === false
+                                        ? '⏳ รอ Admin กดเริ่มจับเวลาจำข้อมูล...'
+                                        : `เตรียมพร้อม... (${prepRemainingSec} วิ)`
+                                      : isBlackoutRunning
+                                      ? tf.lastBlackoutTeamId === selectedTeamId
+                                        ? '❄️ ทีมคุณกำลังดับไฟ! นาฬิกาทีมเล่นโดนปิด 20 วิ!'
+                                        : '❄️ มีทีมอื่นกดดับไฟอยู่ — นาฬิกาถูกปิด 20 วิ!'
+                                      : isFinalMinuteLocked
+                                      ? '🔒 นาทีสุดท้าย: ปุ่มดับไฟล็อก (ยังเรียงลุ้นโบนัสได้!)'
+                                      : '😈 ทีมแกล้ง: กดดับไฟ 20 วิ ได้ตลอด + เรียงลุ้น +400 ฿!'}
+                                  </div>
+                                  <SafeActionButton
+                                    type="button"
+                                    disabled={!canClickBlackout}
+                                    loadingText="กำลังดับไฟ..."
+                                    onClick={() => triggerToyFactoryBlackout(selectedTeamId)}
+                                    className={`px-3 py-2 rounded-xl border-2 font-black text-xs whitespace-nowrap shrink-0 transition-all ${
+                                      canClickBlackout
+                                        ? 'bg-[#4A0E17] hover:bg-[#6A1622] active:scale-95 text-[#FFF6EA] border-[#F6C76A] shadow-lg'
+                                        : 'bg-slate-800 text-slate-400 border-slate-700 cursor-not-allowed opacity-70'
+                                    }`}
+                                  >
+                                    {usedBlackoutCharge
+                                      ? '✓ ใช้ดับไฟแล้ว'
+                                      : isBlackoutRunning
+                                      ? '❄️ กำลังดับไฟ...'
+                                      : '❄️ ดับไฟนาฬิกา (20 วิ)'}
+                                  </SafeActionButton>
+                                </div>
+                              </div>
+
+                              {/* PARALLEL SABOTEUR CO-SORTING BOARD (12 ITEMS, ALL-OR-NOTHING +400 ฿) */}
+                              {tf.phase === 'ACTION' ? (
+                                mySabSub ? (
+                                  <div className="flex-1 flex flex-col items-center justify-center rounded-3xl bg-emerald-950/55 border-2 border-emerald-400/75 p-6 text-center gap-3">
+                                    <div className="text-5xl">🔒</div>
+                                    <h3 className="text-xl font-black text-emerald-200">
+                                      ยืนยันลำดับ 12 ช่องเรียบร้อยแล้ว!
+                                    </h3>
+                                    <p className="text-xs font-bold text-[#F3E8D2]">
+                                      ลุ้นโบนัสครึ่งแต้ม (+400 ฿) หากเรียงถูกครบทั้ง 12/12 ช่อง! (ไม่ครบได้ 0 ฿)
+                                    </p>
+                                  </div>
+                                ) : round.isTimerRunning === false ? (
+                                  <div className="flex-1 flex flex-col items-center justify-center rounded-3xl bg-slate-900/90 border border-amber-400/40 p-6 text-center gap-2">
+                                    <div className="text-4xl">⏳</div>
+                                    <div className="text-base font-black text-amber-300">
+                                      รอ Admin กดเริ่มจับเวลา 120 วินาที...
+                                    </div>
+                                    <p className="text-xs font-bold text-slate-300">
+                                      เมื่อเวลาเริ่ม ทีมแกล้งสามารถเรียง 12 ช่องลุ้นโบนัส +400 ฿ และกดดับไฟ 20 วิ ได้ทันที!
+                                    </p>
+                                  </div>
+                                ) : (
+                                  <div className="flex-1 flex flex-col gap-2 min-h-0">
+                                    <div className="text-[11px] font-bold text-amber-200 px-1 flex items-center justify-between">
+                                      <span>แตะ 2 ช่องเพื่อสลับตำแหน่ง หรือกด ▲/▼ (ถูกครบ 12/12 = +400 ฿)</span>
+                                      <span className="font-mono text-amber-300">{displayOrder.length} ช่อง</span>
+                                    </div>
+                                    <div className="flex-1 overflow-y-auto space-y-1.5 pr-0.5 pb-2">
+                                      {displayOrder.map((itemId, idx) => {
+                                        const it = itemById.get(itemId);
+                                        const isSelected = saboteurSwapIdx === idx;
+                                        return (
+                                          <div
+                                            key={itemId}
+                                            className={`flex items-center gap-2 rounded-xl px-2.5 py-2 border transition ${
+                                              isSelected
+                                                ? 'bg-amber-900/60 border-amber-300 ring-2 ring-amber-400/60'
+                                                : 'bg-[#1D1219]/90 border-white/15'
+                                            }`}
+                                          >
+                                            <button
+                                              type="button"
+                                              onClick={() => handleTapSabItem(idx)}
+                                              className="flex-1 flex items-center gap-2.5 text-left min-w-0"
+                                            >
+                                              <span className="w-7 h-7 rounded-lg bg-[#F6C76A]/20 border border-[#F6C76A]/60 text-[#F6C76A] font-mono font-black text-xs flex items-center justify-center shrink-0">
+                                                #{idx + 1}
+                                              </span>
+                                              <span className="text-sm font-bold text-[#FFF6EA] leading-snug break-words">
+                                                {it?.label || itemId}
+                                              </span>
+                                            </button>
+                                            <div className="flex items-center gap-1 shrink-0">
+                                              <button
+                                                type="button"
+                                                disabled={idx === 0}
+                                                onClick={() => moveSabItem(idx, idx - 1)}
+                                                className="w-7 h-7 rounded-lg bg-white/10 hover:bg-white/20 disabled:opacity-30 text-white font-black text-xs"
+                                              >
+                                                ▲
+                                              </button>
+                                              <button
+                                                type="button"
+                                                disabled={idx === displayOrder.length - 1}
+                                                onClick={() => moveSabItem(idx, idx + 1)}
+                                                className="w-7 h-7 rounded-lg bg-white/10 hover:bg-white/20 disabled:opacity-30 text-white font-black text-xs"
+                                              >
+                                                ▼
+                                              </button>
+                                            </div>
+                                          </div>
+                                        );
+                                      })}
+                                    </div>
+                                    <SafeActionButton
+                                      type="button"
+                                      disabled={!canEditSabSort || displayOrder.length === 0 || isAnyActionPending}
+                                      loadingText="กำลังส่งลำดับ..."
+                                      onClick={() => submitToyFactorySaboteurSort(selectedTeamId, displayOrder)}
+                                      className="w-full py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-400 active:scale-[0.98] text-slate-950 font-black text-sm shadow-xl transition"
+                                    >
+                                      ✅ ยืนยันลำดับ (ลุ้นโบนัสครึ่งแต้ม +400 ฿)
+                                    </SafeActionButton>
+                                  </div>
+                                )
+                              ) : (
+                                <div className="flex-1 flex flex-col items-center justify-center rounded-3xl bg-slate-900/80 border border-slate-700 p-6 text-center gap-2">
+                                  <div className="text-4xl">😈</div>
+                                  <div className="text-base font-black text-amber-300">
+                                    รอช่วงเรียง 120 วินาที...
+                                  </div>
+                                  <p className="text-xs font-bold text-slate-300">
+                                    เดี๋ยวคุณจะเรียง 12 ช่องในมือถือลุ้น +400 ฿ และกดดับไฟ 20 วิ ป่วนทีมเล่นได้!
+                                  </p>
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })()}
                       </div>
                     );
                   })()}
