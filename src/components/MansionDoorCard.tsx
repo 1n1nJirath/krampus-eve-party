@@ -191,7 +191,7 @@ export const MansionDoorDisplayCard: React.FC<MansionDoorDisplayProps> = ({
         ) : (
           /* Opened Doorway Interior (Design Draft 1 #140B10 + Glow + Team Bar) */
           <div
-            className="relative flex-1 w-full min-h-0 overflow-hidden flex flex-col items-center justify-center gap-1.5 px-2 pb-3"
+            className="relative flex-1 w-full min-h-0 overflow-hidden flex flex-col items-center justify-center gap-1.5 px-2 pt-8 pb-3"
             style={{
               borderRadius: '128px 128px 2px 2px',
               background: '#140B10',
@@ -206,7 +206,7 @@ export const MansionDoorDisplayCard: React.FC<MansionDoorDisplayProps> = ({
             />
 
             {(isOpened || isFullReveal) && typeof rank === 'number' && rank > 0 ? (
-              <div className="relative z-10 flex flex-col items-center">
+              <div className="relative z-10 flex flex-col items-center mt-2">
                 <span
                   className="font-mono font-black text-3xl xl:text-5xl leading-none"
                   style={{
@@ -218,7 +218,7 @@ export const MansionDoorDisplayCard: React.FC<MansionDoorDisplayProps> = ({
                 </span>
               </div>
             ) : (
-              <span className="relative z-10 font-mono font-black text-xl text-[#F6C76A]">
+              <span className="relative z-10 font-mono font-black text-xl text-[#F6C76A] mt-2">
                 {doorKey}
               </span>
             )}
@@ -236,23 +236,17 @@ export const MansionDoorDisplayCard: React.FC<MansionDoorDisplayProps> = ({
               {label}
             </span>
 
-            <span
-              className="relative z-10 text-[10px] xl:text-xs font-black px-2 py-0.5 rounded-full whitespace-nowrap"
-              style={{
-                background: isSafe ? 'rgba(110,231,183,0.18)' : 'rgba(255,138,146,0.18)',
-                color: rankColor,
-              }}
-            >
-              {subRound === 'SUB3_POLARITY'
-                ? isRank1
-                  ? '👑 #1'
-                  : isRankLast
-                  ? `💀 #${choiceCount}`
-                  : `#${rank || '-'}`
-                : isSafe
-                ? '✅ +200 ฿ · +1 🔥'
-                : '❌ กับดัก · -1 🔥'}
-            </span>
+            {!isSafe && subRound !== 'SUB3_POLARITY' && (
+              <span
+                className="relative z-10 text-[10px] xl:text-xs font-black px-2 py-0.5 rounded-full whitespace-nowrap"
+                style={{
+                  background: 'rgba(255,138,146,0.18)',
+                  color: rankColor,
+                }}
+              >
+                ❌ กับดัก · -1 🔥
+              </span>
+            )}
 
             {openedByTeamId ? (
               <div className="relative z-10 mt-auto flex flex-col items-center justify-end gap-0.5 shrink-0">

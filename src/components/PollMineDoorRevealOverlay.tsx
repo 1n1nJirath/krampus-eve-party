@@ -214,7 +214,7 @@ export const PollMineDoorRevealOverlay: React.FC<PollMineDoorRevealOverlayProps>
 
         {/* Clean Answer Text & Concise Reward/Penalty Readout Anchored Below Threshold */}
         {doorOpen && (
-          <div className="flex flex-col items-center gap-2 text-center mt-1">
+          <div className="flex flex-col items-center gap-3 text-center mt-6 pt-4">
             {doorLabel && (
               <div className="font-manor-display font-bold text-2xl md:text-3xl text-[#FFF6EA] leading-snug max-w-2xl">
                 {doorLabel}
@@ -239,7 +239,7 @@ export const PollMineDoorRevealOverlay: React.FC<PollMineDoorRevealOverlayProps>
 
             {outcome.eliminated && (
               <div className="px-5 py-1.5 rounded-full bg-rose-700 text-white font-black text-base md:text-lg whitespace-nowrap shadow-lg">
-                💀 คบเพลิงหมดตอนเปิดได้ &lt; 3 บาน — {teamLabel} ตกรอบทันที!
+                💀 คบเพลิงหมด · {teamLabel} ตายทันที!
               </div>
             )}
             {outcome.revived && (
@@ -252,10 +252,6 @@ export const PollMineDoorRevealOverlay: React.FC<PollMineDoorRevealOverlayProps>
                 💥 หลบกับดักหมดทั้ง 7 บาน! หัก -200 ฿ ทุกทีม!
               </div>
             )}
-
-            <div className="text-sm font-bold text-[#F6C76A]/90 pt-0.5">
-              ⏳ รอ Admin กด ▶ คิวทีมถัดไป...
-            </div>
           </div>
         )}
       </div>

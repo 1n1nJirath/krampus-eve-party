@@ -333,7 +333,7 @@ export const Game1DoorsWorkspace: React.FC<Game1DoorsWorkspaceProps> = ({
                         sub: 'SUB3_POLARITY' as EightDoorsSubRound,
                         tag: 'ข้อที่ 3 (Final Online)',
                         title: 'Sequential #12 ➔ #1 (เล่นบนมือถือ)',
-                        subText: 'เริ่มต่อจากทีมถัดไป! ผิด -1 🔥 & ปิดกลับ • เหลือ <3 บานตกรอบ',
+                        subText: 'เริ่มต่อจากทีมถัดไป! เล่นครบ 3 รอบ หรือเหลือประตูมากกว่า 2 บาน • คบเพลิงหมด (0 🔥) ตายทันที!',
                       },
                     ] as const
                   ).map((item) => {
@@ -785,7 +785,7 @@ export const Game1DoorsWorkspace: React.FC<Game1DoorsWorkspaceProps> = ({
                   </span>
                   <span className="text-[10px] font-mono text-slate-400">
                     {subRound === 'SUB3_POLARITY'
-                      ? 'เปิดเรียง #12 ➔ #1 บนมือถือ • ผิดลำดับ -1 🔥 (ประตูปิดกลับ) • ไฟหมดตอนเปิด <3 บาน ตกรอบทันที'
+                      ? 'เปิดเรียง #12 ➔ #1 บนมือถือ • เล่นครบ 3 รอบ หรือเหลือประตูมากกว่า 2 บาน • ผิดลำดับ -1 🔥 • คบเพลิงหมด (0 🔥) ตายทันที!'
                       : 'คบเพลิง 🔥 ใช้เฉพาะในเกมที่ 1 เท่านั้น'}
                   </span>
                 </div>

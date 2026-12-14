@@ -1730,10 +1730,10 @@ export const TeamController: React.FC = () => {
                 <div className="flex-1 flex flex-col items-center justify-center rounded-3xl bg-[#4A0E17]/90 border-2 border-rose-400 p-6 text-center gap-3">
                   <div className="text-5xl">💀</div>
                   <h3 className="text-2xl font-black text-rose-200">
-                    ทีมคุณตกรอบแล้ว!
+                    💀 คบเพลิงหมด · ตายทันที!
                   </h3>
                   <p className="text-sm font-bold text-[#F3E8D2]">
-                    คบเพลิงหมดในช่วง 2 ประตูสุดท้าย (#2 และ #1) — รอชมการตัดสินบนจอใหญ่
+                    คบเพลิงหมด (0 🔥) ในรอบ 1.3 — ข้ามคิวทีมคุณและรอชมการตัดสินบนจอใหญ่
                   </p>
                 </div>
               ) : !isMySnakeTurn ? (

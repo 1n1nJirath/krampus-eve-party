@@ -80,34 +80,31 @@ export const Game1BottomMascotHud: React.FC<Game1BottomMascotHudProps> = ({
               {isElim && (
                 <span className="absolute inset-0 flex items-center justify-center">
                   <span className="px-2 py-0.5 rounded-full bg-rose-950/95 border border-rose-400 text-rose-200 font-black text-[10px] whitespace-nowrap">
-                    💀 ตกรอบ
+                    💀 ตายทันที
                   </span>
                 </span>
               )}
             </div>
 
-            {/* Live Telemetry: Team Label + Torches + Cash */}
+            {/* Live Telemetry: Team Label + Enlarged Torches Only (No Cash During Active Play) */}
             <div className="flex flex-col items-start min-w-0 pb-1">
               <span
-                className="font-black text-sm xl:text-base leading-tight whitespace-nowrap"
+                className="font-black text-base xl:text-lg leading-tight whitespace-nowrap"
                 style={{ color: isActive ? '#FDE68A' : '#FFF6EA' }}
               >
                 {getDisplayTeamLabel(team, tid)}
               </span>
-              <div className="flex items-center gap-2 mt-0.5">
+              <div className="flex items-center mt-0.5">
                 <span
-                  className={`font-black text-sm xl:text-base tabular-nums whitespace-nowrap ${
+                  className={`font-black text-xl xl:text-2xl tabular-nums whitespace-nowrap ${
                     isElim
-                      ? 'text-rose-400'
+                      ? 'text-rose-400 text-sm xl:text-base'
                       : torches <= 1
                       ? 'text-rose-400 animate-pulse'
                       : 'text-amber-300'
                   }`}
                 >
-                  {isElim ? '💀 ตกรอบ' : `🔥 ${torches}`}
-                </span>
-                <span className="font-mono font-black text-sm xl:text-base text-[#F6C76A] tabular-nums whitespace-nowrap">
-                  💰 {coins.toLocaleString()} ฿
+                  {isElim ? '💀 คบเพลิงหมด · ตายทันที!' : `🔥 ${torches}`}
                 </span>
               </div>
             </div>

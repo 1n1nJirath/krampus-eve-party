@@ -33,7 +33,7 @@ const HUB_ROOMS: Array<{
     title: 'โถงประตู',
     subtitle: 'เปิดประตู หาคำตอบยอดนิยม',
     bgArt: MANOR_ASSETS.backgrounds.game1Doors,
-    posClass: 'top-[62%] left-[5%]',
+    posClass: 'top-[57%] left-[1%]',
   },
   {
     num: 2,
@@ -41,7 +41,7 @@ const HUB_ROOMS: Array<{
     title: 'โรงหนังย้อนเวลา',
     subtitle: 'ทายว่าเรื่องนี้เกิดปีไหน',
     bgArt: MANOR_ASSETS.backgrounds.game2Cinema,
-    posClass: 'top-[40%] left-[31%]',
+    posClass: 'top-[28%] left-[27%]',
   },
   {
     num: 3,
@@ -49,7 +49,7 @@ const HUB_ROOMS: Array<{
     title: 'โรงงานของเล่น',
     subtitle: 'เรียงของให้ถูกลำดับ',
     bgArt: MANOR_ASSETS.backgrounds.game3ToyFactory,
-    posClass: 'top-[54%] left-[56%]',
+    posClass: 'top-[54%] left-[53%]',
   },
   {
     num: 4,
@@ -57,7 +57,7 @@ const HUB_ROOMS: Array<{
     title: 'บันไดสู่บัลลังก์',
     subtitle: 'ตอบคำถาม ปีนหนีข้าให้ทัน',
     bgArt: MANOR_ASSETS.backgrounds.game4Stairs,
-    posClass: 'top-[14%] right-[4%]',
+    posClass: 'top-[7%] right-[1%]',
     hasCrown: true,
   },
 ];
@@ -194,54 +194,54 @@ export const MansionIntroHubDisplay: React.FC<MansionIntroHubDisplayProps> = ({
         }}
       />
 
-      <div className="relative z-10 w-full h-full flex px-10 py-8 xl:px-14 xl:py-10 gap-8">
-        {/* LEFT COLUMN: Welcome Copy + Bottom-Left Free-Standing Krampus */}
-        <div className="w-[38%] flex flex-col justify-between shrink-0">
-          <div style={{ textShadow: '0 4px 16px rgba(0,0,0,0.95)' }}>
-            <div className="text-base xl:text-xl font-extrabold tracking-wide text-[#C89D54]">
+      <div className="relative z-10 w-full h-full max-w-[1920px] max-h-[1080px] mx-auto flex px-10 py-8 xl:px-14 xl:py-9 gap-6 overflow-hidden">
+        {/* LEFT COLUMN: Single-Line Oversized Headline + Large Bullets + 1.35x Krampus */}
+        <div className="w-[41%] flex flex-col justify-between shrink-0 relative z-20">
+          <div style={{ textShadow: '0 4px 18px rgba(0,0,0,0.96)' }}>
+            <div className="text-lg xl:text-2xl font-extrabold tracking-wide text-[#C89D54]">
               บทนำ · ห้องโถงใหญ่
             </div>
             <h1
-              className="mt-2 font-black text-[#F6C76A] leading-tight"
+              className="mt-2 font-extrabold text-[#F6C76A] leading-tight whitespace-nowrap"
               style={{
                 fontFamily: "'Noto Serif Thai', 'IBM Plex Sans Thai Looped', serif",
-                fontSize: 'clamp(2rem, 3.3vw, 3.8rem)',
+                fontSize: 'clamp(2.6rem, 3.3vw, 3.9rem)',
               }}
             >
               ยินดีต้อนรับสู่คฤหาสน์ของข้า~
             </h1>
 
-            <ul className="mt-6 space-y-3 text-lg xl:text-2xl font-bold text-[#FFF6EA]">
-              <li className="flex items-center gap-3">
-                <span className="text-[#C89D54]">◆</span>
+            <ul className="mt-7 space-y-4 xl:space-y-5 text-2xl lg:text-3xl xl:text-[2.15rem] font-bold text-[#FFF6EA] leading-snug">
+              <li className="flex items-center gap-4">
+                <span className="text-[#C89D54] shrink-0">◆</span>
                 <span>คืนนี้ต้องผ่าน 4 ห้อง</span>
               </li>
-              <li className="flex items-center gap-3">
-                <span className="text-[#C89D54]">◆</span>
+              <li className="flex items-center gap-4">
+                <span className="text-[#C89D54] shrink-0">◆</span>
                 <span>เก็บเงินจาก 3 ห้องแรก</span>
               </li>
-              <li className="flex items-center gap-3">
-                <span className="text-[#C89D54]">◆</span>
+              <li className="flex items-center gap-4">
+                <span className="text-[#C89D54] shrink-0">◆</span>
                 <span>ไว้แปลงเป็นก้าวต่อในห้องสุดท้าย</span>
               </li>
-              <li className="flex items-center gap-3">
-                <span className="text-[#F6C76A]">◆</span>
+              <li className="flex items-center gap-4">
+                <span className="text-[#F6C76A] shrink-0">◆</span>
                 <span className="text-[#F6C76A]">ใครถึงบัลลังก์ก่อน ชนะ!</span>
               </li>
             </ul>
           </div>
 
-          {/* Bottom-Left Free-Standing Krampus (4-Room Map Hub = lantern) */}
-          <div className="flex items-end">
+          {/* Bottom-Left Free-Standing Krampus (4-Room Map Hub = lantern, ~1.35x scale) */}
+          <div className="flex items-end -mb-2">
             <img
               src={KRAMPUS_SPRITES.lantern}
               alt="ครามปุส"
-              className="mn-float h-44 md:h-52 xl:h-64 w-auto object-contain drop-shadow-[0_14px_28px_rgba(0,0,0,0.92)]"
+              className="mn-float h-56 md:h-64 xl:h-[345px] w-auto object-contain drop-shadow-[0_16px_32px_rgba(0,0,0,0.94)]"
             />
           </div>
         </div>
 
-        {/* RIGHT/CENTER COLUMN: Winding Golden Dotted Trail + 4 Circular Room Portals */}
+        {/* RIGHT/CENTER COLUMN: Winding Golden Dotted Trail + 4 Oversized Circular Room Portals */}
         <div className="flex-1 relative min-w-0 h-full">
           {/* Winding Golden Dotted Trail SVG */}
           <svg
@@ -250,7 +250,7 @@ export const MansionIntroHubDisplay: React.FC<MansionIntroHubDisplayProps> = ({
             className="absolute inset-0 w-full h-full pointer-events-none"
           >
             <path
-              d="M 120 420 C 210 420, 230 270, 320 270 C 420 270, 440 360, 530 350 C 630 340, 620 140, 690 130"
+              d="M 110 420 C 200 420, 220 230, 325 230 C 430 230, 440 390, 545 390 C 655 390, 660 155, 705 145"
               fill="none"
               stroke="#C89D54"
               strokeWidth="6"
@@ -268,29 +268,29 @@ export const MansionIntroHubDisplay: React.FC<MansionIntroHubDisplayProps> = ({
             return (
               <div
                 key={room.stage}
-                className={`absolute ${room.posClass} flex flex-col items-center text-center w-44 xl:w-56`}
-                style={{ textShadow: '0 3px 12px rgba(0,0,0,0.98)' }}
+                className={`absolute ${room.posClass} flex flex-col items-center text-center w-56 xl:w-72`}
+                style={{ textShadow: '0 4px 14px rgba(0,0,0,0.98)' }}
               >
                 {/* Golden Crown Above Room 4 */}
                 {room.hasCrown && (
-                  <div className="mb-1 text-[#F6C76A] drop-shadow-[0_0_14px_rgba(246,199,106,0.95)] animate-bounce">
-                    <Crown className="w-9 h-9 xl:w-11 xl:h-11 fill-[#F6C76A]" />
+                  <div className="mb-1.5 text-[#F6C76A] drop-shadow-[0_0_16px_rgba(246,199,106,0.95)] animate-bounce">
+                    <Crown className="w-10 h-10 xl:w-12 xl:h-12 fill-[#F6C76A]" />
                   </div>
                 )}
 
-                {/* Circular Illustrated Room Portal */}
+                {/* Oversized Circular Illustrated Room Portal (~196px diameter) */}
                 <div
-                  className={`relative w-28 h-28 xl:w-36 xl:h-36 rounded-full overflow-hidden border-4 transition-all ${
+                  className={`relative w-36 h-36 lg:w-44 lg:h-44 xl:w-[196px] xl:h-[196px] rounded-full overflow-hidden border-[5px] transition-all ${
                     isNext
-                      ? 'border-[#F6C76A] scale-110 animate-pulse'
+                      ? 'border-[#F6C76A] scale-105 animate-pulse'
                       : isCleared
                       ? 'border-emerald-400 opacity-90'
-                      : 'border-[#C89D54]/75'
+                      : 'border-[#C89D54]/80'
                   }`}
                   style={{
                     boxShadow: isNext
-                      ? '0 0 36px rgba(246,199,106,0.9), 0 12px 24px rgba(0,0,0,0.85)'
-                      : '0 10px 24px rgba(0,0,0,0.85)',
+                      ? '0 0 42px rgba(246,199,106,0.9), 0 14px 28px rgba(0,0,0,0.88)'
+                      : '0 12px 28px rgba(0,0,0,0.88)',
                   }}
                 >
                   <img
@@ -298,26 +298,22 @@ export const MansionIntroHubDisplay: React.FC<MansionIntroHubDisplayProps> = ({
                     alt={room.title}
                     className="w-full h-full object-cover object-center"
                   />
-                  <div className="absolute inset-0 bg-[#120D0D]/30" />
+                  <div className="absolute inset-0 bg-[#120D0D]/25" />
 
-                  {/* Room Number or Cleared ✓ Badge */}
-                  <div
-                    className={`absolute top-1.5 right-1.5 w-8 h-8 xl:w-9 xl:h-9 rounded-full flex items-center justify-center font-black text-sm xl:text-base shadow-lg ${
-                      isCleared
-                        ? 'bg-emerald-500 text-black'
-                        : 'bg-[#F6C76A] text-[#1A0F0A]'
-                    }`}
-                  >
-                    {isCleared ? <Check className="w-5 h-5 stroke-[3]" /> : room.num}
-                  </div>
+                  {/* Show ONLY Cleared ✓ Badge when cleared (zero redundant number badges) */}
+                  {isCleared && (
+                    <div className="absolute top-2.5 right-2.5 w-9 h-9 xl:w-10 xl:h-10 rounded-full flex items-center justify-center bg-emerald-500 text-black shadow-lg">
+                      <Check className="w-6 h-6 stroke-[3]" />
+                    </div>
+                  )}
                 </div>
 
-                {/* Floating Room Label */}
-                <div className="mt-2.5">
-                  <div className="text-lg xl:text-2xl font-black text-[#FFF6EA] leading-tight">
-                    {room.num} · {room.title}
+                {/* Floating Room Label (No "1 · " prefix) */}
+                <div className="mt-3">
+                  <div className="text-2xl xl:text-[1.85rem] font-extrabold text-[#FFF6EA] leading-tight whitespace-nowrap">
+                    {room.title}
                   </div>
-                  <div className="mt-0.5 text-xs xl:text-sm font-bold text-[#F3E8D2]/90">
+                  <div className="mt-1 text-base lg:text-lg xl:text-xl font-medium text-[#F3E8D2]/95 leading-snug">
                     {room.subtitle}
                   </div>
                 </div>

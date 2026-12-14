@@ -16,6 +16,7 @@ export const POLL_MINE_TARGET_REWARD = 200;
 export const POLL_MINE_ALL_TRAPS_PENALTY = -200;
 export const POLL_MINE_REVIVAL_COST = 500;
 export const POLL_MINE_REVIVAL_TORCHES = 2;
+export const POLL_MINE_Q3_MAX_ROUNDS = 3;
 
 export function getPollMineActiveTeams(teams: Record<TeamId, Team>): TeamId[] {
   const reg = TEAM_ORDER.filter((tid) => teams[tid]?.isRegistered);
@@ -275,6 +276,17 @@ export function applyPollMinePick(
 
     const door = doorIdx >= 0 ? nr.choices[doorIdx] : null;
     const isExactMatch = Boolean(door && door.rank === expectedRank);
+    const q3Picks = [...(nr.snakeDraftPicks || [])];
+    q3Picks.push({
+      teamId,
+      doorKey: door?.key || 'TIMEOUT',
+      rank: door?.rank ?? 0,
+      isSafe: isExactMatch,
+      applied: true,
+    });
+    nr.snakeDraftPicks = q3Picks;
+    const maxQ3Turns = POLL_MINE_Q3_MAX_ROUNDS * Math.max(1, order.length);
+    const reachedQ3RoundCap = q3Picks.length >= maxQ3Turns;
 
     if (isExactMatch && door) {
       // Exact match: door stays open with big #rank & opening team avatar, pause in AWAITING_NEXT_TURN
@@ -303,7 +315,7 @@ export function applyPollMinePick(
         message: `✅ ถูกต้อง! #${door.rank}`,
       };
 
-      const questionEnded = door.rank === 1 || nr.pollMineExpectedRank < 1;
+      const questionEnded = door.rank === 1 || nr.pollMineExpectedRank < 1 || reachedQ3RoundCap;
       nr.pollMineTurnPhase = 'AWAITING_NEXT_TURN';
       nr.pollMineActiveRevealDoorKey = door.key;
       nr.pollMinePendingQuestionEnd = questionEnded;
@@ -321,22 +333,16 @@ export function applyPollMinePick(
     team.shields = Math.max(0, team.shields - 1);
     team.candles = team.shields;
 
-    let revived = false;
+    const revived = false;
     let wasEliminated = false;
 
-    if (team.shields === 0) {
-      if (openedCount < 3) {
-        // Eliminated immediately when torches hit 0 with < 3 opened doors
-        eliminated.add(teamId);
-        nr.pollMineEliminatedTeams = Array.from(eliminated);
-        wasEliminated = true;
-      } else {
-        // Mandatory revival: -500 coins (negative allowed) -> +2 torches
-        team.coins -= POLL_MINE_REVIVAL_COST;
-        team.shields = POLL_MINE_REVIVAL_TORCHES;
-        team.candles = team.shields;
-        revived = true;
-      }
+    // Game 1.3: Zero-Torch Instant Elimination (NO -500 bailout, NO +2 torches)
+    if (team.shields <= 0) {
+      team.shields = 0;
+      team.candles = 0;
+      eliminated.add(teamId);
+      nr.pollMineEliminatedTeams = Array.from(eliminated);
+      wasEliminated = true;
     }
 
     const nextQ3Idx = advanceQ3TurnIndex(order, idx, eliminated);
@@ -347,7 +353,7 @@ export function applyPollMinePick(
       doorIndex: doorIdx,
       doorKey: door?.key ?? null,
       isCorrect: false,
-      coinDelta: revived ? -POLL_MINE_REVIVAL_COST : 0,
+      coinDelta: 0,
       torchDelta: -1,
       revived,
       eliminated: wasEliminated,
@@ -358,21 +364,19 @@ export function applyPollMinePick(
       teamId,
       doorKey,
       isSafe: false,
-      deltaCoins: revived ? -POLL_MINE_REVIVAL_COST : 0,
+      deltaCoins: 0,
       deltaTorches: -1,
       revived,
       eliminated: wasEliminated,
       message: wasEliminated
-        ? `💀 คบเพลิงหมด (เปิดได้ < 3 บาน) — ตกรอบทันที!`
-        : revived
-        ? `❌ ผิดลำดับ (-1 🔥) ➔ กู้ชีพ -500 ฿ (+2 🔥)`
+        ? `💀 คบเพลิงหมด · ตายทันที!`
         : doorKey === null
         ? `⏰ หมดเวลา — สุ่มเปิดให้อัตโนมัติ! -1 🔥`
         : `❌ ผิดลำดับ! -1 🔥`,
     };
 
     const survivors = order.filter((tid) => !eliminated.has(tid));
-    const questionEnded = survivors.length <= 1;
+    const questionEnded = survivors.length <= 1 || reachedQ3RoundCap;
     nr.pollMineTurnPhase = 'AWAITING_NEXT_TURN';
     nr.pollMineActiveRevealDoorKey = door?.key ?? null;
     nr.pollMinePendingQuestionEnd = questionEnded;

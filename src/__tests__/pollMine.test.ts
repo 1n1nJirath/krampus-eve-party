@@ -189,12 +189,17 @@ describe('Game 1: The Poll Mine (12 Doors / 4 Teams / Inflation Control)', () =>
     expect(state.round.choices.find((c) => c.key === 'L')?.openedByTeamId).toBe('team2');
     expect(state.round.pollMineExpectedRank).toBe(11);
 
-    // Still only 1 opened door (< 3 opened doors): set team1 to 1 torch & make it team1's turn
+    // Still only 1 opened door -> now open 3 more doors so >= 3 doors are opened and verify
+    // Game 1.3 STILL eliminates immediately at 0 torches (NO -500 bailout, NO +2 torches!)
+    state.round.choices[10].isOpened = true; // #11
+    state.round.choices[9].isOpened = true;  // #10
+    state.round.choices[8].isOpened = true;  // #9
+    state.round.pollMineExpectedRank = 8;
     state.round.snakeDraftIndex = 0; // team1
     state.teams.team1.shields = 1;
     state.teams.team1.coins = 1000;
 
-    // team1 misses #11 -> 0 torches with <3 opened doors -> Eliminated immediately with NO -500!
+    // team1 misses #8 -> 0 torches in Game 1.3 -> Instant death with NO -500 deduction!
     res = applyPollMinePick(state, 'team1', 'A', 1300);
     expect(res.applied).toBe(true);
     state = res.nextState;
@@ -202,10 +207,37 @@ describe('Game 1: The Poll Mine (12 Doors / 4 Teams / Inflation Control)', () =>
     expect(state.teams.team1.coins).toBe(1000); // NO -500 deduction
     expect(state.round.pollMineEliminatedTeams).toContain('team1');
     expect(state.round.pollMineLastFeedback?.eliminated).toBe(true);
+    expect(state.round.pollMineLastFeedback?.revived).toBe(false);
+    expect(state.round.pollMineLastFeedback?.message).toContain('คบเพลิงหมด · ตายทันที!');
+
+    // Advance turn skips eliminated team1 cleanly
+    const afterElim = advancePollMineNextTurn(state, 1350);
+    expect(afterElim.round.snakeDraftOrder?.[afterElim.round.snakeDraftIndex ?? 0]).not.toBe('team1');
 
     // STATE_SYNC payload stays < 3 KB
     const syncBytes = new TextEncoder().encode(JSON.stringify(stripStaticDataForSync(state))).length;
     expect(syncBytes).toBeLessThan(3072);
+  });
+
+  it('Q3 ends automatically after 3 full rounds (12 turns) via pollMinePendingQuestionEnd', () => {
+    let state = startPollMineQuestion(makeReadyState(), 3, make12Choices(), 25, 1000);
+    // Give plenty of torches so nobody dies early
+    (['team1', 'team2', 'team3', 'team4'] as const).forEach((tid) => {
+      state.teams[tid].shields = 10;
+      state.teams[tid].candles = 10;
+    });
+    for (let t = 0; t < 12; t++) {
+      const activeTid = state.round.snakeDraftOrder![state.round.snakeDraftIndex ?? 0];
+      const pick = applyPollMinePick(state, activeTid, 'A', 2000 + t * 100);
+      expect(pick.applied).toBe(true);
+      state = pick.nextState;
+      if (t < 11) {
+        expect(state.round.pollMinePendingQuestionEnd).toBe(false);
+        state = advancePollMineNextTurn(state, 2050 + t * 100);
+      } else {
+        expect(state.round.pollMinePendingQuestionEnd).toBe(true);
+      }
+    }
   });
 
   it('tracks Host-only Q3 (1.3) missed doors log without leaking ranks into STATE_SYNC', () => {
