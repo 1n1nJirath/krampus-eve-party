@@ -444,22 +444,54 @@ describe('TDZ & Render Smoke Test across /admin and /display', () => {
       p2.teams.team4.isRegistered = true;
       p2.round.lastMan!.phase = phase;
       p2.round.lastMan!.winnerTeamId = phase === 'CHAMPION' ? 'team2' : null;
-      mockState = roundTrip(p2);
+      const rtP2 = roundTrip(p2);
+      rtP2.teamSessionTokens = { team1: 'T1', team2: 'T2', team3: 'T3', team4: 'T4' };
+      mockState = rtP2;
 
       expect(renderToStaticMarkup(<ProjectorDisplay />)).toBeTruthy();
       expect(renderToStaticMarkup(<MonitorSidebar />)).toBeTruthy();
 
       for (const teamNum of [1, 2, 3, 4] as const) {
         (globalThis as unknown as { window?: unknown }).window = {
-          location: { search: `?team=${teamNum}`, href: `http://localhost/play?team=${teamNum}` },
+          location: {
+            search: `?team=${teamNum}&token=T${teamNum}`,
+            href: `http://localhost/play?team=${teamNum}&token=T${teamNum}`,
+          },
           history: { replaceState: noop },
           addEventListener: noop,
           removeEventListener: noop,
           setTimeout,
           clearTimeout,
         };
-        expect(renderToStaticMarkup(<TeamController />)).toBeTruthy();
+        const html = renderToStaticMarkup(<TeamController />);
+        expect(html).toBeTruthy();
+        expect(html).toContain('ทรัพยากรของทีม');
+        expect(html).toContain('ดวง');
+        expect(html).toContain('ขั้น ');
       }
     }
+
+    // 3. Persistent Team Resource Bar in Room 1 (Money + Torches + Eliminated badge)
+    const g1 = structuredClone(INITIAL_GAME_STATE);
+    g1.teamSessionTokens = { team1: 'T1', team2: 'T2', team3: 'T3', team4: 'T4' };
+    g1.teams.team1.isRegistered = true;
+    g1.teams.team1.coins = 1400;
+    g1.teams.team1.shields = 2;
+    g1.round.gameStage = 'POLL_MINE';
+    g1.round.eightDoorsSubRound = 'SUB3_POLARITY';
+    g1.round.pollMineEliminatedTeams = ['team1'];
+    mockState = g1;
+    (globalThis as unknown as { window?: unknown }).window = {
+      location: { search: '?team=1&token=T1', href: 'http://localhost/play?team=1&token=T1' },
+      history: { replaceState: noop },
+      addEventListener: noop,
+      removeEventListener: noop,
+      setTimeout,
+      clearTimeout,
+    };
+    const g1Html = renderToStaticMarkup(<TeamController />);
+    expect(g1Html).toContain('1,400 ฿');
+    expect(g1Html).toContain('2 คบเพลิง');
+    expect(g1Html).toContain('ตกรอบแล้ว');
   });
 });

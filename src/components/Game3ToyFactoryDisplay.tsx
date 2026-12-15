@@ -501,7 +501,7 @@ export const Game3ToyFactoryDisplay: React.FC<Game3ToyFactoryDisplayProps> = ({
               {/* Sorting Team */}
               <div className="flex flex-col items-center gap-3">
                 <span className="px-4 py-1.5 rounded-full bg-sky-500/20 border border-sky-400/70 text-sky-200 font-black text-lg md:text-xl">
-                  🧩 ทีมเรียงหน้าเวที
+                  🧩 ทีมเล่น
                 </span>
                 <img
                   src={getTeamCharSrc(sortingTeam, sortingTeamId)}
@@ -519,7 +519,7 @@ export const Game3ToyFactoryDisplay: React.FC<Game3ToyFactoryDisplayProps> = ({
               {/* Holding Team */}
               <div className="flex flex-col items-center gap-3">
                 <span className="px-4 py-1.5 rounded-full bg-amber-500/20 border border-amber-400/70 text-amber-200 font-black text-lg md:text-xl">
-                  🃏 ทีมถือคำตอบ
+                  🃏 ทีมถือตัวเลือก
                 </span>
                 <img
                   src={getTeamCharSrc(holdingTeam, holdingTeamId)}
@@ -632,23 +632,32 @@ export const Game3ToyFactoryDisplay: React.FC<Game3ToyFactoryDisplayProps> = ({
               const [bg, ribbon] = GIFT_PALETTES[(boxNum - 1) % 3];
               return (
                 <>
-                  <div className="g3-box-shake relative w-36 h-32 md:w-44 md:h-36 rounded-2xl shadow-[0_18px_40px_rgba(246,199,106,0.45)]" style={{ background: bg }}>
-                    <div
-                      className="absolute -left-2 -right-2 -top-4 h-7 rounded-xl shadow-md"
-                      style={{
-                        background: bg,
-                        transform: 'translateY(-18px) rotate(-12deg)',
-                      }}
-                    />
-                    <div
-                      className="absolute inset-y-0 left-1/2 -translate-x-1/2 w-5"
-                      style={{ background: ribbon }}
-                    />
-                    <div className="absolute inset-0 flex items-center justify-center">
-                      <span className="w-14 h-14 rounded-full bg-[#FFF6EA] text-[#1A0F0A] font-black text-2xl flex items-center justify-center shadow-lg">
-                        {boxNum}
-                      </span>
+                  <div className="flex flex-wrap items-center justify-center gap-6">
+                    <div className="g3-box-shake relative w-36 h-32 md:w-44 md:h-36 rounded-2xl shadow-[0_18px_40px_rgba(246,199,106,0.45)]" style={{ background: bg }}>
+                      <div
+                        className="absolute -left-2 -right-2 -top-4 h-7 rounded-xl shadow-md"
+                        style={{
+                          background: bg,
+                          transform: 'translateY(-18px) rotate(-12deg)',
+                        }}
+                      />
+                      <div
+                        className="absolute inset-y-0 left-1/2 -translate-x-1/2 w-5"
+                        style={{ background: ribbon }}
+                      />
+                      <div className="absolute inset-0 flex items-center justify-center">
+                        <span className="w-14 h-14 rounded-full bg-[#FFF6EA] text-[#1A0F0A] font-black text-2xl flex items-center justify-center shadow-lg">
+                          {boxNum}
+                        </span>
+                      </div>
                     </div>
+                    {activeDs?.imageUrl && (
+                      <img
+                        src={activeDs.imageUrl}
+                        alt={activeDs.title}
+                        className="max-h-56 w-auto rounded-2xl object-contain border-2 border-[#F6C76A]/65 shadow-[0_18px_40px_rgba(0,0,0,0.85)]"
+                      />
+                    )}
                   </div>
                   <div className="g3-pop-out space-y-2 max-w-4xl">
                     {tf.topicTimeoutMessage && (
@@ -732,7 +741,7 @@ export const Game3ToyFactoryDisplay: React.FC<Game3ToyFactoryDisplayProps> = ({
               {/* Left: Sorting Team */}
               <div className="flex flex-col items-center gap-2">
                 <div className="text-sm xl:text-base font-black text-sky-300">
-                  🧩 ทีมเรียงหน้าเวที — {getDisplayTeamLabel(sortingTeam, sortingTeamId)}
+                  🧩 ทีมเล่น — {getDisplayTeamLabel(sortingTeam, sortingTeamId)}
                 </div>
                 <img
                   src={getTeamCharSrc(sortingTeam, sortingTeamId)}
@@ -757,7 +766,7 @@ export const Game3ToyFactoryDisplay: React.FC<Game3ToyFactoryDisplayProps> = ({
               {/* Right: Answer Holder Team */}
               <div className="relative flex flex-col items-center gap-2">
                 <div className="text-sm xl:text-base font-black text-amber-300">
-                  🃏 ทีมถือคำตอบ — {getDisplayTeamLabel(holdingTeam, holdingTeamId)}
+                  🃏 ทีมถือตัวเลือก — {getDisplayTeamLabel(holdingTeam, holdingTeamId)}
                 </div>
                 <div className="relative flex items-end justify-center">
                   <img
@@ -804,11 +813,11 @@ export const Game3ToyFactoryDisplay: React.FC<Game3ToyFactoryDisplayProps> = ({
           <section className="flex-1 min-h-0 flex items-center justify-center gap-5 w-full">
             {/* Optional Question Illustrative Image Alongside Conveyor Stage */}
             {activeDs?.imageUrl && (
-              <div className="hidden xl:flex flex-col items-center justify-center shrink-0 max-w-[220px]">
+              <div className="hidden xl:flex flex-col items-center justify-center shrink-0 max-w-[260px]">
                 <img
                   src={activeDs.imageUrl}
                   alt={activeDs.title}
-                  className="max-h-64 w-auto rounded-2xl object-contain shadow-[0_14px_32px_rgba(0,0,0,0.85)]"
+                  className="max-h-[420px] w-auto rounded-2xl object-contain border border-[#F6C76A]/50 shadow-[0_14px_32px_rgba(0,0,0,0.85)]"
                 />
               </div>
             )}
@@ -843,13 +852,13 @@ export const Game3ToyFactoryDisplay: React.FC<Game3ToyFactoryDisplayProps> = ({
                             animationDelay: `${-(n * 0.37).toFixed(2)}s`,
                           }}
                         >
-                          {/* Full-Column Centered Label Zone Above Gift Box (Zero Truncation, Decoupled ? ตัวป่วน Badge) */}
+                          {/* Full-Column Centered Label Zone Lifted Cleanly Above Gift Box Lid (Zero Truncation) */}
                           <div
                             key={`${b.key}-${b.open ? 'open' : 'closed'}`}
-                            className={`relative z-20 w-full h-[108px] pb-3 px-1.5 flex flex-col justify-end items-center text-center leading-snug ${
+                            className={`relative z-20 w-full h-[126px] mb-3 pb-3 px-1 flex flex-col justify-end items-center text-center leading-snug ${
                               b.open ? 'g3-pop-out' : ''
                             }`}
-                            style={{ textShadow: '0 3px 8px rgba(0,0,0,0.98)' }}
+                            style={{ textShadow: '0 3px 10px rgba(0,0,0,0.98)' }}
                           >
                             {/* Dedicated Top Badge Slot (Never collides with item title!) */}
                             <div className="h-[24px] mb-1 flex items-center justify-center shrink-0">
@@ -861,17 +870,13 @@ export const Game3ToyFactoryDisplay: React.FC<Game3ToyFactoryDisplayProps> = ({
                             </div>
 
                             <span
-                              className={`font-black text-[#FFFFFF] leading-snug w-full ${
-                                b.label.length > 22
-                                  ? 'text-[14px] xl:text-[15px]'
-                                  : 'text-[15px] xl:text-[17px]'
-                              }`}
+                              className="font-extrabold text-[#FFFFFF] leading-snug w-full text-[19px] xl:text-[21px] break-words"
                               style={{ textWrap: 'balance' }}
                             >
                               {b.label}
                             </span>
                             <span
-                              className={`text-xs xl:text-sm font-extrabold tabular-nums mt-0.5 ${
+                              className={`text-[17px] xl:text-[18px] font-bold tabular-nums mt-0.5 ${
                                 b.verdict === 'CORRECT'
                                   ? 'text-[#6EE7B7]'
                                   : b.verdict === 'WRONG'
@@ -1005,11 +1010,28 @@ export const Game3ToyFactoryDisplay: React.FC<Game3ToyFactoryDisplayProps> = ({
           ) : (
             <div className="text-sm md:text-lg font-bold text-[#F3E8D2]">
               <span className="text-[#F6C76A] font-black mr-2">กติกา</span>
-              เรียงถูกหมด +800 ฿ · ทีมแกล้งกด ⚙️ ดับไฟนาฬิกาได้ทีมละ 1 ครั้ง (ดับไฟ 12 วิ ก่อนนาทีสุดท้าย)
+              เรียงถูกหมด +800 ฿ · ทีมแกล้งกด ⚙️ ดับไฟนาฬิกาได้ทีมละ 1 ครั้ง (ดับไฟ 20 วิ ก่อนนาทีสุดท้าย)
             </div>
           )}
         </footer>
       </div>
+
+      {/* Admin-Controlled Full-Screen Zoom Overlay for Optional Category Image */}
+      {tf.imageZoomOpen && activeDs?.imageUrl && (
+        <div
+          aria-label="ภาพประกอบขนาดใหญ่"
+          className="fixed inset-0 z-50 bg-black/92 backdrop-blur-md flex flex-col items-center justify-center p-6 gap-3"
+        >
+          <div className="text-xl md:text-2xl font-black text-[#F6C76A] text-center">
+            {activeDs.title}
+          </div>
+          <img
+            src={activeDs.imageUrl}
+            alt={activeDs.title}
+            className="max-h-[82vh] max-w-[90vw] w-auto object-contain rounded-2xl border-2 border-[#F6C76A]/70 shadow-2xl"
+          />
+        </div>
+      )}
     </div>
   );
 };

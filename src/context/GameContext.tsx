@@ -111,9 +111,12 @@ import {
   unlockChronoWheelTeamToState,
 } from '../logic/chronoLogic';
 import {
+  enterToyFactorySortingPhase,
   isToyFactoryWildcard,
   resolveToyFactoryTopicTimeout,
   startToyFactoryMemorizePhase,
+  startToyFactoryMemorizeTimer,
+  startToyFactorySortingTimer,
   TOY_FACTORY_SORTING_DEFAULT_SECONDS,
 } from '../logic/toyFactoryLogic';
 import {
@@ -140,6 +143,7 @@ import {
   generateHiddenStatementsMap,
   getDeathDiceReadiness,
   getPart2QuestionByIndex,
+  MINIGAME_DURATION_SEC,
   openAmidakujiSummary,
   resolveGame4Minigame,
   resolveGame4Part2Round,
@@ -914,10 +918,14 @@ interface GameContextValue {
   startToyFactoryGame: () => void;
   advanceFromToyFactoryRoleAnnounce: () => void;
   toggleGame3CardsUnlocked: (unlocked?: boolean) => void;
+  toggleGame3ImageZoom: (open?: boolean) => void;
   selectToyFactoryDataset: (teamId: TeamId, datasetId: string, boxIndex?: number) => void;
   startToyFactoryMemorize: () => void;
+  beginToyFactoryMemorizeTimer: () => void;
   startToyFactoryActionPhase: () => void;
+  beginToyFactoryActionTimer: () => void;
   triggerToyFactoryBlackout: (saboteurTeamId: TeamId) => void;
+  submitToyFactorySaboteurSort: (saboteurTeamId: TeamId, orderedItemIds: string[]) => void;
   enterToyFactoryRevealPhase: () => void;
   judgeToyFactorySlot: (slotIndex: number, verdict: 'CORRECT' | 'WRONG' | null) => void;
   revealAllToyFactorySlots: () => void;
@@ -3594,59 +3602,36 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const now = getAuthoritativeNow();
     commitState((prev) => {
       const next = structuredClone(prev);
-      return startToyFactoryMemorizePhase(next, now) ? next : prev;
+      return startToyFactoryMemorizePhase(next, now, false) ? next : prev;
     });
     soundFX.playReveal();
   }, [commitState, getAuthoritativeNow]);
 
-  // Host-authoritative auto-advance from Blind Box Reveal (3.2s) -> 60s Memorization
-  useEffect(() => {
-    const tf = state.round.toyFactory;
-    if (
-      clientRoleRef.current !== 'HOST' ||
-      state.round.gameStage !== 'QUIXORT' ||
-      tf?.phase !== 'TOPIC_REVEAL' ||
-      typeof tf.categoryRevealEndsAt !== 'number'
-    ) {
-      return;
-    }
-    const delayMs = Math.max(250, tf.categoryRevealEndsAt - Date.now());
-    const timer = setTimeout(() => {
-      startToyFactoryMemorize();
-    }, delayMs);
-    return () => clearTimeout(timer);
-  }, [
-    state.round.gameStage,
-    state.round.toyFactory?.phase,
-    state.round.toyFactory?.categoryRevealEndsAt,
-    startToyFactoryMemorize,
-  ]);
+  const beginToyFactoryMemorizeTimer = useCallback(() => {
+    const now = getAuthoritativeNow();
+    commitState((prev) => {
+      const next = structuredClone(prev);
+      return startToyFactoryMemorizeTimer(next, now) ? next : prev;
+    });
+    soundFX.playTick(true);
+  }, [commitState, getAuthoritativeNow]);
 
   const startToyFactoryActionPhase = useCallback(() => {
     const now = getAuthoritativeNow();
     commitState((prev) => {
-      const tf = prev.round.toyFactory;
-      if (!tf) return prev;
-      const dur = prev.round.durationSeconds || TOY_FACTORY_SORTING_DEFAULT_SECONDS;
-      return {
-        ...prev,
-        round: {
-          ...prev.round,
-          status: 'ACTIVE',
-          timerStartedAt: now,
-          timerEndAt: now + dur * 1000,
-          timerRemainingMs: dur * 1000,
-          isTimerRunning: true,
-          toyFactory: {
-            ...tf,
-            phase: 'ACTION',
-            prepEndsAt: null,
-            blackoutEndAt: null,
-          },
-        },
-      };
+      const next = structuredClone(prev);
+      return enterToyFactorySortingPhase(next, now, false) ? next : prev;
     });
     soundFX.playReveal();
+  }, [commitState, getAuthoritativeNow]);
+
+  const beginToyFactoryActionTimer = useCallback(() => {
+    const now = getAuthoritativeNow();
+    commitState((prev) => {
+      const next = structuredClone(prev);
+      return startToyFactorySortingTimer(next, now) ? next : prev;
+    });
+    soundFX.playTick(true);
   }, [commitState, getAuthoritativeNow]);
 
   const triggerToyFactoryBlackout = useCallback(
@@ -3654,6 +3639,16 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       soundFX.playBuzzer(1);
       dispatchPlayerAction('TOY_BLACKOUT', saboteurTeamId, {
         force: clientRoleRef.current === 'HOST',
+      });
+    },
+    [dispatchPlayerAction]
+  );
+
+  const submitToyFactorySaboteurSort = useCallback(
+    (saboteurTeamId: TeamId, orderedItemIds: string[]) => {
+      soundFX.playSubmit();
+      dispatchPlayerAction('TOY_SABOTEUR_SORT', saboteurTeamId, {
+        orderedItemIds,
       });
     },
     [dispatchPlayerAction]
@@ -4839,6 +4834,27 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     [commitState]
   );
 
+  const toggleGame3ImageZoom = useCallback(
+    (open?: boolean) => {
+      commitState((prev) => {
+        const tf = prev.round.toyFactory;
+        if (!tf) return prev;
+        const nextOpen = typeof open === 'boolean' ? open : !tf.imageZoomOpen;
+        return {
+          ...prev,
+          round: {
+            ...prev.round,
+            toyFactory: {
+              ...tf,
+              imageZoomOpen: nextOpen,
+            },
+          },
+        };
+      });
+    },
+    [commitState]
+  );
+
   const toggleOfflineChairTeam = useCallback(
     (chairIndex: number, teamId: TeamId | null) => {
       commitState((prev) => {
@@ -5262,7 +5278,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     commitState((prev) => {
       const lms = prev.round.lastMan;
       if (!lms || !lms.activeMinigame) return prev;
-      return enterGame4AutoMinigame(prev, now, 30);
+      return enterGame4AutoMinigame(prev, now, MINIGAME_DURATION_SEC);
     });
   }, [commitState, getAuthoritativeNow]);
 
@@ -5958,7 +5974,17 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         round: {
           ...prev.round,
           durationSeconds: seconds,
-          ...(prev.round.status === 'IDLE' ? { timerRemainingMs: seconds * 1000 } : {}),
+          ...(prev.round.status === 'IDLE' || prev.round.isTimerRunning === false
+            ? { timerRemainingMs: seconds * 1000 }
+            : {}),
+          ...(prev.round.toyFactory
+            ? {
+                toyFactory: {
+                  ...prev.round.toyFactory,
+                  sortingDurationSec: seconds,
+                },
+              }
+            : {}),
         },
       }));
     },
@@ -6484,10 +6510,14 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         startToyFactoryGame,
         advanceFromToyFactoryRoleAnnounce,
         toggleGame3CardsUnlocked,
+        toggleGame3ImageZoom,
         selectToyFactoryDataset,
         startToyFactoryMemorize,
+        beginToyFactoryMemorizeTimer,
         startToyFactoryActionPhase,
+        beginToyFactoryActionTimer,
         triggerToyFactoryBlackout,
+        submitToyFactorySaboteurSort,
         enterToyFactoryRevealPhase,
         judgeToyFactorySlot,
         revealAllToyFactorySlots,

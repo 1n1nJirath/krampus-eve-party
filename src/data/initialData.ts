@@ -814,6 +814,26 @@ export const DEFAULT_TOY_FACTORY_DATASETS: ToyFactoryDataset[] = [
       { id: 'tf5-12', label: 'จามจุรี\u200Bสแควร์', realValue: '~278,000 ตร.ม.' },
     ],
   },
+  {
+    id: 'tf-6',
+    title: 'ด่วน! โผ ครม. ล่าสุดเซ็นเซอร์ตำแหน่ง เรียงสังกัดกระทรวง/ตำแหน่ง 1–12 ให้ไวก่อนแถลงจริง!',
+    direction: 'เรียงตามหมายเลข 1 ➔ 12 ในภาพ',
+    imageUrl: '/images/game3-cabinet-poll.jpg',
+    items: [
+      { id: 'tf6-1', label: 'กระทรวงมหาดไทย', realValue: '#1 อนุทิน ชาญวีรกูล' },
+      { id: 'tf6-2', label: 'กระทรวงคมนาคม', realValue: '#2 พิพัฒน์ รัชกิจประการ' },
+      { id: 'tf6-3', label: 'รองนายกรัฐมนตรี', realValue: '#3 ทรงศักดิ์ ทองศรี' },
+      { id: 'tf6-4', label: 'กระทรวงการคลัง', realValue: '#4 เอกนิติ นิติทัณฑ์ประภาศ', isMystery: true, isMysteryWildcard: true },
+      { id: 'tf6-5', label: 'กระทรวงการต่างประเทศ', realValue: '#5 สีหศักดิ์ พวงเกตุแก้ว' },
+      { id: 'tf6-6', label: 'กระทรวงพาณิชย์', realValue: '#6 ศุภจี สุธรรมพันธุ์' },
+      { id: 'tf6-7', label: 'รองนายกรัฐมนตรี', realValue: '#7 ปกรณ์ นิลประพันธ์' },
+      { id: 'tf6-8', label: 'กระทรวงอุดมศึกษาฯ (อว.)', realValue: '#8 ยศชนัน วงศ์สวัสดิ์', isMystery: true, isMysteryWildcard: true },
+      { id: 'tf6-9', label: 'กระทรวงดิจิทัลฯ (ดีอี)', realValue: '#9 ไชยชนก ชิดชอบ' },
+      { id: 'tf6-10', label: 'กระทรวงดิจิทัลฯ (ดีอี)', realValue: '#10 บุญย์ธิดา สมชัย' },
+      { id: 'tf6-11', label: 'กระทรวงทรัพยากรฯ (ทส.)', realValue: '#11 สุชาติ ชมกลิ่น', isMystery: true, isMysteryWildcard: true },
+      { id: 'tf6-12', label: 'กระทรวงอุตสาหกรรม', realValue: '#12 วราวุธ ศิลปอาชา' },
+    ],
+  },
 ];
 
 export function buildToyFactoryPairings(

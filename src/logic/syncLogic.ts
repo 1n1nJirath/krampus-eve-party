@@ -51,7 +51,11 @@ import {
   applyLmsSoulSacrifice,
   applyLmsUseJetpack,
 } from './lastManLogic';
-import { applyToyDatasetSelection, applyToyFactoryBlackout } from './toyFactoryLogic';
+import {
+  applyToyDatasetSelection,
+  applyToyFactoryBlackout,
+  applyToyFactorySaboteurSort,
+} from './toyFactoryLogic';
 
 const ROUND_SCOPED_ACTIONS = new Set<PlayerActionEvent['type']>([
   'SUBMIT_ANSWER',
@@ -62,6 +66,7 @@ const ROUND_SCOPED_ACTIONS = new Set<PlayerActionEvent['type']>([
   'CLAIM_CHRONO_YEAR',
   'SELECT_TOY_DATASET',
   'TOY_BLACKOUT',
+  'TOY_SABOTEUR_SORT',
 ]);
 
 /** Single canonical urgency threshold (seconds) shared by red urgency borders & countdown warning ticks. */
@@ -496,6 +501,14 @@ export function applyPlayerAction(
 
     case 'TOY_BLACKOUT': {
       ok = applyToyFactoryBlackout(next, teamId, hostNow, Boolean(payload.force));
+      break;
+    }
+
+    case 'TOY_SABOTEUR_SORT': {
+      const ordered = Array.isArray(payload.orderedItemIds)
+        ? payload.orderedItemIds.map(String)
+        : [];
+      ok = applyToyFactorySaboteurSort(next, teamId, ordered, hostNow);
       break;
     }
 
@@ -947,26 +960,73 @@ export function stripStaticDataForSync(state: KrampusGameState): CompactSyncStat
       ? {
           toyFactory: {
             ...state.round.toyFactory,
-            assignments: (state.round.toyFactory.assignments || []).map((a) => {
-              if (isRevealed || state.round.toyFactory?.game3CardsUnlocked) {
-                return a;
-              }
-              const isWildcard = Boolean(a.isMysteryWildcard ?? a.isMystery);
-              if (state.round.toyFactory?.phase === 'PREP_10S') {
-                // Normal items: Name ONLY (strip secret numeric value).
-                // ? ตัวป่วน wildcards: Secret numeric value ONLY (mask real name).
-                return isWildcard
-                  ? { ...a, label: '?' }
-                  : { ...a, realValue: '' };
-              }
-              return { ...a, realValue: '' };
-            }),
-            revealSlots: (state.round.toyFactory.revealSlots || []).map((slot) => {
-              if (isRevealed || slot.revealed) return slot;
-              const { verdict: _v, ...restSlot } = slot;
-              void _v;
-              return { ...restSlot, realValue: '' };
-            }),
+            assignments:
+              state.round.toyFactory?.phase === 'ROUND_SUMMARY' &&
+              !state.round.toyFactory?.game3CardsUnlocked
+                ? []
+                : (state.round.toyFactory.assignments || []).map((a) => {
+                    const isWildcard = Boolean(a.isMysteryWildcard ?? a.isMystery);
+                    if (isRevealed || state.round.toyFactory?.game3CardsUnlocked) {
+                      return {
+                        memberName: a.memberName,
+                        itemId: a.itemId,
+                        realValue: a.realValue,
+                        ...(isWildcard ? { isMystery: true } : {}),
+                      } as unknown as typeof a;
+                    }
+                    if (state.round.toyFactory?.phase === 'PREP_10S') {
+                      // Normal items: Name ONLY (rehydrated via itemId).
+                      // ? ตัวป่วน wildcards: Secret numeric value ONLY (mask real name).
+                      return isWildcard
+                        ? ({ memberName: a.memberName, itemId: a.itemId, label: '?', realValue: a.realValue, isMystery: true } as unknown as typeof a)
+                        : ({ memberName: a.memberName, itemId: a.itemId } as unknown as typeof a);
+                    }
+                    return {
+                      memberName: a.memberName,
+                      itemId: a.itemId,
+                      ...(isWildcard ? { isMystery: true } : {}),
+                    } as unknown as typeof a;
+                  }),
+            ...(state.round.toyFactory.saboteurSubmissions &&
+            Object.keys(state.round.toyFactory.saboteurSubmissions).length > 0
+              ? {
+                  saboteurSubmissions: Object.fromEntries(
+                    Object.entries(state.round.toyFactory.saboteurSubmissions).map(([tid, sub]) => {
+                      const canRevealSabScore =
+                        isRevealed ||
+                        state.round.toyFactory?.phase === 'REVEAL_JUDGE' ||
+                        state.round.toyFactory?.phase === 'ROUND_SUMMARY';
+                      return [
+                        tid,
+                        canRevealSabScore
+                          ? {
+                              submittedAt: sub?.submittedAt ?? 0,
+                              correctCount: sub?.correctCount ?? 0,
+                              rewardCoins: sub?.rewardCoins ?? 0,
+                            }
+                          : {
+                              submittedAt: sub?.submittedAt ?? 0,
+                            },
+                      ];
+                    })
+                  ),
+                }
+              : {}),
+            revealSlots: (state.round.toyFactory.revealSlots || []).map((slot) =>
+              state.round.toyFactory?.phase === 'ROUND_SUMMARY'
+                ? ({
+                    itemId: slot.itemId,
+                    ...(slot.verdict ? { verdict: slot.verdict } : {}),
+                  } as unknown as typeof slot)
+                : ({
+                    index: slot.index,
+                    itemId: slot.itemId,
+                    holderName: slot.holderName,
+                    ...(Boolean(slot.isMysteryWildcard ?? slot.isMystery) ? { isMystery: true } : {}),
+                    ...(slot.revealed ? { revealed: true } : {}),
+                    ...(isRevealed || slot.revealed ? (slot.verdict ? { verdict: slot.verdict } : {}) : {}),
+                  } as unknown as typeof slot)
+            ),
           },
         }
       : {}),
@@ -1001,6 +1061,11 @@ export function stripStaticDataForSync(state: KrampusGameState): CompactSyncStat
           : ({ teamId: p.teamId, doorKey: p.doorKey } as unknown as typeof p)
       );
     }
+  }
+
+  // Compact Game 3: omit unused Game 1 choices array from wire payload to keep STATE_SYNC < 3 KB
+  if (state.round.gameStage === 'QUIXORT') {
+    delete compactRound.choices;
   }
 
   // Compact Game 2.2 Tactical Reveal: omit verbose legacy chronoKillFeed & Host-only gacha override to stay well under < 3 KB
@@ -1536,6 +1601,9 @@ export function rehydrateStateFromLocal(
                     isMystery: isWildcard,
                     isMysteryWildcard: isWildcard,
                     label: maskWildcardName ? '?' : a.label || ref?.label || '',
+                    realValue:
+                      a.realValue ||
+                      (isRevealed || tfIn.game3CardsUnlocked ? ref?.realValue || '' : ''),
                     mysteryClue: a.mysteryClue || ref?.mysteryClue,
                   };
                 }),
@@ -1544,6 +1612,9 @@ export function rehydrateStateFromLocal(
                   return {
                     ...s,
                     label: s.label || ref?.label || '',
+                    realValue:
+                      s.realValue ||
+                      (isRevealed || s.revealed ? ref?.realValue || '' : ''),
                     mysteryClue: s.mysteryClue || ref?.mysteryClue,
                   };
                 }),

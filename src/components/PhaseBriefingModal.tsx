@@ -146,15 +146,15 @@ const SLIDE_SPECS: Record<
     krampusQuote: 'เรียงให้ถูกหมดนะ ก่อนข้าห่อทิ้ง!',
     bgArt: MANOR_ASSETS.backgrounds.game3ToyFactory,
     bullets: [
-      'สุ่มเปิดกล่องหมวดปริศนา ➔ ทีมถือคำตอบจำข้อมูล 60 วิ (ช่องปกติเห็นแค่ชื่อ · ตัวป่วน ? เห็นแค่ตัวเลขลับ)',
-      'ทีมเรียงสั่งจัดลำดับ 12 ตำแหน่งหน้าเวทีภายใน 120 วิ',
-      'ทีมแกล้งกด ⚙️ แฮกดับไฟปิดตานาฬิกา (??) 12 วิ ได้ทีมละ 1 ครั้ง (ล็อกช่วง 60 วิสุดท้าย)',
+      'สุ่มเปิดกล่องหมวดปริศนา ➔ ทีมถือตัวเลือกจำข้อมูล 60 วิ (ช่องปกติเห็นแค่ชื่อ · ตัวป่วน ? เห็นแค่ตัวเลขลับ)',
+      'ทีมเล่นสั่งจัดลำดับ 12 ตำแหน่งหน้าเวทีภายใน 120 วิ',
+      'ทีมแกล้งกด ⚙️ แฮกดับไฟปิดตานาฬิกา (??) 20 วิ ได้ทีมละ 1 ครั้ง (ล็อกช่วง 60 วิสุดท้าย)',
     ],
     bottomStrip: [
-      { label: 'ถูกครบ ทีมเรียง', value: '+800', tone: 'emerald' },
-      { label: 'ถูกครบ ทีมถือคำตอบ', value: '+300', tone: 'gold' },
+      { label: 'ถูกครบ ทีมเล่น', value: '+800', tone: 'emerald' },
+      { label: 'ถูกครบ ทีมถือตัวเลือก', value: '+300', tone: 'gold' },
       { label: 'ผิดจุดละ', value: '-100', tone: 'crimson' },
-      { label: 'เรียงผิด ทีมถือคำตอบ', value: '-1 ❤️ เกม 4', tone: 'crimson' },
+      { label: 'เรียงผิด ทีมถือตัวเลือก', value: '-1 ❤️ เกม 4', tone: 'crimson' },
     ],
   },
 };
@@ -372,10 +372,10 @@ const RoomVisualDiagram: React.FC<{
         <div className="flex flex-col items-center gap-1 shrink-0">
           <img
             src={KRAMPUS_SPRITES.gift}
-            alt="ตัวอย่างทีมเรียง"
+            alt="ตัวอย่างทีมเล่น"
             className="h-20 md:h-24 w-auto object-contain"
           />
-          <span className="text-xs font-black text-[#6EE7B7]">ทีมเรียง</span>
+          <span className="text-xs font-black text-[#6EE7B7]">ทีมเล่น</span>
         </div>
         <span className="text-2xl font-black text-[#F6C76A] pb-8">➔</span>
         <div className="flex items-end gap-2 pb-2">
@@ -401,10 +401,10 @@ const RoomVisualDiagram: React.FC<{
         <div className="flex flex-col items-center gap-1 shrink-0">
           <img
             src={KRAMPUS_SPRITES.gavel}
-            alt="ตัวอย่างทีมถือคำตอบ"
+            alt="ตัวอย่างทีมถือตัวเลือก"
             className="h-20 md:h-24 w-auto object-contain"
           />
-          <span className="text-xs font-black text-[#F6C76A]">ทีมถือคำตอบ (12 คน)</span>
+          <span className="text-xs font-black text-[#F6C76A]">ทีมถือตัวเลือก (12 คน)</span>
         </div>
       </div>
 
@@ -423,7 +423,7 @@ const RoomVisualDiagram: React.FC<{
           />
         </div>
         <div className="text-sm md:text-base font-black text-[#FCA5A5]">
-          ⚙️ ฟันเฟืองดับไฟ: ทีมแกล้งกดแฮกดับไฟปิดตานาฬิกา (??) 12 วิ ได้ทีมละ 1 ครั้ง (ก่อน 60 วิสุดท้าย)
+          ⚙️ ฟันเฟืองดับไฟ: ทีมแกล้งกดแฮกดับไฟปิดตานาฬิกา (??) 20 วิ ได้ทีมละ 1 ครั้ง (ก่อน 60 วิสุดท้าย)
         </div>
       </div>
     </div>

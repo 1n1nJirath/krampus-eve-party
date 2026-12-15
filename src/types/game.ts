@@ -371,6 +371,13 @@ export interface ToyFactoryRevealSlot {
   verdict?: 'CORRECT' | 'WRONG';
 }
 
+export interface ToyFactorySaboteurSubmission {
+  orderedItemIds: string[];
+  submittedAt: number;
+  correctCount?: number;
+  rewardCoins?: number;
+}
+
 export interface ToyFactoryState {
   roundIndex: number; // 1..4
   pairings: Array<{ sortingTeamId: TeamId; holdingTeamId: TeamId }>;
@@ -380,15 +387,21 @@ export interface ToyFactoryState {
   categoryRevealEndsAt?: number | null;
   phase: ToyFactoryPhase;
   prepEndsAt: number | null;
+  /** Authoritative Sorting phase duration (defaults to 120s — never inherits 20s from box select) */
+  sortingDurationSec?: number;
   assignments: ToyFactoryAssignment[];
   /** Saboteur teams that have used their 1-per-round Clock Blackout charge */
   blackoutUsedByTeams: TeamId[];
-  /** Authoritative epoch ms when the 12s visual Clock Blackout ends */
+  /** Authoritative epoch ms when the 20s visual Clock Blackout ends */
   blackoutEndAt: number | null;
   /** Most recent Saboteur team that triggered Clock Blackout */
   lastBlackoutTeamId?: TeamId | null;
+  /** Parallel Saboteur Co-Sorting submissions (write-once per saboteur team, strictly separate from Active Team) */
+  saboteurSubmissions?: Partial<Record<TeamId, ToyFactorySaboteurSubmission>>;
   revealSlots: ToyFactoryRevealSlot[];
   mysterySpotlightActive?: boolean;
+  /** Game 3: Host toggle to enlarge optional category imageUrl full-screen on /display */
+  imageZoomOpen?: boolean;
   /** Game 3: Host toggle to unlock and reveal assigned player cards on /play after timer/round ends */
   game3CardsUnlocked?: boolean;
   /** Optional subtle note shown when Box Selection timed out and auto-picked a box */
@@ -809,6 +822,7 @@ export type PlayerActionType =
   | 'CLAIM_CHRONO_YEAR'
   | 'SELECT_TOY_DATASET'
   | 'TOY_BLACKOUT'
+  | 'TOY_SABOTEUR_SORT'
   | 'LMS_SOUL_SACRIFICE'
   | 'LMS_MISERY_PULL'
   | 'LMS_BUY_ITEM'

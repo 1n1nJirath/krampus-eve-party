@@ -99,6 +99,7 @@ export const TeamController: React.FC = () => {
     claimChronoYear,
     selectToyFactoryDataset,
     triggerToyFactoryBlackout,
+    submitToyFactorySaboteurSort,
     lmsSoulSacrifice,
     lmsMiseryPull,
     lmsBuyItem,
@@ -157,6 +158,37 @@ export const TeamController: React.FC = () => {
       (round.isTimerRunning !== false &&
         typeof round.timerEndAt === 'number' &&
         urgentSecLeft === 0));
+
+  const [saboteurOrder, setSaboteurOrder] = useState<string[]>([]);
+  const [saboteurSwapIdx, setSaboteurSwapIdx] = useState<number | null>(null);
+  const [showGame3ImageModal, setShowGame3ImageModal] = useState(false);
+
+  // Initialize shuffled 12-item order for Saboteur Co-Sorting ONLY when dataset/round changes
+  // (NEVER resets when Clock Blackout is triggered!)
+  const g3SelectedDatasetId = round.toyFactory?.selectedDatasetId ?? null;
+  const g3RoundIndex = round.toyFactory?.roundIndex ?? 0;
+  useEffect(() => {
+    if (round.gameStage !== 'QUIXORT' || !g3SelectedDatasetId) {
+      setSaboteurOrder([]);
+      setSaboteurSwapIdx(null);
+      return;
+    }
+    const datasets =
+      state.toyFactoryDatasets && state.toyFactoryDatasets.length > 0
+        ? state.toyFactoryDatasets
+        : getQuestionsForMode(state.gameMode || 'live').toyFactoryDatasets;
+    const ds = datasets.find((d) => d.id === g3SelectedDatasetId);
+    if (!ds || ds.items.length === 0) return;
+    const ids = ds.items.map((it) => it.id);
+    for (let i = ids.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = ids[i];
+      ids[i] = ids[j];
+      ids[j] = tmp;
+    }
+    setSaboteurOrder(ids);
+    setSaboteurSwapIdx(null);
+  }, [round.gameStage, g3SelectedDatasetId, g3RoundIndex]);
 
   // Read ?team=1..4 & ?token=XXXXXX from URL query parameter or localStorage
   // Strict team-lock: players cannot switch from Team A to Team B by editing ?team= in the URL.
@@ -1151,13 +1183,71 @@ export const TeamController: React.FC = () => {
             >
               📜 กติกาเกมนี้
             </button>
-            {round.gameStage === 'POLL_MINE' && (
-              <div className="text-right">
-                <div className="text-[11px] text-[#FFF6EA] font-bold">
-                  {team.shields > 0 ? `🔥x${team.shields}` : '🔥 0'}
+          </div>
+        </div>
+
+        {/* PERSISTENT LIVE TEAM RESOURCE BAR (`ทรัพยากรของทีม`) */}
+        <div
+          aria-label="ทรัพยากรของทีม"
+          className="border-t border-[#C89D54]/30 bg-[#120A10]/92 px-3 py-1.5"
+        >
+          <div className="max-w-lg mx-auto flex flex-wrap items-center justify-between gap-x-2.5 gap-y-1 text-xs font-black tabular-nums">
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#25161B] border border-[#F6C76A]/45 text-[#F6C76A]">
+              💰 {(team.coins ?? 0).toLocaleString()} ฿
+            </span>
+
+            {round.gameStage === 'POLL_MINE' && (() => {
+              const isElim13 = Boolean(round.pollMineEliminatedTeams?.includes(selectedTeamId));
+              return (
+                <div className="flex items-center gap-1.5">
+                  <span
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg border ${
+                      team.shields <= 1
+                        ? 'bg-rose-950/90 border-rose-400/70 text-rose-200'
+                        : 'bg-amber-950/80 border-amber-400/50 text-amber-200'
+                    }`}
+                  >
+                    🔥 {team.shields ?? 0} คบเพลิง
+                  </span>
+                  {isElim13 && (
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-lg bg-rose-700 text-white border border-rose-300">
+                      💀 ตกรอบแล้ว
+                    </span>
+                  )}
                 </div>
-              </div>
-            )}
+              );
+            })()}
+
+            {round.gameStage === 'TRIVIA_MURDER' && round.lastMan && (() => {
+              const myLms = round.lastMan.teamStates?.[selectedTeamId] ?? {
+                hearts: 3,
+                isGhost: false,
+                inKillingFloor: false,
+                step: 0,
+              };
+              const isPart2Stage =
+                round.lastMan.phase.startsWith('PART2_') || round.lastMan.phase === 'CHAMPION';
+              const roleBadge = myLms.isGhost
+                ? { text: '👻 วิญญาณ', cls: 'bg-sky-950/90 border-sky-400/70 text-sky-200' }
+                : myLms.inKillingFloor
+                ? { text: '💀 ลานประหาร', cls: 'bg-rose-950/90 border-rose-400/80 text-rose-200' }
+                : { text: 'รอดชีวิต', cls: 'bg-emerald-950/90 border-emerald-400/70 text-emerald-200' };
+              return (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-rose-950/80 border border-rose-400/50 text-rose-200">
+                    ❤️ {myLms.hearts ?? 0}/3 ดวง
+                  </span>
+                  <span className={`inline-flex items-center px-2 py-0.5 rounded-lg border ${roleBadge.cls}`}>
+                    {roleBadge.text}
+                  </span>
+                  {isPart2Stage && (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-amber-950/90 border border-[#F6C76A]/60 text-[#F6C76A]">
+                      🪜 ขั้น {myLms.step ?? 0}/25
+                    </span>
+                  )}
+                </div>
+              );
+            })()}
           </div>
         </div>
       </header>
@@ -2904,15 +2994,46 @@ export const TeamController: React.FC = () => {
                         กติกา: {activeDataset.direction}
                       </div>
                       {activeDataset.imageUrl && (
-                        <img
-                          src={activeDataset.imageUrl}
-                          alt={activeDataset.title}
-                          className="max-h-28 rounded-lg border border-[#C89D54]/50 object-contain mx-auto"
-                        />
+                        <div className="flex items-center justify-center pt-0.5">
+                          <button
+                            type="button"
+                            onClick={() => setShowGame3ImageModal(true)}
+                            className="px-3.5 py-1.5 rounded-xl bg-[#3B2430] hover:bg-[#4F3141] border border-[#F6C76A]/70 text-[#F6C76A] font-black text-xs shadow active:scale-95 transition"
+                          >
+                            🖼️ ดูรูปโผ #1–#12
+                          </button>
+                        </div>
                       )}
                     </div>
                   )}
                 </div>
+
+                {/* Simple Full-Screen Image Modal for Optional Game 3 Category Image (Leaves Sort State Untouched) */}
+                {showGame3ImageModal && activeDataset?.imageUrl && (
+                  <div
+                    role="dialog"
+                    aria-modal="true"
+                    className="fixed inset-0 z-50 bg-black/92 backdrop-blur-md flex flex-col items-center justify-center p-4 gap-3"
+                  >
+                    <div className="w-full max-w-lg flex items-center justify-between gap-2">
+                      <span className="text-sm font-black text-[#F6C76A] truncate">
+                        🖼️ รูปโผ #1–#12
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setShowGame3ImageModal(false)}
+                        className="px-3.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-black text-xs shadow"
+                      >
+                        ✕ ปิดรูป
+                      </button>
+                    </div>
+                    <img
+                      src={activeDataset.imageUrl}
+                      alt={activeDataset.title}
+                      className="max-h-[82dvh] max-w-full w-auto object-contain rounded-2xl border-2 border-[#F6C76A]/65 shadow-2xl"
+                    />
+                  </div>
+                )}
 
                 {/* ROLE_ANNOUNCE: Pre-round role call before blind box selection */}
                 {tf.phase === 'ROLE_ANNOUNCE' && (
@@ -2922,9 +3043,9 @@ export const TeamController: React.FC = () => {
                     </div>
                     <h3 className="text-2xl font-black text-[#F6C76A]">
                       {isSorting
-                        ? 'รอบนี้คุณคือ: ทีมเรียงหน้าเวที!'
+                        ? 'รอบนี้คุณคือ: ทีมเล่น!'
                         : isHolding
-                        ? 'รอบนี้คุณคือ: ทีมถือคำตอบ!'
+                        ? 'รอบนี้คุณคือ: ทีมถือตัวเลือก!'
                         : 'รอบนี้คุณคือ: ทีมแกล้ง!'}
                     </h3>
                     <p className="text-sm font-bold text-[#F3E8D2] max-w-xs leading-relaxed">
@@ -2932,7 +3053,7 @@ export const TeamController: React.FC = () => {
                         ? 'เตรียมตัวขึ้นหน้าเวที และรอกดเลือกกล่องหมวดปริศนา 1–5!'
                         : isHolding
                         ? 'เตรียมจำข้อมูลลับ 12 ชิ้นภายใน 60 วินาที เพื่อบอกใบ้เพื่อน!'
-                        : 'เตรียมป่วนเวลาและกดดับไฟนาฬิกาเมื่อถึงช่วงเรียงหน้าเวที!'}
+                        : 'เตรียมป่วนเวลาและกดดับไฟ 20 วิ เมื่อถึงช่วงเรียงหน้าเวที!'}
                     </p>
                   </div>
                 )}
@@ -3185,11 +3306,11 @@ export const TeamController: React.FC = () => {
                               {tf.phase === 'PREP_10S'
                                 ? `เตรียมพร้อม! เริ่มเรียงใน ${prepRemainingSec} วิ`
                                 : isBlackoutRunning
-                                ? '⚙️ ฟันเฟืองดับไฟทำงาน! นาฬิกาดับ 12 วิ รีบเรียงต่อ!'
+                                ? '⚙️ ฟันเฟืองดับไฟทำงาน! นาฬิกาดับ 20 วิ รีบเรียงต่อ!'
                                 : 'ตะโกนถามเพื่อน แล้ววิ่งไปเรียงลำดับหน้าเวที!'}
                             </h3>
                             <p className="text-xs text-emerald-200 font-semibold">
-                              ห้ามเดินไปแอบดูมือถือทีมถือข้อมูล! ฟังคำตอบจากปากเพื่อนเท่านั้น
+                              ห้ามเดินไปแอบดูมือถือทีมถือตัวเลือก! ฟังคำตอบจากปากเพื่อนเท่านั้น
                             </p>
                           </div>
                         )}
@@ -3199,14 +3320,16 @@ export const TeamController: React.FC = () => {
                             <div className="rounded-2xl bg-slate-900 border border-slate-700 p-4 text-center">
                               <div className="text-xs font-bold text-slate-300">
                                 {tf.phase === 'PREP_10S'
-                                  ? `เตรียมพร้อม... (${prepRemainingSec} วิ)`
+                                  ? round.isTimerRunning === false
+                                    ? '⏳ รอ Admin กดเริ่มจับเวลาจำข้อมูล...'
+                                    : `เตรียมพร้อม... (${prepRemainingSec} วิ)`
                                   : isBlackoutRunning
                                   ? tf.lastBlackoutTeamId === selectedTeamId
-                                    ? '⚙️ ทีมคุณกำลังดับไฟ! นาฬิกาทีมอื่นโดนปิดเป็น ?? 12 วิ!'
-                                    : '⚙️ มีทีมอื่นกดดับไฟอยู่ — นาฬิกาถูกปิดเป็น ?? 12 วิ!'
+                                    ? '⚙️ ทีมคุณกำลังดับไฟ! นาฬิกาทีมอื่นโดนปิดเป็น ?? 20 วิ!'
+                                    : '⚙️ มีทีมอื่นกดดับไฟอยู่ — นาฬิกาถูกปิดเป็น ?? 20 วิ!'
                                   : isFinalMinuteLocked
                                   ? '🔒 เข้าสู่นาทีสุดท้ายแล้ว ปุ่มดับไฟถูกล็อก!'
-                                  : 'จับจังหวะดีๆ แล้วกดปุ่มเพื่อดับไฟโรงงาน & บังนาฬิกา 12 วิ!'}
+                                  : 'จับจังหวะดีๆ แล้วกดปุ่มเพื่อดับไฟโรงงาน & บังนาฬิกา 20 วิ!'}
                               </div>
                             </div>
 
@@ -3227,7 +3350,7 @@ export const TeamController: React.FC = () => {
                                   ? '⚙️ กำลังดับไฟอยู่...'
                                   : isFinalMinuteLocked && tf.phase === 'ACTION'
                                   ? '🔒 ล็อกช่วงนาทีสุดท้าย'
-                                  : '⚙️ ดับไฟนาฬิกา'}
+                                  : '❄️ ดับไฟนาฬิกา (20 วิ)'}
                               </span>
                               <span className="text-xs font-bold">
                                 {usedBlackoutCharge
@@ -3238,7 +3361,7 @@ export const TeamController: React.FC = () => {
                                   ? 'ใช้ได้เฉพาะก่อนเข้า 60 วินาทีสุดท้าย'
                                   : tf.phase !== 'ACTION'
                                   ? 'กดได้เฉพาะช่วงเรียงหน้าเวทีเท่านั้น'
-                                  : 'ดับไฟโรงงาน & บังนาฬิกา 12 วิ (1 ครั้ง/รอบ)'}
+                                  : 'ดับไฟโรงงาน & บังนาฬิกา 20 วิ (1 ครั้ง/รอบ)'}
                               </span>
                             </SafeActionButton>
                           </div>
@@ -4037,10 +4160,12 @@ export const TeamController: React.FC = () => {
                       );
                     })()}
 
-                    {/* Horizontal Amidakuji — Killing Floor: Vertical 1..6 Start-Lane Bars matching /display */}
+                    {/* Horizontal Amidakuji — Killing Floor: Vertical 1..6 Start-Lane Bars (Switchable until final 15s!) */}
                     {lms.activeMinigame === 'AMIDAKUJI' && lms.amidakuji && myState.inKillingFloor && !myState.isGhost && (() => {
                       const pickedLane = lms.amidakuji.lanePicks?.[selectedTeamId];
-                      const activeLane = pickedLane ?? pendingAmidakujiLane;
+                      const activeLane = pendingAmidakujiLane ?? pickedLane;
+                      const isAmidakujiLaneLocked =
+                        isG4TimerExpired || (urgentSecLeft !== null && urgentSecLeft <= 15);
                       const slot = ((Math.max(1, team.number) - 1) % 4) + 1;
                       return (
                         <div className="rounded-3xl bg-[#1D1218] border-2 border-[#C89D54] p-4 space-y-3">
@@ -4049,9 +4174,15 @@ export const TeamController: React.FC = () => {
                               🪜 เลือกเสาเริ่มต้นด้านบน (#1 ซ้าย ➔ #6 ขวา)
                             </h3>
                             <p className="text-[11px] font-bold text-[#E6D8C6]/80">
-                              เรียงตรงกับจอใหญ่ซ้ายไปขวาทุกเส้น!
+                              ย้ายช่องเลือกได้อิสระจนกว่าจะเหลือ 15 วินาทีสุดท้าย!
                             </p>
                           </div>
+
+                          {isAmidakujiLaneLocked && (
+                            <div className="rounded-2xl bg-rose-950/90 border-2 border-rose-400 px-3 py-2 text-center text-xs sm:text-sm font-black text-rose-200">
+                              🔒 15 วิสุดท้าย — ล็อกช่องเลือกแล้ว ย้ายไม่ได้!
+                            </div>
+                          )}
 
                           <div className="space-y-1.5">
                             {[1, 2, 3, 4, 5, 6].map((lane) => {
@@ -4060,7 +4191,7 @@ export const TeamController: React.FC = () => {
                                 <button
                                   key={lane}
                                   type="button"
-                                  disabled={Boolean(pickedLane) || isG4TimerExpired || isAnyActionPending}
+                                  disabled={isAmidakujiLaneLocked || isAnyActionPending}
                                   onClick={() => setPendingAmidakujiLane(lane)}
                                   className={`w-full min-h-[46px] px-3 py-1.5 rounded-2xl border-2 flex items-center gap-3 transition-all cursor-pointer disabled:cursor-not-allowed ${
                                     isSelected
@@ -4103,27 +4234,35 @@ export const TeamController: React.FC = () => {
                             })}
                           </div>
 
-                          {pickedLane ? (
+                          {isAmidakujiLaneLocked ? (
                             <div className="rounded-2xl bg-emerald-950/85 border-2 border-emerald-400 p-3.5 text-center space-y-1">
                               <div className="text-base font-black text-emerald-300">
-                                ✅ ยืนยันออกสตาร์ตเส้นที่ {pickedLane} แล้ว!
+                                {pickedLane
+                                  ? `🔒 ล็อกเสาที่ ${pickedLane} เรียบร้อยแล้ว!`
+                                  : '⏰ หมดสิทธิ์ย้ายช่องแล้ว'}
                               </div>
                               <div className="text-xs text-[#F3E8D2]">
                                 รอเปิดหมอกเฉลยเส้นทางบนจอใหญ่...
                               </div>
                             </div>
                           ) : (
-                            <div className="pt-1">
+                            <div className="pt-1 space-y-1.5">
+                              {pickedLane && (
+                                <div className="text-center text-xs font-black text-emerald-300">
+                                  ✅ ตำแหน่งปัจจุบัน: เสาที่ {pickedLane} (แตะเสาอื่นเพื่อย้ายได้ก่อน 15 วิสุดท้าย)
+                                </div>
+                              )}
                               <SafeActionButton
                                 type="button"
                                 disabled={
                                   pendingAmidakujiLane === null ||
-                                  isG4TimerExpired ||
+                                  pendingAmidakujiLane === pickedLane ||
+                                  isAmidakujiLaneLocked ||
                                   isAnyActionPending
                                 }
                                 loadingText="กำลังยืนยัน..."
                                 onClick={() => {
-                                  if (pendingAmidakujiLane === null || isG4TimerExpired) return;
+                                  if (pendingAmidakujiLane === null || isAmidakujiLaneLocked) return;
                                   const lane = pendingAmidakujiLane;
                                   setPendingAmidakujiLane(null);
                                   lmsMinigameAction(selectedTeamId, {
@@ -4133,11 +4272,13 @@ export const TeamController: React.FC = () => {
                                 }}
                                 className="w-full min-h-[54px] py-3.5 rounded-2xl bg-[#F6C76A] hover:bg-[#C89D54] disabled:bg-slate-800 disabled:text-slate-500 text-[#120D0D] font-black text-base shadow-[0_8px_24px_rgba(0,0,0,0.8)] border-2 border-[#FFF6EA]/30"
                               >
-                                {isG4TimerExpired
-                                  ? '⏰ หมดเวลาแล้ว'
-                                  : pendingAmidakujiLane !== null
-                                  ? `🚪 ยืนยันเลือกเส้นที่ ${pendingAmidakujiLane}`
-                                  : '🚪 แตะเลือกเส้นเริ่มต้น (1–6)'}
+                                {pendingAmidakujiLane !== null && pendingAmidakujiLane !== pickedLane
+                                  ? pickedLane
+                                    ? `🔄 ย้ายไปเสาที่ ${pendingAmidakujiLane}`
+                                    : `🚪 ยืนยันเลือกเสาที่ ${pendingAmidakujiLane}`
+                                  : pickedLane
+                                  ? `✅ อยู่เสาที่ ${pickedLane} (แตะเสาอื่นเพื่อย้าย)`
+                                  : '🚪 แตะเลือกเสาเริ่มต้น (1–6)'}
                               </SafeActionButton>
                             </div>
                           )}
