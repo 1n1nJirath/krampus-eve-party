@@ -143,25 +143,25 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
       timers.push(window.setTimeout(fn, ms));
     };
 
-    // 0.0s - 0.7s: Truth flash; then each of the 4 teams hops sequentially (900ms per team), then Krampus at ~4.4s
-    let cursor = 700;
+    // 0.0s - 0.9s: Truth flash; then each of the 4 teams hops slowly & deliberately one-by-one (~1.65s per team), then Krampus last
+    let cursor = 900;
     for (let tIdx = 0; tIdx < 4; tIdx++) {
       const idxCopy = tIdx;
       schedule(cursor, () => {
         setActorStage(idxCopy);
         setActorHopCount(1);
       });
-      schedule(cursor + 260, () => setActorHopCount(2));
-      schedule(cursor + 520, () => setActorHopCount(3));
-      cursor += 880;
+      schedule(cursor + 480, () => setActorHopCount(2));
+      schedule(cursor + 960, () => setActorHopCount(3));
+      cursor += 1650;
     }
     // Stage 4: Krampus climbs & collapses stairs behind him
-    schedule(cursor + 120, () => {
+    schedule(cursor + 250, () => {
       setActorStage(4);
       setActorHopCount(0);
     });
     // Stage 5: Settled
-    schedule(cursor + 1000, () => {
+    schedule(cursor + 1500, () => {
       setActorStage(5);
     });
 
@@ -902,7 +902,7 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
           return (
             <div
               key={tid}
-              className="absolute flex flex-col items-center transition-all duration-300 ease-out"
+              className="absolute flex flex-col items-center transition-all duration-500 ease-out"
               style={{
                 left: `${stepLeftPct(vis.step) + peerOffset}%`,
                 bottom: `${stepBottomPct(vis.step) + (vis.isGhost ? 3.5 : 0)}%`,
@@ -913,16 +913,16 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
               {/* Floating Starting-Step Badge during PART2_STAIRCASE_PREVIEW */}
               {isStaircasePreview && (
                 <span
-                  className="mb-1 px-2.5 py-0.5 rounded-full text-xs md:text-sm font-black whitespace-nowrap bg-black/80 border border-[#F6C76A]/75 text-[#F6C76A] shadow-xl tabular-nums"
+                  className="mb-1.5 px-3 py-1 rounded-full text-sm md:text-base font-black whitespace-nowrap bg-black/85 border-2 border-[#F6C76A]/80 text-[#F6C76A] shadow-xl tabular-nums"
                   style={{ textShadow: SHADOW }}
                 >
                   ขั้น {vis.step}
                 </span>
               )}
-              {/* Floating Delta Badge ONLY on the Currently Hopping Character (Zero Overlap!) */}
+              {/* Oversized High-Contrast Step Delta Callout ONLY on the Currently Hopping Team */}
               {!isStaircasePreview && vis.showBadge && b && (
                 <span
-                  className={`mb-1 px-2.5 py-0.5 rounded-full text-sm md:text-base font-black whitespace-nowrap border-2 shadow-xl ${
+                  className={`mb-2 px-5 py-1.5 rounded-2xl text-4xl xl:text-5xl font-black tabular-nums whitespace-nowrap border-[3px] shadow-2xl ${
                     b.stepsClimbed > 0
                       ? 'bg-emerald-950/95 border-emerald-400 text-[#6EE7B7]'
                       : b.stepsClimbed < 0
@@ -932,9 +932,9 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
                   style={{ textShadow: SHADOW }}
                 >
                   {b.stepsClimbed > 0
-                    ? `+${b.stepsClimbed} ขั้น`
+                    ? `+${b.stepsClimbed} ขั้น!`
                     : b.stepsClimbed < 0
-                    ? `${b.stepsClimbed} ขั้น ⏱️`
+                    ? `${b.stepsClimbed} ขั้น`
                     : '±0 ขั้น'}
                 </span>
               )}
@@ -972,19 +972,20 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
         })}
       </section>
 
-      {/* CLEAN 4-ROW BOTTOM-RIGHT SUMMARY LEDGER (Starting Preview OR Round Reveal) */}
+      {/* OVERSIZED BACK-OF-HALL 4-ROW BOTTOM-RIGHT SUMMARY LEDGER (Starting Preview OR Round Reveal) */}
       {(isReveal || isStaircasePreview) && (
         <aside
           aria-label={isStaircasePreview ? 'จุดเริ่มต้นของแต่ละทีม' : 'สรุปผลรอบนี้'}
-          className="fixed bottom-[2.4vh] right-[2.8vw] z-40 rounded-2xl bg-[#120A10]/88 backdrop-blur-md border border-[#C89D54]/55 px-4 py-3 shadow-2xl min-w-[320px] md:min-w-[390px]"
+          className="fixed bottom-[2.2vh] right-[2.4vw] z-40 rounded-3xl bg-[#120A10]/92 backdrop-blur-md border-2 border-[#C89D54]/70 px-6 py-4 xl:px-7 xl:py-5 shadow-2xl min-w-[460px] xl:min-w-[640px]"
           style={{ textShadow: SHADOW }}
         >
-          <div className="space-y-1.5">
-            {active.map((tid) => {
+          <div className="space-y-2.5 xl:space-y-3">
+            {active.map((tid, rowIdx) => {
               const b = breakdownByTeam[tid];
               const ts = lms.teamStates?.[tid];
               const maxChoices = b?.wasGhostBefore ? 3 : 2;
               const delta = b?.stepsClimbed ?? 0;
+              const isRowActive = isReveal && actorStage === rowIdx;
               const statusIcon = isStaircasePreview
                 ? ts?.isGhost
                   ? '👻'
@@ -1008,22 +1009,43 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
                   ? 'วิญญาณ'
                   : 'พร้อมออกวิ่ง'
                 : delta < 0
-                ? 'ไม่ได้ตอบ (-1)'
+                ? 'ไม่ตอบ'
                 : `ถูก ${delta}/${maxChoices}`;
+              const deltaBadgeText =
+                delta > 0 ? `+${delta} ขั้น` : delta < 0 ? `${delta} ขั้น` : '±0 ขั้น';
               return (
                 <div
                   key={tid}
-                  className="grid grid-cols-[24px_1fr_auto_auto] items-center gap-3 text-sm md:text-base font-black"
+                  className={`grid ${
+                    isStaircasePreview
+                      ? 'grid-cols-[34px_1fr_auto_auto]'
+                      : 'grid-cols-[34px_1fr_auto_auto_auto]'
+                  } items-center gap-3.5 xl:gap-4 text-xl xl:text-2xl font-extrabold rounded-2xl px-2.5 py-1 transition-colors ${
+                    isRowActive ? 'bg-amber-500/15 ring-2 ring-[#F6C76A]/65' : ''
+                  }`}
                 >
-                  <span className={`text-center ${iconColor}`}>{statusIcon}</span>
+                  <span className={`text-center text-2xl xl:text-3xl ${iconColor}`}>{statusIcon}</span>
                   <span className={`${TEAM_TEXT_COLORS[tid]} truncate`}>
                     {!isStaircasePreview && ts?.isGhost ? '👻 ' : ''}
                     {getDisplayTeamLabel(teams[tid], tid)}
                   </span>
-                  <span className="text-[#E6D8C6]/90 text-xs md:text-sm font-bold whitespace-nowrap">
+                  <span className="text-[#E6D8C6]/95 text-lg xl:text-xl font-bold whitespace-nowrap">
                     {detailText}
                   </span>
-                  <span className="text-[#F6C76A] tabular-nums whitespace-nowrap text-right min-w-[64px]">
+                  {!isStaircasePreview && (
+                    <span
+                      className={`px-3 py-0.5 rounded-xl text-lg xl:text-2xl font-black tabular-nums whitespace-nowrap border ${
+                        delta > 0
+                          ? 'bg-emerald-950/90 border-emerald-400/75 text-[#6EE7B7]'
+                          : delta < 0
+                          ? 'bg-rose-950/90 border-rose-400/75 text-[#FCA5A5]'
+                          : 'bg-slate-900/90 border-amber-400/60 text-[#F6C76A]'
+                      }`}
+                    >
+                      {deltaBadgeText}
+                    </span>
+                  )}
+                  <span className="text-[#F6C76A] text-2xl xl:text-3xl font-black tabular-nums whitespace-nowrap text-right min-w-[96px]">
                     ขั้น {ts?.step ?? 0}
                   </span>
                 </div>

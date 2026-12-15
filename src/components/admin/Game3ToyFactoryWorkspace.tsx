@@ -62,6 +62,7 @@ export const Game3ToyFactoryWorkspace: React.FC<Game3ToyFactoryWorkspaceProps> =
     updateToyFactoryDataset,
     finishToyFactoryGame,
     toggleGame3CardsUnlocked,
+    toggleGame3ImageZoom,
     startLastManStandingGame,
     updateRoundConfig,
     openQuestionPreview,
@@ -421,7 +422,7 @@ export const Game3ToyFactoryWorkspace: React.FC<Game3ToyFactoryWorkspaceProps> =
                 </div>
 
                 <div className="grid grid-cols-1 gap-2">
-                  {datasets.slice(0, 5).map((ds, dIdx) => {
+                  {datasets.map((ds, dIdx) => {
                     const used = tf.usedDatasetIds.includes(ds.id);
                     return (
                       <div
@@ -470,6 +471,21 @@ export const Game3ToyFactoryWorkspace: React.FC<Game3ToyFactoryWorkspaceProps> =
                     )}
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
+                    {activeDs?.imageUrl && (
+                      <button
+                        type="button"
+                        onClick={() => toggleGame3ImageZoom()}
+                        className={`px-3 py-1 rounded-lg text-xs font-black border cursor-pointer transition ${
+                          tf.imageZoomOpen
+                            ? 'bg-sky-500 text-slate-950 border-white shadow'
+                            : 'bg-slate-950 hover:bg-slate-800 text-sky-300 border-sky-400/60'
+                        }`}
+                      >
+                        {tf.imageZoomOpen
+                          ? '🖼️ ย่อรูปโผบนจอใหญ่'
+                          : '🖼️ ซูม/ย่อรูปโผบนจอใหญ่'}
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => toggleGame3CardsUnlocked()}

@@ -298,7 +298,12 @@ export function applyLmsMinigameAction(
     if (lane < 1 || lane > 6 || !lms.amidakuji) return false;
     const ts = lms.teamStates?.[teamId];
     if (!ts || ts.isGhost || !ts.inKillingFloor) return false;
-    if (!force && lms.amidakuji.lanePicks?.[teamId] !== undefined) return false;
+    // Allow free lane selection & switching while remainingSec > 15; lock strictly at <= 15s!
+    const remainingSec =
+      typeof next.round.timerEndAt === 'number'
+        ? Math.max(0, Math.ceil((next.round.timerEndAt - now) / 1000))
+        : next.round.durationSeconds || 90;
+    if (!force && remainingSec <= 15) return false;
     lms.amidakuji.lanePicks = {
       ...(lms.amidakuji.lanePicks || {}),
       [teamId]: lane,

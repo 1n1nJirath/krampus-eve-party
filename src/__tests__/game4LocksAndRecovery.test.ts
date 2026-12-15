@@ -145,9 +145,13 @@ describe('Game 4 Universal Write-Once Immutability (Host Reducer)', () => {
     amState.round.lastMan!.activeMinigame = 'AMIDAKUJI';
     amState.round.lastMan!.teamStates.team1.inKillingFloor = true;
     amState.round.lastMan!.amidakuji = generateAmidakujiState();
-    expect(applyLmsMinigameAction(amState, 'team1', { subType: 'AMIDAKUJI_PICK_LANE', lane: 2 })).toBe(true);
-    expect(applyLmsMinigameAction(amState, 'team1', { subType: 'AMIDAKUJI_PICK_LANE', lane: 4 })).toBe(false);
-    expect(amState.round.lastMan!.amidakuji.lanePicks.team1).toBe(2);
+    // Amidakuji KF lane pick: switchable while remainingSec > 15, locked strictly at <= 15s
+    amState.round.timerEndAt = 100_000;
+    expect(applyLmsMinigameAction(amState, 'team1', { subType: 'AMIDAKUJI_PICK_LANE', lane: 2 }, 50_000)).toBe(true);
+    expect(applyLmsMinigameAction(amState, 'team1', { subType: 'AMIDAKUJI_PICK_LANE', lane: 4 }, 80_000)).toBe(true);
+    expect(amState.round.lastMan!.amidakuji.lanePicks.team1).toBe(4);
+    expect(applyLmsMinigameAction(amState, 'team1', { subType: 'AMIDAKUJI_PICK_LANE', lane: 1 }, 85_000)).toBe(false);
+    expect(amState.round.lastMan!.amidakuji.lanePicks.team1).toBe(4);
 
     // Find an unoccupied (row, gap) slot to place a rung
     const existing = new Set(

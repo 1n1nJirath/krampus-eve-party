@@ -258,6 +258,7 @@ function sanitizeToyFactoryState(
         : {},
     revealSlots: Array.isArray(rawTf.revealSlots) ? rawTf.revealSlots : [],
     mysterySpotlightActive: Boolean(rawTf.mysterySpotlightActive),
+    imageZoomOpen: Boolean(rawTf.imageZoomOpen),
     game3CardsUnlocked: Boolean(rawTf.game3CardsUnlocked),
     topicTimeoutMessage: rawTf.topicTimeoutMessage ?? null,
   };

@@ -143,6 +143,7 @@ import {
   generateHiddenStatementsMap,
   getDeathDiceReadiness,
   getPart2QuestionByIndex,
+  MINIGAME_DURATION_SEC,
   openAmidakujiSummary,
   resolveGame4Minigame,
   resolveGame4Part2Round,
@@ -917,6 +918,7 @@ interface GameContextValue {
   startToyFactoryGame: () => void;
   advanceFromToyFactoryRoleAnnounce: () => void;
   toggleGame3CardsUnlocked: (unlocked?: boolean) => void;
+  toggleGame3ImageZoom: (open?: boolean) => void;
   selectToyFactoryDataset: (teamId: TeamId, datasetId: string, boxIndex?: number) => void;
   startToyFactoryMemorize: () => void;
   beginToyFactoryMemorizeTimer: () => void;
@@ -4832,6 +4834,27 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     [commitState]
   );
 
+  const toggleGame3ImageZoom = useCallback(
+    (open?: boolean) => {
+      commitState((prev) => {
+        const tf = prev.round.toyFactory;
+        if (!tf) return prev;
+        const nextOpen = typeof open === 'boolean' ? open : !tf.imageZoomOpen;
+        return {
+          ...prev,
+          round: {
+            ...prev.round,
+            toyFactory: {
+              ...tf,
+              imageZoomOpen: nextOpen,
+            },
+          },
+        };
+      });
+    },
+    [commitState]
+  );
+
   const toggleOfflineChairTeam = useCallback(
     (chairIndex: number, teamId: TeamId | null) => {
       commitState((prev) => {
@@ -5255,7 +5278,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     commitState((prev) => {
       const lms = prev.round.lastMan;
       if (!lms || !lms.activeMinigame) return prev;
-      return enterGame4AutoMinigame(prev, now, 30);
+      return enterGame4AutoMinigame(prev, now, MINIGAME_DURATION_SEC);
     });
   }, [commitState, getAuthoritativeNow]);
 
@@ -6487,6 +6510,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         startToyFactoryGame,
         advanceFromToyFactoryRoleAnnounce,
         toggleGame3CardsUnlocked,
+        toggleGame3ImageZoom,
         selectToyFactoryDataset,
         startToyFactoryMemorize,
         beginToyFactoryMemorizeTimer,

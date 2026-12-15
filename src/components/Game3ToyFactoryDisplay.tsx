@@ -632,23 +632,32 @@ export const Game3ToyFactoryDisplay: React.FC<Game3ToyFactoryDisplayProps> = ({
               const [bg, ribbon] = GIFT_PALETTES[(boxNum - 1) % 3];
               return (
                 <>
-                  <div className="g3-box-shake relative w-36 h-32 md:w-44 md:h-36 rounded-2xl shadow-[0_18px_40px_rgba(246,199,106,0.45)]" style={{ background: bg }}>
-                    <div
-                      className="absolute -left-2 -right-2 -top-4 h-7 rounded-xl shadow-md"
-                      style={{
-                        background: bg,
-                        transform: 'translateY(-18px) rotate(-12deg)',
-                      }}
-                    />
-                    <div
-                      className="absolute inset-y-0 left-1/2 -translate-x-1/2 w-5"
-                      style={{ background: ribbon }}
-                    />
-                    <div className="absolute inset-0 flex items-center justify-center">
-                      <span className="w-14 h-14 rounded-full bg-[#FFF6EA] text-[#1A0F0A] font-black text-2xl flex items-center justify-center shadow-lg">
-                        {boxNum}
-                      </span>
+                  <div className="flex flex-wrap items-center justify-center gap-6">
+                    <div className="g3-box-shake relative w-36 h-32 md:w-44 md:h-36 rounded-2xl shadow-[0_18px_40px_rgba(246,199,106,0.45)]" style={{ background: bg }}>
+                      <div
+                        className="absolute -left-2 -right-2 -top-4 h-7 rounded-xl shadow-md"
+                        style={{
+                          background: bg,
+                          transform: 'translateY(-18px) rotate(-12deg)',
+                        }}
+                      />
+                      <div
+                        className="absolute inset-y-0 left-1/2 -translate-x-1/2 w-5"
+                        style={{ background: ribbon }}
+                      />
+                      <div className="absolute inset-0 flex items-center justify-center">
+                        <span className="w-14 h-14 rounded-full bg-[#FFF6EA] text-[#1A0F0A] font-black text-2xl flex items-center justify-center shadow-lg">
+                          {boxNum}
+                        </span>
+                      </div>
                     </div>
+                    {activeDs?.imageUrl && (
+                      <img
+                        src={activeDs.imageUrl}
+                        alt={activeDs.title}
+                        className="max-h-56 w-auto rounded-2xl object-contain border-2 border-[#F6C76A]/65 shadow-[0_18px_40px_rgba(0,0,0,0.85)]"
+                      />
+                    )}
                   </div>
                   <div className="g3-pop-out space-y-2 max-w-4xl">
                     {tf.topicTimeoutMessage && (
@@ -793,18 +802,9 @@ export const Game3ToyFactoryDisplay: React.FC<Game3ToyFactoryDisplayProps> = ({
               className="text-base md:text-xl font-black text-rose-300"
               style={{ textShadow: '0 2px 10px rgba(0,0,0,0.95)' }}
             >
-              😈 โบนัสทีมแกล้ง:{' '}
+              😈 ทีมแกล้งรอบนี้:{' '}
               {spectatorTeamIds
-                .map((tid) => {
-                  const sub = tf.saboteurSubmissions?.[tid];
-                  const label = getDisplayTeamLabel(teams[tid], tid);
-                  if (!sub) return `${label} ยังไม่ส่ง (0 ฿)`;
-                  const c = sub.correctCount ?? 0;
-                  const r = sub.rewardCoins ?? 0;
-                  return r > 0
-                    ? `${label} ถูกครบ ${c}/12 (+${r} ฿)`
-                    : `${label} ถูก ${c}/12 (0 ฿)`;
-                })
+                .map((tid) => getDisplayTeamLabel(teams[tid], tid))
                 .join(' · ')}
             </div>
           </section>
@@ -813,11 +813,11 @@ export const Game3ToyFactoryDisplay: React.FC<Game3ToyFactoryDisplayProps> = ({
           <section className="flex-1 min-h-0 flex items-center justify-center gap-5 w-full">
             {/* Optional Question Illustrative Image Alongside Conveyor Stage */}
             {activeDs?.imageUrl && (
-              <div className="hidden xl:flex flex-col items-center justify-center shrink-0 max-w-[220px]">
+              <div className="hidden xl:flex flex-col items-center justify-center shrink-0 max-w-[260px]">
                 <img
                   src={activeDs.imageUrl}
                   alt={activeDs.title}
-                  className="max-h-64 w-auto rounded-2xl object-contain shadow-[0_14px_32px_rgba(0,0,0,0.85)]"
+                  className="max-h-[420px] w-auto rounded-2xl object-contain border border-[#F6C76A]/50 shadow-[0_14px_32px_rgba(0,0,0,0.85)]"
                 />
               </div>
             )}
@@ -997,47 +997,41 @@ export const Game3ToyFactoryDisplay: React.FC<Game3ToyFactoryDisplayProps> = ({
           className="flex flex-wrap items-center justify-between gap-3 shrink-0"
           style={{ textShadow: '0 2px 6px rgba(0,0,0,0.95)' }}
         >
-          {isReveal ? (
-            <div className="w-full flex flex-wrap items-center justify-between gap-3">
-              {allJudged ? (
-                <div
-                  className={`text-lg md:text-2xl font-black ${
-                    errorsCount === 0 ? 'text-[#6EE7B7]' : 'text-[#FF9A9A]'
-                  }`}
-                >
-                  {errorsCount === 0
-                    ? `🎉 เรียงถูกครบ! ${getDisplayTeamLabel(sortingTeam, sortingTeamId)} +800 ฿ · ${getDisplayTeamLabel(holdingTeam, holdingTeamId)} +300 ฿`
-                    : `💥 ผิด ${errorsCount} จุด · ${getDisplayTeamLabel(sortingTeam, sortingTeamId)} -${(errorsCount * 100).toLocaleString()} ฿ · ${getDisplayTeamLabel(holdingTeam, holdingTeamId)} ติดคำสาป (-1 ❤️ เกม 4)`}
-                </div>
-              ) : (
-                <div className="text-base md:text-lg font-bold text-[#F3E8D2]">
-                  กำลังตรวจลำดับของ {getDisplayTeamLabel(sortingTeam, sortingTeamId)}...
-                </div>
-              )}
-              <div className="text-sm md:text-lg font-black text-rose-300">
-                😈 โบนัสทีมแกล้ง:{' '}
-                {spectatorTeamIds
-                  .map((tid) => {
-                    const sub = tf.saboteurSubmissions?.[tid];
-                    const label = getDisplayTeamLabel(teams[tid], tid);
-                    if (!sub) return `${label} ยังไม่ส่ง (0 ฿)`;
-                    const c = sub.correctCount ?? 0;
-                    const r = sub.rewardCoins ?? 0;
-                    return r > 0
-                      ? `${label} ถูกครบ ${c}/12 (+${r} ฿)`
-                      : `${label} ถูก ${c}/12 (0 ฿)`;
-                  })
-                  .join(' · ')}
-              </div>
+          {isReveal && allJudged ? (
+            <div
+              className={`text-lg md:text-2xl font-black ${
+                errorsCount === 0 ? 'text-[#6EE7B7]' : 'text-[#FF9A9A]'
+              }`}
+            >
+              {errorsCount === 0
+                ? `🎉 เรียงถูกครบ! ${getDisplayTeamLabel(sortingTeam, sortingTeamId)} +800 ฿ · ${getDisplayTeamLabel(holdingTeam, holdingTeamId)} +300 ฿`
+                : `💥 ผิด ${errorsCount} จุด · ${getDisplayTeamLabel(sortingTeam, sortingTeamId)} -${(errorsCount * 100).toLocaleString()} ฿ · ${getDisplayTeamLabel(holdingTeam, holdingTeamId)} ติดคำสาป (-1 ❤️ เกม 4)`}
             </div>
           ) : (
             <div className="text-sm md:text-lg font-bold text-[#F3E8D2]">
               <span className="text-[#F6C76A] font-black mr-2">กติกา</span>
-              ทีมแกล้งเรียงในมือถือระหว่างรอได้ (และยังกดดับไฟ 20 วิ ได้) · เรียงถูกครบทั้ง 12 ช่อง รับครึ่งแต้ม (+400 ฿) · ไม่ครบไม่ได้แต้ม
+              เรียงถูกหมด +800 ฿ · ทีมแกล้งกด ⚙️ ดับไฟนาฬิกาได้ทีมละ 1 ครั้ง (ดับไฟ 20 วิ ก่อนนาทีสุดท้าย)
             </div>
           )}
         </footer>
       </div>
+
+      {/* Admin-Controlled Full-Screen Zoom Overlay for Optional Category Image */}
+      {tf.imageZoomOpen && activeDs?.imageUrl && (
+        <div
+          aria-label="ภาพประกอบขนาดใหญ่"
+          className="fixed inset-0 z-50 bg-black/92 backdrop-blur-md flex flex-col items-center justify-center p-6 gap-3"
+        >
+          <div className="text-xl md:text-2xl font-black text-[#F6C76A] text-center">
+            {activeDs.title}
+          </div>
+          <img
+            src={activeDs.imageUrl}
+            alt={activeDs.title}
+            className="max-h-[82vh] max-w-[90vw] w-auto object-contain rounded-2xl border-2 border-[#F6C76A]/70 shadow-2xl"
+          />
+        </div>
+      )}
     </div>
   );
 };

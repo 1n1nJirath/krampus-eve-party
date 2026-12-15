@@ -1708,10 +1708,10 @@ export const ProjectorDisplay: React.FC = () => {
                 {(lms.phase === 'PART1_TRIVIA' ||
                   lms.phase === 'PART1_TRIVIA_REVEAL' ||
                   lms.phase === 'PART1_MISERY_PULL') && (
-                  <div className="relative z-10 flex-1 min-h-0 flex flex-col justify-between gap-4 max-w-6xl mx-auto w-full py-1">
-                    {/* Middle Open Stage: Question + 4 Boxless Choices */}
-                    <div className="flex-1 min-h-0 flex flex-col justify-center gap-5">
-                      <div className="text-center space-y-2">
+                  <div className="relative z-10 flex-1 min-h-0 flex flex-col justify-between gap-4 max-w-[92vw] mx-auto w-full py-1">
+                    {/* Middle Open Stage: Massive Question + 4 Boxless Choices (Back-of-Hall Scale) */}
+                    <div className="flex-1 min-h-0 flex flex-col justify-center gap-6">
+                      <div className="text-center space-y-2 px-4">
                         {p1Q.imageUrl && (
                           <img
                             src={p1Q.imageUrl}
@@ -1719,7 +1719,10 @@ export const ProjectorDisplay: React.FC = () => {
                             className="max-h-36 mx-auto object-contain drop-shadow-2xl"
                           />
                         )}
-                        <div className="font-manor-display text-3xl md:text-5xl font-bold text-[#FFF6EA] leading-tight">
+                        <div
+                          className="font-manor-display text-4xl md:text-5xl xl:text-6xl font-extrabold text-[#FFF6EA] leading-tight"
+                          style={{ textWrap: 'balance' }}
+                        >
                           {p1Q.questionText}
                         </div>
                       </div>
@@ -1727,24 +1730,24 @@ export const ProjectorDisplay: React.FC = () => {
                       {/* Step 1 (IDLE): Question Prompt Only — Choices A-D hidden until Admin clicks เปิดชอยส์ & จับเวลา */}
                       {lms.phase === 'PART1_TRIVIA' && round.status === 'IDLE' ? (
                         <div className="text-center pt-2">
-                          <span className="inline-block px-5 py-2 rounded-full bg-[#1C1216]/85 border border-[#C89D54]/60 text-[#F6C76A] font-black text-base md:text-xl">
+                          <span className="inline-block px-5 py-2 rounded-full bg-[#1C1216]/85 border border-[#C89D54]/60 text-[#F6C76A] font-black text-lg md:text-2xl">
                             ⏳ ฟังคำถามจาก MC — รอเปิดชอยส์พร้อมจับเวลา...
                           </span>
                         </div>
                       ) : (
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-x-12 gap-y-4 pt-1 transition-opacity duration-300">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-x-14 gap-y-5 pt-2 px-4 transition-opacity duration-300">
                           {p1Q.choices.map((c) => {
                             const isRev = lms.phase !== 'PART1_TRIVIA';
                             const isCorrect = c.key === p1Q.correctKey;
                             return (
                               <div
                                 key={c.key}
-                                className={`flex items-center gap-4 py-1.5 transition-all duration-300 ${
+                                className={`flex items-baseline gap-4 py-1.5 transition-all duration-300 ${
                                   isRev && !isCorrect ? 'opacity-35' : ''
                                 }`}
                               >
                                 <span
-                                  className={`font-mono font-black text-3xl md:text-4xl shrink-0 ${
+                                  className={`font-mono font-black text-3xl md:text-4xl xl:text-5xl shrink-0 ${
                                     isRev && isCorrect
                                       ? 'text-emerald-300 drop-shadow-[0_0_18px_rgba(52,211,153,0.95)]'
                                       : 'text-[#F6C76A]'
@@ -1753,7 +1756,7 @@ export const ProjectorDisplay: React.FC = () => {
                                   {c.key}.
                                 </span>
                                 <span
-                                  className={`text-2xl md:text-3xl font-black leading-snug ${
+                                  className={`text-2xl md:text-3xl xl:text-4xl font-bold leading-snug ${
                                     isRev && isCorrect ? 'text-emerald-300' : 'text-[#FFF6EA]'
                                   }`}
                                 >

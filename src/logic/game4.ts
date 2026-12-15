@@ -634,10 +634,13 @@ export function enterGame4MinigameRules(
  * Step 3 of Killing Floor Minigame flow:
  * Transitions into the auto-matched Killing Floor minigame (or prepares Amidakuji/Dice state).
  */
+export const MINIGAME_DURATION_SEC = 90;
+export const AMIDAKUJI_LANE_LOCK_SECONDS = 15;
+
 export function enterGame4AutoMinigame(
   state: KrampusGameState,
   now: number = Date.now(),
-  durationSec: number = 30
+  durationSec: number = MINIGAME_DURATION_SEC
 ): KrampusGameState {
   const next = cloneGameState(state);
   const lms = next.round.lastMan;

@@ -14,8 +14,8 @@ import {
   formatToyFactoryDirection,
   GAME3_BLACKOUT_DURATION_MS,
   GAME3_BLACKOUT_LOCKOUT_SECONDS,
-  GAME3_SABOTEUR_CO_SORT_REWARD,
   GAME3_SECRET_TIME_CUT_MS,
+  gradeToyFactoryOrder,
   isToyFactoryBlackoutActive,
   isToyFactoryPeekWindowOpen,
   isToyFactoryWildcard,
@@ -305,31 +305,11 @@ describe('Suite 4: Game 3 — THE TOY FACTORY (Blind Box + 60s Memorize + Clock 
     expect(state.round.isTimerRunning).toBe(true);
     expect(state.round.timerEndAt).toBe(130000);
 
-    // Saboteur team3 triggers 20s Clock Blackout AND submits exact 12/12 order
+    // Saboteur team3 triggers 20s Clock Blackout
     expect(applyToyFactoryBlackout(state, 'team3', 15000)).toBe(true);
     expect(state.round.toyFactory!.blackoutEndAt).toBe(35000);
-    expect(applyToyFactorySaboteurSort(state, 'team3', exactOrder, 20000)).toBe(true);
-    // Write-once lock rejects duplicate submission from team3
-    expect(applyToyFactorySaboteurSort(state, 'team3', exactOrder, 21000)).toBe(false);
 
-    // Saboteur team4 submits 10/12 (2 swapped items) -> 0 ฿ (all-or-nothing!)
-    const almostOrder = [...exactOrder];
-    [almostOrder[0], almostOrder[1]] = [almostOrder[1], almostOrder[0]];
-    expect(applyToyFactorySaboteurSort(state, 'team4', almostOrder, 22000)).toBe(true);
-
-    // Active sorting team1 & holding team2 cannot submit via saboteur co-sort
-    expect(applyToyFactorySaboteurSort(state, 'team1', exactOrder, 23000)).toBe(false);
-    expect(applyToyFactorySaboteurSort(state, 'team2', exactOrder, 23000)).toBe(false);
-
-    // Verify compact STATE_SYNC < 3 KB and RTDB empty-object survival
-    const compactDuringAction = stripStaticDataForSync(state);
-    expect(new TextEncoder().encode(JSON.stringify(compactDuringAction)).length).toBeLessThan(3072);
-    const syncedDuringAction = sanitizeGameState(rehydrateStateFromLocal(compactDuringAction, state));
-    expect(syncedDuringAction.round.toyFactory?.saboteurSubmissions?.team3?.submittedAt).toBe(20000);
-    // Zero-leak during ACTION: correctCount/rewardCoins stripped before reveal
-    expect(syncedDuringAction.round.toyFactory?.saboteurSubmissions?.team3?.rewardCoins).toBeUndefined();
-
-    // Finalize round: team3 gets +400 ฿, team4 gets 0 ฿
+    // Finalize round: Saboteur Co-Sort payout is held off (team3 & team4 coins stay unchanged)
     state.round.toyFactory!.phase = 'REVEAL_JUDGE';
     state.round.toyFactory!.revealSlots = ds.items.map((it, idx) => ({
       index: idx,
@@ -344,14 +324,29 @@ describe('Suite 4: Game 3 — THE TOY FACTORY (Blind Box + 60s Memorize + Clock 
     const t3Before = state.teams.team3.coins;
     const t4Before = state.teams.team4.coins;
     expect(applyToyFactoryFinalize(state)).toBe(true);
-    expect(state.teams.team3.coins).toBe(t3Before + GAME3_SABOTEUR_CO_SORT_REWARD);
-    expect(GAME3_SABOTEUR_CO_SORT_REWARD).toBe(400);
+    expect(state.teams.team3.coins).toBe(t3Before);
     expect(state.teams.team4.coins).toBe(t4Before);
+  });
 
-    const compactAfterReveal = stripStaticDataForSync(state);
-    expect(new TextEncoder().encode(JSON.stringify(compactAfterReveal)).length).toBeLessThan(3072);
-    const syncedAfterReveal = sanitizeGameState(rehydrateStateFromLocal(compactAfterReveal, state));
-    expect(syncedAfterReveal.round.toyFactory?.saboteurSubmissions?.team3?.rewardCoins).toBe(400);
-    expect(syncedAfterReveal.round.toyFactory?.saboteurSubmissions?.team4?.rewardCoins).toBe(0);
+  it('Cabinet poll category (tf-6) supports duplicate-label grading (#3<->#7 and #9<->#10 swapped = 12/12) and <3KB sync', () => {
+    const cabDs = DEFAULT_TOY_FACTORY_DATASETS.find((d) => d.id === 'tf-6');
+    expect(cabDs).toBeDefined();
+    expect(cabDs!.imageUrl).toBe('/images/game3-cabinet-poll.jpg');
+    expect(cabDs!.items).toHaveLength(12);
+
+    const state = makeToyFactoryState();
+    expect(applyToyDatasetSelection(state, 'team1', 'tf-6', 1000, false, 6)).toBe(true);
+    expect(enterToyFactorySortingPhase(state, 2000, false)).toBe(true);
+    expect(startToyFactorySortingTimer(state, 3000)).toBe(true);
+
+    // Swap #3 <-> #7 (both "รองนายกรัฐมนตรี") and #9 <-> #10 (both "กระทรวงดิจิทัลฯ (ดีอี)")
+    const swappedIds = cabDs!.items.map((it) => it.id);
+    [swappedIds[2], swappedIds[6]] = [swappedIds[6], swappedIds[2]];
+    [swappedIds[8], swappedIds[9]] = [swappedIds[9], swappedIds[8]];
+
+    expect(gradeToyFactoryOrder(cabDs!.items, swappedIds)).toBe(12);
+
+    const compact = stripStaticDataForSync(state);
+    expect(new TextEncoder().encode(JSON.stringify(compact)).length).toBeLessThan(3072);
   });
 });

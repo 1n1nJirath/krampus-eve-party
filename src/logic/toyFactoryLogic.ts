@@ -322,6 +322,28 @@ export function startToyFactorySortingTimer(
 }
 
 /**
+ * Grades a 12-item Game 3 order against `trueItems` by normalized `label` string,
+ * so items with identical labels (e.g. duplicate ministry titles) score identically if swapped.
+ */
+export function gradeToyFactoryOrder(
+  trueItems: ToyFactoryItem[],
+  orderedItemIds: string[]
+): number {
+  if (trueItems.length === 0 || !Array.isArray(orderedItemIds) || orderedItemIds.length !== trueItems.length) {
+    return 0;
+  }
+  const itemById = new Map(trueItems.map((it) => [it.id, it]));
+  let correctCount = 0;
+  for (let i = 0; i < trueItems.length; i++) {
+    const submittedItem = itemById.get(orderedItemIds[i]);
+    if (submittedItem && submittedItem.label.trim() === trueItems[i].label.trim()) {
+      correctCount += 1;
+    }
+  }
+  return correctCount;
+}
+
+/**
  * Parallel Saboteur Co-Sorting submission (write-once per saboteur team during ACTION).
  * Evaluates all-or-nothing: 12/12 exact match => +400 ฿ (50% of +800 ฿); <12 => 0 ฿.
  */
@@ -356,12 +378,7 @@ export function applyToyFactorySaboteurSort(
     return false;
   }
 
-  let correctCount = 0;
-  for (let i = 0; i < trueItems.length; i++) {
-    if (orderedItemIds[i] === trueItems[i].id) {
-      correctCount += 1;
-    }
-  }
+  const correctCount = gradeToyFactoryOrder(trueItems, orderedItemIds);
   const rewardCoins = correctCount === trueItems.length ? GAME3_SABOTEUR_CO_SORT_REWARD : 0;
 
   tf.saboteurSubmissions = {
@@ -471,19 +488,6 @@ export function applyToyFactoryFinalize(next: KrampusGameState): boolean {
     sortingTeam.coins = Math.max(0, sortingTeam.coins - wrongCount * 100);
     holdingTeam.toyFactoryCurse = true;
   }
-
-  // Parallel Saboteur Co-Sorting: All-or-Nothing Half Reward (+400 ฿ for 12/12 exact, 0 ฿ otherwise)
-  const sabSubs = tf.saboteurSubmissions || {};
-  (Object.keys(sabSubs) as TeamId[]).forEach((tid) => {
-    if (tid === currentPair.sortingTeamId || tid === currentPair.holdingTeamId) return;
-    const sub = sabSubs[tid];
-    const team = next.teams[tid];
-    if (!sub || !team) return;
-    const reward = typeof sub.rewardCoins === 'number' ? sub.rewardCoins : 0;
-    if (reward > 0) {
-      team.coins += reward;
-    }
-  });
 
   tf.phase = 'ROUND_SUMMARY';
   next.round.status = 'REVEALED';

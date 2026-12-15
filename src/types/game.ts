@@ -400,6 +400,8 @@ export interface ToyFactoryState {
   saboteurSubmissions?: Partial<Record<TeamId, ToyFactorySaboteurSubmission>>;
   revealSlots: ToyFactoryRevealSlot[];
   mysterySpotlightActive?: boolean;
+  /** Game 3: Host toggle to enlarge optional category imageUrl full-screen on /display */
+  imageZoomOpen?: boolean;
   /** Game 3: Host toggle to unlock and reveal assigned player cards on /play after timer/round ends */
   game3CardsUnlocked?: boolean;
   /** Optional subtle note shown when Box Selection timed out and auto-picked a box */
