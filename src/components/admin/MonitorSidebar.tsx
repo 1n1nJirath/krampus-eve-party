@@ -1881,6 +1881,45 @@ export const MonitorSidebar: React.FC = () => {
               </span>
             )}
           </div>
+          <div className="grid grid-cols-2 gap-1.5">
+            {[
+              {
+                label: '🖼️ โชว์รูปโผ ครม.',
+                url: '/images/game3-cabinet-poll.jpg',
+                caption: 'โผ ครม. ล่าสุด (#1–#12)',
+              },
+              {
+                label: '🦔 โชว์รูปลาบูบู้ทุเรียน',
+                url: '/images/labubu-durian.jpg',
+                caption: 'ลาบูบู้ทุเรียน!',
+              },
+            ].map((preset) => {
+              const isShowing = state.imageOverlayUrl === preset.url;
+              return (
+                <SafeActionButton
+                  key={preset.url}
+                  type="button"
+                  showSpinner={false}
+                  onClick={() => {
+                    if (isShowing) {
+                      setImageOverlay(null);
+                    } else {
+                      setImageUrlDraft(preset.url);
+                      setImageCaptionDraft(preset.caption);
+                      setImageOverlay(preset.url, preset.caption);
+                    }
+                  }}
+                  className={`py-1.5 px-2 rounded-xl font-black text-[11px] border transition cursor-pointer ${
+                    isShowing
+                      ? 'bg-emerald-500 text-slate-950 border-white shadow'
+                      : 'bg-slate-950 hover:bg-sky-950/70 text-sky-200 border-sky-500/40'
+                  }`}
+                >
+                  {isShowing ? '✅ กำลังโชว์ (กดปิด)' : preset.label}
+                </SafeActionButton>
+              );
+            })}
+          </div>
           <input
             type="text"
             value={imageUrlDraft}
