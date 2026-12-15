@@ -1,3 +1,4 @@
+import { getTeam12SortingMembers } from '../data/defaultRoster';
 import { getQuestionsForMode } from './questionModeLogic';
 import {
   KrampusGameState,
@@ -154,7 +155,10 @@ export function applyToyDatasetSelection(
   if (!ds) return false;
 
   const holdingTeam = next.teams[currentPair.holdingTeamId];
-  const assignments = buildToyFactoryAssignments(holdingTeam?.roster || [], ds.items);
+  const assignments = buildToyFactoryAssignments(
+    getTeam12SortingMembers(currentPair.holdingTeamId, holdingTeam),
+    ds.items
+  );
 
   tf.selectedDatasetId = datasetId;
   tf.categoryBoxIndex = boxIndex ?? dsIdx + 1;
@@ -182,7 +186,7 @@ export function applyToyDatasetSelection(
 
 /**
  * Host-authoritative Box-Selection timeout auto-pick for Game 3 (`TOPIC_SELECT`):
- * Selects one random currently unopened gift box from the first 5 boxes,
+ * Selects one random currently unopened gift box from the first 6 boxes,
  * routes it through `applyToyDatasetSelection`, and sets `topicTimeoutMessage`.
  * Write-once guarded: returns `{ applied: false }` if no longer in `TOPIC_SELECT`.
  */
@@ -202,7 +206,7 @@ export function resolveToyFactoryTopicTimeout(
   const datasets =
     state.toyFactoryDatasets || getQuestionsForMode(state.gameMode || 'live').toyFactoryDatasets;
   const available = datasets
-    .slice(0, 5)
+    .slice(0, 6)
     .map((ds, idx) => ({ ds, boxIndex: idx + 1 }))
     .filter(({ ds }) => !tf.usedDatasetIds.includes(ds.id));
   if (available.length === 0) {

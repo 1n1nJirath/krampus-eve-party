@@ -415,6 +415,7 @@ export interface TeamMember {
   name: string;
   dept: string;
   year: string;
+  isSubGm?: boolean;
 }
 
 export interface Team {
@@ -429,8 +430,9 @@ export interface Team {
   candles: number;           // Legacy alias kept in sync with shields
   isInKillingFloor: boolean; // Trivia Murder Party penalty state
   isRegistered?: boolean;    // Sub-GM registration status for Lobby
-  roster?: string[];         // 4-10 member nicknames for Game 3 (Toy Factory Chaos)
-  members?: TeamMember[];    // Structured members (Name + Dept + Year) for Lobby & Admin
+  roster?: string[];         // Playable member nicknames for Game 3 (Toy Factory Chaos)
+  members?: TeamMember[];    // Structured playable members (Name + Dept + Year) for Lobby & Admin
+  subGm?: TeamMember;        // Non-playing Sub-GM staff for this team
   toyFactoryCurse?: boolean; // Curse from Game 3: -1 heart in Game 4
 }
 

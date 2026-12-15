@@ -1291,7 +1291,12 @@ export function stripStaticDataForSync(state: KrampusGameState): CompactSyncStat
   for (const tid of TEAM_ORDER) {
     const t = state.teams[tid];
     const def = INITIAL_TEAMS[tid];
-    const wireMembers = isLobbySync ? compactMembersForWire(t.members) : undefined;
+    const defaultWireMembers = compactMembersForWire(def.members);
+    const rawWireMembers = isLobbySync ? compactMembersForWire(t.members) : undefined;
+    const wireMembers =
+      rawWireMembers && JSON.stringify(rawWireMembers) !== JSON.stringify(defaultWireMembers)
+        ? rawWireMembers
+        : undefined;
     compactTeams[tid] = {
       id: t.id,
       coins: t.coins,
@@ -1399,11 +1404,15 @@ export function rehydrateStateFromLocal(
       const wireMembers = (t as { m?: WireTeamMember[] }).m;
       const hydratedMembers = wireMembers
         ? hydrateMembersFromWire(tid, wireMembers, t.roster)
-        : (t as Partial<Team>).members;
+        : Array.isArray((t as Partial<Team>).members) && (t as Partial<Team>).members!.length > 0
+        ? (t as Partial<Team>).members
+        : undefined;
       const hydratedRoster =
         hydratedMembers && hydratedMembers.length > 0
           ? hydratedMembers.map((m) => m.name)
-          : t.roster || INITIAL_TEAMS[tid].roster;
+          : Array.isArray(t.roster) && t.roster.length > 0
+          ? t.roster
+          : INITIAL_TEAMS[tid].roster;
       const { m: _omittedWire, ...restTeam } = t as Partial<Team> & { m?: WireTeamMember[] };
       nextTeams[tid] = {
         ...INITIAL_TEAMS[tid],

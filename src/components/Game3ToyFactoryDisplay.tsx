@@ -560,8 +560,8 @@ export const Game3ToyFactoryDisplay: React.FC<Game3ToyFactoryDisplayProps> = ({
             </div>
           </section>
         ) : tf.phase === 'TOPIC_SELECT' ? (
-          /* VERTICAL TOP-TO-BOTTOM BLIND MYSTERY GIFT BOXES (กล่องที่ 1 - กล่องที่ 5) */
-          <section className="flex-1 min-h-0 flex flex-col items-center justify-center gap-3 max-w-3xl w-full mx-auto">
+          /* 2x3 BLIND MYSTERY GIFT BOXES (กล่องที่ 1 - กล่องที่ 6) */
+          <section className="flex-1 min-h-0 flex flex-col items-center justify-center gap-4 max-w-5xl w-full mx-auto">
             <div className="flex items-center gap-3">
               <img
                 src={getTeamCharSrc(sortingTeam, sortingTeamId)}
@@ -576,8 +576,8 @@ export const Game3ToyFactoryDisplay: React.FC<Game3ToyFactoryDisplayProps> = ({
               </div>
             </div>
 
-            <div className="w-full flex flex-col gap-2.5">
-              {datasets.slice(0, 5).map((ds, dIdx) => {
+            <div className="w-full grid grid-cols-1 md:grid-cols-2 gap-3.5">
+              {datasets.slice(0, 6).map((ds, dIdx) => {
                 const used = tf.usedDatasetIds.includes(ds.id);
                 const [bg, ribbon] = GIFT_PALETTES[dIdx % 3];
                 return (

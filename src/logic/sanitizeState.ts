@@ -4,6 +4,7 @@ import {
   INITIAL_TEAMS,
   TEAM_ORDER,
 } from '../data/initialData';
+import { buildDefaultTeamMembers, buildDefaultTeamSubGm } from '../data/defaultRoster';
 import {
   AmidakujiState,
   KrampusGameState,
@@ -281,6 +282,22 @@ export function sanitizeGameState(
   for (const tid of TEAM_ORDER) {
     const defTeam = INITIAL_TEAMS[tid];
     const existing = rawTeams[tid];
+    const sanitizedSubGm =
+      existing && typeof existing === 'object' && existing.subGm?.name
+        ? { ...existing.subGm, isSubGm: true }
+        : buildDefaultTeamSubGm(tid);
+    const rawMembers =
+      existing && typeof existing === 'object' && Array.isArray(existing.members)
+        ? existing.members.filter((m) => !m.isSubGm && m.name !== sanitizedSubGm.name)
+        : [];
+    const sanitizedMembers =
+      rawMembers.length > 0 ? rawMembers : buildDefaultTeamMembers(tid);
+    const rawRoster =
+      existing && typeof existing === 'object' && Array.isArray(existing.roster)
+        ? existing.roster.filter((n) => n !== sanitizedSubGm.name)
+        : [];
+    const sanitizedRoster =
+      rawRoster.length > 0 ? rawRoster : sanitizedMembers.map((m) => m.name);
     teams[tid] = existing && typeof existing === 'object'
       ? {
           ...defTeam,
@@ -290,10 +307,11 @@ export function sanitizeGameState(
           coins: typeof existing.coins === 'number' && Number.isFinite(existing.coins) ? existing.coins : defTeam.coins,
           shields: typeof existing.shields === 'number' && Number.isFinite(existing.shields) ? existing.shields : defTeam.shields,
           candles: typeof existing.candles === 'number' && Number.isFinite(existing.candles) ? existing.candles : defTeam.candles,
-          roster: Array.isArray(existing.roster) ? existing.roster : [],
-          members: Array.isArray(existing.members) ? existing.members : [],
+          roster: sanitizedRoster,
+          members: sanitizedMembers,
+          subGm: sanitizedSubGm,
         }
-      : { ...defTeam };
+      : { ...defTeam, members: buildDefaultTeamMembers(tid), subGm: sanitizedSubGm };
   }
 
   // 2. Normalize round config + all per-game nested maps

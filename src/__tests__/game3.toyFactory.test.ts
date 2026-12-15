@@ -331,6 +331,7 @@ describe('Suite 4: Game 3 — THE TOY FACTORY (Blind Box + 60s Memorize + Clock 
   it('Cabinet poll category (tf-6) supports duplicate-label grading (#3<->#7 and #9<->#10 swapped = 12/12) and <3KB sync', () => {
     const cabDs = DEFAULT_TOY_FACTORY_DATASETS.find((d) => d.id === 'tf-6');
     expect(cabDs).toBeDefined();
+    expect(cabDs!.unitLabel).toBe('ตำแหน่ง');
     expect(cabDs!.imageUrl).toBe('/images/game3-cabinet-poll.jpg');
     expect(cabDs!.items).toHaveLength(12);
 
@@ -348,5 +349,14 @@ describe('Suite 4: Game 3 — THE TOY FACTORY (Blind Box + 60s Memorize + Clock 
 
     const compact = stripStaticDataForSync(state);
     expect(new TextEncoder().encode(JSON.stringify(compact)).length).toBeLessThan(3072);
+  });
+
+  it('exposes all 6 boxes in TOPIC_SELECT and timeout auto-pick can select box #6 (tf-6)', () => {
+    const state = makeToyFactoryState();
+    state.round.toyFactory!.usedDatasetIds = ['tf-1', 'tf-2', 'tf-3', 'tf-4', 'tf-5'];
+    const res = resolveToyFactoryTopicTimeout(state, 5000, () => 0);
+    expect(res.applied).toBe(true);
+    expect(res.nextState.round.toyFactory?.selectedDatasetId).toBe('tf-6');
+    expect(res.nextState.round.toyFactory?.categoryBoxIndex).toBe(6);
   });
 });

@@ -57,6 +57,7 @@ export const LobbyWorkspace: React.FC<LobbyWorkspaceProps> = ({
     state,
     teamHeartbeats,
     updateTeamProfile,
+    resetTeamRostersToDefault,
     setProfileLocked,
     setShowLeaderboardOverlay,
     closeLeaderboardAndReturnToMap,
@@ -223,13 +224,22 @@ export const LobbyWorkspace: React.FC<LobbyWorkspaceProps> = ({
 
       {/* Compact 4-Team Connection & Registration Checklist */}
       <div className="rounded-2xl bg-slate-900 border border-slate-800 p-4 space-y-3">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-sm font-black text-white">
             📋 สถานะการเชื่อมต่อ &amp; ลงทะเบียน 4 ทีม (คลิกเพื่อสลับสถานะลงทะเบียน)
           </h2>
-          <span className="text-xs font-mono text-emerald-300 font-bold">
-            ผ่านแล้ว {clearedStages.length}/4 ห้อง
-          </span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={resetTeamRostersToDefault}
+              className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700 text-[11px] font-bold cursor-pointer"
+            >
+              🔄 คืนค่ารายชื่อตั้งต้น
+            </button>
+            <span className="text-xs font-mono text-emerald-300 font-bold">
+              ผ่านแล้ว {clearedStages.length}/4 ห้อง
+            </span>
+          </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
@@ -258,6 +268,11 @@ export const LobbyWorkspace: React.FC<LobbyWorkspaceProps> = ({
                   </span>
                 </div>
                 <div className="font-black text-sm text-white truncate">{t.name}</div>
+                {t.subGm?.name && (
+                  <div className="text-[11px] font-bold text-amber-300/90 truncate">
+                    🛡️ Sub-GM (ไม่ลงเล่น): {t.subGm.name}
+                  </div>
+                )}
                 <div className="flex items-center justify-between text-[11px]">
                   <span className="text-slate-400">สมาชิก: {t.roster?.length || 0} คน</span>
                   <span

@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
+import {
+  DEFAULT_TEAM_MEMBERS,
+  DEFAULT_TEAM_ROSTERS,
+  DEFAULT_TEAM_SUB_GMS,
+  getTeam12SortingMembers,
+} from '../data/defaultRoster';
 import { INITIAL_GAME_STATE } from '../data/initialData';
+import { sanitizeGameState } from '../logic/sanitizeState';
 import {
   buildRosterCsvTemplate,
   formatMemberTag,
@@ -119,5 +126,61 @@ describe('Roster Name+Dept+Year & Compact Sync', () => {
     );
     expect(res.status).toBe('APPLIED');
     expect(res.nextState.rosterVersion).toBe(4);
+  });
+
+  it('excludes Sub-GMs from playable members (12, 11, 12, 12), pads team2 in getTeam12SortingMembers, survives sanitizeGameState, and keeps STATE_SYNC < 3 KB', () => {
+    expect(DEFAULT_TEAM_ROSTERS.team1).toHaveLength(12);
+    expect(DEFAULT_TEAM_ROSTERS.team2).toHaveLength(11);
+    expect(DEFAULT_TEAM_ROSTERS.team3).toHaveLength(12);
+    expect(DEFAULT_TEAM_ROSTERS.team4).toHaveLength(12);
+
+    expect(DEFAULT_TEAM_SUB_GMS.team1.name).toBe('ออมสิน');
+    expect(DEFAULT_TEAM_SUB_GMS.team2.name).toBe('เรน');
+    expect(DEFAULT_TEAM_SUB_GMS.team3.name).toBe('ไอ๊');
+    expect(DEFAULT_TEAM_SUB_GMS.team4.name).toBe('โต้');
+
+    expect(DEFAULT_TEAM_ROSTERS.team1).not.toContain('ออมสิน');
+    expect(DEFAULT_TEAM_ROSTERS.team2).not.toContain('เรน');
+    expect(DEFAULT_TEAM_ROSTERS.team3).not.toContain('ไอ๊');
+    expect(DEFAULT_TEAM_ROSTERS.team4).not.toContain('โต้');
+
+    const t1Sort = getTeam12SortingMembers('team1', INITIAL_GAME_STATE.teams.team1);
+    const t2Sort = getTeam12SortingMembers('team2', INITIAL_GAME_STATE.teams.team2);
+    const t3Sort = getTeam12SortingMembers('team3', INITIAL_GAME_STATE.teams.team3);
+    const t4Sort = getTeam12SortingMembers('team4', INITIAL_GAME_STATE.teams.team4);
+    expect(t1Sort).toHaveLength(12);
+    expect(t1Sort).not.toContain('ออมสิน');
+    expect(t2Sort).toHaveLength(12);
+    expect(t2Sort).toContain('เรน');
+    expect(t3Sort).toHaveLength(12);
+    expect(t3Sort).not.toContain('ไอ๊');
+    expect(t4Sort).toHaveLength(12);
+    expect(t4Sort).not.toContain('โต้');
+
+    const totalPlayable =
+      DEFAULT_TEAM_MEMBERS.team1.length +
+      DEFAULT_TEAM_MEMBERS.team2.length +
+      DEFAULT_TEAM_MEMBERS.team3.length +
+      DEFAULT_TEAM_MEMBERS.team4.length;
+    expect(totalPlayable).toBe(47);
+
+    const state = structuredClone(INITIAL_GAME_STATE);
+    expect(state.teams.team1.members).toHaveLength(12);
+    expect(state.teams.team2.members).toHaveLength(11);
+    expect(state.teams.team3.members).toHaveLength(12);
+    expect(state.teams.team4.members).toHaveLength(12);
+
+    // Even if members/roster are empty arrays, sanitizeGameState restores playable members + subGm
+    state.teams.team1.members = [];
+    state.teams.team1.roster = [];
+    const sanitized = sanitizeGameState(state);
+    expect(sanitized.teams.team1.members).toHaveLength(12);
+    expect(sanitized.teams.team1.roster).toHaveLength(12);
+    expect(sanitized.teams.team1.subGm?.name).toBe('ออมสิน');
+
+    // Mid-game STATE_SYNC stays strictly < 3 KB
+    sanitized.round.gameStage = 'POLL_MINE';
+    const compact = stripStaticDataForSync(sanitized);
+    expect(new TextEncoder().encode(JSON.stringify(compact)).length).toBeLessThan(3072);
   });
 });

@@ -15,6 +15,16 @@ import {
   ToyFactoryDataset,
 } from '../types/game';
 
+import {
+  buildDefaultTeamMembers,
+  buildDefaultTeamSubGm,
+  DEFAULT_TEAM_MEMBERS,
+  DEFAULT_TEAM_ROSTERS,
+  DEFAULT_TEAM_SUB_GMS,
+} from './defaultRoster';
+
+export { DEFAULT_TEAM_MEMBERS, DEFAULT_TEAM_ROSTERS, DEFAULT_TEAM_SUB_GMS };
+
 export const TEAM_ORDER: TeamId[] = ['team1', 'team2', 'team3', 'team4'];
 
 export function getActiveTeamIds(teams: Record<TeamId, Team>): TeamId[] {
@@ -162,12 +172,7 @@ export function getSuggestedSafeRange(
   return isLargeBoard ? { min: 1, max: 4 } : { min: 1, max: 3 };
 }
 
-export const DEFAULT_TEAM_ROSTERS: Record<TeamId, string[]> = {
-  team1: ['สมาชิก 1.1', 'สมาชิก 1.2', 'สมาชิก 1.3', 'สมาชิก 1.4', 'สมาชิก 1.5', 'สมาชิก 1.6'],
-  team2: ['สมาชิก 2.1', 'สมาชิก 2.2', 'สมาชิก 2.3', 'สมาชิก 2.4', 'สมาชิก 2.5', 'สมาชิก 2.6'],
-  team3: ['สมาชิก 3.1', 'สมาชิก 3.2', 'สมาชิก 3.3', 'สมาชิก 3.4', 'สมาชิก 3.5', 'สมาชิก 3.6'],
-  team4: ['สมาชิก 4.1', 'สมาชิก 4.2', 'สมาชิก 4.3', 'สมาชิก 4.4', 'สมาชิก 4.5', 'สมาชิก 4.6'],
-};
+export const DEFAULT_TEAM_ROSTERS_LEGACY_REMOVED = true; // canonical rosters moved to src/data/defaultRoster.ts
 
 export const INITIAL_TEAMS: Record<TeamId, Team> = {
   team1: {
@@ -181,6 +186,8 @@ export const INITIAL_TEAMS: Record<TeamId, Team> = {
     shields: 3,
     candles: 3,
     roster: [...DEFAULT_TEAM_ROSTERS.team1],
+    members: buildDefaultTeamMembers('team1'),
+    subGm: buildDefaultTeamSubGm('team1'),
     isInKillingFloor: false,
     isRegistered: false,
   },
@@ -195,6 +202,8 @@ export const INITIAL_TEAMS: Record<TeamId, Team> = {
     shields: 3,
     candles: 3,
     roster: [...DEFAULT_TEAM_ROSTERS.team2],
+    members: buildDefaultTeamMembers('team2'),
+    subGm: buildDefaultTeamSubGm('team2'),
     isInKillingFloor: false,
     isRegistered: false,
   },
@@ -209,6 +218,8 @@ export const INITIAL_TEAMS: Record<TeamId, Team> = {
     shields: 3,
     candles: 3,
     roster: [...DEFAULT_TEAM_ROSTERS.team3],
+    members: buildDefaultTeamMembers('team3'),
+    subGm: buildDefaultTeamSubGm('team3'),
     isInKillingFloor: false,
     isRegistered: false,
   },
@@ -223,6 +234,8 @@ export const INITIAL_TEAMS: Record<TeamId, Team> = {
     shields: 3,
     candles: 3,
     roster: [...DEFAULT_TEAM_ROSTERS.team4],
+    members: buildDefaultTeamMembers('team4'),
+    subGm: buildDefaultTeamSubGm('team4'),
     isInKillingFloor: false,
     isRegistered: false,
   },
@@ -817,7 +830,8 @@ export const DEFAULT_TOY_FACTORY_DATASETS: ToyFactoryDataset[] = [
   {
     id: 'tf-6',
     title: 'ด่วน! โผ ครม. ล่าสุดเซ็นเซอร์ตำแหน่ง เรียงสังกัดกระทรวง/ตำแหน่ง 1–12 ให้ไวก่อนแถลงจริง!',
-    direction: 'เรียงตามหมายเลข 1 ➔ 12 ในภาพ',
+    direction: 'เรียงตามหมายเลข 1 ➔ 12 (ตำแหน่ง)',
+    unitLabel: 'ตำแหน่ง',
     imageUrl: '/images/game3-cabinet-poll.jpg',
     items: [
       { id: 'tf6-1', label: 'กระทรวงมหาดไทย', realValue: '#1 อนุทิน ชาญวีรกูล' },

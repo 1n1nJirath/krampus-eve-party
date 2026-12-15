@@ -947,6 +947,15 @@ export const TeamController: React.FC = () => {
               </div>
             ) : (
               <div className="space-y-2">
+                {activeSlotTeam?.subGm?.name && (
+                  <div className="px-3 py-2 rounded-xl bg-[#2B1F36] border border-[#F6C76A]/30 flex items-center justify-between gap-2 text-xs">
+                    <span className="font-bold text-[#F6C76A]">🛡️ Sub-GM (ไม่ลงเล่น)</span>
+                    <span className="font-black text-[#FFF6EA]">
+                      {activeSlotTeam.subGm.name}
+                      {activeSlotTeam.subGm.dept ? ` (${activeSlotTeam.subGm.dept})` : ''}
+                    </span>
+                  </div>
+                )}
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-bold text-[#CBD5E1]">
                     สมาชิกในทีม · {regTeamMembers.length} คน
@@ -3058,7 +3067,7 @@ export const TeamController: React.FC = () => {
                   </div>
                 )}
 
-                {/* TOPIC_SELECT: 5 Illustrated Colorful Gift Boxes (2-Step Select -> Confirm) */}
+                {/* TOPIC_SELECT: 6 Illustrated Colorful Gift Boxes (2-Step Select -> Confirm) */}
                 {tf.phase === 'TOPIC_SELECT' && (
                   <div className="flex-1 flex flex-col">
                     {isSorting ? (
@@ -3082,7 +3091,7 @@ export const TeamController: React.FC = () => {
 
                         {/* 2-Column Tactile Gift Box Grid */}
                         <div className="grid grid-cols-2 gap-3 pt-2 content-start flex-1">
-                          {datasets.slice(0, 5).map((ds, dIdx) => {
+                          {datasets.slice(0, 6).map((ds, dIdx) => {
                             const used = tf.usedDatasetIds.includes(ds.id);
                             const chosen = confirmedDatasetId === ds.id;
                             const [bg, ribbon] = pickBoxColor(dIdx + 1);
@@ -3126,7 +3135,7 @@ export const TeamController: React.FC = () => {
 
                         {/* Sticky Bottom Gold Confirm CTA */}
                         {(() => {
-                          const chosenIdx = datasets.slice(0, 5).findIndex((d) => d.id === confirmedDatasetId);
+                          const chosenIdx = datasets.slice(0, 6).findIndex((d) => d.id === confirmedDatasetId);
                           const ready = chosenIdx >= 0;
                           return (
                             <SafeActionButton

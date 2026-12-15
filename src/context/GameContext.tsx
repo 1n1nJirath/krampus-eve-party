@@ -67,6 +67,7 @@ import {
   scoreChronoTeam,
   TEAM_ORDER,
 } from '../data/initialData';
+import { buildDefaultTeamMembers, buildDefaultTeamSubGm, DEFAULT_TEAM_ROSTERS } from '../data/defaultRoster';
 import { soundFX } from '../utils/sound';
 import { sanitizeGameState } from '../logic/sanitizeState';
 import {
@@ -277,9 +278,23 @@ function normalizeGameState(raw: KrampusGameState): KrampusGameState {
           : typeof t.candles === 'number'
           ? t.candles
           : 3;
+      const safeSubGm = t.subGm?.name ? { ...t.subGm, isSubGm: true } : buildDefaultTeamSubGm(tid);
+      const rawMembers = Array.isArray(t.members)
+        ? t.members.filter((m) => !m.isSubGm && m.name !== safeSubGm.name)
+        : [];
+      const safeMembers =
+        rawMembers.length > 0 ? rawMembers : buildDefaultTeamMembers(tid);
+      const rawRoster = Array.isArray(t.roster)
+        ? t.roster.filter((n) => n !== safeSubGm.name)
+        : [];
+      const safeRoster =
+        rawRoster.length > 0 ? rawRoster : safeMembers.map((m) => m.name);
       nextTeams[tid] = {
         ...INITIAL_TEAMS[tid],
         ...t,
+        roster: safeRoster,
+        members: safeMembers,
+        subGm: safeSubGm,
         shields,
         candles: shields,
       };
@@ -1038,6 +1053,7 @@ interface GameContextValue {
   toggleBgm: () => void;
   silenceAllAudio: () => void;
   resetAllGameData: () => void;
+  resetTeamRostersToDefault: () => void;
   applyEmergencyState: (nextState: KrampusGameState) => void;
   // Admin Show Director, Intermission, Rules Pause, Timer Controls, Undo & Presence
   undoCount: number;
@@ -6326,11 +6342,41 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const prev = stateRef.current;
     const activeMode: GameMode = prev.gameMode === 'demo' ? 'demo' : 'live';
     const bank = getQuestionsForMode(activeMode);
+    const preservedTeams = structuredClone(INITIAL_TEAMS);
+    for (const tid of TEAM_ORDER) {
+      const prevTeam = prev.teams?.[tid];
+      const baseTeam = preservedTeams[tid];
+      const members =
+        prevTeam?.members && prevTeam.members.length > 0
+          ? structuredClone(prevTeam.members)
+          : buildDefaultTeamMembers(tid);
+      const roster =
+        prevTeam?.roster && prevTeam.roster.length > 0
+          ? [...prevTeam.roster]
+          : members.length > 0
+          ? members.map((m) => m.name)
+          : [...DEFAULT_TEAM_ROSTERS[tid]];
+      const subGm = prevTeam?.subGm?.name
+        ? { ...structuredClone(prevTeam.subGm), isSubGm: true }
+        : buildDefaultTeamSubGm(tid);
+      preservedTeams[tid] = {
+        ...baseTeam,
+        name: prevTeam?.name || baseTeam.name,
+        motto: prevTeam?.motto ?? baseTeam.motto,
+        avatarUrl: prevTeam?.avatarUrl ?? baseTeam.avatarUrl,
+        roster,
+        members,
+        subGm,
+        isRegistered: Boolean(prevTeam?.isRegistered),
+        toyFactoryCurse: false,
+      };
+    }
     const nextRaw: KrampusGameState = {
       ...INITIAL_GAME_STATE,
       gameMode: activeMode,
       displayMode: prev.displayMode || 'projector',
-      teams: structuredClone(INITIAL_TEAMS),
+      teams: preservedTeams,
+      rosterVersion: prev.rosterVersion || 1,
       presets: structuredClone(bank.presets),
       toyFactoryDatasets: structuredClone(bank.toyFactoryDatasets),
       lastManPart1Questions: structuredClone(bank.lastManPart1Questions),
@@ -6350,6 +6396,26 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setState(stamped);
     broadcastAuthoritativeState(stamped, true);
   }, [broadcastAuthoritativeState]);
+
+  const resetTeamRostersToDefault = useCallback(() => {
+    commitState((prev) => {
+      const nextTeams = structuredClone(prev.teams);
+      for (const tid of TEAM_ORDER) {
+        const members = buildDefaultTeamMembers(tid);
+        nextTeams[tid] = {
+          ...nextTeams[tid],
+          members,
+          roster: members.map((m) => m.name),
+          subGm: buildDefaultTeamSubGm(tid),
+        };
+      }
+      return {
+        ...prev,
+        teams: nextTeams,
+        rosterVersion: (prev.rosterVersion || 0) + 1,
+      };
+    });
+  }, [commitState]);
 
   const applyEmergencyState = useCallback(
     (nextRaw: KrampusGameState) => {
@@ -6602,6 +6668,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         toggleBgm,
         silenceAllAudio,
         resetAllGameData,
+        resetTeamRostersToDefault,
         applyEmergencyState,
         undoCount,
         undoHostTransition,
