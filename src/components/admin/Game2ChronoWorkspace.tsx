@@ -315,10 +315,10 @@ export const Game2ChronoWorkspace: React.FC<Game2ChronoWorkspaceProps> = ({
               nextLabel = '▶ 2. เปิดชอยส์ปีบนเก้าอี้';
               onNextClick = () => updateRoundConfig({ game23ChoicesRevealed: true });
             } else if (currentPhase === 'CHOICES_REVEALED') {
-              nextLabel = `▶ 3. เริ่มจับเวลา (${round.durationSeconds || 20} วิ)`;
+              nextLabel = `▶ 3. เริ่มจับเวลา (${round.durationSeconds || 30} วิ)`;
               onNextClick = () => startTimer();
             } else if (currentPhase === 'QUESTION_PREVIEW') {
-              nextLabel = `▶ 2. เริ่มจับเวลา (${round.durationSeconds || 30} วิ)`;
+              nextLabel = `▶ 2. เริ่มจับเวลา (${round.durationSeconds || 90} วิ)`;
               onNextClick = () => startTimer();
             } else if (currentPhase === 'ANSWERING') {
               nextLabel = '▶ เฉลยคำตอบ';
@@ -1008,7 +1008,7 @@ export const Game2ChronoWorkspace: React.FC<Game2ChronoWorkspaceProps> = ({
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-800 text-xs">
                   <div className="flex items-center gap-1.5">
                     <span className="text-slate-400 font-bold">เวลา:</span>
-                    {[20, 25, 30, 35, 45].map((sec) => (
+                    {[25, 30, 45, 60, 90].map((sec) => (
                       <button
                         key={sec}
                         type="button"

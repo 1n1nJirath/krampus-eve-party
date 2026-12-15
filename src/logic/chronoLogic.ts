@@ -1402,10 +1402,10 @@ export function resolveChronoTacticalPhase(next: KrampusGameState): {
     // Host toggled OFF Tactical Reveal -> skip directly to Question Standby
     r.chronoPhase = 'YEAR_GUESS';
     r.status = 'IDLE';
-    r.durationSeconds = 35;
+    r.durationSeconds = 90;
     r.timerStartedAt = null;
     r.timerEndAt = null;
-    r.timerRemainingMs = 35000;
+    r.timerRemainingMs = 90000;
   }
 
   return { logs, killFeed, rawAttacks, eventEffects, teamSummaries };

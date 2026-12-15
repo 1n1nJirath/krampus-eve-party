@@ -22,7 +22,7 @@ import {
 
 export const LMS_MAX_KILL_FEED_ENTRIES = 12;
 export const LMS_PART1_DURATION_SECONDS = 60;
-export const LMS_PART2_DURATION_SECONDS = 60;
+export const LMS_PART2_DURATION_SECONDS = 90;
 export const LMS_SELL_SOUL_COINS = 500;
 
 export function isLmsDareVoteTied(lms: Pick<LastManStandingState, 'dareVotes'>): boolean {

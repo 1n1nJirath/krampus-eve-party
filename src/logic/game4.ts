@@ -634,7 +634,7 @@ export function enterGame4MinigameRules(
  * Step 3 of Killing Floor Minigame flow:
  * Transitions into the auto-matched Killing Floor minigame (or prepares Amidakuji/Dice state).
  */
-export const MINIGAME_DURATION_SEC = 90;
+export const MINIGAME_DURATION_SEC = 60;
 export const AMIDAKUJI_LANE_LOCK_SECONDS = 15;
 
 export function enterGame4AutoMinigame(
@@ -956,7 +956,7 @@ const EMERGENCY_PART2_QUESTION: LastManPart2Question = {
     { index: 2, text: 'ตบมือข้างเดียว... ดังแปะ', isMatch: false, isTrue: false },
   ],
   correctKey: 'A',
-  durationSeconds: 40,
+  durationSeconds: 90,
 };
 
 function shuffleInPlace<T>(arr: T[], rng: () => number): T[] {
@@ -1166,11 +1166,11 @@ export function startGame4Part2Escape(
     title: 'ช่วงที่ 2 • บันไดสู่บัลลังก์ 25 ขั้น',
     subtitle: firstQuestion.clueText || '',
     questionText: firstQuestion.questionText,
-    durationSeconds: firstQuestion.durationSeconds || 40,
+    durationSeconds: firstQuestion.durationSeconds || 90,
     isTimerRunning: false,
     timerStartedAt: null,
     timerEndAt: null,
-    timerRemainingMs: (firstQuestion.durationSeconds || 40) * 1000,
+    timerRemainingMs: (firstQuestion.durationSeconds || 90) * 1000,
     status: 'IDLE',
     rewardsApplied: false,
     lastMan: lms,

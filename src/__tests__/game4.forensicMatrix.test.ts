@@ -823,17 +823,17 @@ describe('Game 4 Forensic Matrix (RTDB Round-Trip, Spoilers, Poisoned Wine, Race
     expect(previewHtml).toContain('ขั้น 2');
   });
 
-  it('Game 4.1 Minigames default to 90s and Amidakuji allows lane switching > 15s then locks strictly <= 15s', () => {
-    expect(MINIGAME_DURATION_SEC).toBe(90);
+  it('Game 4.1 Minigames default to 60s and Amidakuji allows lane switching > 15s then locks strictly <= 15s', () => {
+    expect(MINIGAME_DURATION_SEC).toBe(60);
     const base = makeGame4Base();
     base.teamSessionTokens = { team1: 'T1', team2: 'T2', team3: 'T3', team4: 'T4' };
     base.round.lastMan!.teamStates.team1.inKillingFloor = true;
     base.round.lastMan!.activeMinigame = 'AMIDAKUJI';
 
-    // Default duration is 90s (timerEndAt = 10_000 + 90_000 = 100_000)
+    // Default duration is 60s (timerEndAt = 10_000 + 60_000 = 70_000)
     let state = enterGame4AutoMinigame(base, 10_000);
-    expect(state.round.durationSeconds).toBe(90);
-    expect(state.round.timerEndAt).toBe(100_000);
+    expect(state.round.durationSeconds).toBe(60);
+    expect(state.round.timerEndAt).toBe(70_000);
 
     // At t = 20_000 (80s left > 15s): team1 picks lane #2
     const pick1 = applyPlayerAction(
@@ -852,36 +852,36 @@ describe('Game 4 Forensic Matrix (RTDB Round-Trip, Spoilers, Poisoned Wine, Race
     expect(pick1.status).toBe('APPLIED');
     expect(pick1.nextState.round.lastMan!.amidakuji?.lanePicks?.team1).toBe(2);
 
-    // At t = 84_000 (16s left > 15s): team1 switches freely from lane #2 -> lane #5
+    // At t = 54_000 (16s left > 15s): team1 switches freely from lane #2 -> lane #5
     const pick2 = applyPlayerAction(
       pick1.nextState,
       {
         type: 'LMS_MINIGAME_ACTION',
         teamId: 'team1',
         payload: { subType: 'AMIDAKUJI_PICK_LANE', lane: 5 },
-        clientTimestamp: 84_000,
+        clientTimestamp: 54_000,
         actionId: 'ami-pick-2',
         roundId: getCanonicalRoundId(pick1.nextState),
         teamToken: 'T1',
       },
-      84_000
+      54_000
     );
     expect(pick2.status).toBe('APPLIED');
     expect(pick2.nextState.round.lastMan!.amidakuji?.lanePicks?.team1).toBe(5);
 
-    // At t = 85_000 (exactly 15s left <= 15s): lane switching is STRICTLY LOCKED
+    // At t = 55_000 (exactly 15s left <= 15s): lane switching is STRICTLY LOCKED
     const pickLocked = applyPlayerAction(
       pick2.nextState,
       {
         type: 'LMS_MINIGAME_ACTION',
         teamId: 'team1',
         payload: { subType: 'AMIDAKUJI_PICK_LANE', lane: 1 },
-        clientTimestamp: 85_000,
+        clientTimestamp: 55_000,
         actionId: 'ami-pick-3',
         roundId: getCanonicalRoundId(pick2.nextState),
         teamToken: 'T1',
       },
-      85_000
+      55_000
     );
     expect(pickLocked.status).toBe('REJECTED');
     expect(pick2.nextState.round.lastMan!.amidakuji?.lanePicks?.team1).toBe(5);

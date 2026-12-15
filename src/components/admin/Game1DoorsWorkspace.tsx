@@ -268,7 +268,7 @@ export const Game1DoorsWorkspace: React.FC<Game1DoorsWorkspaceProps> = ({
               g1NextLabel = nextSub ? '▶ ไปข้อถัดไป' : '🗺️ จบห้อง 1 กลับแผนที่ 4 ห้อง';
               g1NextAction = handleNext;
             } else if (curId === 'PREVIEW') {
-              g1NextLabel = `▶ เริ่มจับเวลาเทิร์น (${round.durationSeconds || 25} วิ)`;
+              g1NextLabel = `▶ เริ่มจับเวลาเทิร์น (${round.durationSeconds || 90} วิ)`;
               g1NextAction = () => startTimer();
             } else if (curId === 'ACTIVE') {
               g1NextLabel = '▶ เฉลยอันดับทั้งหมด';
@@ -333,7 +333,7 @@ export const Game1DoorsWorkspace: React.FC<Game1DoorsWorkspaceProps> = ({
                         sub: 'SUB3_POLARITY' as EightDoorsSubRound,
                         tag: 'ข้อที่ 3 (Final Online)',
                         title: 'Sequential #12 ➔ #1 (เล่นบนมือถือ)',
-                        subText: 'เริ่มต่อจากทีมถัดไป! เล่นครบ 3 รอบ หรือเหลือประตูมากกว่า 2 บาน • คบเพลิงหมด (0 🔥) ตายทันที!',
+                        subText: 'เริ่มต่อจากทีมถัดไป! เล่นครบ 3 รอบ หรือเหลือประตู 2 บาน • คบเพลิงหมด (0 🔥) ตายทันที!',
                       },
                     ] as const
                   ).map((item) => {
@@ -361,7 +361,7 @@ export const Game1DoorsWorkspace: React.FC<Game1DoorsWorkspaceProps> = ({
                 <div className="rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-3">
                   <div className="flex items-center gap-2 text-xs font-bold text-slate-300">
                     <span>⏱️ เวลาต่อตา:</span>
-                    {([20, 25, 30] as const).map((sec) => (
+                    {([25, 60, 90] as const).map((sec) => (
                       <button
                         key={sec}
                         type="button"
@@ -785,7 +785,7 @@ export const Game1DoorsWorkspace: React.FC<Game1DoorsWorkspaceProps> = ({
                   </span>
                   <span className="text-[10px] font-mono text-slate-400">
                     {subRound === 'SUB3_POLARITY'
-                      ? 'เปิดเรียง #12 ➔ #1 บนมือถือ • เล่นครบ 3 รอบ หรือเหลือประตูมากกว่า 2 บาน • ผิดลำดับ -1 🔥 • คบเพลิงหมด (0 🔥) ตายทันที!'
+                      ? 'เปิดเรียง #12 ➔ #1 บนมือถือ • เล่นครบ 3 รอบ หรือเหลือประตู 2 บาน • ผิดลำดับ -1 🔥 • คบเพลิงหมด (0 🔥) ตายทันที!'
                       : 'คบเพลิง 🔥 ใช้เฉพาะในเกมที่ 1 เท่านั้น'}
                   </span>
                 </div>

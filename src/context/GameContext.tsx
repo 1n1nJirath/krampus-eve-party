@@ -868,7 +868,7 @@ interface GameContextValue {
   bailoutNiceShield: (teamId: TeamId) => void;
   submitSnakeDraftPick: (teamId: TeamId, doorKey: string) => void;
   submitPollMinePick: (teamId: TeamId, doorKey: string | null) => void;
-  setGame1TurnDuration: (seconds: 20 | 25 | 30) => void;
+  setGame1TurnDuration: (seconds: 20 | 25 | 30 | 60 | 90) => void;
   undoTeamSnakePick: (teamId: TeamId) => void;
   setGame1DoorRevealMode: (mode: DoorRevealMode) => void;
   saveGame1PresetEdits: () => boolean;
@@ -3041,7 +3041,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   );
 
   const setGame1TurnDuration = useCallback(
-    (seconds: 20 | 25 | 30) => {
+    (seconds: 20 | 25 | 30 | 60 | 90) => {
       commitState((prev) => ({
         ...prev,
         round: {
@@ -3143,11 +3143,11 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
         const duration =
           subRound === 'CHRONO_SUB3_FAST_FINGER'
-            ? 20
+            ? 30
             : subRound === 'CHRONO_SUB2_TRAP' &&
               (phase === 'TRAP_PLACEMENT' || phase === 'GAME2_2_TACTICAL_ALLOCATE')
-            ? 25
-            : baseRound.durationSeconds || 30;
+            ? 60
+            : baseRound.durationSeconds || 90;
         const shouldOpenBriefing =
           prev.round.gameStage !== 'TIMEJINX' ||
           prev.round.chronoSubRound !== subRound ||
@@ -3412,10 +3412,10 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         chronoRawAttacks: [],
         chronoEventEffects: [],
         chronoTeamSummaries: {},
-        durationSeconds: 25,
+        durationSeconds: 60,
         timerStartedAt: now,
-        timerEndAt: now + 25 * 1000,
-        timerRemainingMs: 25 * 1000,
+        timerEndAt: now + 60 * 1000,
+        timerRemainingMs: 60 * 1000,
         isTimerRunning: true,
         status: 'ACTIVE',
         rewardsApplied: false,
@@ -3464,10 +3464,10 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         ...next.round,
         chronoSubRound: 'CHRONO_SUB2_TRAP',
         chronoPhase: 'YEAR_GUESS',
-        durationSeconds: 35,
+        durationSeconds: 90,
         timerStartedAt: null,
         timerEndAt: null,
-        timerRemainingMs: 35 * 1000,
+        timerRemainingMs: 90 * 1000,
         isTimerRunning: false,
         questionPreviewOpen: false,
         status: 'IDLE',
@@ -4029,9 +4029,11 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         const duration =
           prev.round.durationSeconds === 20 ||
           prev.round.durationSeconds === 25 ||
-          prev.round.durationSeconds === 30
+          prev.round.durationSeconds === 30 ||
+          prev.round.durationSeconds === 60 ||
+          prev.round.durationSeconds === 90
             ? prev.round.durationSeconds
-            : 25;
+            : 90;
         const isEnteringGame1 = prev.round.gameStage !== 'POLL_MINE';
         const activeCount = Math.max(
           1,
@@ -5503,7 +5505,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       lms.part2CollapsedCaughtTeams = [];
       lms.part2HiddenStatementByTeam = generateHiddenStatementsMap();
       next.submissions = {};
-      const durSec = q.durationSeconds || 40;
+      const durSec = q.durationSeconds || 90;
       next.round = {
         ...next.round,
         id: `lms-p2-q${nextIdx}-${now}`,

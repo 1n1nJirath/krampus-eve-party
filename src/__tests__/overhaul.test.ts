@@ -55,7 +55,7 @@ describe('Suite: Overhaul Mechanics, Anonymization, Profile Lock & Low-Egress', 
   it('auto-stops timer when all active teams submit in simultaneous rounds', () => {
     const state = structuredClone(INITIAL_GAME_STATE);
     const tj1 = DEFAULT_PRESETS.find((p) => p.id === 'tj-1')!;
-    expect(tj1.durationSeconds).toBe(60);
+    expect(tj1.durationSeconds).toBe(90);
     state.round = {
       ...state.round,
       ...tj1,

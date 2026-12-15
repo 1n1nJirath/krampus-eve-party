@@ -237,7 +237,7 @@ export function applyPollMinePick(
   const next = cloneGameState(state);
   const nr = next.round;
   const team = next.teams[teamId];
-  const turnSec = nr.durationSeconds || 25;
+  const turnSec = nr.durationSeconds || 90;
   const currentTeamPos = Math.max(0, active.indexOf(teamId));
   const nextCyclicTeamIdx = (currentTeamPos + 1) % Math.max(1, active.length);
 
@@ -315,7 +315,12 @@ export function applyPollMinePick(
         message: `✅ ถูกต้อง! #${door.rank}`,
       };
 
-      const questionEnded = door.rank === 1 || nr.pollMineExpectedRank < 1 || reachedQ3RoundCap;
+      const remainingDoors = nr.choices.filter((c) => !c.isOpened).length;
+      const questionEnded =
+        door.rank === 1 ||
+        nr.pollMineExpectedRank < 1 ||
+        remainingDoors <= 2 ||
+        reachedQ3RoundCap;
       nr.pollMineTurnPhase = 'AWAITING_NEXT_TURN';
       nr.pollMineActiveRevealDoorKey = door.key;
       nr.pollMinePendingQuestionEnd = questionEnded;
@@ -589,7 +594,7 @@ export function advancePollMineNextTurn(
         nr.nextTurnTeamIndex ?? 0
       );
   const idx = nr.snakeDraftIndex ?? 0;
-  const turnSec = nr.durationSeconds || 25;
+  const turnSec = nr.durationSeconds || 90;
 
   nr.pollMineActiveRevealDoorKey = null;
 

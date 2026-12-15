@@ -259,7 +259,7 @@ export const DEFAULT_PRESETS: QuestionPreset[] = [
     trapChoices: ['B', 'I', 'F', 'L', 'D', 'K', 'H'],
     rewardCoins: 200,
     penaltyCoins: 0,
-    durationSeconds: 25,
+    durationSeconds: 90,
   },
   {
     id: 'pm-2',
@@ -288,7 +288,7 @@ export const DEFAULT_PRESETS: QuestionPreset[] = [
     trapChoices: ['B', 'G', 'I', 'C', 'L', 'E', 'K'],
     rewardCoins: 200,
     penaltyCoins: 0,
-    durationSeconds: 25,
+    durationSeconds: 90,
   },
   {
     id: 'pm-3',
@@ -317,7 +317,7 @@ export const DEFAULT_PRESETS: QuestionPreset[] = [
     trapChoices: [],
     rewardCoins: 200,
     penaltyCoins: 0,
-    durationSeconds: 25,
+    durationSeconds: 90,
   },
 
   // ==========================================
@@ -341,7 +341,7 @@ export const DEFAULT_PRESETS: QuestionPreset[] = [
     yearFastestBonus: 0,
     rewardCoins: 600,
     penaltyCoins: 100,
-    durationSeconds: 60,
+    durationSeconds: 90,
   },
   {
     id: 'tj-2',
@@ -361,7 +361,7 @@ export const DEFAULT_PRESETS: QuestionPreset[] = [
     yearFastestBonus: 0,
     rewardCoins: 600,
     penaltyCoins: 100,
-    durationSeconds: 60,
+    durationSeconds: 90,
   },
   {
     id: 'tj-3',
@@ -381,7 +381,7 @@ export const DEFAULT_PRESETS: QuestionPreset[] = [
     yearFastestBonus: 0,
     rewardCoins: 600,
     penaltyCoins: 100,
-    durationSeconds: 60,
+    durationSeconds: 90,
   },
   {
     id: 'tj-4',
@@ -401,7 +401,7 @@ export const DEFAULT_PRESETS: QuestionPreset[] = [
     yearFastestBonus: 0,
     rewardCoins: 600,
     penaltyCoins: 100,
-    durationSeconds: 60,
+    durationSeconds: 90,
   },
   {
     id: 'tj-5',
@@ -421,7 +421,7 @@ export const DEFAULT_PRESETS: QuestionPreset[] = [
     yearFastestBonus: 0,
     rewardCoins: 600,
     penaltyCoins: 100,
-    durationSeconds: 60,
+    durationSeconds: 90,
   },
   {
     id: 'tj-6',
@@ -441,7 +441,7 @@ export const DEFAULT_PRESETS: QuestionPreset[] = [
     yearFastestBonus: 0,
     rewardCoins: 600,
     penaltyCoins: 100,
-    durationSeconds: 60,
+    durationSeconds: 90,
   },
   {
     id: 'tj-7',
@@ -461,7 +461,7 @@ export const DEFAULT_PRESETS: QuestionPreset[] = [
     yearFastestBonus: 0,
     rewardCoins: 1000,
     penaltyCoins: 100,
-    durationSeconds: 60,
+    durationSeconds: 30,
   },
   {
     id: 'tj-8',
@@ -481,7 +481,7 @@ export const DEFAULT_PRESETS: QuestionPreset[] = [
     yearFastestBonus: 0,
     rewardCoins: 1000,
     penaltyCoins: 100,
-    durationSeconds: 60,
+    durationSeconds: 30,
   },
   {
     id: 'tj-9',
@@ -501,7 +501,7 @@ export const DEFAULT_PRESETS: QuestionPreset[] = [
     yearFastestBonus: 0,
     rewardCoins: 1000,
     penaltyCoins: 100,
-    durationSeconds: 60,
+    durationSeconds: 30,
   },
 
   // ==========================================
@@ -996,7 +996,7 @@ function makePart2Question(
     [string, boolean],
     [string, boolean]
   ],
-  durationSeconds = 40
+  durationSeconds = 90
 ): LastManPart2Question {
   const keys: Array<'A' | 'B' | 'C'> = ['A', 'B', 'C'];
   const firstTrueIdx = items.findIndex(([, isMatch]) => isMatch);
