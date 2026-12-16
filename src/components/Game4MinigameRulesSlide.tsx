@@ -87,8 +87,8 @@ const MINIGAME_RULE_SPECS: Record<
     krampusQuote: 'ไว้ใจกันได้จริงเหรอ? ระวังโดนหักหลังนะ~',
     bullets: [
       'ทีมบนลานประหารเลือก 🤝 SPLIT (แบ่ง) หรือ 🗡️ STEAL (แย่ง)',
-      'แบ่งหมดรับคนละ +150 ฿ (3–4 ทีมรับ +100 ฿) · แย่งคนเดียวคว้า +300 ฿ (คนแบ่ง -1 ♥)\nหากแย่งพร้อมกัน 2 ทีมขึ้นไป กองกลางแตกโดนหัก -1 ♥ ทุกคน!',
-      'ทีมปลอดภัย & วิญญาณ ทายผลลัพธ์รวมของลานประหาร ทายถูกได้ +150 ฿!',
+      'แบ่งหมดรับคนละ +150 ฿ (3–4 ทีมรับ +100 ฿)\nแย่งคนเดียวคว้า +300 ฿ (คนแบ่ง -1 ♥)\nหากแย่งพร้อมกัน 2 ทีมขึ้นไป กองกลางแตกโดนหัก -1 ♥ ทุกคน!',
+      'ทีมปลอดภัย & วิญญาณ ทายผลลัพธ์รวมของลานประหาร\nทายถูกได้ +150 ฿!',
     ],
     strip: [
       { label: 'แบ่งกันหมด', value: '+150 ฿ ทุกคน', tone: 'emerald' },
@@ -115,10 +115,10 @@ export const Game4MinigameRulesSlide: React.FC<Game4MinigameRulesSlideProps> = (
             กติกา · มินิเกมลานประหาร
           </div>
           <h2
-            className="font-black text-[#FFF6EA] leading-tight"
+            className="font-black text-[#FFF6EA] leading-tight whitespace-nowrap"
             style={{
               fontFamily: "'Noto Serif Thai', 'IBM Plex Sans Thai Looped', serif",
-              fontSize: 'clamp(2.4rem, 4.4vw, 4.6rem)',
+              fontSize: 'clamp(2.2rem, 3.6vw, 3.4rem)',
             }}
           >
             {spec.title}
@@ -152,8 +152,8 @@ export const Game4MinigameRulesSlide: React.FC<Game4MinigameRulesSlideProps> = (
       </header>
 
       {/* ZONE 3 & 4: Center-Left Visual + Center-Right 3 Bullets */}
-      <main className="flex-1 min-h-0 w-full max-w-[1720px] mx-auto grid grid-cols-1 lg:grid-cols-[43%_57%] gap-10 xl:gap-12 items-center py-2">
-        <div className="flex flex-col items-center justify-center gap-4">
+      <main className="flex-1 min-h-0 w-full max-w-[1680px] mx-auto grid grid-cols-1 lg:grid-cols-[43%_57%] gap-12 px-10 items-center py-2">
+        <div className="flex flex-col items-center justify-center text-center w-full overflow-hidden gap-4">
           {minigameId === 'DEATH_DICE' ? (
             <div className="flex flex-col items-center gap-5 lg:scale-110 xl:scale-[1.18] origin-center">
               <div className="flex items-center justify-center gap-4">
@@ -187,17 +187,17 @@ export const Game4MinigameRulesSlide: React.FC<Game4MinigameRulesSlideProps> = (
                 <img
                   src={KRAMPUS_SPRITES.lantern}
                   alt="ครามปุส"
-                  className="h-32 md:h-44 xl:h-48 w-auto object-contain"
+                  className="h-40 md:h-52 xl:h-56 w-auto object-contain"
                 />
-                <span className="text-4xl font-black text-[#F6C76A] pb-12">⚡</span>
+                <span className="text-4xl font-black text-[#F6C76A] pb-14">⚡</span>
                 <img
                   src={KRAMPUS_SPRITES.gavel}
                   alt="ครามปุสเงา"
-                  className="h-32 md:h-44 xl:h-48 w-auto object-contain"
+                  className="h-40 md:h-52 xl:h-56 w-auto object-contain"
                   style={{ filter: 'drop-shadow(0 0 16px rgba(225,29,72,0.65))' }}
                 />
               </div>
-              <div className="text-lg md:text-xl font-black text-[#F6C76A] text-center">
+              <div className="text-xl md:text-2xl font-black text-[#F6C76A] text-center">
                 ทุกทีมมีบทบาท! ทั้งทีมบนลานประหารและทีมนอกลาน
               </div>
             </>
@@ -205,7 +205,7 @@ export const Game4MinigameRulesSlide: React.FC<Game4MinigameRulesSlideProps> = (
         </div>
 
         <ul
-          className="w-full max-w-[880px] space-y-5"
+          className="w-full max-w-[900px] space-y-5"
           style={{ textWrap: 'balance' }}
         >
           {spec.bullets.map((line, i) => (

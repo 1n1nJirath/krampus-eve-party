@@ -40,7 +40,7 @@ const SLIDE_SPECS: Record<
       'ทุกทีมเริ่มด้วย 1,000 ฿ และ 3 🔥',
       'วนคิวต่อเนื่อง Team 1 ➔ 2 ➔ 3 ➔ 4 ข้ามข้อ (สูงสุด 8 เทิร์น/ข้อ)',
       'เปิดถูกประตูเป้าหมาย (#1–#5): รับ +200 ฿ และ +1 🔥\n(ยังไม่เฉลยเลขอันดับ #rank จนกว่าจะจบข้อ)',
-      'เปิดพลาดโดนกับดัก: -1 🔥 · หลบกับดักหมดทั้ง 7 บาน หัก -200 ฿ ทุกทีม\nคบเพลิงหมด (0 🔥) บังคับจ่าย -500 ฿ แลก +2 🔥 ทันที',
+      'เปิดพลาดโดนกับดัก: -1 🔥 · หลบกับดักครบ 7 บาน หัก -200 ฿ ทุกทีม\nคบเพลิงหมด (0 🔥) บังคับจ่าย -500 ฿ แลก +2 🔥 ทันที',
     ],
     bottomStrip: [
       { label: 'ถูกเป้าหมาย #1–#5', value: '+200 ฿ · +1 🔥', tone: 'gold' },
@@ -59,7 +59,7 @@ const SLIDE_SPECS: Record<
       'เป้าหมายรอบนี้คืออันดับ #3–#7 (ระวัง #1–#2 และ #8–#12 คือกับดัก!)',
       'วนคิวต่อเนื่อง Team 1 ➔ 2 ➔ 3 ➔ 4 ข้ามข้อจากข้อ 1.1 (สูงสุด 8 เทิร์น/ข้อ)',
       'เปิดถูกประตูเป้าหมาย (#3–#7): รับ +200 ฿ และ +1 🔥\n(ยังไม่เฉลยเลขอันดับ #rank จนกว่าจะจบข้อ)',
-      'เปิดพลาดโดนกับดัก (#1–#2 / #8–#12): -1 🔥 · หลบกับดักหมดทั้ง 7 บาน หัก -200 ฿ ทุกทีม\nคบเพลิงหมด (0 🔥) บังคับจ่าย -500 ฿ แลก +2 🔥 ทันที',
+      'เปิดพลาดโดนกับดัก (#1–#2 / #8–#12): -1 🔥 · หลบกับดักครบ 7 บาน หัก -200 ฿ ทุกทีม\nคบเพลิงหมด (0 🔥) บังคับจ่าย -500 ฿ แลก +2 🔥 ทันที',
     ],
     bottomStrip: [
       { label: 'ถูกเป้าหมาย #3–#7', value: '+200 ฿ · +1 🔥', tone: 'gold' },
@@ -75,7 +75,7 @@ const SLIDE_SPECS: Record<
     krampusQuote: 'เปิดไล่จาก #12 ไป #1 ไฟหมดรอบนี้ตายทันทีนะ~',
     bgArt: MANOR_ASSETS.backgrounds.game1Doors,
     bullets: [
-      'เปิดประตูออนไลน์เรียงจากอันดับน้อยสุดไปมากสุด (#12 ➔ #11 ➔ ... ➔ #1)',
+      'เปิดประตูออนไลน์เรียงจากอันดับน้อยสุดไปมากสุด\n(#12 ➔ #11 ➔ ... ➔ #1)',
       'วนคิวต่อเนื่องจากข้อ 1.2 · เล่นครบ 3 รอบ หรือเหลือประตู 2 บาน',
       'เปิดผิดลำดับ: ประตูจะปิดกลับโดยไม่บอกเลขอันดับ และเสีย -1 🔥',
       'คบเพลิงหมด (0 🔥) = ตายทันที! (ไม่มีการจ่ายเงินกู้ชีพในรอบ 1.3)',
@@ -165,40 +165,47 @@ const RoomVisualDiagram: React.FC<{
   phaseKey: Exclude<PhaseBriefingKey, 'TRIVIA_MURDER:PART1' | 'TRIVIA_MURDER:PART2'>;
 }> = ({ phaseKey }) => {
   if (phaseKey === 'POLL_MINE:SUB1_SURVIVAL' || phaseKey === 'POLL_MINE:SUB2_SNAKE_DRAFT') {
+    const targetRanks =
+      phaseKey === 'POLL_MINE:SUB2_SNAKE_DRAFT' ? [3, 4, 5, 6, 7] : [1, 2, 3, 4, 5];
     return (
-      <div className="flex flex-col items-center gap-6">
-        <div className="flex items-end gap-3 md:gap-4">
-          {[1, 2, 3, 4, 5].map((n) => (
-            <div key={n} className="flex flex-col items-center gap-2">
+      <div className="flex flex-col items-center gap-5 w-full">
+        <div className="flex items-end justify-center gap-2 xl:gap-3">
+          {targetRanks.map((n) => (
+            <div key={n} className="flex flex-col items-center gap-1.5">
               <div
-                className="w-16 h-28 md:w-20 md:h-36 rounded-t-full border-[3px] border-[#F6C76A] bg-gradient-to-b from-[#78350F] to-[#291708] flex flex-col items-center justify-center gap-1"
-                style={{ boxShadow: '0 0 26px rgba(246,199,106,0.7)' }}
+                className="w-14 h-24 xl:w-[4.25rem] xl:h-32 rounded-t-full border-[3px] border-[#F6C76A] bg-gradient-to-b from-[#78350F] to-[#291708] flex flex-col items-center justify-center gap-1"
+                style={{ boxShadow: '0 0 22px rgba(246,199,106,0.65)' }}
               >
-                <span className="text-xl md:text-2xl font-black text-[#F6C76A]">#{n}</span>
-                <span className="text-2xl md:text-3xl">🔥</span>
+                <span className="text-lg xl:text-2xl font-black text-[#F6C76A]">#{n}</span>
+                <span className="text-xl xl:text-2xl">🔥</span>
               </div>
-              <span className="text-sm md:text-base font-black text-[#F6C76A]">+200</span>
+              <span className="text-xs xl:text-sm font-black text-[#F6C76A]">+200</span>
             </div>
           ))}
-          <div className="flex flex-col items-center gap-2">
+          <div className="flex flex-col items-center gap-1.5">
             <div
-              className="w-16 h-28 md:w-20 md:h-36 rounded-t-full border-[3px] border-[#EF4444] bg-gradient-to-b from-[#450A0A] to-[#1A0505] flex flex-col items-center justify-center gap-1"
-              style={{ boxShadow: '0 0 24px rgba(239,68,68,0.65)' }}
+              className="w-14 h-24 xl:w-[4.25rem] xl:h-32 rounded-t-full border-[3px] border-[#EF4444] bg-gradient-to-b from-[#450A0A] to-[#1A0505] flex flex-col items-center justify-center gap-1"
+              style={{ boxShadow: '0 0 20px rgba(239,68,68,0.6)' }}
             >
-              <span className="text-base md:text-lg font-black text-[#FCA5A5]">กับดัก</span>
-              <span className="text-sm md:text-base font-black text-[#FCA5A5]">-1 🔥</span>
+              <span className="text-sm xl:text-base font-black text-[#FCA5A5]">กับดัก</span>
+              <span className="text-xs xl:text-sm font-black text-[#FCA5A5]">-1 🔥</span>
             </div>
-            <span className="text-sm md:text-base font-black text-[#FCA5A5]">พลาด</span>
+            <span className="text-xs xl:text-sm font-black text-[#FCA5A5]">พลาด</span>
           </div>
-          <div className="flex flex-col items-center gap-2">
-            <div className="w-16 h-28 md:w-20 md:h-36 rounded-t-full border-[3px] border-[#8B6B47] bg-gradient-to-b from-[#3E2723] to-[#1C110E] flex flex-col items-center justify-center opacity-90">
-              <span className="text-3xl md:text-4xl font-black text-[#F3E8D2]">?</span>
+          <div className="flex flex-col items-center gap-1.5">
+            <div className="w-14 h-24 xl:w-[4.25rem] xl:h-32 rounded-t-full border-[3px] border-[#8B6B47] bg-gradient-to-b from-[#3E2723] to-[#1C110E] flex flex-col items-center justify-center opacity-90">
+              <span className="text-2xl xl:text-3xl font-black text-[#F3E8D2]">?</span>
             </div>
-            <span className="text-sm md:text-base font-bold text-[#E6D8C6]">ยังไม่เปิด</span>
+            <span className="text-xs xl:text-sm font-bold text-[#E6D8C6]">ยังไม่เปิด</span>
           </div>
         </div>
-        <div className="text-xl md:text-2xl font-black text-[#F6C76A]" style={{ textShadow: SHADOW }}>
-          🎯 เป้าหมาย 5 บาน (+200 · +1 🔥) vs กับดัก 7 บาน (-1 🔥)
+        <div
+          className="text-lg xl:text-2xl font-black text-[#F6C76A] text-center leading-snug"
+          style={{ textShadow: SHADOW }}
+        >
+          🎯 เป้าหมาย 5 บาน (+200 • +1 🔥)
+          <br />
+          vs กับดัก 7 บาน (-1 🔥)
         </div>
       </div>
     );
@@ -206,37 +213,42 @@ const RoomVisualDiagram: React.FC<{
 
   if (phaseKey === 'POLL_MINE:SUB3_POLARITY') {
     return (
-      <div className="flex flex-col items-center gap-6">
-        <div className="flex items-center gap-3 md:gap-4">
+      <div className="flex flex-col items-center gap-5 w-full">
+        <div className="flex items-center justify-center gap-2 xl:gap-3">
           {['#12', '#11', '...', '#2', '#1'].map((lbl, idx) =>
             lbl === '...' ? (
-              <span key={idx} className="text-3xl font-black text-[#F6C76A]">
+              <span key={idx} className="text-2xl xl:text-3xl font-black text-[#F6C76A]">
                 ➔ ... ➔
               </span>
             ) : (
               <div
                 key={lbl}
-                className="w-18 h-28 md:w-22 md:h-36 rounded-t-full border-[3px] border-[#F6C76A] bg-gradient-to-b from-[#78350F] to-[#1E1410] flex flex-col items-center justify-center gap-1"
-                style={{ boxShadow: '0 0 26px rgba(246,199,106,0.65)' }}
+                className="w-14 h-24 xl:w-[4.25rem] xl:h-32 rounded-t-full border-[3px] border-[#F6C76A] bg-gradient-to-b from-[#78350F] to-[#1E1410] flex flex-col items-center justify-center gap-1"
+                style={{ boxShadow: '0 0 22px rgba(246,199,106,0.6)' }}
               >
-                <span className="text-xl md:text-2xl font-black text-[#F6C76A]">{lbl}</span>
-                <span className="text-xs md:text-sm font-bold text-[#6EE7B7]">เปิดค้าง</span>
+                <span className="text-lg xl:text-xl font-black text-[#F6C76A]">{lbl}</span>
+                <span className="text-[11px] xl:text-xs font-bold text-[#6EE7B7]">เปิดค้าง</span>
               </div>
             )
           )}
-          <div className="ml-3 flex flex-col items-center gap-2">
+          <div className="ml-2 flex flex-col items-center gap-1.5">
             <div
-              className="w-18 h-28 md:w-22 md:h-36 rounded-t-full border-[3px] border-[#EF4444] bg-[#450A0A]/90 flex flex-col items-center justify-center gap-1"
-              style={{ boxShadow: '0 0 22px rgba(239,68,68,0.65)' }}
+              className="w-14 h-24 xl:w-[4.25rem] xl:h-32 rounded-t-full border-[3px] border-[#EF4444] bg-[#450A0A]/90 flex flex-col items-center justify-center gap-1"
+              style={{ boxShadow: '0 0 20px rgba(239,68,68,0.6)' }}
             >
-              <span className="text-2xl">❌</span>
-              <span className="text-xs md:text-sm font-black text-[#FCA5A5]">ผิดลำดับ</span>
+              <span className="text-xl xl:text-2xl">❌</span>
+              <span className="text-[11px] xl:text-xs font-black text-[#FCA5A5]">ผิดลำดับ</span>
             </div>
-            <span className="text-sm md:text-base font-bold text-[#FCA5A5]">ประตูปิดกลับ</span>
+            <span className="text-xs xl:text-sm font-bold text-[#FCA5A5]">ประตูปิดกลับ</span>
           </div>
         </div>
-        <div className="text-xl md:text-2xl font-black text-[#FCA5A5]" style={{ textShadow: SHADOW }}>
-          💀 เล่นครบ 3 รอบ หรือเหลือประตู 2 บาน · คบเพลิงหมด (0 🔥) = ตายทันที!
+        <div
+          className="text-lg xl:text-2xl font-black text-[#FCA5A5] text-center leading-snug"
+          style={{ textShadow: SHADOW }}
+        >
+          💀 เล่นครบ 3 รอบ หรือเหลือประตู 2 บาน
+          <br />
+          คบเพลิงหมด (0 🔥) = ตายทันที!
         </div>
       </div>
     );
@@ -542,13 +554,13 @@ export const PhaseBriefingModal: React.FC<PhaseBriefingModalProps> = ({
       </header>
 
       {/* ZONE 3 & 4: CENTER STAGE */}
-      <main className="relative z-20 flex-1 w-full max-w-[1720px] mx-auto grid grid-cols-1 lg:grid-cols-[43%_57%] items-center gap-8 xl:gap-12 my-2">
-        <div className="w-full flex items-center justify-center lg:scale-110 xl:scale-[1.16] origin-center">
+      <main className="relative z-20 flex-1 w-full max-w-[1680px] mx-auto grid grid-cols-1 lg:grid-cols-[43%_57%] items-center gap-12 px-10 my-2">
+        <div className="flex flex-col items-center justify-center text-center w-full overflow-hidden">
           <RoomVisualDiagram phaseKey={phaseKey} />
         </div>
 
         <div
-          className="w-full max-w-[880px] space-y-5"
+          className="w-full max-w-[900px] space-y-5"
           style={{ textShadow: SHADOW, textWrap: 'balance' }}
         >
           {spec.bullets.map((b, i) => (
