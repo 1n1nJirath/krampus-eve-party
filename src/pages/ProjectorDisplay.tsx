@@ -1693,7 +1693,7 @@ export const ProjectorDisplay: React.FC = () => {
                       style={{ filter: 'drop-shadow(0 8px 24px rgba(0,0,0,0.9))' }}
                     />
                     <h2 className="font-manor-display text-4xl md:text-6xl font-bold text-[#F6C76A] tracking-tight">
-                      ประกาศหักมุมจาก KRAMPUS!
+                      ประกาศจาก KRAMPUS!
                     </h2>
                     <div className="text-xl md:text-3xl font-black text-[#FFF6EA] max-w-5xl leading-relaxed space-y-1">
                       <p>
@@ -1710,7 +1710,7 @@ export const ProjectorDisplay: React.FC = () => {
                         <span className="inline-block whitespace-nowrap text-rose-400 underline">
                           แต้มต่อบันได 25 ขั้น (500 ฿ = +1 ขั้น)
                         </span>
-                        !&rdquo;
+                        &rdquo;
                       </p>
                     </div>
                   </div>

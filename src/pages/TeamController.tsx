@@ -1433,7 +1433,7 @@ export const TeamController: React.FC = () => {
                 let mgTitle = '💀 ลานประหารคริสต์มาส';
                 let mgObjective = 'ติดตามผลบนจอใหญ่';
                 if (lms.phase === 'KRAMPUS_TWIST') {
-                  mgTitle = '👹 ประกาศหักมุมจาก KRAMPUS';
+                  mgTitle = '👹 ประกาศจาก KRAMPUS';
                   mgObjective = 'เตรียมตัวเข้าสู่บททดสอบเอาชีวิตรอด!';
                 } else if (lms.phase === 'PART1_TRIVIA_REVEAL') {
                   mgTitle = '⚖️ สรุปผลคำถามเอาชีวิตรอด';
