@@ -949,7 +949,7 @@ export const TeamController: React.FC = () => {
               <div className="space-y-2">
                 {activeSlotTeam?.subGm?.name && (
                   <div className="px-3 py-2 rounded-xl bg-[#2B1F36] border border-[#F6C76A]/30 flex items-center justify-between gap-2 text-xs">
-                    <span className="font-bold text-[#F6C76A]">🛡️ Sub-GM (ไม่ลงเล่น)</span>
+                    <span className="font-bold text-[#F6C76A]">🛡️ หัวหน้าทีม (Sub-GM · ไม่ลงเล่น)</span>
                     <span className="font-black text-[#FFF6EA]">
                       {activeSlotTeam.subGm.name}
                       {activeSlotTeam.subGm.dept ? ` (${activeSlotTeam.subGm.dept})` : ''}

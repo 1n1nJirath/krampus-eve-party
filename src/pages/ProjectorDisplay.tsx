@@ -1153,6 +1153,18 @@ export const ProjectorDisplay: React.FC = () => {
                       </div>
                     </div>
 
+                    {team.subGm?.name && (
+                      <div className="shrink-0 mx-3 mt-2 px-3 py-1.5 rounded-xl bg-amber-500/12 border border-amber-400/35 flex items-center justify-between gap-2">
+                        <span className="text-xs font-black text-[#F6C76A] shrink-0">
+                          🛡️ หัวหน้าทีม (Sub-GM)
+                        </span>
+                        <span className="text-sm font-black text-[#FFF6EA] truncate">
+                          {team.subGm.name}
+                          {team.subGm.dept ? ` (${team.subGm.dept})` : ''}
+                        </span>
+                      </div>
+                    )}
+
                     {/* Back-of-Hall Member List (Zebra Striping, Enlarged Typography, Clean ปี 1..4 / บัณฑิต) */}
                     <div className="px-3 py-2 flex-1 min-h-0 flex flex-col">
                       <div className="shrink-0 flex items-center justify-between text-xs font-bold text-[#94A3B8] px-2 pb-1 mb-1 border-b border-white/10">
@@ -3581,8 +3593,13 @@ export const ProjectorDisplay: React.FC = () => {
                       · 💰 {champion.team.coins.toLocaleString()} ฿
                     </span>
                   </div>
-                  {champMembers.length > 0 && (
+                  {(champion.team.subGm?.name || champMembers.length > 0) && (
                     <div className="max-w-4xl flex flex-wrap items-center justify-center gap-2 pt-1">
+                      {champion.team.subGm?.name && (
+                        <span className="px-3.5 py-0.5 rounded-full bg-amber-500/25 border border-[#F6C76A] text-xs md:text-sm font-black text-[#F6C76A]">
+                          🛡️ หัวหน้าทีม: {champion.team.subGm.name}
+                        </span>
+                      )}
                       {champMembers.map((name, i) => (
                         <span
                           key={i}
