@@ -247,7 +247,7 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
             </h1>
           </div>
 
-          <div className="flex items-center gap-4 shrink-0">
+          <div className="flex items-center gap-4 shrink-0 pt-3 pr-4">
             <div className="relative px-5 py-2.5 rounded-2xl bg-[#1A0E16]/85 border border-[#F6C76A]/55 text-base md:text-xl font-black text-[#FFF6EA] shadow-xl">
               &ldquo;ข้าจะไล่ตามไปทุกขั้นเลย~&rdquo;
             </div>
@@ -391,7 +391,7 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
                     <div className="text-lg md:text-xl font-black text-[#FFF6EA] leading-snug">
                       {rule.primary}
                     </div>
-                    <div className="text-sm md:text-base font-bold text-[#E6D8C6]/80 leading-snug">
+                    <div className="text-base md:text-lg font-bold text-[#E6D8C6]/85 leading-snug" style={{ textWrap: 'balance' }}>
                       {rule.secondary}
                     </div>
                   </div>

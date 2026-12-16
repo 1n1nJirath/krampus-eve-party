@@ -34,7 +34,7 @@ const SLIDES: Game4RuleSlideSpec[] = [
     subtitle: 'ช่วง 1 · 5 รอบเอาชีวิตรอด',
     krampusQuote: 'ตอบผิดตกลานประหาร รอดให้ได้นะ~',
     bullets: [
-      'เริ่มด้วย 3 ❤️ (ทีมถือคำตอบเกม 3 พลาดเริ่ม 2 ❤️) · เล่น 5 รอบ',
+      'เริ่มด้วย 3 ♥ (ทีมถือตัวเลือกเกม 3 พลาดเริ่ม 2 ♥) · เล่น 5 รอบ',
       'ตอบคำถาม A–D ในมือถือ · ตอบถูก +250 ฿ (รอดทีมเดียวได้ x2)',
       'ทีมที่ตอบผิดต้องลงมินิเกมลานประหาร · หัวใจหมดเป็นวิญญาณ',
     ],
@@ -515,15 +515,18 @@ export const Game4RulesOverlay: React.FC<Game4RulesOverlayProps> = ({ round, onC
       </header>
 
       {/* ZONE 3 & 4: CENTER STAGE (Left Visual Diagram + Right 3-Bullet Summary with Gold Diamonds) */}
-      <main className="relative z-20 flex-1 flex flex-col lg:flex-row items-center justify-between gap-8 my-2">
-        <div className="w-full lg:w-[54%] flex items-center justify-center">
+      <main className="relative z-20 flex-1 w-full max-w-[1720px] mx-auto grid grid-cols-1 lg:grid-cols-[43%_57%] items-center gap-8 xl:gap-12 my-2">
+        <div className="w-full flex items-center justify-center lg:scale-110 xl:scale-[1.18] origin-center">
           <VisualDiagram slideId={slide.id} />
         </div>
 
-        <div className="w-full lg:w-[44%] space-y-5" style={{ textShadow: SHADOW }}>
+        <div
+          className="w-full max-w-[880px] space-y-5"
+          style={{ textShadow: SHADOW, textWrap: 'balance' }}
+        >
           {slide.bullets.map((b, i) => (
-            <div key={i} className="flex items-start gap-3.5 text-lg md:text-2xl font-bold text-[#FFF6EA] leading-relaxed">
-              <span className="text-[#F6C76A] text-xl md:text-2xl shrink-0 mt-0.5">◆</span>
+            <div key={i} className="flex items-start gap-3.5 text-xl md:text-2xl xl:text-[1.68rem] font-bold text-[#FFF6EA] leading-snug whitespace-pre-line">
+              <span className="text-[#F6C76A] text-2xl shrink-0 mt-0.5">◆</span>
               <span>{b}</span>
             </div>
           ))}

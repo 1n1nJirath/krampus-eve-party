@@ -39,8 +39,8 @@ const SLIDE_SPECS: Record<
     bullets: [
       'ทุกทีมเริ่มด้วย 1,000 ฿ และ 3 🔥',
       'วนคิวต่อเนื่อง Team 1 ➔ 2 ➔ 3 ➔ 4 ข้ามข้อ (สูงสุด 8 เทิร์น/ข้อ)',
-      'เปิดถูกประตูเป้าหมาย (#1–#5): รับ +200 ฿ และ +1 🔥 (ยังไม่เฉลยเลขอันดับ #rank จนกว่าจะจบข้อ)',
-      'เปิดพลาดโดนกับดัก: -1 🔥 · หลบกับดักหมดทั้ง 7 บาน หัก -200 ฿ ทุกทีม · คบเพลิงหมด (0 🔥) บังคับจ่าย -500 ฿ แลก +2 🔥 ทันที',
+      'เปิดถูกประตูเป้าหมาย (#1–#5): รับ +200 ฿ และ +1 🔥\n(ยังไม่เฉลยเลขอันดับ #rank จนกว่าจะจบข้อ)',
+      'เปิดพลาดโดนกับดัก: -1 🔥 · หลบกับดักหมดทั้ง 7 บาน หัก -200 ฿ ทุกทีม\nคบเพลิงหมด (0 🔥) บังคับจ่าย -500 ฿ แลก +2 🔥 ทันที',
     ],
     bottomStrip: [
       { label: 'ถูกเป้าหมาย #1–#5', value: '+200 ฿ · +1 🔥', tone: 'gold' },
@@ -58,8 +58,8 @@ const SLIDE_SPECS: Record<
     bullets: [
       'เป้าหมายรอบนี้คืออันดับ #3–#7 (ระวัง #1–#2 และ #8–#12 คือกับดัก!)',
       'วนคิวต่อเนื่อง Team 1 ➔ 2 ➔ 3 ➔ 4 ข้ามข้อจากข้อ 1.1 (สูงสุด 8 เทิร์น/ข้อ)',
-      'เปิดถูกประตูเป้าหมาย (#3–#7): รับ +200 ฿ และ +1 🔥 (ยังไม่เฉลยเลขอันดับ #rank จนกว่าจะจบข้อ)',
-      'เปิดพลาดโดนกับดัก (#1–#2 / #8–#12): -1 🔥 · หลบกับดักหมดทั้ง 7 บาน หัก -200 ฿ ทุกทีม · คบเพลิงหมด (0 🔥) บังคับจ่าย -500 ฿ แลก +2 🔥 ทันที',
+      'เปิดถูกประตูเป้าหมาย (#3–#7): รับ +200 ฿ และ +1 🔥\n(ยังไม่เฉลยเลขอันดับ #rank จนกว่าจะจบข้อ)',
+      'เปิดพลาดโดนกับดัก (#1–#2 / #8–#12): -1 🔥 · หลบกับดักหมดทั้ง 7 บาน หัก -200 ฿ ทุกทีม\nคบเพลิงหมด (0 🔥) บังคับจ่าย -500 ฿ แลก +2 🔥 ทันที',
     ],
     bottomStrip: [
       { label: 'ถูกเป้าหมาย #3–#7', value: '+200 ฿ · +1 🔥', tone: 'gold' },
@@ -146,9 +146,9 @@ const SLIDE_SPECS: Record<
     krampusQuote: 'เรียงให้ถูกหมดนะ ก่อนข้าห่อทิ้ง!',
     bgArt: MANOR_ASSETS.backgrounds.game3ToyFactory,
     bullets: [
-      'สุ่มเปิดกล่องหมวดปริศนา ➔ ทีมถือตัวเลือกจำข้อมูล 60 วิ (ช่องปกติเห็นแค่ชื่อ · ตัวป่วน ? เห็นแค่ตัวเลขลับ)',
+      'สุ่มเปิดกล่องหมวดปริศนา ➔ ทีมถือตัวเลือกจำข้อมูล 60 วิ\n(ช่องปกติเห็นแค่ชื่อ · ตัวป่วน ? เห็นแค่ตัวเลขลับ)',
       'ทีมเล่นสั่งจัดลำดับ 12 ตำแหน่งหน้าเวทีภายใน 120 วิ',
-      'ทีมแกล้งกด ⚙️ แฮกดับไฟปิดตานาฬิกา (??) 20 วิ ได้ทีมละ 1 ครั้ง (ล็อกช่วง 60 วิสุดท้าย)',
+      'ทีมแกล้งกด ⚙️ แฮกดับไฟปิดตานาฬิกา (??) 20 วิ ได้ทีมละ 1 ครั้ง\n(ล็อกห้ามกดในช่วง 60 วิสุดท้าย)',
     ],
     bottomStrip: [
       { label: 'ถูกครบ ทีมเล่น', value: '+800', tone: 'emerald' },
@@ -524,13 +524,13 @@ export const PhaseBriefingModal: React.FC<PhaseBriefingModalProps> = ({
           </div>
           <img
             src={
-              phaseKey === 'GAME1_SUB3'
+              phaseKey === 'POLL_MINE:SUB3_POLARITY'
                 ? KRAMPUS_SPRITES.lantern
-                : phaseKey.startsWith('GAME1_')
+                : phaseKey.startsWith('POLL_MINE:')
                 ? KRAMPUS_SPRITES.key
-                : phaseKey === 'GAME2_SUB2'
+                : phaseKey === 'TIMEJINX:CHRONO_SUB2_TRAP'
                 ? KRAMPUS_SPRITES.dice
-                : phaseKey.startsWith('GAME2_')
+                : phaseKey.startsWith('TIMEJINX:')
                 ? KRAMPUS_SPRITES.cinema
                 : KRAMPUS_SPRITES.gift
             }
@@ -542,16 +542,19 @@ export const PhaseBriefingModal: React.FC<PhaseBriefingModalProps> = ({
       </header>
 
       {/* ZONE 3 & 4: CENTER STAGE */}
-      <main className="relative z-20 flex-1 flex flex-col lg:flex-row items-center justify-between gap-8 my-2">
-        <div className="w-full lg:w-[54%] flex items-center justify-center">
+      <main className="relative z-20 flex-1 w-full max-w-[1720px] mx-auto grid grid-cols-1 lg:grid-cols-[43%_57%] items-center gap-8 xl:gap-12 my-2">
+        <div className="w-full flex items-center justify-center lg:scale-110 xl:scale-[1.16] origin-center">
           <RoomVisualDiagram phaseKey={phaseKey} />
         </div>
 
-        <div className="w-full lg:w-[44%] space-y-5" style={{ textShadow: SHADOW }}>
+        <div
+          className="w-full max-w-[880px] space-y-5"
+          style={{ textShadow: SHADOW, textWrap: 'balance' }}
+        >
           {spec.bullets.map((b, i) => (
             <div
               key={i}
-              className="flex items-start gap-3.5 text-xl md:text-2xl xl:text-[1.75rem] font-bold text-[#FFF6EA] leading-snug"
+              className="flex items-start gap-3.5 text-xl md:text-2xl xl:text-[1.68rem] font-bold text-[#FFF6EA] leading-snug whitespace-pre-line"
             >
               <span className="text-[#F6C76A] text-2xl xl:text-3xl shrink-0 mt-0.5">◆</span>
               <span>{b}</span>

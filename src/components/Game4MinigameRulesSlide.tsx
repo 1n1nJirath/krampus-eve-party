@@ -25,9 +25,9 @@ const MINIGAME_RULE_SPECS: Record<
     subtitle: 'ทอยเต๋าประจำทีมก่อน · ครามปุสปลดโซ่ทอย 2 เต๋าต้องสาปปิดท้าย!',
     krampusQuote: 'เต๋ามายาของข้า... อาจพลิกเป็น 💀4 หรือแตกเป็น 0 ก็ได้นะ~',
     bullets: [
-      'ทีมบนลานทอยเต๋าประจำสีทีมก่อน · ทีมนอกลานแอบโหวต 🔥 เสริมมนต์ (+1) หรือ ❄️ คลายมนต์ (-1)',
-      'ทุกคนเสร็จแล้ว ครามปุสจะทอยเต๋า 2 ลูกปิดท้าย (ลูก 1 ออก 1–3 · ลูก 2 เต๋ามายา ออก 0–💀4!)',
-      'แต้มเท่ากับหรือมากกว่าครามปุสรอด (ระวัง! ครามปุสสามารถทะลุ 7 แต้ม ฆ่าคนทอย 6 ได้!)',
+      'ทีมบนลานทอยเต๋าประจำสีทีมก่อน\nทีมนอกลานแอบโหวต 🔥 เสริมมนต์ (+1) หรือ ❄️ คลายมนต์ (-1)',
+      'ทุกคนเสร็จแล้ว ครามปุสจะทอยเต๋า 2 ลูกปิดท้าย\n(ลูก 1 ออก 1–3 · ลูก 2 เต๋ามายาออก 0–💀4!)',
+      'แต้มเท่ากับหรือมากกว่าครามปุสรอด\n(ระวัง! ครามปุสสามารถทะลุ 7 แต้ม ฆ่าคนทอย 6 ได้!)',
     ],
     strip: [
       { label: 'ชนะหรือเสมอ', value: '+150 ฿', tone: 'emerald' },
@@ -53,12 +53,12 @@ const MINIGAME_RULE_SPECS: Record<
   },
   AMIDAKUJI: {
     title: '🪜 บันไดผี 6 เส้น',
-    subtitle: 'เลือกเส้นซ้าย 1–6 · ทีมนอกลานวางสะพานขวางกลางหมอก!',
+    subtitle: 'เลือกเสาด้านบน #1–#6 · ทีมนอกลานวางสะพานขวางกลางหมอก!',
     krampusQuote: 'หมอกบังอยู่... ข้ามผิดเส้นเจอหัวกะโหลกแน่!',
     bullets: [
-      'ทีมบนลานประหารเลือกจุดเริ่มต้นฝั่งซ้าย (#1–#6)',
-      'ทีมปลอดภัย & วิญญาณ วางสะพานเชื่อมแนวตั้งได้ทีมละ 1 เส้น',
-      'เส้นทางจะวิ่งข้ามสะพานไปยังปลายทาง (👑 +300 ฿ / 🕯️ +150 ฿ / 💀 -1 ❤️)',
+      'ทีมบนลานประหารเลือกเสาเริ่มต้นด้านบน (#1–#6 ซ้ายไปขวา)',
+      'ทีมปลอดภัย & วิญญาณ วางสะพานขวางเชื่อมเสาได้ทีมละ 1 เส้น',
+      'เส้นทางจะไหลลงล่างข้ามสะพานไปยังปลายทาง\n(👑 +300 ฿ / 🕯️ +150 ฿ / 💀 -1 ♥)',
     ],
     strip: [
       { label: '👑 มงกุฎ', value: '+300 ฿', tone: 'gold' },
@@ -87,8 +87,8 @@ const MINIGAME_RULE_SPECS: Record<
     krampusQuote: 'ไว้ใจกันได้จริงเหรอ? ระวังโดนหักหลังนะ~',
     bullets: [
       'ทีมบนลานประหารเลือก 🤝 SPLIT (แบ่ง) หรือ 🗡️ STEAL (แย่ง)',
-      'แบ่งหมด +150 ฿ · มีคนแย่ง คนแย่งได้ +300 ฿ คนแบ่ง -1 ❤️ · แย่งหมด -1 ❤️ ทุกคน!',
-      'ทีมปลอดภัย & วิญญาณ ทายผลลัพธ์รวมของลานประหาร ทายถูกได้ +100 ฿!',
+      'แบ่งหมดรับคนละ +150 ฿ (3–4 ทีมรับ +100 ฿) · แย่งคนเดียวคว้า +300 ฿ (คนแบ่ง -1 ♥)\nหากแย่งพร้อมกัน 2 ทีมขึ้นไป กองกลางแตกโดนหัก -1 ♥ ทุกคน!',
+      'ทีมปลอดภัย & วิญญาณ ทายผลลัพธ์รวมของลานประหาร ทายถูกได้ +150 ฿!',
     ],
     strip: [
       { label: 'แบ่งกันหมด', value: '+150 ฿ ทุกคน', tone: 'emerald' },
@@ -152,23 +152,23 @@ export const Game4MinigameRulesSlide: React.FC<Game4MinigameRulesSlideProps> = (
       </header>
 
       {/* ZONE 3 & 4: Center-Left Visual + Center-Right 3 Bullets */}
-      <main className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center py-2">
-        <div className="lg:col-span-5 flex flex-col items-center justify-center gap-3">
+      <main className="flex-1 min-h-0 w-full max-w-[1720px] mx-auto grid grid-cols-1 lg:grid-cols-[43%_57%] gap-10 xl:gap-12 items-center py-2">
+        <div className="flex flex-col items-center justify-center gap-4">
           {minigameId === 'DEATH_DICE' ? (
-            <div className="flex flex-col items-center gap-4">
+            <div className="flex flex-col items-center gap-5 lg:scale-110 xl:scale-[1.18] origin-center">
               <div className="flex items-center justify-center gap-4">
                 <div className="flex flex-col items-center gap-1.5">
-                  <Dice3DCube value={5} size={74} variant="team1" />
+                  <Dice3DCube value={5} size={82} variant="team1" />
                   <span className="text-xs font-black text-[#FCA5A5]">เต๋าทีม (1–6)</span>
                 </div>
                 <span className="text-2xl font-black text-[#F6C76A]">VS</span>
                 <div className="flex flex-col items-center gap-1.5">
-                  <Dice3DCube value={3} size={74} variant="blood" />
+                  <Dice3DCube value={3} size={82} variant="blood" />
                   <span className="text-xs font-black text-[#FCA5A5]">🩸 โลหิต (1–3)</span>
                 </div>
                 <span className="text-xl font-black text-[#F6C76A]">+</span>
                 <div className="flex flex-col items-center gap-1.5">
-                  <Dice3DCube value={4} size={74} variant="illusion" arcaneMist />
+                  <Dice3DCube value={4} size={82} variant="illusion" arcaneMist />
                   <span className="text-xs font-black text-[#D8B4FE]">🔮 มายา (0–💀4)</span>
                 </div>
               </div>
@@ -183,34 +183,37 @@ export const Game4MinigameRulesSlide: React.FC<Game4MinigameRulesSlideProps> = (
             </div>
           ) : (
             <>
-              <div className="flex items-end justify-center gap-4">
+              <div className="flex items-end justify-center gap-6">
                 <img
                   src={KRAMPUS_SPRITES.lantern}
                   alt="ครามปุส"
-                  className="h-24 md:h-32 w-auto object-contain"
+                  className="h-32 md:h-44 xl:h-48 w-auto object-contain"
                 />
-                <span className="text-3xl font-black text-[#F6C76A] pb-8">⚡</span>
+                <span className="text-4xl font-black text-[#F6C76A] pb-12">⚡</span>
                 <img
                   src={KRAMPUS_SPRITES.gavel}
                   alt="ครามปุสเงา"
-                  className="h-24 md:h-32 w-auto object-contain"
+                  className="h-32 md:h-44 xl:h-48 w-auto object-contain"
                   style={{ filter: 'drop-shadow(0 0 16px rgba(225,29,72,0.65))' }}
                 />
               </div>
-              <div className="text-base md:text-lg font-black text-[#F6C76A] text-center">
+              <div className="text-lg md:text-xl font-black text-[#F6C76A] text-center">
                 ทุกทีมมีบทบาท! ทั้งทีมบนลานประหารและทีมนอกลาน
               </div>
             </>
           )}
         </div>
 
-        <ul className="lg:col-span-7 space-y-4">
+        <ul
+          className="w-full max-w-[880px] space-y-5"
+          style={{ textWrap: 'balance' }}
+        >
           {spec.bullets.map((line, i) => (
             <li
               key={i}
-              className="flex items-start gap-3.5 text-lg md:text-2xl font-bold text-[#FFF6EA] leading-snug"
+              className="flex items-start gap-3.5 text-xl md:text-2xl xl:text-[1.68rem] font-bold text-[#FFF6EA] leading-snug whitespace-pre-line"
             >
-              <span className="text-[#F6C76A] text-xl mt-1 shrink-0">◆</span>
+              <span className="text-[#F6C76A] text-2xl mt-0.5 shrink-0">◆</span>
               <span>{line}</span>
             </li>
           ))}
