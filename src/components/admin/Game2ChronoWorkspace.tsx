@@ -848,7 +848,7 @@ export const Game2ChronoWorkspace: React.FC<Game2ChronoWorkspaceProps> = ({
                           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                             <div>
                               <span className="font-black text-emerald-300">
-                                🪑 แผงระบุทีมนั่งเก้าอี้ดนตรี 10 ตัว (เลือกได้ไม่จำกัดจำนวนเก้าอี้ต่อทีม &amp; นั่งซ้ำเก้าอี้เดียวกันได้)
+                                🪑 แผงระบุทีมนั่งเก้าอี้ดนตรี 10 ตัว (ทีมละ 1 ตัว ตัวละ 1 ทีม กดซ้ำเพื่อเอาออก)
                               </span>
                               <div className="font-mono text-[11px] text-amber-300 mt-0.5">
                                 เฉลย: เก้าอี้ #{Math.max(1, round.targetYear - minY + 1)} ({round.targetYear}) • ตรงเป๊ะ +1,000 ฿ • ±1–2 ปี +400 ฿ • ห่าง ≥3 ปี หักปีละ -100 ฿
@@ -908,7 +908,7 @@ export const Game2ChronoWorkspace: React.FC<Game2ChronoWorkspaceProps> = ({
                                     </div>
                                   </div>
 
-                                  {/* Independent Multi-Toggle Team Pills (T1..T4 — Unlimited Chairs Per Team) */}
+                                  {/* Team pills (T1..T4): one chair per team, one team per chair */}
                                   <div className="grid grid-cols-2 gap-1 pt-1.5 border-t border-slate-800">
                                     {TEAM_ORDER.map((tid) => {
                                       const active = seatedTeams.includes(tid);

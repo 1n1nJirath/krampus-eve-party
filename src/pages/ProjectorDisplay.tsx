@@ -122,8 +122,8 @@ const STAGE_META: Record<GameStage, { badge: string; name: string; color: string
     color: 'from-purple-950 via-red-950 to-slate-950',
   },
   TRIVIA_MURDER: {
-    badge: 'GAME 4 • THE LAST MAN STANDING',
-    name: 'THE LAST MAN STANDING (ลานประหารคริสต์มาส)',
+    badge: 'ห้อง 4 · ลานประหาร',
+    name: 'ลานประหาร',
     color: 'from-red-950 via-black to-red-950',
   },
   FINALE: {
@@ -1626,7 +1626,7 @@ export const ProjectorDisplay: React.FC = () => {
                   <div className="relative z-10 flex items-center justify-between gap-4 pr-28 shrink-0">
                     <div className="flex flex-wrap items-center gap-3">
                       <span className="text-sm md:text-lg font-black text-[#F6C76A] tracking-wide">
-                        ห้อง 4 · ลานประหาร · รอบที่ {lms.part1Round}/5
+                        ห้อง 4 · ลานประหาร · รอบ {lms.part1Round} จาก 5
                       </span>
                     </div>
                   </div>
@@ -1642,24 +1642,15 @@ export const ProjectorDisplay: React.FC = () => {
                       style={{ filter: 'drop-shadow(0 8px 24px rgba(0,0,0,0.9))' }}
                     />
                     <h2 className="font-manor-display text-4xl md:text-6xl font-bold text-[#F6C76A] tracking-tight">
-                      ประกาศจาก KRAMPUS!
+                      มาถึงห้องสุดท้ายจนได้สินะ~
                     </h2>
                     <div className="text-xl md:text-3xl font-black text-[#FFF6EA] max-w-5xl leading-relaxed space-y-1">
+                      <p>เอาชีวิตให้รอด 5 รอบก่อน แล้วค่อยไปแย่งบัลลังก์ของข้า</p>
                       <p>
-                        <span className="inline-block whitespace-nowrap">
-                          &ldquo;เกม 4.1 ตอบถูก +250 ฿
-                        </span>{' '}
-                        <span className="inline-block whitespace-nowrap">(รอดทีมเดียว +500 ฿)</span>{' '}
-                        <span className="inline-block whitespace-nowrap">
-                          — พลาดลงลานประหาร!
+                        เก็บเงินไว้ให้ดีล่ะ{' '}
+                        <span className="inline-block whitespace-nowrap text-rose-400">
+                          ทุก 500 ฿ แลกบันไดได้ 1 ขั้น
                         </span>
-                      </p>
-                      <p>
-                        <span className="inline-block whitespace-nowrap">เก็บเงินไว้แปลงเป็น</span>{' '}
-                        <span className="inline-block whitespace-nowrap text-rose-400 underline">
-                          แต้มต่อบันได 25 ขั้น (500 ฿ = +1 ขั้น)
-                        </span>
-                        &rdquo;
                       </p>
                     </div>
                   </div>
@@ -1692,7 +1683,7 @@ export const ProjectorDisplay: React.FC = () => {
                       {lms.phase === 'PART1_TRIVIA' && round.status === 'IDLE' ? (
                         <div className="text-center pt-2">
                           <span className="inline-block px-5 py-2 rounded-full bg-[#1C1216]/85 border border-[#C89D54]/60 text-[#F6C76A] font-black text-lg md:text-2xl">
-                            ⏳ ฟังคำถามจาก MC — รอเปิดชอยส์พร้อมจับเวลา...
+                            คิดไว้ก่อนเลย เดี๋ยวข้าเปิดตัวเลือกให้~
                           </span>
                         </div>
                       ) : (
@@ -1786,27 +1777,27 @@ export const ProjectorDisplay: React.FC = () => {
                             </div>
                             <div className="min-h-[1.5rem] text-xs md:text-sm font-black text-center">
                               {ts.isGhost ? (
-                                <span className="text-cyan-200/80">ผู้ชมวิญญาณ</span>
+                                <span className="text-cyan-200/80">ลอยดูอยู่~</span>
                               ) : isRev ? (
                                 ts.inKillingFloor ? (
-                                  <span className="text-rose-400">💀 ลงลานประหาร!</span>
+                                  <span className="text-rose-400">💀 ลงมาหาข้าเลย~</span>
                                 ) : (
                                   <span className="text-emerald-300">
-                                    ✓ รอด (+
-                                    {active.filter(
+                                    ✓ รอด ได้{' '}
+                                    {(active.filter(
                                       (x) =>
                                         !(lms.teamStates?.[x]?.isGhost ?? false) &&
                                         !(lms.teamStates?.[x]?.inKillingFloor ?? false)
                                     ).length === 1
                                       ? 500
-                                      : 250}{' '}
-                                    ฿)
+                                      : 250) + (lms.part1RoundBonusAll ?? 0)}{' '}
+                                    ฿
                                   </span>
                                 )
                               ) : hasSub ? (
-                                <span className="text-[#F6C76A]">✓ ล็อกคำตอบแล้ว</span>
+                                <span className="text-[#F6C76A]">✓ ตอบแล้ว</span>
                               ) : (
-                                <span className="text-[#E6D8C6]/65">กำลังคิด...</span>
+                                <span className="text-[#E6D8C6]/65">คิดอยู่...</span>
                               )}
                             </div>
                           </div>
