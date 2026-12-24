@@ -131,8 +131,8 @@ describe('Game 4 Universal Write-Once Immutability (Host Reducer)', () => {
     pwState.round.lastMan!.phase = 'PART1_MINIGAME';
     pwState.round.lastMan!.activeMinigame = 'POISONED_WINE';
     pwState.round.lastMan!.teamStates.team1.inKillingFloor = true;
-    expect(applyLmsMinigameAction(pwState, 'team2', { subType: 'POISON_SET', chalices: [1, 3], confirm: true })).toBe(true);
-    expect(applyLmsMinigameAction(pwState, 'team2', { subType: 'POISON_SET', chalices: [2, 4], confirm: true })).toBe(false);
+    expect(applyLmsMinigameAction(pwState, 'team2', { subType: 'POISON_SET', chalices: [3], confirm: true })).toBe(true);
+    expect(applyLmsMinigameAction(pwState, 'team2', { subType: 'POISON_SET', chalices: [2], confirm: true })).toBe(false);
     expect(pwState.round.lastMan!.poisonConfirmedTeams?.team2).toBe(true);
 
     expect(applyLmsMinigameAction(pwState, 'team1', { subType: 'CHALICE_PICK', chalice: 2 })).toBe(true);

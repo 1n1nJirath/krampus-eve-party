@@ -71,9 +71,9 @@ export const Game4LmsWorkspace: React.FC<Game4LmsWorkspaceProps> = ({ onGoToFina
   );
 
   useEffect(() => {
-    if (!lms || subTab === 'EDIT') return;
-    setSubTab(isPart2Phase ? 'PART2' : 'PART1');
-  }, [isPart2Phase, lms, subTab]);
+    // Follow the game when it changes part, but let the Host open the other tab in between.
+    setSubTab((tab) => (tab === 'EDIT' ? tab : isPart2Phase ? 'PART2' : 'PART1'));
+  }, [isPart2Phase]);
 
   const currentP1Q = lms ? p1List[(lms.part1Round - 1) % p1List.length] : p1List[0];
   const currentP2Q = lms

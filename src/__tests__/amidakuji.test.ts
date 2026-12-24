@@ -46,7 +46,7 @@ describe('Krampus Amidakuji Pure Logic', () => {
     expect(endLanes.size).toBe(AMIDAKUJI_LANES);
   });
 
-  it('supports POISONED_WINE 1-2 poison confirmation, KF chalice pick, and timeout lock', () => {
+  it('supports POISONED_WINE poison confirmation, KF chalice pick, and timeout lock', () => {
     const state = structuredClone(INITIAL_GAME_STATE);
     state.round.gameStage = 'TRIVIA_MURDER';
     state.round.status = 'ACTIVE';
@@ -64,7 +64,7 @@ describe('Krampus Amidakuji Pure Logic', () => {
       {
         type: 'LMS_MINIGAME_ACTION',
         teamId: 'team2',
-        payload: { subType: 'POISON_SET', chalices: [1, 3], confirm: true },
+        payload: { subType: 'POISON_SET', chalices: [3], confirm: true },
         clientTimestamp: 5000,
         actionId: 'pw-1',
         roundId: getCanonicalRoundId(state),
@@ -72,7 +72,7 @@ describe('Krampus Amidakuji Pure Logic', () => {
       5000
     );
     expect(poisonRes.status).toBe('APPLIED');
-    expect(poisonRes.nextState.round.lastMan!.poisonedChalices).toEqual([1, 3]);
+    expect(poisonRes.nextState.round.lastMan!.poisonedChalices).toEqual([3]);
     expect(poisonRes.nextState.round.lastMan!.poisonConfirmedTeams?.team2).toBe(true);
 
     const pickRes = applyPlayerAction(

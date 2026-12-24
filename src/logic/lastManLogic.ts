@@ -237,7 +237,9 @@ export function applyLmsMinigameAction(
   const force = Boolean(payload.force);
   if (payload.subType === 'POISON_SET' && Array.isArray(payload.chalices)) {
     if (!force && lms.poisonConfirmedTeams?.[teamId]) return false;
-    const valid = payload.chalices.filter((c) => c >= 1 && c <= 4).slice(0, 2);
+    // Each team poisons one chalice in secret. Teams may land on the same one, and
+    // every poisoned chalice counts. At most 3 teams poison, so one chalice stays safe.
+    const valid = payload.chalices.filter((c) => c >= 1 && c <= 4).slice(0, force ? 3 : 1);
     if (force) {
       // The Host edits the whole table: exactly these chalices end up poisoned.
       const prevSources = lms.poisonSources || {};
@@ -247,18 +249,9 @@ export function applyLmsMinigameAction(
       return true;
     }
     if (valid.length === 0) return false;
-    const sources: Partial<Record<number, TeamId>> = { ...(lms.poisonSources || {}) };
-    for (const k of [1, 2, 3, 4]) {
-      if (sources[k] === teamId) {
-        delete sources[k];
-      }
-    }
-    valid.forEach((c) => {
-      sources[c] = teamId;
-    });
-    const combined = new Set<number>(Object.keys(sources).map(Number));
-    lms.poisonSources = sources;
-    lms.poisonedChalices = Array.from(combined).slice(0, 2);
+    const [chalice] = valid;
+    lms.poisonSources = { ...(lms.poisonSources || {}), [chalice]: teamId };
+    lms.poisonedChalices = Object.keys(lms.poisonSources).map(Number);
     lms.poisonConfirmedTeams = {
       ...(lms.poisonConfirmedTeams || {}),
       [teamId]: true,
@@ -665,7 +658,7 @@ export function applyLmsPart2Reveal(next: KrampusGameState, now: number): boolea
         next,
         now,
         '💀',
-        `Krampus ไล่ทัน ${next.teams[tid].icon} ${next.teams[tid].name} ที่ขั้น ${ts.step}! กลายเป็นวิญญาณทันที!`
+        `ข้าจับ ${next.teams[tid].icon} ${next.teams[tid].name} ได้ที่ขั้น ${ts.step} กลายเป็นวิญญาณไปเลย~`
       );
     }
     if (ts.isGhost && lms.krampusStep >= ts.step) {
@@ -684,7 +677,7 @@ export function applyLmsPart2Reveal(next: KrampusGameState, now: number): boolea
       next,
       now,
       '🏆',
-      `${next.teams[champion].icon} ${next.teams[champion].name} วิ่งทะลุประตูขั้นที่ 25 คว้าแชมป์ THE KRAMPUS EVE!!`
+      `${next.teams[champion].icon} ${next.teams[champion].name} ถึงบัลลังก์ของข้าจนได้`
     );
   } else {
     lms.phase = 'PART2_REVEAL';
