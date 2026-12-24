@@ -2,7 +2,7 @@
 .ag { position: relative; min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: hidden; padding: 16px 20px 28px; background: #140d0f; --h: min(50dvh, 460px); }
 .ag .dr-wall { position: fixed; }
 .ag-scene { position: relative; width: min(100%, 460px); height: var(--h); flex: none; }
-.ag-door { position: absolute; left: 50%; bottom: 0; height: 100%; aspect-ratio: 150 / 178; transform: translateX(-62%); filter: drop-shadow(0 0 26px rgba(224, 120, 40, 0.35)); }
+.ag-door { position: absolute; left: 50%; bottom: 0; height: 100%; aspect-ratio: 150 / 178; transform: translateX(-57%); filter: drop-shadow(0 0 26px rgba(224, 120, 40, 0.35)); }
 .ag-floor { position: absolute; left: -100vw; right: -100vw; top: calc(100% - 3px); height: 100vh; background: linear-gradient(#2a1b1a, #0d0708 60%); border-top: 3px solid #0b0607; }
 .ag-scene img { position: absolute; right: 0; bottom: -4%; height: 58%; max-width: none; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.6)); transform-origin: 50% 100%; }
 .ag-note { z-index: 1; width: min(100%, 460px); margin-top: 22px; padding: 22px 22px 18px; display: grid; gap: 12px; text-align: center; }
@@ -23,7 +23,7 @@
 @keyframes ag-slam { from { transform: scaleX(0.12); } }
 @keyframes ag-chain { from { opacity: 0; transform: translateY(-60px); } }
 @keyframes ag-rattle { 50% { transform: translate(1.5px, 1px) rotate(0.6deg); } }
-@keyframes ag-shake { 50% { transform: translateX(-62%) translateY(4px); } }
+@keyframes ag-shake { 50% { transform: translateX(-57%) translateY(4px); } }
 @keyframes ag-jump { from { opacity: 0; transform: translate(60%, 10%) rotate(14deg); } 30% { opacity: 1; } }
 @keyframes ag-breathe { 50% { transform: scale(1.02, 0.975); } }
 @media (prefers-reduced-motion: reduce) { .ag * { animation: none !important; } }
