@@ -259,14 +259,14 @@ describe('Suite 8: Host-Authoritative Realtime Sync & Monotonic Versioning', () 
       {
         type: 'REGISTER_TEAM',
         teamId: 'team2',
-        payload: { name: 'ทีมป่วนคืนคริสต์มาส', icon: '🦌', motto: 'ลุย!', roster: ['เอ', 'บี'] },
+        payload: { name: 'แก๊งป่วนคืนคริสต์มาส', icon: '🦌', motto: 'ลุย!', roster: ['เอ', 'บี'] },
         clientTimestamp: 100_500,
         actionId: 't2-reg',
       },
       100_500
     );
     expect(reg.status).toBe('APPLIED');
-    expect(reg.nextState.teams.team2.name).toBe('ทีมป่วนคืนคริสต์มาส');
+    expect(reg.nextState.teams.team2.name).toBe('แก๊งป่วนคืนคริสต์มาส');
     expect(reg.nextState.teams.team2.isRegistered).toBe(true);
 
     // PRESS_BUZZER

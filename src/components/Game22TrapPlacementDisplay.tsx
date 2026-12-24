@@ -116,7 +116,7 @@ export const Game22TrapPlacementDisplay: React.FC<Game22TrapPlacementDisplayProp
       <LeaderClock seconds={secondsLeft} isUrgent={isUrgent} />
       <FilmScreen>
         <h1>
-          {allSubmitted ? 'ครบทุกทีมแล้ว มาดูกันว่าใครโดน~' : 'ปาใส่ใครดี? อย่าลืมยกโล่ล่ะ~'}
+          {allSubmitted ? 'ครบทุกแก๊งแล้ว มาดูกันว่าใครโดน~' : 'ปาใส่ใครดี? อย่าลืมยกโล่ล่ะ~'}
         </h1>
         <TrapEffects />
       </FilmScreen>

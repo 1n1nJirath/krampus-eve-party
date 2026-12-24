@@ -45,7 +45,7 @@ export const DareVoteStage: React.FC<StageProps> = ({ lms, teams, activeTeams })
         <MinigameHeader title="โหวตประหาร" line="เสียงเท่ากันเหรอ? งั้นข้าตัดสินเอง~" />
         <DarevoteTrollWheel
           teamLabel={
-            accused.map((tid) => getDisplayTeamLabel(teams[tid])).join(' และ ') || 'ทีมบนลานประหาร'
+            accused.map((tid) => getDisplayTeamLabel(teams[tid])).join(' และ ') || 'แก๊งบนลานประหาร'
           }
           activeSliceId={lms.activeDareWheelSliceId}
           settledResult={Object.values(lms.dareTieBreakResults || {})[0]}
@@ -173,7 +173,7 @@ export const SplitOrStealStage: React.FC<StageProps> = ({ lms, teams, activeTeam
         {isRevealed ? (
           <p>
             {guessers.length > 0
-              ? `${guessers.map((tid) => getDisplayTeamLabel(teams[tid])).join(' และ ')} ทายถูก ข้าให้ทีมละ 100 ฿`
+              ? `${guessers.map((tid) => getDisplayTeamLabel(teams[tid])).join(' และ ')} ทายถูก ข้าให้แก๊งละ 100 ฿`
               : 'ไม่มีใครทายถูกเลย~'}
           </p>
         ) : (
@@ -195,7 +195,7 @@ export const GreedTaxStage: React.FC<Omit<StageProps, 'activeTeams'>> = ({ lms, 
       <p>ใครมีเงินเกิน 1,000 ฿ ข้าขอครึ่งหนึ่งนะ~</p>
       {lms.greedTaxReport.length === 0 ? (
         <p>
-          <em>ไม่มีใครเกินเลยเหรอ... รอดไปทุกทีม</em>
+          <em>ไม่มีใครเกินเลยเหรอ... รอดไปทุกแก๊ง</em>
         </p>
       ) : (
         <ul>

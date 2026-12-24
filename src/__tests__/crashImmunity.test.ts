@@ -168,7 +168,7 @@ describe('4-Layer Live-Event Crash-Immunity & Game 4 UX Overhaul', () => {
       {
         type: 'REGISTER_TEAM',
         teamId: 'team1',
-        payload: { name: 'ทีมหิมะเดือด', icon: '🔥' },
+        payload: { name: 'แก๊งหิมะเดือด', icon: '🔥' },
         clientTimestamp: 1000,
         actionId: 'act-reg-1',
         roundId: 'stale-old-round-1',
@@ -177,7 +177,7 @@ describe('4-Layer Live-Event Crash-Immunity & Game 4 UX Overhaul', () => {
       1005
     );
     expect(okRes.status).toBe('APPLIED');
-    expect(okRes.nextState.teams.team1.name).toBe('ทีมหิมะเดือด');
+    expect(okRes.nextState.teams.team1.name).toBe('แก๊งหิมะเดือด');
     expect(okRes.nextState.teams.team1.isRegistered).toBe(true);
 
     // Mismatched token -> explicit INVALID_TEAM_TOKEN rejection

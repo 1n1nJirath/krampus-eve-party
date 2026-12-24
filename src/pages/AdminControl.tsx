@@ -85,7 +85,7 @@ export const AdminControl: React.FC = () => {
       clearAdminCrashFlag();
       setActiveTab('LOBBY');
       setSafeModeBanner(
-        `🛡️ เปิดในโหมด Safe Mode หลังตรวจพบข้อผิดพลาดล่าสุด — ซ่อม State และพากลับหน้าแผนที่ 4 ห้องเรียบร้อยแล้ว (คะแนน ชื่อทีม คบไฟ และหัวใจอยู่ครบ 100%)`
+        `🛡️ เปิดในโหมด Safe Mode หลังตรวจพบข้อผิดพลาดล่าสุด — ซ่อม State และพากลับหน้าแผนที่ 4 ห้องเรียบร้อยแล้ว (คะแนน ชื่อแก๊ง คบไฟ และหัวใจอยู่ครบ 100%)`
       );
     } else {
       setSafeModeBanner(
@@ -326,7 +326,7 @@ export const AdminControl: React.FC = () => {
               <div>
                 <h2 className="text-lg font-black text-white">👥 Teams & Links</h2>
                 <p className="text-xs text-slate-400">
-                  คัดลอกลิงก์เข้าเล่นของแต่ละทีม, ล็อก/รีเซ็ต Token และจัดการรายชื่อสมาชิกแบบ Spreadsheet
+                  คัดลอกลิงก์เข้าเล่นของแต่ละแก๊ง, ล็อก/รีเซ็ต Token และจัดการรายชื่อสมาชิกแบบ Spreadsheet
                 </p>
               </div>
               <button
@@ -335,7 +335,7 @@ export const AdminControl: React.FC = () => {
                 className="min-h-[48px] px-4 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-sm flex items-center gap-2 cursor-pointer"
               >
                 <QrCode className="w-4 h-4" />
-                <span>เปิด QR Code ทั้ง 4 ทีม</span>
+                <span>เปิด QR Code ทั้ง 4 แก๊ง</span>
               </button>
             </div>
 
@@ -357,7 +357,7 @@ export const AdminControl: React.FC = () => {
                         <span className="text-2xl">{t.icon}</span>
                         <div>
                           <div className="text-xs font-mono font-bold text-amber-400">
-                            TEAM {t.number} ({tid})
+                            แก๊ง {t.number} ({tid})
                           </div>
                           <div className="text-base font-black text-white">{t.name}</div>
                         </div>
@@ -374,7 +374,7 @@ export const AdminControl: React.FC = () => {
                     </div>
 
                     <label className="block text-xs font-bold text-slate-400">
-                      ชื่อทีม
+                      ชื่อแก๊ง
                       <input
                         type="text"
                         value={t.name}

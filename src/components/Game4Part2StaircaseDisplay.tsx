@@ -21,7 +21,15 @@ import { KRAMPUS_SPRITES } from '../utils/krampusSprites';
 import { soundFX } from '../utils/sound';
 import { getTeamCharSrc } from '../utils/teamCharacter';
 import { GallowsKicker } from './display/gallowsArt';
-import { StairsHouse, ThroneArt, ThroneScene } from './display/stairsArt';
+import { StairsHouse, ThroneScene } from './display/stairsArt';
+import {
+  STAIR_DEPTH_WIDTH,
+  StairwellBack,
+  StoneStairs,
+  THRONE_SPOT,
+  stairSpot,
+} from './display/StoneStairs';
+import { ThroneArt } from './display/ThroneArt';
 
 interface Game4Part2StaircaseDisplayProps {
   round: RoundConfig;
@@ -42,7 +50,7 @@ const PART2_RULES: ReadonlyArray<{ primary: string; secondary: string }> = [
   },
   {
     primary: 'ข้อไหนจริง แตะเลือก ข้อไหนไม่จริง ปล่อยไว้',
-    secondary: 'ทีมที่ยังรอดได้ตอบ 2 ข้อ วิญญาณได้ตอบ 3 ข้อ อิจฉาล่ะสิ~',
+    secondary: 'แก๊งที่ยังรอดได้ตอบ 2 ข้อ วิญญาณได้ตอบ 3 ข้อ อิจฉาล่ะสิ~',
   },
   {
     primary: 'ตัดสินถูกข้อละ 1 ขั้น',
@@ -54,7 +62,7 @@ const PART2_RULES: ReadonlyArray<{ primary: string; secondary: string }> = [
   },
   {
     primary: 'เป็นวิญญาณแล้วก็ยังปีนต่อได้',
-    secondary: 'ปีนไปทันทีมที่ยังรอดเมื่อไหร่ ได้สิงร่าง แล้วทีมนั้นเป็นวิญญาณแทน',
+    secondary: 'ปีนไปทันแก๊งที่ยังรอดเมื่อไหร่ ได้สิงร่าง แล้วแก๊งนั้นเป็นวิญญาณแทน',
   },
   {
     primary: 'ถึงขั้น 25 ก่อนใคร ชนะ!',
@@ -62,22 +70,9 @@ const PART2_RULES: ReadonlyArray<{ primary: string; secondary: string }> = [
   },
 ];
 
-/* Staircase geometry in stage units (the stage is 100 x 56.25). Step 0 is the floor. */
-const STEP_WIDTH = 2.6;
-const FIRST_STEP_LEFT = 19.75;
-const FLOOR_CENTER = 13.6;
-const KRAMPUS_FLOOR_CENTER = 5;
-const TEAM_SPACING = 3.7;
+const TEAM_SPACING = 3.3;
 
-const stepHeight = (step: number) => 3.2 + step * 1.08;
-const stepCenter = (step: number, floorCenter: number) => {
-  const firstCenter = FIRST_STEP_LEFT + STEP_WIDTH / 2;
-  return step >= 1
-    ? firstCenter + (step - 1) * STEP_WIDTH
-    : floorCenter + step * (firstCenter - floorCenter);
-};
-
-const at = (x: number, y: number) => ({ '--x': x, '--y': y }) as React.CSSProperties;
+const at = ({ x, y }: { x: number; y: number }) => ({ '--x': x, '--y': y }) as React.CSSProperties;
 const roundStep = (step: number) => Math.round(step * 10) / 10;
 
 /** Teams close together are pushed apart just enough that nobody hides behind another. */
@@ -228,8 +223,8 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
           <img src={KRAMPUS_SPRITES.chase} alt="" />
         </div>
 
-        <section className="st-starts" aria-label="จุดเริ่มของแต่ละทีม">
-          <h2>จุดเริ่มของแต่ละทีม</h2>
+        <section className="st-starts" aria-label="จุดเริ่มของแต่ละแก๊ง">
+          <h2>จุดเริ่มของแต่ละแก๊ง</h2>
           <ul>
             {active.map((tid) => {
               const ts = lms.teamStates?.[tid];
@@ -415,7 +410,17 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
       hasMoved: actorStage >= idx,
     };
   });
-  const centers = spreadApart(climbers.map((c) => stepCenter(c.step, FLOOR_CENTER)));
+  const middles = climbers.map((c) => stairSpot(c.step, 0.5));
+  const centers = spreadApart(middles.map((m) => m.x));
+  const spots = climbers.map((c, idx) => {
+    // Moving along the depth of the stairs keeps a team on its own step while it stands beside another.
+    const shift = centers[idx] - middles[idx].x;
+    const depth = Math.min(0.92, Math.max(0.08, 0.5 - shift / STAIR_DEPTH_WIDTH));
+    return { ...stairSpot(c.step, depth), x: centers[idx] };
+  });
+  const krampusSpot = stairSpot(krampusStep, 0.5);
+  // On the floor he waits behind the teams.
+  if (krampusStep < 1) krampusSpot.x -= (1 - krampusStep) * 9;
 
   const closest = climbers
     .filter((c) => !c.isGhost)
@@ -441,6 +446,35 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
 
   return (
     <StairsHouse>
+      <section aria-label="บันไดสู่บัลลังก์ 25 ขั้น" className="st-staircase">
+        <StairwellBack />
+        <StoneStairs krampusStep={krampusStep} />
+        <div className="st-top" style={at(THRONE_SPOT)}>
+          <ThroneArt />
+        </div>
+        <div
+          className={`st-climber is-krampus ${isReveal && actorStage === 4 ? 'is-climbing' : ''}`}
+          style={at(krampusSpot)}
+        >
+          <img src={KRAMPUS_SPRITES.chase} alt="" />
+        </div>
+        {climbers.map((c, idx) => (
+          <div
+            key={c.tid}
+            className={`st-climber ${c.isGhost ? 'is-ghost' : ''} ${c.isClimbing ? 'is-climbing' : ''}`}
+            style={{ ...at(spots[idx]), zIndex: c.isClimbing ? 40 : Math.round(30 - spots[idx].y / 3) }}
+          >
+            {c.isClimbing && (
+              <span className={`st-move ${moveTone(c.move)}`}>{describeMove(c.move)}</span>
+            )}
+            <img
+              className={c.isGhost ? 'is-ghost' : undefined}
+              src={getTeamCharSrc(teams[c.tid], c.tid)}
+              alt=""
+            />
+          </div>
+        ))}
+      </section>
       {isStaircasePreview ? (
         <header className="gl-game-head">
           <GallowsKicker label={STAIRS_LABEL} />
@@ -476,49 +510,9 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
       )}
       {turn && <p className="st-turn">{turn}</p>}
 
-      <section aria-label="บันไดสู่บัลลังก์ 25 ขั้น" className="st-staircase">
-        <div className="st-landing">
-          <ThroneArt />
-        </div>
-        {Array.from({ length: LAST_STEP }, (_, i) => {
-          const step = i + 1;
-          return (
-            <i
-              key={step}
-              className={`${step < krampusStep ? 'is-broken' : ''} ${step % 5 === 0 ? 'is-mark' : ''}`}
-              style={at(FIRST_STEP_LEFT + i * STEP_WIDTH, stepHeight(step))}
-            >
-              <b>{step}</b>
-            </i>
-          );
-        })}
-        <div
-          className={`st-climber is-krampus ${isReveal && actorStage === 4 ? 'is-climbing' : ''}`}
-          style={at(stepCenter(krampusStep, KRAMPUS_FLOOR_CENTER), stepHeight(krampusStep))}
-        >
-          <img src={KRAMPUS_SPRITES.chase} alt="" />
-        </div>
-        {climbers.map((c, idx) => (
-          <div
-            key={c.tid}
-            className={`st-climber ${c.isGhost ? 'is-ghost' : ''} ${c.isClimbing ? 'is-climbing' : ''}`}
-            style={at(centers[idx], stepHeight(c.step))}
-          >
-            {c.isClimbing && (
-              <span className={`st-move ${moveTone(c.move)}`}>{describeMove(c.move)}</span>
-            )}
-            <img
-              className={c.isGhost ? 'is-ghost' : undefined}
-              src={getTeamCharSrc(teams[c.tid], c.tid)}
-              alt=""
-            />
-          </div>
-        ))}
-      </section>
-
       <ul
         className="st-tally"
-        aria-label={isStaircasePreview ? 'จุดเริ่มของแต่ละทีม' : 'สรุปผลรอบนี้'}
+        aria-label={isStaircasePreview ? 'จุดเริ่มของแต่ละแก๊ง' : 'สรุปผลรอบนี้'}
       >
         {climbers.map((c) => (
           <li

@@ -289,7 +289,7 @@ export function applySnakePickToState(
         timestamp: now,
         teamId: 'ALL',
         delta: -200,
-        reason: `เปิดครบคิวไม่เจอคำตอบครบ: หัก -200 ฿ ทีมที่เปิดไม่เจอเลย!`,
+        reason: `เปิดครบคิวไม่เจอคำตอบครบ: หัก -200 ฿ แก๊งที่เปิดไม่เจอเลย!`,
         prevBalances,
         prevShields,
       });

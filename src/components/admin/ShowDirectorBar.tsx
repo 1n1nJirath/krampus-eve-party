@@ -75,7 +75,7 @@ export const ShowDirectorBar: React.FC<ShowDirectorBarProps> = ({
     extraTimeWindowMs > 0 ? TEAM_ORDER.filter((tid) => !getExtraTimeBlock(state, tid, nowMs)) : [];
   const extraTimeBuyer = getExtraTimeRunningTeam(round);
   const confirmWarning = extraTimeBuyer
-    ? `Team ${state.teams[extraTimeBuyer].number} ซื้อเวลาไว้และยังตอบอยู่`
+    ? `แก๊ง ${state.teams[extraTimeBuyer].number} ซื้อเวลาไว้และยังตอบอยู่`
     : extraTimeTeams.length > 0
     ? 'ยังมีกลุ่มที่ซื้อเวลาได้'
     : isElfIntro
@@ -263,9 +263,9 @@ export const ShowDirectorBar: React.FC<ShowDirectorBarProps> = ({
         <div className="flex flex-wrap items-center gap-2 rounded-xl bg-emerald-950/60 border border-emerald-500/50 px-3 py-2 text-xs font-black text-emerald-200">
           {extraTimeBuyer ? (
             <span>
-              💰 Team {state.teams[extraTimeBuyer].number} ซื้อเวลาแล้ว (
+              💰 แก๊ง {state.teams[extraTimeBuyer].number} ซื้อเวลาแล้ว (
               {round.extraTime?.isFree ? 'ฟรี ใช้เอลฟ์เรน' : `-${EXTRA_TIME_PRICE} ฿`})
-              ตอบได้ทีมเดียว
+              ตอบได้แก๊งเดียว
             </span>
           ) : (
             <>
@@ -280,7 +280,7 @@ export const ShowDirectorBar: React.FC<ShowDirectorBarProps> = ({
                   onClick={() => buyExtraTime(tid)}
                   className="min-h-[32px] px-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer"
                 >
-                  ซื้อแทน Team {state.teams[tid].number}
+                  ซื้อแทนแก๊ง {state.teams[tid].number}
                   {getExtraTimePrice(state, tid) === 0 && ' (ฟรี)'}
                 </button>
               ))}

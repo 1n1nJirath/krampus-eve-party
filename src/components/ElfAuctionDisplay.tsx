@@ -117,7 +117,7 @@ export const ElfAuctionDisplay: React.FC = () => {
               })}
             </div>
             <p className="ea-foot">
-              ข้าให้เงินทีมละ {ELF_BUDGET} ฿ เริ่มที่ {ELF_START_PRICE} ฿ จะบิดเพิ่มเท่าไหร่ก็ได้ ขั้นละ {ELF_BID_STEP} ฿
+              ข้าให้เงินแก๊งละ {ELF_BUDGET} ฿ เริ่มที่ {ELF_START_PRICE} ฿ จะบิดเพิ่มเท่าไหร่ก็ได้ ขั้นละ {ELF_BID_STEP} ฿
               เหลือเท่าไหร่ก็เก็บไว้เล่นต่อ
               <br />
               ส่วนพลังของเอลฟ์ ข้าจะเปิดให้ดูทีละห้อง~
@@ -162,7 +162,7 @@ export const ElfAuctionDisplay: React.FC = () => {
                       {sale.how === 'BID'
                         ? 'ปิดประมูล!'
                         : sale.how === 'LAST'
-                        ? 'เหลืออยู่ทีมเดียว รับไปเลย~'
+                        ? 'เหลืออยู่แก๊งเดียว รับไปเลย~'
                         : 'ไม่มีใครเอาเหรอ งั้นเอลฟ์เลือกเอง~'}
                     </p>
                     <div className="ea-winner">

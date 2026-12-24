@@ -23,7 +23,7 @@ export const FinaleStage: React.FC<{ state: KrampusGameState }> = ({ state }) =>
     const members = champion.members?.map((m) => m.name).filter(Boolean) ?? [];
     const leader = champion.elf
       ? ELVES[champion.elf].name
-      : champion.subGm?.name && `หัวหน้าทีม: ${champion.subGm.name}`;
+      : champion.subGm?.name && `หัวหน้าแก๊ง: ${champion.subGm.name}`;
     return (
       <StairsHouse className="st-hall is-finale">
         <GallowsKicker label={FINALE} />
@@ -32,7 +32,7 @@ export const FinaleStage: React.FC<{ state: KrampusGameState }> = ({ state }) =>
           <h1 className={champion.name.length > 18 ? 'is-long' : undefined}>{champion.name}</h1>
           <div className="st-honours">
             <span>แชมป์คืนนี้</span>
-            <span>{step >= 25 ? 'ปีนมาถึงขั้น 25 จนได้' : 'อึดกว่าทุกทีมในคฤหาสน์'}</span>
+            <span>{step >= 25 ? 'ปีนมาถึงขั้น 25 จนได้' : 'อึดกว่าทุกแก๊งในคฤหาสน์'}</span>
             {champion.coins > 0 && <span>สุทธิ {champion.coins.toLocaleString()} ฿</span>}
           </div>
           {(leader || members.length > 0) && (
@@ -63,7 +63,7 @@ export const FinaleStage: React.FC<{ state: KrampusGameState }> = ({ state }) =>
     <StairsHouse className="is-finale">
       <header className="gl-game-head">
         <GallowsKicker label={FINALE} />
-        <h1>{revealStep === 3 ? 'เหลืออยู่ทีมเดียวแล้วสิ...' : 'ใครดื้อที่สุด ข้าจดไว้หมดแล้ว~'}</h1>
+        <h1>{revealStep === 3 ? 'เหลืออยู่แก๊งเดียวแล้วสิ...' : 'ใครดื้อที่สุด ข้าจดไว้หมดแล้ว~'}</h1>
       </header>
       <img className="st-keeper" src={KRAMPUS_SPRITES.gold} alt="" />
       <div className="st-book">

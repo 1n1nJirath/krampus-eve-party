@@ -209,7 +209,7 @@ export const Game3ToyFactoryDisplay: React.FC<Game3ToyFactoryDisplayProps> = ({
     ? score.isPerfect
       ? 'ถูกหมดเลยรึ... ชิ!'
       : `ถูก ${score.correctCount} จาก ${slotCount} ช่อง`
-    : activeDs?.title || 'โรงงานของเล่น';
+    : activeDs?.title || 'โรงงานของเล่นต้องสาป';
   const signAside = isRoundSummary
     ? 'เลิกกะ ข้าขอตรวจของ'
     : activeDs && (tf.phase === 'PREP_10S' || tf.phase === 'ACTION' || isReveal)
@@ -251,7 +251,7 @@ export const Game3ToyFactoryDisplay: React.FC<Game3ToyFactoryDisplayProps> = ({
       : [
           `ข้ามีให้ 600 ฿ ผิดช่องหนึ่งข้าหัก ${penalty} ฿`,
           'ไม่ผิดเลย ข้าแถมอีก 200 ฿',
-          'ผิดเกิน 3 ช่อง ข้าสาปทีมถือคำตอบ!',
+          'ผิดเกิน 3 ช่อง ข้าสาปแก๊งถือคำตอบ!',
         ];
 
   const describePay = (teamId: TeamId, role: FactoryRole): { text: string; tone: string; note?: string } => {

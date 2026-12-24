@@ -236,7 +236,7 @@ export const Game1DoorsWorkspace: React.FC<Game1DoorsWorkspaceProps> = ({
           {/* Guided ShowDirectorBar */}
           {isOnAir && (() => {
             const g1Phases = [
-              { id: 'IDLE', label: '1. จอโถงประตูปิด' },
+              { id: 'IDLE', label: '1. จอโถงสิบสองประตูปิด' },
               { id: 'PREVIEW', label: '2. เปิดโจทย์ & ชอยส์' },
               { id: 'ACTIVE', label: '3. จับเวลาวนคิว' },
               { id: 'REVEALED', label: '4. เฉลยอันดับทั้งหมด' },
@@ -266,7 +266,7 @@ export const Game1DoorsWorkspace: React.FC<Game1DoorsWorkspaceProps> = ({
             } else if (isAwaitingNext) {
               g1NextLabel = round.pollMinePendingQuestionEnd
                 ? '▶ เฉลยอันดับทั้งหมด'
-                : '▶ คิวทีมถัดไป';
+                : '▶ คิวแก๊งถัดไป';
               g1NextAction = advanceGame1SnakeTurn;
             } else if (isSummary) {
               g1NextLabel = nextSub ? '▶ ไปข้อถัดไป' : '🗺️ จบห้อง 1 กลับแผนที่ 4 ห้อง';
@@ -299,7 +299,7 @@ export const Game1DoorsWorkspace: React.FC<Game1DoorsWorkspaceProps> = ({
                   isAwaitingNext
                     ? '⏸️ รอ Admin กดคิวถัดไป'
                     : activeTurnTeamId
-                    ? `คิว: Team ${teams[activeTurnTeamId]?.number}`
+                    ? `คิว: แก๊ง ${teams[activeTurnTeamId]?.number}`
                     : undefined
                 }
               />
@@ -325,13 +325,13 @@ export const Game1DoorsWorkspace: React.FC<Game1DoorsWorkspaceProps> = ({
                         sub: 'SUB1_SURVIVAL' as EightDoorsSubRound,
                         tag: 'ข้อที่ 1 (Top 5)',
                         title: 'ลำดับ 1→2→3→4 สองรอบ (#1–#5)',
-                        subText: 'ถูก +200 ฿, +1 🔥 / พลาด -1 🔥 / 7 กับดัก -200 ฿ ทุกทีม',
+                        subText: 'ถูก +200 ฿, +1 🔥 / พลาด -1 🔥 / 7 กับดัก -200 ฿ ทุกแก๊ง',
                       },
                       {
                         sub: 'SUB2_SNAKE_DRAFT' as EightDoorsSubRound,
                         tag: 'ข้อที่ 2 (Middle 5)',
                         title: 'ลำดับ 4→3→2→1 สองรอบ (#3–#7)',
-                        subText: 'เริ่มที่ทีม 4 เสมอ! ระวัง #1–#2 คือกับดัก',
+                        subText: 'เริ่มที่แก๊ง 4 เสมอ! ระวัง #1–#2 คือกับดัก',
                       },
                       {
                         sub: 'SUB3_POLARITY' as EightDoorsSubRound,
@@ -425,7 +425,7 @@ export const Game1DoorsWorkspace: React.FC<Game1DoorsWorkspaceProps> = ({
                 <Game1TurnOrderStrip round={round} teams={teams} />
                 {activeTurnTeamId && (
                   <span className="px-3 py-1 rounded-lg bg-emerald-500/20 border border-emerald-400 text-emerald-200 font-black">
-                    🎯 คิวปัจจุบัน: Team {teams[activeTurnTeamId]?.number} ({teams[activeTurnTeamId]?.name})
+                    🎯 คิวปัจจุบัน: แก๊ง {teams[activeTurnTeamId]?.number} ({teams[activeTurnTeamId]?.name})
                   </span>
                 )}
               </div>
@@ -463,8 +463,8 @@ export const Game1DoorsWorkspace: React.FC<Game1DoorsWorkspaceProps> = ({
                 <div className="space-y-1.5 pt-1 border-t border-slate-800">
                   <div className="text-[11px] font-bold text-slate-400">
                     {round.pollMineTurnPhase === 'AWAITING_NEXT_TURN' || round.doorZoomPaused
-                      ? '⏸️ กำลังเฉลยประตูบนจอใหญ่ — กด "▶ คิวทีมถัดไป" ด้านบนเพื่อปลดล็อกเทิร์นถัดไป'
-                      : `🎛️ กดเลือกประตูแทน Team ${teams[activeTurnTeamId]?.number} (Proxy Pick — เส้นทางเดียวกับมือถือ):`}
+                      ? '⏸️ กำลังเฉลยประตูบนจอใหญ่ — กด "▶ คิวแก๊งถัดไป" ด้านบนเพื่อปลดล็อกเทิร์นถัดไป'
+                      : `🎛️ กดเลือกประตูแทนแก๊ง ${teams[activeTurnTeamId]?.number} (Proxy Pick — เส้นทางเดียวกับมือถือ):`}
                   </div>
                   <div className="grid grid-cols-6 sm:grid-cols-12 gap-1.5">
                     {activeChoices.map((c, idx) => {
@@ -537,7 +537,7 @@ export const Game1DoorsWorkspace: React.FC<Game1DoorsWorkspaceProps> = ({
                           className="text-[11px] font-bold text-rose-200 bg-rose-950/50 border border-rose-500/30 rounded-lg px-2.5 py-1 flex items-center justify-between gap-2"
                         >
                           <span>
-                            ครั้งที่ {m.turnNumber} · Team {teams[m.teamId]?.number} เปิดพลาด ประตู{' '}
+                            ครั้งที่ {m.turnNumber} · แก๊ง {teams[m.teamId]?.number} เปิดพลาด ประตู{' '}
                             {m.doorIndex + 1} ({m.doorKey})
                           </span>
                           <span className="font-mono font-black text-amber-300 shrink-0">
@@ -560,13 +560,13 @@ export const Game1DoorsWorkspace: React.FC<Game1DoorsWorkspaceProps> = ({
               <div>
                 <div className="text-sm font-black text-emerald-300">
                   {isWaitMode
-                    ? '🚪 เลือกครบทุกทีมแล้ว รอเปิดเฉลยพร้อมกัน'
+                    ? '🚪 เลือกครบทุกแก๊งแล้ว รอเปิดเฉลยพร้อมกัน'
                     : `🚪 กำลังเฉลยประตู ${round.pollMineActiveRevealDoorKey || round.lastOpenedDoorKey || ''} บนจอหลัก (หยุดเวลาชั่วคราว)`}
                 </div>
                 <p className="text-xs text-slate-200 mt-0.5">
                   {round.pollMinePendingQuestionEnd
                     ? 'ครบเงื่อนไขจบข้อนี้แล้ว — กดปุ่มด้านขวาเพื่อเปิดเฉลยอันดับทั้งหมดบนจอใหญ่'
-                    : `กดปุ่มด้านขวาเพื่อปิดหน้าเฉลยและเปิดคิวให้ทีมถัดไปตอบ (${round.durationSeconds || 25} วินาที)`}
+                    : `กดปุ่มด้านขวาเพื่อปิดหน้าเฉลยและเปิดคิวให้แก๊งถัดไปตอบ (${round.durationSeconds || 25} วินาที)`}
                 </p>
               </div>
               <SafeActionButton
@@ -577,7 +577,7 @@ export const Game1DoorsWorkspace: React.FC<Game1DoorsWorkspaceProps> = ({
               >
                 {round.pollMinePendingQuestionEnd
                   ? '▶ เฉลยอันดับทั้งหมด'
-                  : '▶ คิวทีมถัดไป (Next Team)'}
+                  : '▶ คิวแก๊งถัดไป (Next Team)'}
               </SafeActionButton>
             </div>
           )}
@@ -586,7 +586,7 @@ export const Game1DoorsWorkspace: React.FC<Game1DoorsWorkspaceProps> = ({
           {isOnAir && subRound === 'SUB2_AUCTION' && (
             <div className="rounded-xl bg-amber-950/60 border border-amber-400/60 p-3 flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs font-bold text-amber-200">
-                🔨 รอบประมูลชิงสิทธิ์: เมื่อทุกทีมเสนอราคาเสร็จ กดปุ่มนี้เพื่อตัดสินผู้ชนะประมูล
+                🔨 รอบประมูลชิงสิทธิ์: เมื่อทุกแก๊งเสนอราคาเสร็จ กดปุ่มนี้เพื่อตัดสินผู้ชนะประมูล
               </span>
               <SafeActionButton
                 type="button"
@@ -792,7 +792,7 @@ export const Game1DoorsWorkspace: React.FC<Game1DoorsWorkspaceProps> = ({
                   <span className="text-xs font-black text-amber-300">
                     {subRound === 'SUB3_POLARITY'
                       ? '🔥 แผงควบคุมคบเพลิง & สถานะรอบตัดสิน (ไล่จาก #12 ลงไป)'
-                      : '🔥 แผงควบคุมคบเพลิงประจำทีม (Game 1 คบเพลิง & จุดไฟคืนชีพ)'}
+                      : '🔥 แผงควบคุมคบเพลิงประจำแก๊ง (Game 1 คบเพลิง & จุดไฟคืนชีพ)'}
                   </span>
                   <span className="text-[10px] font-mono text-slate-400">
                     {subRound === 'SUB3_POLARITY'
@@ -1289,7 +1289,7 @@ export const Game1DoorsWorkspace: React.FC<Game1DoorsWorkspaceProps> = ({
                 <Game1TurnOrderStrip round={round} teams={teams} />
                 {activeTurnTeamId && (
                   <span className="px-3 py-1 rounded-lg bg-emerald-500/20 border border-emerald-400 text-emerald-200 font-black">
-                    🎯 คิวปัจจุบัน: Team {teams[activeTurnTeamId]?.number} ({teams[activeTurnTeamId]?.name})
+                    🎯 คิวปัจจุบัน: แก๊ง {teams[activeTurnTeamId]?.number} ({teams[activeTurnTeamId]?.name})
                   </span>
                 )}
               </div>
@@ -1326,7 +1326,7 @@ export const Game1DoorsWorkspace: React.FC<Game1DoorsWorkspaceProps> = ({
               {round.status === 'ACTIVE' && activeTurnTeamId && (
                 <div className="space-y-1.5 pt-1 border-t border-slate-800">
                   <div className="text-[11px] font-bold text-slate-400">
-                    🎛️ กดเลือกประตูแทน Team {teams[activeTurnTeamId]?.number} (Proxy Pick):
+                    🎛️ กดเลือกประตูแทนแก๊ง {teams[activeTurnTeamId]?.number} (Proxy Pick):
                   </div>
                   <div className="grid grid-cols-6 sm:grid-cols-12 gap-1.5">
                     {activeChoices.map((c, idx) => (

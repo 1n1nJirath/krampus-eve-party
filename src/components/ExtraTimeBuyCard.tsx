@@ -62,7 +62,7 @@ export const ExtraTimeBuyCard: React.FC<{ teamId: TeamId }> = ({ teamId }) => {
           <div>
             <div className="kp-h text-lg kp-hl">⏰ หมดเวลา! ขอเวลาเพิ่มไหม?</div>
             <div className="text-xs font-bold kp-ink">
-              ข้าขายให้ทีมเดียว ใครกดก่อนได้ก่อน~
+              ข้าขายให้แก๊งเดียว ใครกดก่อนได้ก่อน~
             </div>
           </div>
           <div

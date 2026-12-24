@@ -90,7 +90,7 @@ export function describeStateStageLabel(state: KrampusGameState): string {
           : sub === 'DOORS_SUB3_ORDER'
             ? '1.3 (เรียงลำดับ)'
             : '';
-    return `ห้อง 1 · โถงประตู ${subLabel}`.trim();
+    return `ห้อง 1 · โถงสิบสองประตู ${subLabel}`.trim();
   }
   if (stage === 'TIMEJINX') {
     const sub = state.round.chronoSubRound;
@@ -102,13 +102,13 @@ export function describeStateStageLabel(state: KrampusGameState): string {
           : sub === 'CHRONO_SUB3_CHAIRS'
             ? '2.3'
             : '';
-    return `ห้อง 2 · โรงหนังย้อนเวลา ${subLabel}`.trim();
+    return `ห้อง 2 · โรงหนังผีสิง ${subLabel}`.trim();
   }
   if (stage === 'QUIXORT') {
     const tf = state.round.toyFactory;
     const r = tf?.roundNumber ?? 1;
     const p = tf?.phase ?? 'ROLE_ANNOUNCE';
-    return `ห้อง 3 · โรงงานของเล่น (รอบ ${r} · ${p})`;
+    return `ห้อง 3 · โรงงานของเล่นต้องสาป (รอบ ${r} · ${p})`;
   }
   if (stage === 'TRIVIA_MURDER') {
     const lm = state.round.lastMan;
@@ -508,7 +508,7 @@ export function parseAndSanitizeImportedBackup(
     // Verify all 4 teams exist after sanitization
     for (const tid of TEAM_ORDER) {
       if (!sanitized.teams[tid as TeamId]) {
-        return { ok: false, error: `ข้อมูลทีม ${tid} ไม่สมบูรณ์` };
+        return { ok: false, error: `ข้อมูลแก๊ง ${tid} ไม่สมบูรณ์` };
       }
     }
     return {

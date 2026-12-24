@@ -31,21 +31,21 @@ const WORLD_STAGES: Array<{
     stage: 'POLL_MINE',
     tab: 'GAME1',
     icon: '🚪',
-    title: 'ห้อง 1: โถงประตู 12 บาน',
+    title: 'ห้อง 1: โถงสิบสองประตู',
     desc: 'The Poll Mine (3 ข้อออนไลน์)',
   },
   {
     stage: 'TIMEJINX',
     tab: 'GAME2',
     icon: '⏳',
-    title: 'ห้อง 2: โรงหนังย้อนเวลา',
+    title: 'ห้อง 2: โรงหนังผีสิง',
     desc: '2.1 คลาสสิก / 2.2 วงล้อกับดัก / 2.3 เก้าอี้ดนตรี',
   },
   {
     stage: 'QUIXORT',
     tab: 'GAME3',
     icon: '⚙️',
-    title: 'ห้อง 3: โรงงานของเล่น',
+    title: 'ห้อง 3: โรงงานของเล่นต้องสาป',
     desc: 'เรียงลำดับ 12 ชิ้น 4 รอบ + ⚙️ ดับไฟนาฬิกา',
   },
   {
@@ -53,7 +53,7 @@ const WORLD_STAGES: Array<{
     tab: 'GAME4',
     icon: '💀',
     title: 'ห้อง 4: ลานประหาร & บันได 25 ขั้น',
-    desc: '5 รอบมินิเกมห้ามซ้ำ + ไต่บันไดสู่บัลลังก์',
+    desc: '5 รอบมินิเกมห้ามซ้ำ + ไต่บันไดสู่บัลลังก์ข้า',
   },
 ];
 
@@ -129,7 +129,7 @@ export const LobbyWorkspace: React.FC<LobbyWorkspaceProps> = ({
 
   const stage0Phases = [
     { id: 'AUCTION', label: '1. ประมูลเอลฟ์' },
-    { id: 'LOCK', label: '2. ลงชื่อและล็อกทีม' },
+    { id: 'LOCK', label: '2. ลงชื่อและล็อกแก๊ง' },
     { id: 'CASTLE', label: '3. หน้าปราสาท 4 มาสคอต' },
     { id: 'HALL', label: '4. เปิดประตูคฤหาสน์' },
   ];
@@ -141,9 +141,9 @@ export const LobbyWorkspace: React.FC<LobbyWorkspaceProps> = ({
 
   if (round.gameStage === 'LOBBY') {
     if (isAuctionOver && !state.isProfileLocked) {
-      nextLabel = '🔒 2. ล็อกรายชื่อทีม';
+      nextLabel = '🔒 2. ล็อกรายชื่อแก๊ง';
       nextAction = () => setProfileLocked(true);
-      if (regCount < 4) confirmWarning = `ลงทะเบียนแล้ว ${regCount}/4 ทีม`;
+      if (regCount < 4) confirmWarning = `ลงทะเบียนแล้ว ${regCount}/4 แก๊ง`;
     } else if (isAuctionOver) {
       nextLabel = '🏰 3. เริ่มเกม (ขึ้นหน้าปราสาท 4 มาสคอต)';
       nextAction = () => startMansionGame();
@@ -159,14 +159,14 @@ export const LobbyWorkspace: React.FC<LobbyWorkspaceProps> = ({
       nextLabel = isDrawSpinning
         ? '🎲 กำลังสุ่ม...'
         : getTeamsWithoutElf(state).length === 1
-        ? `🤝 ยก${elfName}ให้ทีมสุดท้าย (${ELF_START_PRICE} ฿)`
+        ? `🤝 ยก${elfName}ให้แก๊งสุดท้าย (${ELF_START_PRICE} ฿)`
         : `🔔 เปิดประมูล${elfName}`;
       nextAction = () => runElfAuction('OPEN');
     } else if (auction.phase === 'BIDDING') {
       nextDisabled = auction.countdownEndsAt !== null;
       nextLabel = nextDisabled ? '⏳ กำลังนับ มีคนบิดจะนับใหม่เอง' : '⏳ นับถอยหลัง 5 วินาที';
       nextAction = () => runElfAuction('COUNTDOWN');
-      if (!auction.leader) confirmWarning = 'ยังไม่มีใครบิด ถ้านับจนหมดเอลฟ์จะเลือกทีมเอง';
+      if (!auction.leader) confirmWarning = 'ยังไม่มีใครบิด ถ้านับจนหมดเอลฟ์จะเลือกแก๊งเอง';
     } else if (auction.phase === 'SOLD') {
       const remaining = getUnsoldElves(auction).length;
       nextLabel = remaining ? `🎲 สุ่มเอลฟ์ตัวต่อไป (เหลือ ${remaining})` : '📜 สรุปว่าใครได้เอลฟ์ตัวไหน';
@@ -174,7 +174,7 @@ export const LobbyWorkspace: React.FC<LobbyWorkspaceProps> = ({
     } else {
       nextLabel = state.isProfileLocked
         ? '🏰 3. เริ่มเกม (ขึ้นหน้าปราสาท 4 มาสคอต)'
-        : '📝 2. ให้เอลฟ์สแกน QR ลงชื่อทีม';
+        : '📝 2. ให้เอลฟ์สแกน QR ลงชื่อแก๊ง';
       nextAction = () => runElfAuction('LEAVE');
     }
   } else if (isAtCastleFront) {
@@ -250,7 +250,7 @@ export const LobbyWorkspace: React.FC<LobbyWorkspaceProps> = ({
         onNext={nextAction}
         nextDisabled={nextDisabled}
         confirmWarning={confirmWarning}
-        statusBadge={`ลงทะเบียน ${regCount}/4 ทีม`}
+        statusBadge={`ลงทะเบียน ${regCount}/4 แก๊ง`}
         extraRight={
           <div className="flex items-center gap-1.5">
             <button
@@ -259,7 +259,7 @@ export const LobbyWorkspace: React.FC<LobbyWorkspaceProps> = ({
               className="min-h-[44px] px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-amber-300 border border-amber-500/40 font-black text-xs flex items-center gap-1.5 cursor-pointer"
             >
               <QrCode className="w-3.5 h-3.5" />
-              <span>QR 4 ทีม</span>
+              <span>QR 4 แก๊ง</span>
             </button>
             <button
               type="button"
@@ -271,7 +271,7 @@ export const LobbyWorkspace: React.FC<LobbyWorkspaceProps> = ({
               }`}
             >
               {state.isProfileLocked ? <Lock className="w-3.5 h-3.5" /> : <Unlock className="w-3.5 h-3.5" />}
-              <span>{state.isProfileLocked ? 'ปลดล็อกทีม' : 'ล็อกทีม'}</span>
+              <span>{state.isProfileLocked ? 'ปลดล็อกแก๊ง' : 'ล็อกแก๊ง'}</span>
             </button>
           </div>
         }
@@ -283,7 +283,7 @@ export const LobbyWorkspace: React.FC<LobbyWorkspaceProps> = ({
       <div className="rounded-2xl bg-slate-900 border border-slate-800 p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-sm font-black text-white">
-            📋 สถานะการเชื่อมต่อ &amp; ลงทะเบียน 4 ทีม (คลิกเพื่อสลับสถานะลงทะเบียน)
+            📋 สถานะการเชื่อมต่อ &amp; ลงทะเบียน 4 แก๊ง (คลิกเพื่อสลับสถานะลงทะเบียน)
           </h2>
           <div className="flex items-center gap-2">
             <button
@@ -318,7 +318,7 @@ export const LobbyWorkspace: React.FC<LobbyWorkspaceProps> = ({
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-mono font-black text-amber-400">
-                    TEAM {t.number} {t.icon}
+                    แก๊ง {t.number} {t.icon}
                   </span>
                   <span className="text-[11px] font-bold">
                     {isOnline ? '🟢 เชื่อมต่อแล้ว' : '🔴 รอเชื่อมต่อ'}

@@ -212,7 +212,7 @@ export const Game3ToyFactoryWorkspace: React.FC<Game3ToyFactoryWorkspaceProps> =
             <div className="rounded-2xl bg-purple-950/35 border-2 border-purple-400/60 p-6 flex flex-wrap items-center justify-between gap-4">
               <div>
                 <div className="text-base font-black text-white">
-                  พร้อมเริ่มเกมที่ 3: สุ่มจับคู่ทีมจัดเรียง vs ทีมถือข้อมูล (4 รอบ)
+                  พร้อมเริ่มเกมที่ 3: สุ่มจับคู่แก๊งจัดเรียง vs แก๊งถือข้อมูล (4 รอบ)
                 </div>
                 <p className="text-xs text-slate-300 mt-1">
                   กดปุ่มด้านขวาเพื่อสุ่มจับคู่ 4 รอบ และเข้าสู่โหมด 🟡 STANDBY (ล็อกปุ่มเลือกหัวข้อไว้จนกว่า Host จะกดเริ่ม)
@@ -235,22 +235,22 @@ export const Game3ToyFactoryWorkspace: React.FC<Game3ToyFactoryWorkspaceProps> =
               <div className="flex flex-wrap items-center gap-2 text-xs">
                 <span className="px-2.5 py-1.5 rounded-xl bg-sky-950 border border-sky-400/50 text-sky-200 font-black inline-flex items-center gap-1.5">
                   <img src={`/art/char-${((teams[pair.sortingTeamId].number - 1) % 4) + 1}.png`} alt="" className="w-5 h-5 object-contain" />
-                  🎯 ทีมเลือกกล่อง: Team {teams[pair.sortingTeamId].number}
+                  🎯 แก๊งเลือกกล่อง: แก๊ง {teams[pair.sortingTeamId].number}
                 </span>
                 <span className="px-2.5 py-1.5 rounded-xl bg-amber-950 border border-amber-500/50 text-amber-200 font-black inline-flex items-center gap-1.5">
                   <img src={`/art/char-${((teams[pair.holdingTeamId].number - 1) % 4) + 1}.png`} alt="" className="w-5 h-5 object-contain" />
-                  🃏 ทีมถือคำตอบ: Team {teams[pair.holdingTeamId].number}
+                  🃏 แก๊งถือคำตอบ: แก๊ง {teams[pair.holdingTeamId].number}
                 </span>
                 <span className="px-2.5 py-1.5 rounded-xl bg-emerald-950 border border-emerald-500/50 text-emerald-200 font-black inline-flex items-center gap-1.5">
                   <img src={`/art/char-${((teams[pair.sortingTeamId].number - 1) % 4) + 1}.png`} alt="" className="w-5 h-5 object-contain" />
-                  🧩 ทีมเรียง: Team {teams[pair.sortingTeamId].number}
+                  🧩 แก๊งเรียง: แก๊ง {teams[pair.sortingTeamId].number}
                 </span>
                 <span className="px-2.5 py-1.5 rounded-xl bg-rose-950 border border-rose-500/50 text-rose-200 font-black inline-flex items-center gap-1.5">
-                  😈 ทีมแกล้ง (⚙️ ดับไฟ):{' '}
+                  😈 แก๊งแกล้ง (⚙️ ดับไฟ):{' '}
                   {TEAM_ORDER.filter(
                     (tid) => tid !== pair.sortingTeamId && tid !== pair.holdingTeamId
                   )
-                    .map((tid) => `Team ${teams[tid].number}`)
+                    .map((tid) => `แก๊ง ${teams[tid].number}`)
                     .join(', ')}
                 </span>
               </div>
@@ -285,13 +285,13 @@ export const Game3ToyFactoryWorkspace: React.FC<Game3ToyFactoryWorkspaceProps> =
                     {isBlackoutActive
                       ? '⚙️ Blackout Active — ซ่อนหัก -10 วิ'
                       : tf.lastBlackoutTeamId === 'KRAMPUS'
-                      ? 'ไม่มีทีมกด ครามปุสดับไฟเองแล้ว'
-                      : `ดับไฟใช้แล้ว ${(tf.blackoutUsedByTeams || []).length}/2 ทีม`}
+                      ? 'ไม่มีแก๊งกด ครามปุสดับไฟเองแล้ว'
+                      : `ดับไฟใช้แล้ว ${(tf.blackoutUsedByTeams || []).length}/2 แก๊ง`}
                   </span>
                 </span>
                 {tf.phase === 'ACTION' && (
                   <span className="px-2 py-0.5 rounded font-bold bg-slate-800 text-slate-300">
-                    📱 ทีมแกล้งส่งลำดับแล้ว {Object.keys(tf.saboteurSubmissions || {}).length}/2 ทีม
+                    📱 แก๊งแกล้งส่งลำดับแล้ว {Object.keys(tf.saboteurSubmissions || {}).length}/2 แก๊ง
                   </span>
                 )}
 
@@ -340,7 +340,7 @@ export const Game3ToyFactoryWorkspace: React.FC<Game3ToyFactoryWorkspaceProps> =
                   g3NextLabel = '▶ ปลดล็อกให้เลือกกล่องปริศนา';
                   g3NextAction = startTimer;
                 } else {
-                  g3NextLabel = '⏳ รอทีมเรียงเลือกกล่อง 1–6...';
+                  g3NextLabel = '⏳ รอแก๊งเรียงเลือกกล่อง 1–6...';
                   g3NextAction = () => {};
                 }
               } else if (tf.phase === 'TOPIC_REVEAL') {
@@ -412,13 +412,13 @@ export const Game3ToyFactoryWorkspace: React.FC<Game3ToyFactoryWorkspaceProps> =
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
                   <div className="rounded-xl bg-sky-950/50 border border-sky-500/40 p-2.5 text-sky-200 font-bold">
-                    🧩 ทีมเรียงหน้าเวที: {teams[pair.sortingTeamId]?.icon} {teams[pair.sortingTeamId]?.name}
+                    🧩 แก๊งเรียงหน้าเวที: {teams[pair.sortingTeamId]?.icon} {teams[pair.sortingTeamId]?.name}
                   </div>
                   <div className="rounded-xl bg-amber-950/50 border border-amber-500/40 p-2.5 text-amber-200 font-bold">
-                    🃏 ทีมถือคำตอบ: {teams[pair.holdingTeamId]?.icon} {teams[pair.holdingTeamId]?.name}
+                    🃏 แก๊งถือคำตอบ: {teams[pair.holdingTeamId]?.icon} {teams[pair.holdingTeamId]?.name}
                   </div>
                   <div className="rounded-xl bg-rose-950/50 border border-rose-500/40 p-2.5 text-rose-200 font-bold">
-                    😈 ทีมแกล้ง:{' '}
+                    😈 แก๊งแกล้ง:{' '}
                     {TEAM_ORDER.filter((t) => t !== pair.sortingTeamId && t !== pair.holdingTeamId)
                       .map((t) => `${teams[t]?.icon} ${teams[t]?.name}`)
                       .join(' · ')}
@@ -434,8 +434,8 @@ export const Game3ToyFactoryWorkspace: React.FC<Game3ToyFactoryWorkspaceProps> =
                     <EyeOff className="w-4 h-4 text-amber-400" />
                     <span className="text-xs font-black text-amber-300">
                       {isStandbyTopicSelect
-                        ? '🟡 STANDBY — กด Step 2 เพื่อให้ทีมจัดเรียงเห็น & เลือกชุดข้อมูล'
-                        : '🟢 ปลดล็อกแล้ว — รอทีมจัดเรียงเลือกบนมือถือ (หรือ Host กดเลือกแทนด้านล่าง)'}
+                        ? '🟡 STANDBY — กด Step 2 เพื่อให้แก๊งจัดเรียงเห็น & เลือกชุดข้อมูล'
+                        : '🟢 ปลดล็อกแล้ว — รอแก๊งจัดเรียงเลือกบนมือถือ (หรือ Host กดเลือกแทนด้านล่าง)'}
                     </span>
                   </div>
                 </div>
@@ -565,7 +565,7 @@ export const Game3ToyFactoryWorkspace: React.FC<Game3ToyFactoryWorkspaceProps> =
               <div className="rounded-2xl bg-slate-900 border border-amber-500/50 p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-sm font-black text-amber-300">
-                    📋 ตรวจคำตอบเรียงจากบนลงล่าง (#1 ➔ #{tf.revealSlots.length}) • ถูก {score.correctCount} ช่อง • ผิด {score.wrongCount} ช่อง{score.unjudgedCount === 0 ? ` • ทีมเรียง +${score.sortingReward} ฿ • ทีมถือคำตอบ +${score.holdingReward} ฿` : ''}{score.isHoldingCursed ? ' (ทีมถือคำตอบติดคำสาป)' : ''}
+                    📋 ตรวจคำตอบเรียงจากบนลงล่าง (#1 ➔ #{tf.revealSlots.length}) • ถูก {score.correctCount} ช่อง • ผิด {score.wrongCount} ช่อง{score.unjudgedCount === 0 ? ` • แก๊งเรียง +${score.sortingReward} ฿ • แก๊งถือคำตอบ +${score.holdingReward} ฿` : ''}{score.isHoldingCursed ? ' (แก๊งถือคำตอบติดคำสาป)' : ''}
                   </span>
                   <div className="flex flex-wrap items-center gap-2">
                     {activeDs && (

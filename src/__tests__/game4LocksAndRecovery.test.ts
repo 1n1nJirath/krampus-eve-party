@@ -36,7 +36,7 @@ import {
 
 function makeGame4BaseState(): KrampusGameState {
   const base = structuredClone(INITIAL_GAME_STATE);
-  base.teams.team1.name = 'ทีมหิมะแดง';
+  base.teams.team1.name = 'แก๊งหิมะแดง';
   base.teams.team1.coins = 1450;
   base.teams.team1.shields = 2;
   base.teams.team2.coins = 900;
@@ -238,7 +238,7 @@ describe('Emergency Recovery & Safe Mode Helpers', () => {
     expect(hubState.round.gameStage).toBe('LOBBY');
     expect(hubState.storySlideIndex).toBe(1);
     expect(hubState.round.isTimerRunning).toBe(false);
-    expect(hubState.teams.team1.name).toBe('ทีมหิมะแดง');
+    expect(hubState.teams.team1.name).toBe('แก๊งหิมะแดง');
     expect(hubState.teams.team1.coins).toBe(1450);
     expect(hubState.teams.team1.shields).toBe(2);
     expect(hubState.round.lastMan?.teamStates.team2.hearts).toBe(2);
@@ -294,7 +294,7 @@ describe('Emergency Recovery & Safe Mode Helpers', () => {
     const imported = parseAndSanitizeImportedBackup(json, s1);
     expect(imported.ok).toBe(true);
     if (imported.ok) {
-      expect(imported.state.teams.team1.name).toBe('ทีมหิมะแดง');
+      expect(imported.state.teams.team1.name).toBe('แก๊งหิมะแดง');
       expect(imported.state.teams.team1.coins).toBe(1450);
     }
 

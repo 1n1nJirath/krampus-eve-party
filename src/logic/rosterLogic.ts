@@ -90,16 +90,16 @@ export function formatMemberTag(
 function parseTeamToken(raw: string): TeamId | null {
   const clean = raw.trim().toLowerCase();
   if (!clean) return null;
-  if (clean === '1' || clean === 'team1' || clean === 'team 1' || clean === 'กลุ่ม 1' || clean === 'กลุ่ม1') {
+  if (clean === '1' || clean === 'team1' || clean === 'team 1' || clean === 'แก๊ง 1' || clean === 'กลุ่ม 1' || clean === 'กลุ่ม1') {
     return 'team1';
   }
-  if (clean === '2' || clean === 'team2' || clean === 'team 2' || clean === 'กลุ่ม 2' || clean === 'กลุ่ม2') {
+  if (clean === '2' || clean === 'team2' || clean === 'team 2' || clean === 'แก๊ง 2' || clean === 'กลุ่ม 2' || clean === 'กลุ่ม2') {
     return 'team2';
   }
-  if (clean === '3' || clean === 'team3' || clean === 'team 3' || clean === 'กลุ่ม 3' || clean === 'กลุ่ม3') {
+  if (clean === '3' || clean === 'team3' || clean === 'team 3' || clean === 'แก๊ง 3' || clean === 'กลุ่ม 3' || clean === 'กลุ่ม3') {
     return 'team3';
   }
-  if (clean === '4' || clean === 'team4' || clean === 'team 4' || clean === 'กลุ่ม 4' || clean === 'กลุ่ม4') {
+  if (clean === '4' || clean === 'team4' || clean === 'team 4' || clean === 'แก๊ง 4' || clean === 'กลุ่ม 4' || clean === 'กลุ่ม4') {
     return 'team4';
   }
   return null;

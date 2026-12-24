@@ -30,7 +30,7 @@ const EVENT_VISUAL_SPECS: Record<ChronoBrutalEventId, EventVisualSpec> = {
   MIRROR_CURSE: {
     timingLabel: 'ข้าจับได้ใบนี้ ใช้ตอนปากับดัก',
     cleanTitle: 'คำสาปสะท้อนกลับ',
-    leadText: 'ปาใส่ทีมเดียวกันตั้งแต่ 3 ลูก ',
+    leadText: 'ปาใส่แก๊งเดียวกันตั้งแต่ 3 ลูก ',
     penaltyHighlight: 'เด้งกลับมาหาคนปา 1 ลูก โล่ก็กันไม่อยู่!',
     krampusSpeech: 'แค้นมากระวังเข้าตัวนะ~',
   },
@@ -44,7 +44,7 @@ const EVENT_VISUAL_SPECS: Record<ChronoBrutalEventId, EventVisualSpec> = {
   HOARDER_TAX: {
     timingLabel: 'ข้าจับได้ใบนี้ โดนเดี๋ยวนี้เลย!',
     cleanTitle: 'ภาษีคนตุนของ',
-    leadText: 'ทีมไหนมีกับดักกับโล่รวมกันเกิน 8 ชิ้น ',
+    leadText: 'แก๊งไหนมีกับดักกับโล่รวมกันเกิน 8 ชิ้น ',
     penaltyHighlight: 'ข้าริบ 2 ชิ้น!',
     krampusSpeech: 'หวงของนักใช่ไหม~',
   },
@@ -58,14 +58,14 @@ const EVENT_VISUAL_SPECS: Record<ChronoBrutalEventId, EventVisualSpec> = {
   RICHEST_TARGET: {
     timingLabel: 'ข้าจับได้ใบนี้ ใช้ตอนปากับดัก',
     cleanTitle: 'หมายหัวคนรวย',
-    leadText: 'ทีมที่รวยที่สุด ถ้ารวยเท่ากันก็โดนหมด ',
+    leadText: 'แก๊งที่รวยที่สุด ถ้ารวยเท่ากันก็โดนหมด ',
     penaltyHighlight: 'ข้อนี้ห้ามยกโล่!',
     krampusSpeech: 'รวยแล้วต้องใจกล้าสิ~',
   },
   KRAMPUS_REDISTRIBUTION: {
     timingLabel: 'ข้าจับได้ใบนี้ โดนเดี๋ยวนี้เลย!',
     cleanTitle: 'ปล้นคนรวยแจกคนจน',
-    leadText: 'ถ้าทีมของเยอะสุดมีมากกว่าทีมของน้อยสุดตั้งแต่ 5 ชิ้น ',
+    leadText: 'ถ้าแก๊งของเยอะสุดมีมากกว่าแก๊งของน้อยสุดตั้งแต่ 5 ชิ้น ',
     penaltyHighlight: 'ต้องแบ่งให้ 2 ชิ้น!',
     krampusSpeech: 'ข้าใจดี แบ่งให้คนจนบ้าง~',
   },
@@ -79,7 +79,7 @@ const EVENT_VISUAL_SPECS: Record<ChronoBrutalEventId, EventVisualSpec> = {
   TRAP_SWAP: {
     timingLabel: 'ข้าจับได้ใบนี้ โดนเดี๋ยวนี้เลย!',
     cleanTitle: 'สลับกระเป๋ากับดัก',
-    leadText: 'ทีมที่มีกับดักเยอะสุดกับน้อยสุด ',
+    leadText: 'แก๊งที่มีกับดักเยอะสุดกับน้อยสุด ',
     penaltyHighlight: 'ต้องสลับกับดักกันเดี๋ยวนี้!',
     krampusSpeech: 'อุตส่าห์เก็บมาตั้งนาน~',
   },
@@ -105,9 +105,9 @@ interface EventScene {
 
 const EVENT_SCENES: Record<ChronoBrutalEventId, EventScene> = {
   MIRROR_CURSE: {
-    from: { character: 1, caption: 'Team 1 ปา 3 ลูก', tokens: ['bomb', 'bomb', 'bomb'] },
-    arrows: [{ text: 'Team 2 โดน 2 ลูก' }, { text: 'ลูกที่ 3 เด้งกลับ!', isBack: true, isBad: true }],
-    to: { character: 2, caption: 'Team 2', tokens: ['bomb', 'bomb'] },
+    from: { character: 1, caption: 'แก๊ง 1 ปา 3 ลูก', tokens: ['bomb', 'bomb', 'bomb'] },
+    arrows: [{ text: 'แก๊ง 2 โดน 2 ลูก' }, { text: 'ลูกที่ 3 เด้งกลับ!', isBack: true, isBad: true }],
+    to: { character: 2, caption: 'แก๊ง 2', tokens: ['bomb', 'bomb'] },
   },
   MANDATORY_MAYHEM: {
     from: { character: 1, caption: 'มีตั้ง 3 ลูก', tokens: ['bomb', 'bomb', 'bomb'] },
@@ -137,12 +137,12 @@ const EVENT_SCENES: Record<ChronoBrutalEventId, EventScene> = {
   RICHEST_TARGET: {
     from: { character: 1, caption: 'รวยที่สุด ห้ามยกโล่!', tokens: ['banned'] },
     arrows: [{ text: 'ปาใส่ได้เต็มที่เลย!', isBack: true, isBad: true }],
-    to: { character: 2, caption: 'ทีมอื่น', tokens: ['bomb', 'bomb'] },
+    to: { character: 2, caption: 'แก๊งอื่น', tokens: ['bomb', 'bomb'] },
   },
   KRAMPUS_REDISTRIBUTION: {
-    from: { character: 1, caption: 'ทีมของเยอะสุด', tokens: ['bomb', 'bomb', 'bomb', 'shield', 'shield'] },
+    from: { character: 1, caption: 'แก๊งของเยอะสุด', tokens: ['bomb', 'bomb', 'bomb', 'shield', 'shield'] },
     arrows: [{ text: 'ต้องแบ่ง 2 ชิ้น!' }],
-    to: { character: 2, caption: 'ทีมของน้อยสุด' },
+    to: { character: 2, caption: 'แก๊งของน้อยสุด' },
   },
   DOUBLE_BLOOD: {
     from: { character: 1, caption: 'โดนแล้วทายพลาด', tokens: ['bomb'] },

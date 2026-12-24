@@ -581,7 +581,7 @@ export function computeRoundScoring(
       nextChoices = nextChoices.map((c) => ({ ...c, isOpened: true }));
       if (Object.keys(subs).length === 0) {
         return {
-          summary: ['เปิดเฉลยเก้าอี้บนจอใหญ่แล้ว — เลือกทีมบนเก้าอี้แล้วกดคำนวณคะแนนได้ทันที'],
+          summary: ['เปิดเฉลยเก้าอี้บนจอใหญ่แล้ว — เลือกแก๊งบนเก้าอี้แล้วกดคำนวณคะแนนได้ทันที'],
           nextState: {
             ...prev,
             round: {
@@ -664,7 +664,7 @@ export function computeRoundScoring(
       }
       if (Object.keys(subs).length === 0) {
         return {
-          summary: ['เปิดเฉลยปีบนจอใหญ่แล้ว — เลือกทีมบนเก้าอี้ 1–10 แล้วกดคำนวณคะแนนได้ทันที'],
+          summary: ['เปิดเฉลยปีบนจอใหญ่แล้ว — เลือกแก๊งบนเก้าอี้ 1–10 แล้วกดคำนวณคะแนนได้ทันที'],
           nextState: {
             ...prev,
             round: {
@@ -786,10 +786,10 @@ export function computeRoundScoring(
         if (tid === r.activeTeamId) {
           if (quixortOutcome === 'PASS') {
             nextTeams[tid].coins += r.rewardCoins;
-            summary.push(`${nextTeams[tid].name} (ทีมลงสนาม): ภารกิจสำเร็จ (+${r.rewardCoins} เหรียญ)`);
+            summary.push(`${nextTeams[tid].name} (แก๊งลงสนาม): ภารกิจสำเร็จ (+${r.rewardCoins} เหรียญ)`);
           } else {
             nextTeams[tid].coins -= r.penaltyCoins;
-            summary.push(`${nextTeams[tid].name} (ทีมลงสนาม): ภารกิจล้มเหลว (-${r.penaltyCoins} เหรียญ)`);
+            summary.push(`${nextTeams[tid].name} (แก๊งลงสนาม): ภารกิจล้มเหลว (-${r.penaltyCoins} เหรียญ)`);
           }
           continue;
         }
@@ -892,7 +892,7 @@ function toCastleFront(prev: KrampusGameState): KrampusGameState {
       introStep: 'MANSION',
       status: 'IDLE',
       title: 'บทนำ · คืนคริสต์มาสอีฟ',
-      subtitle: 'เด็ก 4 ทีม หลงมาเจอคฤหาสน์กลางหิมะ',
+      subtitle: 'เด็กดื้อ 4 แก๊ง หลงมาเจอคฤหาสน์กลางหิมะ',
     },
   };
 }
@@ -910,7 +910,7 @@ function toLobby(prev: KrampusGameState): KrampusGameState {
       timerStartedAt: null,
       timerEndAt: null,
       title: 'THE KRAMPUS EVE - มหากาพย์การเอาชีวิตรอดในคืนคริสต์มาสอีฟ',
-      subtitle: 'รอ Sub-GM ประจำกลุ่มลงทะเบียนเข้าสู่คฤหาสน์ครามปุส...',
+      subtitle: 'รอ Sub-GM ประจำแก๊งลงทะเบียนเข้าสู่คฤหาสน์ครามปุส...',
     },
   };
 }
@@ -2000,13 +2000,13 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setActionSyncError('ข้าจำเครื่องนี้ไม่ได้ ขอสแกน QR ใหม่จากแอดมินนะ');
         triggerHaptic('ERROR');
       } else if (payload.reason === 'ALREADY_LOCKED') {
-        setActionSyncError('ทีมเจ้าตอบไปแล้ว เปลี่ยนใจไม่ได้แล้วนะ~');
+        setActionSyncError('แก๊งเจ้าตอบไปแล้ว เปลี่ยนใจไม่ได้แล้วนะ~');
         triggerHaptic('ERROR');
       } else if (payload.reason === 'PROFILE_LOCKED') {
         setActionSyncError('เกมเริ่มแล้ว ข้าไม่ให้เปลี่ยนชื่อแล้วนะ');
         triggerHaptic('ERROR');
       } else if (payload.reason === 'TEAM_NAME_TAKEN') {
-        setActionSyncError('ชื่อนี้มีทีมอื่นชิงไปแล้ว~ คิดชื่อใหม่มา');
+        setActionSyncError('ชื่อนี้มีแก๊งอื่นชิงไปแล้ว~ คิดชื่อใหม่มา');
         triggerHaptic('ERROR');
       } else if (payload.reason === 'ROUND_NOT_ACTIVE') {
         setActionSyncError('ตอนนี้ข้ายังไม่รับคำตอบ รอให้เวลาเดินก่อน~');
@@ -2016,7 +2016,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         requestManualSyncRef.current?.();
         triggerHaptic('ERROR');
       } else if (payload.reason === 'EXTRA_TIME_TAKEN') {
-        setActionSyncError('มีทีมอื่นซื้อเวลาตัดหน้าไปแล้ว~ เงินของพวกเจ้ายังอยู่ครบ');
+        setActionSyncError('มีแก๊งอื่นซื้อเวลาตัดหน้าไปแล้ว~ เงินของพวกเจ้ายังอยู่ครบ');
         triggerHaptic('ERROR');
       } else if (payload.reason === 'EXTRA_TIME_CLOSED') {
         setActionSyncError('ช้าไป ข้าเลิกขายเวลาแล้ว เงินของพวกเจ้ายังอยู่ครบ');
@@ -3043,12 +3043,12 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
           subtitle:
             resolvedStage === 'POLL_MINE'
               ? 'ด่านย่อยที่ 1: เปิดทางรอด — ค้นหาประตูอันดับ 1, 2 หรือ 3 (+300🪙 / พลาดเสีย -1🛡️)'
-              : 'ส่งคำตอบผ่านสมาร์ตโฟนประจำทีมก่อนหมดเวลา!',
+              : 'ส่งคำตอบผ่านสมาร์ตโฟนประจำแก๊งก่อนหมดเวลา!',
           questionText:
             params.questionText ||
             (params.inputMode === 'MODE_C_BUZZER'
               ? 'กดปุ่มกระดิ่งยักษ์ให้ไวที่สุดเมื่อเริ่มจับเวลา!'
-              : 'ดูโจทย์จาก GM ใหญ่ และกดส่งคำตอบผ่านมือถือประจำทีม!'),
+              : 'ดูโจทย์จาก GM ใหญ่ และกดส่งคำตอบผ่านมือถือประจำแก๊ง!'),
           choiceCount: count,
           choices,
           correctChoices: resolvedStage === 'POLL_MINE' ? ['A', 'B', 'C'] : ['A'],
@@ -4043,7 +4043,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
       for (const [tid, sub] of Object.entries(tf.saboteurSubmissions || {})) {
         if (sub?.rewardCoins) {
-          reason += ` • ${nameOf(tid as TeamId)} (ทีมแกล้งเรียงถูกครบ) +${sub.rewardCoins} ฿`;
+          reason += ` • ${nameOf(tid as TeamId)} (แก๊งแกล้งเรียงถูกครบ) +${sub.rewardCoins} ฿`;
         }
       }
 
@@ -4404,13 +4404,13 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
           }
           bestTeam = targetPool[Math.floor(Math.random() * targetPool.length)] || 'team1';
           bestBid = 0;
-          resultMsg = `⚠️ Coward's Tax! ไม่มีทีมใดประมูล (-100 ฿ ทุกทีมที่มีสิทธิ์) • สุ่มให้ ${nextTeams[bestTeam].name} เปิดประตูฟรี (ไม่ได้รางวัลเงิน)`;
+          resultMsg = `⚠️ Coward's Tax! ไม่มีแก๊งใดประมูล (-100 ฿ ทุกแก๊งที่มีสิทธิ์) • สุ่มให้ ${nextTeams[bestTeam].name} เปิดประตูฟรี (ไม่ได้รางวัลเงิน)`;
           tx = {
             id: `tx-coward-${Date.now()}`,
             timestamp: Date.now(),
             teamId: 'ALL',
             delta: -100,
-            reason: `Coward's Tax รอบ 2.${iter}: ไม่มีทีมใดประมูล (-100 ฿) • สุ่ม ${nextTeams[bestTeam].name} เปิดฟรี`,
+            reason: `Coward's Tax รอบ 2.${iter}: ไม่มีแก๊งใดประมูล (-100 ฿) • สุ่ม ${nextTeams[bestTeam].name} เปิดฟรี`,
             prevBalances,
           };
         } else {
@@ -4444,8 +4444,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
             cowardFreePick: isCowardTax,
             subRound2LockedTeamId: iter === 1 ? bestTeam : prev.round.subRound2LockedTeamId,
             subtitle: isCowardTax
-              ? `Coward's Tax รอบ 2.${iter}: ${nextTeams[bestTeam].name} ถูกสุ่มเปิดประตูฟรี (ไม่ได้เงินรางวัล) • ทีมอื่นแทงข้าง!`
-              : `ด่านย่อยที่ 2.${iter} (เลือกประตู & แทงข้าง): ${nextTeams[bestTeam].name} เลือกเปิดประตู 1 บาน • ทีมอื่นแทงว่ารอดหรือพัง!`,
+              ? `Coward's Tax รอบ 2.${iter}: ${nextTeams[bestTeam].name} ถูกสุ่มเปิดประตูฟรี (ไม่ได้เงินรางวัล) • แก๊งอื่นแทงข้าง!`
+              : `ด่านย่อยที่ 2.${iter} (เลือกประตู & แทงข้าง): ${nextTeams[bestTeam].name} เลือกเปิดประตู 1 บาน • แก๊งอื่นแทงว่ารอดหรือพัง!`,
             durationSeconds: SNAKE_DRAFT_TURN_SECONDS,
             timerStartedAt: now,
             timerEndAt: now + SNAKE_DRAFT_TURN_SECONDS * 1000,
@@ -5343,7 +5343,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
             gameStage: 'TRIVIA_MURDER',
             inputMode: 'MODE_A_CHOICE',
             title: getRoom4Label(rNum),
-            subtitle: 'ตอบถูกได้ 250 ฿ ถูกทีมเดียวได้ 500 ฿ ตอบผิดลงลานประหารนะ~',
+            subtitle: 'ตอบถูกได้ 250 ฿ ถูกแก๊งเดียวได้ 500 ฿ ตอบผิดลงลานประหารนะ~',
             questionText: q.questionText,
             choiceCount: 4,
             choices: q.choices.map((c) => ({
@@ -5596,7 +5596,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     soundFX.playCoinChange(false);
     commitState((prev) => ({
       ...prev,
-      krampusAlertMessage: '🗿 KRAMPUS มองอยู่! ทีมต้องสาปหยุดนิ่งเป็นรูปปั้น 3 วินาที!',
+      krampusAlertMessage: '🗿 KRAMPUS มองอยู่! แก๊งต้องสาปหยุดนิ่งเป็นรูปปั้น 3 วินาที!',
     }));
   }, [commitState]);
 
@@ -6611,7 +6611,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         ...createRoundFromPreset(bank.presets[0]),
         gameStage: 'LOBBY',
         title: 'THE KRAMPUS EVE - มหากาพย์การเอาชีวิตรอดในคืนคริสต์มาสอีฟ',
-        subtitle: 'รอ Sub-GM ประจำกลุ่มลงทะเบียนเข้าสู่คฤหาสน์ครามปุส...',
+        subtitle: 'รอ Sub-GM ประจำแก๊งลงทะเบียนเข้าสู่คฤหาสน์ครามปุส...',
       },
       teamSessionTokens: prev.teamSessionTokens ? createInitialTeamSessionTokens() : undefined,
       teamTokenLockEnabled: prev.teamTokenLockEnabled,

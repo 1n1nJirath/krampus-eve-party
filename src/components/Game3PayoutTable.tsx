@@ -39,8 +39,8 @@ export const Game3PayoutTable: React.FC<Game3PayoutTableProps> = ({ wrongCount, 
       <thead>
         <tr className="kp-hl">
           <th className="py-1.5 pl-2 text-left font-black">เรียงผิด</th>
-          <th className="py-1.5 text-right font-black">ทีมเรียงได้</th>
-          <th className="py-1.5 pr-2 text-right font-black">ทีมถือคำตอบได้</th>
+          <th className="py-1.5 text-right font-black">แก๊งเรียงได้</th>
+          <th className="py-1.5 pr-2 text-right font-black">แก๊งถือคำตอบได้</th>
         </tr>
       </thead>
       <tbody>

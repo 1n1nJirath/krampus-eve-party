@@ -50,7 +50,7 @@ export const CinemaRulesSlide: React.FC<{
 }> = ({ part, rules, onStartGame }) => (
   <CinemaHouse isOver className="cn-rules">
     <header>
-      <div className="cn-kicker">{rules.breadcrumb}</div>
+      {rules.breadcrumb && <div className="cn-kicker">{rules.breadcrumb}</div>}
       <h1>{rules.title}</h1>
       <p>{rules.subtitle}</p>
     </header>

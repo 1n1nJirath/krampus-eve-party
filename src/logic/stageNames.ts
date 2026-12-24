@@ -6,7 +6,7 @@
 export const ELF_AUCTION_LABEL = 'ลานประมูลเอลฟ์';
 
 const ROOM1 = 'โถงสิบสองประตู';
-const ROOM1_ROUNDS = ['เคาะเบา ๆ ก่อนนะ', 'ประตูเริ่มหิวแล้ว', 'ไฟใกล้หมดแล้วนะ~'] as const;
+export const ROOM1_ROUNDS = ['เคาะเบา ๆ ก่อนนะ', 'ประตูเริ่มหิวแล้ว', 'ไฟใกล้หมดแล้วนะ~'] as const;
 
 /** `questionNumber` is 1 to 3. */
 export function getRoom1Label(questionNumber: number): string {
@@ -57,8 +57,9 @@ export const ROOM_NAMES = {
   4: ROOM4,
 } as const;
 
-const STAIRS = 'บันไดสู่บัลลังก์ข้า';
-export const STAIRS_LABEL = `${STAIRS} · วิ่งสิ วิ่ง~`;
+export const STAIRS = 'บันไดสู่บัลลังก์ข้า';
+export const STAIRS_TAUNT = 'วิ่งสิ วิ่ง~';
+export const STAIRS_LABEL = `${STAIRS} · ${STAIRS_TAUNT}`;
 
 export function getStairsQuestionLabel(questionNumber: number): string {
   return `${STAIRS} · ข้อ ${questionNumber}`;

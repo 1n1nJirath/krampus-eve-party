@@ -65,7 +65,7 @@ export function applyLmsSoulSacrifice(next: KrampusGameState, teamId: TeamId, no
     ...(lms.soulSacrificeUsedRound || {}),
     [teamId]: lms.part1Round,
   };
-  pushLmsFeed(next, now, '💔', `Team ${team.number} ➔ ขายวิญญาณ -1 ❤️ (+${LMS_SELL_SOUL_COINS} ฿)`);
+  pushLmsFeed(next, now, '💔', `แก๊ง ${team.number} ➔ ขายวิญญาณ -1 ❤️ (+${LMS_SELL_SOUL_COINS} ฿)`);
   return true;
 }
 
@@ -103,7 +103,7 @@ export function applyLmsMiseryPull(
     next,
     now,
     '🪝',
-    `Team ${actorTeam.number} ➔ ลาก Team ${targetTeam.number} ลง`
+    `แก๊ง ${actorTeam.number} ➔ ลากแก๊ง ${targetTeam.number} ลง`
   );
   return true;
 }
@@ -150,10 +150,10 @@ export function applyLmsBuyItem(
         tTs.mirrorShield = false;
         buyerTs.activeCurse = curse;
         icon = '🪞';
-        msg = `Team ${tTeam.number} ➔ สะท้อนคำสาปใส่ Team ${buyerTeam.number}`;
+        msg = `แก๊ง ${tTeam.number} ➔ สะท้อนคำสาปใส่แก๊ง ${buyerTeam.number}`;
       } else {
         tTs.activeCurse = curse;
-        msg = `Team ${buyerTeam.number} ➔ สาป Team ${tTeam.number} (${curseMeta.name})`;
+        msg = `แก๊ง ${buyerTeam.number} ➔ สาปแก๊ง ${tTeam.number} (${curseMeta.name})`;
       }
     }
   } else if (itemId === 'SNIPER_SHOT' && targetTeamId && targetTeamId !== teamId) {
@@ -166,11 +166,11 @@ export function applyLmsBuyItem(
         buyerTs.hearts = Math.max(0, buyerTs.hearts - 1);
         if (buyerTs.hearts <= 0) buyerTs.isGhost = true;
         icon = '🪞';
-        msg = `Team ${tTeam.number} ➔ สะท้อนกระสุนใส่ Team ${buyerTeam.number}`;
+        msg = `แก๊ง ${tTeam.number} ➔ สะท้อนกระสุนใส่แก๊ง ${buyerTeam.number}`;
       } else {
         tTs.hearts = Math.max(0, tTs.hearts - 1);
         if (tTs.hearts <= 0) tTs.isGhost = true;
-        msg = `Team ${buyerTeam.number} ➔ ยิง Team ${tTeam.number}${
+        msg = `แก๊ง ${buyerTeam.number} ➔ ยิงแก๊ง ${tTeam.number}${
           tTs.isGhost ? ' (วิญญาณ)' : ''
         }`;
       }
@@ -178,7 +178,7 @@ export function applyLmsBuyItem(
   } else if (itemId === 'MIRROR_SHIELD' && !buyerTs.mirrorShield) {
     ok = true;
     buyerTs.mirrorShield = true;
-    msg = `Team ${buyerTeam.number} ➔ กางโล่กระจก`;
+    msg = `แก๊ง ${buyerTeam.number} ➔ กางโล่กระจก`;
   } else if (itemId === 'HELL_CHAINS' && lms.gameStock.HELL_CHAINS > 0) {
     ok = true;
     lms.gameStock.HELL_CHAINS -= 1;
@@ -189,21 +189,21 @@ export function applyLmsBuyItem(
         next.teams[tid].isInKillingFloor = true;
       }
     });
-    msg = `Team ${buyerTeam.number} ➔ ลากทุกทีมลงลานประหาร`;
+    msg = `แก๊ง ${buyerTeam.number} ➔ ลากทุกแก๊งลงลานประหาร`;
   } else if (itemId === 'EXECUTIONER_BRIBE' && buyerTs.inKillingFloor) {
     ok = true;
     buyerTs.inKillingFloor = false;
     buyerTeam.isInKillingFloor = false;
-    msg = `Team ${buyerTeam.number} ➔ จ่ายสินบนหนีขึ้นโซนปลอดภัย`;
+    msg = `แก๊ง ${buyerTeam.number} ➔ จ่ายสินบนหนีขึ้นโซนปลอดภัย`;
   } else if (itemId === 'REVIVE_POTION' && buyerTs.hearts < 4) {
     ok = true;
     buyerTs.hearts = Math.min(4, buyerTs.hearts + 1);
-    msg = `Team ${buyerTeam.number} ➔ ใช้ยาชุบชีวิต (+1 ❤️)`;
+    msg = `แก๊ง ${buyerTeam.number} ➔ ใช้ยาชุบชีวิต (+1 ❤️)`;
   } else if (itemId === 'JETPACK' && lms.gameStock.JETPACK > 0) {
     ok = true;
     lms.gameStock.JETPACK -= 1;
     buyerTs.jetpacks += 1;
-    msg = `Team ${buyerTeam.number} ➔ ซื้อพลุไอพ่น 🚀`;
+    msg = `แก๊ง ${buyerTeam.number} ➔ ซื้อพลุไอพ่น 🚀`;
   }
 
   if (!ok) return false;
@@ -281,7 +281,7 @@ export function applyLmsMinigameAction(
       next,
       now,
       outcome === 'SURVIVE' ? '💚' : '💀',
-      `Team ${teamNum} ➔ กงล้อตัดสิน: ${outcome === 'SURVIVE' ? 'รอด!' : 'ไม่รอด!'}`
+      `แก๊ง ${teamNum} ➔ กงล้อตัดสิน: ${outcome === 'SURVIVE' ? 'รอด!' : 'ไม่รอด!'}`
     );
   } else if (payload.subType === 'DEATH_DICE') {
     if (lms.krampusRolled) return false;
@@ -314,7 +314,7 @@ export function applyLmsMinigameAction(
       [teamId]: lane,
     };
     const teamNum = next.teams[teamId]?.number || 1;
-    pushLmsFeed(next, now, '🪜', `Team ${teamNum} ➔ เลือกบันไดช่องที่ ${lane}`);
+    pushLmsFeed(next, now, '🪜', `แก๊ง ${teamNum} ➔ เลือกบันไดช่องที่ ${lane}`);
   } else if (
     payload.subType === 'AMIDAKUJI_PLACE_RUNG' &&
     typeof payload.row === 'number' &&
@@ -337,7 +337,7 @@ export function applyLmsMinigameAction(
       next,
       now,
       '🌉',
-      `Team ${teamNum} ➔ วางสะพานขวางแถว ${payload.row + 1}`
+      `แก๊ง ${teamNum} ➔ วางสะพานขวางแถว ${payload.row + 1}`
     );
   } else if (
     payload.subType === 'DEATH_DICE_VOTE' &&
@@ -462,7 +462,7 @@ export function applyLmsPart1TriviaReveal(next: KrampusGameState, now: number): 
       next,
       now,
       '😈',
-      `Team ${next.teams[wrongLiving[0]].number} ➔ ตอบผิดทีมเดียว! ลากเพื่อนได้ 1 ทีม`
+      `แก๊ง ${next.teams[wrongLiving[0]].number} ➔ ตอบผิดแก๊งเดียว! ลากเพื่อนได้ 1 แก๊ง`
     );
   } else {
     lms.phase = 'PART1_TRIVIA_REVEAL';
@@ -473,7 +473,7 @@ export function applyLmsPart1TriviaReveal(next: KrampusGameState, now: number): 
       next,
       now,
       '👑',
-      `Team ${next.teams[correctLiving[0]].number} ➔ รอดทีมเดียวรับโบนัส x2 (+500 ฿)`
+      `แก๊ง ${next.teams[correctLiving[0]].number} ➔ รอดแก๊งเดียวรับโบนัส x2 (+500 ฿)`
     );
   }
 
@@ -503,14 +503,14 @@ export function applyLmsGreedTax(next: KrampusGameState, now: number): boolean {
   lms.greedTaxReport = report;
   lms.phase = 'PART1_GREED_TAX';
   next.round.title = 'ภาษีคนงกของ Krampus!';
-  next.round.subtitle = 'ทีมที่มีเงินเกิน 1,000 ฿ ถูกหักเงินครึ่งหนึ่งทันที!';
+  next.round.subtitle = 'แก๊งที่มีเงินเกิน 1,000 ฿ ถูกหักเงินครึ่งหนึ่งทันที!';
   pushLmsFeed(
     next,
     now,
     '💸',
     report.length > 0
       ? `Krampus เก็บภาษีคนงก! ${report.map((r) => `${next.teams[r.teamId].name} -${r.lost} ฿`).join(', ')}`
-      : 'ไม่มีทีมไหนถือเงินเกิน 1,000 ฿ — รอดภาษีคนงกทั้งหมด!'
+      : 'ไม่มีแก๊งไหนถือเงินเกิน 1,000 ฿ — รอดภาษีคนงกทั้งหมด!'
   );
   return true;
 }

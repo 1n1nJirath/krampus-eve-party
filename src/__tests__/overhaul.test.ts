@@ -130,7 +130,7 @@ describe('Suite: Overhaul Mechanics, Anonymization, Profile Lock & Low-Egress', 
     state.round.questionPreviewOpen = true;
     expect(shouldShowQuestionOnPlayerScreen(state.round)).toBe(true);
 
-    expect(getDisplayTeamLabel(state.teams.team2)).toBe('Team 2');
+    expect(getDisplayTeamLabel(state.teams.team2)).toBe('แก๊ง 2');
   });
 
   it('handles ARROW_TROLL lockedArrowDeg, FALSE_STOP_BOUNCE, and event timing', () => {

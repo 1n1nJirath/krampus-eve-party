@@ -1,3 +1,4 @@
+import { ROOM_NAMES, STAIRS } from '../../logic/stageNames';
 import React from 'react';
 import type { GameStage } from '../../types/game';
 import { KrampusHead } from '../FilmReel';
@@ -133,7 +134,7 @@ const StairsDrawing: React.FC = () => (
 const ROOMS: MapRoom[] = [
   {
     stage: 'POLL_MINE',
-    title: 'โถงประตู',
+    title: ROOM_NAMES[1],
     subtitle: 'หลังประตูมีอะไร ลองเปิดดูสิ~',
     x: 40,
     y: 238,
@@ -142,7 +143,7 @@ const ROOMS: MapRoom[] = [
   },
   {
     stage: 'TIMEJINX',
-    title: 'โรงหนังย้อนเวลา',
+    title: ROOM_NAMES[2],
     subtitle: 'จำได้ไหมว่าเรื่องนี้เกิดปีไหน?',
     x: 40,
     y: 45,
@@ -151,7 +152,7 @@ const ROOMS: MapRoom[] = [
   },
   {
     stage: 'QUIXORT',
-    title: 'โรงงานของเล่น',
+    title: ROOM_NAMES[3],
     subtitle: 'เรียงของเล่นให้ถูกล่ะ~',
     x: 345,
     y: 238,
@@ -160,7 +161,7 @@ const ROOMS: MapRoom[] = [
   },
   {
     stage: 'TRIVIA_MURDER',
-    title: 'บันไดสู่บัลลังก์',
+    title: STAIRS,
     subtitle: 'ปีนให้ไว ข้าตามมาติดๆ~',
     x: 345,
     y: 45,

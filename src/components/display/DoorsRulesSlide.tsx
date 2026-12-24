@@ -15,7 +15,7 @@ import { RoomKicker } from './DoorsRoomDisplay';
 import { Nail, Paper } from './gateParts';
 
 export interface DoorsRoomRules {
-  breadcrumb: string;
+  breadcrumb?: string;
   title: string;
   subtitle?: string;
   krampusQuote: string;
@@ -47,7 +47,7 @@ export const DoorsRulesSlide: React.FC<{
     <HallWall />
     <div className="dr-stage dr-rules">
       <header>
-        <RoomKicker label={rules.breadcrumb} />
+        {rules.breadcrumb && <RoomKicker label={rules.breadcrumb} />}
         <h1>{rules.title}</h1>
         <p>{rules.subtitle}</p>
       </header>

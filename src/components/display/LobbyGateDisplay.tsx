@@ -32,7 +32,7 @@ const TeamSheet: React.FC<{ team: Team; tid: TeamId; members: TeamMember[] }> = 
         <Nail />
         <header className="gt-sheet-head">
           <div className="gt-sheet-top">
-            <span className="gt-sheet-team">Team {team.number}</span>
+            <span className="gt-sheet-team">แก๊ง {team.number}</span>
             <span className="gt-sheet-mark">
               {isHere ? 'มาแล้ว' : 'ยังไม่มา'}
               {isHere && <WaxSeal className="gt-stamp" />}
@@ -101,7 +101,7 @@ export const LobbyGateDisplay: React.FC<LobbyGateDisplayProps> = ({
         <p className="gt-lobby-note">
           {isBeforeAuction
             ? 'ยังไม่ต้องรีบบอกชื่อ เดี๋ยวข้าพาเอลฟ์มาให้พวกเจ้าประมูลกันก่อน~'
-            : 'ให้เอลฟ์สแกน QR แล้วบอกชื่อทีมของพวกเจ้ามา เข้าประตูไปแล้ว ข้าไม่ให้เปลี่ยนชื่อนะ~'}
+            : 'ให้เอลฟ์สแกน QR แล้วบอกชื่อแก๊งของพวกเจ้ามา เข้าประตูไปแล้ว ข้าไม่ให้เปลี่ยนชื่อนะ~'}
         </p>
       </div>
     </div>

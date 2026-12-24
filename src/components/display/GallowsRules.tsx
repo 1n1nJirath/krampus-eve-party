@@ -38,7 +38,7 @@ const RulesPicture: React.FC<{ topic: Topic }> = ({ topic }) => {
     case 'PART1_TRIVIA':
       return (
         <>
-          <Plate caption="มีหัวใจทีมละ 3 ดวง">
+          <Plate caption={'มีหัวใจ\nแก๊งละ 3 ดวง'}>
             <Hearts count={3} />
           </Plate>
           <Plate caption="แพ้มินิเกม หายไป 1 ดวง" tone="bad">
@@ -107,13 +107,13 @@ const RulesPicture: React.FC<{ topic: Topic }> = ({ topic }) => {
     case 'SPLIT_OR_STEAL':
       return (
         <>
-          <Plate caption={'แบ่งกันทุกทีม\nได้ทุกทีม'} tone="good">
+          <Plate caption={'แบ่งกันทุกแก๊ง\nได้ทุกแก๊ง'} tone="good">
             <CoinsIcon className="gl-big" />
           </Plate>
-          <Plate caption={'แย่งทีมเดียว\nได้ 300 ฿'}>
+          <Plate caption={'แย่งแก๊งเดียว\nได้ 300 ฿'}>
             <CrownIcon className="gl-big" />
           </Plate>
-          <Plate caption={'แย่งชนกัน\nเจ็บทุกทีม'} tone="bad">
+          <Plate caption={'แย่งชนกัน\nเจ็บทุกแก๊ง'} tone="bad">
             <SkullIcon className="gl-big" />
           </Plate>
         </>
@@ -123,7 +123,7 @@ const RulesPicture: React.FC<{ topic: Topic }> = ({ topic }) => {
         <div className="gl-rules-stairs">
           {[
             { name: 'ข้าไล่พังบันไดขึ้นมา', src: KRAMPUS_SPRITES.chase, look: 'is-krampus' },
-            { name: 'ทีมที่รอด', src: '/art/char-2.png', look: '' },
+            { name: 'แก๊งที่รอด', src: '/art/char-2.png', look: '' },
             { name: 'วิญญาณ สิงร่างได้', src: '/art/char-1.png', look: 'is-ghost' },
           ].map((step) => (
             <figure key={step.name}>
@@ -143,7 +143,7 @@ export const GallowsRules: React.FC<{ topic: Topic; rules: GallowsRulesText }> =
 }) => (
   <div className="gl-rules-page">
     <header>
-      <GallowsKicker label={rules.breadcrumb} />
+      {rules.breadcrumb && <GallowsKicker label={rules.breadcrumb} />}
       <h1>{rules.title}</h1>
       <p>{rules.subtitle}</p>
     </header>
