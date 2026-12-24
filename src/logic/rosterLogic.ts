@@ -1,4 +1,5 @@
 import { Team, TeamId, TeamMember } from '../types/game';
+import { findMemberYear, toDepartmentName } from './memberRules';
 
 export type WireTeamMember = [string, string, string]; // [name, dept, year]
 
@@ -10,7 +11,7 @@ export function normalizeTeamMembers(
     return team.members.map((m, idx) => ({
       id: m.id || `${team.id}-m-${idx + 1}`,
       name: String(m.name || '').trim(),
-      dept: String(m.dept || '').trim(),
+      dept: toDepartmentName(m.dept),
       year: String(m.year || '').trim(),
     }));
   }
@@ -50,7 +51,7 @@ export function hydrateMembersFromWire(
       .map((tuple, idx) => ({
         id: `${teamId}-m-${idx + 1}`,
         name: String(tuple?.[0] || '').trim(),
-        dept: String(tuple?.[1] || '').trim(),
+        dept: toDepartmentName(tuple?.[1]),
         year: String(tuple?.[2] || '').trim(),
       }))
       .filter((m) => Boolean(m.name));
@@ -224,8 +225,8 @@ export function parseRosterBulkText(
     rows.push({
       teamId,
       name,
-      dept: dept.trim(),
-      year: year.trim(),
+      dept: toDepartmentName(dept),
+      year: findMemberYear(year) ?? year.trim(),
     });
   }
   return rows;
@@ -234,11 +235,11 @@ export function parseRosterBulkText(
 export function buildRosterCsvTemplate(): string {
   const lines = [
     'Team,Name,Dept,Year',
-    'Team 1,นายสมชาย ใจดี,เคมี,2',
-    'Team 1,นางสาวสมหญิง รักเรียน,ชีววิทยา,1',
-    'Team 2,นายธนากร กล้าหาญ,ฟิสิกส์,3',
-    'Team 3,นางสาวปิยะดา ใฝ่ดี,คณิตศาสตร์,2',
-    'Team 4,นายกิตติพงษ์ เก่งกล้า,วิทยาการคอมพิวเตอร์,4',
+    'Team 1,สมชาย,เคมี,2',
+    'Team 1,สมหญิง,ชีวะ,1',
+    'Team 2,ธนากร,ฟิสิกส์,3',
+    'Team 3,ปิยะดา,คณิต-คอม,2',
+    'Team 4,กิตติพงษ์,ธรณี,4',
   ];
   return `\uFEFF${lines.join('\n')}`;
 }

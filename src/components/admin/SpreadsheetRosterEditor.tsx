@@ -7,7 +7,12 @@ import {
   normalizeTeamMembers,
   parseRosterBulkText,
 } from '../../logic/rosterLogic';
+import { DEPARTMENTS, getNicknameProblem, MEMBER_YEARS, NICKNAME_MAX } from '../../logic/memberRules';
 import { Team, TeamId, TeamMember } from '../../types/game';
+
+/** The listed choices, plus whatever an older list already holds, so nothing is lost on save. */
+const withCurrent = (list: readonly string[], value: string) =>
+  !value || list.includes(value) ? list : [value, ...list];
 
 interface SheetRow {
   rowId: string;
@@ -285,7 +290,7 @@ export const SpreadsheetRosterEditor: React.FC = () => {
             rows={5}
             value={pasteText}
             onChange={(e) => setPasteText(e.target.value)}
-            placeholder={'Team 1\tนายสมชาย ใจดี\tเคมี\t2\nTeam 2\tนางสาวสมหญิง รักเรียน\tชีววิทยา\t1'}
+            placeholder={'Team 1\tสมชาย\tเคมี\t2\nTeam 2\tสมหญิง\tชีวะ\t1'}
             className="w-full rounded-xl bg-slate-900 border border-slate-700 p-3 text-xs font-mono text-white focus:outline-none focus:border-amber-400"
           />
           <div className="flex items-center justify-end gap-2">
@@ -347,33 +352,44 @@ export const SpreadsheetRosterEditor: React.FC = () => {
                     value={row.name}
                     onChange={(e) => handleUpdateRow(row.rowId, { name: e.target.value })}
                     onKeyDown={(e) => handleCellKeyDown(e, rowIdx, 0)}
-                    placeholder="ชื่อ-นามสกุล / ชื่อเล่น"
+                    placeholder="ชื่อเล่น"
                     className="w-full min-h-[40px] px-2.5 rounded-lg bg-slate-900 border border-slate-800 focus:border-amber-400 text-white font-bold focus:outline-none"
                   />
+                  {row.name.trim() && getNicknameProblem(row.name) && (
+                    <p className="mt-1 text-[11px] text-amber-300">
+                      ชื่อเล่นควรเป็นไทยหรืออังกฤษ ไม่เกิน {NICKNAME_MAX} ตัวอักษร
+                    </p>
+                  )}
                 </td>
                 <td className="p-1.5">
-                  <input
-                    type="text"
-                    data-row={rowIdx}
-                    data-col={1}
+                  <select
                     value={row.dept}
                     onChange={(e) => handleUpdateRow(row.rowId, { dept: e.target.value })}
-                    onKeyDown={(e) => handleCellKeyDown(e, rowIdx, 1)}
-                    placeholder="ภาควิชา"
-                    className="w-full min-h-[40px] px-2.5 rounded-lg bg-slate-900 border border-slate-800 focus:border-amber-400 text-slate-200 focus:outline-none"
-                  />
+                    aria-label="ภาควิชา"
+                    className="w-full min-h-[40px] px-2 rounded-lg bg-slate-900 border border-slate-800 focus:border-amber-400 text-slate-200 cursor-pointer"
+                  >
+                    <option value="">ภาควิชา</option>
+                    {withCurrent(DEPARTMENTS, row.dept).map((option) => (
+                      <option key={option} value={option}>
+                        {option}
+                      </option>
+                    ))}
+                  </select>
                 </td>
                 <td className="p-1.5">
-                  <input
-                    type="text"
-                    data-row={rowIdx}
-                    data-col={2}
+                  <select
                     value={row.year}
                     onChange={(e) => handleUpdateRow(row.rowId, { year: e.target.value })}
-                    onKeyDown={(e) => handleCellKeyDown(e, rowIdx, 2)}
-                    placeholder="ปี"
-                    className="w-full min-h-[40px] px-2.5 rounded-lg bg-slate-900 border border-slate-800 focus:border-amber-400 text-slate-200 text-center focus:outline-none"
-                  />
+                    aria-label="ปี"
+                    className="w-full min-h-[40px] px-2 rounded-lg bg-slate-900 border border-slate-800 focus:border-amber-400 text-slate-200 cursor-pointer"
+                  >
+                    <option value="">ปี</option>
+                    {withCurrent(MEMBER_YEARS, row.year).map((option) => (
+                      <option key={option} value={option}>
+                        {option}
+                      </option>
+                    ))}
+                  </select>
                 </td>
                 <td className="p-1.5 text-center">
                   <button

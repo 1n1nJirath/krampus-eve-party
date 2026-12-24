@@ -22,6 +22,7 @@ import {
   hydrateMembersFromWire,
   WireTeamMember,
 } from './rosterLogic';
+import { isMemberAllowed, toDepartmentName } from './memberRules';
 import {
   createInitialLastManState,
   createRoundFromPreset,
@@ -436,9 +437,9 @@ export function applyPlayerAction(
         ? (payload.members as TeamMember[]).map((m, idx) => ({
             id: m.id || `${teamId}-m-${idx + 1}`,
             name: String(m.name || '').trim(),
-            dept: String(m.dept || '').trim(),
+            dept: toDepartmentName(m.dept),
             year: String(m.year || '').trim(),
-          })).filter((m) => Boolean(m.name))
+          })).filter((m) => Boolean(m.name) && isMemberAllowed(m, currentTeam.members ?? []))
         : currentTeam.members;
       const incomingRoster =
         incomingMembers && incomingMembers.length > 0

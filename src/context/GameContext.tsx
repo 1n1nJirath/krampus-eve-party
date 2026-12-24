@@ -69,6 +69,7 @@ import {
   TEAM_ORDER,
 } from '../data/initialData';
 import { buildDefaultTeamMembers, buildDefaultTeamSubGm, DEFAULT_TEAM_ROSTERS } from '../data/defaultRoster';
+import { toDepartmentName } from '../logic/memberRules';
 import { soundFX } from '../utils/sound';
 import { getPlayTarget } from '../utils/deviceAccess';
 import { sanitizeGameState } from '../logic/sanitizeState';
@@ -331,7 +332,9 @@ function normalizeGameState(raw: KrampusGameState): KrampusGameState {
           : 3;
       const safeSubGm = t.subGm?.name ? { ...t.subGm, isSubGm: true } : buildDefaultTeamSubGm(tid);
       const rawMembers = Array.isArray(t.members)
-        ? t.members.filter((m) => !m.isSubGm && m.name !== safeSubGm.name)
+        ? t.members
+            .filter((m) => !m.isSubGm && m.name !== safeSubGm.name)
+            .map((m) => ({ ...m, dept: toDepartmentName(m.dept) }))
         : [];
       const safeMembers =
         rawMembers.length > 0 ? rawMembers : buildDefaultTeamMembers(tid);

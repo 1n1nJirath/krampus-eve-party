@@ -5,6 +5,7 @@ import {
   TEAM_ORDER,
 } from '../data/initialData';
 import { buildDefaultTeamMembers, buildDefaultTeamSubGm } from '../data/defaultRoster';
+import { toDepartmentName } from './memberRules';
 import {
   AmidakujiState,
   KrampusGameState,
@@ -289,7 +290,9 @@ export function sanitizeGameState(
         : buildDefaultTeamSubGm(tid);
     const rawMembers =
       existing && typeof existing === 'object' && Array.isArray(existing.members)
-        ? existing.members.filter((m) => !m.isSubGm && m.name !== sanitizedSubGm.name)
+        ? existing.members
+            .filter((m) => !m.isSubGm && m.name !== sanitizedSubGm.name)
+            .map((m) => ({ ...m, dept: toDepartmentName(m.dept) }))
         : [];
     const sanitizedMembers =
       rawMembers.length > 0 ? rawMembers : buildDefaultTeamMembers(tid);

@@ -65,7 +65,14 @@ import {
   resolveChronoUnitMeta,
   snapChronoYearToGrid,
 } from '../logic/chronoLogic';
-import { formatMemberTag, normalizeTeamMembers } from '../logic/rosterLogic';
+import {
+  countNicknameLetters,
+  DEPARTMENTS,
+  getNicknameProblem,
+  MEMBER_YEARS,
+  NICKNAME_MAX,
+} from '../logic/memberRules';
+import { formatMemberTag, formatMemberYearBadge, normalizeTeamMembers } from '../logic/rosterLogic';
 import {
   AMIDAKUJI_ROWS,
   AMIDAKUJI_SPECTATOR_COLS,
@@ -898,14 +905,21 @@ export const TeamController: React.FC = () => {
                   </span>
                 </div>
                 {(() => {
+                  const nameProblem = getNicknameProblem(newMemberName);
+                  const nameHint =
+                    nameProblem === 'BAD_LETTERS'
+                      ? 'ข้าอ่านไม่ออก! ใช้ได้แค่ตัวไทย ตัวอังกฤษ กับขีด -'
+                      : nameProblem === 'TOO_LONG'
+                      ? `ยาวไป ข้าจำไม่ไหว! ไม่เกิน ${NICKNAME_MAX} ตัวอักษร`
+                      : null;
                   const addMember = () => {
                     const trimmed = newMemberName.trim();
-                    if (!trimmed || regTeamMembers.length >= 15) return;
+                    if (nameProblem || regTeamMembers.length >= 15) return;
                     const newMember: TeamMember = {
                       id: `${regSlotId}-m-${Date.now().toString(36)}`,
                       name: trimmed,
-                      dept: newMemberDept.trim(),
-                      year: newMemberYear.trim(),
+                      dept: newMemberDept,
+                      year: newMemberYear,
                     };
                     hasLocalMemberEditsRef.current = true;
                     setRegTeamMembers((prev) => [...prev, newMember]);
@@ -943,54 +957,73 @@ export const TeamController: React.FC = () => {
                           ))
                         )}
                       </div>
-                      <div className="grid grid-cols-12 gap-1.5">
-                        <input
-                          type="text"
-                          value={newMemberName}
-                          onFocus={scrollFieldIntoViewOnMobile}
-                          onChange={(e) => setNewMemberName(e.target.value)}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter') {
-                              e.preventDefault();
-                              addMember();
-                            }
-                          }}
-                          placeholder="ชื่อเล่น"
-                          className="kp-input col-span-5 min-h-[44px] px-3 py-2 kp-ink text-xs font-semibold touch-manipulation"
-                        />
-                        <input
-                          type="text"
-                          value={newMemberDept}
-                          onFocus={scrollFieldIntoViewOnMobile}
-                          onChange={(e) => setNewMemberDept(e.target.value)}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter') {
-                              e.preventDefault();
-                              addMember();
-                            }
-                          }}
-                          placeholder="ภาควิชา"
-                          className="kp-input col-span-4 min-h-[44px] px-2.5 py-2 kp-ink text-xs font-semibold touch-manipulation"
-                        />
-                        <input
-                          type="text"
-                          value={newMemberYear}
-                          onFocus={scrollFieldIntoViewOnMobile}
-                          onChange={(e) => setNewMemberYear(e.target.value)}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter') {
-                              e.preventDefault();
-                              addMember();
-                            }
-                          }}
-                          placeholder="ปี"
-                          className="kp-input col-span-3 min-h-[44px] px-2 py-2 kp-ink text-xs font-semibold text-center touch-manipulation"
-                        />
+                      <div className="space-y-1.5">
+                        <div className="relative">
+                          <input
+                            type="text"
+                            value={newMemberName}
+                            onFocus={scrollFieldIntoViewOnMobile}
+                            onChange={(e) => setNewMemberName(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                e.preventDefault();
+                                addMember();
+                              }
+                            }}
+                            aria-label="ชื่อเล่น"
+                            aria-invalid={Boolean(nameHint)}
+                            aria-describedby={nameHint ? 'reg-member-hint' : undefined}
+                            placeholder="ชื่อเล่น"
+                            className="kp-input w-full min-h-[44px] pl-3 pr-14 py-2 kp-ink text-base font-semibold touch-manipulation"
+                          />
+                          <span
+                            aria-hidden="true"
+                            className={`absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold ${
+                              nameProblem === 'TOO_LONG' ? 'kp-no' : 'kp-dim'
+                            }`}
+                          >
+                            {countNicknameLetters(newMemberName)}/{NICKNAME_MAX}
+                          </span>
+                        </div>
+                        {nameHint && (
+                          <p id="reg-member-hint" role="alert" className="text-xs font-bold kp-no">
+                            {nameHint}
+                          </p>
+                        )}
+                        <div className="grid grid-cols-5 gap-1.5">
+                          <select
+                            value={newMemberDept}
+                            onChange={(e) => setNewMemberDept(e.target.value)}
+                            aria-label="ภาควิชา"
+                            className="kp-input col-span-3 min-w-0 min-h-[44px] px-2 py-2 kp-ink text-base font-semibold touch-manipulation"
+                          >
+                            <option value="">ภาควิชา</option>
+                            {DEPARTMENTS.map((dept) => (
+                              <option key={dept} value={dept}>
+                                {dept}
+                              </option>
+                            ))}
+                          </select>
+                          <select
+                            value={newMemberYear}
+                            onChange={(e) => setNewMemberYear(e.target.value)}
+                            aria-label="ชั้นปี"
+                            className="kp-input col-span-2 min-w-0 min-h-[44px] px-2 py-2 kp-ink text-base font-semibold touch-manipulation"
+                          >
+                            <option value="">ชั้นปี</option>
+                            {MEMBER_YEARS.map((year) => (
+                              <option key={year} value={year}>
+                                {formatMemberYearBadge(year)}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
                       </div>
                       <button
                         type="button"
                         onClick={addMember}
-                        className="kp-btn w-full min-h-[44px] px-4 py-2 font-bold text-sm touch-manipulation"
+                        disabled={Boolean(nameProblem)}
+                        className="kp-btn w-full min-h-[44px] px-4 py-2 font-bold text-sm touch-manipulation disabled:opacity-60"
                       >
                         + เพิ่มเพื่อน
                       </button>

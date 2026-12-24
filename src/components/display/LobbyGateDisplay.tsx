@@ -2,6 +2,7 @@ import React from 'react';
 import type { Team, TeamId, TeamMember } from '../../types/game';
 import { TEAM_ORDER } from '../../data/initialData';
 import { ELVES } from '../../logic/elfAuction';
+import { countNicknameLetters } from '../../logic/memberRules';
 import { formatMemberYearBadge, normalizeTeamMembers } from '../../logic/rosterLogic';
 import { getTeamCharSrc } from '../../utils/teamCharacter';
 import { ManorScene, Nail, Paper, Snowfall, WaxSeal } from './gateParts';
@@ -9,6 +10,8 @@ import { ManorScene, Nail, Paper, Snowfall, WaxSeal } from './gateParts';
 const MAX_MEMBERS_SHOWN = 13;
 /** Longer names, counted with their vowel and tone marks, are written smaller on two lines. */
 const ONE_LINE_NAME = 25;
+/** Nicknames with more letters than this are written smaller, so all ten fit. */
+const BIG_NICKNAME = 6;
 
 interface LobbyGateDisplayProps {
   teams: Record<TeamId, Team>;
@@ -56,7 +59,13 @@ const TeamSheet: React.FC<{ team: Team; tid: TeamId; members: TeamMember[] }> = 
             return (
               <li key={member.id || i} className="gt-sheet-row">
                 <span className="gt-sheet-no">{i + 1}</span>
-                <span className="gt-sheet-member">{member.name}</span>
+                <span
+                  className={`gt-sheet-member ${
+                    countNicknameLetters(member.name) > BIG_NICKNAME ? 'is-long' : ''
+                  }`}
+                >
+                  {member.name}
+                </span>
                 <span className="gt-sheet-dept">{member.dept}</span>
                 <span className={`gt-sheet-year ${yearText === 'บัณฑิต' ? 'is-grad' : ''}`}>
                   {yearText}
