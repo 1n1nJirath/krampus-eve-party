@@ -44,6 +44,7 @@ import { ExtraTimeBanner } from '../components/ExtraTimeBanner';
 import { ElfAuctionDisplay } from '../components/ElfAuctionDisplay';
 import { ElfPowersDisplay } from '../components/ElfPowersDisplay';
 import { CountdownTimer } from '../components/CountdownTimer';
+import { TimeAlarm } from '../components/TimeAlarm';
 import {
   SnowPineForestFrame,
   StageCardIllustration,
@@ -520,10 +521,6 @@ export const ProjectorDisplay: React.FC = () => {
     Boolean(round.lastMan) &&
     !round.lastMan!.phase.startsWith('PART2_') &&
     round.lastMan!.phase !== 'CHAMPION';
-  const toyAlertSeconds =
-    round.gameStage === 'QUIXORT' && round.toyFactory?.phase === 'PREP_10S'
-      ? toyPrepSec
-      : 0;
   const showFloatingTimer =
     round.gameStage !== 'LOBBY' &&
     round.gameStage !== 'WORLD_MAP' &&
@@ -691,15 +688,6 @@ export const ProjectorDisplay: React.FC = () => {
           />
         ))}
       </div>
-      {/* Game 3 (20s Prep / 20s Shuffle) Full-Screen Red Countdown Warning */}
-      {toyAlertSeconds > 0 && toyAlertSeconds <= 10 && (
-        <div
-          aria-hidden="true"
-          className={`pointer-events-none fixed inset-0 z-40 ${
-            toyAlertSeconds <= 5 ? 'animate-final-5s-vignette' : 'animate-red-alert-10s'
-          }`}
-        />
-      )}
       {/* Manual Reconnect / Sync Banner when bounded backoff stops without Host state */}
       {syncStalled && (
         <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 px-5 py-3 rounded-2xl bg-amber-950/95 border-2 border-amber-400 text-amber-100 shadow-2xl">
@@ -1908,14 +1896,7 @@ export const ProjectorDisplay: React.FC = () => {
         <PollMineDoorRevealOverlay round={round} teams={teams} />
       )}
 
-      {/* Global Urgent Pulsing Red Countdown Border (<= 10s, <= 8s for 21-30s, <= 5s for <= 20s) */}
-      {showUrgentRedBorder && (
-        <div
-          aria-hidden="true"
-          className="pointer-events-none fixed inset-0 z-50 border-[6px] border-rose-600/95 animate-pulse"
-          style={{ boxShadow: 'inset 0 0 68px 16px rgba(225, 29, 72, 0.78)' }}
-        />
-      )}
+      <TimeAlarm on="screen" />
     </div>
     </div>
   );

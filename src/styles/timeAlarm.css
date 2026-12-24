@@ -1,0 +1,139 @@
+/* The last 10 seconds and the moment time runs out, over every room (TimeAlarm.tsx) */
+.ta {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* ---------- Red edge: one flash per second, stronger as --heat goes from 0 to 1 ---------- */
+.ta-edge {
+  --edge: calc(8px + 10px * var(--heat));
+  border: var(--edge) solid #f0243a;
+  box-shadow: inset 0 0 calc(80px + 50px * var(--heat)) calc(10px + 12px * var(--heat)) rgba(225, 20, 45, 0.75);
+  animation: ta-beat 1s ease-out both;
+}
+.ta-edge.is-phone {
+  --edge: calc(5px + 5px * var(--heat));
+  box-shadow: inset 0 0 calc(40px + 20px * var(--heat)) calc(4px + 6px * var(--heat)) rgba(225, 20, 45, 0.75);
+}
+@keyframes ta-beat {
+  0% { opacity: 1; }
+  25% { opacity: 1; }
+  75%, 100% { opacity: 0.08; }
+}
+
+/* ---------- Time up ---------- */
+.ta-up {
+  --hit: 440ms;
+  container-type: size;
+  color: #fff1d6;
+  font-family: var(--font-heading);
+  text-align: center;
+  user-select: none;
+  background: radial-gradient(circle, rgba(74, 4, 12, 0.86), rgba(10, 2, 4, 0.96) 75%);
+  animation: ta-in 0.12s ease-out, ta-out 0.3s calc(var(--ta-life) - 300ms) ease-in forwards;
+}
+.ta-stage {
+  --u: min(1cqw, 1.7778cqh);
+  position: absolute;
+  inset: 0;
+  animation: ta-shake 0.5s var(--hit) linear;
+}
+.ta-up.is-phone .ta-stage { --u: 2.1cqw; }
+
+.ta-zero {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: calc(var(--u) * 40);
+  height: calc(var(--u) * 46);
+  margin: calc(var(--u) * -23) 0 0 calc(var(--u) * -20);
+  font-size: calc(var(--u) * 50);
+  line-height: calc(var(--u) * 46);
+  color: #ff2f45;
+  text-shadow: 0 0 calc(var(--u) * 3) rgba(255, 40, 60, 0.8);
+  animation: ta-slam 0.22s cubic-bezier(0.3, 0, 0.9, 0.5) both;
+}
+.ta-zero span {
+  position: absolute;
+  inset: 0;
+  animation: ta-shard 0.75s var(--hit) cubic-bezier(0.1, 0.7, 0.4, 1) forwards;
+}
+
+.ta-cracks { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ta-cracks path {
+  fill: none;
+  stroke: #ff5a4a;
+  stroke-width: 0.7;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: ta-crack 0.28s var(--hit) ease-out forwards;
+}
+
+.ta-krampus {
+  position: absolute;
+  left: 50%;
+  bottom: calc(50cqh - var(--u) * 5);
+  height: calc(var(--u) * 29);
+  max-width: none;
+  transform: translateX(-50%);
+  filter: drop-shadow(0 0 calc(var(--u) * 1.6) rgba(255, 60, 50, 0.75));
+  animation: ta-pounce 0.3s var(--hit) cubic-bezier(0.2, 1.5, 0.5, 1) both;
+}
+.ta-words {
+  position: absolute;
+  inset-inline: 0;
+  top: calc(50cqh + var(--u) * 3);
+  animation: ta-stamp 0.26s calc(var(--hit) + 60ms) cubic-bezier(0.3, 0, 0.6, 1.3) both;
+}
+.ta-words strong {
+  display: block;
+  font-size: calc(var(--u) * 15);
+  font-weight: 400;
+  line-height: 1.15;
+  -webkit-text-stroke: calc(var(--u) * 1.1) #7d0714;
+  paint-order: stroke fill;
+  filter: drop-shadow(0 calc(var(--u) * 0.7) 0 #2c0207);
+}
+.ta-words span { display: block; font-size: calc(var(--u) * 3.6); color: #ffc65c; }
+.ta-up.is-phone .ta-words span { font-size: calc(var(--u) * 4.4); }
+
+.ta-flash {
+  position: absolute;
+  inset: 0;
+  background: #ffe9c8;
+  opacity: 0;
+  animation: ta-flash 0.4s var(--hit) ease-out;
+}
+
+@keyframes ta-in { from { opacity: 0; } }
+@keyframes ta-out { to { opacity: 0; } }
+@keyframes ta-slam { from { transform: scale(3.2); opacity: 0; } }
+@keyframes ta-shard {
+  60% { opacity: 1; }
+  100% {
+    opacity: 0;
+    transform: translate(calc(var(--u) * 46 * var(--dx)), calc(var(--u) * 34 * var(--dy))) rotate(var(--spin)) scale(0.7);
+  }
+}
+@keyframes ta-crack { to { stroke-dashoffset: 0; } }
+@keyframes ta-pounce { from { transform: translateX(-50%) translateY(40%) scale(0.2); opacity: 0; } }
+@keyframes ta-stamp { from { transform: scale(2.6) rotate(-9deg); opacity: 0; } }
+@keyframes ta-flash { from { opacity: 0.85; } }
+@keyframes ta-shake {
+  0%, 100% { transform: none; }
+  12% { transform: translate(calc(var(--u) * -1.6), calc(var(--u) * 1.1)) rotate(-0.8deg); }
+  30% { transform: translate(calc(var(--u) * 1.3), calc(var(--u) * -0.9)) rotate(0.6deg); }
+  50% { transform: translate(calc(var(--u) * -0.8), calc(var(--u) * 0.5)); }
+  72% { transform: translate(calc(var(--u) * 0.4), calc(var(--u) * -0.3)); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ta-edge { animation: none; opacity: 0.8; }
+  .ta-zero, .ta-flash { display: none; }
+  .ta-stage, .ta-krampus, .ta-words { animation: none; }
+  .ta-cracks path { animation: none; stroke-dashoffset: 0; }
+}
