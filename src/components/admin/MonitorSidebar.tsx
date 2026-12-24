@@ -22,6 +22,7 @@ import {
   TEAM_ORDER,
 } from '../../data/initialData';
 import { deriveLiveScreenPhase } from '../../logic/adminFlowLogic';
+import { getPollMinePickBlockReason } from '../../logic/pollMine';
 import {
   AMIDAKUJI_GAPS,
   AMIDAKUJI_LANES,
@@ -516,11 +517,12 @@ export const MonitorSidebar: React.FC = () => {
         <div className="space-y-2">
           {TEAM_ORDER.map((tid) => {
             const t = teams[tid];
+            const pickBlockReason = isEightDoors ? getPollMinePickBlockReason(round) : null;
             const sub = submissions[tid];
             const buzz = buzzerQueue.find((b) => b.teamId === tid);
             const lmsState = isLms ? round.lastMan?.teamStates?.[tid] : null;
             const snakePicks = (round.snakeDraftPicks || []).filter((p) => p.teamId === tid);
-            const snakeTurnTid = isSnake
+            const snakeTurnTid = isSnake || isPolarity
               ? round.snakeDraftOrder?.[round.snakeDraftIndex ?? 0]
               : null;
             const isOpen = expandAllTeams || expandedTeam === tid;
@@ -869,6 +871,10 @@ export const MonitorSidebar: React.FC = () => {
                           </button>
                         )}
 
+                        {snakeTurnTid === tid && pickBlockReason && (
+                          <div className="text-[10px] font-bold text-amber-200">⏸️ {pickBlockReason}</div>
+                        )}
+
                         <div className="grid grid-cols-4 gap-1">
                           {activeDoors.map((c, idx) => {
                             const rnk = c.rank ?? idx + 1;
@@ -877,7 +883,7 @@ export const MonitorSidebar: React.FC = () => {
                                 ? rnk === (round.pollMineExpectedRank ?? 12)
                                 : rnk >= safeMin && rnk <= safeMax;
                             const pickedByThisTeam = snakePicks.some((p) => p.doorKey === c.key);
-                            const canPick = snakeTurnTid === tid && !c.isOpened;
+                            const canPick = snakeTurnTid === tid && !c.isOpened && !pickBlockReason;
                             return (
                               <button
                                 key={c.key}

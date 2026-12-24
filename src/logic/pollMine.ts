@@ -43,6 +43,72 @@ export function buildPollMineCyclicOrder(
   return turns;
 }
 
+/**
+ * A question loaded straight from the question bank arrives without a turn queue. Without one, neither
+ * the players nor the Host can open a door, so build the queue here and carry the turn over from `prev`.
+ */
+export function ensurePollMineTurnOrder(
+  prev: KrampusGameState,
+  next: KrampusGameState
+): KrampusGameState {
+  const r = next.round;
+  const questionNumber =
+    r.eightDoorsSubRound === 'SUB1_SURVIVAL'
+      ? 1
+      : r.eightDoorsSubRound === 'SUB2_SNAKE_DRAFT'
+      ? 2
+      : r.eightDoorsSubRound === 'SUB3_POLARITY'
+      ? 3
+      : null;
+  if (
+    !questionNumber ||
+    r.gameStage !== 'POLL_MINE' ||
+    r.inputMode !== 'MODE_A_CHOICE' ||
+    (r.status !== 'IDLE' && r.status !== 'ACTIVE') ||
+    (r.snakeDraftOrder?.length ?? 0) > 0 ||
+    (r.snakeDraftPicks?.length ?? 0) > 0
+  ) {
+    return next;
+  }
+  const activeCount = Math.max(1, getPollMineActiveTeams(next.teams).length);
+  const carried =
+    r.nextTurnTeamIndex ??
+    (prev.round.gameStage === 'POLL_MINE' ? prev.round.nextTurnTeamIndex : undefined) ??
+    0;
+  const startTurnIdx = carried % activeCount;
+  return {
+    ...next,
+    round: {
+      ...r,
+      snakeDraftOrder: buildPollMineCyclicOrder(next.teams, questionNumber, startTurnIdx),
+      snakeDraftIndex: questionNumber === 3 ? startTurnIdx : 0,
+      nextTurnTeamIndex: startTurnIdx,
+      pollMineTurnPhase: r.pollMineTurnPhase ?? 'PICKING',
+      pollMineExpectedRank: questionNumber === 3 ? r.pollMineExpectedRank ?? 12 : undefined,
+      pollMineEliminatedTeams: questionNumber === 3 ? r.pollMineEliminatedTeams ?? [] : undefined,
+      pollMineStartCoins: r.pollMineStartCoins ?? {
+        team1: next.teams.team1?.coins ?? 0,
+        team2: next.teams.team2?.coins ?? 0,
+        team3: next.teams.team3?.coins ?? 0,
+        team4: next.teams.team4?.coins ?? 0,
+      },
+    },
+  };
+}
+
+/** Why no door can be opened right now, for the Host's proxy pickers. Null when picking is open. */
+export function getPollMinePickBlockReason(round: RoundConfig): string | null {
+  if (round.pollMineTurnPhase === 'AWAITING_NEXT_TURN' || round.doorZoomPaused) {
+    return round.pollMinePendingQuestionEnd
+      ? 'จบข้อนี้แล้ว กด "▶ เฉลยอันดับทั้งหมด"'
+      : 'กำลังเฉลยประตู กด "▶ คิวทีมถัดไป" ก่อน';
+  }
+  if (round.status === 'IDLE') return 'กด "▶ เริ่มจับเวลาเทิร์น" ก่อน จึงจะเลือกแทนได้';
+  if (round.status === 'LOCKED') return 'เวลาหยุดอยู่ เริ่มจับเวลาต่อก่อน จึงจะเลือกแทนได้';
+  if (round.status !== 'ACTIVE') return 'ข้อนี้เฉลยแล้ว';
+  return null;
+}
+
 /** Backwards-compatible alias */
 export function buildPollMineSnakeOrder(
   teams: Record<TeamId, Team>,

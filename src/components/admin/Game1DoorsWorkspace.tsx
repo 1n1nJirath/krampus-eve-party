@@ -9,7 +9,7 @@ import {
 import { EightDoorsSubRound, TeamId } from '../../types/game';
 import { SafeActionButton } from '../SafeActionButton';
 import { ShowDirectorBar } from './ShowDirectorBar';
-import { appendQ3MissedDoorLog, Q3MissedDoorLogEntry } from '../../logic/pollMine';
+import { appendQ3MissedDoorLog, getPollMinePickBlockReason, Q3MissedDoorLogEntry } from '../../logic/pollMine';
 
 interface Game1DoorsWorkspaceProps {
   onShowFeedback: (lines: string[]) => void;
@@ -1322,7 +1322,7 @@ export const Game1DoorsWorkspace: React.FC<Game1DoorsWorkspaceProps> = ({
                         key={c.key}
                         type="button"
                         showSpinner={false}
-                        disabled={Boolean(c.isOpened)}
+                        disabled={Boolean(c.isOpened) || Boolean(getPollMinePickBlockReason(round))}
                         onClick={() => submitPollMinePick(activeTurnTeamId, c.key)}
                         className={`py-1.5 rounded-lg font-mono font-black text-xs border transition ${
                           c.isOpened

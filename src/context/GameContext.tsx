@@ -147,6 +147,7 @@ import {
   POLL_MINE_START_TORCHES,
   resolveGame1TurnTimeout,
   saveCustomGame1Preset,
+  ensurePollMineTurnOrder,
 } from '../logic/pollMine';
 import {
   applyGame4Part1TriviaReveal,
@@ -1582,7 +1583,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const prev = stateRef.current;
       const rawNext = updater(prev);
       if (!rawNext || rawNext === prev) return;
-      const next = sanitizeGameState(rawNext);
+      const next = ensurePollMineTurnOrder(prev, sanitizeGameState(rawNext));
       if (!options?.skipUndo && !(options?.debounceBroadcastMs && options.debounceBroadcastMs > 0)) {
         hostUndoStackRef.current = pushHostUndoSnapshot(hostUndoStackRef.current, prev, 8);
         setUndoCount(hostUndoStackRef.current.length);

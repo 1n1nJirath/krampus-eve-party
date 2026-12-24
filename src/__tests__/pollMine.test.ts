@@ -7,7 +7,9 @@ import {
   applyPollMinePick,
   buildPollMineSnakeOrder,
   buildSavedPresetFromRound,
+  ensurePollMineTurnOrder,
   enterPollMineSummary,
+  getPollMinePickBlockReason,
   initPollMineGame,
   mergeGame1CustomPresets,
   resolveGame1TurnTimeout,
@@ -381,5 +383,33 @@ describe('Game 1: The Poll Mine (12 Doors / 4 Teams / Inflation Control)', () =>
     const openedDoor = hydrated.round.choices.find((c) => c.key === pm1Preset.choices[0].key);
     expect(openedDoor?.isOpened).toBe(true);
     expect(openedDoor?.openedByTeamId).toBe('team1');
+  });
+});
+
+describe('Game 1: Host proxy pick', () => {
+  (['SUB1_SURVIVAL', 'SUB2_SNAKE_DRAFT', 'SUB3_POLARITY'] as const).forEach((subRound) => {
+    it(`${subRound}: a question loaded from the bank gets a turn queue, so a pick opens a door`, () => {
+      const prev = makeReadyState();
+      prev.round.gameStage = 'POLL_MINE';
+      prev.round.nextTurnTeamIndex = 2;
+      const preset = DEFAULT_PRESETS.find(
+        (p) => p.gameStage === 'POLL_MINE' && p.eightDoorsSubRound === subRound
+      )!;
+      const loaded = { ...prev, round: createRoundFromPreset(preset) };
+      expect(loaded.round.snakeDraftOrder).toEqual([]);
+
+      const fixed = ensurePollMineTurnOrder(prev, loaded);
+      const r = fixed.round;
+      expect(r.snakeDraftOrder![r.snakeDraftIndex!]).toBe('team3');
+      expect(getPollMinePickBlockReason(r)).not.toBeNull();
+
+      const active = { ...fixed, round: { ...r, status: 'ACTIVE' as const } };
+      expect(getPollMinePickBlockReason(active.round)).toBeNull();
+      const res = applyPollMinePick(active, 'team3', r.choices[0].key);
+      expect(res.applied).toBe(true);
+      expect(getPollMinePickBlockReason(res.nextState.round)).not.toBeNull();
+      // An existing queue is never rebuilt mid-question
+      expect(ensurePollMineTurnOrder(active, res.nextState)).toBe(res.nextState);
+    });
   });
 });
