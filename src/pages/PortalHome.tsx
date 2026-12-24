@@ -202,6 +202,13 @@ export const PortalHome: React.FC = () => {
       {/* Bottom Utility Bar: Subtle PIN-Protected GM Emergency Control */}
       <footer className="relative z-10 max-w-5xl w-full mx-auto pt-4 pb-2 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 text-xs text-slate-400">
         <span>THE KRAMPUS EVE • Host-Authoritative Realtime Engine</span>
+        <a
+          href="/mc"
+          onClick={(e) => navigateClient(e, '/mc')}
+          className="px-3.5 py-1.5 rounded-full bg-slate-900/90 border border-slate-600 hover:border-amber-400 text-slate-200 font-bold text-xs"
+        >
+          🎤 มือถือ MC (/mc)
+        </a>
         <button
           type="button"
           onClick={() => setEmergencyOpen(true)}

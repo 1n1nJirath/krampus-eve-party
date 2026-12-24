@@ -176,6 +176,26 @@ export const QrCodeModal: React.FC<QrCodeModalProps> = ({ isOpen, onClose, isAdm
             );
           })}
         </div>
+
+        <div className="mt-4 flex flex-wrap items-center gap-4 rounded-2xl bg-slate-950/90 border border-slate-800 p-4">
+          <div className="p-2 bg-white rounded-xl shadow">
+            <QRCodeSVG value={`${baseUrl}/mc`} size={96} level="M" />
+          </div>
+          <div className="flex-1 min-w-[200px]">
+            <div className="font-extrabold text-sm text-white">🎤 มือถือ MC</div>
+            <p className="text-xs text-slate-400 mt-1">
+              บอกว่าถึงช่วงไหน ต้องพูดอะไร และต่อไปคืออะไร ดูได้อย่างเดียว กดอะไรในเกมไม่ได้
+            </p>
+          </div>
+          <a
+            href="/mc"
+            target="_blank"
+            rel="noreferrer"
+            className="py-2 px-3 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 text-xs font-bold flex items-center gap-1"
+          >
+            เปิดหน้า MC <ExternalLink className="w-3 h-3" />
+          </a>
+        </div>
       </div>
     </div>
   );

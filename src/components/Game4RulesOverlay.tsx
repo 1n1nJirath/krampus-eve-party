@@ -12,7 +12,7 @@ interface Game4RuleSlideSpec extends GallowsRulesText {
   id: Game4RuleSlideId;
 }
 
-const SLIDES: Game4RuleSlideSpec[] = [
+export const GAME4_RULE_SLIDES: Game4RuleSlideSpec[] = [
   {
     id: 'PART1_TRIVIA',
     breadcrumb: 'ห้องสุดท้ายแล้วนะ~',
@@ -162,9 +162,10 @@ export const Game4RulesOverlay: React.FC<Game4RulesOverlayProps> = ({ round, onC
     setSlideIdx(resolveInitialGame4RuleSlide(round));
   }, [round?.lastMan?.phase, round?.lastMan?.part1Round]);
 
-  const slide = SLIDES[slideIdx];
+  const slide = GAME4_RULE_SLIDES[slideIdx];
   const House = slide.id === 'PART2_STAIRCASE' ? StairsHouse : GallowsHouse;
-  const turn = (step: number) => setSlideIdx((i) => (i + step + SLIDES.length) % SLIDES.length);
+  const turn = (step: number) =>
+    setSlideIdx((i) => (i + step + GAME4_RULE_SLIDES.length) % GAME4_RULE_SLIDES.length);
 
   return (
     <House isOver className="gl-rules">
