@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { markGmDevice } from '../utils/deviceAccess';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -109,6 +110,7 @@ export const EmergencyRecoveryModal: React.FC<EmergencyRecoveryModalProps> = ({
     e.preventDefault();
     if (pinInput.trim() === expectedPin) {
       unlockAdminPinSession();
+      markGmDevice();
       setIsUnlocked(true);
       setPinInput('');
       setPinError(null);

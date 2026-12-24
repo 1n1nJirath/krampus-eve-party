@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
+import { UnlockDeviceButton } from './admin/UnlockDeviceButton';
 import { QRCodeSVG } from 'qrcode.react';
-import { X, Smartphone, ExternalLink, Copy, Check, Wifi, RefreshCw } from 'lucide-react';
+import { X, Smartphone, ExternalLink, Copy, Check, Wifi } from 'lucide-react';
 import { useGame } from '../context/GameContext';
 import { TEAM_ORDER } from '../data/initialData';
 
@@ -11,7 +12,7 @@ interface QrCodeModalProps {
 }
 
 export const QrCodeModal: React.FC<QrCodeModalProps> = ({ isOpen, onClose, isAdmin }) => {
-  const { state, lanIp, ensureTeamSessionTokens, rotateTeamSessionToken } = useGame();
+  const { state, lanIp, ensureTeamSessionTokens } = useGame();
   const isAdminHost =
     Boolean(isAdmin) ||
     (typeof window !== 'undefined' && window.location.pathname.startsWith('/admin'));
@@ -151,16 +152,12 @@ export const QrCodeModal: React.FC<QrCodeModalProps> = ({ isOpen, onClose, isAdm
                     {copiedUrl === teamUrl ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
                     คัดลอกลิงก์ + Token
                   </button>
-                  <button
-                    type="button"
-                    disabled={!token}
-                    onClick={() => rotateTeamSessionToken(tid)}
-                    className="w-full py-1.5 px-2 rounded-lg bg-amber-950/70 hover:bg-amber-900/80 disabled:opacity-40 border border-amber-500/40 text-amber-200 text-xs font-bold flex items-center justify-center gap-1 transition"
-                    title="สุ่ม Token ใหม่ทันที (ลิงก์/QR เดิมจะถูกยกเลิก)"
-                  >
-                    <RefreshCw className="w-3 h-3" />
-                    <span>🔄 Rotate Token</span>
-                  </button>
+                  {token && (
+                    <UnlockDeviceButton
+                      teamId={tid}
+                      className="w-full py-1.5 px-2 rounded-lg bg-amber-950/70 hover:bg-amber-900/80 border border-amber-500/40 text-amber-200 text-xs font-bold transition"
+                    />
+                  )}
                   {relativeTeamUrl && (
                     <a
                       href={relativeTeamUrl}

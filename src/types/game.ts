@@ -835,6 +835,8 @@ export interface KrampusGameState {
   processedActionIds?: string[];
   /** Host-only per-team 6-char session tokens to prevent URL team spoofing (never broadcast in STATE_SYNC) */
   teamSessionTokens?: Record<TeamId, string>;
+  /** Fingerprints of the tokens, sent to everybody, so that a phone can tell whether its token still works. */
+  teamSeals?: string;
   /** Host switch for token checks. Tokens are kept while it is off, so scanned QR codes stay valid. Unset = on. */
   teamTokenLockEnabled?: boolean;
   /** Host-only security warning log for rejected/invalid token actions */

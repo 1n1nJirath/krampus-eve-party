@@ -19,7 +19,8 @@ import {
   AlertTriangle,
   X,
 } from 'lucide-react';
-import { useGame, storeTeamSessionToken, getStoredTeamSessionToken } from '../context/GameContext';
+import { useGame, getStoredTeamSessionToken } from '../context/GameContext';
+import { getPlayTarget, hideTokenInUrl, SELECTED_TEAM_KEY } from '../utils/deviceAccess';
 import {
   BLACK_MARKET_ITEMS,
   CURSE_CATALOG,
@@ -140,57 +141,15 @@ export const TeamController: React.FC = () => {
     lmsUseJetpack,
     sendPlayerHeartbeat,
   } = useGame();
-  // Read ?team=1..4 & ?token=XXXXXX from URL query parameter or localStorage
-  // Strict team-lock: players cannot switch from Team A to Team B by editing ?team= in the URL.
-  const initialUrlAuth = useMemo(() => {
-    const params = new URLSearchParams(window.location.search);
-    const tParam = params.get('team');
-    const urlToken = params.get('token');
-    let resolvedTid: TeamId | null = null;
-    if (tParam === '1' || tParam === 'team1') resolvedTid = 'team1';
-    else if (tParam === '2' || tParam === 'team2') resolvedTid = 'team2';
-    else if (tParam === '3' || tParam === 'team3') resolvedTid = 'team3';
-    else if (tParam === '4' || tParam === 'team4') resolvedTid = 'team4';
-
-    let saved: TeamId | null = null;
-    try {
-      const raw = localStorage.getItem('krampus_selected_team') as TeamId | null;
-      if (raw && TEAM_ORDER.includes(raw)) saved = raw;
-    } catch {
-      // ignore
+  // AccessGuard has already checked that this phone may open this gang's page
+  const [selectedTeamId, setSelectedTeamId] = useState<TeamId | null>(() => {
+    const target = getPlayTarget();
+    if (target) {
+      getStoredTeamSessionToken(target); // Keeps the token of the link
+      hideTokenInUrl();
     }
-
-    if (resolvedTid) {
-      const hasTokenForTarget = Boolean(urlToken?.trim()) || Boolean(getStoredTeamSessionToken(resolvedTid));
-      const lockedToOtherTeam = Boolean(saved && saved !== resolvedTid && getStoredTeamSessionToken(saved));
-      if (!hasTokenForTarget || (lockedToOtherTeam && !urlToken?.trim())) {
-        return { resolvedTeamId: saved, deniedTarget: resolvedTid };
-      }
-
-      try {
-        localStorage.setItem('krampus_selected_team', resolvedTid);
-      } catch {
-        // ignore
-      }
-      if (urlToken) {
-        storeTeamSessionToken(resolvedTid, urlToken);
-        params.delete('token');
-        const cleanQuery = params.toString();
-        const cleanUrl = `${window.location.pathname}${cleanQuery ? `?${cleanQuery}` : ''}${window.location.hash}`;
-        try {
-          window.history.replaceState({}, '', cleanUrl);
-        } catch {
-          // ignore
-        }
-      }
-      return { resolvedTeamId: resolvedTid, deniedTarget: null as TeamId | null };
-    }
-
-    return { resolvedTeamId: saved, deniedTarget: null as TeamId | null };
-  }, []);
-
-  const [accessDeniedTarget, setAccessDeniedTarget] = useState<TeamId | null>(initialUrlAuth.deniedTarget);
-  const [selectedTeamId, setSelectedTeamId] = useState<TeamId | null>(initialUrlAuth.resolvedTeamId);
+    return target;
+  });
 
   const { teams, submissions = {}, buzzerQueue = [] } = state;
   const round = getRoundForTeam(state.round, selectedTeamId);
@@ -235,7 +194,7 @@ export const TeamController: React.FC = () => {
 
   // Realtime Presence Heartbeat (~5s + visibilitychange)
   useEffect(() => {
-    if (!selectedTeamId || accessDeniedTarget) return;
+    if (!selectedTeamId) return;
     sendPlayerHeartbeat(selectedTeamId);
     const id = setInterval(() => {
       if (document.visibilityState === 'visible') {
@@ -252,7 +211,7 @@ export const TeamController: React.FC = () => {
       clearInterval(id);
       document.removeEventListener('visibilitychange', onVis);
     };
-  }, [selectedTeamId, accessDeniedTarget, sendPlayerHeartbeat]);
+  }, [selectedTeamId, sendPlayerHeartbeat]);
 
   // Sub-GM Registration form state
   const [isEditingRegistration, setIsEditingRegistration] = useState<boolean>(false);
@@ -525,7 +484,7 @@ export const TeamController: React.FC = () => {
 
   const handleSelectTeam = (tid: TeamId) => {
     setSelectedTeamId(tid);
-    localStorage.setItem('krampus_selected_team', tid);
+    localStorage.setItem(SELECTED_TEAM_KEY, tid);
     const num = teams[tid].number;
     const url = new URL(window.location.href);
     url.searchParams.set('team', String(num));
@@ -638,72 +597,6 @@ export const TeamController: React.FC = () => {
     },
     { cooldownMs: 500, preventDefault: true, stopPropagation: true }
   );
-
-  // ==============================================================
-  // 0. STRICT TEAM-LINK LOCK SCREEN (Prevent URL switching Team A -> Team B)
-  // ==============================================================
-  if (accessDeniedTarget && state.gameMode !== 'demo') {
-    const ownTeamLabel = selectedTeamId ? `แก๊ง ${teams[selectedTeamId]?.number ?? ''}` : null;
-    const targetNum = teams[accessDeniedTarget]?.number ?? accessDeniedTarget.replace('team', '');
-    return (
-      <div data-room="gate" className="kp min-h-[100dvh] w-full flex flex-col items-center justify-center p-6 text-center select-none">
-        <RoomWall />
-        <div className="kp-board max-w-md w-full p-7 space-y-4">
-          <RoomIcon name="lock" />
-          <h1 className="font-manor-display text-2xl font-black kp-hl">
-            นี่ไม่ใช่แก๊งของเจ้า! ห้ามเข้าแก๊ง {targetNum}
-          </h1>
-          <p className="text-sm font-bold kp-ink leading-relaxed">
-            จะแอบเข้าแก๊งอื่นเหรอ? ข้าเห็นนะ~ สแกน QR ของแก๊งตัวเองแล้วค่อยเข้ามาใหม่
-          </p>
-          {selectedTeamId && ownTeamLabel && (
-            <button
-              type="button"
-              onClick={() => {
-                const url = new URL(window.location.href);
-                url.searchParams.set('team', String(teams[selectedTeamId].number));
-                window.history.replaceState({}, '', url.toString());
-                setAccessDeniedTarget(null);
-              }}
-              className="kp-cta w-full min-h-[48px] py-3 font-black text-base cursor-pointer transition"
-            >
-              ↩️ กลับไป {ownTeamLabel} ของเจ้า
-            </button>
-          )}
-        </div>
-      </div>
-    );
-  }
-
-  const storedTokenForSelected = selectedTeamId ? getStoredTeamSessionToken(selectedTeamId) : null;
-  const expectedTokenForSelected = selectedTeamId
-    ? state.teamSessionTokens?.[selectedTeamId]
-    : null;
-  const isDeviceRevokedByAdmin = Boolean(
-    state.gameMode !== 'demo' &&
-      state.teamTokenLockEnabled &&
-      selectedTeamId &&
-      storedTokenForSelected &&
-      expectedTokenForSelected &&
-      storedTokenForSelected !== expectedTokenForSelected
-  );
-
-  if (isDeviceRevokedByAdmin) {
-    return (
-      <div data-room="gate" className="kp min-h-[100dvh] w-full flex flex-col items-center justify-center p-6 text-center select-none">
-        <RoomWall />
-        <div className="kp-board max-w-md w-full p-7 space-y-4">
-          <RoomIcon name="lock" />
-          <h1 className="font-manor-display text-2xl font-black kp-hl">
-            เครื่องนี้หมดสิทธิ์เข้าแล้ว
-          </h1>
-          <p className="text-sm font-bold kp-ink leading-relaxed">
-            แอดมินให้เครื่องอื่นเข้าแทนแล้ว ถ้าอยากกลับมา ขอสแกน QR ใหม่จากแอดมินนะ
-          </p>
-        </div>
-      </div>
-    );
-  }
 
   if (round.isIntermission) {
     return (
