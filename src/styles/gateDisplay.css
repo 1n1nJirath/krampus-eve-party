@@ -15,7 +15,13 @@
   font-family: 'IBM Plex Sans Thai Looped', sans-serif;
   color: var(--ink);
 }
-.gt-hand { font-family: 'Charm', 'Noto Serif Thai', serif; font-weight: 700; }
+.gt-hand,
+.gt-room h2 {
+  font-family: 'Itim', 'IBM Plex Sans Thai Looped', sans-serif;
+  font-weight: 400;
+  /* Itim has one weight. A thin outline keeps it readable from the back of the hall. */
+  -webkit-text-stroke: 0.018em currentColor;
+}
 .gt-red { color: var(--red-ink); }
 
 /* ---------- Scene ---------- */
@@ -62,9 +68,8 @@
 .gt-nail.is-right { left: auto; right: calc(var(--u) * 1.2); }
 .gt-seal { filter: drop-shadow(0 calc(var(--u) * 0.15) calc(var(--u) * 0.15) rgba(60, 10, 6, 0.55)); }
 .gt-kicker { font-weight: 700; font-size: calc(var(--u) * 1.25); color: var(--red-ink); }
-/* Charm draws tall tone marks, so a line of it needs room above */
 .gt-kicker + .gt-hand,
-.gt-hub-kicker + .gt-hand { margin-top: 0.42em; }
+.gt-hub-kicker + .gt-hand { margin-top: 0.1em; }
 
 /* ---------- Lobby ---------- */
 .gt-lobby { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; }
@@ -90,8 +95,8 @@
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 540 15' preserveAspectRatio='none'%3E%3Cpath fill='%23eef3fa' d='M0 7C4 1 40 3 80 2s70-3 120 0 90-1 150 0 110-2 150 1 38 2 40 5c0 4-9 3-14 2-7-1-9 5-16 4-9 0-9-4-18-4-14 0-14 3-26 2-12 0-13 3-20 3s-10-4-24-4-20 2-38 1-16 3-28 3-14-3-30-3-22 3-34 2-16-2-34-2-17 4-28 4-12-4-30-4-20 2-36 2-13 2-24 2-14-4-34-4-18 3-32 3-14-3-26-3-10 5-19 4S6 13 0 7z'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat;
 }
 .gt-board-camp { font-size: calc(var(--u) * 1.1); font-weight: 600; color: #e6c88f; }
-.gt-board h1 { display: flex; gap: calc(var(--u) * 2); font-size: calc(var(--u) * 2.8); line-height: 1.5; }
-.gt-board h1 span:first-child { color: #f6c76a; }
+.gt-board h1 { display: flex; align-items: baseline; gap: calc(var(--u) * 2); font-size: calc(var(--u) * 2.8); line-height: 1.35; }
+.gt-board h1 span:first-child { font-family: 'New Rocker', 'Itim', serif; font-size: 1.12em; color: #f6c76a; -webkit-text-stroke: 0; }
 
 .gt-sheets {
   flex: 1;
@@ -203,7 +208,7 @@
   padding: calc(var(--u) * 1.7) calc(var(--u) * 2.8) calc(var(--u) * 1.6);
   transform: rotate(-1.6deg);
 }
-.gt-intro-letter h1 { font-size: calc(var(--u) * 3.6); line-height: 1.45; }
+.gt-intro-letter h1 { font-size: calc(var(--u) * 3.6); line-height: 1.3; }
 .gt-intro-letter p { font-size: calc(var(--u) * 1.6); font-weight: 600; margin-top: calc(var(--u) * 0.5); }
 .gt-intro-teams {
   position: absolute;
@@ -229,7 +234,7 @@
 /* ---------- Krampus's map ---------- */
 .gt-hub-side { position: absolute; left: calc(var(--u) * 3); top: calc(var(--u) * 2.4); width: calc(var(--u) * 36); color: #fff1d6; text-shadow: 0 2px 10px #000; }
 .gt-hub-kicker { font-size: calc(var(--u) * 1.3); font-weight: 700; color: #e6c88f; }
-.gt-hub-side h1 { font-size: calc(var(--u) * 4.3); line-height: 1.3; color: #f6c76a; }
+.gt-hub-side h1 { font-size: calc(var(--u) * 4.3); line-height: 1.25; color: #f6c76a; }
 .gt-hub-side ul { margin-top: calc(var(--u) * 1.4); font-size: calc(var(--u) * 1.9); font-weight: 700; }
 .gt-hub-side li { display: flex; align-items: center; gap: calc(var(--u) * 0.9); padding-block: calc(var(--u) * 0.35); }
 .gt-hub-side li svg { flex: none; width: calc(var(--u) * 1.5); color: #d9553f; transform: rotate(75deg); }
@@ -263,14 +268,12 @@
   animation: gt-breathe 1.6s ease-in-out infinite alternate;
 }
 /* Each picture sits in a frame made of the room's own material */
-.gt-room[data-look='doors'] h2 { font-family: 'Chonburi', serif; font-weight: 400; }
 .gt-room[data-look='doors'] .gt-room-frame > img {
   border: calc(var(--u) * 0.9) solid #5b3a20;
   border-bottom-width: calc(var(--u) * 0.5);
   border-radius: calc(var(--u) * 9.25) calc(var(--u) * 9.25) 0 0 / calc(var(--u) * 6.5) calc(var(--u) * 6.5) 0 0;
   box-shadow: 0 0 0 calc(var(--u) * 0.18) #2a1809;
 }
-.gt-room[data-look='cinema'] h2 { font-family: 'Sriracha', 'Pattaya', serif; font-weight: 400; }
 .gt-room[data-look='cinema'] .gt-room-frame > img { border: calc(var(--u) * 0.35) solid #14100e; }
 .gt-room[data-look='cinema'] .gt-room-frame::after {
   content: '';
@@ -281,7 +284,6 @@
     repeating-linear-gradient(90deg, #8c101b 0 calc(var(--u) * 0.4), #5d0a11 calc(var(--u) * 0.4) calc(var(--u) * 0.8)) left / calc(var(--u) * 2) 100% no-repeat,
     repeating-linear-gradient(90deg, #8c101b 0 calc(var(--u) * 0.4), #5d0a11 calc(var(--u) * 0.4) calc(var(--u) * 0.8)) right / calc(var(--u) * 2) 100% no-repeat;
 }
-.gt-room[data-look='factory'] h2 { font-family: 'Chakra Petch', sans-serif; font-weight: 700; }
 .gt-room[data-look='factory'] .gt-room-frame > img { border: calc(var(--u) * 0.55) solid #59606a; }
 .gt-room[data-look='factory'] .gt-room-frame::after {
   content: '';
@@ -290,7 +292,6 @@
   height: calc(var(--u) * 1.3);
   background: repeating-linear-gradient(-45deg, #f0b429 0 calc(var(--u) * 0.9), #1b1b1b calc(var(--u) * 0.9) calc(var(--u) * 1.8));
 }
-.gt-room[data-look='stairs'] h2 { font-family: 'Trirong', serif; font-weight: 800; }
 .gt-room[data-look='stairs'] .gt-room-frame > img {
   border: calc(var(--u) * 0.8) solid #55504d;
   border-radius: calc(var(--u) * 2.5) calc(var(--u) * 2.5) 0 0;
@@ -304,7 +305,7 @@
 .gt-break-text { padding: calc(var(--u) * 1.7) calc(var(--u) * 4) calc(var(--u) * 2); }
 .gt-break-text h1 { font-size: calc(var(--u) * 7); line-height: 1.35; }
 .gt-break-text p { font-size: calc(var(--u) * 2); font-weight: 600; }
-.gt-break-text p.gt-hand { font-size: calc(var(--u) * 2.5); font-weight: 700; margin-top: calc(var(--u) * 1.2); }
+.gt-break-text p.gt-hand { font-size: calc(var(--u) * 2.5); font-weight: 400; margin-top: calc(var(--u) * 0.6); }
 .gt-break-teams { position: absolute; inset: auto calc(var(--u) * 12) calc(var(--u) * 2.2); display: flex; justify-content: space-between; }
 
 @keyframes gt-snow { to { transform: translate3d(var(--drift), 103vh, 0); } }
