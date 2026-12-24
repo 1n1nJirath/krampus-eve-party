@@ -15,6 +15,7 @@ import {
   GAME3_BLACKOUT_DURATION_MS,
   GAME3_BLACKOUT_LOCKOUT_SECONDS,
   GAME3_SECRET_TIME_CUT_MS,
+  getToyFactoryTimerStage,
   gradeToyFactoryOrder,
   isToyFactoryBlackoutActive,
   isToyFactoryPeekWindowOpen,
@@ -27,6 +28,7 @@ import {
   startToyFactorySortingTimer,
   TOY_FACTORY_PREP_MS,
 } from '../logic/toyFactoryLogic';
+import { computeTeamRoundCoinDelta, pauseRoundTimerState } from '../logic/adminFlowLogic';
 import { sanitizeGameState } from '../logic/sanitizeState';
 import { rehydrateStateFromLocal, stripStaticDataForSync } from '../logic/syncLogic';
 import { KrampusGameState } from '../types/game';
@@ -309,7 +311,25 @@ describe('Suite 4: Game 3 — THE TOY FACTORY (Blind Box + 60s Memorize + Clock 
     expect(applyToyFactoryBlackout(state, 'team3', 15000)).toBe(true);
     expect(state.round.toyFactory!.blackoutEndAt).toBe(35000);
 
-    // Finalize round: Saboteur Co-Sort payout is held off (team3 & team4 coins stay unchanged)
+    // team3 sorts all 12 correctly, once
+    expect(applyToyFactorySaboteurSort(state, 'team3', exactOrder, 20000)).toBe(true);
+    expect(applyToyFactorySaboteurSort(state, 'team3', exactOrder, 21000)).toBe(false);
+    // Repeating one item is not a valid order; two swapped items is valid but earns nothing
+    const repeated = [...exactOrder.slice(0, 11), exactOrder[0]];
+    expect(applyToyFactorySaboteurSort(state, 'team4', repeated, 21500)).toBe(false);
+    const almostOrder = [...exactOrder];
+    [almostOrder[0], almostOrder[1]] = [almostOrder[1], almostOrder[0]];
+    expect(applyToyFactorySaboteurSort(state, 'team4', almostOrder, 22000)).toBe(true);
+    // The playing and holding teams cannot use the saboteur board
+    expect(applyToyFactorySaboteurSort(state, 'team1', exactOrder, 23000)).toBe(false);
+    expect(applyToyFactorySaboteurSort(state, 'team2', exactOrder, 23000)).toBe(false);
+
+    // Phones learn that a team submitted, but not how well, until the round is scored
+    const during = stripStaticDataForSync(state);
+    expect(new TextEncoder().encode(JSON.stringify(during)).length).toBeLessThan(3072);
+    expect(during.round.toyFactory?.saboteurSubmissions?.team3).toEqual({ submittedAt: 20000 });
+
+    // Scoring pays +400 ฿ to team3 and nothing to team4
     state.round.toyFactory!.phase = 'REVEAL_JUDGE';
     state.round.toyFactory!.revealSlots = ds.items.map((it, idx) => ({
       index: idx,
@@ -324,8 +344,41 @@ describe('Suite 4: Game 3 — THE TOY FACTORY (Blind Box + 60s Memorize + Clock 
     const t3Before = state.teams.team3.coins;
     const t4Before = state.teams.team4.coins;
     expect(applyToyFactoryFinalize(state)).toBe(true);
-    expect(state.teams.team3.coins).toBe(t3Before);
+    expect(state.teams.team3.coins).toBe(t3Before + 400);
     expect(state.teams.team4.coins).toBe(t4Before);
+    expect(computeTeamRoundCoinDelta(state, 'team3')).toBe(400);
+    expect(computeTeamRoundCoinDelta(state, 'team4')).toBe(0);
+    const synced = sanitizeGameState(rehydrateStateFromLocal(stripStaticDataForSync(state)));
+    expect(synced.round.toyFactory?.saboteurSubmissions?.team4?.correctCount).toBe(10);
+  });
+
+  it('tells a clock that never started from one that is paused or has run out', () => {
+    const state = makeToyFactoryState();
+    applyToyDatasetSelection(state, 'team1', DEFAULT_TOY_FACTORY_DATASETS[0].id, 1000, false, 1);
+    startToyFactoryMemorizePhase(state, 2000, false);
+    expect(getToyFactoryTimerStage(state.round)).toBe('NOT_STARTED');
+    startToyFactoryMemorizeTimer(state, 3000);
+    expect(getToyFactoryTimerStage(state.round)).toBe('RUNNING');
+    expect(getToyFactoryTimerStage(pauseRoundTimerState(state.round, 4000))).toBe('PAUSED');
+    expect(
+      getToyFactoryTimerStage({
+        ...state.round,
+        status: 'LOCKED',
+        isTimerRunning: false,
+        timerStartedAt: null,
+      })
+    ).toBe('EXPIRED');
+  });
+
+  it('a blackout cannot start the sorting clock before the Host does, or resume a paused one', () => {
+    const state = makeToyFactoryState();
+    applyToyDatasetSelection(state, 'team1', DEFAULT_TOY_FACTORY_DATASETS[0].id, 1000, false, 1);
+    enterToyFactorySortingPhase(state, 2000, false);
+    expect(applyToyFactoryBlackout(state, 'team3', 2500)).toBe(false);
+    startToyFactorySortingTimer(state, 3000);
+    state.round = pauseRoundTimerState(state.round, 4000);
+    expect(applyToyFactoryBlackout(state, 'team3', 5000)).toBe(false);
+    expect(state.round.isTimerRunning).toBe(false);
   });
 
   it('Cabinet poll category (tf-6) supports duplicate-label grading (#3<->#7 and #9<->#10 swapped = 12/12) and <3KB sync', () => {

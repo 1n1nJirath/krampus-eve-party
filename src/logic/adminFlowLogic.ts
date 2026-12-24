@@ -463,6 +463,7 @@ export function getPlayerRulesForRound(round: RoundConfig): PlayerRulesSpec {
       howToPlay: [
         '🎯 ทีมเล่นเลือกกล่องหมวด ➔ 🃏 ทีมถือตัวเลือกจำข้อมูล 60 วิ (มีตัวป่วน ? 2–3 ช่องที่เห็นแค่ตัวเลขลับ)',
         '😈 ทีมแกล้งกด ⚙️ ดับไฟปิดตานาฬิกา (??) 20 วิ ได้ทีมละ 1 ครั้ง (ล็อกช่วง 60 วิสุดท้าย)',
+        '📱 ทีมแกล้งเรียง 12 ช่องในมือถือไปพร้อมกันได้ ถูกครบ 12/12 รับ +400 ฿ (ไม่ครบไม่ได้แต้ม ไม่โดนหัก)',
         'เรียงถูกหมด: ทีมเล่น +800 ฿ / ทีมถือตัวเลือก +300 ฿',
       ],
       penalty: 'เรียงผิดหัก -100 ฿/จุด + ทีมถือติดคำสาปโรงงาน (-1 ❤️ ในเกม 4)',
@@ -663,7 +664,7 @@ export function computeTeamRoundCoinDelta(
     if (teamId === pair.holdingTeamId) {
       return wrongCount === 0 ? 300 : 0;
     }
-    return 0;
+    return tf.saboteurSubmissions?.[teamId]?.rewardCoins ?? 0;
   }
 
   // Game 4: The Last Man Standing

@@ -33,22 +33,27 @@ export const PollMineDoorRevealOverlay: React.FC<PollMineDoorRevealOverlayProps>
   const [zoomedIn, setZoomedIn] = useState(false);
   const [doorOpen, setDoorOpen] = useState(false);
   const playedKeyRef = useRef<number | null>(null);
+  // Every state sync rebuilds `outcome`, so the reveal is keyed on its timestamp, not the object
+  const revealKey = isAwaiting && outcome ? outcome.timestamp : null;
+  const isCorrectReveal = Boolean(outcome?.isCorrect);
 
   useEffect(() => {
-    if (!isAwaiting || !outcome) {
+    if (revealKey === null) {
       setZoomedIn(false);
       setDoorOpen(false);
       return;
     }
-    if (playedKeyRef.current !== outcome.timestamp) {
-      playedKeyRef.current = outcome.timestamp;
+    if (playedKeyRef.current !== revealKey) {
+      playedKeyRef.current = revealKey;
       setZoomedIn(false);
       setDoorOpen(false);
       soundFX.playCountdownTick(3);
       const tZoom = window.setTimeout(() => setZoomedIn(true), 30);
       const tOpen = window.setTimeout(() => {
         setDoorOpen(true);
-        soundFX.playDoorOpen(outcome.isCorrect);
+        // The countdown tick has a delayed second beat that would land on top of the door
+        soundFX.cancelScheduledCountdown();
+        soundFX.playDoorOpen(isCorrectReveal);
       }, 380);
       return () => {
         window.clearTimeout(tZoom);
@@ -58,7 +63,7 @@ export const PollMineDoorRevealOverlay: React.FC<PollMineDoorRevealOverlayProps>
       setZoomedIn(true);
       setDoorOpen(true);
     }
-  }, [isAwaiting, outcome]);
+  }, [revealKey, isCorrectReveal]);
 
   if (!isAwaiting || !outcome) return null;
 

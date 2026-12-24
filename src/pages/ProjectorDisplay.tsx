@@ -177,22 +177,6 @@ export const ProjectorDisplay: React.FC = () => {
   const [dismissedPhases, setDismissedPhases] = useState<Record<string, boolean>>({});
   const [forceBriefing, setForceBriefing] = useState(false);
 
-  // Game 1 Two-Stage Door Reveal (Issue #5): Stage 1 ZOOMING (~1.5s while door stays closed) -> Stage 2 OPENING
-  const [doorRevealStage, setDoorRevealStage] = useState<'IDLE' | 'ZOOMING' | 'OPENING'>('IDLE');
-  useEffect(() => {
-    if (!round.doorZoomPaused || !round.lastOpenedDoorKey) {
-      setDoorRevealStage('IDLE');
-      return;
-    }
-    setDoorRevealStage('ZOOMING');
-    soundFX.playCountdownTick(3);
-    const timer = setTimeout(() => {
-      setDoorRevealStage('OPENING');
-      soundFX.playReveal();
-    }, 1500);
-    return () => clearTimeout(timer);
-  }, [round.doorZoomPaused, round.lastOpenedDoorKey]);
-
   // BGM Engine UI state & Synchronization
   const [showBgmMenu, setShowBgmMenu] = useState(false);
   const [bgmInfo, setBgmInfo] = useState(() => ({
@@ -1610,6 +1594,8 @@ export const ProjectorDisplay: React.FC = () => {
                   return (
                     <MansionDoorDisplayCard
                       key={choice.key}
+                      // PollMineDoorRevealOverlay plays the one sound for each door reveal
+                      playDoorSoundOnOpen={false}
                       doorKey={choice.key}
                       label={choice.label}
                       logoUrl={choice.logoUrl}

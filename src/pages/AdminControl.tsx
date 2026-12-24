@@ -35,6 +35,9 @@ export const AdminControl: React.FC = () => {
     ensureTeamSessionTokens,
     rotateTeamSessionToken,
     applyEmergencyState,
+    hostLeaseStatus,
+    authorizeHost,
+    takeOverHost,
   } = useGame();
   const [expectedPin] = useState<string>(() => getConfiguredAdminPin());
   const [isUnlocked, setIsUnlocked] = useState<boolean>(() => {
@@ -129,6 +132,7 @@ export const AdminControl: React.FC = () => {
         // ignore
       }
       setIsUnlocked(true);
+      authorizeHost();
       setPinInput('');
       setPinError(null);
     } else {
@@ -191,23 +195,37 @@ export const AdminControl: React.FC = () => {
             >
               🔓 ปลดล็อกด้วยรหัส PIN
             </button>
-            <button
-              type="button"
-              onClick={() => {
-                try {
-                  sessionStorage.setItem(ADMIN_UNLOCK_SESSION_KEY, '1');
-                } catch {
-                  // ignore
-                }
-                setIsUnlocked(true);
-                setPinInput('');
-                setPinError(null);
-              }}
-              className="w-full py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-sm shadow transition cursor-pointer"
-            >
-              ⚡ กดเข้าหน้าควบคุม GM ทันที (Quick Unlock)
-            </button>
           </form>
+        </div>
+      </div>
+    );
+  }
+
+  if (hostLeaseStatus === 'BLOCKED') {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-[#070a12] text-slate-100 p-4 select-none">
+        <div className="w-full max-w-lg rounded-3xl bg-slate-900/95 border-2 border-red-500/70 p-7 space-y-5 text-center">
+          <ShieldAlert className="w-14 h-14 text-red-400 mx-auto" />
+          <h1 className="text-2xl font-black text-white">มีเครื่องอื่นเป็น Host อยู่แล้ว</h1>
+          <p className="text-sm text-slate-300 leading-relaxed">
+            เครื่องนี้หยุดส่งข้อมูลเข้าเกมแล้ว เพื่อไม่ให้ทับเกมที่กำลังเล่น ถ้าเปิดหน้านี้มาโดยไม่ตั้งใจ
+            ปิดแท็บนี้ได้เลย
+          </p>
+          <div className="rounded-2xl bg-red-950/70 border border-red-500/60 p-4 text-sm font-bold text-red-100 leading-relaxed">
+            ถ้าย้ายมาคุมจากเครื่องนี้ ทุกจอจะเปลี่ยนไปใช้คะแนนและรอบที่บันทึกอยู่ในเครื่องนี้
+            ไม่ใช่ของ Host เดิม
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              if (window.confirm('ใช้ข้อมูลเกมในเครื่องนี้แทนของ Host เดิมใช่ไหม?')) {
+                takeOverHost();
+              }
+            }}
+            className="w-full min-h-[48px] rounded-2xl bg-red-600 hover:bg-red-500 text-white font-black text-base transition cursor-pointer"
+          >
+            ย้าย Host มาที่เครื่องนี้
+          </button>
         </div>
       </div>
     );
@@ -325,7 +343,7 @@ export const AdminControl: React.FC = () => {
               {TEAM_ORDER.map((tid) => {
                 const t = state.teams[tid];
                 const token = state.teamSessionTokens?.[tid] || '';
-                const isTokenLocked = Boolean(state.teamSessionTokens);
+                const isTokenLocked = state.teamTokenLockEnabled !== false;
                 const joinUrl = token
                   ? `${window.location.origin}/play?team=${tid}&token=${token}`
                   : `${window.location.origin}/play?team=${tid}`;

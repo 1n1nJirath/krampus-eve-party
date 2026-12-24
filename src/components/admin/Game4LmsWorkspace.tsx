@@ -398,7 +398,10 @@ export const Game4LmsWorkspace: React.FC<Game4LmsWorkspaceProps> = ({ onGoToFina
                   if (lms.phase === 'PART1_TRIVIA' && round.status === 'IDLE') {
                     p1NextLabel = '▶ 2. เปิดชอยส์ & จับเวลา';
                     p1NextAction = startLastManPart1Trivia;
-                  } else if (lms.phase === 'PART1_TRIVIA' && round.status === 'ACTIVE') {
+                  } else if (
+                    lms.phase === 'PART1_TRIVIA' &&
+                    (round.status === 'ACTIVE' || round.status === 'LOCKED')
+                  ) {
                     p1NextLabel = '▶ เฉลย Trivia & จับคู่มินิเกม';
                     p1NextAction = revealLastManPart1Trivia;
                   } else if (lms.phase === 'PART1_TRIVIA_REVEAL' && lms.activeMinigame) {

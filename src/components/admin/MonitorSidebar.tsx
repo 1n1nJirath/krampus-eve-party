@@ -190,6 +190,7 @@ export const MonitorSidebar: React.FC = () => {
 
   // Game 3 Helpers
   const tf = round.toyFactory;
+  const isTokenLockOn = state.teamTokenLockEnabled !== false;
   const tfDatasets = state.toyFactoryDatasets || DEFAULT_TOY_FACTORY_DATASETS;
   const currentTfPair = tf ? tf.pairings[tf.roundIndex - 1] : null;
 
@@ -2008,25 +2009,25 @@ export const MonitorSidebar: React.FC = () => {
               <span>🛡️ ล็อก Token ประจำทีม (กันสวมรอย)</span>
             </div>
             <div className="text-[11px] text-slate-400 mt-0.5">
-              {state.teamSessionTokens
+              {isTokenLockOn
                 ? 'เปิดอยู่: ผู้เล่นต้องสแกน QR รายทีมที่มี Token เท่านั้น'
                 : 'ปิดอยู่ (แนะนำ): ผู้เล่นทุกเครื่องเข้า /play กดส่งคำตอบได้ทันที'}
             </div>
           </div>
           <button
             type="button"
-            onClick={() => toggleTeamTokenLock(!Boolean(state.teamSessionTokens))}
+            onClick={() => toggleTeamTokenLock(!isTokenLockOn)}
             className={`px-3 py-1.5 rounded-xl text-xs font-black border shrink-0 transition ${
-              state.teamSessionTokens
+              isTokenLockOn
                 ? 'bg-emerald-500 text-slate-950 border-white'
                 : 'bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-600'
             }`}
           >
-            {state.teamSessionTokens ? 'เปิดล็อกอยู่' : 'ปิดล็อก (อิสระ)'}
+            {isTokenLockOn ? 'เปิดล็อกอยู่' : 'ปิดล็อก (อิสระ)'}
           </button>
         </div>
 
-        {state.teamSessionTokens && (
+        {isTokenLockOn && (
           <div className="grid grid-cols-2 gap-1.5 pt-1">
             {TEAM_ORDER.map((tid) => {
               const t = teams[tid];

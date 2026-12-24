@@ -2,7 +2,11 @@ import React, { useState } from 'react';
 import { Cog, EyeOff, Map, Users } from 'lucide-react';
 import { useGame } from '../../context/GameContext';
 import { TEAM_ORDER } from '../../data/initialData';
-import { isToyFactoryBlackoutActive, isToyFactoryWildcard } from '../../logic/toyFactoryLogic';
+import {
+  getToyFactoryTimerStage,
+  isToyFactoryBlackoutActive,
+  isToyFactoryWildcard,
+} from '../../logic/toyFactoryLogic';
 import { SafeActionButton } from '../SafeActionButton';
 import { RoundStepperBar } from './RoundStepperBar';
 import { ShowDirectorBar } from './ShowDirectorBar';
@@ -278,6 +282,11 @@ export const Game3ToyFactoryWorkspace: React.FC<Game3ToyFactoryWorkspaceProps> =
                       : `ดับไฟใช้แล้ว ${(tf.blackoutUsedByTeams || []).length}/2 ทีม`}
                   </span>
                 </span>
+                {tf.phase === 'ACTION' && (
+                  <span className="px-2 py-0.5 rounded font-bold bg-slate-800 text-slate-300">
+                    📱 ทีมแกล้งส่งลำดับแล้ว {Object.keys(tf.saboteurSubmissions || {}).length}/2 ทีม
+                  </span>
+                )}
 
                 <SafeActionButton
                   type="button"
@@ -297,6 +306,7 @@ export const Game3ToyFactoryWorkspace: React.FC<Game3ToyFactoryWorkspaceProps> =
             {/* Shared ShowDirectorBar */}
             {(() => {
               const sortDur = tf.sortingDurationSec || 120;
+              const timerStage = getToyFactoryTimerStage(round);
               const g3Phases = [
                 { id: 'ROLE_ANNOUNCE', label: '0. ประกาศบทบาท' },
                 { id: 'TOPIC_SELECT', label: '1. เลือกกล่อง' },
@@ -330,7 +340,7 @@ export const Game3ToyFactoryWorkspace: React.FC<Game3ToyFactoryWorkspaceProps> =
                 g3NextLabel = '▶ เข้าสู่ช่วงจำข้อมูล (60 วิ · ยังไม่จับเวลา)';
                 g3NextAction = startToyFactoryMemorize;
               } else if (tf.phase === 'PREP_10S') {
-                if (!round.isTimerRunning) {
+                if (timerStage === 'NOT_STARTED') {
                   g3NextLabel = '▶ เริ่มจับเวลาจำข้อมูล (60 วิ)';
                   g3NextAction = beginToyFactoryMemorizeTimer;
                 } else {
@@ -338,7 +348,7 @@ export const Game3ToyFactoryWorkspace: React.FC<Game3ToyFactoryWorkspaceProps> =
                   g3NextAction = startToyFactoryActionPhase;
                 }
               } else if (tf.phase === 'ACTION') {
-                if (!round.isTimerRunning) {
+                if (timerStage === 'NOT_STARTED') {
                   g3NextLabel = `▶ เริ่มจับเวลาเรียง (${sortDur} วิ)`;
                   g3NextAction = beginToyFactoryActionTimer;
                 } else {
@@ -364,7 +374,7 @@ export const Game3ToyFactoryWorkspace: React.FC<Game3ToyFactoryWorkspaceProps> =
                 }
               } else if (
                 (tf.phase === 'PREP_10S' || tf.phase === 'ACTION') &&
-                round.isTimerRunning !== false
+                timerStage === 'RUNNING'
               ) {
                 g3ConfirmWarning = 'เวลายังเดินอยู่ — กดอีกครั้งเพื่อข้ามเลย';
               }

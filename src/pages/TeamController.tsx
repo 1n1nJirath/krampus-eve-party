@@ -39,6 +39,7 @@ import {
 import { STORY_SLIDES } from '../data/storySlides';
 import {
   GAME3_BLACKOUT_LOCKOUT_SECONDS,
+  getToyFactoryTimerStage,
   TOY_FACTORY_PREP_SECONDS,
   isToyFactoryBlackoutActive,
   isToyFactoryPeekWindowOpen,
@@ -72,6 +73,7 @@ import { TeamSouthParkAvatar } from '../components/SouthParkArt';
 import { SafeActionButton, useSafeClick } from '../components/SafeActionButton';
 import { MobileMansionDoorButton } from '../components/MansionDoorCard';
 import { GiftBox, pickBoxColor } from '../components/manor/GiftBox';
+import { Game3SaboteurSortBoard } from '../components/Game3SaboteurSortBoard';
 import { Dice3DCube } from '../components/Dice3DCube';
 import { DarevoteTrollWheel } from '../components/DarevoteTrollWheel';
 import { GAME4_ASSETS } from '../config/game4Assets';
@@ -159,36 +161,7 @@ export const TeamController: React.FC = () => {
         typeof round.timerEndAt === 'number' &&
         urgentSecLeft === 0));
 
-  const [saboteurOrder, setSaboteurOrder] = useState<string[]>([]);
-  const [saboteurSwapIdx, setSaboteurSwapIdx] = useState<number | null>(null);
   const [showGame3ImageModal, setShowGame3ImageModal] = useState(false);
-
-  // Initialize shuffled 12-item order for Saboteur Co-Sorting ONLY when dataset/round changes
-  // (NEVER resets when Clock Blackout is triggered!)
-  const g3SelectedDatasetId = round.toyFactory?.selectedDatasetId ?? null;
-  const g3RoundIndex = round.toyFactory?.roundIndex ?? 0;
-  useEffect(() => {
-    if (round.gameStage !== 'QUIXORT' || !g3SelectedDatasetId) {
-      setSaboteurOrder([]);
-      setSaboteurSwapIdx(null);
-      return;
-    }
-    const datasets =
-      state.toyFactoryDatasets && state.toyFactoryDatasets.length > 0
-        ? state.toyFactoryDatasets
-        : getQuestionsForMode(state.gameMode || 'live').toyFactoryDatasets;
-    const ds = datasets.find((d) => d.id === g3SelectedDatasetId);
-    if (!ds || ds.items.length === 0) return;
-    const ids = ds.items.map((it) => it.id);
-    for (let i = ids.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      const tmp = ids[i];
-      ids[i] = ids[j];
-      ids[j] = tmp;
-    }
-    setSaboteurOrder(ids);
-    setSaboteurSwapIdx(null);
-  }, [round.gameStage, g3SelectedDatasetId, g3RoundIndex]);
 
   // Read ?team=1..4 & ?token=XXXXXX from URL query parameter or localStorage
   // Strict team-lock: players cannot switch from Team A to Team B by editing ?team= in the URL.
@@ -2941,12 +2914,15 @@ export const TeamController: React.FC = () => {
                 ? Math.max(0, Math.ceil(round.timerRemainingMs / 1000))
                 : round.durationSeconds;
 
+            const saboteurDraftKey = `krampus_g3_sort:${round.id}:${tf.roundIndex}:${tf.selectedDatasetId}:${selectedTeamId}`;
+            const mySaboteurSubmission = tf.saboteurSubmissions?.[selectedTeamId];
             const usedBlackoutCharge = (tf.blackoutUsedByTeams || []).includes(selectedTeamId);
             const isBlackoutRunning = isToyFactoryBlackoutActive(tf, toyNowMs);
             const isFinalMinuteLocked = actionRemainingSec <= GAME3_BLACKOUT_LOCKOUT_SECONDS;
             const canClickBlackout =
               tf.phase === 'ACTION' &&
               isSpectator &&
+              round.isTimerRunning !== false &&
               !usedBlackoutCharge &&
               !isBlackoutRunning &&
               !isFinalMinuteLocked &&
@@ -2965,7 +2941,7 @@ export const TeamController: React.FC = () => {
                         ? '🎯 เลือกกล่อง & 🧩 เรียงหน้าเวที'
                         : isHolding
                         ? '🃏 ถือคำตอบ (จำ 60 วิ)'
-                        : '😈 ทีมแกล้ง (⚙️ ดับไฟนาฬิกา)'}
+                        : '😈 ทีมแกล้ง (⚙️ ดับไฟ + เรียงลุ้นโบนัส)'}
                     </span>
                   </div>
                   <div className="grid grid-cols-2 gap-1.5 text-[11px]">
@@ -3325,54 +3301,61 @@ export const TeamController: React.FC = () => {
                         )}
 
                         {isSpectator && (
-                          <div className="flex-1 flex flex-col justify-between gap-3">
-                            <div className="rounded-2xl bg-slate-900 border border-slate-700 p-4 text-center">
-                              <div className="text-xs font-bold text-slate-300">
-                                {tf.phase === 'PREP_10S'
-                                  ? round.isTimerRunning === false
+                          <div className="flex flex-col gap-3">
+                            {/* While sorting, the 12-item board needs the room: the button label says enough */}
+                            {tf.phase === 'PREP_10S' && (
+                              <div className="rounded-2xl bg-slate-900 border border-slate-700 p-4 text-center">
+                                <div className="text-xs font-bold text-slate-300">
+                                  {round.isTimerRunning === false
                                     ? '⏳ รอ Admin กดเริ่มจับเวลาจำข้อมูล...'
-                                    : `เตรียมพร้อม... (${prepRemainingSec} วิ)`
-                                  : isBlackoutRunning
-                                  ? tf.lastBlackoutTeamId === selectedTeamId
-                                    ? '⚙️ ทีมคุณกำลังดับไฟ! นาฬิกาทีมอื่นโดนปิดเป็น ?? 20 วิ!'
-                                    : '⚙️ มีทีมอื่นกดดับไฟอยู่ — นาฬิกาถูกปิดเป็น ?? 20 วิ!'
-                                  : isFinalMinuteLocked
-                                  ? '🔒 เข้าสู่นาทีสุดท้ายแล้ว ปุ่มดับไฟถูกล็อก!'
-                                  : 'จับจังหวะดีๆ แล้วกดปุ่มเพื่อดับไฟโรงงาน & บังนาฬิกา 20 วิ!'}
+                                    : `เตรียมพร้อม... (${prepRemainingSec} วิ)`}
+                                </div>
                               </div>
-                            </div>
+                            )}
 
                             <SafeActionButton
                               type="button"
                               disabled={!canClickBlackout}
                               loadingText="กำลังดับไฟนาฬิกา..."
                               onClick={() => triggerToyFactoryBlackout(selectedTeamId)}
-                              className={`flex-1 min-h-[150px] rounded-3xl border-4 border-black p-6 flex flex-col items-center justify-center gap-2 font-black transition-all ${
+                              className={`${
+                                tf.phase === 'ACTION' ? 'min-h-[56px] px-4 py-2' : 'min-h-[150px] p-6'
+                              } rounded-3xl border-4 border-black flex flex-col items-center justify-center gap-2 font-black transition-all ${
                                 canClickBlackout
                                   ? 'bg-[#4A0E17] hover:bg-[#6A1622] active:scale-95 text-[#FFF6EA] border-[#C89D54] shadow-[6px_6px_0px_#000] animate-pulse'
                                   : 'bg-slate-800 text-slate-400 cursor-not-allowed opacity-75'
                               }`}
                             >
-                              <span className="text-4xl">⚙️</span>
-                              <span className="text-2xl">
-                                {isBlackoutRunning
+                              {tf.phase !== 'ACTION' && <span className="text-4xl">⚙️</span>}
+                              <span className={tf.phase === 'ACTION' ? 'text-base' : 'text-2xl'}>
+                                {tf.phase === 'ACTION' && usedBlackoutCharge
+                                  ? '✓ ใช้ดับไฟแล้ว'
+                                  : isBlackoutRunning
                                   ? '⚙️ กำลังดับไฟอยู่...'
                                   : isFinalMinuteLocked && tf.phase === 'ACTION'
                                   ? '🔒 ล็อกช่วงนาทีสุดท้าย'
                                   : '❄️ ดับไฟนาฬิกา (20 วิ)'}
                               </span>
-                              <span className="text-xs font-bold">
-                                {usedBlackoutCharge
-                                  ? 'ทีมคุณใช้สิทธิ์ดับไฟรอบนี้แล้ว (1 ครั้ง/รอบ)'
-                                  : isBlackoutRunning
-                                  ? 'รอให้ไฟติดก่อนจึงกดซ้ำได้'
-                                  : isFinalMinuteLocked && tf.phase === 'ACTION'
-                                  ? 'ใช้ได้เฉพาะก่อนเข้า 60 วินาทีสุดท้าย'
-                                  : tf.phase !== 'ACTION'
-                                  ? 'กดได้เฉพาะช่วงเรียงหน้าเวทีเท่านั้น'
-                                  : 'ดับไฟโรงงาน & บังนาฬิกา 20 วิ (1 ครั้ง/รอบ)'}
-                              </span>
+                              {tf.phase !== 'ACTION' && (
+                                <span className="text-xs font-bold">
+                                  กดได้เฉพาะช่วงเรียงหน้าเวทีเท่านั้น
+                                </span>
+                              )}
                             </SafeActionButton>
+
+                            {tf.phase === 'ACTION' && (
+                              <Game3SaboteurSortBoard
+                                key={saboteurDraftKey}
+                                storageKey={saboteurDraftKey}
+                                items={activeDataset?.items || []}
+                                timerStage={getToyFactoryTimerStage(round)}
+                                hasSubmitted={Boolean(tf.saboteurSubmissions?.[selectedTeamId])}
+                                isPending={isAnyActionPending}
+                                onSubmit={(order) =>
+                                  submitToyFactorySaboteurSort(selectedTeamId, order)
+                                }
+                              />
+                            )}
                           </div>
                         )}
                       </div>
@@ -3380,7 +3363,7 @@ export const TeamController: React.FC = () => {
                   })()}
 
                 {/* REVEAL_JUDGE (With Universal Outcome Border & Host Card Unlock) */}
-                {tf.phase === 'REVEAL_JUDGE' && (() => {
+                {(tf.phase === 'REVEAL_JUDGE' || tf.phase === 'ROUND_SUMMARY') && (() => {
                   const tfDelta = isRevealed ? computeTeamRoundCoinDelta(state, selectedTeamId) : 0;
                   const tfOutcome = getAnswerOutcomeFeedbackStyle(tfDelta);
                   return (
@@ -3406,6 +3389,13 @@ export const TeamController: React.FC = () => {
                             ? 'สรุปผลคะแนนรอบนี้เรียบร้อย!'
                             : 'กำลังตรวจคำตอบทีละใบที่จอใหญ่!'}
                         </h3>
+                        {isRevealed && isSpectator && (
+                          <p className="text-sm font-bold text-[#FFF6EA]">
+                            {mySaboteurSubmission
+                              ? `ทีมคุณเรียงในมือถือถูก ${mySaboteurSubmission.correctCount ?? 0}/12 ช่อง`
+                              : 'ทีมคุณไม่ได้ส่งลำดับในรอบนี้'}
+                          </p>
+                        )}
                         <p className="text-xs text-slate-300">
                           ดูผลเฉลยและคะแนน Holy Coins บนจอโปรเจกเตอร์
                         </p>

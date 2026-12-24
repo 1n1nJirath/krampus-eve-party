@@ -381,6 +381,8 @@ export function applyToyFactorySaboteurSort(
   if (trueItems.length === 0 || !Array.isArray(orderedItemIds) || orderedItemIds.length !== trueItems.length) {
     return false;
   }
+  const submittedIds = new Set(orderedItemIds);
+  if (!trueItems.every((it) => submittedIds.has(it.id))) return false;
 
   const correctCount = gradeToyFactoryOrder(trueItems, orderedItemIds);
   const rewardCoins = correctCount === trueItems.length ? GAME3_SABOTEUR_CO_SORT_REWARD : 0;
@@ -413,6 +415,8 @@ export function applyToyFactoryBlackout(
   const tf = next.round.toyFactory;
   if (!tf) return false;
   if (!force && (tf.phase !== 'ACTION' || next.round.status !== 'ACTIVE')) return false;
+  // A blackout must never start a clock the Host has not started, or resume a paused one
+  if (next.round.isTimerRunning === false && !next.round.timerEndAt) return false;
 
   const currentPair = tf.pairings[tf.roundIndex - 1];
   if (!currentPair) return false;
@@ -476,6 +480,42 @@ export function shouldMaskPlayClockForBlackout(
   return round.toyFactory.lastBlackoutTeamId !== teamId;
 }
 
+/**
+ * Pays each saboteur team its co-sorting bonus (all 12 correct = +400 ฿, otherwise nothing).
+ * Mutates `teams` and returns the teams that were paid.
+ */
+export function applySaboteurCoSortRewards(
+  teams: KrampusGameState['teams'],
+  tf: ToyFactoryState
+): Array<{ teamId: TeamId; reward: number }> {
+  const pair = tf.pairings[tf.roundIndex - 1];
+  if (!pair) return [];
+  const paid: Array<{ teamId: TeamId; reward: number }> = [];
+  for (const [tid, sub] of Object.entries(tf.saboteurSubmissions || {})) {
+    const teamId = tid as TeamId;
+    if (teamId === pair.sortingTeamId || teamId === pair.holdingTeamId) continue;
+    const reward = sub?.rewardCoins ?? 0;
+    if (reward <= 0 || !teams[teamId]) continue;
+    teams[teamId].coins += reward;
+    paid.push({ teamId, reward });
+  }
+  return paid;
+}
+
+export type ToyFactoryTimerStage = 'NOT_STARTED' | 'RUNNING' | 'PAUSED' | 'EXPIRED';
+
+/**
+ * Tells a timer that was never started from one that is paused or has run out. All three have
+ * `isTimerRunning === false`, but only the first should offer "start the clock" again.
+ */
+export function getToyFactoryTimerStage(
+  round: Pick<KrampusGameState['round'], 'status' | 'isTimerRunning' | 'timerStartedAt'>
+): ToyFactoryTimerStage {
+  if (round.status === 'LOCKED' || round.status === 'REVEALED') return 'EXPIRED';
+  if (round.isTimerRunning) return 'RUNNING';
+  return round.timerStartedAt ? 'PAUSED' : 'NOT_STARTED';
+}
+
 export function applyToyFactoryFinalize(next: KrampusGameState): boolean {
   const tf = next.round.toyFactory;
   if (!tf) return false;
@@ -492,6 +532,7 @@ export function applyToyFactoryFinalize(next: KrampusGameState): boolean {
     sortingTeam.coins = Math.max(0, sortingTeam.coins - wrongCount * 100);
     holdingTeam.toyFactoryCurse = true;
   }
+  applySaboteurCoSortRewards(next.teams, tf);
 
   tf.phase = 'ROUND_SUMMARY';
   next.round.status = 'REVEALED';
