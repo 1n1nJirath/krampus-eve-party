@@ -13,6 +13,7 @@ import {
   ELF_COUNTDOWN_MS,
   finishElfAuction,
   getNextElfBid,
+  getShownMoney,
   openElfBidding,
   settleElfCountdown,
   startElfAuction,
@@ -146,6 +147,17 @@ describe('elf auction', () => {
     const cleared = clearElfAuction(state);
     expect(TEAM_ORDER.map((t) => cleared.teams[t].coins)).toEqual([1_000, 1_000, 1_000, 1_000]);
     expect(TEAM_ORDER.some((t) => cleared.teams[t].elf)).toBe(false);
+  });
+
+  it('keeps the starting 1,000 off the phones until the mansion opens', () => {
+    const lobby = structuredClone(INITIAL_GAME_STATE);
+    lobby.round = { ...lobby.round, gameStage: 'LOBBY' };
+    expect(getShownMoney(lobby, 'team1')).toBeNull();
+    const sold = sellAt(opened(), 'team2', 120);
+    expect(getShownMoney(sold, 'team1')).toBe(300);
+    expect(getShownMoney(sold, 'team2')).toBe(180);
+    sold.round = { ...sold.round, introStep: 'HALL' };
+    expect(getShownMoney(sold, 'team2')).toBe(1_180);
   });
 
   it('reaches the other screens whole, even after Firebase drops empty values', () => {

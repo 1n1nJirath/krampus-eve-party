@@ -113,7 +113,10 @@ export const ElfBidCard: React.FC<{ teamId: TeamId }> = ({ teamId }) => {
         <p className="text-sm font-semibold kp-dim">{ELVES[myElf].when}</p>
         {sale && (
           <div className="kp-inset px-4 py-2 text-sm font-bold kp-ink">
-            จ่ายไป {sale.price} ฿ เหลือ {ELF_BUDGET - sale.price} ฿ เข้ากระเป๋า
+            จ่ายไป {sale.price} ฿{' '}
+            {sale.price < ELF_BUDGET
+              ? `เหลือ ${ELF_BUDGET - sale.price} ฿ เข้ากระเป๋า`
+              : 'หมดกระเป๋าพอดี'}
           </div>
         )}
       </div>
