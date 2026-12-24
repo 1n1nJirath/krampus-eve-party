@@ -484,7 +484,7 @@ export interface RoundConfig {
   /** Game 1 Poll Mine Q1/Q2: True when all 7 trap doors were opened ("หลบคำตอบหมด!") */
   pollMineTrapExhausted?: boolean;
   /** Game 1 Poll Mine: Winning team ID when Game 1 concludes */
-  pollMineWinnerTeamId?: TeamId | null;
+  pollMineWinnerTeamIds?: TeamId[] | null;
   /** Game 1 Poll Mine: Latest immediate turn feedback banner */
   pollMineLastFeedback?: {
     teamId: TeamId;

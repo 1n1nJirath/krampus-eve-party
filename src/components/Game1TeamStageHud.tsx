@@ -159,8 +159,10 @@ export const Game1SummaryStage: React.FC<Game1SummaryStageProps> = ({ round, tea
           style={{ fontFamily: "'Noto Serif Thai', 'IBM Plex Sans Thai Looped', serif" }}
         >
           {qNum === 3
-            ? round.pollMineWinnerTeamId
-              ? `👑 ผู้รอดชีวิตสูงสุด: ${getDisplayTeamLabel(teams[round.pollMineWinnerTeamId], round.pollMineWinnerTeamId)}`
+            ? round.pollMineWinnerTeamIds?.length
+              ? `👑 ผู้รอดชีวิตสูงสุด${round.pollMineWinnerTeamIds.length > 1 ? 'ร่วม' : ''}: ${round.pollMineWinnerTeamIds
+                  .map((tid) => getDisplayTeamLabel(teams[tid], tid))
+                  .join(' และ ')}`
               : 'สรุปผลหลังจบห้อง 1 · โถงประตู 12 บาน'
             : round.pollMineTrapExhausted
             ? '💥 หลบกับดักหมดทั้ง 7 บาน (-200 ฿ ทุกทีม)'
@@ -173,7 +175,7 @@ export const Game1SummaryStage: React.FC<Game1SummaryStageProps> = ({ round, tea
         {TEAM_ORDER.map((tid) => {
           const team = teams[tid];
           const isElim = elimSet.has(tid);
-          const isWinner = qNum === 3 && round.pollMineWinnerTeamId === tid;
+          const isWinner = qNum === 3 && Boolean(round.pollMineWinnerTeamIds?.includes(tid));
           const torches = team?.shields ?? 0;
           const coins = team?.coins ?? 0;
           const start = startCoins[tid];

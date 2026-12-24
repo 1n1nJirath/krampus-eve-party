@@ -4210,7 +4210,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
             pollMineExpectedRank: subRound === 'SUB3_POLARITY' ? 12 : undefined,
             pollMineEliminatedTeams: subRound === 'SUB3_POLARITY' ? [] : undefined,
             pollMineTrapExhausted: false,
-            pollMineWinnerTeamId: null,
+            pollMineWinnerTeamIds: null,
             pollMineLastFeedback: null,
             pollMineLastTurnOutcome: null,
             polarityChairs: {},

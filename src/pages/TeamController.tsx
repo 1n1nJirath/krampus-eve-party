@@ -1775,9 +1775,12 @@ export const TeamController: React.FC = () => {
                   <h3 className="text-xl font-extrabold text-white">
                     {isRevealed ? 'เฉลยประตูครบแล้ว!' : 'ปิดรับคำตอบแล้ว!'}
                   </h3>
-                  {isRevealed && round.pollMineWinnerTeamId && (
+                  {isRevealed && Boolean(round.pollMineWinnerTeamIds?.length) && (
                     <div className="mt-2 px-4 py-1.5 rounded-full bg-[#F6C76A] text-[#120D0D] font-black text-sm">
-                      👑 ผู้ชนะเกม 1: {getDisplayTeamLabel(teams[round.pollMineWinnerTeamId], round.pollMineWinnerTeamId)}
+                      👑 {round.pollMineWinnerTeamIds!.length > 1 ? 'ผู้ชนะร่วมเกม 1' : 'ผู้ชนะเกม 1'}:{' '}
+                      {round.pollMineWinnerTeamIds!
+                        .map((tid) => getDisplayTeamLabel(teams[tid], tid))
+                        .join(' และ ')}
                     </div>
                   )}
                 </div>

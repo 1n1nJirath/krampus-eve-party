@@ -223,7 +223,7 @@ export function startPollMineQuestion(
     pollMineExpectedRank: questionNumber === 3 ? 12 : undefined,
     pollMineEliminatedTeams: questionNumber === 3 ? [] : undefined,
     pollMineTrapExhausted: false,
-    pollMineWinnerTeamId: null,
+    pollMineWinnerTeamIds: null,
     pollMineLastFeedback: null,
     pollMineLastTurnOutcome: null,
     pollMineTurnPhase: 'PICKING',
@@ -247,20 +247,18 @@ export function startPollMineQuestion(
 }
 
 /**
- * Determines the Game 1 winner among surviving teams:
- * Highest coins (tie-breaker: most remaining torches).
+ * The Game 1 winners among surviving teams: most coins, then most torches.
+ * Teams level on both win together.
  */
-export function getPollMineWinner(state: KrampusGameState): TeamId {
+export function getPollMineWinners(state: KrampusGameState): TeamId[] {
   const eliminated = new Set(state.round.pollMineEliminatedTeams || []);
   const active = getPollMineActiveTeams(state.teams);
   const survivors = active.filter((tid) => !eliminated.has(tid));
   const pool = survivors.length > 0 ? survivors : active;
-  return [...pool].sort((a, b) => {
-    const ta = state.teams[a];
-    const tb = state.teams[b];
-    if (tb.coins !== ta.coins) return tb.coins - ta.coins;
-    return tb.shields - ta.shields;
-  })[0];
+  const topCoins = Math.max(...pool.map((tid) => state.teams[tid].coins));
+  const richest = pool.filter((tid) => state.teams[tid].coins === topCoins);
+  const topTorches = Math.max(...richest.map((tid) => state.teams[tid].shields));
+  return richest.filter((tid) => state.teams[tid].shields === topTorches);
 }
 
 /** The next 1.3 turn whose team is still in, or null when all rounds are played. */
@@ -395,7 +393,7 @@ export function applyPollMinePick(
       nr.timerEndAt = null;
       nr.timerRemainingMs = 0;
       if (questionEnded) {
-        nr.pollMineWinnerTeamId = getPollMineWinner(next);
+        nr.pollMineWinnerTeamIds = getPollMineWinners(next);
       }
       return { applied: true, nextState: next };
     }
@@ -455,7 +453,7 @@ export function applyPollMinePick(
     nr.timerEndAt = null;
     nr.timerRemainingMs = 0;
     if (questionEnded) {
-      nr.pollMineWinnerTeamId = getPollMineWinner(next);
+      nr.pollMineWinnerTeamIds = getPollMineWinners(next);
     }
     return { applied: true, nextState: next };
   }
@@ -659,8 +657,8 @@ export function advancePollMineNextTurn(
     nr.timerEndAt = null;
     nr.timerRemainingMs = 0;
     nr.rewardsApplied = true;
-    if (subRound === 'SUB3_POLARITY' && !nr.pollMineWinnerTeamId) {
-      nr.pollMineWinnerTeamId = getPollMineWinner(next);
+    if (subRound === 'SUB3_POLARITY' && !nr.pollMineWinnerTeamIds?.length) {
+      nr.pollMineWinnerTeamIds = getPollMineWinners(next);
     }
     return next;
   }

@@ -11,6 +11,7 @@ import {
   enterPollMineSummary,
   getPollMinePickBlockReason,
   getPollMineTurnRounds,
+  getPollMineWinners,
   initPollMineGame,
   mergeGame1CustomPresets,
   resolveGame1TurnTimeout,
@@ -119,6 +120,18 @@ describe('Game 1: The Poll Mine (12 Doors / 4 Teams / Inflation Control)', () =>
     expect(buildPollMineTurnOrder(teams, 3)).toHaveLength(6);
   });
 
+  it('makes teams level on coins and torches joint winners of 1.3', () => {
+    const state = startQ3();
+    for (const t of Object.values(state.teams)) Object.assign(t, { coins: 1000, shields: 2 });
+    state.teams.team2.coins = 1500;
+    state.teams.team4.coins = 1500;
+    expect(getPollMineWinners(state)).toEqual(['team2', 'team4']);
+    state.teams.team4.shields = 3;
+    expect(getPollMineWinners(state)).toEqual(['team4']);
+    state.round.pollMineEliminatedTeams = ['team4'];
+    expect(getPollMineWinners(state)).toEqual(['team2']);
+  });
+
   it('skips a team that is out of 1.3 without giving its turns to the others', () => {
     let state = startQ3();
     for (const tid of ['team2', 'team3', 'team4'] as const) state.teams[tid].shields = 10;
@@ -133,7 +146,7 @@ describe('Game 1: The Poll Mine (12 Doors / 4 Teams / Inflation Control)', () =>
     }
     expect(played).toHaveLength(10);
     expect(played.filter((tid) => tid === 'team1')).toHaveLength(1);
-    expect(state.round.pollMineWinnerTeamId).toBe('team3');
+    expect(state.round.pollMineWinnerTeamIds).toEqual(['team3']);
     // Being out is final: no paid revival
     const revive = { type: 'BAILOUT_SHIELD', teamId: 'team1', payload: {}, clientTimestamp: 1, actionId: 'r' };
     expect(applyPlayerAction(state, revive as never, 3000).status).toBe('REJECTED');

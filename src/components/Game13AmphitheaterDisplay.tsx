@@ -433,9 +433,12 @@ export const Game13AmphitheaterDisplay: React.FC<Game13AmphitheaterDisplayProps>
                   · 👁️ เปิดโจทย์แล้ว (รอเริ่มจับเวลา)
                 </span>
               )}
-              {isRevealed && round.pollMineWinnerTeamId && (
+              {isRevealed && Boolean(round.pollMineWinnerTeamIds?.length) && (
                 <span className="px-3 py-0.5 rounded-full bg-[#F6C76A] text-[#120D0D] text-xs xl:text-sm font-black shadow whitespace-nowrap">
-                  👑 ผู้ชนะเกม 1: {getDisplayTeamLabel(teams[round.pollMineWinnerTeamId], round.pollMineWinnerTeamId)}
+                  👑 {round.pollMineWinnerTeamIds!.length > 1 ? 'ผู้ชนะร่วมเกม 1' : 'ผู้ชนะเกม 1'}:{' '}
+                      {round.pollMineWinnerTeamIds!
+                        .map((tid) => getDisplayTeamLabel(teams[tid], tid))
+                        .join(' และ ')}
                 </span>
               )}
             </div>
