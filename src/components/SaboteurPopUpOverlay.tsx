@@ -2,10 +2,11 @@ import React, { useEffect, useRef, useState } from 'react';
 import { KrampusGameState, TeamId } from '../types/game';
 import { getDisplayTeamLabel } from '../logic/adminFlowLogic';
 import { TEAM_ORDER } from '../data/initialData';
+import { KRAMPUS_SPRITES } from '../utils/krampusSprites';
 
 interface SabotageEventData {
   key: string;
-  teamId: TeamId;
+  teamId: TeamId | 'KRAMPUS';
   headline: string;
   subline: string;
   accentColor: string;
@@ -63,13 +64,17 @@ export const SaboteurPopUpOverlay: React.FC<{ state: KrampusGameState }> = ({ st
       Date.now() < tf.blackoutEndAt
     ) {
       const tid = tf.lastBlackoutTeamId;
-      const team = teams[tid];
+      const isKrampus = tid === 'KRAMPUS';
       triggerPopup({
         key: `g3-blackout:${round.id}:${tf.roundIndex}:${tid}:${tf.blackoutEndAt}`,
         teamId: tid,
-        headline: `😈 ${getDisplayTeamLabel(team, tid)} ดับไฟนาฬิกา!`,
-        subline: 'มืดไป 20 วิ ฮ่าๆ เวลาเหลือเท่าไหร่ ข้าไม่บอกหรอก~',
-        accentColor: TEAM_COLORS[tid],
+        headline: isKrampus
+          ? '😈 ข้าดับไฟเองก็ได้!'
+          : `😈 ${getDisplayTeamLabel(teams[tid], tid)} ดับไฟนาฬิกา!`,
+        subline: isKrampus
+          ? 'มัวแต่เรียงกันหมด ไม่มีใครดับไฟเลยรึ มืดไป 20 วิเลย~'
+          : 'มืดไป 20 วิ ฮ่าๆ เวลาเหลือเท่าไหร่ ข้าไม่บอกหรอก~',
+        accentColor: isKrampus ? '#F6C76A' : TEAM_COLORS[tid],
       });
     }
   }, [
@@ -120,8 +125,13 @@ export const SaboteurPopUpOverlay: React.FC<{ state: KrampusGameState }> = ({ st
 
   if (!activePopup) return null;
 
-  const team = teams[activePopup.teamId];
-  const charSrc = getTeamCharSrc(team?.number ?? 1);
+  const popupTeamId = activePopup.teamId;
+  const charSrc =
+    popupTeamId === 'KRAMPUS'
+      ? KRAMPUS_SPRITES.lantern
+      : getTeamCharSrc(teams[popupTeamId]?.number ?? 1);
+  const charAlt =
+    popupTeamId === 'KRAMPUS' ? 'ครามปุส' : getDisplayTeamLabel(teams[popupTeamId], popupTeamId);
 
   return (
     <div
@@ -142,7 +152,7 @@ export const SaboteurPopUpOverlay: React.FC<{ state: KrampusGameState }> = ({ st
         <div className="flex justify-center my-2">
           <img
             src={charSrc}
-            alt={getDisplayTeamLabel(team, activePopup.teamId)}
+            alt={charAlt}
             className="h-44 md:h-56 w-auto object-contain"
             style={{
               filter: `drop-shadow(0 0 28px ${activePopup.accentColor})`,

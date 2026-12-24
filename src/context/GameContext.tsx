@@ -128,6 +128,8 @@ import {
 import {
   enterToyFactorySortingPhase,
   isToyFactoryWildcard,
+  applyKrampusBlackout,
+  getKrampusBlackoutAt,
   resolveToyFactoryTopicTimeout,
   startToyFactoryMemorizePhase,
   startToyFactoryMemorizeTimer,
@@ -3762,6 +3764,19 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     },
     [dispatchPlayerAction]
   );
+
+  // Host cuts the lights as Krampus when no saboteur team has done it in time
+  const krampusBlackoutAt = isHost ? getKrampusBlackoutAt(state.round) : null;
+  useEffect(() => {
+    if (krampusBlackoutAt === null) return;
+    const timer = setTimeout(() => {
+      commitState((prev) => {
+        const next = structuredClone(prev);
+        return applyKrampusBlackout(next, getAuthoritativeNow()) ? next : prev;
+      });
+    }, Math.max(0, krampusBlackoutAt - getAuthoritativeNow()) + 50);
+    return () => clearTimeout(timer);
+  }, [krampusBlackoutAt, commitState, getAuthoritativeNow]);
 
   const submitToyFactorySaboteurSort = useCallback(
     (saboteurTeamId: TeamId, orderedItemIds: string[]) => {

@@ -477,15 +477,26 @@ export const Game3ToyFactoryDisplay: React.FC<Game3ToyFactoryDisplayProps> = ({
           <div className="pointer-events-none fixed inset-x-0 top-24 z-30 flex justify-center">
             <div className="g3-pop-out flex items-center gap-3 px-6 py-2">
               <img
-                src={getTeamCharSrc(teams[tf.lastBlackoutTeamId], tf.lastBlackoutTeamId)}
-                alt={getDisplayTeamLabel(teams[tf.lastBlackoutTeamId], tf.lastBlackoutTeamId)}
+                src={
+                  tf.lastBlackoutTeamId === 'KRAMPUS'
+                    ? KRAMPUS_SPRITES.lantern
+                    : getTeamCharSrc(teams[tf.lastBlackoutTeamId], tf.lastBlackoutTeamId)
+                }
+                alt={
+                  tf.lastBlackoutTeamId === 'KRAMPUS'
+                    ? 'ครามปุส'
+                    : getDisplayTeamLabel(teams[tf.lastBlackoutTeamId], tf.lastBlackoutTeamId)
+                }
                 className="h-24 xl:h-32 w-auto object-contain drop-shadow-[0_0_28px_rgba(244,63,94,0.9)]"
               />
               <div
                 className="text-2xl xl:text-4xl font-black text-[#FDA4AF]"
                 style={{ textShadow: '0 0 20px rgba(225,29,72,0.95), 0 4px 12px rgba(0,0,0,0.98)' }}
               >
-                😈 {getDisplayTeamLabel(teams[tf.lastBlackoutTeamId], tf.lastBlackoutTeamId)} ดับไฟนาฬิกา!
+                😈{' '}
+                {tf.lastBlackoutTeamId === 'KRAMPUS'
+                  ? 'ไม่มีใครดับไฟ งั้นข้าดับเอง~'
+                  : `${getDisplayTeamLabel(teams[tf.lastBlackoutTeamId], tf.lastBlackoutTeamId)} ดับไฟนาฬิกา!`}
               </div>
             </div>
           </div>

@@ -7,7 +7,9 @@ import {
 import {
   applyToyDatasetSelection,
   applyToyFactoryBlackout,
+  applyKrampusBlackout,
   applyToyFactoryFinalize,
+  getKrampusBlackoutAt,
   applyToyFactorySaboteurSort,
   BLACKOUT_DURATION_SEC,
   createToyFactoryRound,
@@ -263,6 +265,43 @@ describe('Suite 4: Game 3 — THE TOY FACTORY (Blind Box + 60s Memorize + Clock 
     const [closed, opened] = synced.round.toyFactory!.revealSlots;
     expect(closed.realValue).toBe('');
     expect(opened.realValue).toBe(DEFAULT_TOY_FACTORY_DATASETS[0].items[1].realValue);
+  });
+
+  describe('Krampus cuts the lights when no prank team does', () => {
+    function makeSortingState() {
+      const state = makeToyFactoryState();
+      applyToyDatasetSelection(state, 'team1', DEFAULT_TOY_FACTORY_DATASETS[0].id, 1000, false, 1);
+      enterToyFactorySortingPhase(state, 2000, false);
+      startToyFactorySortingTimer(state, 10000); // ends at 130000
+      return state;
+    }
+
+    it('fires once at 75 s left, takes the same secret 10 s and uses no team charge', () => {
+      const state = makeSortingState();
+      expect(getKrampusBlackoutAt(state.round)).toBe(55000);
+      expect(applyKrampusBlackout(state, 54999)).toBe(false);
+      expect(applyKrampusBlackout(state, 55000)).toBe(true);
+      const tf = state.round.toyFactory!;
+      expect(tf).toMatchObject({
+        lastBlackoutTeamId: 'KRAMPUS',
+        blackoutEndAt: 55000 + GAME3_BLACKOUT_DURATION_MS,
+        blackoutUsedByTeams: [],
+      });
+      expect(state.round.timerEndAt).toBe(130000 - GAME3_SECRET_TIME_CUT_MS);
+      expect(applyKrampusBlackout(state, 56000)).toBe(false);
+    });
+
+    it('stays away after a team did it, while the clock is stopped, and in the last minute', () => {
+      const pranked = makeSortingState();
+      expect(applyToyFactoryBlackout(pranked, 'team3', 15000)).toBe(true);
+      expect(applyKrampusBlackout(pranked, 60000)).toBe(false);
+
+      const paused = makeSortingState();
+      paused.round = pauseRoundTimerState(paused.round, 30000);
+      expect(getKrampusBlackoutAt(paused.round)).toBeNull();
+
+      expect(applyKrampusBlackout(makeSortingState(), 70000)).toBe(false);
+    });
   });
 
   it('sends wildcard values to the phones only while sorting, and never the value of a named item', () => {

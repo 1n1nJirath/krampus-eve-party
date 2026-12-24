@@ -394,8 +394,8 @@ export interface ToyFactoryState {
   blackoutUsedByTeams: TeamId[];
   /** Authoritative epoch ms when the 20s visual Clock Blackout ends */
   blackoutEndAt: number | null;
-  /** Most recent Saboteur team that triggered Clock Blackout */
-  lastBlackoutTeamId?: TeamId | null;
+  /** Who cut the lights last: a saboteur team, or Krampus when no team did */
+  lastBlackoutTeamId?: TeamId | 'KRAMPUS' | null;
   /** Parallel Saboteur Co-Sorting submissions (write-once per saboteur team, strictly separate from Active Team) */
   saboteurSubmissions?: Partial<Record<TeamId, ToyFactorySaboteurSubmission>>;
   revealSlots: ToyFactoryRevealSlot[];

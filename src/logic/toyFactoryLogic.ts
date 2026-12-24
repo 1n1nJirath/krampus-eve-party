@@ -19,6 +19,7 @@ export const BLACKOUT_DURATION_SEC = 20;
 export const GAME3_BLACKOUT_DURATION_MS = BLACKOUT_DURATION_SEC * 1000;
 export const GAME3_SECRET_TIME_CUT_MS = 10000;
 export const GAME3_BLACKOUT_LOCKOUT_SECONDS = 60;
+export const GAME3_KRAMPUS_BLACKOUT_AT_SECONDS = 75;
 export const GAME3_BASE_REWARD = 600;
 export const GAME3_PERFECT_BONUS = 200;
 export const GAME3_MAX_REWARD = GAME3_BASE_REWARD + GAME3_PERFECT_BONUS;
@@ -450,7 +451,21 @@ export function applyToyFactoryBlackout(
     return false;
   }
 
-  // Secret -10s cut, clamped so remaining time never drops below 60s
+  cutToyFactoryLights(next.round, tf, remainingMs, now);
+  tf.blackoutUsedByTeams = usedBy.includes(saboteurTeamId)
+    ? usedBy
+    : [...usedBy, saboteurTeamId];
+  tf.lastBlackoutTeamId = saboteurTeamId;
+  return true;
+}
+
+/** Hides the clock for 20s and secretly takes 10s, never leaving less than 60s. */
+function cutToyFactoryLights(
+  round: KrampusGameState['round'],
+  tf: ToyFactoryState,
+  remainingMs: number,
+  now: number
+): void {
   const minRemainingMs = GAME3_BLACKOUT_LOCKOUT_SECONDS * 1000;
   const newRemainingMs =
     remainingMs > minRemainingMs
@@ -458,18 +473,33 @@ export function applyToyFactoryBlackout(
       : remainingMs;
   const deductedMs = Math.max(0, remainingMs - newRemainingMs);
 
-  next.round.timerEndAt = now + newRemainingMs;
-  next.round.timerRemainingMs = newRemainingMs;
-  if (typeof next.round.timerStartedAt === 'number' && deductedMs > 0) {
-    next.round.timerStartedAt -= deductedMs;
+  round.timerEndAt = now + newRemainingMs;
+  round.timerRemainingMs = newRemainingMs;
+  if (typeof round.timerStartedAt === 'number' && deductedMs > 0) {
+    round.timerStartedAt -= deductedMs;
   }
-  next.round.isTimerRunning = true;
-
-  tf.blackoutUsedByTeams = usedBy.includes(saboteurTeamId)
-    ? usedBy
-    : [...usedBy, saboteurTeamId];
+  round.isTimerRunning = true;
   tf.blackoutEndAt = now + GAME3_BLACKOUT_DURATION_MS;
-  tf.lastBlackoutTeamId = saboteurTeamId;
+}
+
+/** When Krampus cuts the lights himself (epoch ms), or null when a team has or the clock is stopped. */
+export function getKrampusBlackoutAt(round: KrampusGameState['round']): number | null {
+  const tf = round.toyFactory;
+  if (round.gameStage !== 'QUIXORT' || !tf || tf.phase !== 'ACTION') return null;
+  if (round.status !== 'ACTIVE' || !round.isTimerRunning || !round.timerEndAt) return null;
+  if (tf.lastBlackoutTeamId || (tf.blackoutUsedByTeams || []).length > 0) return null;
+  return round.timerEndAt - GAME3_KRAMPUS_BLACKOUT_AT_SECONDS * 1000;
+}
+
+/** Krampus cuts the lights once when both saboteur teams were too busy sorting to do it. */
+export function applyKrampusBlackout(next: KrampusGameState, now: number): boolean {
+  const tf = next.round.toyFactory;
+  const dueAt = getKrampusBlackoutAt(next.round);
+  if (!tf || dueAt === null || now < dueAt) return false;
+  const remainingMs = (next.round.timerEndAt as number) - now;
+  if (remainingMs <= GAME3_BLACKOUT_LOCKOUT_SECONDS * 1000) return false;
+  cutToyFactoryLights(next.round, tf, remainingMs, now);
+  tf.lastBlackoutTeamId = 'KRAMPUS';
   return true;
 }
 

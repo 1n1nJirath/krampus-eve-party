@@ -280,6 +280,8 @@ export const Game3ToyFactoryWorkspace: React.FC<Game3ToyFactoryWorkspaceProps> =
                   <span>
                     {isBlackoutActive
                       ? '⚙️ Blackout Active — ซ่อนหัก -10 วิ'
+                      : tf.lastBlackoutTeamId === 'KRAMPUS'
+                      ? 'ไม่มีทีมกด ครามปุสดับไฟเองแล้ว'
                       : `ดับไฟใช้แล้ว ${(tf.blackoutUsedByTeams || []).length}/2 ทีม`}
                   </span>
                 </span>
