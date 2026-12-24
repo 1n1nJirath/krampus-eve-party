@@ -131,7 +131,7 @@ const ChoiceEmblem: React.FC<{ choice: DoorChoice; compact?: boolean }> = ({
             : mono.length === 3
             ? '1.25rem'
             : '1.5rem',
-          fontFamily: "'Noto Serif Thai', 'IBM Plex Sans Thai Looped', serif",
+          fontFamily: 'var(--font-heading)',
           textShadow: '0 2px 6px rgba(0,0,0,0.65)',
         }}
       >
@@ -448,7 +448,7 @@ export const Game13AmphitheaterDisplay: React.FC<Game13AmphitheaterDisplayProps>
               <h1
                 className="font-bold text-[#F3E8D2] leading-tight line-clamp-1"
                 style={{
-                  fontFamily: "'Noto Serif Thai', 'IBM Plex Sans Thai Looped', serif",
+                  fontFamily: 'var(--font-heading)',
                   fontSize: 'clamp(1.3rem, 2.3vw, 2.8rem)',
                 }}
               >

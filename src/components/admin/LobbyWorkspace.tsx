@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { CheckCircle2, ChevronDown, ChevronUp, Lock, QrCode, Trophy, Unlock, X } from 'lucide-react';
 import { useGame } from '../../context/GameContext';
 import { TEAM_ORDER } from '../../data/initialData';
@@ -6,6 +6,14 @@ import { AdminTabId } from '../../logic/adminFlowLogic';
 import { GameStage } from '../../types/game';
 import { SafeActionButton } from '../SafeActionButton';
 import { ShowDirectorBar } from './ShowDirectorBar';
+import { ElfAuctionPanel } from './ElfAuctionPanel';
+import {
+  ELF_DRAW_MS,
+  ELF_START_PRICE,
+  ELVES,
+  getTeamsWithoutElf,
+  getUnsoldElves,
+} from '../../logic/elfAuction';
 
 interface LobbyWorkspaceProps {
   onOpenQr: () => void;
@@ -62,6 +70,8 @@ export const LobbyWorkspace: React.FC<LobbyWorkspaceProps> = ({
     setShowLeaderboardOverlay,
     closeLeaderboardAndReturnToMap,
     startMansionGame,
+    runElfAuction,
+    getAuthoritativeNow,
     openMansionHall,
     switchEightDoorsSubRound,
     switchChronoSubRound,
@@ -72,6 +82,16 @@ export const LobbyWorkspace: React.FC<LobbyWorkspaceProps> = ({
   const { teams, round, clearedStages = [] } = state;
   const [manualOpen, setManualOpen] = useState(false);
   const [confirmEnterStage, setConfirmEnterStage] = useState(false);
+  const drawnAt = state.elfAuction?.phase === 'DRAWING' ? state.elfAuction.drawnAt : null;
+  const [isDrawSpinning, setIsDrawSpinning] = useState(false);
+  // Holds "open bidding" back until the big screen has landed on the drawn elf.
+  useEffect(() => {
+    const wait = drawnAt === null ? 0 : drawnAt + ELF_DRAW_MS - getAuthoritativeNow();
+    setIsDrawSpinning(wait > 0);
+    if (wait <= 0) return;
+    const timer = setTimeout(() => setIsDrawSpinning(false), wait);
+    return () => clearTimeout(timer);
+  }, [drawnAt, getAuthoritativeNow]);
   const regCount = TEAM_ORDER.filter((tid) => teams[tid].isRegistered).length;
   const now = Date.now();
   const sortedByCoins = [...TEAM_ORDER]
@@ -94,10 +114,11 @@ export const LobbyWorkspace: React.FC<LobbyWorkspaceProps> = ({
 
   // Chronological Stage 0 Steps
   const isAtCastleFront = round.gameStage === 'WORLD_MAP' && round.introStep === 'MANSION';
-  const isAtHallMap = round.gameStage === 'WORLD_MAP' && round.introStep !== 'MANSION';
+  const isAtAuction = round.gameStage === 'WORLD_MAP' && round.introStep === 'AUCTION';
+  const isAtHallMap = round.gameStage === 'WORLD_MAP' && !isAtCastleFront && !isAtAuction;
   const curStage0Idx = !state.isProfileLocked
     ? 0
-    : round.gameStage === 'LOBBY'
+    : round.gameStage === 'LOBBY' || isAtAuction
     ? 1
     : isAtCastleFront
     ? 2
@@ -105,13 +126,14 @@ export const LobbyWorkspace: React.FC<LobbyWorkspaceProps> = ({
 
   const stage0Phases = [
     { id: 'LOCK', label: '1. ล็อกรายชื่อทีม' },
-    { id: 'CASTLE', label: '2. หน้าปราสาท 4 มาสคอต' },
-    { id: 'HALL', label: '3. เปิดประตูคฤหาสน์' },
-    { id: 'ROOM1', label: '4. เข้าห้อง 1' },
+    { id: 'AUCTION', label: '2. ประมูลเอลฟ์' },
+    { id: 'CASTLE', label: '3. หน้าปราสาท 4 มาสคอต' },
+    { id: 'HALL', label: '4. เปิดประตูคฤหาสน์' },
   ];
 
   let nextLabel = '▶ ล็อกรายชื่อทีมทั้ง 4 ทีม';
   let nextAction = () => setProfileLocked(true);
+  let nextDisabled = false;
   let confirmWarning: string | null = null;
 
   if (!state.isProfileLocked) {
@@ -121,10 +143,37 @@ export const LobbyWorkspace: React.FC<LobbyWorkspaceProps> = ({
       confirmWarning = `ลงทะเบียนแล้ว ${regCount}/4 ทีม`;
     }
   } else if (round.gameStage === 'LOBBY') {
-    nextLabel = '🏰 2. เริ่มเกม (ขึ้นหน้าปราสาท 4 มาสคอต)';
-    nextAction = () => startMansionGame();
+    nextLabel = '🧝 2. เปิดลานประมูลเอลฟ์';
+    nextAction = () => runElfAuction('START');
+  } else if (isAtAuction && state.elfAuction) {
+    const auction = state.elfAuction;
+    const elfName = auction.current ? ELVES[auction.current].name : '';
+    if (auction.phase === 'OVERVIEW') {
+      nextLabel = '🎲 สุ่มเอลฟ์ตัวแรก';
+      nextAction = () => runElfAuction('DRAW');
+    } else if (auction.phase === 'DRAWING') {
+      nextDisabled = isDrawSpinning;
+      nextLabel = isDrawSpinning
+        ? '🎲 กำลังสุ่ม...'
+        : getTeamsWithoutElf(state).length === 1
+        ? `🤝 ยก${elfName}ให้ทีมสุดท้าย (${ELF_START_PRICE} ฿)`
+        : `🔔 เปิดประมูล${elfName}`;
+      nextAction = () => runElfAuction('OPEN');
+    } else if (auction.phase === 'BIDDING') {
+      nextDisabled = auction.countdownEndsAt !== null;
+      nextLabel = nextDisabled ? '⏳ กำลังนับ มีคนบิดจะนับใหม่เอง' : '⏳ นับถอยหลัง 5 วินาที';
+      nextAction = () => runElfAuction('COUNTDOWN');
+      if (!auction.leader) confirmWarning = 'ยังไม่มีใครบิด ถ้านับจนหมดเอลฟ์จะเลือกทีมเอง';
+    } else if (auction.phase === 'SOLD') {
+      const remaining = getUnsoldElves(auction).length;
+      nextLabel = remaining ? `🎲 สุ่มเอลฟ์ตัวต่อไป (เหลือ ${remaining})` : '📜 สรุปว่าใครได้เอลฟ์ตัวไหน';
+      nextAction = () => runElfAuction(remaining ? 'DRAW' : 'FINISH');
+    } else {
+      nextLabel = '🏰 3. เริ่มเกม (ขึ้นหน้าปราสาท 4 มาสคอต)';
+      nextAction = () => startMansionGame();
+    }
   } else if (isAtCastleFront) {
-    nextLabel = '🚪 3. เปิดประตูคฤหาสน์ (เข้าแผนที่ 4 ห้อง)';
+    nextLabel = '🚪 4. เปิดประตูคฤหาสน์ (เข้าแผนที่ 4 ห้อง)';
     nextAction = () => openMansionHall();
   } else {
     // At Hall Map: recommend next uncleared room
@@ -194,6 +243,7 @@ export const LobbyWorkspace: React.FC<LobbyWorkspaceProps> = ({
         }))}
         nextLabel={nextLabel}
         onNext={nextAction}
+        nextDisabled={nextDisabled}
         confirmWarning={confirmWarning}
         statusBadge={`ลงทะเบียน ${regCount}/4 ทีม`}
         extraRight={
@@ -221,6 +271,8 @@ export const LobbyWorkspace: React.FC<LobbyWorkspaceProps> = ({
           </div>
         }
       />
+
+      {state.isProfileLocked && (round.gameStage === 'LOBBY' || isAtAuction) && <ElfAuctionPanel />}
 
       {/* Compact 4-Team Connection & Registration Checklist */}
       <div className="rounded-2xl bg-slate-900 border border-slate-800 p-4 space-y-3">
@@ -268,9 +320,11 @@ export const LobbyWorkspace: React.FC<LobbyWorkspaceProps> = ({
                   </span>
                 </div>
                 <div className="font-black text-sm text-white truncate">{t.name}</div>
-                {t.subGm?.name && (
+                {(t.elf || t.subGm?.name) && (
                   <div className="text-[11px] font-bold text-amber-300/90 truncate">
-                    🛡️ Sub-GM (ไม่ลงเล่น): {t.subGm.name}
+                    {t.elf
+                      ? `🧝 ${ELVES[t.elf].name}${t.elfUsed ? ' (ใช้พลังแล้ว)' : ''}`
+                      : `🛡️ Sub-GM (ไม่ลงเล่น): ${t.subGm?.name}`}
                   </div>
                 )}
                 <div className="flex items-center justify-between text-[11px]">

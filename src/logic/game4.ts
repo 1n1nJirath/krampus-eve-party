@@ -1,3 +1,4 @@
+import { hasElfPower } from './elfAuction';
 import { STAIRS_LABEL } from './stageNames';
 import { getActiveTeamIds, TEAM_ORDER } from '../data/initialData';
 import {
@@ -157,9 +158,7 @@ export function spinDareVoteTieBreakerWheel(
   kfTeams.forEach((tid) => {
     results[tid] = slice.result;
     if (slice.result === 'EXECUTE') {
-      const ts = lms.teamStates[tid];
-      ts.hearts = Math.max(0, ts.hearts - 1);
-      if (ts.hearts <= 0) ts.isGhost = true;
+      loseMinigameHeart(next, tid);
     } else if (next.teams[tid]) {
       next.teams[tid].coins += GAME4_MINIGAME_SURVIVE_BONUS;
     }
@@ -185,6 +184,19 @@ export function spinDareVoteTieBreakerWheel(
   next.updatedAt = now;
   return next;
 }
+/** Takes one heart after a lost minigame, unless Elf To steps in (once per game). Mutates `next`. */
+function loseMinigameHeart(next: KrampusGameState, tid: TeamId): void {
+  const lms = next.round.lastMan!;
+  if (hasElfPower(next.teams[tid], 'TO')) {
+    next.teams[tid].elfUsed = true;
+    lms.elfBlockedTeamId = tid;
+    return;
+  }
+  const ts = lms.teamStates[tid];
+  ts.hearts = Math.max(0, ts.hearts - 1);
+  if (ts.hearts <= 0) ts.isGhost = true;
+}
+
 export const GAME4_HEADSTART_COINS_PER_STEP = 500;
 export const GAME4_HEADSTART_MAX_STEPS = 5;
 
@@ -650,6 +662,7 @@ export function enterGame4AutoMinigame(
 
   lms.phase = 'PART1_MINIGAME';
   lms.killFeed = [];
+  lms.elfBlockedTeamId = null;
   lms.poisonedChalices = [];
   lms.poisonConfirmedTeams = {};
   lms.chalicePicks = {};
@@ -740,11 +753,7 @@ export function resolveGame4Minigame(
   );
   const mg = lms.activeMinigame;
 
-  const hurt = (tid: TeamId) => {
-    const ts = lms.teamStates[tid];
-    ts.hearts = Math.max(0, ts.hearts - 1);
-    if (ts.hearts <= 0) ts.isGhost = true;
-  };
+  const hurt = (tid: TeamId) => loseMinigameHeart(next, tid);
   const survive = (tid: TeamId, bonus = GAME4_MINIGAME_SURVIVE_BONUS) => {
     next.teams[tid].coins += bonus;
   };

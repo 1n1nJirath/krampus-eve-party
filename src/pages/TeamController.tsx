@@ -82,6 +82,8 @@ import { TeamSouthParkAvatar } from '../components/SouthParkArt';
 import { SafeActionButton, useSafeClick } from '../components/SafeActionButton';
 import { MobileMansionDoorButton } from '../components/MansionDoorCard';
 import { GiftBox, pickBoxColor } from '../components/manor/GiftBox';
+import { ElfBidCard } from '../components/ElfBidCard';
+import { ELF_BLOCKED_HEART_TEXT } from '../logic/elfAuction';
 import { ExtraTimeBuyCard } from '../components/ExtraTimeBuyCard';
 import { Game3PayoutTable } from '../components/Game3PayoutTable';
 import { Game3SaboteurSortBoard } from '../components/Game3SaboteurSortBoard';
@@ -968,15 +970,6 @@ export const TeamController: React.FC = () => {
               </div>
             ) : (
               <div className="space-y-2">
-                {activeSlotTeam?.subGm?.name && (
-                  <div className="kp-inset px-3 py-2 flex items-center justify-between gap-2 text-xs">
-                    <span className="font-bold kp-hl">🛡️ หัวหน้าทีม (ไม่ลงเล่น)</span>
-                    <span className="font-black kp-ink">
-                      {activeSlotTeam.subGm.name}
-                      {activeSlotTeam.subGm.dept ? ` (${activeSlotTeam.subGm.dept})` : ''}
-                    </span>
-                  </div>
-                )}
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-bold kp-dim">
                     เหยื่อของข้าในทีมนี้ · {regTeamMembers.length} คน
@@ -1555,7 +1548,11 @@ export const TeamController: React.FC = () => {
         )}
 
         {/* Waiting / Ready Overlay if in LOBBY, WORLD_MAP, or Round is IDLE */}
-        {(round.gameStage === 'LOBBY' || round.gameStage === 'WORLD_MAP') && (
+        {round.gameStage === 'WORLD_MAP' && round.introStep === 'AUCTION' && (
+          <ElfBidCard teamId={selectedTeamId} />
+        )}
+        {(round.gameStage === 'LOBBY' ||
+          (round.gameStage === 'WORLD_MAP' && round.introStep !== 'AUCTION')) && (
           <div className="kp-board flex-1 flex flex-col items-center justify-center kp-ink p-6 text-center my-2 space-y-4">
             <TeamSouthParkAvatar slotNumber={team.number} className="w-28 h-28" />
             <div className="kp-tag kp-good inline-flex items-center gap-1.5 px-4 py-1.5 font-manor-display font-bold text-sm">
@@ -1730,6 +1727,9 @@ export const TeamController: React.FC = () => {
                   )}
                 </div>
 
+                {isRevealed && round.elfHalfLossTeamId === selectedTeamId && (
+                  <p className="text-sm font-black kp-ok">🧝 เอลฟ์ออมสินช่วยจ่ายให้ครึ่งนึง~</p>
+                )}
                 <p className="text-xs kp-dim">
                   {isRevealed
                     ? 'เข้ากระเป๋าไปแล้ว ดูยอดเงินข้างบนสิ'
@@ -4856,7 +4856,9 @@ export const TeamController: React.FC = () => {
                                   : 'kp-good'
                               }`}
                             >
-                              {traced.outcome === 'EXECUTE'
+                              {lms.elfBlockedTeamId === selectedTeamId
+                                ? ELF_BLOCKED_HEART_TEXT
+                                : traced.outcome === 'EXECUTE'
                                 ? '💀 เจอกะโหลก เสียหัวใจ 1 ดวง'
                                 : traced.outcome === 'JACKPOT_300'
                                 ? '👑 เจอมงกุฎ ได้ 300 ฿'
@@ -4883,6 +4885,9 @@ export const TeamController: React.FC = () => {
                     <h3 className="kp-h text-xl kp-hl">
                       {lms.phase === 'PART1_GREED_TAX'
                         ? 'ใครมีเกิน 1,000 ฿ ข้าขอครึ่งนึงนะ~'
+                        : lms.elfBlockedTeamId === selectedTeamId &&
+                          lms.activeMinigame !== 'AMIDAKUJI'
+                        ? ELF_BLOCKED_HEART_TEXT
                         : 'ใครรอด ใครเจ็บ ดูบนจอใหญ่~'}
                     </h3>
                   </div>

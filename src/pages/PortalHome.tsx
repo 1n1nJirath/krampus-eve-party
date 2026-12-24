@@ -238,7 +238,7 @@ export const PortalHome: React.FC = () => {
             </div>
             <h2
               className="text-2xl md:text-3xl font-black text-[#F6C76A]"
-              style={{ fontFamily: "'Noto Serif Thai', 'IBM Plex Sans Thai Looped', serif" }}
+              style={{ fontFamily: 'var(--font-heading)' }}
             >
               Reset Game for All
             </h2>

@@ -58,5 +58,5 @@ export const Stage1920: React.FC<{
 export const TEXT_ON_ART = '0 2px 0 rgba(0,0,0,0.55), 0 4px 16px rgba(0,0,0,0.95)';
 export const TEAM_STAGE_COLORS = ['#FCA5A5', '#6EE7B7', '#FDE68A', '#8CC8F0'] as const;
 export const teamColorSlot = (teamNumber: number) => (Math.max(1, teamNumber) - 1) % 4;
-export const TALL_FONT = "'Noto Serif Thai', 'IBM Plex Sans Thai Looped', serif";
+export const TALL_FONT = 'var(--font-heading)';
 export const VOICE_FONT = "'IBM Plex Sans Thai Looped', sans-serif";

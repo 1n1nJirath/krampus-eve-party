@@ -1,6 +1,7 @@
 import React from 'react';
 import type { Team, TeamId, TeamMember } from '../../types/game';
 import { TEAM_ORDER } from '../../data/initialData';
+import { ELVES } from '../../logic/elfAuction';
 import { formatMemberYearBadge, normalizeTeamMembers } from '../../logic/rosterLogic';
 import { getTeamCharSrc } from '../../utils/teamCharacter';
 import { ManorScene, Nail, Paper, Snowfall, WaxSeal } from './gateParts';
@@ -35,38 +36,29 @@ const TeamSheet: React.FC<{ team: Team; tid: TeamId; members: TeamMember[] }> = 
               {isHere && <WaxSeal className="gt-stamp" />}
             </span>
           </div>
-          <h2 className={`gt-hand gt-sheet-name ${name.length > ONE_LINE_NAME ? 'is-long' : ''}`}>
+          <h2 className={`gt-sheet-name ${name.length > ONE_LINE_NAME ? 'is-long' : ''}`}>
             {name}
           </h2>
         </header>
 
-        {team.subGm?.name && (
-          <div className="gt-sheet-lead">
-            <span>หัวหน้าทีม</span>
-            <b>
-              {team.subGm.name}
-              {team.subGm.dept ? ` (${team.subGm.dept})` : ''}
-            </b>
-          </div>
-        )}
+        {team.elf && <div className="gt-sheet-elf">{ELVES[team.elf].name}</div>}
 
-        <div className="gt-sheet-cols">
-          <span>สมาชิก {members.length} คน</span>
-          <span>ภาควิชาและชั้นปี</span>
+        <div className="gt-sheet-row gt-sheet-cols">
+          <span className="gt-sheet-count">สมาชิก {members.length} คน</span>
+          <span>ภาควิชา</span>
+          <span>ชั้นปี</span>
         </div>
         <ol className="gt-sheet-list">
           {members.slice(0, MAX_MEMBERS_SHOWN).map((member, i) => {
             const yearText = formatMemberYearBadge(member.year);
             return (
-              <li key={member.id || i}>
+              <li key={member.id || i} className="gt-sheet-row">
                 <span className="gt-sheet-no">{i + 1}</span>
                 <span className="gt-sheet-member">{member.name}</span>
-                {member.dept && <span className="gt-sheet-dept">{member.dept}</span>}
-                {yearText && (
-                  <span className={`gt-sheet-year ${yearText === 'บัณฑิต' ? 'is-grad' : ''}`}>
-                    {yearText}
-                  </span>
-                )}
+                <span className="gt-sheet-dept">{member.dept}</span>
+                <span className={`gt-sheet-year ${yearText === 'บัณฑิต' ? 'is-grad' : ''}`}>
+                  {yearText}
+                </span>
               </li>
             );
           })}
@@ -84,7 +76,7 @@ export const LobbyGateDisplay: React.FC<LobbyGateDisplayProps> = ({ teams, defau
     <div className="gt">
       <div className="gt-lobby">
         <header className="gt-board">
-          <h1 className="gt-hand">
+          <h1>
             <span>THE KRAMPUS EVE</span>
             <span>ใครกล้าเข้ามาบ้าง?</span>
           </h1>

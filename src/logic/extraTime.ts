@@ -1,11 +1,17 @@
 import { KrampusGameState, PlayerActionEvent, RoundConfig, TeamId } from '../types/game';
 import { getActiveTeamIds } from '../data/initialData';
+import { hasElfPower } from './elfAuction';
 
 export const EXTRA_TIME_PRICE = 300;
 export const EXTRA_TIME_SECONDS = 15;
 export const EXTRA_TIME_WINDOW_MS = 15_000;
 /** A purchase tapped in the last instant still has to travel to the Host. */
 const EXTRA_TIME_LATENCY_GRACE_MS = 1_000;
+
+/** Elf Rain's team gets its first purchase for free. */
+export function getExtraTimePrice(state: KrampusGameState, teamId: TeamId): number {
+  return hasElfPower(state.teams[teamId], 'RAIN') ? 0 : EXTRA_TIME_PRICE;
+}
 
 export type ExtraTimeBlock =
   | 'EXTRA_TIME_CLOSED'
@@ -130,7 +136,7 @@ export function getExtraTimeBlock(
   if (state.round.extraTime?.teamId) return 'EXTRA_TIME_TAKEN';
   if (getExtraTimeWindowMs(state.round, now) <= 0) return 'EXTRA_TIME_CLOSED';
   if (!canStillAnswer(state, teamId)) return 'EXTRA_TIME_NOT_FOR_TEAM';
-  if (state.teams[teamId].coins < EXTRA_TIME_PRICE) return 'EXTRA_TIME_NOT_ENOUGH_COINS';
+  if (state.teams[teamId].coins < getExtraTimePrice(state, teamId)) return 'EXTRA_TIME_NOT_ENOUGH_COINS';
   return null;
 }
 
@@ -144,8 +150,10 @@ export function applyBuyExtraTime(
   if (block) return block;
   const { round } = next;
   const extra = round.extraTime!;
-  next.teams[teamId].coins -= EXTRA_TIME_PRICE;
-  round.extraTime = { ...extra, teamId };
+  const price = getExtraTimePrice(next, teamId);
+  next.teams[teamId].coins -= price;
+  if (price === 0) next.teams[teamId].elfUsed = true;
+  round.extraTime = { ...extra, teamId, ...(price === 0 ? { isFree: true } : {}) };
   round.status = 'ACTIVE';
   round.isTimerRunning = true;
   // Counts from the original start, so a late answer never wins a fastest-answer bonus.

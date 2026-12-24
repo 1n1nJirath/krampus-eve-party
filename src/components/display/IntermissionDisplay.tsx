@@ -19,9 +19,9 @@ export const IntermissionDisplay: React.FC<{ teams: Record<TeamId, Team> }> = ({
           <Nail />
           <div className="gt-break-text">
             <div className="gt-kicker">คืนคริสต์มาสอีฟ</div>
-            <h1 className="gt-hand">ข้าขอพักแป๊บ~</h1>
+            <h1>ข้าขอพักแป๊บ~</h1>
             <p>เงินของพวกเจ้ายังอยู่ครบ ข้าไม่แตะหรอก... มั้งนะ</p>
-            <p className="gt-hand gt-red">ไปเข้าห้องน้ำซะ เดี๋ยวกลับมาวิ่งหนีข้าต่อ~</p>
+            <p className="gt-red">ไปเข้าห้องน้ำซะ เดี๋ยวกลับมาวิ่งหนีข้าต่อ~</p>
           </div>
         </div>
         <div className="gt-break-teams">

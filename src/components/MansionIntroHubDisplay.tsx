@@ -124,7 +124,7 @@ export const MansionIntroHubDisplay: React.FC<MansionIntroHubDisplayProps> = ({
             <Paper w={36} h={19} seed={7} />
             <Nail />
             <div className="gt-kicker">บทนำ คืนคริสต์มาสอีฟ</div>
-            <h1 className="gt-hand">
+            <h1>
               เด็กดื้อ 4 ทีม
               <br />
               หลงมาถึงหน้าบ้านข้า
@@ -141,7 +141,7 @@ export const MansionIntroHubDisplay: React.FC<MansionIntroHubDisplayProps> = ({
               </figure>
             ))}
           </div>
-          <div className="gt-hand gt-intro-door">เปิดประตูคฤหาสน์</div>
+          <div className="gt-intro-door">เปิดประตูคฤหาสน์</div>
         </div>
       </div>
     );
@@ -162,7 +162,7 @@ export const MansionIntroHubDisplay: React.FC<MansionIntroHubDisplayProps> = ({
       <div className="gt">
         <div className="gt-hub-side">
           <div className="gt-hub-kicker">บทนำ ห้องโถงใหญ่</div>
-          <h1 className="gt-hand">
+          <h1>
             ยินดีต้อนรับ
             <br />
             สู่คฤหาสน์ของข้า~

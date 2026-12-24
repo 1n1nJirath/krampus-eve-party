@@ -1,3 +1,4 @@
+import { withElfStart } from './elfAuction';
 import { getRoom1Label } from './stageNames';
 import { TEAM_ORDER } from '../data/initialData';
 import {
@@ -13,6 +14,11 @@ import { cloneGameState } from './lobbyLogic';
 
 export const POLL_MINE_START_COINS = 1000;
 export const POLL_MINE_START_TORCHES = 3;
+/** What every team starts Game 1 with, before anything the elf auction adds. */
+export const POLL_MINE_START = {
+  coins: POLL_MINE_START_COINS,
+  torches: POLL_MINE_START_TORCHES,
+};
 export const POLL_MINE_TARGET_REWARD = 200;
 export const POLL_MINE_ALL_TRAPS_PENALTY = -200;
 export const POLL_MINE_REVIVAL_COST = 500;
@@ -172,20 +178,15 @@ export function isPollMineTargetRank(rank: number, subRound: EightDoorsSubRound)
 
 /**
  * Initializes all teams for Game 1 (The Poll Mine):
- * - 1,000 Coins each
- * - 3 Torches (shields = 3) each
+ * - 1,000 Coins each, plus what is left of the elf auction budget
+ * - 3 Torches (shields = 3) each, 4 for Elf Ai's team
  */
 export function initPollMineGame(state: KrampusGameState): KrampusGameState {
   const next = cloneGameState(state);
   TEAM_ORDER.forEach((tid) => {
     const t = next.teams[tid];
     if (t) {
-      next.teams[tid] = {
-        ...t,
-        coins: POLL_MINE_START_COINS,
-        shields: POLL_MINE_START_TORCHES,
-        candles: POLL_MINE_START_TORCHES,
-      };
+      next.teams[tid] = withElfStart(state, t, POLL_MINE_START);
     }
   });
   return next;

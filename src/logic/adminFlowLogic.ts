@@ -7,6 +7,7 @@ import {
   TEAM_ORDER,
 } from '../data/initialData';
 import { calculateOfflineChronoScores } from './chronoLogic';
+import { hasElfPower } from './elfAuction';
 import { getPollMineRuleText } from './pollMine';
 import { getToyFactoryRoundScore } from './toyFactoryLogic';
 import {
@@ -410,7 +411,7 @@ export function getPlayerRulesForRound(round: RoundConfig): PlayerRulesSpec {
       title: 'คนส่วนใหญ่ตอบอะไรกันนะ?',
       goal: 'หา 5 คำตอบที่คนตอบเยอะที่สุดให้เจอ เจอบานไหน ข้าให้ 200 ฿ แถมไฟอีก 1 ดวง',
       howToPlay: [
-        'ข้าใจดี แจกทีมละ 1,000 ฿ กับคบเพลิง 3 ดวงไว้ก่อน',
+        'ข้าใจดี แจกทีมละ 1,000 ฿ กับคบเพลิง 3 ดวงไว้ก่อน ใครได้ของจากลานประมูลก็บวกเพิ่มไป',
         getPollMineRuleText('Team 1 เปิดก่อน แล้วไล่ไปถึง Team 4 วนสองรอบ เจอครบ 5 บานก็จบเลย', round),
         getPollMineRuleText('เปิดปุ๊บรู้ปั๊บว่าอยู่อันดับไหน~', round),
       ],
@@ -911,7 +912,12 @@ export function scoreGame23ChairAssignment(
 ): OfflineChairScoreEntry {
   const normalized = getNormalizedChairAssignments(round);
   const startYear = round.yearMin ?? (round.yearUnit === 'BE' ? 2520 : 1980);
-  const allScores = calculateOfflineChronoScores(normalized, startYear, round.targetYear);
+  const allScores = calculateOfflineChronoScores(
+    normalized,
+    startYear,
+    round.targetYear,
+    round.elfHalfLossTeamId
+  );
   const teamScore = allScores[teamId];
 
   if (!teamScore || teamScore.chairCount === 0) {
@@ -979,6 +985,20 @@ export function applyOfflineChairRewardsToState(
     for (const tid of TEAM_ORDER) {
       const oldDelta = r.offlineChairsAwardedDelta[tid] ?? 0;
       next.teams[tid].coins -= oldDelta;
+    }
+  }
+
+  // Recalculating starts over, so Elf Omsin's help on this question is up for grabs again
+  if (r.offlineChairsAwarded && r.elfHalfLossTeamId) next.teams[r.elfHalfLossTeamId].elfUsed = false;
+  r.elfHalfLossTeamId = null;
+  if (isGame23) {
+    const saved = TEAM_ORDER.find(
+      (tid) =>
+        hasElfPower(next.teams[tid], 'OMSIN') && scoreGame23ChairAssignment(r, tid).delta < 0
+    );
+    if (saved) {
+      r.elfHalfLossTeamId = saved;
+      next.teams[saved].elfUsed = true;
     }
   }
 
@@ -1360,6 +1380,7 @@ export function getOnAirMirrorLabel(round: RoundConfig): string {
     case 'LOBBY':
       return '🏠 ON AIR: หน้าลงทะเบียน';
     case 'WORLD_MAP':
+      if (round.introStep === 'AUCTION') return '🧝 ON AIR: ประมูลเอลฟ์';
       return round.introStep === 'MANSION'
         ? '🏰 ON AIR: หน้าคฤหาสน์'
         : '🗺️ ON AIR: แผนที่ 4 ห้อง';

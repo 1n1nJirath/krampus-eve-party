@@ -634,7 +634,7 @@ export const Game22EventExplainStage: React.FC<Game22EventExplainStageProps> = (
             <h1
               className="font-black text-[#FFF8EE] leading-tight"
               style={{
-                fontFamily: "'Noto Serif Thai', 'IBM Plex Sans Thai Looped', serif",
+                fontFamily: 'var(--font-heading)',
                 fontSize: 'clamp(2.2rem, 4.4vw, 5.2rem)',
               }}
             >

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { ELF_BLOCKED_HEART_TEXT } from '../logic/elfAuction';
 import { MANOR_ASSETS } from '../config/manorAssets';
 import { KRAMPUS_SPRITES } from '../utils/krampusSprites';
 import { LastManStandingState, Team, TeamId } from '../types/game';
@@ -406,7 +407,9 @@ export const DeathDiceRitualStage: React.FC<DeathDiceRitualStageProps> = ({
                     </span>
                   ) : lost ? (
                     <span className="px-4 py-1 rounded-full bg-rose-600/95 text-white font-black text-base md:text-lg shadow-[0_0_22px_rgba(225,29,72,0.85)]">
-                      {ts?.isGhost ? '👻 เป็นวิญญาณแล้ว~' : '💔 เสียหัวใจ 1 ดวง'}
+                      {lms.elfBlockedTeamId === tid
+                        ? ELF_BLOCKED_HEART_TEXT
+                        : ts?.isGhost ? '👻 เป็นวิญญาณแล้ว~' : '💔 เสียหัวใจ 1 ดวง'}
                     </span>
                   ) : roll == null ? (
                     <span className="text-sm md:text-base font-bold text-[#F3E8D2]/75">

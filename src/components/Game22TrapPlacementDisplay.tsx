@@ -160,7 +160,7 @@ export const Game22TrapPlacementDisplay: React.FC<Game22TrapPlacementDisplayProp
           <h1
             className="font-black text-[#F6C76A] leading-tight"
             style={{
-              fontFamily: "'Noto Serif Thai', 'IBM Plex Sans Thai Looped', serif",
+              fontFamily: 'var(--font-heading)',
               fontSize: 'clamp(1.8rem, 3.4vw, 3.9rem)',
             }}
           >
