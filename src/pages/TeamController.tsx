@@ -1873,6 +1873,7 @@ export const TeamController: React.FC = () => {
                         doorKey={choice.key}
                         label={choice.label}
                         logoUrl={choice.logoUrl}
+                        hasCrest={round.choices.some((c) => c.logoUrl)}
                         isOpened={Boolean(choice.isOpened)}
                         rank={isRevealed || subRound === 'SUB3_POLARITY' ? choice.rank : undefined}
                         isSafe={isSafe}

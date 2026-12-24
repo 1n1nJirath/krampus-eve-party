@@ -14,6 +14,16 @@ const MONOGRAMS: Array<{ match: RegExp; text: string; background: string }> = [
   { match: /ธนาคาร|bank|สแกนจ่าย/i, text: '฿', background: '#05603f' },
 ];
 
+/** Colour and letters that stand in for an app's logo. */
+export function getChoiceCrest(label: string): { text: string; background: string } {
+  return (
+    MONOGRAMS.find(({ match }) => match.test(label)) ?? {
+      text: label.trim().slice(0, 2).toUpperCase(),
+      background: '#5b1018',
+    }
+  );
+}
+
 /** The logo of a choice, or a crest with its initials. */
 export const ChoiceEmblem: React.FC<{ choice: ChoiceOption }> = ({ choice }) => {
   const [hasFailed, setHasFailed] = useState(false);
@@ -26,10 +36,7 @@ export const ChoiceEmblem: React.FC<{ choice: ChoiceOption }> = ({ choice }) => 
       </span>
     );
   }
-  const crest = MONOGRAMS.find(({ match }) => match.test(choice.label)) ?? {
-    text: choice.label.trim().slice(0, 2).toUpperCase(),
-    background: '#5b1018',
-  };
+  const crest = getChoiceCrest(choice.label);
   return (
     <span className="dr-emblem is-crest" style={{ background: crest.background }}>
       {crest.text}
