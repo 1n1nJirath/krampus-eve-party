@@ -3,6 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { LastManMinigameId, RoundConfig } from '../types/game';
 import { GallowsHouse } from './display/gallowsArt';
+import { StairsHouse } from './display/stairsArt';
 import { GallowsRules, type GallowsRulesText } from './display/GallowsRules';
 
 export type Game4RuleSlideId = 'PART1_TRIVIA' | LastManMinigameId | 'PART2_STAIRCASE';
@@ -162,10 +163,11 @@ export const Game4RulesOverlay: React.FC<Game4RulesOverlayProps> = ({ round, onC
   }, [round?.lastMan?.phase, round?.lastMan?.part1Round]);
 
   const slide = SLIDES[slideIdx];
+  const House = slide.id === 'PART2_STAIRCASE' ? StairsHouse : GallowsHouse;
   const turn = (step: number) => setSlideIdx((i) => (i + step + SLIDES.length) % SLIDES.length);
 
   return (
-    <GallowsHouse isOver className="gl-rules">
+    <House isOver className="gl-rules">
       <GallowsRules topic={slide.id} rules={slide} />
       <nav className="gl-nav">
         <button type="button" onClick={() => turn(-1)} aria-label="หน้าก่อนหน้า">
@@ -178,6 +180,6 @@ export const Game4RulesOverlay: React.FC<Game4RulesOverlayProps> = ({ round, onC
           เริ่มเล่น / ปิดกติกา
         </button>
       </nav>
-    </GallowsHouse>
+    </House>
   );
 };
