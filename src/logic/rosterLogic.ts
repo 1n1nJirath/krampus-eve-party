@@ -11,7 +11,7 @@ export function normalizeTeamMembers(
     return team.members.map((m, idx) => ({
       id: m.id || `${team.id}-m-${idx + 1}`,
       name: String(m.name || '').trim(),
-      dept: toDepartmentName(m.dept),
+      dept: String(m.dept || '').trim(),
       year: String(m.year || '').trim(),
     }));
   }
@@ -51,7 +51,7 @@ export function hydrateMembersFromWire(
       .map((tuple, idx) => ({
         id: `${teamId}-m-${idx + 1}`,
         name: String(tuple?.[0] || '').trim(),
-        dept: toDepartmentName(tuple?.[1]),
+        dept: String(tuple?.[1] || '').trim(),
         year: String(tuple?.[2] || '').trim(),
       }))
       .filter((m) => Boolean(m.name));
@@ -235,11 +235,11 @@ export function parseRosterBulkText(
 export function buildRosterCsvTemplate(): string {
   const lines = [
     'Team,Name,Dept,Year',
-    'Team 1,สมชาย,เคมี,2',
-    'Team 1,สมหญิง,ชีวะ,1',
-    'Team 2,ธนากร,ฟิสิกส์,3',
-    'Team 3,ปิยะดา,คณิต-คอม,2',
-    'Team 4,กิตติพงษ์,ธรณี,4',
+    'Team 1,สมชาย,Chem,2',
+    'Team 1,สมหญิง,Biozoo,1',
+    'Team 2,ธนากร,Physic,3',
+    'Team 3,ปิยะดา,MathCom,2',
+    'Team 4,กิตติพงษ์,Geo,4',
   ];
   return `\uFEFF${lines.join('\n')}`;
 }

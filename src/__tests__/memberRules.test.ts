@@ -45,9 +45,9 @@ describe('member rules', () => {
     expect(getNicknameProblem('กี่กี่กี่กี่กี่กี่กี่กี่กี่กี่')).toBeNull();
   });
 
-  it('knows old and full department names, and only the listed years', () => {
-    expect(findDepartment('Marine')).toBe('วิทย์ทะเล');
-    expect(findDepartment('ภาควิชาธรณีวิทยา')).toBe('ธรณี');
+  it('knows the Thai department names, and only the listed years', () => {
+    expect(findDepartment('marine')).toBe('Marine');
+    expect(findDepartment('ภาควิชาธรณีวิทยา')).toBe('Geo');
     expect(findDepartment('รัฐศาสตร์')).toBeNull();
     expect(findMemberYear('ปี 3')).toBe('3');
     expect(findMemberYear('5')).toBeNull();
@@ -67,10 +67,10 @@ describe('member rules', () => {
     const listed = DEFAULT_TEAM_MEMBERS.team1[0];
     const members = signIn([
       listed,
-      { name: 'ใหม่', dept: 'เคมี', year: '1' },
-      { name: 'ยาวเกินไปมากมายก่ายกอง', dept: 'เคมี', year: '1' },
+      { name: 'ใหม่', dept: 'Chem', year: '1' },
+      { name: 'ยาวเกินไปมากมายก่ายกอง', dept: 'Chem', year: '1' },
       { name: 'แปลก', dept: 'รัฐศาสตร์', year: '1' },
-      { name: 'แก่', dept: 'เคมี', year: '9' },
+      { name: 'แก่', dept: 'Chem', year: '9' },
     ]);
     expect(members?.map((m) => m.name)).toEqual([listed.name, 'ใหม่']);
   });

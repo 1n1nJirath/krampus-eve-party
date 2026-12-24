@@ -2,70 +2,63 @@
 
 export const NICKNAME_MAX = 10;
 
-/** The 14 departments of the Faculty of Science, Chulalongkorn University, plus its BSAC programme. */
+/**
+ * The 14 departments of the Faculty of Science, Chulalongkorn University, and its BSAC programme,
+ * by the short names the first member list already used.
+ */
 export const DEPARTMENTS = [
-  'คณิต-คอม',
-  'เคมี',
-  'เคมีเทคนิค',
-  'จุลชีวะ',
-  'ชีวเคมี',
-  'ชีวะ',
-  'เทคอาหาร',
-  'ธรณี',
-  'พฤกษ์',
-  'ฟิสิกส์',
-  'ภาพ-พิมพ์',
-  'วัสดุ',
-  'วิทย์ทะเล',
-  'สิ่งแวดล้อม',
-  'BSAC',
+  'Biochem',
+  'Biozoo',
+  'Botgen',
+  'Chem',
+  'Chemtech',
+  'Envi',
+  'Foodtech',
+  'Geo',
+  'ImPrint',
+  'Marine',
+  'MathCom',
+  'Matsci',
+  'Micro',
+  'Physic',
+  'Bsac',
 ] as const;
 
 export const MEMBER_YEARS = ['1', '2', '3', '4', 'บัณฑิต'] as const;
 
-/** Other ways the same department is written: the first member list, full names, common short forms. */
-const DEPARTMENT_ALIASES = new Map<string, (typeof DEPARTMENTS)[number]>(Object.entries({
-  mathcom: 'คณิต-คอม',
-  คณิตศาสตร์: 'คณิต-คอม',
-  คณิต: 'คณิต-คอม',
-  วิทยาการคอมพิวเตอร์: 'คณิต-คอม',
-  คณิตศาสตร์และวิทยาการคอมพิวเตอร์: 'คณิต-คอม',
-  chem: 'เคมี',
-  chemtech: 'เคมีเทคนิค',
-  micro: 'จุลชีวะ',
-  จุลชีววิทยา: 'จุลชีวะ',
-  biochem: 'ชีวเคมี',
-  biozoo: 'ชีวะ',
-  ชีววิทยา: 'ชีวะ',
-  foodtech: 'เทคอาหาร',
-  เทคโนโลยีทางอาหาร: 'เทคอาหาร',
-  geo: 'ธรณี',
-  ธรณีวิทยา: 'ธรณี',
-  botgen: 'พฤกษ์',
-  พฤกษศาสตร์: 'พฤกษ์',
-  physic: 'ฟิสิกส์',
-  physics: 'ฟิสิกส์',
-  imprint: 'ภาพ-พิมพ์',
-  เทคโนโลยีทางภาพและการพิมพ์: 'ภาพ-พิมพ์',
-  วิทยาศาสตร์ทางภาพถ่ายและเทคโนโลยีทางการพิมพ์: 'ภาพ-พิมพ์',
-  matsci: 'วัสดุ',
-  วัสดุศาสตร์: 'วัสดุ',
-  marine: 'วิทย์ทะเล',
-  วิทยาศาสตร์ทางทะเล: 'วิทย์ทะเล',
-  envi: 'สิ่งแวดล้อม',
-  วิทยาศาสตร์สิ่งแวดล้อม: 'สิ่งแวดล้อม',
-  bsac: 'BSAC',
-  เคมีประยุกต์: 'BSAC',
-}));
+/** Thai names of the same departments, as a pasted member list may have them. */
+const DEPARTMENT_ALIASES = new Map<string, (typeof DEPARTMENTS)[number]>(
+  Object.entries({
+    ชีวเคมี: 'Biochem',
+    ชีววิทยา: 'Biozoo',
+    ชีวะ: 'Biozoo',
+    พฤกษศาสตร์: 'Botgen',
+    เคมี: 'Chem',
+    เคมีเทคนิค: 'Chemtech',
+    วิทยาศาสตร์สิ่งแวดล้อม: 'Envi',
+    สิ่งแวดล้อม: 'Envi',
+    เทคโนโลยีทางอาหาร: 'Foodtech',
+    ธรณีวิทยา: 'Geo',
+    ธรณี: 'Geo',
+    เทคโนโลยีทางภาพและการพิมพ์: 'ImPrint',
+    วิทยาศาสตร์ทางทะเล: 'Marine',
+    คณิตศาสตร์และวิทยาการคอมพิวเตอร์: 'MathCom',
+    คณิตศาสตร์: 'MathCom',
+    วิทยาการคอมพิวเตอร์: 'MathCom',
+    วัสดุศาสตร์: 'Matsci',
+    จุลชีววิทยา: 'Micro',
+    ฟิสิกส์: 'Physic',
+    เคมีประยุกต์: 'Bsac',
+  } as const)
+);
 
 const isListed = (list: readonly string[], value: string) => list.includes(value);
 
 /** The listed name of a department, or null when it is not one of them. */
 export function findDepartment(raw: string): string | null {
   const text = raw.trim().replace(/^ภาควิชา/, '').trim();
-  if (isListed(DEPARTMENTS, text)) return text;
-  const key = text.toLowerCase();
-  return DEPARTMENT_ALIASES.get(key) ?? null;
+  const listed = DEPARTMENTS.find((dept) => dept.toLowerCase() === text.toLowerCase());
+  return listed ?? DEPARTMENT_ALIASES.get(text) ?? null;
 }
 
 /** The listed name of a department; anything unknown stays as it was written. */

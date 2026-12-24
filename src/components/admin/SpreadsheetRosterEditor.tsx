@@ -290,7 +290,7 @@ export const SpreadsheetRosterEditor: React.FC = () => {
             rows={5}
             value={pasteText}
             onChange={(e) => setPasteText(e.target.value)}
-            placeholder={'Team 1\tสมชาย\tเคมี\t2\nTeam 2\tสมหญิง\tชีวะ\t1'}
+            placeholder={'Team 1\tสมชาย\tChem\t2\nTeam 2\tสมหญิง\tBiozoo\t1'}
             className="w-full rounded-xl bg-slate-900 border border-slate-700 p-3 text-xs font-mono text-white focus:outline-none focus:border-amber-400"
           />
           <div className="flex items-center justify-end gap-2">
