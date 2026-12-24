@@ -1,4 +1,4 @@
-import { FINALE, ROOM4, getRoom3Label, getRoom4Label, getStairsQuestionLabel } from '../logic/stageNames';
+import { ELF_AUCTION_LABEL, FINALE, ROOM4, getRoom3Label, getRoom4Label, getStairsQuestionLabel } from '../logic/stageNames';
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { createClient, RealtimeChannel } from '@supabase/supabase-js';
 import { deleteApp, FirebaseApp, initializeApp } from 'firebase/app';
@@ -153,13 +153,24 @@ import {
   getPollMineTargetRange,
   loadCustomGame1Presets,
   mergeGame1CustomPresets,
-  POLL_MINE_START_COINS,
-  POLL_MINE_START_TORCHES,
+  POLL_MINE_START,
   resolveGame1TurnTimeout,
   saveCustomGame1Preset,
   ensurePollMineTurnOrder,
 } from '../logic/pollMine';
 import { trackExtraTimeWindow } from '../logic/extraTime';
+import {
+  ELF_COUNTDOWN_GRACE_MS,
+  clearElfAuction,
+  drawNextElf,
+  finishElfAuction,
+  hasElfPower,
+  openElfBidding,
+  settleElfCountdown,
+  startElfAuction,
+  startElfCountdown,
+  withElfStart,
+} from '../logic/elfAuction';
 import {
   applyGame4Part1TriviaReveal,
   buildBalancedPart2QuestionDeck,
@@ -454,6 +465,7 @@ export function computeRoundScoring(
     team4: prev.teams.team4.shields,
   };
   const nextTeams = structuredClone(prev.teams);
+  let elfHalfLossTeamId: TeamId | null = null;
   const r = prev.round;
   let subs = prev.submissions;
   let nextChoices = [...r.choices];
@@ -715,7 +727,12 @@ export function computeRoundScoring(
     for (const tid of activeChronoTeams) {
       const year = resolvedYears[tid];
       if (year === undefined) continue;
-      const res = scoreChronoTeam(r, tid, year, maxDiff);
+      let res = scoreChronoTeam({ ...r, elfHalfLossTeamId: null }, tid, year, maxDiff);
+      if (res.delta < 0 && hasElfPower(nextTeams[tid], 'OMSIN')) {
+        elfHalfLossTeamId = tid;
+        nextTeams[tid].elfUsed = true;
+        res = scoreChronoTeam({ ...r, elfHalfLossTeamId }, tid, year, maxDiff);
+      }
       nextTeams[tid].coins += res.delta;
       const unitLabel = (r.yearMax ?? 2026) < 1000 ? '' : r.yearUnit === 'BE' ? 'พ.ศ.' : 'ค.ศ.';
       const timeoutTag = nextSubs[tid]?.isAutoTimeout ? ' (หมดเวลา)' : '';
@@ -841,6 +858,7 @@ export function computeRoundScoring(
       round: {
         ...prev.round,
         choices: nextChoices,
+        elfHalfLossTeamId,
         lastOpenedDoorKey,
         status: 'REVEALED',
         rewardsApplied: true,
@@ -849,6 +867,26 @@ export function computeRoundScoring(
         briefingOpen: false,
       },
       transactions: [tx, ...prev.transactions.slice(0, 49)],
+    },
+  };
+}
+
+export type ElfAuctionStep = 'START' | 'DRAW' | 'OPEN' | 'COUNTDOWN' | 'FINISH' | 'SKIP';
+
+/** The mansion exterior, where the story starts once teams (and elves) are settled. */
+function toCastleFront(prev: KrampusGameState): KrampusGameState {
+  return {
+    ...prev,
+    roomLocked: true,
+    showLeaderboardOverlay: false,
+    showQrOverlay: false,
+    round: {
+      ...prev.round,
+      gameStage: 'WORLD_MAP',
+      introStep: 'MANSION',
+      status: 'IDLE',
+      title: 'บทนำ · คืนคริสต์มาสอีฟ',
+      subtitle: 'เด็ก 4 ทีม หลงมาเจอคฤหาสน์กลางหิมะ',
     },
   };
 }
@@ -1004,6 +1042,9 @@ interface GameContextValue {
   lmsMiseryPull: (teamId: TeamId, targetTeamId: TeamId) => void;
   lmsBuyItem: (teamId: TeamId, itemId: LastManShopItemId, targetTeamId?: TeamId) => void;
   buyExtraTime: (teamId: TeamId) => void;
+  placeElfBid: (teamId: TeamId, price: number) => void;
+  /** Moves the elf auction one Host step forward (START also restarts it). */
+  runElfAuction: (step: ElfAuctionStep) => void;
   lmsMinigameAction: (
     teamId: TeamId,
     payload: {
@@ -1940,6 +1981,15 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       } else if (payload.reason === 'STALE_ROUND_ID') {
         setActionSyncError(STALE_ROUND_MESSAGE);
         requestManualSyncRef.current?.();
+        triggerHaptic('ERROR');
+      } else if (payload.reason === 'ELF_BID_OUTBID') {
+        setActionSyncError('มีทีมบิดตัดหน้าไปแล้ว~ ราคาขยับแล้ว กดสู้ใหม่ได้เลย');
+        triggerHaptic('ERROR');
+      } else if (payload.reason === 'ELF_BID_LEADING') {
+        setActionSyncError('พวกเจ้านำอยู่แล้ว จะแข่งกับตัวเองทำไม~');
+        triggerHaptic('ERROR');
+      } else if (payload.reason === 'ELF_BID_CLOSED' || payload.reason === 'ELF_BID_HAS_ELF') {
+        setActionSyncError('ช้าไป ข้าปิดประมูลแล้ว~');
         triggerHaptic('ERROR');
       } else if (payload.reason === 'EXTRA_TIME_TAKEN') {
         setActionSyncError('มีทีมอื่นซื้อเวลาตัดหน้าไปแล้ว~ เงินของพวกเจ้ายังอยู่ครบ');
@@ -3327,6 +3377,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
             offlineChairAssignments: {},
             chairAssignments: {},
             offlineChairsAwarded: false,
+            elfHalfLossTeamId: null,
             offlineChairsAwardedDelta: {},
             isDemoOpen: false,
             questionPreviewOpen: false,
@@ -4189,12 +4240,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         if (isEnteringGame1) {
           TEAM_ORDER.forEach((tid) => {
             if (nextTeams[tid]) {
-              nextTeams[tid] = {
-                ...nextTeams[tid],
-                coins: POLL_MINE_START_COINS,
-                shields: POLL_MINE_START_TORCHES,
-                candles: POLL_MINE_START_TORCHES,
-              };
+              nextTeams[tid] = withElfStart(prev, nextTeams[tid], POLL_MINE_START);
             }
           });
         }
@@ -4237,6 +4283,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
             offlineChairAssignments: {},
             chairAssignments: {},
             offlineChairsAwarded: false,
+            elfHalfLossTeamId: null,
             offlineChairsAwardedDelta: {},
             doorZoomPaused: false,
             questionPreviewOpen: false,
@@ -4628,6 +4675,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         polarityChairs: {},
         chronoFastFingerClaims: {},
         offlineChairsAwarded: false,
+        elfHalfLossTeamId: null,
         offlineChairsAwardedDelta: {},
         timerStartedAt: null,
         timerEndAt: null,
@@ -5085,20 +5133,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const startMansionGame = useCallback(() => {
     soundFX.playReveal();
-    commitState((prev) => ({
-      ...prev,
-      roomLocked: true,
-      showLeaderboardOverlay: false,
-      showQrOverlay: false,
-      round: {
-        ...prev.round,
-        gameStage: 'WORLD_MAP',
-        introStep: 'MANSION',
-        status: 'IDLE',
-        title: 'บทนำ · คืนคริสต์มาสอีฟ',
-        subtitle: 'เด็ก 4 ทีม หลงมาเจอคฤหาสน์กลางหิมะ',
-      },
-    }));
+    commitState(toCastleFront);
   }, [commitState]);
 
   const openMansionHall = useCallback(() => {
@@ -5718,6 +5753,61 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     [dispatchPlayerAction]
   );
 
+  const placeElfBid = useCallback(
+    (teamId: TeamId, price: number) => dispatchPlayerAction('ELF_BID', teamId, { price }),
+    [dispatchPlayerAction]
+  );
+
+  const runElfAuction = useCallback(
+    (step: ElfAuctionStep) => {
+      const now = getAuthoritativeNow();
+      commitState((prev) => {
+        switch (step) {
+          case 'START':
+            return {
+              ...startElfAuction(prev),
+              roomLocked: true,
+              showLeaderboardOverlay: false,
+              showQrOverlay: false,
+              round: {
+                ...prev.round,
+                gameStage: 'WORLD_MAP',
+                introStep: 'AUCTION',
+                status: 'IDLE',
+                title: ELF_AUCTION_LABEL,
+                subtitle: 'เอลฟ์ของข้า ใครอยากได้ก็บิดมา~',
+              },
+            };
+          case 'DRAW':
+            return drawNextElf(prev, now);
+          case 'OPEN':
+            return openElfBidding(prev, now);
+          case 'COUNTDOWN':
+            return startElfCountdown(prev, now);
+          case 'FINISH':
+            return finishElfAuction(prev);
+          case 'SKIP':
+            return toCastleFront(clearElfAuction(prev));
+        }
+      });
+    },
+    [commitState, getAuthoritativeNow]
+  );
+
+  // Host closes the sale when the 5-second call runs out; every new bid restarts this timer.
+  // Not an undo step: undoing it would land on an expired call that settles again at once.
+  const elfCountdownEndsAt = state.elfAuction?.countdownEndsAt ?? null;
+  useEffect(() => {
+    if (!isHost || elfCountdownEndsAt === null) return;
+    const wait = elfCountdownEndsAt + ELF_COUNTDOWN_GRACE_MS - getAuthoritativeNow();
+    const timer = setTimeout(
+      () =>
+        commitState((prev) => settleElfCountdown(prev, getAuthoritativeNow()), { skipUndo: true }),
+      Math.max(0, wait)
+    );
+    return () => clearTimeout(timer);
+  }, [isHost, elfCountdownEndsAt, commitState, getAuthoritativeNow]);
+
   const lmsMinigameAction = useCallback(
     (
       teamId: TeamId,
@@ -5854,12 +5944,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
           if (stage === 'POLL_MINE') {
             TEAM_ORDER.forEach((tid) => {
               if (nextTeams[tid]) {
-                nextTeams[tid] = {
-                  ...nextTeams[tid],
-                  coins: POLL_MINE_START_COINS,
-                  shields: POLL_MINE_START_TORCHES,
-                  candles: POLL_MINE_START_TORCHES,
-                };
+                nextTeams[tid] = withElfStart(prev, nextTeams[tid], POLL_MINE_START);
               }
             });
             nextRound.pollMineLastTurnOutcome = null;
@@ -6144,6 +6229,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
           timerEndAt: null,
           rewardsApplied: false,
           offlineChairsAwarded: false,
+          elfHalfLossTeamId: null,
           offlineChairsAwardedDelta: undefined,
           chairAssignments: undefined,
         };
@@ -6746,6 +6832,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         lmsMiseryPull,
         lmsBuyItem,
         buyExtraTime,
+        placeElfBid,
+        runElfAuction,
         lmsMinigameAction,
         lmsUseJetpack,
         finishLastManStandingGame,

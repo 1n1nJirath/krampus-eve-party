@@ -48,6 +48,7 @@ import {
   endExtraTimeAfterAnswer,
   isAnswerBlockedByExtraTime,
 } from './extraTime';
+import { placeElfBid } from './elfAuction';
 import { applyPollMinePick } from './pollMine';
 import { getPart2QuestionByIndex } from './game4';
 import { areAllActiveTeamsSubmitted } from './adminFlowLogic';
@@ -638,6 +639,14 @@ export function applyPlayerAction(
       if (block) rejectReason = block;
       break;
     }
+
+    case 'ELF_BID': {
+      const res = placeElfBid(next, teamId, Number(payload.price), hostNow);
+      ok = !res.block;
+      if (res.block) rejectReason = res.block;
+      else Object.assign(next, res.state);
+      break;
+    }
   }
 
   if (!ok) {
@@ -977,6 +986,7 @@ export function stripStaticDataForSync(state: KrampusGameState): CompactSyncStat
               : {}),
             ...(lms.splitStealOutcome ? { splitStealOutcome: lms.splitStealOutcome } : {}),
             ...(lms.winnerTeamId ? { winnerTeamId: lms.winnerTeamId } : {}),
+            ...(lms.elfBlockedTeamId ? { elfBlockedTeamId: lms.elfBlockedTeamId } : {}),
             ...(lms.miseryPullTeamId ? { miseryPullTeamId: lms.miseryPullTeamId } : {}),
             ...(lms.miseryEndsAt ? { miseryEndsAt: lms.miseryEndsAt } : {}),
             roundStock: lms.roundStock,
@@ -1393,6 +1403,8 @@ export function stripStaticDataForSync(state: KrampusGameState): CompactSyncStat
         ? { roster: t.roster }
         : {}),
       ...(t.toyFactoryCurse ? { toyFactoryCurse: true } : {}),
+      ...(t.elf ? { elf: t.elf } : {}),
+      ...(t.elfUsed ? { elfUsed: true } : {}),
     };
   }
 
@@ -1431,6 +1443,8 @@ export function stripStaticDataForSync(state: KrampusGameState): CompactSyncStat
     ...(state.soundboardCue ? { soundboardCue: state.soundboardCue } : {}),
     krampusAlertMessage: state.krampusAlertMessage,
     teams: compactTeams,
+    // Kept after the auction too: entering Game 1 adds each team's leftover money back from it.
+    ...(state.elfAuction ? { elfAuction: state.elfAuction } : {}),
     round: compactRound,
     submissions: state.submissions,
     buzzerQueue: state.buzzerQueue,
@@ -1664,6 +1678,7 @@ export function rehydrateStateFromLocal(
     imageOverlayCaption: raw.imageOverlayCaption ?? null,
     soundboardCue: raw.soundboardCue ?? null,
     krampusAlertMessage: raw.krampusAlertMessage ?? null,
+    elfAuction: raw.elfAuction ?? null,
     teams: nextTeams,
     submissions: raw.submissions || {},
     buzzerQueue: raw.buzzerQueue || [],

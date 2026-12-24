@@ -7,6 +7,7 @@ import {
   traceAmidakujiPath,
 } from '../logic/amidakuji';
 import { TEAM_ORDER } from '../data/initialData';
+import { ELF_BLOCKED_HEART_TEXT } from '../logic/elfAuction';
 import { getDisplayTeamLabel } from '../logic/adminFlowLogic';
 import { AmidakujiState, Team, TeamId } from '../types/game';
 
@@ -14,6 +15,8 @@ interface AmidakujiBoardProps {
   amidakuji: AmidakujiState;
   isRevealed: boolean;
   teams: Record<TeamId, Team>;
+  /** Its elf took the hit, so the skull cost this team nothing. */
+  elfBlockedTeamId?: TeamId | null;
 }
 
 const TEAM_COLORS: Record<TeamId, string> = {
@@ -106,6 +109,7 @@ export const AmidakujiBoard: React.FC<AmidakujiBoardProps> = ({
   amidakuji,
   isRevealed,
   teams,
+  elfBlockedTeamId,
 }) => {
   const [traceProgress, setTraceProgress] = useState(0);
 
@@ -238,7 +242,7 @@ export const AmidakujiBoard: React.FC<AmidakujiBoardProps> = ({
                   <div
                     className={`px-5 py-2.5 rounded-2xl border-2 text-lg md:text-2xl font-black whitespace-nowrap shrink-0 ${meta.boxCls} ${meta.glow}`}
                   >
-                    {meta.summaryLabel}
+                    {tid === elfBlockedTeamId ? ELF_BLOCKED_HEART_TEXT : meta.summaryLabel}
                   </div>
                 ) : (
                   <div className="px-5 py-2.5 rounded-2xl border-2 bg-slate-900/80 border-slate-600/70 text-slate-200 text-base md:text-lg font-black whitespace-nowrap shrink-0">

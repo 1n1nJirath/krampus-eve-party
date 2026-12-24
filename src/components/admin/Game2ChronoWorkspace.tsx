@@ -844,7 +844,8 @@ export const Game2ChronoWorkspace: React.FC<Game2ChronoWorkspaceProps> = ({
                       const liveScores = calculateOfflineChronoScores(
                         normalizedChairs,
                         minY,
-                        round.targetYear
+                        round.targetYear,
+                        round.elfHalfLossTeamId
                       );
                       const totalChairPicks = Object.values(normalizedChairs).reduce(
                         (sum, arr) => sum + arr.length,

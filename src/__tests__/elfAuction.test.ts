@@ -1,0 +1,241 @@
+import { describe, expect, it } from 'vitest';
+import { computeRoundScoring } from '../context/GameContext';
+import {
+  createInitialLastManState,
+  INITIAL_GAME_STATE,
+  scoreChronoTeam,
+  TEAM_ORDER,
+} from '../data/initialData';
+import { applyOfflineChairRewardsToState } from '../logic/adminFlowLogic';
+import {
+  clearElfAuction,
+  drawNextElf,
+  ELF_COUNTDOWN_MS,
+  finishElfAuction,
+  getNextElfBid,
+  openElfBidding,
+  settleElfCountdown,
+  startElfAuction,
+  startElfCountdown,
+} from '../logic/elfAuction';
+import { applyBuyExtraTime, EXTRA_TIME_PRICE } from '../logic/extraTime';
+import { resolveGame4Minigame } from '../logic/game4';
+import { initPollMineGame } from '../logic/pollMine';
+import { sanitizeGameState } from '../logic/sanitizeState';
+import {
+  applyPlayerAction,
+  rehydrateStateFromLocal,
+  stripStaticDataForSync,
+} from '../logic/syncLogic';
+import { ElfId, KrampusGameState, PlayerActionEvent, TeamId } from '../types/game';
+
+const first = () => 0;
+let seq = 0;
+
+function opened(): KrampusGameState {
+  const base = structuredClone(INITIAL_GAME_STATE);
+  for (const team of Object.values(base.teams)) team.coins = 1_000;
+  const state = startElfAuction(base);
+  state.round = { ...state.round, gameStage: 'WORLD_MAP', introStep: 'AUCTION' };
+  return openElfBidding(drawNextElf(state, 0, first), 0);
+}
+
+function bid(state: KrampusGameState, teamId: TeamId, price: number, now = 1_000) {
+  return applyPlayerAction(
+    state,
+    {
+      type: 'ELF_BID',
+      teamId,
+      payload: { price },
+      clientTimestamp: now,
+      actionId: `bid${++seq}`,
+      teamToken: state.teamSessionTokens?.[teamId],
+    } as PlayerActionEvent,
+    now
+  );
+}
+
+function sellAt(state: KrampusGameState, teamId: TeamId, price: number): KrampusGameState {
+  const others = TEAM_ORDER.filter((t) => t !== teamId && !state.teams[t].elf);
+  let next = state;
+  for (let p = 100; p < price; p += 10) {
+    const isLastButOne = ((price - p) / 10) % 2 === 1;
+    next = bid(next, isLastButOne ? others[0] : teamId, p).nextState;
+  }
+  next = bid(next, teamId, price).nextState;
+  if (next.elfAuction!.phase === 'SOLD') return next;
+  return settleElfCountdown(startElfCountdown(next, 0), ELF_COUNTDOWN_MS);
+}
+
+function withElf(teamId: TeamId, elf: ElfId): KrampusGameState {
+  const state = structuredClone(INITIAL_GAME_STATE);
+  for (const team of Object.values(state.teams)) team.coins = 1_000;
+  state.teams[teamId].elf = elf;
+  return state;
+}
+
+describe('elf auction', () => {
+  it('starts at 100 and only goes up 10 at a time', () => {
+    let state = opened();
+    expect(getNextElfBid(state.elfAuction!)).toBe(100);
+    expect(bid(state, 'team1', 150).reason).toBe('ELF_BID_OUTBID');
+    state = bid(state, 'team1', 100).nextState;
+    expect(state.elfAuction).toMatchObject({ price: 100, leader: 'team1' });
+    expect(bid(state, 'team1', 110).reason).toBe('ELF_BID_LEADING');
+  });
+
+  it('gives a price to whoever arrives first', () => {
+    const state = bid(opened(), 'team1', 100).nextState;
+    const second = bid(state, 'team2', 100);
+    expect(second.reason).toBe('ELF_BID_OUTBID');
+    expect(second.nextState.elfAuction!.leader).toBe('team1');
+  });
+
+  it('restarts the 5 seconds on every bid, then sells to the leader', () => {
+    let state = startElfCountdown(bid(opened(), 'team1', 100).nextState, 1_000);
+    expect(state.elfAuction!.countdownEndsAt).toBe(6_000);
+    state = bid(state, 'team2', 110, 5_500).nextState;
+    expect(state.elfAuction!.countdownEndsAt).toBe(10_500);
+    expect(settleElfCountdown(state, 6_000)).toBe(state);
+    state = settleElfCountdown(state, 10_500);
+    expect(state.elfAuction!.phase).toBe('SOLD');
+    expect(state.teams.team2).toMatchObject({ elf: 'AI', coins: 1_190 });
+    expect(bid(state, 'team3', 120).reason).toBe('ELF_BID_CLOSED');
+  });
+
+  it('sells at once at 300', () => {
+    const state = sellAt(opened(), 'team3', 300);
+    expect(state.teams.team3).toMatchObject({ elf: 'AI', coins: 1_000 });
+  });
+
+  it('lets the elf pick a team without one when nobody bids', () => {
+    let state = sellAt(opened(), 'team1', 100);
+    state = openElfBidding(drawNextElf(state, 0, first), 0);
+    state = settleElfCountdown(startElfCountdown(state, 0), ELF_COUNTDOWN_MS, first);
+    expect(state.elfAuction!.sales.OMSIN).toEqual({ teamId: 'team2', price: 100, how: 'ELF_PICK' });
+  });
+
+  it('gives the last elf to the last team, and every team ends with one elf', () => {
+    let state = sellAt(opened(), 'team1', 100);
+    state = sellAt(openElfBidding(drawNextElf(state, 0, first), 0), 'team2', 120);
+    expect(bid(openElfBidding(drawNextElf(state, 0, first), 0), 'team1', 100).reason).toBe(
+      'ELF_BID_HAS_ELF'
+    );
+    state = sellAt(openElfBidding(drawNextElf(state, 0, first), 0), 'team3', 150);
+    state = openElfBidding(drawNextElf(state, 0, first), 0);
+    expect(state.elfAuction!.sales.TO).toEqual({ teamId: 'team4', price: 100, how: 'LAST' });
+    expect(new Set(TEAM_ORDER.map((t) => state.teams[t].elf)).size).toBe(4);
+    expect(TEAM_ORDER.map((t) => state.teams[t].coins)).toEqual([1_200, 1_180, 1_150, 1_200]);
+
+    const game1 = initPollMineGame(finishElfAuction(state));
+    expect(TEAM_ORDER.map((t) => game1.teams[t].coins)).toEqual([1_200, 1_180, 1_150, 1_200]);
+    expect(TEAM_ORDER.map((t) => game1.teams[t].shields)).toEqual([4, 3, 3, 3]);
+
+    const cleared = clearElfAuction(state);
+    expect(TEAM_ORDER.map((t) => cleared.teams[t].coins)).toEqual([1_000, 1_000, 1_000, 1_000]);
+    expect(TEAM_ORDER.some((t) => cleared.teams[t].elf)).toBe(false);
+  });
+
+  it('reaches the other screens whole, even after Firebase drops empty values', () => {
+    const state = opened();
+    const dropped = JSON.parse(
+      JSON.stringify(stripStaticDataForSync(state), (_k, v) =>
+        v === null || (typeof v === 'object' && Object.keys(v).length === 0) ? undefined : v
+      )
+    );
+    expect(sanitizeGameState(rehydrateStateFromLocal(dropped)).elfAuction).toEqual(
+      state.elfAuction
+    );
+    const sold = sellAt(state, 'team2', 100);
+    expect(rehydrateStateFromLocal(stripStaticDataForSync(sold)).teams.team2.elf).toBe('AI');
+  });
+});
+
+describe('elf powers', () => {
+  it('Omsin halves only the first wrong guess', () => {
+    const state = withElf('team1', 'OMSIN');
+    Object.assign(state.round, {
+      gameStage: 'TIMEJINX',
+      inputMode: 'MODE_B_YEAR',
+      chronoSubRound: 'CHRONO_SUB1_CLASSIC',
+      targetYear: 2000,
+      yearUnit: 'CE',
+      status: 'LOCKED',
+      rewardsApplied: false,
+    });
+    const guess = (value: number) => ({ value, elapsedMs: 1_000, submittedAt: 1, locked: true });
+    state.submissions = { team1: guess(1996), team2: guess(1996) } as never;
+    const after = computeRoundScoring(state).nextState;
+    const full = 1_000 - after.teams.team2.coins;
+    expect(full).toBeGreaterThan(0);
+    expect(1_000 - after.teams.team1.coins).toBe(full / 2);
+    expect(scoreChronoTeam(after.round, 'team1', 1996, 4).delta).toBe(-full / 2);
+
+    const again = computeRoundScoring({
+      ...after,
+      submissions: state.submissions,
+      round: { ...after.round, status: 'LOCKED', rewardsApplied: false },
+    }).nextState;
+    expect(after.teams.team1.coins - again.teams.team1.coins).toBe(full);
+  });
+
+  it('Omsin halves a wrong chair, and recalculating does not use it up twice', () => {
+    const state = withElf('team1', 'OMSIN');
+    Object.assign(state.round, {
+      gameStage: 'TIMEJINX',
+      chronoSubRound: 'CHRONO_SUB3_FAST_FINGER',
+      yearMin: 2000,
+      yearMax: 2009,
+      targetYear: 2000,
+      chairAssignments: { 8: ['team1'], 9: ['team2'] },
+      elfHalfLossTeamId: 'team1',
+    });
+    state.teams.team1.elfUsed = true;
+    const used = applyOfflineChairRewardsToState(state).nextState;
+    expect(used.teams.team1.coins).toBe(1_000 - 2 * (1_000 - fresh().teams.team1.coins));
+
+    const again = applyOfflineChairRewardsToState(fresh(), 1, { allowReaward: true }).nextState;
+    expect(again.teams.team1).toMatchObject({ coins: fresh().teams.team1.coins, elfUsed: true });
+
+    function fresh() {
+      const clean = structuredClone(state);
+      clean.teams.team1.elfUsed = false;
+      return applyOfflineChairRewardsToState(clean).nextState;
+    }
+  });
+
+  it('Rain gets one free purchase, then pays', () => {
+    const state = withElf('team1', 'RAIN');
+    const open = (s: KrampusGameState) => {
+      Object.assign(s.round, {
+        gameStage: 'TIMEJINX',
+        chronoSubRound: 'CHRONO_SUB1_CLASSIC',
+        status: 'LOCKED',
+        extraTime: { questionKey: 'q', openedAt: 1_000 },
+      });
+      return s;
+    };
+    open(state);
+    expect(applyBuyExtraTime(state, 'team1', 2_000)).toBeNull();
+    expect(state.teams.team1.coins).toBe(1_000);
+    open(state);
+    expect(applyBuyExtraTime(state, 'team1', 2_000)).toBeNull();
+    expect(state.teams.team1.coins).toBe(1_000 - EXTRA_TIME_PRICE);
+  });
+
+  it('To takes one hit in place of a heart', () => {
+    const state = withElf('team1', 'TO');
+    const lms = createInitialLastManState(state.teams);
+    state.round = { ...state.round, gameStage: 'TRIVIA_MURDER', lastMan: lms };
+    lms.phase = 'PART1_MINIGAME';
+    lms.activeMinigame = 'SPLIT_OR_STEAL';
+    lms.splitStealPicks = { team1: 'STEAL', team2: 'STEAL' };
+    for (const tid of ['team1', 'team2'] as const) lms.teamStates[tid].inKillingFloor = true;
+    const hearts = lms.teamStates.team1.hearts;
+    const after = resolveGame4Minigame(state, 1_000);
+    expect(after.round.lastMan!.teamStates.team1.hearts).toBe(hearts);
+    expect(after.round.lastMan!.teamStates.team2.hearts).toBe(hearts - 1);
+    expect(after.round.lastMan!.elfBlockedTeamId).toBe('team1');
+    expect(after.teams.team1.elfUsed).toBe(true);
+  });
+});

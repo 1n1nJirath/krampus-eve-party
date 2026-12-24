@@ -50,6 +50,9 @@ import {
 import { formatMemberYearBadge, normalizeTeamMembers } from '../logic/rosterLogic';
 import { STORY_SLIDES } from '../data/storySlides';
 import { ExtraTimeBanner } from '../components/ExtraTimeBanner';
+import { ElfAuctionDisplay } from '../components/ElfAuctionDisplay';
+import { ElfBlockedHeartBanner } from '../components/ElfBlockedHeartBanner';
+import { ELF_BLOCKED_HEART_TEXT, ELVES } from '../logic/elfAuction';
 import { CountdownTimer } from '../components/CountdownTimer';
 import {
   SnowPineForestFrame,
@@ -932,6 +935,7 @@ export const ProjectorDisplay: React.FC = () => {
       )}
 
       <ExtraTimeBanner />
+      <ElfBlockedHeartBanner />
 
       {/* ============================================================
           2. MAIN STAGE CONTENT
@@ -1066,15 +1070,9 @@ export const ProjectorDisplay: React.FC = () => {
                       </div>
                     </div>
 
-                    {team.subGm?.name && (
-                      <div className="shrink-0 mx-3 mt-2 px-3 py-1.5 rounded-xl bg-amber-500/12 border border-amber-400/35 flex items-center justify-between gap-2">
-                        <span className="text-xs font-black text-[#F6C76A] shrink-0">
-                          🛡️ หัวหน้าทีม
-                        </span>
-                        <span className="text-sm font-black text-[#FFF6EA] truncate">
-                          {team.subGm.name}
-                          {team.subGm.dept ? ` (${team.subGm.dept})` : ''}
-                        </span>
+                    {team.elf && (
+                      <div className="shrink-0 mx-3 mt-2 px-3 py-1.5 rounded-xl bg-amber-500/12 border border-amber-400/35 text-sm font-black text-[#F6C76A]">
+                        🧝 {ELVES[team.elf].name}
                       </div>
                     )}
 
@@ -1191,7 +1189,8 @@ export const ProjectorDisplay: React.FC = () => {
         {/* ==========================================================
             STAGE 0.2: UNIFIED INTRO SLIDES 1 & 2 (SINGLE MANSION HUB)
         ========================================================== */}
-        {round.gameStage === 'WORLD_MAP' && (
+        {round.gameStage === 'WORLD_MAP' && round.introStep === 'AUCTION' && <ElfAuctionDisplay />}
+        {round.gameStage === 'WORLD_MAP' && round.introStep !== 'AUCTION' && (
           <MansionIntroHubDisplay
             round={round}
             teams={teams}
@@ -1844,6 +1843,7 @@ export const ProjectorDisplay: React.FC = () => {
                         amidakuji={lms.amidakuji}
                         isRevealed={lms.phase === 'PART1_MINIGAME_REVEAL'}
                         teams={teams}
+                        elfBlockedTeamId={lms.elfBlockedTeamId}
                       />
                     )}
 
@@ -1977,6 +1977,8 @@ export const ProjectorDisplay: React.FC = () => {
                                 ? null
                                 : outcome === 'ALL_SPLIT'
                                 ? { text: kfOrPicked.length >= 3 ? 'ได้ 100 ฿' : 'ได้ 150 ฿', positive: true }
+                                : lms.elfBlockedTeamId === tid
+                                ? { text: ELF_BLOCKED_HEART_TEXT, positive: true }
                                 : outcome === 'ALL_STEAL'
                                 ? { text: 'เสียหัวใจ 1 ดวง', positive: false }
                                 : pick === 'STEAL'
@@ -2876,7 +2878,8 @@ export const ProjectorDisplay: React.FC = () => {
                             const offlineRes = calculateOfflineChronoScores(
                               getNormalizedChairAssignments(round),
                               minY,
-                              round.targetYear
+                              round.targetYear,
+                              round.elfHalfLossTeamId
                             )[tid];
                             if (offlineRes && offlineRes.chairCount > 0) {
                               return (
@@ -3308,7 +3311,7 @@ export const ProjectorDisplay: React.FC = () => {
               ) : (
                 <div className="text-xs text-slate-300">
                   {round.gameStage === 'POLL_MINE'
-                    ? 'ข้าแจกทีมละ 1,000 ฿ กับไฟ 3 ดวง'
+                    ? `ข้าแจกทีมละ 1,000 ฿ กับไฟ 3 ดวง${state.elfAuction ? ' แล้วบวกของจากลานประมูลให้อีก' : ''}`
                     : 'เก็บเงินไว้ให้ดี ห้องสุดท้ายได้ใช้แน่~'}
                 </div>
               )}
@@ -3500,11 +3503,13 @@ export const ProjectorDisplay: React.FC = () => {
                       </span>
                     )}
                   </div>
-                  {(champion.team.subGm?.name || champMembers.length > 0) && (
+                  {(champion.team.elf || champion.team.subGm?.name || champMembers.length > 0) && (
                     <div className="max-w-4xl flex flex-wrap items-center justify-center gap-2 pt-1">
-                      {champion.team.subGm?.name && (
+                      {(champion.team.elf || champion.team.subGm?.name) && (
                         <span className="px-3.5 py-0.5 rounded-full bg-amber-500/25 border border-[#F6C76A] text-xs md:text-sm font-black text-[#F6C76A]">
-                          🛡️ หัวหน้าทีม: {champion.team.subGm.name}
+                          {champion.team.elf
+                            ? `🧝 ${ELVES[champion.team.elf].name}`
+                            : `🛡️ หัวหน้าทีม: ${champion.team.subGm?.name}`}
                         </span>
                       )}
                       {champMembers.map((name, i) => (

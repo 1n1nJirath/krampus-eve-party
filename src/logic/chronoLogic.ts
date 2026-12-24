@@ -1736,7 +1736,8 @@ export function calculateSingleChronoChairDelta(
 export function calculateOfflineChronoScores(
   chairAssignments: Record<number, string[]> | undefined,
   startYear: number,
-  correctYear: number
+  correctYear: number,
+  halfLossTeamId?: TeamId | null
 ): Record<TeamId, OfflineChronoTeamScore> {
   const result: Record<TeamId, OfflineChronoTeamScore> = {
     team1: { teamId: 'team1', chairCount: 0, years: [], perChairBreakdown: [], coinDelta: 0 },
@@ -1773,6 +1774,9 @@ export function calculateOfflineChronoScores(
     }
   }
 
+  if (halfLossTeamId && result[halfLossTeamId].coinDelta < 0) {
+    result[halfLossTeamId].coinDelta /= 2;
+  }
   return result;
 }
 
