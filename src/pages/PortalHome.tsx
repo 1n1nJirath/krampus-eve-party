@@ -4,6 +4,7 @@ import { useGame } from '../context/GameContext';
 import { TEAM_ORDER } from '../data/initialData';
 import { QrCodeModal } from '../components/QrCodeModal';
 import { EmergencyRecoveryModal } from '../components/EmergencyRecoveryModal';
+import { getConfiguredAdminPin } from '../logic/emergencyRecovery';
 
 export const PortalHome: React.FC = () => {
   const { state, connectionMode, resetAllGameData } = useGame();
@@ -11,6 +12,27 @@ export const PortalHome: React.FC = () => {
   const [emergencyOpen, setEmergencyOpen] = useState(false);
   const [resetModalOpen, setResetModalOpen] = useState(false);
   const [resetDoneBanner, setResetDoneBanner] = useState(false);
+  const [resetPin, setResetPin] = useState('');
+  const [resetPinError, setResetPinError] = useState(false);
+
+  const closeResetModal = () => {
+    setResetModalOpen(false);
+    setResetPin('');
+    setResetPinError(false);
+  };
+
+  const handleResetSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (resetPin.trim() !== getConfiguredAdminPin()) {
+      setResetPin('');
+      setResetPinError(true);
+      return;
+    }
+    resetAllGameData();
+    closeResetModal();
+    setResetDoneBanner(true);
+    setTimeout(() => setResetDoneBanner(false), 4500);
+  };
 
   const navigatePath = (path: string) => {
     window.history.pushState({}, '', path);
@@ -203,10 +225,11 @@ export const PortalHome: React.FC = () => {
       {/* Reset Game for All Confirmation Modal */}
       {resetModalOpen && (
         <div
-          onClick={() => setResetModalOpen(false)}
+          onClick={closeResetModal}
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4"
         >
-          <div
+          <form
+            onSubmit={handleResetSubmit}
             onClick={(e) => e.stopPropagation()}
             className="w-full max-w-lg rounded-3xl bg-[#1A1112] border-4 border-[#C89D54] p-6 md:p-8 text-center shadow-[0_24px_70px_rgba(0,0,0,0.9)] space-y-5"
           >
@@ -222,28 +245,40 @@ export const PortalHome: React.FC = () => {
             <p className="rounded-2xl bg-[#F3E8D2] text-[#1E1610] border-2 border-[#C89D54] p-4 text-base md:text-lg font-extrabold leading-relaxed">
               ยืนยันการรีเซ็ตข้อมูลเกมทั้งหมดหรือไม่? คะแนน สถานะทีม และรอบการเล่นทั้งหมดจะถูกรีเซ็ตเริ่มต้นใหม่
             </p>
+            <input
+              type="password"
+              inputMode="numeric"
+              autoFocus
+              aria-label="รหัส PIN ของ GM"
+              value={resetPin}
+              onChange={(e) => {
+                setResetPin(e.target.value);
+                setResetPinError(false);
+              }}
+              placeholder="รหัส PIN ของ GM"
+              className="w-full px-4 py-3 rounded-2xl bg-[#120D0D] border-2 border-[#C89D54]/60 focus:border-[#F6C76A] focus:outline-none text-center font-mono text-xl font-black text-[#F6C76A]"
+            />
+            {resetPinError && (
+              <p role="alert" className="text-sm font-bold text-red-300">
+                รหัส PIN ไม่ถูกต้อง กรุณาลองอีกครั้ง
+              </p>
+            )}
             <div className="flex items-center justify-center gap-3 pt-1">
               <button
                 type="button"
-                onClick={() => setResetModalOpen(false)}
+                onClick={closeResetModal}
                 className="px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-[#F3E8D2] font-bold text-sm cursor-pointer"
               >
                 ยกเลิก
               </button>
               <button
-                type="button"
-                onClick={() => {
-                  resetAllGameData();
-                  setResetModalOpen(false);
-                  setResetDoneBanner(true);
-                  setTimeout(() => setResetDoneBanner(false), 4500);
-                }}
+                type="submit"
                 className="px-6 py-2.5 rounded-xl bg-[#B8333D] hover:bg-[#D2383F] border-2 border-[#F6C76A] text-white font-black text-sm cursor-pointer shadow-lg"
               >
                 🔄 ยืนยันรีเซ็ตเกมทั้งหมด
               </button>
             </div>
-          </div>
+          </form>
         </div>
       )}
     </div>

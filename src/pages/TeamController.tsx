@@ -553,6 +553,15 @@ export const TeamController: React.FC = () => {
       e.preventDefault();
       if (pendingRegistration) return;
       const activeSlotTeam = teams[regSlotId];
+      if (state.isProfileLocked) {
+        // Late join: names are locked, so send the team's current profile unchanged
+        if (!activeSlotTeam.isRegistered) {
+          registerTeam(regSlotId, activeSlotTeam.name, activeSlotTeam.icon, activeSlotTeam.motto);
+        }
+        handleSelectTeam(regSlotId);
+        setIsEditingRegistration(false);
+        return;
+      }
       const finalName =
         regTeamName.trim() || `Team ${activeSlotTeam.number} (${activeSlotTeam.name.split(' ')[0]})`;
       const trimmedMembers = regTeamMembers
@@ -854,61 +863,67 @@ export const TeamController: React.FC = () => {
             onSubmit={safeSubmitRegistration}
             className="rounded-[24px] bg-[#241D33]/92 backdrop-blur-md ring-1 ring-white/15 p-4 space-y-4 shadow-[0_18px_40px_rgba(0,0,0,0.45)]"
           >
-            {/* 1. Team Name Field */}
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between gap-2">
-                <label htmlFor="reg-team-name" className="text-xs font-bold text-[#CBD5E1]">
-                  ชื่อทีม · ขึ้นจอใหญ่ทันที
-                </label>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const randomName =
-                      funnySampleNames[Math.floor(Math.random() * funnySampleNames.length)];
-                    setRegTeamName(randomName);
-                  }}
-                  className="px-3 py-1.5 rounded-full bg-[#F6C76A]/15 hover:bg-[#F6C76A]/25 text-[#F6C76A] ring-1 ring-[#F6C76A]/35 text-xs font-bold shrink-0 touch-manipulation"
-                >
-                  🎲 สุ่มชื่อกวนๆ
-                </button>
-              </div>
-              <input
-                id="reg-team-name"
-                type="text"
-                maxLength={32}
-                value={regTeamName}
-                onFocus={scrollFieldIntoViewOnMobile}
-                onChange={(e) => setRegTeamName(e.target.value)}
-                placeholder={`พิมพ์ชื่อทีมกลุ่มที่ ${activeSlotTeam.number}...`}
-                className="w-full min-h-[48px] px-4 py-3 rounded-2xl bg-[#181324] ring-1 ring-white/15 focus:ring-2 focus:ring-[#F6C76A] text-[#FFF6EA] placeholder:text-[#7A728A] font-bold text-base focus:outline-none touch-manipulation"
-              />
-            </div>
+            {!state.isProfileLocked && (
+              <>
+                {/* 1. Team Name Field */}
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <label htmlFor="reg-team-name" className="text-xs font-bold text-[#CBD5E1]">
+                      ชื่อทีม · ขึ้นจอใหญ่ทันที
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const randomName =
+                          funnySampleNames[Math.floor(Math.random() * funnySampleNames.length)];
+                        setRegTeamName(randomName);
+                      }}
+                      className="px-3 py-1.5 rounded-full bg-[#F6C76A]/15 hover:bg-[#F6C76A]/25 text-[#F6C76A] ring-1 ring-[#F6C76A]/35 text-xs font-bold shrink-0 touch-manipulation"
+                    >
+                      🎲 สุ่มชื่อกวนๆ
+                    </button>
+                  </div>
+                  <input
+                    id="reg-team-name"
+                    type="text"
+                    maxLength={32}
+                    value={regTeamName}
+                    onFocus={scrollFieldIntoViewOnMobile}
+                    onChange={(e) => setRegTeamName(e.target.value)}
+                    placeholder={`พิมพ์ชื่อทีมกลุ่มที่ ${activeSlotTeam.number}...`}
+                    className="w-full min-h-[48px] px-4 py-3 rounded-2xl bg-[#181324] ring-1 ring-white/15 focus:ring-2 focus:ring-[#F6C76A] text-[#FFF6EA] placeholder:text-[#7A728A] font-bold text-base focus:outline-none touch-manipulation"
+                  />
+                </div>
 
-            {/* 2. Optional Slogan Field */}
-            <div className="space-y-1.5">
-              <label htmlFor="reg-team-motto" className="block text-xs font-bold text-[#CBD5E1]">
-                สโลแกนข่มขวัญ · ไม่บังคับ
-              </label>
-              <input
-                id="reg-team-motto"
-                type="text"
-                maxLength={45}
-                value={regTeamMotto}
-                onFocus={scrollFieldIntoViewOnMobile}
-                onChange={(e) => setRegTeamMotto(e.target.value)}
-                placeholder="เช่น เด็กดื้อพร้อมบวกครามปุส!"
-                className="w-full min-h-[46px] px-4 py-2.5 rounded-2xl bg-[#181324] ring-1 ring-white/15 focus:ring-2 focus:ring-[#F6C76A] text-[#FFF6EA] placeholder:text-[#7A728A] font-semibold text-sm focus:outline-none touch-manipulation"
-              />
-            </div>
+                {/* 2. Optional Slogan Field */}
+                <div className="space-y-1.5">
+                  <label htmlFor="reg-team-motto" className="block text-xs font-bold text-[#CBD5E1]">
+                    สโลแกนข่มขวัญ · ไม่บังคับ
+                  </label>
+                  <input
+                    id="reg-team-motto"
+                    type="text"
+                    maxLength={45}
+                    value={regTeamMotto}
+                    onFocus={scrollFieldIntoViewOnMobile}
+                    onChange={(e) => setRegTeamMotto(e.target.value)}
+                    placeholder="เช่น เด็กดื้อพร้อมบวกครามปุส!"
+                    className="w-full min-h-[46px] px-4 py-2.5 rounded-2xl bg-[#181324] ring-1 ring-white/15 focus:ring-2 focus:ring-[#F6C76A] text-[#FFF6EA] placeholder:text-[#7A728A] font-semibold text-sm focus:outline-none touch-manipulation"
+                  />
+                </div>
+              </>
+            )}
 
             {/* 3. Synced Team Members Pill Cloud */}
             {state.isProfileLocked ? (
               <div className="rounded-2xl bg-[#3A1624] ring-1 ring-[#F6C76A]/50 p-4 text-center space-y-2">
                 <div className="text-sm font-black text-[#FFF6EA]">
-                  🔒 เกมเริ่มแล้ว! ชื่อทีมและรายชื่อสมาชิกถูกล็อกถาวร
+                  🔒 Host ล็อกชื่อทีมและรายชื่อสมาชิกแล้ว
                 </div>
                 <p className="text-xs text-[#CBD5E1]">
-                  ไม่สามารถแก้ไขชื่อทีมหรือรายชื่อสมาชิกได้ในระหว่างเกม
+                  {activeSlotTeam.isRegistered
+                    ? 'ไม่สามารถแก้ไขชื่อทีมหรือรายชื่อสมาชิกได้ในระหว่างเกม'
+                    : `ยังเข้าเล่นได้ โดยใช้ชื่อ “${activeSlotTeam.name}” และรายชื่อเดิม`}
                 </p>
                 {activeSlotTeam.isRegistered && (
                   <button
@@ -1043,25 +1058,29 @@ export const TeamController: React.FC = () => {
             )}
 
             {/* Sticky Bottom Primary CTA */}
-            <button
-              type="submit"
-              disabled={isSubmittingReg || Boolean(pendingRegistration)}
-              onClick={(e) => e.stopPropagation()}
-              className="w-full min-h-[54px] py-3.5 rounded-2xl bg-[#F6C76A] hover:brightness-105 active:scale-[0.99] disabled:opacity-60 disabled:cursor-not-allowed text-[#1E1629] font-manor-display font-bold text-lg shadow-[0_8px_24px_rgba(246,199,106,0.28)] flex items-center justify-center gap-2 transition touch-manipulation select-none"
-            >
-              {isSubmittingReg || pendingRegistration ? (
-                <Loader2 className="w-5 h-5 animate-spin" />
-              ) : null}
-              <span>
-                {pendingRegistration
-                  ? pendingRegistration.attempts >= 2
-                    ? `กำลังส่งชื่อทีม (ลองซ้ำครั้งที่ ${pendingRegistration.attempts})...`
-                    : 'กำลังส่งชื่อทีม...'
-                  : isSubmittingReg
-                  ? 'กำลังส่งชื่อทีม...'
-                  : 'ส่งชื่อทีมขึ้นจอใหญ่'}
-              </span>
-            </button>
+            {!(state.isProfileLocked && activeSlotTeam.isRegistered) && (
+              <button
+                type="submit"
+                disabled={isSubmittingReg || Boolean(pendingRegistration)}
+                onClick={(e) => e.stopPropagation()}
+                className="w-full min-h-[54px] py-3.5 rounded-2xl bg-[#F6C76A] hover:brightness-105 active:scale-[0.99] disabled:opacity-60 disabled:cursor-not-allowed text-[#1E1629] font-manor-display font-bold text-lg shadow-[0_8px_24px_rgba(246,199,106,0.28)] flex items-center justify-center gap-2 transition touch-manipulation select-none"
+              >
+                {isSubmittingReg || pendingRegistration ? (
+                  <Loader2 className="w-5 h-5 animate-spin" />
+                ) : null}
+                <span>
+                  {pendingRegistration
+                    ? pendingRegistration.attempts >= 2
+                      ? `กำลังส่งชื่อทีม (ลองซ้ำครั้งที่ ${pendingRegistration.attempts})...`
+                      : 'กำลังส่งชื่อทีม...'
+                    : isSubmittingReg
+                    ? 'กำลังส่งชื่อทีม...'
+                    : state.isProfileLocked
+                    ? `เข้าเล่นกับ Team ${activeSlotTeam.number}`
+                    : 'ส่งชื่อทีมขึ้นจอใหญ่'}
+                </span>
+              </button>
+            )}
           </form>
         </div>
       </div>

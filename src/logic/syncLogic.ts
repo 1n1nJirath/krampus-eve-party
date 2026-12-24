@@ -408,13 +408,19 @@ export function applyPlayerAction(
     }
 
     case 'REGISTER_TEAM': {
-      if (next.isProfileLocked) {
-        rejectReason = 'PROFILE_LOCKED';
-        break;
-      }
       const currentTeam = next.teams?.[teamId];
       if (!currentTeam) {
         rejectReason = 'TEAM_NOT_FOUND';
+        break;
+      }
+      if (next.isProfileLocked) {
+        if (currentTeam.isRegistered) {
+          rejectReason = 'PROFILE_LOCKED';
+          break;
+        }
+        // A team that missed the lock may still join, but only with the profile the Host locked in
+        next.teams[teamId] = { ...currentTeam, isRegistered: true };
+        ok = true;
         break;
       }
       const incomingName = typeof payload.name === 'string' ? payload.name.trim() : '';
