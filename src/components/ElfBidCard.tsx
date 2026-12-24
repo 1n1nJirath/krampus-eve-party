@@ -9,19 +9,20 @@ import {
   ELF_START_PRICE,
   ELVES,
   getElfBidBlock,
-  getNextElfBid,
 } from '../logic/elfAuction';
 import { computeSecondsLeft } from '../logic/syncLogic';
 import { ELF_AUCTION_LABEL } from '../logic/stageNames';
 import { ElfPortrait } from './ElfPortrait';
+import { ElfPriceStepper, useElfPrice } from './ElfPriceStepper';
 
-/** Team phone during the elf auction: one button that always bids the next price. */
+/** Team phone during the elf auction: pick a price in steps of 10, then send it. */
 export const ElfBidCard: React.FC<{ teamId: TeamId }> = ({ teamId }) => {
   const { state, getAuthoritativeNow, pendingActions, placeElfBid } = useGame();
   const auction = state.elfAuction;
   const endsAt = auction?.countdownEndsAt ?? null;
   const drawnAt = auction?.phase === 'DRAWING' ? auction.drawnAt : null;
   const [now, setNow] = useState(() => getAuthoritativeNow());
+  const { price: myPrice, min, setPrice } = useElfPrice(auction);
 
   useEffect(() => {
     if (endsAt === null && drawnAt === null) return;
@@ -40,7 +41,6 @@ export const ElfBidCard: React.FC<{ teamId: TeamId }> = ({ teamId }) => {
     const isPending = Object.values(pendingActions).some(
       (p) => p.teamId === teamId && p.type === 'ELF_BID'
     );
-    const nextBid = getNextElfBid(auction);
     return (
       <div className="kp-board flex-1 flex flex-col items-center justify-between p-5 my-2 text-center gap-3">
         <div className="flex items-center gap-3 text-left">
@@ -70,14 +70,24 @@ export const ElfBidCard: React.FC<{ teamId: TeamId }> = ({ teamId }) => {
           )}
         </div>
 
-        <div className="w-full space-y-2">
+        <div className="w-full space-y-3">
+          {!isLeading && (
+            <ElfPriceStepper
+              price={myPrice}
+              min={min}
+              onChange={setPrice}
+              disabled={isPending}
+              buttonClassName="kp-btn min-w-[76px] min-h-[60px] text-2xl font-black touch-manipulation"
+              priceClassName="kp-h text-3xl kp-ink tabular-nums"
+            />
+          )}
           <button
             type="button"
             disabled={Boolean(getElfBidBlock(state, teamId)) || isPending}
-            onClick={() => placeElfBid(teamId, nextBid)}
+            onClick={() => placeElfBid(teamId, myPrice)}
             className="kp-cta w-full min-h-[84px] text-3xl font-black touch-manipulation"
           >
-            {isLeading ? 'รอดูว่าใครจะสู้~' : isPending ? 'กำลังส่ง...' : `บิด ${nextBid} ฿`}
+            {isLeading ? 'รอดูว่าใครจะสู้~' : isPending ? 'กำลังส่ง...' : `บิด ${myPrice} ฿`}
           </button>
           <p className="text-xs font-bold kp-dim">
             {isLeading

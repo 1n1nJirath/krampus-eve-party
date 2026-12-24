@@ -36,7 +36,7 @@ export function getTeamsWithoutElf(state: Pick<KrampusGameState, 'teams'>): Team
   return TEAM_ORDER.filter((tid) => !state.teams[tid].elf);
 }
 
-/** What the next bid must be: the opening price first, then 10 more each time. */
+/** The lowest price a new bid may name: the opening price first, then 10 above the leader. */
 export function getNextElfBid(auction: ElfAuctionState): number {
   return auction.price ? auction.price + ELF_BID_STEP : ELF_START_PRICE;
 }
@@ -182,7 +182,14 @@ export function getElfBidBlock(state: KrampusGameState, teamId: TeamId): ElfBidB
   return null;
 }
 
-/** `price` is what the phone showed, so a team never pays more than it agreed to. */
+/** Whether a team may name this price: any step of 10 from the lowest allowed up to the budget. */
+export function isElfBidPriceValid(auction: ElfAuctionState, price: number): boolean {
+  return (
+    price >= getNextElfBid(auction) && price <= ELF_BUDGET && price % ELF_BID_STEP === 0
+  );
+}
+
+/** `price` is what the team picked. It is refused once another team has reached or passed it. */
 export function placeElfBid(
   prev: KrampusGameState,
   teamId: TeamId,
@@ -192,7 +199,7 @@ export function placeElfBid(
   const block = getElfBidBlock(prev, teamId);
   if (block) return { state: prev, block };
   const auction = prev.elfAuction!;
-  if (price !== getNextElfBid(auction)) return { state: prev, block: 'ELF_BID_OUTBID' };
+  if (!isElfBidPriceValid(auction, price)) return { state: prev, block: 'ELF_BID_OUTBID' };
   if (price >= ELF_BUDGET) {
     return { state: sell(prev, { teamId, price, how: 'BID' }, now), block: null };
   }

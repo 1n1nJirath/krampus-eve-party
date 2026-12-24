@@ -75,10 +75,22 @@ function withElf(teamId: TeamId, elf: ElfId): KrampusGameState {
 }
 
 describe('elf auction', () => {
-  it('starts at 100 and only goes up 10 at a time', () => {
+  it('lets a team jump to any step of 10 above the leader', () => {
+    let state = opened();
+    for (const price of [90, 105, 310]) {
+      expect(bid(state, 'team1', price).reason).toBe('ELF_BID_OUTBID');
+    }
+    state = bid(state, 'team1', 110).nextState;
+    state = bid(state, 'team2', 150).nextState;
+    expect(state.elfAuction).toMatchObject({ price: 150, leader: 'team2' });
+    expect(bid(state, 'team3', 130).reason).toBe('ELF_BID_OUTBID');
+    expect(getNextElfBid(state.elfAuction!)).toBe(160);
+    expect(bid(state, 'team3', 300).nextState.teams.team3.elf).toBe('AI');
+  });
+
+  it('starts at 100 and does not let the leader raise itself', () => {
     let state = opened();
     expect(getNextElfBid(state.elfAuction!)).toBe(100);
-    expect(bid(state, 'team1', 150).reason).toBe('ELF_BID_OUTBID');
     state = bid(state, 'team1', 100).nextState;
     expect(state.elfAuction).toMatchObject({ price: 100, leader: 'team1' });
     expect(bid(state, 'team1', 110).reason).toBe('ELF_BID_LEADING');

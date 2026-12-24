@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { useGame } from '../../context/GameContext';
 import { TEAM_ORDER } from '../../data/initialData';
-import { ELVES, getElfBidBlock, getNextElfBid } from '../../logic/elfAuction';
+import { ELVES, getElfBidBlock } from '../../logic/elfAuction';
+import { ElfPriceStepper, useElfPrice } from '../ElfPriceStepper';
 
 /** GM's view of the elf auction: who leads, bidding for a team whose phone failed, restart, skip. */
 export const ElfAuctionPanel: React.FC = () => {
@@ -9,6 +10,8 @@ export const ElfAuctionPanel: React.FC = () => {
   const [armed, setArmed] = useState<'START' | 'SKIP' | null>(null);
   const isRunning = state.round.introStep === 'AUCTION' && state.round.gameStage === 'WORLD_MAP';
   const auction = isRunning ? state.elfAuction : null;
+
+  const { price, min, setPrice } = useElfPrice(auction);
 
   useEffect(() => {
     if (!armed) return;
@@ -58,6 +61,18 @@ export const ElfAuctionPanel: React.FC = () => {
         </div>
       </div>
       {auction?.phase === 'BIDDING' && (
+        <div className="flex items-center gap-3 text-xs font-bold text-slate-300">
+          <span>ราคาที่จะบิดแทน</span>
+          <ElfPriceStepper
+            price={price}
+            min={min}
+            onChange={setPrice}
+            buttonClassName="min-w-[52px] min-h-[40px] rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-white border border-slate-600 font-black cursor-pointer disabled:cursor-not-allowed"
+            priceClassName="min-w-[64px] text-center text-base font-black text-amber-300 tabular-nums"
+          />
+        </div>
+      )}
+      {auction?.phase === 'BIDDING' && (
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
           {TEAM_ORDER.map((tid) => {
             const { elf, number } = state.teams[tid];
@@ -66,14 +81,14 @@ export const ElfAuctionPanel: React.FC = () => {
                 key={tid}
                 type="button"
                 disabled={Boolean(getElfBidBlock(state, tid))}
-                onClick={() => placeElfBid(tid, getNextElfBid(auction))}
+                onClick={() => placeElfBid(tid, price)}
                 className="min-h-[44px] px-3 rounded-xl bg-emerald-700 hover:bg-emerald-600 disabled:bg-slate-800 disabled:text-slate-400 text-white font-black text-xs cursor-pointer disabled:cursor-not-allowed"
               >
                 {elf
                   ? `Team ${number} มี${ELVES[elf].name}แล้ว`
                   : auction.leader === tid
                   ? `Team ${number} นำอยู่`
-                  : `บิด ${getNextElfBid(auction)} ฿ แทน Team ${number}`}
+                  : `บิด ${price} ฿ แทน Team ${number}`}
               </button>
             );
           })}
