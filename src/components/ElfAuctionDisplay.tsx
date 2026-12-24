@@ -6,6 +6,7 @@ import { getDisplayTeamLabel } from '../logic/adminFlowLogic';
 import {
   ELF_BID_STEP,
   ELF_BUDGET,
+  ELF_COUNTDOWN_MS,
   ELF_DRAW_MS,
   ELF_ORDER,
   ELF_START_PRICE,
@@ -23,7 +24,7 @@ import { ManorScene, Nail, Paper, Snowfall, WaxSeal } from './display/gateParts'
 import '../styles/elfAuction.css';
 
 /** A raise this big makes everybody gasp. */
-const BIG_RAISE = 200;
+const BIG_RAISE = 50;
 /** Every elf laughs in a voice of its own. */
 const GIGGLE_RATE: Record<ElfId, number> = { AI: 1, OMSIN: 0.82, RAIN: 1.2, TO: 0.68 };
 
@@ -86,7 +87,8 @@ export const ElfAuctionDisplay: React.FC = () => {
     }
   }, [price]);
   useEffect(() => {
-    if (seconds) soundFX.play('auction-knock', { rate: seconds <= 2 ? 1.15 : 0.95 });
+    // The clock may still be a moment behind when the call starts
+    if (seconds && seconds * 1000 <= ELF_COUNTDOWN_MS) soundFX.play('auction-knock', { rate: seconds <= 2 ? 1.15 : 0.95 });
   }, [seconds]);
   const saleHow = auction?.phase === 'SOLD' && auction.current ? auction.sales[auction.current]?.how : null;
   useEffect(() => {
