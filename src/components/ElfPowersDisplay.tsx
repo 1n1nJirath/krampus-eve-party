@@ -1,13 +1,24 @@
 import React, { useEffect } from 'react';
 import { useGame } from '../context/GameContext';
+import { ElfGame } from '../types/game';
 import { TEAM_ORDER } from '../data/initialData';
 import { getDisplayTeamLabel } from '../logic/adminFlowLogic';
 import { ELVES } from '../logic/elfAuction';
 import { ELF_POWERS, getElfGame } from '../logic/elfPowers';
+import { ROOM3, ROOM4 } from '../logic/stageNames';
 import { soundFX } from '../utils/sound';
-import { NightScene, TeamFace } from './ElfAuctionDisplay';
-import { ElfPortrait } from './ElfPortrait';
+import { HallWall } from './display/doorArt';
+import { ElfBoard, ElfNotice, TeamWithElf } from './display/elfParts';
+import '../styles/doorsDisplay.css';
 import '../styles/elfAuction.css';
+
+/** The room each game is played in, so the page already looks like where the teams are going. */
+const ROOMS: Record<ElfGame, { name: string; picture?: string }> = {
+  1: { name: 'โถงสิบสองประตู' },
+  2: { name: 'โรงหนังผีสิง', picture: '/assets/art/bg-game2-chrono.webp' },
+  3: { name: ROOM3, picture: '/assets/art/bg-game3-toy.webp' },
+  4: { name: ROOM4, picture: '/assets/art/bg-game4-lms.webp' },
+};
 
 /** Projector, on entering a game: what every team's elf can do in this game only. */
 export const ElfPowersDisplay: React.FC = () => {
@@ -21,38 +32,31 @@ export const ElfPowersDisplay: React.FC = () => {
   }, [isOpen]);
 
   if (!isOpen || !game) return null;
+  const { name, picture } = ROOMS[game];
   return (
     <div className="ea ea-powers">
-      <NightScene />
-      <div className="ea-stage">
-        <header className="ea-head">
-          <p className="ea-where">เกม {game}</p>
-          <h1>เกมนี้ เอลฟ์ของพวกเจ้าช่วยอะไรได้บ้าง~</h1>
-        </header>
+      {picture ? <img src={picture} alt="" className="ea-room" /> : <HallWall />}
+      <div className="gt">
+        <ElfBoard kicker={`เกม ${game} ${name}`}>เกมนี้ เอลฟ์ของพวกเจ้าช่วยอะไรได้บ้าง~</ElfBoard>
         <div className="ea-line-up">
-          {TEAM_ORDER.map((tid) => {
+          {TEAM_ORDER.map((tid, i) => {
             const { elf } = teams[tid];
             if (!elf) return null;
             return (
-              <article key={tid} className="ea-elf">
-                <div className="ea-pair">
-                  <TeamFace teamId={tid} className="ea-pair-team" />
-                  <ElfPortrait elf={elf} className="ea-pair-elf" />
-                </div>
-                <div className="ea-sign">
-                  <h2>{getDisplayTeamLabel(teams[tid])}</h2>
-                  <p className="ea-elf-name">{ELVES[elf].name}</p>
-                  <p className="ea-power">
-                    {/* Thai breaks anywhere, so keep each phrase in one piece */}
-                    {ELF_POWERS[elf][game].split(' ').map((phrase, i) => (
-                      <React.Fragment key={i}>
-                        {i > 0 && ' '}
-                        <span className="inline-block">{phrase}</span>
-                      </React.Fragment>
-                    ))}
-                  </p>
-                </div>
-              </article>
+              <ElfNotice key={tid} seed={51 + i} figure={<TeamWithElf team={teams[tid]} />}>
+                <small>
+                  {getDisplayTeamLabel(teams[tid])} กับ{ELVES[elf].name}
+                </small>
+                <p className="ea-power">
+                  {/* Thai breaks anywhere, so keep each phrase in one piece */}
+                  {ELF_POWERS[elf][game].split(' ').map((phrase, n) => (
+                    <React.Fragment key={n}>
+                      {n > 0 && ' '}
+                      <span>{phrase}</span>
+                    </React.Fragment>
+                  ))}
+                </p>
+              </ElfNotice>
             );
           })}
         </div>

@@ -16,7 +16,10 @@ import {
 import { computeSecondsLeft } from '../logic/syncLogic';
 import { ELF_AUCTION_LABEL } from '../logic/stageNames';
 import { soundFX } from '../utils/sound';
+import { getTeamCharSrc } from '../utils/teamCharacter';
 import { ElfPortrait } from './ElfPortrait';
+import { ElfBoard, ElfNotice, TeamWithElf } from './display/elfParts';
+import { ManorScene, Nail, Paper, Snowfall, WaxSeal } from './display/gateParts';
 import '../styles/elfAuction.css';
 
 /** Re-renders with the shared clock while `active`, so every screen counts the same seconds. */
@@ -44,44 +47,6 @@ function getLitElf(auction: ElfAuctionState, now: number): { elf: ElfId | null; 
   const first = pool.indexOf(current) + pool.length - (hops % pool.length);
   return { elf: pool[(first + hop) % pool.length], landed: false };
 }
-
-export const NightScene: React.FC = () => (
-  <svg
-    aria-hidden="true"
-    viewBox="0 0 1920 1080"
-    preserveAspectRatio="xMidYMax slice"
-    className="absolute inset-0 w-full h-full"
-  >
-    <defs>
-      <linearGradient id="elf-sky" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stopColor="#0c1220" />
-        <stop offset="0.7" stopColor="#26304a" />
-        <stop offset="1" stopColor="#4a4560" />
-      </linearGradient>
-      <radialGradient id="elf-lamp" cx="0.5" cy="0.5" r="0.5">
-        <stop offset="0" stopColor="#ffd98a" stopOpacity="0.55" />
-        <stop offset="1" stopColor="#ffd98a" stopOpacity="0" />
-      </radialGradient>
-      <path id="elf-pine" d="M0-300l70 110H38l58 90H56l70 100H-126l70-100h-40l58-90h-32z" />
-    </defs>
-    <rect width="1920" height="1080" fill="url(#elf-sky)" />
-    <circle cx="1770" cy="140" r="66" fill="#f4e6c2" opacity="0.9" />
-    <path d="M0 720q420-190 900-60t1020-90v510H0z" fill="#2b3450" />
-    <g fill="#18233a">
-      <use href="#elf-pine" x="90" y="800" />
-      <use href="#elf-pine" x="290" y="770" />
-      <use href="#elf-pine" x="1650" y="770" />
-      <use href="#elf-pine" x="1850" y="810" />
-    </g>
-    <path d="M0 800q480-70 960-30t960 0v310H0z" fill="#c9cfdc" />
-    <path d="M0 850q520-60 1000-20t920 0v250H0z" fill="#e6e6e8" />
-    <circle cx="960" cy="560" r="620" fill="url(#elf-lamp)" />
-  </svg>
-);
-
-export const TeamFace: React.FC<{ teamId: TeamId; className: string }> = ({ teamId, className }) => (
-  <img src={`/art/char-${teamId.replace('team', '')}.png`} alt="" className={className} />
-);
 
 /** Projector: the elf auction in the snow outside the castle. */
 export const ElfAuctionDisplay: React.FC = () => {
@@ -119,42 +84,35 @@ export const ElfAuctionDisplay: React.FC = () => {
 
   return (
     <div className="ea">
-      <NightScene />
-      <div className="ea-stage">
+      <ManorScene shade="linear-gradient(180deg, rgba(8,9,18,0.45), rgba(8,9,18,0.6) 55%, rgba(8,9,18,0.82))" />
+      <Snowfall />
+      <div className="gt">
         {(phase === 'OVERVIEW' || phase === 'DRAWING') && (
           <>
-            <header className="ea-head">
-              <p className="ea-where">{ELF_AUCTION_LABEL}</p>
-              <h1>
-                {phase === 'OVERVIEW'
-                  ? 'เอลฟ์ของข้า 4 ตัว อยากได้ตัวไหนก็บิดมา~'
-                  : lit?.landed && current
-                  ? `${ELVES[current].name} ขึ้นแท่นมาเลย!`
-                  : getUnsoldElves(auction).length === ELF_ORDER.length
-                  ? 'ใครจะโดนประมูลก่อนน้า~'
-                  : 'ตัวต่อไปเป็นใครน้า~'}
-              </h1>
-            </header>
+            <ElfBoard kicker={ELF_AUCTION_LABEL} isSnowy>
+              {phase === 'OVERVIEW'
+                ? 'เอลฟ์ของข้า 4 ตัว อยากได้ตัวไหนก็บิดมา~'
+                : lit?.landed && current
+                ? `${ELVES[current].name} ขึ้นแท่นมาเลย!`
+                : getUnsoldElves(auction).length === ELF_ORDER.length
+                ? 'ใครจะโดนประมูลก่อนน้า~'
+                : 'ตัวต่อไปเป็นใครน้า~'}
+            </ElfBoard>
             <div className="ea-line-up">
-              {ELF_ORDER.map((id) => {
+              {ELF_ORDER.map((id, i) => {
                 const sold = auction.sales[id];
                 return (
-                  <article
+                  <ElfNotice
                     key={id}
-                    className="ea-elf"
-                    data-lit={lit?.elf === id || undefined}
-                    data-dim={(phase === 'DRAWING' && lit?.elf !== id) || Boolean(sold) || undefined}
+                    seed={41 + i}
+                    isLit={lit?.elf === id}
+                    isDim={(phase === 'DRAWING' && lit?.elf !== id) || Boolean(sold)}
+                    figure={<ElfPortrait elf={id} />}
                   >
-                    <ElfPortrait elf={id} className="ea-body" />
-                    <div className="ea-sign">
-                      <h2>{ELVES[id].name}</h2>
-                      {sold ? (
-                        <p>ไปอยู่กับ {label(sold.teamId)} แล้ว</p>
-                      ) : (
-                        <p>{ELVES[id].skill}</p>
-                      )}
-                    </div>
-                  </article>
+                    {sold && <WaxSeal />}
+                    <h2>{ELVES[id].name}</h2>
+                    <p>{sold ? `ไปอยู่กับ ${label(sold.teamId)} แล้ว` : ELVES[id].skill}</p>
+                  </ElfNotice>
                 );
               })}
             </div>
@@ -169,17 +127,19 @@ export const ElfAuctionDisplay: React.FC = () => {
 
         {(phase === 'BIDDING' || phase === 'SOLD') && current && (
           <>
-            <div className="ea-block">
-              <div className="ea-on-crate">
-                <ElfPortrait elf={current} className="ea-body" />
-                <div className="ea-crate">
-                  <h2>{ELVES[current].name}</h2>
-                  <p>{ELVES[current].skill}</p>
-                </div>
-              </div>
+            <div className="ea-on-sale">
+              <ElfNotice seed={45} figure={<ElfPortrait elf={current} />}>
+                <h2>{ELVES[current].name}</h2>
+                <p>{ELVES[current].skill}</p>
+              </ElfNotice>
+            </div>
 
+            <div className="ea-price" aria-live="polite">
+              <Paper w={52} h={34} seed={46} />
+              <Nail className="is-left" />
+              <Nail className="is-right" />
               {phase === 'BIDDING' ? (
-                <div className="ea-price" aria-live="polite">
+                <>
                   <p className="ea-say">
                     {seconds !== null
                       ? 'ไม่มีใครสู้แล้วเหรอ? ข้านับละนะ'
@@ -188,27 +148,16 @@ export const ElfAuctionDisplay: React.FC = () => {
                       : 'ใครจะเปิดก่อน?'}
                   </p>
                   <div key={`price-${auction.price}`} className="ea-amount">
-                    {auction.price || ELF_START_PRICE} <span>฿</span>
+                    {auction.price || ELF_START_PRICE} ฿
                   </div>
                   <p className="ea-lead">
-                    {auction.leader ? (
-                      <>
-                        <TeamFace teamId={auction.leader} className="ea-lead-face" />
-                        {label(auction.leader)}
-                      </>
-                    ) : (
-                      'ยังไม่มีใครบิด'
-                    )}
+                    {auction.leader ? `${label(auction.leader)} บิดไว้` : 'ยังไม่มีใครบิด'}
                   </p>
-                  {seconds !== null && (
-                    <div key={`count-${seconds}`} className="ea-count">
-                      {seconds}
-                    </div>
-                  )}
-                </div>
+                  {seconds !== null && <WaxSeal key={`count-${seconds}`} label={seconds} className="ea-count" />}
+                </>
               ) : (
                 sale && (
-                  <div className="ea-price">
+                  <>
                     <p className="ea-say">
                       {sale.how === 'BID'
                         ? 'ปิดประมูล!'
@@ -217,7 +166,7 @@ export const ElfAuctionDisplay: React.FC = () => {
                         : 'ไม่มีใครเอาเหรอ งั้นเอลฟ์เลือกเอง~'}
                     </p>
                     <div className="ea-winner">
-                      <TeamFace teamId={sale.teamId} className="ea-winner-face" />
+                      <img src={getTeamCharSrc(teams[sale.teamId], sale.teamId)} alt="" />
                       <div>
                         <h1>{label(sale.teamId)}</h1>
                         <p>ได้{ELVES[current].name}ไป</p>
@@ -229,7 +178,8 @@ export const ElfAuctionDisplay: React.FC = () => {
                         ? `เหลือ ${ELF_BUDGET - sale.price} ฿ เข้ากระเป๋า`
                         : 'หมดกระเป๋าพอดี'}
                     </p>
-                  </div>
+                    <WaxSeal className="ea-sold gt-stamp" />
+                  </>
                 )
               )}
             </div>
@@ -240,7 +190,7 @@ export const ElfAuctionDisplay: React.FC = () => {
                 const isLeader = phase === 'BIDDING' && auction.leader === tid;
                 return (
                   <li key={tid} data-on={isLeader || undefined} data-dim={Boolean(elf) || undefined}>
-                    <TeamFace teamId={tid} className="ea-team-face" />
+                    <img src={getTeamCharSrc(teams[tid], tid)} alt="" />
                     <div>
                       <strong>{label(tid)}</strong>
                       <span>
@@ -260,36 +210,27 @@ export const ElfAuctionDisplay: React.FC = () => {
 
         {phase === 'DONE' && (
           <>
-            <header className="ea-head">
-              <p className="ea-where">{ELF_AUCTION_LABEL}</p>
-              <h1>ฝากเอลฟ์ของข้าด้วยล่ะ อย่าทำหายนะ~</h1>
-            </header>
+            <ElfBoard kicker={ELF_AUCTION_LABEL} isSnowy>
+              ฝากเอลฟ์ของข้าด้วยล่ะ อย่าทำหายนะ~
+            </ElfBoard>
             <div className="ea-line-up">
-              {TEAM_ORDER.map((tid) => {
-                const { elf } = teams[tid];
-                return (
-                  <article key={tid} className="ea-elf">
-                    <div className="ea-pair">
-                      <TeamFace teamId={tid} className="ea-pair-team" />
-                      {elf && <ElfPortrait elf={elf} className="ea-pair-elf" />}
-                    </div>
-                    <div className="ea-sign">
-                      <h2>{label(tid)}</h2>
-                      {elf && (
-                        <p>
-                          {ELVES[elf].name} {ELVES[elf].skill}
-                        </p>
-                      )}
-                      <small>
-                        {getElfLeftover(state, tid)
-                          ? `เหลือเงินประมูล ${getElfLeftover(state, tid)} ฿ เก็บไว้เล่นต่อ`
-                          : 'ใช้เงินประมูลหมดเกลี้ยง~'}
-                      </small>
-                    </div>
-                  </article>
-                );
-              })}
+              {TEAM_ORDER.map((tid, i) => (
+                <ElfNotice key={tid} seed={41 + i} figure={<TeamWithElf team={teams[tid]} />}>
+                  <h2>{label(tid)}</h2>
+                  {teams[tid].elf && (
+                    <p>
+                      <span>{ELVES[teams[tid].elf!].name}</span> <span>{ELVES[teams[tid].elf!].skill}</span>
+                    </p>
+                  )}
+                  <small>
+                    {getElfLeftover(state, tid)
+                      ? `เหลือเงินประมูล ${getElfLeftover(state, tid)} ฿`
+                      : 'ใช้เงินประมูลหมดเกลี้ยง~'}
+                  </small>
+                </ElfNotice>
+              ))}
             </div>
+            <p className="ea-foot">เงินที่เหลือเก็บไว้เล่นต่อได้เลย~</p>
           </>
         )}
       </div>

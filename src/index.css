@@ -186,31 +186,6 @@
   transform: rotateY(-106deg);
 }
 
-@keyframes door-danger-shake {
-  0%, 100% {
-    transform: translate3d(0, 0, 0);
-  }
-  15% {
-    transform: translate3d(-6px, 2px, 0) rotate(-0.8deg);
-  }
-  30% {
-    transform: translate3d(6px, -2px, 0) rotate(0.8deg);
-  }
-  45% {
-    transform: translate3d(-5px, -1px, 0) rotate(-0.5deg);
-  }
-  60% {
-    transform: translate3d(5px, 2px, 0) rotate(0.5deg);
-  }
-  75% {
-    transform: translate3d(-3px, 0, 0);
-  }
-}
-
-.animate-door-danger-shake {
-  animation: door-danger-shake 0.55s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
-}
-
 /* Full-Screen Red Countdown Alert on /display (<= 10s warning & <= 5s critical escalation) */
 @keyframes red-alert-10s {
   0%, 100% {

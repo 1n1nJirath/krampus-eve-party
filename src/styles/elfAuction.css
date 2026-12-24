@@ -1,147 +1,84 @@
-/* Elf auction on the big screen: a lantern-lit sale in the snow, signs and crates in rough wood. */
-.ea {
-  --wood: #6b4427;
-  --wood-dark: #3a2415;
-  --paper: #f0e3c4;
-  --ink: #2b1b10;
-  --gold: #f6c76a;
-  position: fixed;
-  inset: 0;
-  z-index: 20;
-  overflow: hidden;
-  color: #fff6ea;
-  font-family: 'IBM Plex Sans Thai Looped', sans-serif;
-  user-select: none;
-}
-.ea-stage {
+/*
+ * Elf auction in front of the mansion, and the elves' powers on entering a game.
+ * Boards, paper, nails and wax come from gateDisplay.css, as does the --u unit.
+ */
+.ea { position: fixed; inset: 0; z-index: 20; overflow: hidden; background: #0b0f18; user-select: none; }
+.ea-powers { z-index: 45; background: #140c0e; }
+.ea-room { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: brightness(0.5); }
+.ea .gt { text-align: center; }
+.ea-board { width: max-content; max-width: calc(var(--u) * 92); margin: calc(var(--u) * 1.4) auto 0; padding: calc(var(--u) * 1.3) calc(var(--u) * 4) calc(var(--u) * 0.6); }
+.ea-board h1 { display: block; font-size: calc(var(--u) * 3.3); }
+.ea-board .gt-board-camp { font-size: calc(var(--u) * 1.6); color: #f6c76a; }
+.ea-board.is-indoors { padding-top: calc(var(--u) * 0.6); }
+.ea-board.is-indoors::before { content: none; }
+
+/* ---------- Four notices side by side ---------- */
+.ea-line-up { position: absolute; inset: calc(var(--u) * 11) calc(var(--u) * 4) auto; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: calc(var(--u) * 2); }
+.ea-notice { position: relative; display: flex; flex-direction: column; transition: transform 0.12s; }
+.ea-notice[data-dim] { filter: brightness(0.5) saturate(0.7); }
+.ea-notice[data-lit] { transform: translateY(calc(var(--u) * -0.8)) scale(1.05); }
+.ea-notice[data-lit] .ea-figure { filter: drop-shadow(0 0 calc(var(--u) * 1.4) #ffcf6e); }
+.ea-figure { display: flex; align-items: flex-end; justify-content: center; height: calc(var(--u) * 24); filter: drop-shadow(0 calc(var(--u) * 0.5) calc(var(--u) * 0.7) rgba(0, 0, 0, 0.6)); }
+.ea-figure > * { flex: none; height: 100%; }
+.ea-figure > img { height: calc(var(--u) * 21); }
+.ea-figure > .is-beside { height: calc(var(--u) * 18); margin-left: calc(var(--u) * -2.2); }
+.ea-paper {
+  flex: 1;
   position: relative;
-  height: 100%;
+  z-index: 0;
+  min-height: calc(var(--u) * 13.5);
+  margin-top: calc(var(--u) * -0.6);
+  padding: calc(var(--u) * 1.8) calc(var(--u) * 1) calc(var(--u) * 1);
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: space-between;
-  gap: 2vh;
-  padding: 4.5vh 4vw 4vh;
+  justify-content: center;
 }
-.ea h1,
-.ea h2 { font-family: var(--font-heading); font-weight: 800; line-height: 1.35; }
-.ea-head { text-align: center; text-shadow: 0 4px 16px rgba(0, 0, 0, 0.8); }
-.ea-head h1 { font-size: clamp(2.2rem, 3.6vw, 5rem); }
-.ea-where { color: var(--gold); font-weight: 700; font-size: clamp(1.1rem, 1.5vw, 2.2rem); }
-.ea-foot {
-  color: var(--ink);
-  font-weight: 700;
-  font-size: clamp(1.2rem, 1.65vw, 2.4rem);
-  text-align: center;
-}
+.ea-paper h2 { font-size: calc(var(--u) * 3); line-height: 1.35; }
+.ea-paper p { font-size: calc(var(--u) * 2.1); line-height: 1.4; color: var(--red-ink); }
+.ea-paper small { font-size: calc(var(--u) * 1.65); color: var(--ink-soft); }
+.ea-paper .ea-power { font-size: calc(var(--u) * 2.1); line-height: 1.45; color: var(--ink); }
+.ea-paper p span { display: inline-block; }
+.ea-paper .gt-seal { position: absolute; top: calc(var(--u) * -1.6); right: calc(var(--u) * 0.4); width: calc(var(--u) * 5.4); transform: rotate(10deg); }
+.ea-foot { position: absolute; inset: auto calc(var(--u) * 2) calc(var(--u) * 1.4); font-size: calc(var(--u) * 1.75); line-height: 1.45; color: #ffe9bd; text-shadow: 0 2px 6px #000; }
 
-/* ---------- Four elves (or four teams) side by side ---------- */
-.ea-line-up { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2vw; width: 100%; max-width: 88vw; }
-.ea-elf { display: flex; flex-direction: column; align-items: center; transition: transform 0.12s; }
-.ea-elf .ea-body { height: 37vh; filter: drop-shadow(0 0 26px rgba(246, 199, 106, 0.28)); }
-.ea-elf[data-dim] { filter: brightness(0.55) saturate(0.7); }
-.ea-elf[data-lit] { transform: translateY(-1.4vh) scale(1.05); }
-.ea-elf[data-lit] .ea-body { filter: drop-shadow(0 0 40px rgba(255, 214, 120, 0.95)); }
-.ea-sign,
-.ea-crate {
-  color: var(--paper);
-  text-align: center;
-  border: 5px solid var(--wood-dark);
-  border-radius: 6px;
-  background:
-    repeating-linear-gradient(180deg, transparent 0 calc(33.3% - 3px), rgba(30, 16, 8, 0.55) calc(33.3% - 3px) 33.3%),
-    linear-gradient(180deg, #7d5130, var(--wood));
-  box-shadow: 0 10px 0 rgba(43, 27, 16, 0.35);
-}
-.ea-sign { width: 100%; min-height: 21vh; margin-top: -1.2vh; padding: 1.4vh 1vw; display: flex; flex-direction: column; justify-content: center; }
-.ea-sign h2 { font-size: clamp(1.6rem, 2.2vw, 3.2rem); color: var(--gold); }
-.ea-sign p { font-weight: 700; font-size: clamp(1.1rem, 1.45vw, 2.1rem); line-height: 1.45; text-wrap: balance; }
-.ea-sign small { font-size: clamp(0.95rem, 1.15vw, 1.7rem); font-weight: 600; opacity: 0.88; }
-.ea-pair { display: flex; align-items: flex-end; height: 36vh; }
-.ea-pair-team { height: 30vh; margin-right: -2vw; }
-.ea-pair-elf { height: 27vh; }
-
-/* ---------- Every team's power, on entering a game ---------- */
-.ea-powers { z-index: 45; }
-.ea-powers .ea-sign { min-height: 27vh; justify-content: flex-start; }
-.ea-powers .ea-elf-name { color: var(--paper); opacity: 0.85; font-size: clamp(1rem, 1.25vw, 1.8rem); }
-.ea-powers .ea-power { margin-top: 0.8vh; font-size: clamp(1.25rem, 1.7vw, 2.5rem); }
-
-/* ---------- One elf on the crate, one price ---------- */
-.ea-block { flex: 1; min-height: 0; display: grid; grid-template-columns: 0.8fr 1fr; align-items: center; gap: 4vw; width: 100%; max-width: 78vw; }
-.ea-on-crate { display: flex; flex-direction: column; align-items: center; }
-.ea-on-crate .ea-body { height: 47vh; filter: drop-shadow(0 0 44px rgba(255, 214, 120, 0.6)); }
-.ea-crate { width: min(100%, 30vw); margin-top: -2vh; padding: 1.6vh 1.2vw; }
-.ea-crate h2 { font-size: clamp(1.9rem, 2.8vw, 4rem); color: var(--gold); }
-.ea-crate p { font-weight: 700; font-size: clamp(1.1rem, 1.5vw, 2.2rem); }
+/* ---------- One elf, one price ---------- */
+.ea-on-sale { position: absolute; left: calc(var(--u) * 7); top: calc(var(--u) * 1.5); width: calc(var(--u) * 28); }
+.ea-on-sale .ea-figure { height: calc(var(--u) * 28.5); }
+.ea-on-sale .ea-paper { min-height: calc(var(--u) * 9.5); padding-block: calc(var(--u) * 1.5) calc(var(--u) * 0.6); }
 .ea-price {
-  position: relative;
-  color: var(--ink);
-  text-align: center;
-  padding: 3.4vh 2.4vw;
-  background: linear-gradient(170deg, #f5ead0, #e2cfa5);
-  border: 6px solid var(--wood-dark);
-  border-radius: 6px;
-  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.5);
-  transform: rotate(1deg);
-}
-.ea-say { font-weight: 700; font-size: clamp(1.3rem, 1.9vw, 2.8rem); }
-.ea-amount {
-  font-family: var(--font-heading);
-  font-weight: 900;
-  font-size: clamp(6rem, 11.5vw, 16rem);
-  line-height: 1.15;
-  font-variant-numeric: tabular-nums;
-  color: #8f1a1a;
-  animation: ea-bump 0.3s ease-out;
-}
-.ea-amount span { font-size: 0.45em; }
-.ea-lead { display: flex; align-items: center; justify-content: center; gap: 0.8vw; font-weight: 800; font-size: clamp(1.5rem, 2.2vw, 3.2rem); }
-.ea-lead-face { height: 9vh; }
-.ea-count {
   position: absolute;
-  top: -5vh;
-  right: -2.4vw;
-  width: 15vh;
-  height: 15vh;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  color: #fff1d6;
-  background: #9c1c1c;
-  border: 6px solid #f0e3c4;
-  font-family: var(--font-heading);
-  font-weight: 900;
-  font-size: 9vh;
-  line-height: 1;
-  animation: ea-bump 0.35s ease-out;
-}
-.ea-winner { display: flex; align-items: center; justify-content: center; gap: 2vw; padding: 1vh 0; text-align: left; }
-.ea-winner h1 { font-size: clamp(3rem, 5vw, 7rem); color: #8f1a1a; }
-.ea-winner p { font-weight: 800; font-size: clamp(1.4rem, 2vw, 3rem); }
-.ea-winner-face { height: 26vh; }
-
-.ea-teams { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.4vw; width: 100%; max-width: 88vw; }
-.ea-teams li {
+  z-index: 0;
+  left: calc(var(--u) * 41);
+  top: calc(var(--u) * 4);
+  width: calc(var(--u) * 52);
+  height: calc(var(--u) * 34);
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 1vw;
-  padding: 1vh 1vw;
-  color: var(--paper);
-  background: #2a3044;
-  border: 4px solid #171b28;
-  border-radius: 6px;
+  justify-content: center;
+  transform: rotate(0.8deg);
 }
-.ea-teams li[data-on] { background: #9c1c1c; border-color: var(--gold); }
-.ea-teams li[data-dim] { background: #4d5264; }
-.ea-team-face { height: 8.5vh; }
-.ea-teams strong { display: block; font-size: clamp(1.2rem, 1.6vw, 2.4rem); }
-.ea-teams span { font-weight: 600; font-size: clamp(1rem, 1.25vw, 1.9rem); }
+.ea-say { font-size: calc(var(--u) * 2.7); }
+.ea-amount { font-size: calc(var(--u) * 13); line-height: 1.2; color: var(--red-ink); animation: ea-bump 0.3s ease-out; }
+.ea-lead { font-size: calc(var(--u) * 2.5); }
+.ea-count { position: absolute; top: calc(var(--u) * -3.2); right: calc(var(--u) * -3.6); width: calc(var(--u) * 13); animation: ea-bump 0.35s ease-out; }
+.ea-sold { position: absolute; right: calc(var(--u) * 2.4); top: calc(var(--u) * 3.4); width: calc(var(--u) * 8); transform: rotate(-9deg); }
+.ea-winner { display: flex; align-items: center; gap: calc(var(--u) * 2.4); text-align: left; }
+.ea-winner img { height: calc(var(--u) * 17); }
+.ea-winner h1 { font-size: calc(var(--u) * 5); line-height: 1.3; color: var(--red-ink); max-width: calc(var(--u) * 30); overflow-wrap: anywhere; }
+.ea-winner p { font-size: calc(var(--u) * 2.6); }
 
-@keyframes ea-bump {
-  from { transform: scale(1.22); }
-  to { transform: scale(1); }
-}
+.ea-teams { position: absolute; inset: auto calc(var(--u) * 4) calc(var(--u) * 1.4); display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: calc(var(--u) * 1.4); }
+.ea-teams li { display: flex; align-items: center; gap: calc(var(--u) * 0.8); text-align: left; color: #ffe9bd; text-shadow: 0 2px 8px #000, 0 0 3px #000; }
+.ea-teams img { height: calc(var(--u) * 12.5); filter: drop-shadow(0 calc(var(--u) * 0.4) calc(var(--u) * 0.6) rgba(0, 0, 0, 0.6)); }
+.ea-teams li[data-dim] img { filter: brightness(0.55); }
+.ea-teams li[data-on] img { filter: drop-shadow(0 0 calc(var(--u) * 1) #ffcf6e); }
+.ea-teams strong { display: block; font-size: calc(var(--u) * 1.95); line-height: 1.3; overflow-wrap: anywhere; }
+.ea-teams span { font-size: calc(var(--u) * 1.65); }
+.ea-teams li[data-on] span { padding: calc(var(--u) * 0.1) calc(var(--u) * 0.7); color: var(--ink); background: #f6c76a; text-shadow: none; }
+
+@keyframes ea-bump { from { transform: scale(1.22); } }
 @media (prefers-reduced-motion: reduce) {
   .ea-amount,
   .ea-count { animation: none; }

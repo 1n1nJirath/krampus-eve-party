@@ -300,9 +300,9 @@ function getTurnOrder(round: RoundConfig): TeamId[] {
 /** What the screens say when an elf steps in at a door. */
 export const ELF_DOOR_TEXT: Record<ElfId, string> = {
   AI: '',
-  OMSIN: '🧝 เอลฟ์ออมสินให้เงิน 2 เท่า!',
-  RAIN: '🧝 เอลฟ์เรนให้เปิดอีกบาน!',
-  TO: '🧝 เอลฟ์โต้จุดไฟให้ใหม่ 1 ดวง!',
+  OMSIN: 'เอลฟ์ออมสินให้เงิน 2 เท่า!',
+  RAIN: 'เอลฟ์เรนให้เปิดอีกบาน!',
+  TO: 'เอลฟ์โต้จุดไฟให้ใหม่ 1 ดวง!',
 };
 
 /** Elf To lights one torch again the first time a team runs out in Game 1. Mutates `team`. */

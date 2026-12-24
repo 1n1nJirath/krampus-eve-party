@@ -1,6 +1,5 @@
-import { FINALE, ROOM2_PART_NAMES, getRoom1Label, getRoom4Label } from '../logic/stageNames';
+import { FINALE, ROOM2_PART_NAMES, getRoom4Label } from '../logic/stageNames';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { getPollMineTargetText } from '../logic/pollMine';
 import confetti from 'canvas-confetti';
 import {
   Crown,
@@ -17,7 +16,6 @@ import {
   Eye,
   Swords,
   Shield,
-  Gavel,
   BookOpen,
   Music,
   AlertTriangle,
@@ -36,7 +34,6 @@ import {
   getChronoNetTraps,
   getChronoSliderStep,
   getChronoTrapsReceived,
-  getSuggestedSafeRange,
   scoreChronoTeam,
 } from '../data/initialData';
 import { getQuestionsForMode } from '../logic/questionModeLogic';
@@ -64,17 +61,14 @@ import {
 import { PhaseBriefingModal, getPhaseBriefingKey } from '../components/PhaseBriefingModal';
 import { MansionIntroHubDisplay } from '../components/MansionIntroHubDisplay';
 import { SafeActionButton } from '../components/SafeActionButton';
-import { MansionDoorDisplayCard } from '../components/MansionDoorCard';
 import { PollMineDoorRevealOverlay } from '../components/PollMineDoorRevealOverlay';
-import { Game1BottomMascotHud, Game1SummaryStage } from '../components/Game1TeamStageHud';
+import { DoorsRoomDisplay } from '../components/display/DoorsRoomDisplay';
 import { URGENT_THRESHOLD_SEC } from '../logic/syncLogic';
-import { getPollMineTargetRange, isPollMineWaitMode } from '../logic/pollMine';
 import { ChronoWheel12 } from '../components/ChronoWheel12';
 import { ChronoBrutalEventSlotMachine } from '../components/ChronoBrutalEventSlotMachine';
 import { Game2CinemaDisplay } from '../components/Game2CinemaDisplay';
 import { Game22EventExplainStage } from '../components/Game22EventExplainStage';
 import { Game22TrapPlacementDisplay } from '../components/Game22TrapPlacementDisplay';
-import { Game13AmphitheaterDisplay } from '../components/Game13AmphitheaterDisplay';
 import { Game23ChairsDisplay } from '../components/Game23ChairsDisplay';
 import { Game3ToyFactoryDisplay } from '../components/Game3ToyFactoryDisplay';
 import { getToyFactoryPrepSeconds } from '../logic/toyFactoryLogic';
@@ -237,11 +231,7 @@ export const ProjectorDisplay: React.FC = () => {
     !isStandbyPrep &&
     !isSpecialGame22View &&
     (round.chronoSubRound || 'CHRONO_SUB1_CLASSIC') !== 'CHRONO_SUB3_FAST_FINGER';
-  const isGame13Amphitheater =
-    round.gameStage === 'POLL_MINE' &&
-    round.inputMode === 'MODE_A_CHOICE' &&
-    !isStandbyPrep &&
-    (round.eightDoorsSubRound || 'SUB1_SURVIVAL') === 'SUB3_POLARITY';
+  const isEightDoorsGame = round.gameStage === 'POLL_MINE' && round.inputMode === 'MODE_A_CHOICE';
   const isGame23ChairsAuditorium =
     round.gameStage === 'TIMEJINX' &&
     round.inputMode === 'MODE_B_YEAR' &&
@@ -537,8 +527,6 @@ export const ProjectorDisplay: React.FC = () => {
 
   const stageColor = STAGE_COLORS[round.gameStage] || STAGE_COLORS.POLL_MINE;
   const latestTx = state.transactions[0];
-  const isEightDoorsGame = round.gameStage === 'POLL_MINE' && round.inputMode === 'MODE_A_CHOICE';
-  const subRound = round.eightDoorsSubRound || 'SUB1_SURVIVAL';
   const isGame4Part1 =
     round.gameStage === 'TRIVIA_MURDER' &&
     Boolean(round.lastMan) &&
@@ -557,7 +545,7 @@ export const ProjectorDisplay: React.FC = () => {
     !isGame22TrapPlacement &&
     !isGame22TacticalReveal &&
     !isGame2CinemaAuditorium &&
-    !isGame13Amphitheater &&
+    !isEightDoorsGame &&
     !isGame23ChairsAuditorium &&
     !isGame3ToyConveyor &&
     !isGame4Part2Staircase &&
@@ -775,7 +763,7 @@ export const ProjectorDisplay: React.FC = () => {
         round.gameStage !== 'LOBBY' &&
         round.gameStage !== 'WORLD_MAP' &&
         !isGame2CinemaAuditorium &&
-        !isGame13Amphitheater &&
+        !isEightDoorsGame &&
         !isGame23ChairsAuditorium &&
         !isGame22TrapPlacement &&
         !isGame22TacticalReveal &&
@@ -949,7 +937,7 @@ export const ProjectorDisplay: React.FC = () => {
           round.gameStage === 'LOBBY' ||
           round.gameStage === 'WORLD_MAP' ||
           isGame2CinemaAuditorium ||
-          isGame13Amphitheater ||
+          isEightDoorsGame ||
           isGame23ChairsAuditorium ||
           isGame3ToyConveyor ||
           isGame4Part2Staircase
@@ -961,10 +949,6 @@ export const ProjectorDisplay: React.FC = () => {
             : isGame22Event || isGame22TacticalReveal
             ? `relative z-10 flex-1 min-h-0 w-full h-full flex flex-col overflow-hidden ${
                 effectiveDisplayMode === 'tv' ? 'p-6 pt-12' : 'px-5 pb-3 pt-14'
-              }`
-            : isEightDoorsGame
-            ? `relative z-10 flex-1 min-h-0 w-full h-full flex flex-col justify-between max-w-[1840px] mx-auto gap-2 overflow-hidden ${
-                effectiveDisplayMode === 'tv' ? 'px-6 py-2 pt-3' : 'px-5 py-2.5 pt-3'
               }`
             : 'relative z-10 flex-1 flex flex-col justify-between px-6 lg:px-10 pt-14 pb-4 max-w-[1800px] w-full mx-auto gap-4'
         }
@@ -1073,339 +1057,14 @@ export const ProjectorDisplay: React.FC = () => {
             </div>
           )}
 
-        {/* ==========================================================
-            GAME 1 SPECIAL: THE DOORS OF DOOM (8-12 Doors Board + 3 Sub-Rounds)
-        ========================================================== */}
-        {isEightDoorsGame && (() => {
-          if (round.pollMineTurnPhase === 'GAME1_SUMMARY') {
-            return <Game1SummaryStage round={round} teams={teams} />;
-          }
-          if (isGame13Amphitheater) {
-            return (
-              <Game13AmphitheaterDisplay
-                round={round}
-                teams={teams}
-                getAuthoritativeNow={getAuthoritativeNow}
-              />
-            );
-          }
-          const suggested =
-            subRound === 'SUB1_SURVIVAL' || subRound === 'SUB2_SNAKE_DRAFT'
-              ? getPollMineTargetRange(subRound)
-              : getSuggestedSafeRange(round.choiceCount, subRound);
-          const safeMin = round.safeRankMin ?? suggested.min;
-          const safeMax = round.safeRankMax ?? suggested.max;
-          const snakeOrder = round.snakeDraftOrder || [];
-          const snakeIdx = round.snakeDraftIndex ?? 0;
-          const isSnakeSub = subRound === 'SUB1_SURVIVAL' || subRound === 'SUB2_SNAKE_DRAFT';
-          const currentTurnTid =
-            isSnakeSub && round.status === 'ACTIVE' && snakeIdx < snakeOrder.length
-              ? snakeOrder[snakeIdx]
-              : null;
-          // Wait mode: every team has picked and the doors are still closed
-          const isWaitingForReveal =
-            isPollMineWaitMode(round) && round.pollMineTurnPhase === 'AWAITING_NEXT_TURN';
-
-          // Live Auction Leader
-          let liveTopBid = 0;
-          let liveTopTid: TeamId | null = null;
-          if (subRound === 'SUB2_AUCTION') {
-            for (const tid of TEAM_ORDER) {
-              const bid = Number(submissions[tid]?.value) || 0;
-              if (bid > liveTopBid) {
-                liveTopBid = bid;
-                liveTopTid = tid;
-              }
-            }
-          }
-
-          return (
-          <div className="flex-1 min-h-0 flex flex-col justify-between gap-3 relative">
-            {/* Design Draft 1: Room 1 Clean Top Header (Left = Question & Rule, Right = Active Turn Team) */}
-            <div className="flex flex-wrap items-start justify-between gap-4 pr-36 shrink-0 pt-1" style={{ textShadow: '0 3px 14px rgba(0,0,0,0.85)' }}>
-              <div className="flex-1 min-w-0 space-y-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-manor-display text-sm md:text-lg font-bold text-[#F6C76A]">
-                    {getRoom1Label(round.eightDoorsSubRound === 'SUB2_SNAKE_DRAFT' ? 2 : 1)}
-                  </span>
-                  {round.status === 'IDLE' && round.questionPreviewOpen && (
-                    <span className="px-3 py-0.5 rounded-full bg-[#F6C76A] text-[#2B2238] font-mono font-black text-xs">
-                      👁️ อ่านโจทย์ไปก่อน ข้ายังไม่จับเวลา~
-                    </span>
-                  )}
-                </div>
-                {round.status !== 'IDLE' || Boolean(round.questionPreviewOpen) ? (
-                  <h2 className="font-manor-display font-bold text-2xl md:text-4xl xl:text-[2.6rem] text-[#FFF6EA] leading-tight">
-                    {round.questionText}
-                  </h2>
-                ) : (
-                  <div className="h-9 md:h-11" aria-hidden="true" />
-                )}
-                <p className="text-xs md:text-base font-bold text-[#E6D8C6]">
-                  {round.pollMineTrapExhausted
-                    ? '💥 โดนกับดักครบ 7 บาน! ข้าริบทีมละ 200 ฿'
-                    : `${getPollMineTargetText(subRound)} · ข้าให้คิดตาละ ${round.durationSeconds} วิ`}
-                </p>
-              </div>
-
-              {(subRound === 'SUB1_SURVIVAL' || subRound === 'SUB2_SNAKE_DRAFT') && snakeOrder.length > 0 && (
-                <div className="flex items-center gap-3 shrink-0 bg-[#3B2430]/90 ring-2 ring-[#4A3D5E] rounded-2xl px-4 py-2.5">
-                  <div>
-                    <div className="text-[11px] font-bold text-[#CDBFB0]">
-                      คิว {Math.min(snakeIdx + 1, snakeOrder.length)}/{snakeOrder.length}
-                    </div>
-                    {isWaitingForReveal ? (
-                      <div className="font-manor-display font-bold text-lg md:text-2xl text-[#F6C76A]">
-                        เลือกครบแล้ว รอข้าเปิด~
-                      </div>
-                    ) : currentTurnTid ? (
-                      <div className="font-manor-display font-bold text-lg md:text-2xl text-[#6EE7B7]">
-                        ตาของ {getDisplayTeamLabel(teams[currentTurnTid])}
-                      </div>
-                    ) : round.status === 'IDLE' ? (
-                      <div className="font-manor-display font-bold text-base text-[#F6C76A]">
-                        ใครจะเปิดก่อนนะ~
-                      </div>
-                    ) : (
-                      <div className="font-manor-display font-bold text-base text-[#F6C76A]">
-                        ✅ จบข้อแล้ว
-                      </div>
-                    )}
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {subRound === 'SUB3_POLARITY' && (
-              <div className="rounded-2xl bg-purple-950/90 border-2 border-amber-400 px-5 py-2.5 flex flex-wrap items-center justify-between gap-3 shadow-lg">
-                <div className="flex items-center gap-2.5 text-sm md:text-base font-black text-white">
-                  <span className="px-2.5 py-0.5 rounded-lg bg-amber-400 text-slate-950 font-mono text-xs font-black">
-                    ⬅️ ซ้ายห้อง
-                  </span>
-                  <span>
-                    🪑 เก้าอี้ดนตรี {round.choiceCount} ตัวหน้าห้อง (เรียง 1:1 ซ้ายไปขวา): วางมือถือแล้ววิ่งไปนั่งเก้าอี้ #1 (มากสุด) หรือ #{round.choiceCount} (น้อยสุด)!
-                  </span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="text-xs md:text-sm font-black text-amber-300">
-                    นั่งถูก 1 ตัว +300 ฿ • ถูกคู่ +700 ฿
-                  </span>
-                  <span className="px-2.5 py-0.5 rounded-lg bg-amber-400 text-slate-950 font-mono text-xs font-black">
-                    ขวาห้อง ➡️
-                  </span>
-                </div>
-              </div>
-            )}
-
-            {subRound === 'SUB2_AUCTION' && (
-              <div className="rounded-2xl bg-amber-950/70 border-2 border-amber-400 px-5 py-2.5 flex flex-wrap items-center justify-between gap-3 shadow-lg">
-                <div className="flex items-center gap-2.5">
-                  <Gavel className="w-5 h-5 text-amber-300 shrink-0" />
-                  <span className="text-base md:text-lg font-black text-white">
-                    {liveTopTid
-                      ? `👑 ผู้นำประมูลล่าสุด: ${teams[liveTopTid].icon} ${getDisplayTeamLabel(teams[liveTopTid], liveTopTid)} (${liveTopBid.toLocaleString()} ฿)`
-                      : '⏳ ยังไม่มีทีมใดเสนอราคาประมูล (ระวัง Coward\'s Tax -100 ฿!)'}
-                  </span>
-                </div>
-                <div className="text-xs md:text-sm font-bold text-amber-200">
-                  เป้าหมายโซนปลอดภัย: อันดับ <span className="text-emerald-300 font-black">#{safeMin} – #{safeMax}</span> (+700 ฿)
-                </div>
-              </div>
-            )}
-
-            {/* Game 1.3: Spatial Musical Chairs Layout (8 or 12 chairs, 1:1 Left-to-Right with physical chairs) */}
-            {subRound === 'SUB3_POLARITY' ? (
-              <div className="flex-1 min-h-0 flex flex-col justify-center">
-                <div
-                  className={`grid w-full ${
-                    round.choiceCount > 8
-                      ? 'grid-cols-6 xl:grid-cols-12 gap-1.5'
-                      : 'grid-cols-4 lg:grid-cols-8 gap-2.5'
-                  }`}
-                >
-                  {round.choices.slice(0, round.choiceCount).map((choice, idx) => {
-                    const isRevealed = round.status === 'REVEALED' || Boolean(choice.isOpened);
-                    const rank = choice.rank ?? 0;
-                    const isRank1 = isRevealed && rank === 1;
-                    const isRankLast = isRevealed && rank > 0 && rank === round.choiceCount;
-                    const isWinnerChair = isRank1 || isRankLast;
-                    const isDimmed = isRevealed && !isWinnerChair;
-                    const isEdgeChair = idx === 0 || idx === round.choiceCount - 1;
-                    const isDense12 = round.choiceCount > 8;
-                    const seatedTeamIds = getNormalizedChairAssignments(round)[idx] || [];
-
-                    return (
-                      <div
-                        key={choice.key}
-                        className={`rounded-2xl border-3 flex flex-col justify-between transition-all duration-500 ${
-                          isDense12 ? 'p-2 min-h-[195px]' : 'p-3 md:p-4 min-h-[240px]'
-                        } ${
-                          isRank1
-                            ? 'bg-gradient-to-b from-emerald-900 via-emerald-950 to-slate-950 border-emerald-300 shadow-[0_0_40px_rgba(16,185,129,0.75)] scale-[1.03] z-10'
-                            : isRankLast
-                            ? 'bg-gradient-to-b from-amber-700 via-red-950 to-slate-950 border-amber-300 shadow-[0_0_40px_rgba(245,158,11,0.75)] scale-[1.03] z-10'
-                            : isDimmed
-                            ? 'bg-slate-950/75 border-slate-800 opacity-40'
-                            : isEdgeChair
-                            ? 'bg-slate-900/95 border-amber-400 shadow-[0_5px_0_#000]'
-                            : 'bg-slate-900/95 border-amber-500/70 shadow-[0_5px_0_#000]'
-                        }`}
-                      >
-                        {/* Top Chair Number & Letter Header */}
-                        <div className="space-y-1 text-center">
-                          <div className="flex items-center justify-between gap-1">
-                            <span className="text-[9px] font-mono font-black text-amber-300 uppercase truncate">
-                              {idx === 0
-                                ? '⬅️ ซ้ายสุด'
-                                : idx === round.choiceCount - 1
-                                ? 'ขวาสุด ➡️'
-                                : `#${idx + 1}`}
-                            </span>
-                            <span className={isDense12 ? 'text-sm' : 'text-lg'}>🪑</span>
-                          </div>
-                          <div
-                            className={`py-1 px-1.5 rounded-xl font-mono font-black border-2 shadow whitespace-nowrap ${
-                              isDense12 ? 'text-xs md:text-sm' : 'text-base md:text-lg'
-                            } ${
-                              isRank1
-                                ? 'bg-emerald-400 text-slate-950 border-white'
-                                : isRankLast
-                                ? 'bg-amber-400 text-slate-950 border-white'
-                                : 'bg-gradient-to-b from-amber-300 to-amber-500 text-slate-950 border-black'
-                            }`}
-                          >
-                            {isDense12 ? `${idx + 1} (${choice.key})` : `เก้าอี้ ${idx + 1} (${choice.key})`}
-                          </div>
-                        </div>
-
-                        {/* Middle Option Label (10-Foot High Contrast) */}
-                        <div className="my-auto py-2 px-1.5 rounded-xl bg-black/80 border border-white/20 text-center flex flex-col items-center gap-1">
-                          {choice.logoUrl && (
-                            <img
-                              src={choice.logoUrl}
-                              alt=""
-                              className="w-8 h-8 rounded-lg object-contain bg-[#FFF6EA] p-0.5"
-                            />
-                          )}
-                          <div
-                            className={`display-choice-text font-black text-white leading-snug break-words ${
-                              isDense12 ? 'text-xs md:text-sm lg:text-base' : 'text-base md:text-lg lg:text-xl'
-                            }`}
-                          >
-                            {choice.label}
-                          </div>
-                        </div>
-
-                        {/* Bottom Reveal Rank Badge + Optional Occupied Team Badges */}
-                        <div className="pt-1.5 border-t border-white/15 text-center space-y-1">
-                          {isRevealed ? (
-                            isRank1 ? (
-                              <div className="py-1 px-1.5 rounded-xl bg-emerald-400 text-slate-950 font-black text-[11px] md:text-xs border border-white shadow">
-                                🌟 #1 (มากสุด)
-                              </div>
-                            ) : isRankLast ? (
-                              <div className="py-1 px-1.5 rounded-xl bg-amber-400 text-slate-950 font-black text-[11px] md:text-xs border border-white shadow">
-                                💀 #{rank || round.choiceCount} (น้อยสุด)
-                              </div>
-                            ) : (
-                              <div className="py-0.5 px-1.5 rounded-lg bg-slate-900 text-slate-400 font-mono font-bold text-[11px]">
-                                {rank > 0 ? `#${rank}` : '-'}
-                              </div>
-                            )
-                          ) : (
-                            <div className="text-[10px] font-mono font-bold text-amber-200/90">
-                              🏃‍♂️ เก้าอี้ {idx + 1}
-                            </div>
-                          )}
-
-                          {isRevealed && seatedTeamIds.length > 0 && (
-                            <div className="flex flex-wrap items-center justify-center gap-1 pt-0.5">
-                              {seatedTeamIds.map((tid) => (
-                                <span
-                                  key={tid}
-                                  className="px-1.5 py-0.5 rounded-md bg-black border border-amber-300 text-amber-200 font-mono font-black text-[10px]"
-                                >
-                                  {teams[tid]?.icon}T{teams[tid]?.number}
-                                </span>
-                              ))}
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            ) : (
-            /* Design Draft 1: 6x2 Arched Doors Grid (12 Doors) or 4x2 (8 Doors) */
-            <div className="flex-1 min-h-0 relative overflow-hidden flex flex-col rounded-2xl">
-              <div
-                className={`flex-1 min-h-0 grid gap-x-4 gap-y-3 py-1 ${
-                  round.choiceCount > 8
-                    ? 'grid-cols-6 grid-rows-2'
-                    : 'grid-cols-4 grid-rows-2'
-                }`}
-              >
-                {round.choices.slice(0, round.choiceCount).map((choice) => {
-                  const isOpened = Boolean(choice.isOpened);
-                  const rank = choice.rank ?? round.choiceCount;
-                  const isSafe = rank >= safeMin && rank <= safeMax;
-
-                  const pickedByBadges: Array<{ id: string; teamId: TeamId; icon: string; name: string; color?: string; tag?: string }> =
-                    subRound === 'SUB1_SURVIVAL' || subRound === 'SUB2_SNAKE_DRAFT'
-                      ? (round.snakeDraftPicks || [])
-                          .filter((p) => p.doorKey === choice.key)
-                          .map((p, idx) => ({
-                            id: `${p.teamId}-${idx}`,
-                            teamId: p.teamId,
-                            icon: teams[p.teamId]?.icon || '🔥',
-                            name: `T${teams[p.teamId]?.number || ''}`,
-                            color: teams[p.teamId]?.color,
-                          }))
-                      : [];
-
-                  return (
-                    <MansionDoorDisplayCard
-                      key={choice.key}
-                      // PollMineDoorRevealOverlay plays the one sound for each door reveal
-                      playDoorSoundOnOpen={false}
-                      doorKey={choice.key}
-                      label={choice.label}
-                      logoUrl={choice.logoUrl}
-                      isOpened={isOpened}
-                      rank={choice.rank}
-                      votes={choice.votes}
-                      isFullReveal={round.status === 'REVEALED'}
-                      isSafe={isSafe}
-                      isRank1={rank === 1}
-                      isRankLast={rank === round.choiceCount}
-                      choiceCount={round.choiceCount}
-                      subRound={subRound}
-                      isJustOpened={false}
-                      openedByTeamId={choice.openedByTeamId || pickedByBadges[0]?.teamId}
-                      teams={teams}
-                      pickedByBadges={pickedByBadges}
-                      isProjectorMode={effectiveDisplayMode === 'projector'}
-                      hideChoiceContent={
-                        round.status === 'IDLE' && !round.questionPreviewOpen
-                      }
-                    />
-                  );
-                })}
-              </div>
-            </div>
-            )}
-
-            {/* Persistent 4-Team Full-Body Mascot Foreground HUD */}
-            <Game1BottomMascotHud
-              teams={teams}
-              activeTeamId={isWaitingForReveal ? null : currentTurnTid}
-              eliminatedTeams={round.pollMineEliminatedTeams}
-              compact
-            />
-          </div>
-          );
-        })()}
+        {/* Game 1: the twelve-door hall */}
+        {isEightDoorsGame && (
+          <DoorsRoomDisplay
+            round={round}
+            teams={teams}
+            isUrgent={showUrgentRedBorder || (urgentSecLeft !== null && urgentSecLeft <= 10)}
+          />
+        )}
 
         {/* ==========================================================
             GAME 4: THE LAST MAN STANDING (10-Foot TV Readability Overhaul)
