@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Copy, Lock, QrCode, RefreshCw, ShieldAlert, Unlock, X } from 'lucide-react';
+import { UnlockDeviceButton } from '../components/admin/UnlockDeviceButton';
+import { markGmDevice } from '../utils/deviceAccess';
+import { Copy, Lock, QrCode, ShieldAlert, Unlock, X } from 'lucide-react';
 import { useGame } from '../context/GameContext';
 import { TEAM_ORDER } from '../data/initialData';
 import { stageToAdminTab } from '../logic/adminFlowLogic';
@@ -33,7 +35,6 @@ export const AdminControl: React.FC = () => {
     updateTeamProfile,
     toggleTeamTokenLock,
     ensureTeamSessionTokens,
-    rotateTeamSessionToken,
     applyEmergencyState,
     hostLeaseStatus,
     authorizeHost,
@@ -131,6 +132,7 @@ export const AdminControl: React.FC = () => {
       } catch {
         // ignore
       }
+      markGmDevice();
       setIsUnlocked(true);
       authorizeHost();
       setPinInput('');
@@ -410,15 +412,10 @@ export const AdminControl: React.FC = () => {
                         {isTokenLocked ? <Lock className="w-4 h-4" /> : <Unlock className="w-4 h-4" />}
                         <span>{isTokenLocked ? 'Locked' : 'Unlocked'}</span>
                       </button>
-                      <button
-                        type="button"
-                        onClick={() => rotateTeamSessionToken(tid)}
-                        className="min-h-[48px] px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 font-black text-xs flex items-center gap-1.5 cursor-pointer"
-                        title="สร้าง Token ใหม่"
-                      >
-                        <RefreshCw className="w-4 h-4" />
-                        <span>Rotate</span>
-                      </button>
+                      <UnlockDeviceButton
+                        teamId={tid}
+                        className="min-h-[48px] px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-500/40 font-black text-xs cursor-pointer"
+                      />
                     </div>
                   </div>
                 );

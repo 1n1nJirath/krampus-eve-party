@@ -70,6 +70,7 @@ import {
 } from '../data/initialData';
 import { buildDefaultTeamMembers, buildDefaultTeamSubGm, DEFAULT_TEAM_ROSTERS } from '../data/defaultRoster';
 import { soundFX } from '../utils/sound';
+import { getPlayTarget } from '../utils/deviceAccess';
 import { sanitizeGameState } from '../logic/sanitizeState';
 import {
   getAutoCheckpointStageKey,
@@ -1989,6 +1990,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     (payload?: { actionId?: string; teamId?: TeamId; reason?: string }) => {
       if (clientRoleRef.current === 'HOST') return;
       if (!payload?.actionId) return;
+      // Every phone hears every rejection; only the gang's own ones are its business
+      if (clientRoleRef.current === 'PLAYER' && payload.teamId && payload.teamId !== getPlayTarget()) return;
       clearPendingAction(payload.actionId);
       if (payload.reason === 'INVALID_TEAM_TOKEN') {
         setActionSyncError('ข้าจำเครื่องนี้ไม่ได้ ขอสแกน QR ใหม่จากแอดมินนะ');
@@ -6314,12 +6317,16 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const toggleTeamTokenLock = useCallback((enabled: boolean) => {
     if (clientRoleRef.current !== 'HOST') return;
     const prev = stateRef.current;
-    const nextState: KrampusGameState = {
-      ...prev,
-      teamSessionTokens: prev.teamSessionTokens || createInitialTeamSessionTokens(),
-      teamTokenLockEnabled: enabled,
-      securityWarnings: enabled ? prev.securityWarnings : [],
-    };
+    const nextState = stampNextState(
+      prev,
+      {
+        ...prev,
+        teamSessionTokens: prev.teamSessionTokens || createInitialTeamSessionTokens(),
+        teamTokenLockEnabled: enabled,
+        securityWarnings: enabled ? prev.securityWarnings : [],
+      },
+      Date.now()
+    );
     stateRef.current = nextState;
     setState(nextState);
     try {
@@ -6343,10 +6350,14 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       team3: existing.team3 || defaults.team3,
       team4: existing.team4 || defaults.team4,
     };
-    const nextState: KrampusGameState = {
-      ...prev,
-      teamSessionTokens: merged,
-    };
+    const nextState = stampNextState(
+      prev,
+      {
+        ...prev,
+        teamSessionTokens: merged,
+      },
+      Date.now()
+    );
     stateRef.current = nextState;
     setState(nextState);
     try {
@@ -6362,13 +6373,17 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const prev = stateRef.current;
     const currentTokens = prev.teamSessionTokens || createInitialTeamSessionTokens();
     const nextToken = generateTeamSessionToken();
-    const nextState: KrampusGameState = {
-      ...prev,
-      teamSessionTokens: {
-        ...currentTokens,
-        [teamId]: nextToken,
+    const nextState = stampNextState(
+      prev,
+      {
+        ...prev,
+        teamSessionTokens: {
+          ...currentTokens,
+          [teamId]: nextToken,
+        },
       },
-    };
+      Date.now()
+    );
     stateRef.current = nextState;
     setState(nextState);
     try {

@@ -1,3 +1,4 @@
+import { getTeamSeals } from './deviceLock';
 import {
   ChoiceOption,
   ClientRole,
@@ -1399,6 +1400,7 @@ export function stripStaticDataForSync(state: KrampusGameState): CompactSyncStat
     };
   }
 
+  const teamSeals = getTeamSeals(state);
   const compact: CompactSyncState = {
     version: state.version,
     stateVersion: state.stateVersion,
@@ -1417,6 +1419,7 @@ export function stripStaticDataForSync(state: KrampusGameState): CompactSyncStat
       ? { displayZoom: state.displayZoom }
       : {}),
     ...(activeMode === 'demo' ? { gameMode: 'demo' as const } : {}),
+    ...(teamSeals ? { teamSeals } : {}),
     ...(state.isProfileLocked ? { isProfileLocked: true } : {}),
     ...(state.storySlideIndex !== null && state.storySlideIndex !== undefined
       ? { storySlideIndex: state.storySlideIndex }
@@ -1644,6 +1647,7 @@ export function rehydrateStateFromLocal(
     displayMode: raw.displayMode === 'tv' ? 'tv' : 'projector',
     displayZoom: raw.displayZoom || 'auto',
     gameMode: activeMode,
+    ...(raw.teamSeals ? { teamSeals: raw.teamSeals } : {}),
     isProfileLocked: Boolean(raw.isProfileLocked),
     storySlideIndex:
       typeof raw.storySlideIndex === 'number' ? raw.storySlideIndex : null,

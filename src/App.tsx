@@ -7,12 +7,13 @@ import { PortalHome } from './pages/PortalHome';
 import { McPrompter } from './pages/McPrompter';
 import { StageErrorBoundary } from './components/StageErrorBoundary';
 import { preloadKrampusSprites } from './utils/krampusSprites';
+import { AccessGuard } from './components/AccessGuard';
+import type { AppRoute } from './logic/deviceLock';
 import { soundFX } from './utils/sound';
 import { bgmEngine } from './utils/bgm';
 
-type Route = 'DISPLAY' | 'ADMIN' | 'PLAY' | 'MC' | 'HOME';
 
-function resolveRoute(): Route {
+function resolveRoute(): AppRoute {
   const path = window.location.pathname.toLowerCase();
   const hash = window.location.hash.replace(/^#/, '').split('?')[0].toLowerCase();
   const activePath = hash || path;
@@ -33,7 +34,7 @@ function resolveRoute(): Route {
 }
 
 export const App: React.FC = () => {
-  const [route, setRoute] = useState<Route>(resolveRoute);
+  const [route, setRoute] = useState<AppRoute>(resolveRoute);
 
   useEffect(() => {
     preloadKrampusSprites();
@@ -56,11 +57,13 @@ export const App: React.FC = () => {
   return (
     <GameProvider>
       <StageErrorBoundary label={route}>
-        {route === 'DISPLAY' && <ProjectorDisplay />}
-        {route === 'ADMIN' && <AdminControl />}
-        {route === 'PLAY' && <TeamController />}
-        {route === 'MC' && <McPrompter />}
-        {route === 'HOME' && <PortalHome />}
+        <AccessGuard route={route}>
+          {route === 'DISPLAY' && <ProjectorDisplay />}
+          {route === 'ADMIN' && <AdminControl />}
+          {route === 'PLAY' && <TeamController />}
+          {route === 'MC' && <McPrompter />}
+          {route === 'HOME' && <PortalHome />}
+        </AccessGuard>
       </StageErrorBoundary>
     </GameProvider>
   );

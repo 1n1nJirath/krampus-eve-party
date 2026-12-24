@@ -29,6 +29,10 @@ vi.mock('../pages/AdminControl', () => ({
   AdminControl: () => <div data-route="ADMIN">AdminControl</div>,
 }));
 
+vi.mock('../components/AccessGuard', () => ({
+  AccessGuard: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+}));
+
 const originalWindow = (globalThis as unknown as { window?: unknown }).window;
 
 describe('App 4-Route Mount & Passive Effect Safety (No Error #321)', () => {

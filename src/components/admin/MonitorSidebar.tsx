@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { UnlockDeviceButton } from './UnlockDeviceButton';
 import {
   AlertOctagon,
   ChevronDown,
@@ -82,8 +83,6 @@ export const MonitorSidebar: React.FC = () => {
     saveCheckpoint,
     restoreCheckpoint,
     toggleTeamTokenLock,
-    rotateTeamSessionToken,
-    unlockTeamDevice,
     teamHeartbeats,
     clearSecurityWarnings,
     spinChronoWheel,
@@ -590,17 +589,7 @@ export const MonitorSidebar: React.FC = () => {
                             </span>
                           );
                         })()}
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            unlockTeamDevice(tid);
-                          }}
-                          title="ปลดล็อกเครื่องเดิมและเปิดรับเครื่องใหม่โดยไม่เสียข้อมูลแก๊ง"
-                          className="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-amber-400 hover:text-slate-950 text-[10px] font-black text-amber-300 border border-amber-500/40 cursor-pointer whitespace-nowrap"
-                        >
-                          🔓 ปลดล็อกเครื่อง
-                        </button>
+                        <UnlockDeviceButton teamId={tid} className="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-amber-400 hover:text-slate-950 text-[10px] font-black text-amber-300 border border-amber-500/40 cursor-pointer whitespace-nowrap" />
                       </div>
                       <div className="flex items-center gap-1.5 text-[11px] font-mono">
                         {t.coins < 0 ? (
@@ -2031,8 +2020,8 @@ export const MonitorSidebar: React.FC = () => {
             </div>
             <div className="text-[11px] text-slate-400 mt-0.5">
               {isTokenLockOn
-                ? 'เปิดอยู่: ผู้เล่นต้องสแกน QR รายแก๊งที่มี Token เท่านั้น'
-                : 'ปิดอยู่ (แนะนำ): ผู้เล่นทุกเครื่องเข้า /play กดส่งคำตอบได้ทันที'}
+                ? 'เปิดอยู่ (แนะนำ): สแกน QR แก๊งไหน มือถืออยู่กับแก๊งนั้นจนกว่าจะรีเซ็ตเกมหรือปลดล็อก'
+                : 'ปิดอยู่: มือถือทุกเครื่องเข้าแก๊งไหนก็ได้ ใช้ตอนซ้อมเท่านั้น'}
             </div>
           </div>
           <button
@@ -2066,14 +2055,7 @@ export const MonitorSidebar: React.FC = () => {
                       {token}
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => unlockTeamDevice(tid)}
-                    className="px-2 py-1 rounded-lg bg-slate-800 hover:bg-amber-500 hover:text-slate-950 text-[10px] font-black text-amber-300 border border-amber-500/40 shrink-0 transition"
-                    title="ปลดล็อกเครื่องเดิม & สุ่ม Token ใหม่ทันที"
-                  >
-                    🔓 ปลดล็อกเครื่อง
-                  </button>
+                  <UnlockDeviceButton teamId={tid} className="px-2 py-1 rounded-lg bg-slate-800 hover:bg-amber-500 hover:text-slate-950 text-[10px] font-black text-amber-300 border border-amber-500/40 shrink-0 transition" />
                 </div>
               );
             })}
