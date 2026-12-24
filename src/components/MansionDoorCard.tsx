@@ -106,9 +106,9 @@ export const MobileMansionDoorButton: React.FC<MobileMansionDoorButtonProps> = (
 
       {isOpened ? (
         <span
-          className="kp-tag px-2 py-1 font-black text-xs shrink-0"
+          className="kp-tag px-2 py-1 font-black text-sm shrink-0"
         >
-          {typeof rank === 'number' ? `ที่ ${rank}` : 'เปิดแล้ว'}
+          {typeof rank === 'number' ? `${isSafe ? 'ถูก' : 'กับดัก'} · ที่ ${rank}` : 'เปิดแล้ว'}
         </span>
       ) : isPickedLocked ? (
         <span className="kp-tag px-2 py-1 font-black text-xs flex items-center gap-1 shrink-0">
