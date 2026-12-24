@@ -208,6 +208,22 @@ export function savePersistedUndoSnapshot(
   return next;
 }
 
+/** Rewrites every persisted undo snapshot in place (used to carry player answers into them). */
+export function updatePersistedUndoStates(
+  update: (state: KrampusGameState) => KrampusGameState
+): void {
+  const current = loadPersistedUndoStack();
+  if (current.length === 0) return;
+  try {
+    localStorage.setItem(
+      HOST_UNDO_KEY,
+      JSON.stringify(current.map((entry) => ({ ...entry, state: update(entry.state) })))
+    );
+  } catch {
+    // ignore quota errors: the in-memory stack is the primary one
+  }
+}
+
 export function popPersistedUndoSnapshot(): {
   popped: PersistedUndoEntry | null;
   remaining: PersistedUndoEntry[];
@@ -328,10 +344,10 @@ function preserveSessionTokens(
   target: KrampusGameState,
   current: KrampusGameState
 ): KrampusGameState {
-  if (!current.teamSessionTokens) return target;
   return {
     ...target,
-    teamSessionTokens: target.teamSessionTokens ?? current.teamSessionTokens,
+    teamSessionTokens: current.teamSessionTokens ?? target.teamSessionTokens,
+    teamTokenLockEnabled: current.teamTokenLockEnabled,
   };
 }
 

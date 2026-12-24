@@ -376,13 +376,13 @@ export function getPlayerRulesForRound(round: RoundConfig): PlayerRulesSpec {
     const sub = round.eightDoorsSubRound || 'SUB1_SURVIVAL';
     if (sub === 'SUB3_POLARITY') {
       return {
-        badge: 'เกม 1.3 • Final (#12 ➔ #1)',
+        badge: 'เกม 1.3 • Final (ไล่จาก #12)',
         title: 'โถงประตู 12 บาน — รอบตัดสินออนไลน์',
-        goal: 'เปิดประตูออนไลน์เรียงจากอันดับน้อยสุดไปมากสุด (#12 ➔ #11 ➔ ... ➔ #1)',
+        goal: 'เปิดประตูเริ่มที่ #12 แล้วไล่ลงไปทีละอันดับ (#12 ➔ #11 ➔ #10 ➔ ...)',
         howToPlay: [
-          'วนคิวต่อเนื่อง Team 1 ➔ 2 ➔ 3 ➔ 4 จากข้อ 1.2 (ใช้เงินและคบเพลิง 🔥 ต่อเนื่องจากข้อก่อนหน้า)',
+          'สุ่มลำดับทีมใหม่ทุกรอบ (ดูลำดับบนจอใหญ่ · ใช้เงินและคบเพลิง 🔥 ต่อเนื่องจากข้อก่อนหน้า)',
           'เล่นครบ 3 รอบ หรือเหลือประตู 2 บาน',
-          'เปิดถูกลำดับ: ประตูเปิดค้างโชว์เลขอันดับ #rank และปลดล็อกลำดับถัดไป',
+          'เปิดถูกลำดับ: รับ +100 ฿ ประตูเปิดค้างโชว์เลขอันดับ #rank และปลดล็อกลำดับถัดไป',
         ],
         penalty:
           'เปิดผิดลำดับ: ประตูจะปิดกลับโดยไม่บอกเลขอันดับและเสีย -1 🔥 • คบเพลิงหมด (0 🔥) = ตายทันที! (ไม่มีการกู้ชีพในรอบ 1.3)',
@@ -394,7 +394,7 @@ export function getPlayerRulesForRound(round: RoundConfig): PlayerRulesSpec {
         title: 'โถงประตู 12 บาน — ล่าประตูอันดับกลาง (#3–#7)',
         goal: 'เปิดประตูให้ตรงเป้าหมายอันดับ #3–#7 รับ +200 ฿ และ +1 🔥 (ระวัง #1–#2 และ #8–#12 คือกับดัก!)',
         howToPlay: [
-          'วนคิวต่อเนื่อง Team 1 ➔ 2 ➔ 3 ➔ 4 ข้ามข้อจากข้อ 1.1 (สูงสุด 8 เทิร์น/ข้อ)',
+          'เรียงคิว Team 4 ➔ 3 ➔ 2 ➔ 1 สองรอบ (เจอเป้าหมายครบ 5 บานจบทันที)',
           'เปิดถูกประตูเป้าหมาย (#3–#7): รับ +200 ฿ และ +1 🔥 (ยังไม่เฉลยเลขอันดับ #rank จนกว่าจะจบข้อ)',
           'ทุกทีมเริ่มเกม 1 ด้วย 1,000 ฿ และ 3 🔥 (ใช้ต่อเนื่องข้ามข้อ 1.1 ➔ 1.3)',
         ],
@@ -408,7 +408,7 @@ export function getPlayerRulesForRound(round: RoundConfig): PlayerRulesSpec {
       goal: 'เปิดประตูให้ตรงเป้าหมายอันดับ #1–#5 รับ +200 ฿ และ +1 🔥',
       howToPlay: [
         'ทุกทีมเริ่มด้วย 1,000 ฿ และ 3 🔥 (คบเพลิง)',
-        'วนคิวต่อเนื่อง Team 1 ➔ 2 ➔ 3 ➔ 4 ข้ามข้อ (สูงสุด 8 เทิร์น/ข้อ)',
+        'เรียงคิว Team 1 ➔ 2 ➔ 3 ➔ 4 สองรอบ (เจอเป้าหมายครบ 5 บานจบทันที)',
         'เปิดถูกประตูเป้าหมาย (#1–#5): รับ +200 ฿ และ +1 🔥 (ยังไม่เฉลยเลขอันดับ #rank จนกว่าจะจบข้อ)',
       ],
       penalty:
@@ -440,12 +440,12 @@ export function getPlayerRulesForRound(round: RoundConfig): PlayerRulesSpec {
           'ปาระเบิดใส่คู่แข่ง & ยกโล่ป้องกัน (โดน 1 ลูก=คู่/คี่, 2 ลูก=หาร 5, 3+ ลูก=หาร 10)',
           'หากโดนกับดักแล้วยังทายถูก (0 หรือ ±1 ปี) รับคะแนน Trap Breaker x2!',
         ],
-        penalty: 'ห่าง ≥3 ปี หัก -100 ฿/ปี (หากติดอีเวนต์ Double Blood หัก x2!)',
+        penalty: 'ห่าง ≥3 ปี หัก -100 ฿/ปี สูงสุด -1,000 ฿ (หากติดอีเวนต์ Double Blood หัก x2!)',
       };
     }
     return {
       badge: 'เกม 2.1 • Classic Timeline',
-      title: 'ทายปีเหตุการณ์สำคัญ (60 วินาที)',
+      title: 'ทายปีเหตุการณ์สำคัญ (90 วินาที)',
       goal: 'เลื่อนแถบปีให้ใกล้เคียงคำตอบที่สุดเพื่อเก็บ +600 ฿',
       howToPlay: [
         'อ่านคำถามก่อน แล้วเลื่อนสไลเดอร์ตอบเมื่อ Host เปิดรับคำตอบ',
@@ -463,6 +463,7 @@ export function getPlayerRulesForRound(round: RoundConfig): PlayerRulesSpec {
       howToPlay: [
         '🎯 ทีมเล่นเลือกกล่องหมวด ➔ 🃏 ทีมถือตัวเลือกจำข้อมูล 60 วิ (มีตัวป่วน ? 2–3 ช่องที่เห็นแค่ตัวเลขลับ)',
         '😈 ทีมแกล้งกด ⚙️ ดับไฟปิดตานาฬิกา (??) 20 วิ ได้ทีมละ 1 ครั้ง (ล็อกช่วง 60 วิสุดท้าย)',
+        '📱 ทีมแกล้งเรียง 12 ช่องในมือถือไปพร้อมกันได้ ถูกครบ 12/12 รับ +400 ฿ (ไม่ครบไม่ได้แต้ม ไม่โดนหัก)',
         'เรียงถูกหมด: ทีมเล่น +800 ฿ / ทีมถือตัวเลือก +300 ฿',
       ],
       penalty: 'เรียงผิดหัก -100 ฿/จุด + ทีมถือติดคำสาปโรงงาน (-1 ❤️ ในเกม 4)',
@@ -505,7 +506,7 @@ export function getPlayerRulesForRound(round: RoundConfig): PlayerRulesSpec {
         ? [
             'แตะเลือกเฉพาะข้อที่ใช่ (ไม่เลือกเลยก็กดยืนยันได้) · ตัดสินใจถูกข้อละ +1 ขั้น',
             '🕯️ ร่างมีชีวิตเห็น 2 ตัวเลือก (สูงสุด +2 ขั้น) • 👻 วิญญาณเห็นครบ 3 ตัวเลือก (สูงสุด +3 ขั้น) และสิงร่างได้หากแซงคนเป็น!',
-            'ครามปุสทำลายบันไดไล่หลัง +1 ขั้น/ข้อ อย่าให้ไล่ทัน!',
+            'ครามปุสทำลายบันไดไล่หลัง +1.5 ถึง +2 ขั้น/ข้อ อย่าให้ไล่ทัน!',
           ]
         : [
             'ตอบถูก +250 ฿ (รอดทีมเดียว +500 ฿) • ตอบผิดร่วงลงลานประหารเล่นมินิเกม',
@@ -663,7 +664,7 @@ export function computeTeamRoundCoinDelta(
     if (teamId === pair.holdingTeamId) {
       return wrongCount === 0 ? 300 : 0;
     }
-    return 0;
+    return tf.saboteurSubmissions?.[teamId]?.rewardCoins ?? 0;
   }
 
   // Game 4: The Last Man Standing
@@ -1417,19 +1418,45 @@ export function pauseRoundTimerState(round: RoundConfig, now: number): RoundConf
   };
 }
 
+/** Game 3's card-memorising phase shows its own deadline, so it has to move with the round timer. */
+function withSyncedPrepDeadline(round: RoundConfig): RoundConfig {
+  const tf = round.toyFactory;
+  if (tf?.phase !== 'PREP_10S' || !tf.prepEndsAt) return round;
+  return { ...round, toyFactory: { ...tf, prepEndsAt: round.timerEndAt ?? null } };
+}
+
 export function resumeRoundTimerState(round: RoundConfig, now: number): RoundConfig {
   if (round.status !== 'ACTIVE' || round.isTimerRunning !== false) return round;
   const rem =
     typeof round.timerRemainingMs === 'number' && round.timerRemainingMs > 0
       ? round.timerRemainingMs
       : (round.durationSeconds || 30) * 1000;
-  return {
+  return withSyncedPrepDeadline({
     ...round,
     isTimerRunning: true,
     timerStartedAt: now,
     timerEndAt: now + rem,
     timerRemainingMs: rem,
-  };
+  });
+}
+
+export const MAX_EXTEND_SECONDS = 600;
+
+/** Whole seconds typed by the Host, or null when the value can't be added to a timer. */
+export function parseExtendSeconds(raw: string): number | null {
+  if (!/^\d+$/.test(raw.trim())) return null;
+  const seconds = Number(raw);
+  return seconds >= 1 && seconds <= MAX_EXTEND_SECONDS ? seconds : null;
+}
+
+/** The Host can only add time while the clock is counting down: not paused, and not after it hits 0. */
+export function canExtendRoundTimer(round: RoundConfig, now: number): boolean {
+  return (
+    round.status === 'ACTIVE' &&
+    round.isTimerRunning !== false &&
+    typeof round.timerEndAt === 'number' &&
+    round.timerEndAt > now
+  );
 }
 
 export function extendRoundTimerState(
@@ -1448,14 +1475,14 @@ export function extendRoundTimerState(
       ? now + Math.max(0, round.timerRemainingMs ?? 0)
       : now;
   const nextEndAt = baseEndAt + addMs;
-  return {
+  return withSyncedPrepDeadline({
     ...round,
     status: 'ACTIVE',
     isTimerRunning: true,
     timerStartedAt: round.timerStartedAt ?? now,
     timerEndAt: nextEndAt,
     timerRemainingMs: Math.max(0, nextEndAt - now),
-  };
+  });
 }
 
 export function expireRoundTimerState(round: RoundConfig): RoundConfig {

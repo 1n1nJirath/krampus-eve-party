@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { Game1TurnOrderStrip } from './Game1TurnOrderStrip';
 import { DoorChoice, RoundConfig, Team, TeamId } from '../types/game';
 import { TEAM_ORDER } from '../data/initialData';
 import { getDisplayTeamLabel } from '../logic/adminFlowLogic';
@@ -420,7 +421,7 @@ export const Game13AmphitheaterDisplay: React.FC<Game13AmphitheaterDisplayProps>
                 className="font-bold tracking-wide text-[#F6C76A]"
                 style={{ fontSize: 'clamp(0.95rem, 1.4vw, 1.7rem)' }}
               >
-                ห้อง 1 · ประตูวัดใจ {count} บาน (ข้อ 3 · เรียง #12 ➔ #1)
+                ห้อง 1 · ประตูวัดใจ {count} บาน (ข้อ 3 · ไล่จาก #12 ลงไป)
               </span>
               {activeQ3TeamId && (
                 <span className="px-3 py-0.5 rounded-full bg-emerald-500/25 border border-emerald-400 text-emerald-200 text-xs xl:text-sm font-black whitespace-nowrap">
@@ -432,9 +433,12 @@ export const Game13AmphitheaterDisplay: React.FC<Game13AmphitheaterDisplayProps>
                   · 👁️ เปิดโจทย์แล้ว (รอเริ่มจับเวลา)
                 </span>
               )}
-              {isRevealed && round.pollMineWinnerTeamId && (
+              {isRevealed && Boolean(round.pollMineWinnerTeamIds?.length) && (
                 <span className="px-3 py-0.5 rounded-full bg-[#F6C76A] text-[#120D0D] text-xs xl:text-sm font-black shadow whitespace-nowrap">
-                  👑 ผู้ชนะเกม 1: {getDisplayTeamLabel(teams[round.pollMineWinnerTeamId], round.pollMineWinnerTeamId)}
+                  👑 {round.pollMineWinnerTeamIds!.length > 1 ? 'ผู้ชนะร่วมเกม 1' : 'ผู้ชนะเกม 1'}:{' '}
+                      {round.pollMineWinnerTeamIds!
+                        .map((tid) => getDisplayTeamLabel(teams[tid], tid))
+                        .join(' และ ')}
                 </span>
               )}
             </div>
@@ -451,8 +455,10 @@ export const Game13AmphitheaterDisplay: React.FC<Game13AmphitheaterDisplayProps>
               </h1>
             )}
 
+            <Game1TurnOrderStrip round={round} teams={teams} size="lg" />
+
             <div className="flex flex-wrap items-center gap-3 text-xs xl:text-sm font-bold text-[#F6C76A]/95">
-              <span>เปิดเรียงจาก #12 ➔ #1 บนมือถือ · ถูก +100 ฿ (เปิด #1 +500 ฿) · ผิด -1 🔥 และปิดประตูกลับ</span>
+              <span>เริ่มที่ #12 แล้วไล่ลงไปทีละอันดับบนมือถือ · ถูก +100 ฿ · ผิด -1 🔥 และปิดประตูกลับ</span>
               {lastFeedback && (
                 <span
                   className={`px-3 py-0.5 rounded-full text-xs font-black whitespace-nowrap ${

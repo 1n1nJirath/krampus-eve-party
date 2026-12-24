@@ -237,6 +237,14 @@ export function applyLmsMinigameAction(
   if (payload.subType === 'POISON_SET' && Array.isArray(payload.chalices)) {
     if (!force && lms.poisonConfirmedTeams?.[teamId]) return false;
     const valid = payload.chalices.filter((c) => c >= 1 && c <= 4).slice(0, 2);
+    if (force) {
+      // The Host edits the whole table: exactly these chalices end up poisoned.
+      const prevSources = lms.poisonSources || {};
+      lms.poisonSources = Object.fromEntries(valid.map((c) => [c, prevSources[c] ?? teamId]));
+      lms.poisonedChalices = valid;
+      lms.poisonConfirmedTeams = { ...(lms.poisonConfirmedTeams || {}), [teamId]: valid.length > 0 };
+      return true;
+    }
     if (valid.length === 0) return false;
     const sources: Partial<Record<number, TeamId>> = { ...(lms.poisonSources || {}) };
     for (const k of [1, 2, 3, 4]) {
@@ -263,6 +271,8 @@ export function applyLmsMinigameAction(
     if (!force && lms.splitStealPicks?.[teamId] !== undefined) return false;
     lms.splitStealPicks = { ...(lms.splitStealPicks || {}), [teamId]: payload.choice };
   } else if (payload.subType === 'DARE_VOTE' && payload.vote) {
+    // The tied result is already on the projector, so the votes behind it are final.
+    if (lms.dareTieBreakerActive) return false;
     if (!force && lms.dareVotes?.[teamId] !== undefined) return false;
     lms.dareVotes = { ...(lms.dareVotes || {}), [teamId]: payload.vote };
   } else if (payload.subType === 'DARE_TIE_SPIN') {

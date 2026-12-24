@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_PRESETS, INITIAL_GAME_STATE, scoreChronoTeam } from '../data/initialData';
 import {
   areAllActiveTeamsSubmitted,
+  canExtendRoundTimer,
   extendRoundTimerState,
+  parseExtendSeconds,
   finishMainGameToLobby,
   getDisplayTeamLabel,
   scoreGame13ChairAssignment,
@@ -235,6 +237,37 @@ describe('Suite: Overhaul Mechanics, Anonymization, Profile Lock & Low-Egress', 
     expect(extended.isTimerRunning).toBe(true);
     expect(extended.timerEndAt).toBe(65000);
     expect(extended.timerRemainingMs).toBe(15000);
+  });
+
+  it('lets the Host add a typed number of seconds only while the clock is counting down', () => {
+    expect(['1', '45', '600'].map(parseExtendSeconds)).toEqual([1, 45, 600]);
+    expect(['', '0', '601', '-5', '1.5', 'abc'].map(parseExtendSeconds)).toEqual(Array(6).fill(null));
+
+    const running = {
+      ...INITIAL_GAME_STATE.round,
+      status: 'ACTIVE' as const,
+      isTimerRunning: true,
+      timerStartedAt: 0,
+      timerEndAt: 30_000,
+    };
+    expect(canExtendRoundTimer(running, 29_999)).toBe(true);
+    expect(canExtendRoundTimer(running, 30_000)).toBe(false);
+    expect(canExtendRoundTimer({ ...running, isTimerRunning: false }, 10_000)).toBe(false);
+    expect(canExtendRoundTimer({ ...running, status: 'LOCKED' }, 10_000)).toBe(false);
+  });
+
+  it('moves the Game 3 memorising deadline together with the round timer', () => {
+    const round = structuredClone(INITIAL_GAME_STATE.round);
+    round.status = 'ACTIVE';
+    round.isTimerRunning = true;
+    round.timerEndAt = 60_000;
+    round.toyFactory = {
+      phase: 'PREP_10S',
+      prepEndsAt: 60_000,
+    } as NonNullable<typeof round.toyFactory>;
+    const extended = extendRoundTimerState(round, 40, 10_000);
+    expect(extended.timerEndAt).toBe(100_000);
+    expect(extended.toyFactory!.prepEndsAt).toBe(100_000);
   });
 
   it('scores Game 2.1 ±1 yr as +300 even when 3 teams are ±1 and 1 team is unanswered', () => {

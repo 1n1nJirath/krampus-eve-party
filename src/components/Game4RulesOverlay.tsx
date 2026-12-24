@@ -53,8 +53,8 @@ const SLIDES: Game4RuleSlideSpec[] = [
     subtitle: 'มินิเกมบนลานประหาร',
     krampusQuote: 'ทอยเต๋าสู้ข้า แพ้ก็เจ็บนะ~',
     bullets: [
-      'ครามปุสทอยเต๋าเป็นเกณฑ์กลางก่อน',
-      'ทีมบนลานทอยเต๋า 3D ในมือถือ ได้เท่ากันหรือมากกว่า ➔ รอด',
+      'ทีมบนลานทอยเต๋า 3D ในมือถือก่อน',
+      'ครามปุสทอยเต๋า 2 ลูกปิดท้าย ทีมที่แต้มเท่ากันหรือมากกว่า ➔ รอด',
       'แต้มน้อยกว่าครามปุส เสียหัวใจ 1 ดวง',
     ],
     bottomStrip: [
@@ -150,7 +150,7 @@ const SLIDES: Game4RuleSlideSpec[] = [
     bottomStrip: [
       { label: 'ตัดสินใจถูก', value: '+1 ขั้น/ข้อ', tone: 'emerald' },
       { label: 'ไม่กดยืนยัน', value: '-1 ขั้น', tone: 'crimson' },
-      { label: 'ครามปุสพังบันได', value: '+1 ขั้น/ข้อ', tone: 'crimson' },
+      { label: 'ครามปุสพังบันได', value: '+1.5 ถึง +2 ขั้น/ข้อ', tone: 'crimson' },
       { label: 'ถึงขั้น 25', value: 'ชนะ!', tone: 'gold' },
     ],
   },
@@ -391,7 +391,7 @@ const VisualDiagram: React.FC<{ slideId: Game4RuleSlideId }> = ({ slideId }) => 
           {[
             {
               label: 'ครามปุส',
-              sub: '+1 ขั้น/ข้อ · ทุบบันไดพัง',
+              sub: '+1.5 ถึง +2 ขั้น/ข้อ · ทุบบันไดพัง',
               img: MANOR_ASSETS.characters.krampusAngryCutout,
               h: 'h-12',
               color: 'text-rose-300',

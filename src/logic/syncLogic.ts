@@ -26,6 +26,7 @@ import {
   INITIAL_GAME_STATE,
   INITIAL_TEAMS,
   TEAM_ORDER,
+  getActiveTeamIds,
 } from '../data/initialData';
 import { getQuestionsForMode } from './questionModeLogic';
 import { sanitizeGameState } from './sanitizeState';
@@ -41,6 +42,11 @@ import {
   applyBailoutToState,
   applySnakePickToState,
 } from './doorsLogic';
+import {
+  applyBuyExtraTime,
+  endExtraTimeAfterAnswer,
+  isAnswerBlockedByExtraTime,
+} from './extraTime';
 import { applyPollMinePick } from './pollMine';
 import { getPart2QuestionByIndex } from './game4';
 import { areAllActiveTeamsSubmitted } from './adminFlowLogic';
@@ -67,6 +73,7 @@ const ROUND_SCOPED_ACTIONS = new Set<PlayerActionEvent['type']>([
   'SELECT_TOY_DATASET',
   'TOY_BLACKOUT',
   'TOY_SABOTEUR_SORT',
+  'BUY_EXTRA_TIME',
 ]);
 
 /** Single canonical urgency threshold (seconds) shared by red urgency borders & countdown warning ticks. */
@@ -209,6 +216,48 @@ export function createInitialTeamSessionTokens(): Record<TeamId, string> {
 }
 
 /**
+ * Strips Host-only powers from an action that arrived from another screen, before
+ * `applyPlayerAction` sees it. Phones can send any payload, so `force`, a chosen wheel wedge or a
+ * chosen dice value must never be trusted. Returns null for actions no phone or projector may send.
+ */
+export function sanitizeRemotePlayerEvent(
+  event: PlayerActionEvent,
+  state: KrampusGameState
+): PlayerActionEvent | null {
+  if (!event || !event.type || event.type === 'CLEAR_TEAM_SUBMISSION') return null;
+
+  const {
+    force: _force,
+    fromDisplay,
+    forcedWedgeIndex: _forcedWedgeIndex,
+    ...payload
+  } = event.payload || {};
+  void _force;
+  void _forcedWedgeIndex;
+
+  if (event.type === 'LMS_MINIGAME_ACTION') {
+    if (payload.subType === 'DARE_TIE_SPIN') return null;
+    if (payload.subType === 'DEATH_DICE') delete payload.value;
+  }
+
+  // The projector holds no team token, so it may only spin for the team whose turn it is.
+  if (event.type === 'SPIN_WHEEL' && fromDisplay) {
+    const r = state.round;
+    const spinOrder = r.chronoSpinOrder?.length ? r.chronoSpinOrder : getActiveTeamIds(state.teams);
+    const turnTeamId = r.wheelActiveTeamId || spinOrder[r.chronoSpinIndex ?? 0];
+    const isOpenTurn =
+      r.chronoPhase === 'SPIN_WHEEL' &&
+      r.chronoSpinStatus !== 'SPINNING' &&
+      r.chronoSpunWedges?.[event.teamId] === undefined &&
+      (!turnTeamId || turnTeamId === event.teamId);
+    if (!isOpenTurn) return null;
+    return { ...event, payload: { ...payload, fromDisplay: true, force: true } };
+  }
+
+  return { ...event, payload };
+}
+
+/**
  * Pure Host-side reducer that applies an incoming `PLAYER_ACTION` event.
  * Enforces per-team session token validation (when `prev.teamSessionTokens` is set)
  * and idempotency via `processedActionIds` so retries never double-execute.
@@ -229,7 +278,12 @@ export function applyPlayerAction(
   const isDisplayOrSettleAction =
     event.type === 'SETTLE_WHEEL_SPIN' || Boolean(event.payload?.fromDisplay);
   const expectedToken = prev.teamSessionTokens?.[event.teamId];
-  if (!isDisplayOrSettleAction && expectedToken && event.teamToken !== expectedToken) {
+  if (
+    prev.teamTokenLockEnabled !== false &&
+    !isDisplayOrSettleAction &&
+    expectedToken &&
+    event.teamToken !== expectedToken
+  ) {
     return { status: 'REJECTED', nextState: prev, reason: 'INVALID_TEAM_TOKEN' };
   }
 
@@ -251,6 +305,10 @@ export function applyPlayerAction(
     !(type === 'SUBMIT_ANSWER' && Boolean(payload.force))
   ) {
     return { status: 'REJECTED', nextState: prev, reason: 'STALE_ROUND_ID' };
+  }
+
+  if (!payload.force && isAnswerBlockedByExtraTime(next.round, type, teamId)) {
+    return { status: 'REJECTED', nextState: prev, reason: 'EXTRA_TIME_TAKEN' };
   }
 
   let ok = false;
@@ -561,11 +619,19 @@ export function applyPlayerAction(
       ok = applyLmsUseJetpack(next, teamId, hostNow);
       break;
     }
+
+    case 'BUY_EXTRA_TIME': {
+      const block = applyBuyExtraTime(next, teamId, hostNow);
+      ok = !block;
+      if (block) rejectReason = block;
+      break;
+    }
   }
 
   if (!ok) {
     return { status: 'REJECTED', nextState: prev, reason: rejectReason };
   }
+  endExtraTimeAfterAnswer(next, type, teamId);
 
   if (event.actionId) {
     next.processedActionIds = [event.actionId, ...(next.processedActionIds || [])].slice(
@@ -610,6 +676,9 @@ export function isPendingActionConfirmed(
     }
     if (pending.type === 'SETTLE_WHEEL_SPIN') {
       return state.round.chronoSpinStatus === 'SETTLED';
+    }
+    if (pending.type === 'TOY_SABOTEUR_SORT') {
+      return Boolean(state.round.toyFactory?.saboteurSubmissions?.[pending.teamId]);
     }
     if (pending.type === 'PRESS_BUZZER') {
       return state.buzzerQueue.some((b) => b.teamId === pending.teamId);
@@ -994,7 +1063,6 @@ export function stripStaticDataForSync(state: KrampusGameState): CompactSyncStat
                     Object.entries(state.round.toyFactory.saboteurSubmissions).map(([tid, sub]) => {
                       const canRevealSabScore =
                         isRevealed ||
-                        state.round.toyFactory?.phase === 'REVEAL_JUDGE' ||
                         state.round.toyFactory?.phase === 'ROUND_SUMMARY';
                       return [
                         tid,

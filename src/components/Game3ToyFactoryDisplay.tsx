@@ -554,7 +554,7 @@ export const Game3ToyFactoryDisplay: React.FC<Game3ToyFactoryDisplayProps> = ({
                   ))}
                 </div>
                 <div className="text-sm md:text-base font-bold text-[#E6D8C6]/85">
-                  รอกดดับไฟ & ป่วนเวลาหน้าเวที!
+                  กดดับไฟป่วน & เรียงในมือถือลุ้น +400 ฿
                 </div>
               </div>
             </div>
@@ -802,9 +802,15 @@ export const Game3ToyFactoryDisplay: React.FC<Game3ToyFactoryDisplayProps> = ({
               className="text-base md:text-xl font-black text-rose-300"
               style={{ textShadow: '0 2px 10px rgba(0,0,0,0.95)' }}
             >
-              😈 ทีมแกล้งรอบนี้:{' '}
+              😈 โบนัสทีมแกล้ง:{' '}
               {spectatorTeamIds
-                .map((tid) => getDisplayTeamLabel(teams[tid], tid))
+                .map((tid) => {
+                  const label = getDisplayTeamLabel(teams[tid], tid);
+                  const sub = tf.saboteurSubmissions?.[tid];
+                  if (!sub) return `${label} ไม่ได้ส่ง`;
+                  const reward = sub.rewardCoins ?? 0;
+                  return `${label} ถูก ${sub.correctCount ?? 0}/12 (${reward > 0 ? `+${reward}` : 0} ฿)`;
+                })
                 .join(' · ')}
             </div>
           </section>
@@ -1010,7 +1016,7 @@ export const Game3ToyFactoryDisplay: React.FC<Game3ToyFactoryDisplayProps> = ({
           ) : (
             <div className="text-sm md:text-lg font-bold text-[#F3E8D2]">
               <span className="text-[#F6C76A] font-black mr-2">กติกา</span>
-              เรียงถูกหมด +800 ฿ · ทีมแกล้งกด ⚙️ ดับไฟนาฬิกาได้ทีมละ 1 ครั้ง (ดับไฟ 20 วิ ก่อนนาทีสุดท้าย)
+              เรียงถูกหมด +800 ฿ · ทีมแกล้งกด ⚙️ ดับไฟนาฬิกาได้ทีมละ 1 ครั้ง · เรียงในมือถือถูกครบ 12 ช่อง +400 ฿
             </div>
           )}
         </footer>

@@ -74,8 +74,21 @@ import {
   getAutoCheckpointStageKey,
   loadPersistedUndoStack,
   saveAutoCheckpoint,
+  isAdminPinUnlocked,
   savePersistedUndoSnapshot,
+  updatePersistedUndoStates,
 } from '../logic/emergencyRecovery';
+import {
+  createHostLease,
+  getHostInstanceId,
+  HostLeaseController,
+  HostLeaseStatus,
+} from '../logic/hostLease';
+import {
+  isUndoTransparentAction,
+  replayActionOnSnapshot,
+  restoreHostSnapshot,
+} from '../logic/hostUndo';
 import { bgmEngine } from '../utils/bgm';
 import {
   advanceSnakeDraftTurn,
@@ -89,6 +102,7 @@ import {
   clearSingleChair,
   closeLeaderboardOverlay,
   expireRoundTimerState,
+  canExtendRoundTimer,
   extendRoundTimerState,
   finishMainGameToLobby,
   getNormalizedChairAssignments,
@@ -118,11 +132,12 @@ import {
   startToyFactoryMemorizePhase,
   startToyFactoryMemorizeTimer,
   startToyFactorySortingTimer,
+  applySaboteurCoSortRewards,
   TOY_FACTORY_SORTING_DEFAULT_SECONDS,
 } from '../logic/toyFactoryLogic';
 import {
   advancePollMineNextTurn,
-  buildPollMineSnakeOrder,
+  buildPollMineTurnOrder,
   buildSavedPresetFromRound,
   clearCustomGame1Presets,
   enterPollMineSummary,
@@ -133,7 +148,9 @@ import {
   POLL_MINE_START_TORCHES,
   resolveGame1TurnTimeout,
   saveCustomGame1Preset,
+  ensurePollMineTurnOrder,
 } from '../logic/pollMine';
+import { trackExtraTimeWindow } from '../logic/extraTime';
 import {
   applyGame4Part1TriviaReveal,
   buildBalancedPart2QuestionDeck,
@@ -172,6 +189,7 @@ import {
 } from '../logic/questionModeLogic';
 import {
   applyPlayerAction,
+  sanitizeRemotePlayerEvent,
   CompactSyncState,
   createInitialTeamSessionTokens,
   createUnhydratedClientState,
@@ -975,6 +993,7 @@ interface GameContextValue {
   lmsSoulSacrifice: (teamId: TeamId) => void;
   lmsMiseryPull: (teamId: TeamId, targetTeamId: TeamId) => void;
   lmsBuyItem: (teamId: TeamId, itemId: LastManShopItemId, targetTeamId?: TeamId) => void;
+  buyExtraTime: (teamId: TeamId) => void;
   lmsMinigameAction: (
     teamId: TeamId,
     payload: {
@@ -1062,11 +1081,16 @@ interface GameContextValue {
   toggleIntermission: () => void;
   pauseActiveTimer: () => void;
   resumeActiveTimer: () => void;
-  extendActiveTimer: (seconds?: number) => void;
+  extendActiveTimer: (seconds: number) => void;
   expireActiveTimerNow: () => void;
   teamHeartbeats: Partial<Record<TeamId, number>>;
   sendPlayerHeartbeat: (teamId: TeamId) => void;
   unlockTeamDevice: (teamId: TeamId) => void;
+  /** Whether this /admin screen is the one running the cloud room */
+  hostLeaseStatus: HostLeaseStatus;
+  /** Called once the admin PIN is accepted; hosting the cloud room starts only after that */
+  authorizeHost: () => void;
+  takeOverHost: () => void;
 }
 
 const GameContext = createContext<GameContextValue | null>(null);
@@ -1144,6 +1168,15 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
     return createUnhydratedClientState(INITIAL_GAME_STATE);
   });
+
+  // Hosting the cloud room needs the PIN first, then the room's single Host lease.
+  // Locking the admin screen later does not clear this, so the show keeps running.
+  const [hostAuthorized, setHostAuthorized] = useState<boolean>(() => isAdminPinUnlocked());
+  const [hostLeaseStatus, setHostLeaseStatus] = useState<HostLeaseStatus>('INACTIVE');
+  const canWriteCloudRef = useRef<boolean>(false);
+  const hostLeaseRef = useRef<HostLeaseController | null>(null);
+  const authorizeHost = useCallback(() => setHostAuthorized(true), []);
+  const takeOverHost = useCallback(() => hostLeaseRef.current?.takeOver(), []);
 
   const [lanIp, setLanIp] = useState<string>('localhost');
   const [connectionMode, setConnectionMode] = useState<
@@ -1323,7 +1356,12 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         // ignore
       }
     }
-    if (isSupabaseCloudActiveRef.current && isFirebaseCloudActiveRef.current && firebaseDbRef.current) {
+    if (
+      isSupabaseCloudActiveRef.current &&
+      isFirebaseCloudActiveRef.current &&
+      firebaseDbRef.current &&
+      canWriteCloudRef.current
+    ) {
       set(ref(firebaseDbRef.current, 'rooms/krampus_eve_room/roster'), {
         rosterVersion,
         teamsJson: JSON.stringify(teamsRoster),
@@ -1398,6 +1436,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (isSupabaseCloudActiveRef.current) {
         const payload = buildCompactSyncPayload(stamped);
         if (isFirebaseCloudActiveRef.current && firebaseDbRef.current) {
+          // An /admin screen that is not the room's Host must never overwrite the live game
+          if (clientRoleRef.current === 'HOST' && !canWriteCloudRef.current) return;
           // Store state as JSON string (`stateJson`) so Firebase never drops empty objects `{}` or converts year maps to sparse arrays
           set(ref(firebaseDbRef.current, 'rooms/krampus_eve_room/stateSync'), {
             stateJson: JSON.stringify(payload.state),
@@ -1546,7 +1586,11 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const prev = stateRef.current;
       const rawNext = updater(prev);
       if (!rawNext || rawNext === prev) return;
-      const next = sanitizeGameState(rawNext);
+      const next = trackExtraTimeWindow(
+        prev,
+        ensurePollMineTurnOrder(sanitizeGameState(rawNext)),
+        getAuthoritativeNow()
+      );
       if (!options?.skipUndo && !(options?.debounceBroadcastMs && options.debounceBroadcastMs > 0)) {
         hostUndoStackRef.current = pushHostUndoSnapshot(hostUndoStackRef.current, prev, 8);
         setUndoCount(hostUndoStackRef.current.length);
@@ -1576,7 +1620,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         broadcastAuthoritativeState(stamped);
       }
     },
-    [broadcastAuthoritativeState]
+    [broadcastAuthoritativeState, getAuthoritativeNow]
   );
 
   const sendPlayerActionOverTransport = useCallback((event: PlayerActionEvent) => {
@@ -1792,10 +1836,17 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   const handleIncomingPlayerAction = useCallback(
-    (event: PlayerActionEvent) => {
+    (incoming: PlayerActionEvent) => {
       if (clientRoleRef.current !== 'HOST') return;
       const hostNow = getAuthoritativeNow();
       const prev = stateRef.current;
+      const event = sanitizeRemotePlayerEvent(incoming, prev);
+      if (!event) {
+        if (incoming?.actionId) {
+          emitActionRejected(incoming.actionId, incoming.teamId, 'ACTION_REJECTED');
+        }
+        return;
+      }
       const res = applyPlayerAction(prev, event, hostNow);
 
       if (res.status === 'APPLIED') {
@@ -1809,7 +1860,15 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         } else {
           soundFX.playSubmit();
         }
-        commitState(() => res.nextState);
+        if (isUndoTransparentAction(event)) {
+          const replay = (snapshot: KrampusGameState) =>
+            replayActionOnSnapshot(snapshot, event, hostNow, prev);
+          hostUndoStackRef.current = hostUndoStackRef.current.map(replay);
+          updatePersistedUndoStates(replay);
+          commitState(() => res.nextState, { skipUndo: true });
+        } else {
+          commitState(() => res.nextState);
+        }
         if (event.type === 'REGISTER_TEAM') {
           broadcastRosterSync(res.nextState);
         }
@@ -1870,6 +1929,12 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       } else if (payload.reason === 'STALE_ROUND_ID') {
         setActionSyncError('รอบคำถามถูกเปลี่ยนแล้ว กำลังซิงก์ข้อมูลรอบล่าสุดให้...');
         requestManualSyncRef.current?.();
+        triggerHaptic('ERROR');
+      } else if (payload.reason === 'EXTRA_TIME_TAKEN') {
+        setActionSyncError('กลุ่มอื่นซื้อเวลาไปก่อนแล้ว ทีมคุณไม่เสียเงิน');
+        triggerHaptic('ERROR');
+      } else if (payload.reason === 'EXTRA_TIME_CLOSED') {
+        setActionSyncError('หมดช่วงซื้อเวลาแล้ว ทีมคุณไม่เสียเงิน');
         triggerHaptic('ERROR');
       } else if (payload.reason) {
         setActionSyncError(`ไม่สามารถดำเนินการได้ (${payload.reason})`);
@@ -2152,7 +2217,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         const cloudSwitchRef = ref(db, 'rooms/krampus_eve_room/activeCloudConfig');
 
         const pruneOldReceipts = () => {
-          if (unmounted || clientRoleRef.current !== 'HOST' || !serverOffsetReady) return;
+          if (unmounted || !canWriteCloudRef.current || !serverOffsetReady) return;
           const nowServer = getRtdbServerNow();
           const pruneNode = (nodeRef: ReturnType<typeof ref>) => {
             onValue(
@@ -2202,7 +2267,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         });
 
         const flushFirebaseHostSync = () => {
-          if (unmounted || clientRoleRef.current !== 'HOST') return;
+          if (unmounted || clientRoleRef.current !== 'HOST' || !canWriteCloudRef.current) return;
           lastRequestStateReplyAtRef.current = Date.now();
           const payload = buildCompactSyncPayload(stateRef.current);
           set(stateSyncRef, {
@@ -2234,8 +2299,11 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
           }
         };
 
-        if (clientRoleRef.current === 'HOST') {
+        const startHostDuties = () => {
+          // Actions sent to the previous Host while it was live are not ours to replay
+          hostAttachedServerTime = getRtdbServerNow();
           pruneReceiptsTimer = setInterval(pruneOldReceipts, 30000);
+          pruneOldReceipts();
 
           // Ensure Host stateVersion strictly exceeds any prior stateVersion stored in Firebase
           onValue(
@@ -2291,6 +2359,33 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
             }
             remove(snap.ref).catch(() => {});
           });
+        };
+
+        const stopHostDuties = () => {
+          if (pruneReceiptsTimer) {
+            clearInterval(pruneReceiptsTimer);
+            pruneReceiptsTimer = null;
+          }
+          off(stateSyncRef);
+          off(requestStateRef);
+          off(playerActionsRef);
+        };
+
+        if (clientRoleRef.current === 'HOST') {
+          if (hostAuthorized) {
+            setHostLeaseStatus('CHECKING');
+            hostLeaseRef.current = createHostLease(
+              db,
+              getHostInstanceId(),
+              getRtdbServerNow,
+              (status) => {
+                canWriteCloudRef.current = status === 'HELD';
+                setHostLeaseStatus(status);
+                if (status === 'HELD') startHostDuties();
+                else stopHostDuties();
+              }
+            );
+          }
         } else {
           onValue(stateSyncRef, (snap) => {
             if (unmounted) return;
@@ -2378,6 +2473,10 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return () => {
           unmounted = true;
           rtdbServerOffsetReadyRef.current = false;
+          hostLeaseRef.current?.dispose();
+          hostLeaseRef.current = null;
+          canWriteCloudRef.current = false;
+          setHostLeaseStatus('INACTIVE');
           clearBackoffTimer();
           if (pruneReceiptsTimer) {
             clearInterval(pruneReceiptsTimer);
@@ -2542,6 +2641,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }, [
     clientRole,
+    hostAuthorized,
     supabaseConfig.enabled,
     supabaseConfig.url,
     supabaseConfig.anonKey,
@@ -3820,6 +3920,9 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         nextTeams[pair.holdingTeamId].toyFactoryCurse = true;
         reason = `Toy Factory รอบ ${tf.roundIndex}: ผิด ${wrongCount} จุด! ${nextTeams[pair.sortingTeamId].name} -${penalty} ฿ • ${nextTeams[pair.holdingTeamId].name} ติดคำสาปโรงงานของเล่น (-1 ❤️ เกม 4)`;
       }
+      for (const { teamId, reward } of applySaboteurCoSortRewards(nextTeams, tf)) {
+        reason += ` • ${nextTeams[teamId].name} (ทีมแกล้งเรียงถูกครบ) +${reward} ฿`;
+      }
 
       const tx: CoinTransaction = {
         id: `tx-tf-${Date.now()}`,
@@ -3886,6 +3989,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
             blackoutUsedByTeams: [],
             blackoutEndAt: null,
             lastBlackoutTeamId: null,
+            saboteurSubmissions: {},
             revealSlots: [],
             mysterySpotlightActive: false,
           },
@@ -4039,7 +4143,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
           SUB2_SNAKE_DRAFT: `ข้อที่ 2 (Middle 5): หาประตู #3–#7 (+200 ฿, +1 🔥) • #1–#2 และ #8–#12 คือกับดัก!`,
           SUB2_AUCTION: `ด่านย่อยที่ 2 (รอบ 2.${iter} ประมูลชิงสิทธิ์): บิดเพิ่มทีละ 50 ฿ เพื่อเปิดประตูอันดับ ${safeMin}-${safeMax} (+700 ฿)`,
           SUB2_DOOR_AND_BET: `ด่านย่อยที่ 2 (รอบ 2.${iter} เลือกประตู & แทงข้าง)`,
-          SUB3_POLARITY: `ข้อที่ 3 (Final Online #12 ➔ #1): เปิดประตูเรียงจาก #12 ไล่ขึ้นไปหา #1 บนมือถือ!`,
+          SUB3_POLARITY: `ข้อที่ 3 (Final): เปิดประตูเริ่มที่ #12 แล้วไล่ลงไปทีละอันดับบนมือถือ!`,
         };
 
         const duration =
@@ -4051,20 +4155,13 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
             ? prev.round.durationSeconds
             : 90;
         const isEnteringGame1 = prev.round.gameStage !== 'POLL_MINE';
-        const activeCount = Math.max(
-          1,
-          TEAM_ORDER.filter((tid) => prev.teams[tid]?.isRegistered).length || TEAM_ORDER.length
-        );
-        const startTurnIdx = isEnteringGame1
-          ? 0
-          : (prev.round.nextTurnTeamIndex ?? 0) % activeCount;
         const snakeOrder =
           subRound === 'SUB1_SURVIVAL'
-            ? buildPollMineSnakeOrder(prev.teams, 1, startTurnIdx)
+            ? buildPollMineTurnOrder(prev.teams, 1)
             : subRound === 'SUB2_SNAKE_DRAFT'
-            ? buildPollMineSnakeOrder(prev.teams, 2, startTurnIdx)
+            ? buildPollMineTurnOrder(prev.teams, 2)
             : subRound === 'SUB3_POLARITY'
-            ? buildPollMineSnakeOrder(prev.teams, 3, startTurnIdx)
+            ? buildPollMineTurnOrder(prev.teams, 3)
             : [];
 
         // Initialize 1,000 Coins & 3 Torches when entering Game 1 from another stage
@@ -4099,7 +4196,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
             safeRankMin: safeMin,
             safeRankMax: safeMax,
             snakeDraftOrder: snakeOrder,
-            snakeDraftIndex: subRound === 'SUB3_POLARITY' ? startTurnIdx : 0,
+            snakeDraftIndex: 0,
             snakeDraftPicks: [],
             pollMineTurnPhase: 'PICKING',
             pollMineActiveRevealDoorKey: null,
@@ -4110,11 +4207,10 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
               team3: nextTeams.team3?.coins ?? 0,
               team4: nextTeams.team4?.coins ?? 0,
             },
-            nextTurnTeamIndex: startTurnIdx,
             pollMineExpectedRank: subRound === 'SUB3_POLARITY' ? 12 : undefined,
             pollMineEliminatedTeams: subRound === 'SUB3_POLARITY' ? [] : undefined,
             pollMineTrapExhausted: false,
-            pollMineWinnerTeamId: null,
+            pollMineWinnerTeamIds: null,
             pollMineLastFeedback: null,
             pollMineLastTurnOutcome: null,
             polarityChairs: {},
@@ -4318,6 +4414,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
             briefingOpen: false,
             questionPreviewOpen: true,
             doorZoomPaused: false,
+            extraTime: undefined,
           },
         };
       });
@@ -5595,6 +5692,11 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     [dispatchPlayerAction]
   );
 
+  const buyExtraTime = useCallback(
+    (teamId: TeamId) => dispatchPlayerAction('BUY_EXTRA_TIME', teamId, {}),
+    [dispatchPlayerAction]
+  );
+
   const lmsMinigameAction = useCallback(
     (
       teamId: TeamId,
@@ -5625,7 +5727,11 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
     ) => {
       soundFX.playSubmit();
-      dispatchPlayerAction('LMS_MINIGAME_ACTION', teamId, payload as Record<string, unknown>);
+      // The Host may correct a pick that is already locked, or fill one in after time runs out.
+      dispatchPlayerAction('LMS_MINIGAME_ACTION', teamId, {
+        ...payload,
+        ...(clientRoleRef.current === 'HOST' ? { force: true } : {}),
+      });
     },
     [dispatchPlayerAction]
   );
@@ -5735,7 +5841,6 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
                 };
               }
             });
-            nextRound.nextTurnTeamIndex = 0;
             nextRound.pollMineLastTurnOutcome = null;
           }
           return {
@@ -5820,11 +5925,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const found = checkpoints.find((c) => c.id === checkpointId);
       if (!found || !found.stateSnapshot) return;
       soundFX.playReveal();
-      commitState((prev) => ({
-        ...structuredClone(found.stateSnapshot),
-        teamSessionTokens: prev.teamSessionTokens,
-        securityWarnings: prev.securityWarnings,
-      }));
+      commitState((prev) => restoreHostSnapshot(structuredClone(found.stateSnapshot), prev));
     },
     [checkpoints, commitState]
   );
@@ -6145,9 +6246,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const prev = stateRef.current;
     const nextState: KrampusGameState = {
       ...prev,
-      teamSessionTokens: enabled
-        ? prev.teamSessionTokens || createInitialTeamSessionTokens()
-        : undefined,
+      teamSessionTokens: prev.teamSessionTokens || createInitialTeamSessionTokens(),
+      teamTokenLockEnabled: enabled,
       securityWarnings: enabled ? prev.securityWarnings : [],
     };
     stateRef.current = nextState;
@@ -6244,7 +6344,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const restored = stack[stack.length - 1];
     hostUndoStackRef.current = stack.slice(0, -1);
     setUndoCount(hostUndoStackRef.current.length);
-    commitState(() => restored, { skipUndo: true });
+    commitState((prev) => restoreHostSnapshot(restored, prev), { skipUndo: true });
     return true;
   }, [commitState]);
 
@@ -6281,9 +6381,10 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [commitState, getAuthoritativeNow]);
 
   const extendActiveTimer = useCallback(
-    (seconds: number = 15) => {
+    (seconds: number) => {
       const now = getAuthoritativeNow();
       commitState((prev) => {
+        if (!canExtendRoundTimer(prev.round, now)) return prev;
         const cleanedSubmissions: typeof prev.submissions = {};
         for (const [tid, sub] of Object.entries(prev.submissions || {})) {
           if (sub && !sub.isAutoTimeout) {
@@ -6388,6 +6489,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         subtitle: 'รอ Sub-GM ประจำกลุ่มลงทะเบียนเข้าสู่คฤหาสน์ครามปุส...',
       },
       teamSessionTokens: prev.teamSessionTokens ? createInitialTeamSessionTokens() : undefined,
+      teamTokenLockEnabled: prev.teamTokenLockEnabled,
       securityWarnings: [],
       serverTimestamp: Date.now(),
     };
@@ -6448,7 +6550,10 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         const snapshot = stack[stack.length - 1];
         hostUndoStackRef.current = stack.slice(0, -1);
         setUndoCount(hostUndoStackRef.current.length);
-        const restored = sanitizeGameState(structuredClone(snapshot));
+        const restored = restoreHostSnapshot(
+          sanitizeGameState(structuredClone(snapshot)),
+          stateRef.current
+        );
         const stamped = stampNextState(stateRef.current, restored, Date.now());
         stateRef.current = stamped;
         setState(stamped);
@@ -6618,6 +6723,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         lmsSoulSacrifice,
         lmsMiseryPull,
         lmsBuyItem,
+        buyExtraTime,
         lmsMinigameAction,
         lmsUseJetpack,
         finishLastManStandingGame,
@@ -6681,6 +6787,9 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         teamHeartbeats,
         sendPlayerHeartbeat,
         unlockTeamDevice,
+        hostLeaseStatus,
+        authorizeHost,
+        takeOverHost,
       }}
     >
       {children}

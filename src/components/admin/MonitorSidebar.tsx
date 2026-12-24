@@ -22,6 +22,7 @@ import {
   TEAM_ORDER,
 } from '../../data/initialData';
 import { deriveLiveScreenPhase } from '../../logic/adminFlowLogic';
+import { getPollMinePickBlockReason } from '../../logic/pollMine';
 import {
   AMIDAKUJI_GAPS,
   AMIDAKUJI_LANES,
@@ -190,6 +191,7 @@ export const MonitorSidebar: React.FC = () => {
 
   // Game 3 Helpers
   const tf = round.toyFactory;
+  const isTokenLockOn = state.teamTokenLockEnabled !== false;
   const tfDatasets = state.toyFactoryDatasets || DEFAULT_TOY_FACTORY_DATASETS;
   const currentTfPair = tf ? tf.pairings[tf.roundIndex - 1] : null;
 
@@ -515,11 +517,12 @@ export const MonitorSidebar: React.FC = () => {
         <div className="space-y-2">
           {TEAM_ORDER.map((tid) => {
             const t = teams[tid];
+            const pickBlockReason = isEightDoors ? getPollMinePickBlockReason(round) : null;
             const sub = submissions[tid];
             const buzz = buzzerQueue.find((b) => b.teamId === tid);
             const lmsState = isLms ? round.lastMan?.teamStates?.[tid] : null;
             const snakePicks = (round.snakeDraftPicks || []).filter((p) => p.teamId === tid);
-            const snakeTurnTid = isSnake
+            const snakeTurnTid = isSnake || isPolarity
               ? round.snakeDraftOrder?.[round.snakeDraftIndex ?? 0]
               : null;
             const isOpen = expandAllTeams || expandedTeam === tid;
@@ -845,7 +848,7 @@ export const MonitorSidebar: React.FC = () => {
                       <div className="space-y-1.5 bg-slate-900/90 p-2 rounded-lg border border-slate-800">
                         <div className="flex items-center justify-between gap-1">
                           <span className="text-[10px] font-bold text-amber-300">
-                            🚪 เลือกประตูแทน ({subRound === 'SUB3_POLARITY' ? 'เรียง #12➔#1' : `โซนถูก #${safeMin}-#${safeMax}`}):
+                            🚪 เลือกประตูแทน ({subRound === 'SUB3_POLARITY' ? 'ไล่จาก #12 ลงไป' : `โซนถูก #${safeMin}-#${safeMax}`}):
                           </span>
                           {snakeTurnTid === tid ? (
                             <span className="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/50 text-[9px] font-black">
@@ -858,7 +861,7 @@ export const MonitorSidebar: React.FC = () => {
                           )}
                         </div>
 
-                        {t.shields <= 0 && (
+                        {t.shields <= 0 && !round.pollMineEliminatedTeams?.includes(tid) && (
                           <button
                             type="button"
                             onClick={() => bailoutNiceShield(tid)}
@@ -866,6 +869,10 @@ export const MonitorSidebar: React.FC = () => {
                           >
                             🔥 จุดไฟคืนชีพ: แลก 500 ฿ รับ 2 🔥
                           </button>
+                        )}
+
+                        {snakeTurnTid === tid && pickBlockReason && (
+                          <div className="text-[10px] font-bold text-amber-200">⏸️ {pickBlockReason}</div>
                         )}
 
                         <div className="grid grid-cols-4 gap-1">
@@ -876,7 +883,7 @@ export const MonitorSidebar: React.FC = () => {
                                 ? rnk === (round.pollMineExpectedRank ?? 12)
                                 : rnk >= safeMin && rnk <= safeMax;
                             const pickedByThisTeam = snakePicks.some((p) => p.doorKey === c.key);
-                            const canPick = snakeTurnTid === tid && !c.isOpened;
+                            const canPick = snakeTurnTid === tid && !c.isOpened && !pickBlockReason;
                             return (
                               <button
                                 key={c.key}
@@ -1219,7 +1226,10 @@ export const MonitorSidebar: React.FC = () => {
                                       </span>
                                       <button
                                         type="button"
-                                        disabled={Boolean(lms.krampusRolled)}
+                                        disabled={
+                                          Boolean(lms.krampusRolled) ||
+                                          lms.teamDiceRolls?.[tid] !== undefined
+                                        }
                                         onClick={() =>
                                           lmsMinigameAction(tid, { subType: 'DEATH_DICE' })
                                         }
@@ -2008,25 +2018,25 @@ export const MonitorSidebar: React.FC = () => {
               <span>🛡️ ล็อก Token ประจำทีม (กันสวมรอย)</span>
             </div>
             <div className="text-[11px] text-slate-400 mt-0.5">
-              {state.teamSessionTokens
+              {isTokenLockOn
                 ? 'เปิดอยู่: ผู้เล่นต้องสแกน QR รายทีมที่มี Token เท่านั้น'
                 : 'ปิดอยู่ (แนะนำ): ผู้เล่นทุกเครื่องเข้า /play กดส่งคำตอบได้ทันที'}
             </div>
           </div>
           <button
             type="button"
-            onClick={() => toggleTeamTokenLock(!Boolean(state.teamSessionTokens))}
+            onClick={() => toggleTeamTokenLock(!isTokenLockOn)}
             className={`px-3 py-1.5 rounded-xl text-xs font-black border shrink-0 transition ${
-              state.teamSessionTokens
+              isTokenLockOn
                 ? 'bg-emerald-500 text-slate-950 border-white'
                 : 'bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-600'
             }`}
           >
-            {state.teamSessionTokens ? 'เปิดล็อกอยู่' : 'ปิดล็อก (อิสระ)'}
+            {isTokenLockOn ? 'เปิดล็อกอยู่' : 'ปิดล็อก (อิสระ)'}
           </button>
         </div>
 
-        {state.teamSessionTokens && (
+        {isTokenLockOn && (
           <div className="grid grid-cols-2 gap-1.5 pt-1">
             {TEAM_ORDER.map((tid) => {
               const t = teams[tid];

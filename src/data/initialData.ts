@@ -147,7 +147,7 @@ export function scoreChronoTeam(
       netTraps,
     };
   }
-  const basePenalty = Math.min(600, diff * 100);
+  const basePenalty = Math.min(1000, diff * 100);
   const penalty = basePenalty * penaltyMult;
   return {
     diff,
@@ -251,7 +251,7 @@ export const DEFAULT_PRESETS: QuestionPreset[] = [
     inputMode: 'MODE_A_CHOICE',
     eightDoorsSubRound: 'SUB1_SURVIVAL',
     title: 'ห้อง 1 · โถงประตู 12 บาน · ข้อที่ 1 (เป้าหมาย #1–#5)',
-    subtitle: 'วนคิวต่อเนื่อง Team 1 ➔ 2 ➔ 3 ➔ 4 (สูงสุด 8 เทิร์น) — หาประตูเป้าหมาย #1–#5 (+200 ฿, +1 🔥) · พลาด -1 🔥',
+    subtitle: 'เรียงคิว Team 1 ➔ 2 ➔ 3 ➔ 4 สองรอบ — หาประตูเป้าหมาย #1–#5 (+200 ฿, +1 🔥) · พลาด -1 🔥',
     questionText: 'สาเหตุยอดฮิตที่ทำให้มาเรียน / มานัดสายที่สุด',
     choiceCount: 12,
     choices: [
@@ -280,7 +280,7 @@ export const DEFAULT_PRESETS: QuestionPreset[] = [
     inputMode: 'MODE_A_CHOICE',
     eightDoorsSubRound: 'SUB2_SNAKE_DRAFT',
     title: 'ห้อง 1 · โถงประตู 12 บาน · ข้อที่ 2 (เป้าหมาย #3–#7)',
-    subtitle: 'วนคิวต่อเนื่องจากข้อ 1 (สูงสุด 8 เทิร์น) — หาประตูเป้าหมาย #3–#7 (+200 ฿, +1 🔥) · ระวัง #1–#2 และ #8–#12 คือกับดัก!',
+    subtitle: 'เรียงคิว Team 4 ➔ 3 ➔ 2 ➔ 1 สองรอบ — หาประตูเป้าหมาย #3–#7 (+200 ฿, +1 🔥) · ระวัง #1–#2 และ #8–#12 คือกับดัก!',
     questionText: 'พฤติกรรมที่เกิดขึ้นบ่อยที่สุดเวลาไปกินบุฟเฟ่ต์กับเพื่อน',
     choiceCount: 12,
     choices: [
@@ -308,8 +308,8 @@ export const DEFAULT_PRESETS: QuestionPreset[] = [
     gameStage: 'POLL_MINE',
     inputMode: 'MODE_A_CHOICE',
     eightDoorsSubRound: 'SUB3_POLARITY',
-    title: 'ห้อง 1 · โถงประตู 12 บาน · ข้อที่ 3 (Final #12 ➔ #1)',
-    subtitle: 'วนคิวต่อเนื่องจากข้อ 2 — เปิดประตูออนไลน์เรียงจากอันดับน้อยสุดไปมากสุด (#12 ➔ #1) · ผิดลำดับประตูปิดกลับและเสีย -1 🔥',
+    title: 'ห้อง 1 · โถงประตู 12 บาน · ข้อที่ 3 (Final ไล่จาก #12)',
+    subtitle: 'สุ่มลำดับทีมใหม่ทุกรอบ — เปิดประตูเริ่มที่ #12 แล้วไล่ลงไปทีละอันดับ · ผิดลำดับประตูปิดกลับและเสีย -1 🔥',
     questionText: 'แอปพลิเคชันที่เปิดใช้งานบ่อยที่สุดในชีวิตประจำวัน',
     choiceCount: 12,
     choices: [
@@ -347,7 +347,7 @@ export const DEFAULT_PRESETS: QuestionPreset[] = [
     yearMin: 1960,
     yearMax: 2026,
     title: 'THE CHRONO CRUSH • ด่านย่อย 2.1 (ข้อ 1/3 • ทายปีเปิดตัว)',
-    subtitle: 'ตรงเป๊ะ +600 ฿ | ห่าง ±1 ปี +300 ฿ | ห่าง ±2 ปี 0 ฿ | อื่นๆ -100 ฿/ปี (สูงสุด 600 ฿)',
+    subtitle: 'ตรงเป๊ะ +600 ฿ | ห่าง ±1 ปี +300 ฿ | ห่าง ±2 ปี 0 ฿ | อื่นๆ -100 ฿/ปี (สูงสุด 1,000 ฿)',
     questionText: 'iPhone รุ่นแรกของโลก ถูกเปิดตัวโดย Steve Jobs บนเวที Macworld ในปี ค.ศ. ใด?',
     targetYear: 2007,
     yearPenaltyPerDiff: 100,

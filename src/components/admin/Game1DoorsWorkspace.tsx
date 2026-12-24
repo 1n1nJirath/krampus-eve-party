@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { Game1TurnOrderStrip } from '../Game1TurnOrderStrip';
 import { ChevronDown, ChevronUp, DoorOpen, EyeOff, Gavel, Lock, Map, RotateCcw, Shuffle, Unlock, Zap } from 'lucide-react';
 import { useGame } from '../../context/GameContext';
 import { getSuggestedSafeRange, TEAM_ORDER } from '../../data/initialData';
@@ -9,7 +10,7 @@ import {
 import { EightDoorsSubRound, TeamId } from '../../types/game';
 import { SafeActionButton } from '../SafeActionButton';
 import { ShowDirectorBar } from './ShowDirectorBar';
-import { appendQ3MissedDoorLog, Q3MissedDoorLogEntry } from '../../logic/pollMine';
+import { appendQ3MissedDoorLog, getPollMinePickBlockReason, Q3MissedDoorLogEntry } from '../../logic/pollMine';
 
 interface Game1DoorsWorkspaceProps {
   onShowFeedback: (lines: string[]) => void;
@@ -320,20 +321,20 @@ export const Game1DoorsWorkspace: React.FC<Game1DoorsWorkspaceProps> = ({
                       {
                         sub: 'SUB1_SURVIVAL' as EightDoorsSubRound,
                         tag: 'ข้อที่ 1 (Top 5)',
-                        title: 'Cyclic Turn 1→2→3→4 (#1–#5)',
+                        title: 'ลำดับ 1→2→3→4 สองรอบ (#1–#5)',
                         subText: 'ถูก +200 ฿, +1 🔥 / พลาด -1 🔥 / 7 กับดัก -200 ฿ ทุกทีม',
                       },
                       {
                         sub: 'SUB2_SNAKE_DRAFT' as EightDoorsSubRound,
                         tag: 'ข้อที่ 2 (Middle 5)',
-                        title: 'Cyclic Continue (#3–#7)',
-                        subText: 'เริ่มต่อจากทีมถัดไป! ระวัง #1–#2 คือกับดัก',
+                        title: 'ลำดับ 4→3→2→1 สองรอบ (#3–#7)',
+                        subText: 'เริ่มที่ทีม 4 เสมอ! ระวัง #1–#2 คือกับดัก',
                       },
                       {
                         sub: 'SUB3_POLARITY' as EightDoorsSubRound,
                         tag: 'ข้อที่ 3 (Final Online)',
-                        title: 'Sequential #12 ➔ #1 (เล่นบนมือถือ)',
-                        subText: 'เริ่มต่อจากทีมถัดไป! เล่นครบ 3 รอบ หรือเหลือประตู 2 บาน • คบเพลิงหมด (0 🔥) ตายทันที!',
+                        title: 'ไล่จาก #12 ลงไป (เล่นบนมือถือ)',
+                        subText: 'สุ่มลำดับทุกรอบ! เล่นครบ 3 รอบ หรือเหลือประตู 2 บาน • คบเพลิงหมด (0 🔥) ตายทันที!',
                       },
                     ] as const
                   ).map((item) => {
@@ -410,7 +411,7 @@ export const Game1DoorsWorkspace: React.FC<Game1DoorsWorkspaceProps> = ({
                   </span>
                   {questionNum < 3 ? (
                     <span className="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-700 text-slate-200 font-bold">
-                      เทิร์น {Math.min(snakeIdx + 1, 8)}/8 • เจอเป้า {openedTargetsCount}/5 • กับดัก {openedTrapsCount}/7
+                      เทิร์น {Math.min(snakeIdx + 1, snakeOrder.length)}/{snakeOrder.length} • เจอเป้า {openedTargetsCount}/5 • กับดัก {openedTrapsCount}/7
                     </span>
                   ) : (
                     <span className="px-2.5 py-1 rounded-lg bg-emerald-950 border border-emerald-500/40 text-emerald-200 font-bold">
@@ -418,6 +419,7 @@ export const Game1DoorsWorkspace: React.FC<Game1DoorsWorkspaceProps> = ({
                     </span>
                   )}
                 </div>
+                <Game1TurnOrderStrip round={round} teams={teams} />
                 {activeTurnTeamId && (
                   <span className="px-3 py-1 rounded-lg bg-emerald-500/20 border border-emerald-400 text-emerald-200 font-black">
                     🎯 คิวปัจจุบัน: Team {teams[activeTurnTeamId]?.number} ({teams[activeTurnTeamId]?.name})
@@ -609,7 +611,9 @@ export const Game1DoorsWorkspace: React.FC<Game1DoorsWorkspaceProps> = ({
 
                 <div className="flex flex-wrap items-center gap-1.5 text-xs">
                   <span className="px-2 py-0.5 rounded bg-emerald-950 border border-emerald-500/50 text-emerald-300 font-bold">
-                    โซนปลอดภัย: #{safeMin}–#{safeMax}
+                    {subRound === 'SUB3_POLARITY'
+                      ? `เป้าหมายถัดไป: #${round.pollMineExpectedRank ?? 12}`
+                      : `โซนปลอดภัย: #${safeMin}–#${safeMax}`}
                   </span>
                   {currentSnakeTeam && (
                     <span className="px-2 py-0.5 rounded bg-amber-400 text-slate-950 font-black animate-pulse">
@@ -780,12 +784,12 @@ export const Game1DoorsWorkspace: React.FC<Game1DoorsWorkspaceProps> = ({
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-xs font-black text-amber-300">
                     {subRound === 'SUB3_POLARITY'
-                      ? '🔥 แผงควบคุมคบเพลิง & สถานะรอบตัดสิน (#12 ➔ #1 ออนไลน์)'
+                      ? '🔥 แผงควบคุมคบเพลิง & สถานะรอบตัดสิน (ไล่จาก #12 ลงไป)'
                       : '🔥 แผงควบคุมคบเพลิงประจำทีม (Game 1 คบเพลิง & จุดไฟคืนชีพ)'}
                   </span>
                   <span className="text-[10px] font-mono text-slate-400">
                     {subRound === 'SUB3_POLARITY'
-                      ? 'เปิดเรียง #12 ➔ #1 บนมือถือ • เล่นครบ 3 รอบ หรือเหลือประตู 2 บาน • ผิดลำดับ -1 🔥 • คบเพลิงหมด (0 🔥) ตายทันที!'
+                      ? 'เริ่มที่ #12 แล้วไล่ลงไปทีละอันดับบนมือถือ • ถูก +100 ฿ • เล่นครบ 3 รอบ หรือเหลือประตู 2 บาน • ผิดลำดับ -1 🔥 • คบเพลิงหมด (0 🔥) ตายทันที!'
                       : 'คบเพลิง 🔥 ใช้เฉพาะในเกมที่ 1 เท่านั้น'}
                   </span>
                 </div>
@@ -858,7 +862,7 @@ export const Game1DoorsWorkspace: React.FC<Game1DoorsWorkspaceProps> = ({
                   <div className="pt-2 border-t border-slate-800 space-y-2">
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                       <span className="font-black text-amber-300">
-                        🗝️ ตารางประตู 1.3 (เฉพาะ MC — เรียง #12 ➔ #1 ออนไลน์)
+                        🗝️ ตารางประตู 1.3 (เฉพาะ MC — ไล่จาก #12 ลงไป)
                       </span>
                       <span className="px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-950 font-mono font-black">
                         เป้าหมายถัดไป: ประตูอันดับ #{round.pollMineExpectedRank ?? 12}
@@ -1267,7 +1271,7 @@ export const Game1DoorsWorkspace: React.FC<Game1DoorsWorkspaceProps> = ({
                   </span>
                   {questionNum < 3 ? (
                     <span className="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-700 text-slate-200 font-bold">
-                      เทิร์น {Math.min(snakeIdx + 1, 8)}/8 • เจอเป้า {openedTargetsCount}/5 • กับดัก {openedTrapsCount}/7
+                      เทิร์น {Math.min(snakeIdx + 1, snakeOrder.length)}/{snakeOrder.length} • เจอเป้า {openedTargetsCount}/5 • กับดัก {openedTrapsCount}/7
                     </span>
                   ) : (
                     <span className="px-2.5 py-1 rounded-lg bg-emerald-950 border border-emerald-500/40 text-emerald-200 font-bold">
@@ -1275,6 +1279,7 @@ export const Game1DoorsWorkspace: React.FC<Game1DoorsWorkspaceProps> = ({
                     </span>
                   )}
                 </div>
+                <Game1TurnOrderStrip round={round} teams={teams} />
                 {activeTurnTeamId && (
                   <span className="px-3 py-1 rounded-lg bg-emerald-500/20 border border-emerald-400 text-emerald-200 font-black">
                     🎯 คิวปัจจุบัน: Team {teams[activeTurnTeamId]?.number} ({teams[activeTurnTeamId]?.name})
@@ -1322,7 +1327,7 @@ export const Game1DoorsWorkspace: React.FC<Game1DoorsWorkspaceProps> = ({
                         key={c.key}
                         type="button"
                         showSpinner={false}
-                        disabled={Boolean(c.isOpened)}
+                        disabled={Boolean(c.isOpened) || Boolean(getPollMinePickBlockReason(round))}
                         onClick={() => submitPollMinePick(activeTurnTeamId, c.key)}
                         className={`py-1.5 rounded-lg font-mono font-black text-xs border transition ${
                           c.isOpened

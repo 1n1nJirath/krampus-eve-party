@@ -464,7 +464,7 @@ export interface RoundConfig {
   lastOpenedDoorKey?: string | null;      // ประตูที่ทีมชนะประมูลเพิ่งเลือกในด่านย่อยที่ 2
   safeRankMin?: number;                   // อันดับต่ำสุดของโซนปลอดภัย (Auto-suggest & editable)
   safeRankMax?: number;                   // อันดับสูงสุดของโซนปลอดภัย (Auto-suggest & editable)
-  snakeDraftOrder?: TeamId[];             // ลำดับคิว Snake Draft (ด่านย่อยที่ 1)
+  snakeDraftOrder?: TeamId[];             // ลำดับเทิร์นทั้งข้อของเกม 1 (ทุกรอบต่อกัน)
   snakeDraftIndex?: number;               // index คิวปัจจุบันใน snakeDraftOrder
   snakeDraftPicks?: Array<{
     teamId: TeamId;
@@ -484,7 +484,7 @@ export interface RoundConfig {
   /** Game 1 Poll Mine Q1/Q2: True when all 7 trap doors were opened ("หลบคำตอบหมด!") */
   pollMineTrapExhausted?: boolean;
   /** Game 1 Poll Mine: Winning team ID when Game 1 concludes */
-  pollMineWinnerTeamId?: TeamId | null;
+  pollMineWinnerTeamIds?: TeamId[] | null;
   /** Game 1 Poll Mine: Latest immediate turn feedback banner */
   pollMineLastFeedback?: {
     teamId: TeamId;
@@ -497,8 +497,6 @@ export interface RoundConfig {
     revived?: boolean;
     eliminated?: boolean;
   } | null;
-  /** Persistent cyclic turn pointer (0..3) carried across Q1 -> Q2 -> Q3 in Game 1 */
-  nextTurnTeamIndex?: number;
   /** Unified Game 1 turn phase: PICKING -> AWAITING_NEXT_TURN -> QUESTION_REVEAL -> GAME1_SUMMARY */
   pollMineTurnPhase?: 'PICKING' | 'AWAITING_NEXT_TURN' | 'QUESTION_REVEAL' | 'GAME1_SUMMARY';
   /** Door key currently spotlighted in AWAITING_NEXT_TURN reveal */
@@ -627,9 +625,19 @@ export interface RoundConfig {
   timerEndAt: number | null;
   timerRemainingMs: number | null; // Used when paused or locked
   isTimerRunning?: boolean;
+  /** Paid extra time: opened when a question's clock runs out, used by at most one team */
+  extraTime?: ExtraTimeState;
   status: RoundStatus;
   rewardsApplied: boolean;
   briefingOpen?: boolean; // Controls whether Rules & Demo modal is visible before round start
+}
+
+export interface ExtraTimeState {
+  /** The question this belongs to, so it never carries over to the next one */
+  questionKey: string;
+  openedAt: number;
+  /** The team that bought the time; null while it is still for sale */
+  teamId: TeamId | null;
 }
 
 export interface TeamSubmission {
@@ -776,6 +784,8 @@ export interface KrampusGameState {
   processedActionIds?: string[];
   /** Host-only per-team 6-char session tokens to prevent URL team spoofing (never broadcast in STATE_SYNC) */
   teamSessionTokens?: Record<TeamId, string>;
+  /** Host switch for token checks. Tokens are kept while it is off, so scanned QR codes stay valid. Unset = on. */
+  teamTokenLockEnabled?: boolean;
   /** Host-only security warning log for rejected/invalid token actions */
   securityWarnings?: SecurityWarningEntry[];
 }
@@ -830,6 +840,7 @@ export type PlayerActionType =
   | 'LMS_BUY_ITEM'
   | 'LMS_MINIGAME_ACTION'
   | 'LMS_USE_JETPACK'
+  | 'BUY_EXTRA_TIME'
   | 'PLAYER_HEARTBEAT';
 
 export interface PlayerActionEvent {
