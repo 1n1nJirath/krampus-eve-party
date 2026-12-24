@@ -247,7 +247,8 @@
 }
 .gt-room h2 { font-size: calc(var(--u) * 2.2); line-height: 1.35; }
 .gt-room p { font-size: calc(var(--u) * 1.4); color: #4d3420; }
-.gt-room.is-cleared { color: var(--ink-soft); }
+.gt-lights-out { filter: grayscale(1) brightness(0.8); }
+.gt-room.is-cleared, .gt-room.is-cleared p { color: #211f1d; }
 .gt-room .gt-seal { position: absolute; right: calc(var(--u) * 1.4); top: calc(var(--u) * 5.6); width: calc(var(--u) * 6.4); transform: rotate(12deg); }
 .gt-room.is-next::before {
   content: '';

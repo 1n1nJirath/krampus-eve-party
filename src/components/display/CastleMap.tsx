@@ -236,7 +236,7 @@ const PINES: Array<[x: number, y: number, size: number]> = [
   [188, 491, 0.8],
 ];
 
-const Building: React.FC = () => (
+const Building: React.FC<{ clearedStages: GameStage[] }> = ({ clearedStages }) => (
   <svg viewBox="0 0 580 510" aria-hidden="true" className="gt-map-ink">
     <defs>
       {/* A shaky hand: moves every line by about a pixel */}
@@ -266,7 +266,10 @@ const Building: React.FC = () => (
       <path d="M268 62h44v369h-44z" fill="#b5433a" opacity="0.55" />
       <path d="M273 62v369M307 62v369" stroke="#7d1a16" strokeWidth="1.4" />
       {ROOMS.map((r) => (
-        <path key={r.stage} d={`M${r.x} ${r.y}h${ROOM_W}v${ROOM_H}h-${ROOM_W}z`} fill={r.tint} opacity="0.42" />
+        <g key={r.stage} className={clearedStages.includes(r.stage) ? 'gt-lights-out' : undefined}>
+          <path d={`M${r.x} ${r.y}h${ROOM_W}v${ROOM_H}h-${ROOM_W}z`} fill={FLOOR} />
+          <path d={`M${r.x} ${r.y}h${ROOM_W}v${ROOM_H}h-${ROOM_W}z`} fill={r.tint} opacity="0.42" />
+        </g>
       ))}
 
       {/* Walls: a dark band, then stones laid along it */}
@@ -303,7 +306,11 @@ const Building: React.FC = () => (
 
       {/* Furniture */}
       {ROOMS.map(({ stage, x, y, Drawing }) => (
-        <g key={stage} transform={`translate(${x} ${y})`}>
+        <g
+          key={stage}
+          transform={`translate(${x} ${y})`}
+          className={clearedStages.includes(stage) ? 'gt-lights-out' : undefined}
+        >
           <Drawing />
         </g>
       ))}
@@ -333,8 +340,6 @@ const Building: React.FC = () => (
   </svg>
 );
 
-const StaticBuilding = React.memo(Building);
-
 export const CastleMap: React.FC<{ clearedStages: GameStage[] }> = ({ clearedStages }) => {
   const nextStage = ROOMS_IN_ORDER.find((stage) => !clearedStages.includes(stage));
   return (
@@ -342,7 +347,7 @@ export const CastleMap: React.FC<{ clearedStages: GameStage[] }> = ({ clearedSta
       <Paper w={58} h={51} seed={5} />
       <Nail className="is-left" />
       <Nail className="is-right" />
-      <StaticBuilding />
+      <Building clearedStages={clearedStages} />
       {ROOMS.map((room) => {
         const isCleared = clearedStages.includes(room.stage);
         return (
