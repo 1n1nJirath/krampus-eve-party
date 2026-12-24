@@ -105,6 +105,7 @@ function sanitizeLastManState(
       : [],
     krampusStep: typeof rawLms.krampusStep === 'number' ? rawLms.krampusStep : 0,
     winnerTeamId: rawLms.winnerTeamId ?? null,
+    elfBlockedTeamId: rawLms.elfBlockedTeamId ?? null,
     miseryPullTeamId: rawLms.miseryPullTeamId ?? null,
     miseryEndsAt: rawLms.miseryEndsAt ?? null,
     roundStock:
@@ -401,6 +402,18 @@ export function sanitizeGameState(
     ...raw,
     rosterVersion: typeof raw.rosterVersion === 'number' ? raw.rosterVersion : base.rosterVersion ?? 0,
     teams,
+    elfAuction: raw.elfAuction?.phase
+      ? {
+          // Firebase drops nulls and empty objects, so put them back.
+          phase: raw.elfAuction.phase,
+          current: raw.elfAuction.current ?? null,
+          drawnAt: raw.elfAuction.drawnAt ?? null,
+          price: raw.elfAuction.price ?? 0,
+          leader: raw.elfAuction.leader ?? null,
+          countdownEndsAt: raw.elfAuction.countdownEndsAt ?? null,
+          sales: { ...(raw.elfAuction.sales || {}) },
+        }
+      : null,
     round: sanitizedRound,
     submissions:
       raw.submissions && typeof raw.submissions === 'object' ? { ...raw.submissions } : {},

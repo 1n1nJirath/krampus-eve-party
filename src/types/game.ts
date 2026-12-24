@@ -272,6 +272,8 @@ export interface LastManStandingState {
   part2QuestionOrder?: string[];
   krampusStep: number; // starts 0, +1.5 per Part 2 question
   winnerTeamId: TeamId | null;
+  /** The team Elf To took the hit for in the minigame just revealed. */
+  elfBlockedTeamId?: TeamId | null;
   miseryPullTeamId: TeamId | null;
   miseryEndsAt: number | null;
   roundStock: Record<LastManShopItemId, number>;
@@ -434,6 +436,32 @@ export interface Team {
   members?: TeamMember[];    // Structured playable members (Name + Dept + Year) for Lobby & Admin
   subGm?: TeamMember;        // Non-playing Sub-GM staff for this team
   toyFactoryCurse?: boolean; // Curse from Game 3: -1 heart in Game 4
+  elf?: ElfId;               // Sub-GM won in the auction before the castle
+  elfUsed?: boolean;         // The elf's one-time help is spent
+}
+
+/** The four Sub-GMs that teams bid for: ไอ๊, ออมสิน, เรน, โต้. */
+export type ElfId = 'AI' | 'OMSIN' | 'RAIN' | 'TO';
+
+export interface ElfSale {
+  teamId: TeamId;
+  price: number;
+  /** BID: won it. ELF_PICK: nobody bid, so the elf chose. LAST: the only team left. */
+  how: 'BID' | 'ELF_PICK' | 'LAST';
+}
+
+export interface ElfAuctionState {
+  phase: 'OVERVIEW' | 'DRAWING' | 'BIDDING' | 'SOLD' | 'DONE';
+  /** The elf on the block; null until the first draw. */
+  current: ElfId | null;
+  /** When the current elf was drawn, so every screen plays the same draw. */
+  drawnAt: number | null;
+  /** Highest bid so far, 0 before the first one. */
+  price: number;
+  leader: TeamId | null;
+  /** End of the 5-second call, or null while the Host has not started it. */
+  countdownEndsAt: number | null;
+  sales: Partial<Record<ElfId, ElfSale>>;
 }
 
 export interface ChoiceOption {
@@ -614,7 +642,9 @@ export interface RoundConfig {
   /** Sequential Finale reveal step (0 = suspense lineup, 1 = #4 WASTED, 2 = #3 WASTED, 3 = #2 WASTED, 4 = #1 CHAMPION) */
   finaleRevealStep?: number;
   /** Post-Registration Intro Sequence: Slide 1 ('MANSION') -> Slide 2 Single Game Hub ('HALL') */
-  introStep?: 'MANSION' | 'HALL';
+  introStep?: 'AUCTION' | 'MANSION' | 'HALL';
+  /** Game 2: the team whose loss on this question Elf Omsin halved. */
+  elfHalfLossTeamId?: TeamId | null;
   yearPenaltyPerDiff: number; // Coins lost per 1 year off (e.g. 50 or 150)
   yearFastestBonus: number;   // Bonus coins for closest/fastest
   activeTeamId?: TeamId;      // For Quixort live action team on stage
@@ -642,6 +672,8 @@ export interface ExtraTimeState {
   openedAt: number;
   /** The team that bought the time; null while it is still for sale */
   teamId: TeamId | null;
+  /** Paid for by Elf Rain */
+  isFree?: boolean;
 }
 
 export interface TeamSubmission {
@@ -777,6 +809,8 @@ export interface KrampusGameState {
   soundboardCue?: SoundboardCue | null;
   krampusAlertMessage: string | null;
   teams: Record<TeamId, Team>;
+  /** Elf auction before the castle; its sales decide what each team starts Game 1 with. */
+  elfAuction?: ElfAuctionState | null;
   round: RoundConfig;
   submissions: Partial<Record<TeamId, TeamSubmission>>;
   buzzerQueue: BuzzerEntry[];
@@ -845,6 +879,7 @@ export type PlayerActionType =
   | 'LMS_MINIGAME_ACTION'
   | 'LMS_USE_JETPACK'
   | 'BUY_EXTRA_TIME'
+  | 'ELF_BID'
   | 'PLAYER_HEARTBEAT';
 
 export interface PlayerActionEvent {

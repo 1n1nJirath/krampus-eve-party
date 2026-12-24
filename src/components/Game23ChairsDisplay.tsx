@@ -483,8 +483,10 @@ export const Game23ChairsDisplay: React.FC<Game23ChairsDisplayProps> = ({
                   <div className="relative z-20 flex items-end justify-center gap-0.5 -mb-5 pointer-events-none">
                     {seatedTeamIds.map((tid) => {
                       const team = teams[tid];
+                      const teamDelta =
+                        delta < 0 && tid === round.elfHalfLossTeamId ? delta / 2 : delta;
                       const deltaText =
-                        `${delta > 0 ? 'ได้' : 'เสีย'} ${Math.abs(delta).toLocaleString()} ฿`;
+                        `${teamDelta > 0 ? 'ได้' : 'เสีย'} ${Math.abs(teamDelta).toLocaleString()} ฿`;
                       return (
                         <div
                           key={tid}

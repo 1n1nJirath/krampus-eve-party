@@ -10,6 +10,7 @@ import {
   EXTRA_TIME_PRICE,
   EXTRA_TIME_SECONDS,
   getExtraTimeBlock,
+  getExtraTimePrice,
   getExtraTimeRunningTeam,
   getExtraTimeWindowMs,
 } from '../../logic/extraTime';
@@ -254,7 +255,8 @@ export const ShowDirectorBar: React.FC<ShowDirectorBarProps> = ({
         <div className="flex flex-wrap items-center gap-2 rounded-xl bg-emerald-950/60 border border-emerald-500/50 px-3 py-2 text-xs font-black text-emerald-200">
           {extraTimeBuyer ? (
             <span>
-              💰 Team {state.teams[extraTimeBuyer].number} ซื้อเวลาแล้ว (-{EXTRA_TIME_PRICE} ฿)
+              💰 Team {state.teams[extraTimeBuyer].number} ซื้อเวลาแล้ว (
+              {round.extraTime?.isFree ? 'ฟรี ใช้เอลฟ์เรน' : `-${EXTRA_TIME_PRICE} ฿`})
               ตอบได้ทีมเดียว
             </span>
           ) : (
@@ -271,6 +273,7 @@ export const ShowDirectorBar: React.FC<ShowDirectorBarProps> = ({
                   className="min-h-[32px] px-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer"
                 >
                   ซื้อแทน Team {state.teams[tid].number}
+                  {getExtraTimePrice(state, tid) === 0 && ' (ฟรี)'}
                 </button>
               ))}
               {extraTimeTeams.length === 0 && <span>ไม่มีกลุ่มที่ซื้อได้</span>}

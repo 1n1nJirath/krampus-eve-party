@@ -2,9 +2,9 @@ import React, { useEffect, useState } from 'react';
 import { useGame } from '../context/GameContext';
 import { getDisplayTeamLabel } from '../logic/adminFlowLogic';
 import {
-  EXTRA_TIME_PRICE,
   EXTRA_TIME_SECONDS,
   getExtraTimeBlock,
+  getExtraTimePrice,
   getExtraTimeRunningTeam,
   getExtraTimeWindowMs,
 } from '../logic/extraTime';
@@ -39,8 +39,8 @@ export const ExtraTimeBuyCard: React.FC<{ teamId: TeamId }> = ({ teamId }) => {
         className={`kp-inset px-4 py-2.5 text-center text-sm font-black ${isMine ? 'kp-good' : ''}`}
       >
         {isMine
-          ? `⏱️ ซื้อเวลามาแล้ว${secondsLeft === null ? '' : ` เหลือ ${secondsLeft} วิ`} รีบตอบเร็ว!`
-          : `🔒 ${getDisplayTeamLabel(teams[buyer])} ซื้อเวลาไปแล้ว รอดูเฉลยเถอะ`}
+          ? `⏱️ ${extra?.isFree ? 'เอลฟ์เรนหาเวลามาให้แล้ว' : 'ซื้อเวลามาแล้ว'}${secondsLeft === null ? '' : ` เหลือ ${secondsLeft} วิ`} รีบตอบเร็ว!`
+          : `🔒 ${getDisplayTeamLabel(teams[buyer])} ${extra?.isFree ? 'ใช้เอลฟ์เรนเพิ่มเวลา' : 'ซื้อเวลา'}ไปแล้ว รอดูเฉลยเถอะ`}
       </div>
     );
   }
@@ -50,6 +50,7 @@ export const ExtraTimeBuyCard: React.FC<{ teamId: TeamId }> = ({ teamId }) => {
   const block = getExtraTimeBlock(state, teamId, nowMs);
   if (block && block !== 'EXTRA_TIME_NOT_ENOUGH_COINS') return null;
 
+  const price = getExtraTimePrice(state, teamId);
   const isPending = Object.values(pendingActions).some(
     (p) => p.teamId === teamId && p.type === 'BUY_EXTRA_TIME'
   );
@@ -74,11 +75,11 @@ export const ExtraTimeBuyCard: React.FC<{ teamId: TeamId }> = ({ teamId }) => {
 
         {block ? (
           <div className="kp-inset text-center font-black text-sm py-3">
-            เงินไม่พอนี่ ต้องมี {EXTRA_TIME_PRICE} ฿ (พวกเจ้ามี {teams[teamId].coins.toLocaleString()} ฿)
+            เงินไม่พอนี่ ต้องมี {price} ฿ (พวกเจ้ามี {teams[teamId].coins.toLocaleString()} ฿)
           </div>
         ) : isPending ? (
           <div className="kp-inset text-center font-black text-sm py-3">
-            กำลังจ่ายเงินให้ข้า...
+            {price ? 'กำลังจ่ายเงินให้ข้า...' : 'เอลฟ์เรนกำลังไปหยิบเวลามาให้...'}
           </div>
         ) : confirming ? (
           <div className="flex gap-2">
@@ -94,7 +95,7 @@ export const ExtraTimeBuyCard: React.FC<{ teamId: TeamId }> = ({ teamId }) => {
               onClick={() => buyExtraTime(teamId)}
               className="kp-cta flex-[2] min-h-[52px] font-black"
             >
-              เอาเลย! จ่าย {EXTRA_TIME_PRICE} ฿
+              {price ? `เอาเลย! จ่าย ${price} ฿` : 'เอาเลย! ฟรีครั้งเดียว'}
             </button>
           </div>
         ) : (
@@ -103,7 +104,9 @@ export const ExtraTimeBuyCard: React.FC<{ teamId: TeamId }> = ({ teamId }) => {
             onClick={() => setConfirming(true)}
             className="kp-cta w-full min-h-[52px] font-black text-lg"
           >
-            จ่าย {EXTRA_TIME_PRICE} ฿ ซื้อเวลา {EXTRA_TIME_SECONDS} วิ
+            {price
+              ? `จ่าย ${price} ฿ ซื้อเวลา ${EXTRA_TIME_SECONDS} วิ`
+              : `ให้เอลฟ์เรนเพิ่มเวลา ${EXTRA_TIME_SECONDS} วิ ฟรี`}
           </button>
         )}
       </div>

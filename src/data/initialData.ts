@@ -83,7 +83,7 @@ export function getChronoSliderStep(netTraps: number): 1 | 2 | 5 | 10 {
   return 1;
 }
 
-export function scoreChronoTeam(
+function scoreChronoGuess(
   round: RoundConfig,
   tid: TeamId,
   guessedYear: number,
@@ -157,6 +157,22 @@ export function scoreChronoTeam(
       ? `🩸 คืนเลือดเดือด! พลาดไป ${diff} เสีย ${penalty.toLocaleString()} ฿`
       : `💥 พลาดไป ${diff} เสีย ${penalty.toLocaleString()} ฿`,
     netTraps,
+  };
+}
+
+export function scoreChronoTeam(
+  round: RoundConfig,
+  tid: TeamId,
+  guessedYear: number,
+  maxDiffAmongSubmitted: number
+): { diff: number; delta: number; label: string; netTraps: number } {
+  const scored = scoreChronoGuess(round, tid, guessedYear, maxDiffAmongSubmitted);
+  if (round.elfHalfLossTeamId !== tid || scored.delta >= 0) return scored;
+  const delta = scored.delta / 2;
+  return {
+    ...scored,
+    delta,
+    label: `🧝 เอลฟ์ออมสินช่วย! พลาดไป ${scored.diff} เสียแค่ ${Math.abs(delta).toLocaleString()} ฿`,
   };
 }
 

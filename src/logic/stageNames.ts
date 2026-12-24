@@ -3,6 +3,8 @@
  * Admin screens keep plain room numbers instead.
  */
 
+export const ELF_AUCTION_LABEL = 'ลานประมูลเอลฟ์';
+
 const ROOM1 = 'โถงสิบสองประตู';
 const ROOM1_ROUNDS = ['เคาะเบา ๆ ก่อนนะ', 'ประตูเริ่มหิวแล้ว', 'ไฟใกล้หมดแล้วนะ~'] as const;
 

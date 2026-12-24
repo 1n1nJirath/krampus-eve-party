@@ -13,6 +13,7 @@ const UNDO_TRANSPARENT_ACTIONS = new Set<PlayerActionEvent['type']>([
   'PLACE_CHRONO_TRAPS',
   'CLAIM_CHRONO_YEAR',
   'TOY_SABOTEUR_SORT',
+  'ELF_BID',
 ]);
 
 export function isUndoTransparentAction(event: PlayerActionEvent): boolean {
