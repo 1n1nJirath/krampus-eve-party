@@ -1014,7 +1014,7 @@ export const Game3ToyFactoryDisplay: React.FC<Game3ToyFactoryDisplayProps> = ({
             </div>
           ) : (
             <div className="text-sm md:text-lg font-bold text-[#F3E8D2]">
-              ถูกข้าให้ช่องละ 50 ฿ ผิดข้าหักช่องละ 100 ฿ · ผิดเกิน 3 ช่อง ข้าสาปทีมถือคำตอบ!
+              ถูกช่องละ 50 ฿ ผิดข้าก็หักช่องละ 50 ฿ · ผิดเกิน 3 ช่อง ข้าสาปทีมถือคำตอบ!
             </div>
           )}
         </footer>

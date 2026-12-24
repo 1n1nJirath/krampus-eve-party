@@ -226,12 +226,13 @@ describe('Suite 4: Game 3 — THE TOY FACTORY (Blind Box + 60s Memorize + Clock 
 
   it.each([
     { wrong: 0, sorting: 800, holding: 300, cursed: false },
-    { wrong: 1, sorting: 450, holding: 300, cursed: false },
-    { wrong: 2, sorting: 300, holding: 300, cursed: false },
-    { wrong: 3, sorting: 150, holding: 0, cursed: false },
-    { wrong: 4, sorting: 0, holding: 0, cursed: true },
-    { wrong: 5, sorting: -150, holding: 0, cursed: true },
-  ])('pays 50 per correct slot, takes 100 per wrong one, and pays the holding team up to 2 wrong ($wrong wrong)', (c) => {
+    { wrong: 1, sorting: 500, holding: 300, cursed: false },
+    { wrong: 2, sorting: 400, holding: 300, cursed: false },
+    { wrong: 3, sorting: 300, holding: 0, cursed: false },
+    { wrong: 4, sorting: 200, holding: 0, cursed: true },
+    { wrong: 6, sorting: 0, holding: 0, cursed: true },
+    { wrong: 8, sorting: -200, holding: 0, cursed: true },
+  ])('pays 50 per correct slot, takes 50 per wrong one, and pays the holding team up to 2 wrong ($wrong wrong)', (c) => {
     const state = makeJudgedState(c.wrong);
     expect(applyToyFactoryFinalize(state)).toBe(true);
     expect(state.round.toyFactory!.phase).toBe('ROUND_SUMMARY');
