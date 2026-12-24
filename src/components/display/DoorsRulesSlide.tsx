@@ -1,6 +1,5 @@
 import React from 'react';
 import { KRAMPUS_SPRITES } from '../../utils/krampusSprites';
-import { Hoof } from './CastleMap';
 import {
   DoorChains,
   DoorDefs,
@@ -12,7 +11,7 @@ import {
   HallWall,
 } from './doorArt';
 import { RoomKicker } from './DoorsRoomDisplay';
-import { Nail, Paper } from './gateParts';
+import { Hoof, Nail, Paper } from './gateParts';
 
 export interface DoorsRoomRules {
   breadcrumb?: string;

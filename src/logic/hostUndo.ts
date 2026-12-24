@@ -9,6 +9,7 @@ import { applyPlayerAction } from './syncLogic';
 const UNDO_TRANSPARENT_ACTIONS = new Set<PlayerActionEvent['type']>([
   'SUBMIT_ANSWER',
   'REGISTER_TEAM',
+  'KNOCK_MANSION_DOOR',
   'PRESS_BUZZER',
   'PLACE_CHRONO_TRAPS',
   'CLAIM_CHRONO_YEAR',

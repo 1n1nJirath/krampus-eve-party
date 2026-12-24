@@ -907,6 +907,7 @@ function toCastleFront(prev: KrampusGameState): KrampusGameState {
       ...prev.round,
       gameStage: 'WORLD_MAP',
       introStep: 'MANSION',
+      doorKnocks: undefined,
       status: 'IDLE',
       title: 'บทนำ · คืนคริสต์มาสอีฟ',
       subtitle: 'เด็กดื้อ 4 แก๊ง หลงมาเจอคฤหาสน์กลางหิมะ',
@@ -970,6 +971,7 @@ interface GameContextValue {
     options?: { force?: boolean }
   ) => void;
   clearTeamSubmission: (teamId: TeamId) => void;
+  knockMansionDoor: (teamId: TeamId) => void;
   pressTeamBuzzer: (teamId: TeamId) => void;
 
   // GM Round Actions
@@ -2895,6 +2897,11 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       });
     },
     [commitState]
+  );
+
+  const knockMansionDoor = useCallback(
+    (teamId: TeamId) => dispatchPlayerAction('KNOCK_MANSION_DOOR', teamId),
+    [dispatchPlayerAction]
   );
 
   const pressTeamBuzzer = useCallback(
@@ -5174,6 +5181,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         ...prev.round,
         gameStage: 'WORLD_MAP',
         introStep: 'HALL',
+        doorKnocks: undefined,
         status: 'IDLE',
         title: 'บทนำ · ห้องโถงใหญ่',
         subtitle: 'ยินดีต้อนรับสู่คฤหาสน์ของข้า~',
@@ -6781,6 +6789,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         registerTeam,
         submitTeamAnswer,
         clearTeamSubmission,
+        knockMansionDoor,
         pressTeamBuzzer,
         startMansionGame,
         openMansionHall,

@@ -23,6 +23,7 @@ import { ELF_POWERS, getElfGame } from './elfPowers';
 import { EXTRA_TIME_PRICE, getExtraTimeRunningTeam } from './extraTime';
 import { getGame2SubRoundPhases, resolveCurrentGame2Phase } from './game2Phases';
 import { GREED_TAX_AFTER_ROUND } from './lastManLogic';
+import { getKnocks } from './mansionDoor';
 import { isPollMineWaitMode } from './pollMine';
 import {
   ELF_AUCTION_LABEL,
@@ -205,8 +206,10 @@ function getMapStep(state: KrampusGameState): Step {
       stress: [
         '3 ด่านแรก เก็บเงินให้ได้มากที่สุด',
         'ด่านสุดท้าย ใช้เงินแลกขั้นบันได ใครรวยได้เริ่มสูงกว่า',
+        'ให้เอลฟ์ของทุกแก๊งกดเคาะประตูบนมือถือ',
       ],
-      next: 'เปิดประตูคฤหาสน์ เข้าแผนที่',
+      waitingFor: TEAM_ORDER.filter((tid) => !getKnocks(state.round, tid)),
+      next: 'เปิดประตูคฤหาสน์ ขึ้นเลื่อนไปดูแผนที่',
     };
   }
   const nextRoom = ROOM_OF_STAGE.find(([stage]) => !state.clearedStages?.includes(stage));
@@ -668,7 +671,7 @@ function getPlace(state: KrampusGameState): Pick<McCue, 'stop' | 'place' | 'prog
       if (round.introStep === 'AUCTION') return { stop: 0, place: ELF_AUCTION_LABEL };
       return {
         stop: Math.min(4, 1 + (state.clearedStages?.length ?? 0)),
-        place: round.introStep === 'MANSION' ? 'หน้าคฤหาสน์' : 'แผนที่คฤหาสน์',
+        place: round.introStep === 'MANSION' ? 'หน้าคฤหาสน์' : 'แผนที่ดินแดนครามปุส',
       };
     case 'POLL_MINE': {
       const n =

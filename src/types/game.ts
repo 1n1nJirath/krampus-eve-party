@@ -652,6 +652,8 @@ export interface RoundConfig {
   finaleRevealStep?: number;
   /** Post-Registration Intro Sequence: Slide 1 ('MANSION') -> Slide 2 Single Game Hub ('HALL') */
   introStep?: 'AUCTION' | 'MANSION' | 'HALL';
+  /** How many times each gang has knocked on the mansion's front door */
+  doorKnocks?: Partial<Record<TeamId, number>>;
   /** Game 2: the team whose loss on this question Elf Omsin halved. */
   elfHalfLossTeamId?: TeamId | null;
   /** The page with every team's elf power for this game is up */
@@ -894,6 +896,7 @@ export type PlayerActionType =
   | 'LMS_MINIGAME_ACTION'
   | 'LMS_USE_JETPACK'
   | 'BUY_EXTRA_TIME'
+  | 'KNOCK_MANSION_DOOR'
   | 'PLAYER_HEARTBEAT';
 
 export interface PlayerActionEvent {

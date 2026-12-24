@@ -99,6 +99,8 @@ import { usePhoneCues } from '../utils/usePhoneCues';
 import { useStairsShow } from '../utils/useStairsShow';
 import { isDoneForNow } from '../logic/phoneCueLogic';
 import { useDoorKnock, useHeldValue } from '../utils/useDoorKnock';
+import { useJourney } from '../utils/useJourney';
+import { JourneyPhone } from '../components/play/JourneyPhone';
 import { DareVotePhone } from '../components/play/DareVotePhone';
 import { MobileMansionDoorButton } from '../components/MansionDoorCard';
 import { GiftBox, pickBoxColor } from '../components/manor/GiftBox';
@@ -108,8 +110,10 @@ import { ELF_BLOCKED_HEART_TEXT, getShownMoney } from '../logic/elfAuction';
 import { ExtraTimeBuyCard } from '../components/ExtraTimeBuyCard';
 import { Game3PayoutTable } from '../components/Game3PayoutTable';
 import { Game3SaboteurSortBoard } from '../components/Game3SaboteurSortBoard';
+import { KnockDoorPhone } from '../components/play/KnockDoorPhone';
 import { CHRONO_EVENT_ICONS, RoomIcon } from '../components/play/RoomIcon';
 import { getPlayRoom } from '../components/play/playRoom';
+import { getKnocks, isAtMansionDoor } from '../logic/mansionDoor';
 import { Dice3DCube } from '../components/Dice3DCube';
 import { GAME4_ASSETS } from '../config/game4Assets';
 import { useScreenWakeLock } from '../utils/useScreenWakeLock';
@@ -135,6 +139,7 @@ export const TeamController: React.FC = () => {
     getAuthoritativeNow,
     registerTeam,
     submitTeamAnswer,
+    knockMansionDoor,
     pressTeamBuzzer,
     bailoutNiceShield,
     submitSnakeDraftPick,
@@ -239,6 +244,7 @@ export const TeamController: React.FC = () => {
   const [rulesDrawerOpen, setRulesDrawerOpen] = useState<boolean>(false);
   // Money, torches and hearts must not give away a result before the big screen shows it
   const isDoorKnock = useDoorKnock(round);
+  const journey = useJourney(state);
   const isDareShow = useDareShow(round);
   const isStairsShow = Boolean(useStairsShow(round, teams)?.isRunning);
   const shownLms = useHeldValue(
@@ -551,7 +557,8 @@ export const TeamController: React.FC = () => {
           p.type !== 'SUBMIT_ANSWER' &&
           p.type !== 'PLACE_CHRONO_TRAPS' &&
           p.type !== 'CLAIM_CHRONO_YEAR' &&
-          p.type !== 'PRESS_BUZZER'
+          p.type !== 'PRESS_BUZZER' &&
+          p.type !== 'KNOCK_MANSION_DOOR'
       ) || null,
     [teamPendingActions]
   );
@@ -1067,6 +1074,15 @@ export const TeamController: React.FC = () => {
     );
   }
 
+  if (journey) {
+    return (
+      <div data-room="gate" className="kp min-h-[100dvh] w-full flex flex-col p-4 select-none">
+        <RoomWall />
+        <JourneyPhone clearedStages={state.clearedStages || []} journey={journey} />
+      </div>
+    );
+  }
+
   const team = teams?.[selectedTeamId];
   const shownMoney = purse.money;
   if (!team) return null;
@@ -1509,8 +1525,17 @@ export const TeamController: React.FC = () => {
           </div>
         )}
 
-        {/* Waiting / Ready Overlay if in LOBBY, WORLD_MAP, or Round is IDLE */}
-        {(round.gameStage === 'LOBBY' || round.gameStage === 'WORLD_MAP') && (
+        {/* Waiting at the mansion's door, then in front of the map */}
+        {isAtMansionDoor(round) && (
+          <KnockDoorPhone
+            knocks={getKnocks(round, selectedTeamId)}
+            onKnock={() => knockMansionDoor(selectedTeamId)}
+          />
+        )}
+        {round.gameStage === 'WORLD_MAP' && !isAtMansionDoor(round) && (
+          <JourneyPhone clearedStages={state.clearedStages || []} journey={null} />
+        )}
+        {round.gameStage === 'LOBBY' && (
           <div className="kp-board flex-1 flex flex-col items-center justify-center kp-ink p-6 text-center my-2 space-y-4">
             <TeamSouthParkAvatar slotNumber={team.number} className="w-28 h-28" />
             <div className="kp-tag kp-good inline-flex items-center gap-1.5 px-4 py-1.5 font-manor-display font-bold text-sm">
@@ -1527,9 +1552,7 @@ export const TeamController: React.FC = () => {
               <p className="text-xs kp-dim font-bold mt-1">“{team.motto}”</p>
             </div>
             <p className="kp-inset text-sm kp-ink font-bold px-4 py-2">
-              {round.gameStage === 'LOBBY'
-                ? 'รออยู่หน้าประตูก่อน เดี๋ยวข้าเปิดให้...'
-                : 'เข้ามาแล้วสินะ เงยหน้าดูจอใหญ่ ข้ากำลังเลือกห้องให้~'}
+              รออยู่หน้าประตูก่อน เดี๋ยวข้าเปิดให้...
             </p>
             {!state.isProfileLocked && (
               <button
