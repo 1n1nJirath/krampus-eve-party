@@ -182,7 +182,7 @@ export const AdminTopBar: React.FC<AdminTopBarProps> = ({
           <button
             type="button"
             onClick={handleMapShortcut}
-            title="กลับแผนที่คฤหาสน์ 4 ห้อง (ไม่ลบคะแนนแก๊ง)"
+            title="กลับแผนที่ (ไม่ลบคะแนนแก๊ง)"
             className={`min-h-[38px] px-2.5 rounded-xl border text-xs font-black flex items-center gap-1 cursor-pointer transition ${
               confirmMapUntil > Date.now()
                 ? 'bg-rose-600 text-white border-rose-300 animate-pulse'

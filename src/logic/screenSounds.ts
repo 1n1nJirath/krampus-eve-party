@@ -2,6 +2,7 @@ import type { KrampusGameState, RoundConfig, TeamId } from '../types/game';
 import type { PlayOptions, SfxName } from '../utils/sound';
 import { TEAM_ORDER } from '../data/initialData';
 import { shouldShowQuestionOnPlayerScreen } from './adminFlowLogic';
+import { getJourney } from './journey';
 import { DOOR_AJAR_MS, getKnocks, haveAllKnocked, isAtMansionDoor } from './mansionDoor';
 
 export interface ScreenSound extends PlayOptions {
@@ -15,6 +16,9 @@ const AFTER_RESULT_MS = AFTER_REVEAL_MS + 1900;
 
 /** Every gang has its own fist. */
 const KNOCK_RATES: Record<TeamId, number> = { team1: 1, team2: 1.08, team3: 0.94, team4: 0.88 };
+
+/** Sleigh bells on the road, and what is heard on arrival, by place. */
+const JOURNEY_SOUNDS = ['journey-doors', 'journey-cinema', 'journey-toys', 'journey-gallows'] as const;
 
 export type RoomFlavour = 'doors' | 'cinema' | 'toys' | 'gallows' | 'stairs';
 
@@ -61,6 +65,8 @@ export function getScreenSounds(prev: KrampusGameState, next: KrampusGameState):
       if (b.introStep === 'MANSION') return [{ name: 'mansion-gate' }];
       if (a.gameStage === 'WORLD_MAP') return [{ name: 'mansion-enter' }];
     }
+    const journey = getJourney(a.gameStage, b.gameStage);
+    if (journey) return [{ name: JOURNEY_SOUNDS[journey.to - 1] }];
     if (a.gameStage !== b.gameStage) return [{ name: 'scene' }];
   }
   if (isAtMansionDoor(b)) {

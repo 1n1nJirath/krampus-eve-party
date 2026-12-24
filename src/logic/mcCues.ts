@@ -203,7 +203,7 @@ function getMapStep(state: KrampusGameState): Step {
         'ให้เอลฟ์ของทุกแก๊งกดเคาะประตูบนมือถือ',
       ],
       waitingFor: TEAM_ORDER.filter((tid) => !getKnocks(state.round, tid)),
-      next: 'เปิดประตูคฤหาสน์ เข้าแผนที่',
+      next: 'เปิดประตูคฤหาสน์ ขึ้นเลื่อนไปดูแผนที่',
     };
   }
   const nextRoom = ROOM_OF_STAGE.find(([stage]) => !state.clearedStages?.includes(stage));
@@ -665,7 +665,7 @@ function getPlace(state: KrampusGameState): Pick<McCue, 'stop' | 'place' | 'prog
       if (round.introStep === 'AUCTION') return { stop: 0, place: ELF_AUCTION_LABEL };
       return {
         stop: Math.min(4, 1 + (state.clearedStages?.length ?? 0)),
-        place: round.introStep === 'MANSION' ? 'หน้าคฤหาสน์' : 'แผนที่คฤหาสน์',
+        place: round.introStep === 'MANSION' ? 'หน้าคฤหาสน์' : 'แผนที่ดินแดนครามปุส',
       };
     case 'POLL_MINE': {
       const n =

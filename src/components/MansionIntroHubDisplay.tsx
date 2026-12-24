@@ -1,12 +1,11 @@
 import React from 'react';
 import { GameStage, RoundConfig, Team, TeamId } from '../types/game';
 import { TEAM_ORDER } from '../data/initialData';
-import { MANOR_ASSETS } from '../config/manorAssets';
 import { KRAMPUS_SPRITES } from '../utils/krampusSprites';
 import { getDisplayTeamLabel } from '../logic/adminFlowLogic';
 import { getKnocks } from '../logic/mansionDoor';
 import { getTeamCharSrc } from '../utils/teamCharacter';
-import { CastleMap, Hoof } from './display/CastleMap';
+import { JourneyMap } from './display/JourneyMap';
 import { MansionPorch } from './display/MansionPorch';
 import { ManorScene, Nail, Paper, Snowfall } from './display/gateParts';
 
@@ -17,10 +16,8 @@ interface MansionIntroHubDisplayProps {
 }
 
 const HUB_LINES = [
-  'คืนนี้พวกเจ้าต้องผ่าน 4 ห้อง',
-  '3 ห้องแรก กอบโกยเงินไปให้เต็มที่',
-  'ห้องสุดท้าย เอาเงินมาแลกขั้นบันได',
-  'ใครถึงบัลลังก์ข้าก่อน ชนะ!',
+  '3 ที่แรก กอบโกยเงินไปให้เต็มที่',
+  'ที่สุดท้าย เอาเงินมาแลกขั้นบันได ใครถึงบัลลังก์ข้าก่อน ชนะ!',
 ];
 
 export const MansionIntroHubDisplay: React.FC<MansionIntroHubDisplayProps> = ({
@@ -66,36 +63,19 @@ export const MansionIntroHubDisplay: React.FC<MansionIntroHubDisplayProps> = ({
     );
   }
 
-  /* INTRO SLIDE 2 = THE ONLY GAME HUB: Krampus's own map of the four rooms */
+  /* INTRO SLIDE 2 = THE ONLY GAME HUB: Krampus's land, with a road to the four places */
   return (
-    <div className="fixed inset-0 z-20 select-none overflow-hidden bg-[#120d0d]">
-      <div aria-hidden="true" className="gt-scene">
-        <img src={MANOR_ASSETS.backgrounds.worldMap} alt="" />
-        <div
-          className="gt-shade"
-          style={{ background: 'linear-gradient(90deg, rgba(14,6,8,0.72), rgba(14,6,8,0.5))' }}
-        />
-      </div>
-      <div className="gt">
-        <div className="gt-hub-side">
-          <div className="gt-hub-kicker">บทนำ ห้องโถงใหญ่</div>
-          <h1>
-            ยินดีต้อนรับ
-            <br />
-            สู่คฤหาสน์ของข้า~
-          </h1>
-          <ul>
-            {HUB_LINES.map((line) => (
-              <li key={line}>
-                <Hoof />
-                {line}
-              </li>
-            ))}
-          </ul>
+    <div className="fixed inset-0 z-20 select-none overflow-hidden bg-[#0c0818]">
+      <div className="jm jm-hub">
+        <JourneyMap clearedStages={clearedStages} />
+        <Snowfall />
+        <div className="jm-words">
+          <h1>ยินดีต้อนรับสู่ดินแดนของข้า~</h1>
+          {HUB_LINES.map((line) => (
+            <p key={line}>{line}</p>
+          ))}
         </div>
-        <img src={KRAMPUS_SPRITES.lantern} alt="ครามปุส" className="mn-float gt-hub-host" />
-
-        <CastleMap clearedStages={clearedStages} />
+        <img src={KRAMPUS_SPRITES.lantern} alt="ครามปุส" className="mn-float jm-host" />
       </div>
     </div>
   );

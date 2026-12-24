@@ -58,6 +58,8 @@ import { MansionIntroHubDisplay } from '../components/MansionIntroHubDisplay';
 import { SafeActionButton } from '../components/SafeActionButton';
 import { PollMineDoorRevealOverlay } from '../components/PollMineDoorRevealOverlay';
 import { useDoorKnock } from '../utils/useDoorKnock';
+import { useJourney } from '../utils/useJourney';
+import { JourneyRide } from '../components/display/JourneyRide';
 import { useStairsShow } from '../utils/useStairsShow';
 import { getStairsMusic } from '../logic/stairsShow';
 import { DoorsRoomDisplay } from '../components/display/DoorsRoomDisplay';
@@ -165,6 +167,7 @@ export const ProjectorDisplay: React.FC = () => {
   useScreenSounds(state);
 
   const isDoorKnock = useDoorKnock(round);
+  const journey = useJourney(state);
   const stairsShow = useStairsShow(round, teams);
   const bgmCue = getBgmCue(
     state,
@@ -601,6 +604,7 @@ export const ProjectorDisplay: React.FC = () => {
       style={{ '--display-root-size': zoomCssScale } as React.CSSProperties}
       className="display-4k-stage w-screen h-screen bg-[#2B2238] text-[#FFF6EA] relative overflow-hidden select-none flex items-center justify-center"
     >
+      {journey && <JourneyRide journey={journey} clearedStages={state.clearedStages || []} />}
     <div
       className={`w-full h-full max-w-[177.78vh] max-h-[56.25vw] aspect-video flex flex-col justify-between bg-[#2B2238] text-[#FFF6EA] relative overflow-hidden border-x border-[#4A3D5E]/60 ${
         effectiveDisplayMode === 'tv' ? 'display-overscan-safe' : ''

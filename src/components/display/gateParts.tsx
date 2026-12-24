@@ -74,6 +74,16 @@ export const Nail: React.FC<{ className?: string }> = ({ className = '' }) => (
   <span aria-hidden="true" className={`gt-nail ${className}`} />
 );
 
+/** Krampus's hoof print, used as a bullet. */
+const HOOF =
+  'M-.08-.78C-.36-.66-.6-.2-.5.3c.06.26.38.24.42 0zM.08-.78C.36-.66.6-.2.5.3c-.06.26-.38.24-.42 0zM-.34.62a.13.17 0 1 0 .01 0zM.34.62a.13.17 0 1 0 .01 0z';
+
+export const Hoof: React.FC = () => (
+  <svg viewBox="-0.9 -0.9 1.8 1.9" aria-hidden="true">
+    <path d={HOOF} fill="currentColor" />
+  </svg>
+);
+
 const FLAKES = (() => {
   const rand = makeRandom(3);
   return Array.from({ length: 36 }, (_, i) => {
