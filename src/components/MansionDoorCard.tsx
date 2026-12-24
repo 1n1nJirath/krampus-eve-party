@@ -319,7 +319,7 @@ function renderSplitAppLabel(label: string) {
     return (
       <>
         <span className="block">{line1}</span>
-        <span className="block text-[13px] font-medium text-[#E6D8C6]/85 whitespace-nowrap">
+        <span className="block text-[13px] font-medium opacity-80 whitespace-nowrap">
           {line2}
         </span>
       </>
@@ -329,7 +329,7 @@ function renderSplitAppLabel(label: string) {
 }
 
 /**
- * Mobile /play Full-Width Row Choice Button (Design Draft 1 #3B2430 + #F6C76A).
+ * Mobile /play full-width answer row, drawn as a door plank (see playRooms.css).
  */
 export const MobileMansionDoorButton: React.FC<MobileMansionDoorButtonProps> = ({
   doorKey,
@@ -365,27 +365,19 @@ export const MobileMansionDoorButton: React.FC<MobileMansionDoorButtonProps> = (
       type="button"
       disabled={disabled || isOpened || isPickedLocked}
       onClick={onClick}
-      className={`w-full min-h-[64px] rounded-2xl px-4 py-3 text-left transition-all active:scale-[0.98] flex items-center gap-3 touch-manipulation ${
+      className={`kp-choice kp-plank w-full min-h-[64px] pl-5 pr-4 py-3 text-left transition-all flex items-center gap-3 touch-manipulation ${
         isOpened
-          ? isSafe
-            ? 'bg-emerald-950/75 ring-2 ring-emerald-400/70 opacity-80 cursor-not-allowed'
-            : 'bg-red-950/75 ring-2 ring-red-400/70 opacity-80 cursor-not-allowed'
+          ? `is-open ${isSafe ? 'kp-good' : 'kp-bad'} cursor-not-allowed`
           : isPickedLocked
-          ? 'bg-[#2B2238] ring-2 ring-[#F6C76A]/60 opacity-75 cursor-not-allowed'
+          ? 'is-off cursor-not-allowed'
           : isSelected
-          ? 'bg-[#4A2535] ring-2 ring-[#F6C76A] shadow-[0_0_20px_rgba(246,199,106,0.35)]'
-          : 'bg-[#3B2430] ring-2 ring-[#4A3D5E] hover:ring-[#F6C76A]/80'
+          ? 'is-on'
+          : ''
       }`}
     >
       {!hideDoorKey && (
         <span
-          className={`w-10 h-10 rounded-xl font-mono font-black text-xl flex items-center justify-center shrink-0 ${
-            isOpened
-              ? isSafe
-                ? 'bg-emerald-400 text-[#2B2238]'
-                : 'bg-red-500 text-white'
-              : 'bg-[#2B2238] text-[#F6C76A] ring-1 ring-[#F6C76A]/50'
-          }`}
+          className="kp-key w-10 h-10 font-black text-xl flex items-center justify-center shrink-0"
         >
           {doorKey}
         </span>
@@ -396,31 +388,27 @@ export const MobileMansionDoorButton: React.FC<MobileMansionDoorButtonProps> = (
           src={logoUrl}
           alt=""
           onError={() => setLogoError(true)}
-          className="w-9 h-9 rounded-xl object-contain bg-[#FFF6EA] p-1 shrink-0"
+          className="w-9 h-9 object-contain bg-[#FFF6EA] p-1 shrink-0"
         />
       )}
 
-      <div className="flex-1 min-w-0 font-manor-display font-medium text-base text-[#FFF6EA] leading-snug break-words">
+      <div className="flex-1 min-w-0 font-bold text-base leading-snug break-words">
         {renderSplitAppLabel(label)}
       </div>
 
       {isOpened ? (
         <span
-          className={`px-2.5 py-1 rounded-lg font-mono font-black text-xs shrink-0 ${
-            isSafe
-              ? 'bg-emerald-500/25 text-[#6EE7B7]'
-              : 'bg-red-500/25 text-[#FF8A92]'
-          }`}
+          className="kp-tag px-2 py-1 font-black text-xs shrink-0"
         >
           {typeof rank === 'number' ? `ที่ ${rank}` : 'เปิดแล้ว'}
         </span>
       ) : isPickedLocked ? (
-        <span className="px-2.5 py-1 rounded-lg bg-[#F6C76A] text-[#2B2238] font-black text-[11px] flex items-center gap-1 shrink-0">
+        <span className="kp-tag px-2 py-1 font-black text-xs flex items-center gap-1 shrink-0">
           <Lock className="w-3 h-3 shrink-0" />
           <span>{pickedByLabel || 'เลือกแล้ว'}</span>
         </span>
       ) : selectedBadgeText ? (
-        <span className="px-2.5 py-1 rounded-lg bg-[#F6C76A] text-[#2B2238] font-black text-[11px] shrink-0">
+        <span className="kp-tag px-2 py-1 font-black text-xs shrink-0">
           {selectedBadgeText}
         </span>
       ) : null}

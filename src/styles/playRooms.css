@@ -1,0 +1,726 @@
+/* ==========================================================
+   THE KRAMPUS EVE: phone screens (/play), one skin per room
+
+   gate     sign-in, lobby, breaks    a letter from Krampus on a snowy night
+   doors    game 1                    twelve wooden doors, iron straps, brass plates
+   cinema   game 2                    silent-film cards, sprocket holes, ticket stubs
+   factory  game 3                    painted steel, hazard tape, cardboard tags
+   gallows  game 4, killing floor     notices nailed to a stone wall
+   stairs   game 4, last staircase    stone steps over embers; cold blue for ghosts
+
+   Markup only names the part (kp-board, kp-cta, kp-choice...). `data-room` on the
+   `.kp` wrapper picks the look, so a screen never needs colours of its own.
+   Everything is drawn with CSS: no images to download on a slow connection.
+   ========================================================== */
+
+/* ---------- Tokens: text straight on the wall ---------- */
+.kp {
+  --display: 'Charm', 'Noto Serif Thai', serif;
+  --ink: #f1e4c8;
+  --hl: #e8b04a;
+  --dim: #b9a98f;
+  --ok: #8fc98a;
+  --no: #f08a78;
+  --cut: #14100e;
+  --inset: rgba(255, 240, 210, 0.08);
+  --r: 3px;
+  color: var(--ink);
+}
+
+.kp[data-room='gate'] {
+  --wall: #10161f;
+  --top: #0b1018;
+  --cta: #9c1c1c;
+  --cta-ink: #fff1d6;
+  --cta-edge: #5d0d0d;
+  --btn: #2a3444;
+  --btn-ink: #f1e4c8;
+  --btn-edge: #05080c;
+}
+.kp[data-room='doors'] {
+  --display: 'Chonburi', 'Noto Serif Thai', serif;
+  --wall: #1a100a;
+  --top: #120a06;
+  --cta: #d9a13b;
+  --cta-ink: #2a1605;
+  --cta-edge: #7a5314;
+  --btn: #3b2413;
+  --btn-ink: #f3e2bf;
+  --btn-edge: #0f0804;
+}
+.kp[data-room='cinema'] {
+  --display: 'Pattaya', 'Noto Serif Thai', serif;
+  --wall: #0d0a0a;
+  --top: #090606;
+  --ink: #f2ead8;
+  --hl: #f3cf7d;
+  --dim: #b8ad9b;
+  --cta: #b5141f;
+  --cta-ink: #fff3da;
+  --cta-edge: #5c060d;
+  --btn: #2b2625;
+  --btn-ink: #f2ead8;
+  --btn-edge: #000;
+}
+.kp[data-room='factory'] {
+  --display: 'Chakra Petch', 'IBM Plex Sans Thai Looped', sans-serif;
+  --wall: #18211f;
+  --top: #0f1615;
+  --ink: #f3ecd8;
+  --hl: #ffc72e;
+  --dim: #a9bab0;
+  --cta: #d8361f;
+  --cta-ink: #fff4e0;
+  --cta-edge: #7a160a;
+  --btn: #3a4b47;
+  --btn-ink: #f3ecd8;
+  --btn-edge: #0a100f;
+}
+.kp[data-room='gallows'] {
+  --display: 'Trirong', 'Noto Serif Thai', serif;
+  --wall: #171414;
+  --top: #0c0a0a;
+  --ink: #ece2cd;
+  --hl: #e6574a;
+  --dim: #aba095;
+  --cta: #93101a;
+  --cta-ink: #fbeed6;
+  --cta-edge: #45050a;
+  --btn: #38322f;
+  --btn-ink: #ece2cd;
+  --btn-edge: #080606;
+}
+.kp[data-room='stairs'] {
+  --display: 'Trirong', 'Noto Serif Thai', serif;
+  --wall: #0c0808;
+  --top: #070404;
+  --ink: #f4e6cc;
+  --hl: #ff9d3c;
+  --dim: #b3a08c;
+  --cta: #e07a1f;
+  --cta-ink: #1c0d02;
+  --cta-edge: #6e3404;
+  --btn: #2d2320;
+  --btn-ink: #f4e6cc;
+  --btn-edge: #000;
+}
+.kp[data-room='stairs'][data-ghost] {
+  --wall: #070c14;
+  --top: #04070c;
+  --ink: #dce9f2;
+  --hl: #8fd0f0;
+  --dim: #8fa5b5;
+  --cta: #7fc3e3;
+  --cta-ink: #04121c;
+  --cta-edge: #235468;
+}
+
+/* ---------- Text roles ---------- */
+.kp .kp-ink { color: var(--ink); }
+.kp .kp-hl { color: var(--hl); }
+.kp .kp-dim { color: var(--dim); }
+.kp .kp-ok { color: var(--ok); }
+.kp .kp-no { color: var(--no); }
+.kp .kp-num { color: var(--hl); font-variant-numeric: tabular-nums; }
+.kp .font-manor-display,
+.kp .kp-h {
+  font-family: var(--display);
+  font-weight: 700;
+  line-height: 1.4;
+  text-wrap: balance;
+}
+.kp[data-room='doors'] .font-manor-display,
+.kp[data-room='doors'] .kp-h,
+.kp[data-room='cinema'] .font-manor-display,
+.kp[data-room='cinema'] .kp-h { font-weight: 400; }
+.kp[data-room='doors'] .text-2xl { font-size: 1.35rem; }
+.kp[data-room='gallows'] .kp-h,
+.kp[data-room='gallows'] .font-manor-display,
+.kp[data-room='stairs'] .kp-h { font-weight: 800; }
+
+/* ---------- The wall ---------- */
+.kp .kp-wall {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background-color: var(--wall);
+}
+.kp[data-room='gate'] .kp-wall {
+  background-image:
+    radial-gradient(1.5px 1.5px at 22px 34px, #e9f0f7 99%, transparent),
+    radial-gradient(1px 1px at 96px 120px, #b7c4d3 99%, transparent),
+    radial-gradient(2px 2px at 150px 70px, #dfe8f1 99%, transparent),
+    radial-gradient(1px 1px at 60px 176px, #b7c4d3 99%, transparent),
+    linear-gradient(180deg, #0c121b 0%, #182233 62%, #2a3850 100%);
+  background-size: 190px 210px, 190px 210px, 190px 210px, 190px 210px, 100% 100%;
+}
+.kp[data-room='doors'] .kp-wall {
+  background-image:
+    radial-gradient(ellipse 90% 45% at 50% 0%, rgba(232, 150, 50, 0.26), transparent),
+    repeating-linear-gradient(90deg, #0d0704 0 2px, #24160d 2px 40px, #1d110a 40px 78px, #28190f 78px 118px);
+}
+.kp[data-room='cinema'] .kp-wall {
+  background-image:
+    linear-gradient(180deg, transparent 35%, rgba(5, 2, 2, 0.88)),
+    repeating-linear-gradient(90deg, #3d060b 0 6px, #66101a 14px, #7d1721 19px, #570c14 27px, #3d060b 36px);
+}
+.kp[data-room='factory'] .kp-wall {
+  background-image:
+    radial-gradient(circle at 12px 12px, #3f524d 0 2px, #0c1211 2.5px 3.5px, transparent 4px),
+    linear-gradient(90deg, #0d1413 0 1px, transparent 1px),
+    linear-gradient(180deg, #0d1413 0 1px, transparent 1px),
+    linear-gradient(180deg, #24312e, #141c1a);
+  background-size: 130px 150px, 130px 150px, 130px 150px, 100% 100%;
+}
+.kp[data-room='gallows'] .kp-wall {
+  background-image:
+    linear-gradient(180deg, rgba(110, 10, 14, 0.24), transparent 40%),
+    linear-gradient(#0a0808 2px, transparent 2px),
+    linear-gradient(90deg, #0a0808 2px, transparent 2px),
+    linear-gradient(90deg, #0a0808 2px, transparent 2px);
+  background-size: 100% 100%, 100% 46px, 124px 92px, 124px 92px;
+  background-position: 0 0, 0 0, 0 0, 62px 46px;
+  background-color: #1e1a1a;
+}
+/* Offset every second course of stones */
+.kp[data-room='gallows'] .kp-wall::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse 80% 60% at 50% 40%, transparent, rgba(5, 3, 3, 0.75));
+}
+.kp[data-room='stairs'] .kp-wall {
+  background-image:
+    radial-gradient(ellipse 120% 38% at 50% 104%, rgba(214, 78, 18, 0.55), transparent),
+    linear-gradient(180deg, #050303, #150c0a);
+}
+.kp[data-room='stairs'][data-ghost] .kp-wall {
+  background-image:
+    radial-gradient(ellipse 120% 45% at 50% 104%, rgba(74, 148, 190, 0.38), transparent),
+    linear-gradient(180deg, #03060a, #0b1622);
+}
+
+/* ---------- Top bar ---------- */
+.kp .kp-top {
+  background: var(--top);
+  margin-bottom: 12px;
+}
+.kp .kp-top::after {
+  content: '';
+  position: absolute;
+  inset: 100% 0 auto;
+  height: 12px;
+  pointer-events: none;
+  background-repeat: repeat-x;
+}
+/* Icicles, studded beam, curtain scallops, hazard tape, dripping blood, embers */
+.kp[data-room='gate'] .kp-top::after {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='14'%3E%3Cpath fill='%23dfe8f0' d='M0 0h64v2l-3 5-3-4-4 10-4-10-5 4-4-4-5 7-4-7-6 3-4-3-5 9-4-9-5 4-4-4-3 3z'/%3E%3C/svg%3E");
+  height: 14px;
+}
+.kp[data-room='doors'] .kp-top::after {
+  background-image:
+    radial-gradient(circle at 20px 6px, #8b8078 0 2.5px, #1a1310 3px 4px, transparent 4.5px),
+    linear-gradient(180deg, #5b3a20, #3a2311 80%, #0c0603 80%);
+  background-size: 40px 12px;
+}
+.kp[data-room='cinema'] .kp-top::after {
+  height: 18px;
+  background-image: radial-gradient(ellipse 22px 16px at 22px 0, #8f1a25 0 84%, #d9a441 85% 97%, transparent);
+  background-size: 44px 18px;
+}
+.kp[data-room='factory'] .kp-top::after {
+  height: 10px;
+  background: repeating-linear-gradient(-45deg, #f2b91d 0 12px, #15130c 12px 24px);
+}
+.kp[data-room='gallows'] .kp-top::after {
+  height: 22px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='148' height='22'%3E%3Cpath fill='%237e0c14' d='M0 0h148v3c-6 0-6 4-9 4s-3-3-7-3-3 15-7 15-3-14-8-14-4 5-8 5-4-6-9-6-3 9-7 9-3-8-8-8-4 3-8 3-3 13-7 13-3-14-9-14-4 7-8 7-3-6-9-6-3 4-8 4-3-5-8-5-3 11-7 11S12 5 7 5 3 7 0 7z'/%3E%3C/svg%3E");
+}
+.kp[data-room='stairs'] .kp-top::after {
+  height: 3px;
+  background: linear-gradient(90deg, transparent, var(--hl), transparent);
+}
+.kp .kp-pennant { clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 82%, 0 100%); }
+.kp .kp-online {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #62c26a;
+}
+.kp .kp-coins { color: var(--hl); font-size: 1rem; }
+
+/* ---------- Krampus speaking ---------- */
+.kp .kp-say { position: relative; }
+.kp .kp-room-name {
+  font-family: var(--display);
+  font-size: 0.86rem;
+  line-height: 1.4;
+  color: var(--hl);
+}
+.kp[data-room='doors'] .kp-say {
+  background: linear-gradient(180deg, #70482a, #573419);
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 3px #3a210f, 0 4px 0 #0d0603;
+  --hl: #ffce6b;
+  --dim: #e2c79c;
+}
+.kp[data-room='cinema'] .kp-say {
+  background: #0b0908;
+  box-shadow: inset 0 0 0 4px #0b0908, inset 0 0 0 5.5px #e9dfc9, inset 0 0 0 8px #0b0908, inset 0 0 0 9px #8d8472;
+  padding: 18px;
+}
+.kp[data-room='factory'] .kp-say {
+  background: #efe2c2;
+  --ink: #201a10;
+  --hl: #a62a12;
+  --dim: #5f5341;
+  border-radius: 2px;
+  border-top: 9px solid #c3563b;
+  box-shadow: 0 4px 0 #0a100f;
+}
+.kp[data-room='gallows'] .kp-say {
+  background: #2a2523;
+  border: 2px solid #4b4340;
+  border-radius: 2px;
+  box-shadow: 0 4px 0 #080606;
+}
+
+/* ---------- Board: the main thing on a screen ---------- */
+.kp .kp-board {
+  position: relative;
+  border-radius: var(--r);
+}
+.kp .kp-board > * { position: relative; }
+
+.kp[data-room='gate'] .kp-board {
+  --ink: #2b1b10;
+  --hl: #8f1a1a;
+  --dim: #6d563c;
+  --ok: #35582f;
+  --no: #8f1a1a;
+  --cut: #eadbb9;
+  --inset: rgba(120, 80, 30, 0.13);
+  --btn: #6b4a2c;
+  --btn-ink: #fbeed0;
+  --btn-edge: #3a2413;
+  color: var(--ink);
+  background: linear-gradient(170deg, #f0e3c4, #e2cfa5);
+  box-shadow: inset 0 0 0 7px #ecdcb8, inset 0 0 0 8.5px #a98350, 0 14px 30px rgba(0, 0, 0, 0.5);
+}
+
+.kp[data-room='doors'] .kp-board {
+  --hl: #ffc65c;
+  --dim: #e6c999;
+  --cut: #5b361b;
+  --inset: rgba(20, 8, 0, 0.42);
+  color: var(--ink);
+  border: 9px solid #2b190c;
+  border-radius: 48% 48% 4px 4px / 96px 96px 4px 4px;
+  padding-top: 52px;
+  background: repeating-linear-gradient(90deg, #613b1f 0 58px, #2f1a0b 58px 60px, #573419 60px 118px, #2f1a0b 118px 120px);
+  box-shadow: 0 0 0 2px #7a5230, 0 10px 0 -2px #0d0603;
+}
+/* Iron straps on the hinge side, a ring to pull on the other */
+.kp[data-room='doors'] .kp-board::before {
+  content: '';
+  position: absolute;
+  inset: 74px auto 34px 0;
+  width: 14px;
+  background:
+    radial-gradient(circle at 7px 11px, #8f8780 0 2.5px, transparent 3px) 0 0 / 14px 22px no-repeat,
+    linear-gradient(#15100e, #15100e) 0 0 / 14px 22px no-repeat,
+    radial-gradient(circle at 7px 11px, #8f8780 0 2.5px, transparent 3px) 0 100% / 14px 22px no-repeat,
+    linear-gradient(#15100e, #15100e) 0 100% / 14px 22px no-repeat;
+}
+.kp[data-room='doors'] .kp-board::after {
+  content: '';
+  position: absolute;
+  top: 54%;
+  right: 1px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 4px solid #d5a040;
+}
+.kp[data-room='doors'] .kp-board.kp-bad {
+  --cut: #471510;
+  background: repeating-linear-gradient(90deg, #4f1913 0 58px, #1f0705 58px 60px, #45130e 60px 118px, #1f0705 118px 120px);
+}
+
+.kp[data-room='cinema'] .kp-board {
+  --cut: #0c0a09;
+  --inset: rgba(242, 234, 216, 0.1);
+  color: var(--ink);
+  background: #0c0a09;
+  padding-left: 38px;
+  padding-right: 38px;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.6);
+}
+.kp[data-room='cinema'] .kp-board::before,
+.kp[data-room='cinema'] .kp-board::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 24px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='26'%3E%3Crect x='6' y='6' width='12' height='14' rx=%272.5%27 fill='%23e9dfc9'/%3E%3C/svg%3E") #1b1715 repeat-y;
+}
+.kp[data-room='cinema'] .kp-board::after { inset: 0 0 0 auto; }
+
+.kp[data-room='factory'] .kp-board {
+  --cut: #34504a;
+  --inset: rgba(8, 18, 16, 0.4);
+  --dim: #c6d3c8;
+  color: var(--ink);
+  padding-top: 38px;
+  border-radius: 6px;
+  background:
+    repeating-linear-gradient(-45deg, #f2b91d 0 12px, #15130c 12px 24px) 0 0 / 100% 14px no-repeat,
+    radial-gradient(circle, #a9bab0 0 3px, #12201d 3.5px 5px, transparent 5.5px) 8px 20px / 14px 14px no-repeat,
+    radial-gradient(circle, #a9bab0 0 3px, #12201d 3.5px 5px, transparent 5.5px) calc(100% - 8px) 20px / 14px 14px no-repeat,
+    radial-gradient(circle, #a9bab0 0 3px, #12201d 3.5px 5px, transparent 5.5px) 8px calc(100% - 8px) / 14px 14px no-repeat,
+    radial-gradient(circle, #a9bab0 0 3px, #12201d 3.5px 5px, transparent 5.5px) calc(100% - 8px) calc(100% - 8px) / 14px 14px no-repeat,
+    linear-gradient(180deg, #3a5951, #2a423c);
+  box-shadow: 0 5px 0 #0a100f;
+}
+.kp[data-room='factory'] .kp-board.kp-bad {
+  --cut: #5a2119;
+  background-color: #571f17;
+  background-image:
+    repeating-linear-gradient(-45deg, #f2b91d 0 12px, #15130c 12px 24px),
+    radial-gradient(circle, #d6b3a8 0 3px, #250a06 3.5px 5px, transparent 5.5px),
+    radial-gradient(circle, #d6b3a8 0 3px, #250a06 3.5px 5px, transparent 5.5px),
+    radial-gradient(circle, #d6b3a8 0 3px, #250a06 3.5px 5px, transparent 5.5px),
+    radial-gradient(circle, #d6b3a8 0 3px, #250a06 3.5px 5px, transparent 5.5px),
+    linear-gradient(180deg, #662a20, #481811);
+}
+
+.kp[data-room='gallows'] .kp-board {
+  --ink: #221714;
+  --hl: #8d0f17;
+  --dim: #5f5046;
+  --ok: #3b5a30;
+  --no: #8d0f17;
+  --cut: #d3c5a8;
+  --inset: rgba(70, 40, 20, 0.14);
+  --btn: #4a3f39;
+  --btn-ink: #f4ead4;
+  --btn-edge: #1d1714;
+  color: var(--ink);
+  padding-top: 42px;
+  padding-bottom: 34px;
+  background:
+    radial-gradient(circle at 50% 18px, #90857c 0 4px, #1a1412 5px 7px, transparent 7.5px),
+    linear-gradient(175deg, #dfd2b6, #c5b592);
+  clip-path: polygon(0 5px, 9% 0, 27% 6px, 48% 1px, 70% 7px, 88% 1px, 100% 6px, 99% 32%, 100% 66%, 98.5% 100%, 90% calc(100% - 9px), 79% calc(100% - 2px), 66% calc(100% - 11px), 53% calc(100% - 3px), 38% calc(100% - 12px), 24% calc(100% - 2px), 11% calc(100% - 10px), 1% 100%, 0 60%, 1.2% 30%);
+}
+
+.kp[data-room='stairs'] .kp-board {
+  --cut: #1b1311;
+  color: var(--ink);
+  background: #1b1311;
+  border-top: 4px solid var(--hl);
+  box-shadow: 0 8px 0 #050303, 0 16px 0 -8px #2b1f1b;
+}
+
+/* ---------- Icons ---------- */
+.kp .kp-icon {
+  width: 76px;
+  height: 76px;
+  flex-shrink: 0;
+  color: var(--hl);
+}
+.kp .kp-board.space-y-4 > .kp-icon { margin-inline: auto; }
+.kp .kp-smoulder { color: #7a6a60; }
+
+/* ---------- Boxes set into a board, notices, tags ---------- */
+.kp .kp-inset { background: var(--inset); border-radius: var(--r); }
+.kp .kp-inset.kp-good { background: #2f5a35; color: #f2f7e4; --ink: #f2f7e4; --hl: #ffe08a; --dim: #cfe0c4; --ok: #f2f7e4; }
+.kp .kp-inset.kp-bad { background: #6d1518; color: #ffeedd; --ink: #ffeedd; --hl: #ffd27a; --dim: #eebfae; --no: #ffd9cd; }
+.kp .kp-inset.kp-cool { background: #24455c; color: #eaf5fb; --ink: #eaf5fb; --hl: #bfe4f7; --dim: #b4cddb; }
+.kp .kp-tag {
+  border-radius: 2px;
+  background: var(--tag, rgba(0, 0, 0, 0.32));
+  color: var(--tag-ink, #f8ebcf);
+}
+.kp .kp-tag.kp-good { background: #2f5a35; color: #f2f7e4; }
+.kp .kp-tag.kp-bad { background: #8a171b; color: #fff0e0; }
+.kp .kp-tag.kp-cool { background: #24455c; color: #eaf5fb; }
+.kp[data-room='gate'] .kp-board .kp-tag:not(.kp-good, .kp-bad, .kp-cool),
+.kp[data-room='gallows'] .kp-board .kp-tag:not(.kp-good, .kp-bad, .kp-cool) { background: #4a3527; }
+
+/* Straight on the curtain there is no board behind it, so the stripes would show through */
+.kp[data-room='cinema'] .kp-inset:not(.kp-good, .kp-bad, .kp-cool) { background-color: #211b19; }
+
+/* The verdict, rubber-stamped */
+.kp .kp-stamp {
+  padding: 2px 16px;
+  border: 4px double currentColor;
+  border-radius: 4px;
+  font-family: var(--display);
+  font-size: 1.55rem;
+  line-height: 1.5;
+  transform: rotate(-4deg);
+  color: var(--dim);
+}
+.kp .kp-stamp.kp-good { color: var(--ok); }
+.kp .kp-stamp.kp-bad { color: var(--no); }
+
+/* ---------- Buttons ---------- */
+.kp .kp-btn,
+.kp .kp-cta {
+  border-radius: var(--r);
+  background: var(--btn);
+  color: var(--btn-ink);
+  box-shadow: 0 3px 0 var(--btn-edge);
+}
+.kp .kp-cta {
+  font-family: var(--display);
+  background: var(--cta);
+  color: var(--cta-ink);
+  box-shadow: 0 5px 0 var(--cta-edge);
+}
+.kp .kp-cta.text-lg { font-size: 1.25rem; }
+.kp[data-room='doors'] .kp-cta,
+.kp[data-room='cinema'] .kp-cta { font-weight: 400; }
+.kp .kp-btn:active:not(:disabled),
+.kp .kp-cta:active:not(:disabled),
+.kp .kp-choice:active:not(:disabled) { transform: translateY(3px); box-shadow: none; }
+
+/* Brass plate held by four screws */
+.kp[data-room='doors'] .kp-cta:not(:disabled) {
+  background:
+    radial-gradient(circle, #6b4712 0 2.5px, transparent 3px) 6px 6px / 8px 8px no-repeat,
+    radial-gradient(circle, #6b4712 0 2.5px, transparent 3px) calc(100% - 6px) 6px / 8px 8px no-repeat,
+    radial-gradient(circle, #6b4712 0 2.5px, transparent 3px) 6px calc(100% - 6px) / 8px 8px no-repeat,
+    radial-gradient(circle, #6b4712 0 2.5px, transparent 3px) calc(100% - 6px) calc(100% - 6px) / 8px 8px no-repeat,
+    linear-gradient(180deg, #ecbd5e, #c98f2c);
+}
+/* Marquee bulbs */
+.kp[data-room='cinema'] .kp-cta:not(:disabled) {
+  background:
+    radial-gradient(circle, #ffe9ae 0 2.5px, transparent 3px) 0 2px / 16px 8px repeat-x,
+    radial-gradient(circle, #ffe9ae 0 2.5px, transparent 3px) 0 calc(100% - 2px) / 16px 8px repeat-x,
+    linear-gradient(180deg, #c41a26, #960f19);
+}
+/* Emergency button inside hazard tape */
+.kp[data-room='factory'] .kp-cta:not(:disabled) {
+  border: 7px solid;
+  border-image: repeating-linear-gradient(-45deg, #f2b91d 0 9px, #15130c 9px 18px) 7;
+}
+.kp[data-room='factory'] .kp-btn { border-radius: 5px; }
+.kp[data-room='gallows'] .kp-cta:not(:disabled) { clip-path: polygon(0 0, 100% 0, 98% 50%, 100% 100%, 0 100%, 2% 50%); box-shadow: inset 0 -5px 0 var(--cta-edge); }
+.kp .kp-cta:disabled,
+.kp .kp-cta.is-off,
+.kp .kp-btn:disabled {
+  background: rgba(0, 0, 0, 0.34);
+  color: #a79c8e;
+  box-shadow: none;
+}
+.kp[data-room='gate'] .kp-board .kp-cta:disabled,
+.kp[data-room='gallows'] .kp-board .kp-cta:disabled,
+.kp[data-room='gate'] .kp-board .kp-btn:disabled,
+.kp[data-room='gallows'] .kp-board .kp-btn:disabled { background: rgba(60, 35, 15, 0.2); color: #65564a; }
+
+/* ---------- Answers ---------- */
+.kp .kp-choice {
+  --face: #e9dcbd;
+  --face-ink: #251710;
+  --edge: #6a5236;
+  --ink: var(--face-ink);
+  --hl: #8f1a1a;
+  --dim: #5f4c39;
+  --no: #8f1a1a;
+  position: relative;
+  border-radius: var(--r);
+  background: var(--face);
+  color: var(--face-ink);
+  box-shadow: 0 4px 0 var(--edge);
+}
+.kp .kp-choice.kp-good { --face: #bcd0a5; --edge: #4a6a3c; --face-ink: #142611; }
+.kp .kp-choice.kp-bad { --face: #dc9b8b; --edge: #7c2a20; --face-ink: #2e0a07; --hl: #6b0d10; }
+.kp .kp-choice.kp-cool { --face: #a9c9d9; --edge: #37617a; --face-ink: #0a202c; }
+.kp .kp-choice.is-on {
+  outline: 4px solid var(--pick, #ffcb57);
+  outline-offset: 0;
+  transform: translateX(6px);
+}
+.kp .kp-choice.is-on.text-center,
+.kp .kp-choice.is-on.justify-center { transform: none; }
+.kp .kp-choice.is-faded { filter: brightness(0.72); }
+.kp .kp-choice.is-off { filter: brightness(0.6) saturate(0.6); }
+.kp[data-room='gate'] .kp-choice { --pick: #c1272d; }
+
+/* Door planks: strap hinge on the left */
+.kp[data-room='doors'] .kp-choice {
+  --face: #6b4223;
+  --face-ink: #fbeccb;
+  --edge: #1c0e05;
+  --hl: #ffce6b;
+  --dim: #e2c79c;
+  background:
+    radial-gradient(circle, #9a9189 0 2px, transparent 2.5px) 1px 50% / 10px 100% no-repeat,
+    linear-gradient(#241e1b, #241e1b) 0 50% / 13px 26px no-repeat,
+    linear-gradient(180deg, rgba(255, 220, 160, 0.13) 0 2px, transparent 2px calc(50% - 1px), rgba(0, 0, 0, 0.26) calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1px)),
+    var(--face);
+}
+.kp[data-room='doors'] .kp-choice.is-on { --face: #8a5526; }
+.kp[data-room='doors'] .kp-choice.kp-good { --face: #35542c; }
+.kp[data-room='doors'] .kp-choice.kp-bad { --face: #6a1c17; }
+.kp[data-room='doors'] .kp-choice.is-open { box-shadow: inset 0 5px 10px rgba(0, 0, 0, 0.55); }
+
+/* Ticket stubs: a bite out of each side */
+.kp[data-room='cinema'] .kp-choice {
+  box-shadow: none;
+  -webkit-mask: radial-gradient(circle 8px at 0 50%, transparent 97%, #000) left / 51% 100% no-repeat, radial-gradient(circle 8px at 100% 50%, transparent 97%, #000) right / 51% 100% no-repeat;
+  mask: radial-gradient(circle 8px at 0 50%, transparent 97%, #000) left / 51% 100% no-repeat, radial-gradient(circle 8px at 100% 50%, transparent 97%, #000) right / 51% 100% no-repeat;
+}
+.kp[data-room='cinema'] .kp-choice.is-on { --face: #f7c95f; }
+
+/* Bone-coloured planks nailed at both ends */
+.kp[data-room='gallows'] .kp-choice {
+  background:
+    radial-gradient(circle, #4a3a30 0 2.5px, transparent 3px) 4px 6px / 8px 8px no-repeat,
+    radial-gradient(circle, #4a3a30 0 2.5px, transparent 3px) calc(100% - 4px) 6px / 8px 8px no-repeat,
+    var(--face);
+}
+.kp[data-room='gallows'] .kp-choice { --face: #d9cbad; --pick: #c21d28; }
+.kp[data-room='gallows'] .kp-choice.is-on { --face: #f3e6c8; }
+.kp[data-room='gallows'] .kp-choice.kp-good { --face: #a9c193; }
+.kp[data-room='gallows'] .kp-choice.kp-bad { --face: #d18878; }
+.kp[data-room='gallows'] .kp-choice.kp-cool { --face: #a5c3d1; }
+
+/* Stone steps, each one further along */
+.kp[data-room='stairs'] .kp-choice {
+  --face: #322725;
+  --face-ink: #f4e6cc;
+  --edge: #0a0606;
+  --hl: #ff9d3c;
+  --dim: #b9a893;
+  border-radius: 2px;
+  border-top: 3px solid #5b4943;
+  box-shadow: 0 9px 0 var(--edge);
+}
+.kp[data-room='stairs'][data-ghost] .kp-choice { --face: #1f2f3d; --face-ink: #e3f0f8; border-top-color: #48687e; }
+.kp .kp-step:nth-of-type(1) { width: calc(100% - 28px); }
+.kp .kp-step:nth-of-type(2) { width: calc(100% - 28px); margin-left: 14px; }
+.kp .kp-step:nth-of-type(3) { width: calc(100% - 28px); margin-left: 28px; }
+.kp[data-room='stairs'] .kp-choice.is-on { --face: #a8500f; --face-ink: #fff3de; border-top-color: #ffb45e; outline: 0; transform: none; }
+.kp[data-room='stairs'][data-ghost] .kp-choice.is-on { --face: #2f7596; border-top-color: #b5e4fa; }
+
+/* Letter or number plate */
+.kp .kp-key {
+  font-family: var(--display);
+  border-radius: 2px;
+  background: #251710;
+  color: #f6e3b8;
+}
+.kp[data-room='doors'] .kp-key { border-radius: 50%; background: linear-gradient(180deg, #ecbd5e, #bb8226); color: #2a1605; }
+.kp[data-room='cinema'] .kp-key { background: #a3131d; color: #fff3da; }
+.kp[data-room='factory'] .kp-key { background: #ffc72e; color: #1c160a; }
+.kp[data-room='gallows'] .kp-key { background: #6d0d13; color: #fbeed6; }
+.kp[data-room='stairs'] .kp-key { background: #120c0b; color: var(--hl); }
+
+/* ---------- Clock ---------- */
+.kp .kp-clock {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  min-width: 48px;
+  height: 48px;
+  padding: 0 6px;
+  font-family: var(--display);
+  font-size: 1.5rem;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  background: #1c130d;
+  color: #f8dda0;
+  border-radius: 3px;
+}
+.kp .kp-clock.is-urgent { background: #b3121c; color: #fff3da; animation: kp-tick 1s steps(2, jump-none) infinite; }
+.kp .kp-clock.is-ended { background: #3a0c0e; color: #f0a497; }
+@keyframes kp-tick { 0% { transform: rotate(-3deg); } 100% { transform: rotate(3deg); } }
+.kp[data-room='doors'] .kp-clock:not(.is-urgent, .is-ended) { border-radius: 50%; background: #20130a; box-shadow: 0 0 0 3px #d5a040; }
+.kp[data-room='doors'] .kp-clock { border-radius: 50%; }
+/* Film leader: cross hairs and a ring */
+.kp[data-room='cinema'] .kp-clock {
+  width: 54px;
+  height: 54px;
+  border-radius: 0;
+  color: #15100d;
+  background:
+    radial-gradient(circle, transparent 0 19px, #15100d 19.5px 21px, transparent 21.5px),
+    linear-gradient(#8f8570, #8f8570) 50% 0 / 1px 100% no-repeat,
+    linear-gradient(#8f8570, #8f8570) 0 50% / 100% 1px no-repeat,
+    #e9dfc9;
+}
+.kp[data-room='cinema'] .kp-clock.is-urgent { background-color: #e8412f; }
+.kp[data-room='factory'] .kp-clock { background: #14100a; color: #ff6a3d; border: 3px solid #56645f; }
+.kp[data-room='factory'] .kp-clock.is-urgent { background: #c22413; color: #fff; }
+
+/* ---------- Form ---------- */
+.kp .kp-input {
+  background: rgba(255, 252, 240, 0.5);
+  color: var(--ink);
+  border: 0;
+  border-bottom: 2px solid #8b6a41;
+  border-radius: 0;
+  outline: 0;
+}
+.kp .kp-input::placeholder { color: #7a654c; }
+.kp .kp-input:focus { border-bottom-color: #9c1c1c; background: rgba(255, 252, 240, 0.85); }
+
+/* ---------- Year slider ---------- */
+.kp .kp-slider {
+  border-radius: 0;
+  outline-offset: 6px;
+  background:
+    repeating-linear-gradient(90deg, #8d8472 0 2px, transparent 2px 12px),
+    linear-gradient(#e9dfc9, #e9dfc9) 0 100% / 100% 2px no-repeat;
+}
+.kp .kp-slider::-webkit-slider-thumb { -webkit-appearance: none; width: 30px; height: 44px; border: 3px solid #fff3da; border-radius: 4px; background: #b5141f; }
+.kp .kp-slider::-moz-range-thumb { width: 26px; height: 40px; border: 3px solid #fff3da; border-radius: 4px; background: #b5141f; }
+
+/* ---------- Factory pieces ---------- */
+.kp .kp-crate { border-radius: 4px; background: rgba(8, 18, 16, 0.45); border-bottom: 9px solid #0b1110; color: var(--ink); }
+.kp .kp-crate.is-on { background: #55430f; border-bottom-color: #ffc72e; }
+.kp .kp-gauge { background: #0b1110; }
+.kp .kp-gauge > * { background: repeating-linear-gradient(-45deg, #ffc72e 0 8px, #e09d08 8px 16px); }
+.kp .kp-row {
+  --hl: #a62a12;
+  --no: #8c1a35;
+  border-radius: 3px;
+  color: #241808;
+  background:
+    radial-gradient(circle, #18211f 0 4px, #8e6a3a 4.5px 6px, transparent 6.5px) 2px 50% / 14px 14px no-repeat,
+    #cfa666;
+  box-shadow: 0 3px 0 #7c5a2c;
+}
+.kp .kp-row > button:first-child { padding-left: 10px; }
+.kp .kp-row.is-odd { background-color: #dc9a86; box-shadow: 0 3px 0 #8a3b29; }
+.kp .kp-row.is-on { background-color: #ffd873; outline: 3px solid #fff3da; }
+.kp .kp-row.is-held { background-color: #ffd873; box-shadow: 0 12px 22px rgba(0, 0, 0, 0.65); }
+.kp .kp-grip { color: #5b3f18; border-left: 2px dashed rgba(70, 45, 10, 0.4); }
+.kp .kp-ruled { border-top: 1px solid rgba(130, 115, 85, 0.5); }
+.kp .kp-ruled.is-on { background: #ffc72e; color: #1c160a; }
+
+/* ---------- Gallows pieces ---------- */
+.kp .kp-cup { border-radius: 4px; background: #2a0c10; opacity: 0.9; }
+.kp .kp-cup.is-on { background: #5a1620; outline: 4px solid #d6a441; opacity: 1; }
+.kp .kp-cup.is-on.kp-good { background: #1f4027; outline-color: #7fb86f; }
+/* The tap area stays 44px; only the nail hole in the middle is drawn */
+.kp .kp-rung { color: #fbeed0; background: radial-gradient(circle, #4a3527 0 13px, transparent 13.5px); }
+.kp .kp-rung.is-on { background: radial-gradient(circle, #8d0f17 0 16px, transparent 16.5px); }
+.kp .kp-rope { background: repeating-linear-gradient(-60deg, #7d6440 0 4px, #4b3a22 4px 7px); }
+
+/* ---------- Bars and overlays ---------- */
+.kp .kp-shade { background: rgba(6, 3, 3, 0.9); }
+.kp.kp-shade { background: rgba(6, 3, 3, 0.9); }
+.kp .kp-foot { background: var(--top); border-top: 3px solid var(--cta-edge); }
+.kp .kp-tray { background: var(--top); border-top: 4px solid var(--hl); padding-bottom: max(18px, env(safe-area-inset-bottom)); }
+
+.kp button:focus-visible { outline: 3px solid var(--hl); outline-offset: 2px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .kp .kp-clock.is-urgent { animation: none; }
+}

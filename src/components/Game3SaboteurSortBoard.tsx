@@ -66,9 +66,9 @@ interface DragState {
 }
 
 const Notice: React.FC<{ title: string; detail: string }> = ({ title, detail }) => (
-  <div className="flex-1 flex flex-col items-center justify-center rounded-3xl bg-slate-900 border border-slate-700 p-6 text-center gap-2">
-    <h3 className="text-lg font-black text-amber-300">{title}</h3>
-    <p className="text-sm font-bold text-slate-300 leading-relaxed">{detail}</p>
+  <div className="kp-board flex-1 flex flex-col items-center justify-center p-6 text-center gap-2">
+    <h3 className="kp-h text-lg kp-hl">{title}</h3>
+    <p className="text-sm font-bold kp-ink leading-relaxed">{detail}</p>
   </div>
 );
 
@@ -261,7 +261,7 @@ export const Game3SaboteurSortBoard: React.FC<Game3SaboteurSortBoardProps> = ({
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="px-1 text-sm font-bold text-amber-200 leading-snug">
+      <div className="px-1 text-sm font-bold kp-ink leading-snug">
         {timerStage === 'PAUSED'
           ? 'ข้าหยุดเวลาไว้ก่อน เดี๋ยวค่อยเรียงต่อ'
           : 'จับแถบด้านขวาแล้วลากขึ้นลงได้เลย หรือแตะ 2 ช่องให้สลับที่กัน'}
@@ -277,20 +277,20 @@ export const Game3SaboteurSortBoard: React.FC<Game3SaboteurSortBoardProps> = ({
             <li
               key={itemId}
               style={rowOffset ? { transform: `translateY(${rowOffset}px)` } : undefined}
-              className={`flex items-stretch rounded-xl border pl-2.5 ${
+              className={`kp-row flex items-stretch pl-2.5 ${
                 isDragged
-                  ? 'relative z-10 shadow-[0_10px_24px_rgba(0,0,0,0.7)]'
+                  ? 'relative z-10'
                   : isDragging
                   ? 'transition-transform duration-150'
                   : ''
               } ${
                 isDragged
-                  ? 'bg-[#5A3A12] border-amber-300'
+                  ? 'is-held'
                   : isSelected
-                  ? 'bg-amber-900/60 border-amber-300'
+                  ? 'is-on'
                   : isWildcard
-                  ? 'bg-[#3B0764]/70 border-rose-400/70'
-                  : 'bg-[#1D1219] border-white/15'
+                  ? 'is-odd'
+                  : ''
               }`}
             >
               <button
@@ -300,13 +300,13 @@ export const Game3SaboteurSortBoard: React.FC<Game3SaboteurSortBoardProps> = ({
                 onClick={() => handleTap(idx)}
                 className="flex-1 min-w-0 min-h-[44px] py-1.5 flex items-center gap-2.5 text-left touch-manipulation"
               >
-                <span className="w-7 shrink-0 text-center font-mono text-sm font-black text-[#F6C76A]">
+                <span className="w-7 shrink-0 text-center kp-num text-base font-black">
                   {getShownPosition(idx)}
                 </span>
-                <span className="min-w-0 text-sm font-bold text-[#FFF6EA] leading-snug break-words">
+                <span className="min-w-0 text-sm font-bold leading-snug break-words">
                   {isWildcard ? (
                     <>
-                      <span className="text-fuchsia-300">🎭 ตัวป่วน ?</span> · {item?.realValue}
+                      <span className="kp-no">🎭 ตัวป่วน ?</span> · {item?.realValue}
                     </>
                   ) : (
                     item?.label
@@ -323,7 +323,7 @@ export const Game3SaboteurSortBoard: React.FC<Game3SaboteurSortBoardProps> = ({
                 onPointerCancel={(e) => endDrag(e, false)}
                 onKeyDown={(e) => moveByKey(e, idx)}
                 onContextMenu={(e) => e.preventDefault()}
-                className="w-16 shrink-0 flex items-center justify-center rounded-r-xl border-l border-white/10 text-[#F6C76A] disabled:opacity-25 touch-none select-none cursor-grab"
+                className="w-16 shrink-0 flex items-center justify-center kp-grip disabled:opacity-25 touch-none select-none cursor-grab"
               >
                 <GripVertical className="w-6 h-6" />
               </button>
@@ -339,13 +339,7 @@ export const Game3SaboteurSortBoard: React.FC<Game3SaboteurSortBoardProps> = ({
           if (confirming) onSubmit(draft);
           setConfirming(!confirming);
         }}
-        className={`w-full min-h-[52px] rounded-2xl font-black text-base transition ${
-          canEdit
-            ? confirming
-              ? 'bg-amber-400 text-slate-950'
-              : 'bg-emerald-500 text-slate-950'
-            : 'bg-slate-800 text-slate-400'
-        }`}
+        className={`kp-cta w-full min-h-[52px] font-black text-base transition ${confirming ? 'kp-bad' : ''}`}
       >
         {confirming ? 'แน่ใจนะ? แตะอีกที ส่งแล้วแก้ไม่ได้' : 'ส่งให้ข้าตรวจ'}
       </SafeActionButton>

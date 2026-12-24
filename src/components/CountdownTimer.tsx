@@ -8,12 +8,15 @@ interface CountdownTimerProps {
   size?: 'sm' | 'md' | 'lg';
   autoLockOnZero?: boolean;
   showFullScreenWarning?: boolean;
+  /** `room` draws the clock in the current room's look on /play */
+  skin?: 'default' | 'room';
 }
 
 export const CountdownTimer: React.FC<CountdownTimerProps> = ({
   size = 'md',
   autoLockOnZero = false,
   showFullScreenWarning = false,
+  skin = 'default',
 }) => {
   const { state, isHost, getAuthoritativeNow, lockRound } = useGame();
   const { round } = state;
@@ -155,6 +158,17 @@ export const CountdownTimer: React.FC<CountdownTimerProps> = ({
           )}
         </div>
       </>
+    );
+  }
+
+  if (skin === 'room') {
+    return (
+      <div
+        aria-label={`เหลือเวลา ${displaySeconds} วินาที`}
+        className={`kp-clock shrink-0 ${isUrgent ? 'is-urgent' : ''} ${isEnded ? 'is-ended' : ''}`}
+      >
+        {formatted}
+      </div>
     );
   }
 
