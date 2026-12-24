@@ -78,22 +78,22 @@ export const DeathDiceRitualStage: React.FC<DeathDiceRitualStageProps> = ({
     playedRollIdRef.current = rollStamp;
 
     const resolveIllusion = () => {
-      if (die2 === 4) soundFX.playDeathDiceSkullMorph();
-      else if (die2 === 0) soundFX.playDeathDiceMiracleShatter();
-      else soundFX.playDeathDiceSlam(false);
+      if (die2 === 4) soundFX.play('skull');
+      else if (die2 === 0) soundFX.play('miracle');
+      else soundFX.play('slam-light');
     };
     const script: Array<[at: number, beat: number, playSound?: () => void]> = [
-      [0, BEAT.teamsRoll, () => soundFX.playReveal()],
-      [1900, BEAT.teamsLanded, () => soundFX.playDeathDiceSlam(false)],
-      [3000, BEAT.bloodRolls, () => soundFX.playDeathDiceChainsShatter()],
-      [4900, BEAT.bloodLanded, () => soundFX.playDeathDiceSlam(true)],
+      [0, BEAT.teamsRoll, () => soundFX.play('riser')],
+      [1900, BEAT.teamsLanded, () => soundFX.play('slam-light')],
+      [3000, BEAT.bloodRolls, () => soundFX.play('chains')],
+      [4900, BEAT.bloodLanded, () => soundFX.play('slam')],
       [5500, BEAT.illusionRolls],
       [
         7400,
         BEAT.illusionLanded,
         () => {
-          soundFX.playDeathDiceSlam(true);
-          soundFX.playDeathDiceIllusionMist();
+          soundFX.play('slam');
+          soundFX.play('mist');
         },
       ],
       [8700, BEAT.illusionResolves, resolveIllusion],
@@ -101,9 +101,9 @@ export const DeathDiceRitualStage: React.FC<DeathDiceRitualStageProps> = ({
       [
         10400,
         BEAT.votes,
-        () => soundFX.playDeathDiceSpellBeam(modifier > 0 ? 'BUFF' : modifier < 0 ? 'NERF' : 'TIE'),
+        () => soundFX.play(modifier > 0 ? 'spell-up' : modifier < 0 ? 'spell-down' : 'spell-even'),
       ],
-      [12000, BEAT.verdict, () => soundFX.playReveal()],
+      [12000, BEAT.verdict, () => soundFX.play('reveal')],
     ];
     const timers = script.map(([at, nextBeat, playSound]) =>
       window.setTimeout(() => {

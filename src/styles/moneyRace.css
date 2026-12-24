@@ -1,0 +1,63 @@
+/*
+ * Everybody's money on the big screen: four piles of coins growing in Krampus's treasure room.
+ * Sits on top of stairsDisplay.css and uses the same --u unit.
+ */
+.mr.st { --pile: 19; background: #1b0f08; }
+.mr.st .gl-kicker { color: #ffb84a; }
+.mr .gl-wall { filter: sepia(0.7) saturate(1.5) brightness(1.25); }
+.mr-glow { position: absolute; inset: 0; background: radial-gradient(ellipse 62% 54% at 42% 88%, rgba(255, 180, 50, 0.5), transparent 72%); }
+.mr .gl-game-head { z-index: 3; }
+.mr .gl-game-head h1 { font-size: calc(var(--u) * 4.2); line-height: 1.35; }
+
+.mr-lanes { position: absolute; inset: 0 calc(var(--u) * 19) 0 calc(var(--u) * 3); display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: calc(var(--u) * 1.4); }
+.mr-lanes li { position: relative; }
+
+/* The pile is always full height; it rises from behind the plate as the money is counted */
+.mr-rider { position: absolute; left: 0; right: 0; bottom: calc(var(--u) * 12.6); display: grid; justify-items: center; transform: translateY(calc(var(--u) * var(--pile) * (1 - var(--h)))); }
+.mr-rider img { height: calc(var(--u) * 10); margin-bottom: calc(var(--u) * -0.9); position: relative; z-index: 1; }
+.mr-rider img.is-riding { animation: mr-wobble 0.34s ease-in-out infinite alternate; transform-origin: 50% 100%; }
+@keyframes mr-wobble { from { transform: rotate(-4deg); } to { transform: rotate(4deg); } }
+.mr-pile {
+  width: calc(var(--u) * 13);
+  height: calc(var(--u) * var(--pile));
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 130 16'%3E%3Cpath d='M0 0h130v16H0z' fill='%236b3d08'/%3E%3Cg stroke='%236b3d08' stroke-width='1.6'%3E%3Crect x='1' y='1' width='42' height='7' rx='3' fill='%23f2b933'/%3E%3Crect x='44' y='1' width='42' height='7' rx='3' fill='%23ffd35c'/%3E%3Crect x='87' y='1' width='42' height='7' rx='3' fill='%23e3a01f'/%3E%3Crect x='3' y='8.6' width='42' height='7' rx='3' fill='%23ffd35c'/%3E%3Crect x='45' y='8.6' width='40' height='7' rx='3' fill='%23dd9518'/%3E%3Crect x='85' y='8.6' width='43' height='7' rx='3' fill='%23f2b933'/%3E%3C/g%3E%3Cg fill='%23fff1b8'%3E%3Crect x='5' y='2.6' width='16' height='1.5' rx='.7'/%3E%3Crect x='49' y='2.6' width='20' height='1.5' rx='.7'/%3E%3Crect x='8' y='10.2' width='18' height='1.5' rx='.7'/%3E%3Crect x='89' y='10.2' width='14' height='1.5' rx='.7'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 100% calc(var(--u) * 1.6);
+}
+.is-broke .mr-pile { visibility: hidden; }
+.is-broke .mr-rider img { filter: grayscale(0.7) brightness(0.75); }
+
+.mr-plate {
+  position: absolute;
+  inset: auto 0 0;
+  height: calc(var(--u) * 12.7);
+  padding-top: calc(var(--u) * 0.7);
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  text-align: center;
+  background: linear-gradient(#8a5a22 calc(var(--u) * 0.5), #3a2210 0);
+}
+/* Hides a pile that has not risen yet, also below the 16:9 stage */
+.mr-plate::after { content: ''; position: absolute; inset: 100% 0 auto; height: 60vh; background: #3a2210; }
+.mr-plate strong { font-size: calc(var(--u) * 2.3); line-height: 1.35; white-space: nowrap; }
+.mr-plate strong.is-long { font-size: calc(var(--u) * 1.65); line-height: 1.88; }
+.mr-plate b { font-size: calc(var(--u) * 4); line-height: 1.2; color: #ffd35c; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.mr-plate span { font-size: calc(var(--u) * 1.65); line-height: 1.5; color: var(--cream); white-space: nowrap; visibility: hidden; }
+.mr-plate span.is-shown { visibility: visible; }
+.is-broke .mr-plate b, .is-broke .mr-plate span { color: #ff9d92; }
+
+.is-leader .mr-plate { color: #2b1503; background: linear-gradient(#fff1b8 calc(var(--u) * 0.5), #f2b933 0); }
+.is-leader .mr-plate::after { background: #f2b933; }
+.is-leader .mr-plate b, .is-leader .mr-plate span { color: #2b1503; }
+.is-leader::before { content: ''; position: absolute; left: 50%; bottom: calc(var(--u) * 12); width: calc(var(--u) * 26); height: 110%; transform: translateX(-50%); background: linear-gradient(transparent, rgba(255, 226, 140, 0.42)); clip-path: polygon(42% 0, 58% 0, 100% 100%, 0 100%); }
+.mr-crown { position: absolute; top: calc(var(--u) * -4.2); font-size: calc(var(--u) * 5); z-index: 2; animation: mr-crowned 0.6s cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes mr-crowned { from { opacity: 0; transform: translateY(calc(var(--u) * -6)) scale(1.5); } }
+
+.mr-krampus { position: absolute; right: calc(var(--u) * 1); bottom: calc(var(--u) * 0.6); width: calc(var(--u) * 17); display: grid; justify-items: center; }
+.mr-krampus img { width: 100%; }
+.mr-krampus p { position: relative; margin-bottom: calc(var(--u) * 1.4); padding: calc(var(--u) * 0.8) calc(var(--u) * 1.1); font-size: calc(var(--u) * 2.1); line-height: 1.35; text-align: center; text-wrap: balance; color: #2b1503; background: #f3e4c0; border-radius: calc(var(--u) * 1); animation: mr-say 0.3s ease-out both; }
+.mr-krampus p::after { content: ''; position: absolute; left: 50%; top: 99%; border: calc(var(--u) * 0.9) solid transparent; border-top-color: #f3e4c0; }
+@keyframes mr-say { from { opacity: 0; transform: translateY(calc(var(--u) * 1)); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .mr * { animation: none !important; }
+}

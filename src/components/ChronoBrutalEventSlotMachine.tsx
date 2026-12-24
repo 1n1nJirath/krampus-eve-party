@@ -92,7 +92,7 @@ export const ChronoBrutalEventSlotMachine: React.FC<ChronoBrutalEventSlotMachine
     const clickOnNewRow = (pos: number, loudness: number) => {
       const row = Math.round(pos / ITEM_HEIGHT_PX);
       if (row !== lastRow) {
-        if (lastRow !== -1) soundFX.playSlotReelClick(loudness);
+        if (lastRow !== -1) soundFX.play('reel-click', { volume: loudness });
         lastRow = row;
       }
     };
@@ -164,8 +164,8 @@ export const ChronoBrutalEventSlotMachine: React.FC<ChronoBrutalEventSlotMachine
       }
       setIsSpinning(false);
       setIsSettled(true);
-      soundFX.playSlotLockClunk();
-      soundFX.playFanfare();
+      soundFX.play('reel-stop');
+      soundFX.play('fanfare', { delayMs: 250 });
       popupTimer = setTimeout(() => setShowResultPopup(true), CHRONO_EVENT_EXPLAIN_DELAY_MS);
     };
     frame = requestAnimationFrame(follow);

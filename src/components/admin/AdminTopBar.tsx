@@ -20,6 +20,7 @@ import {
 import { useGame } from '../../context/GameContext';
 import { AdminTabId, getOnAirMirrorLabel, stageToAdminTab } from '../../logic/adminFlowLogic';
 import { SafeActionButton } from '../SafeActionButton';
+import { GangControlModal } from './GangControlModal';
 
 export type AdminConsoleTab = AdminTabId | 'TEAMS';
 
@@ -63,6 +64,7 @@ export const AdminTopBar: React.FC<AdminTopBarProps> = ({
     toggleBgm,
   } = useGame();
 
+  const [gangControlOpen, setGangControlOpen] = useState(false);
   const [utilMenuOpen, setUtilMenuOpen] = useState(false);
   const [confirmMapUntil, setConfirmMapUntil] = useState<number>(0);
   const [confirmTabTarget, setConfirmTabTarget] = useState<AdminTabId | null>(null);
@@ -259,6 +261,16 @@ export const AdminTopBar: React.FC<AdminTopBarProps> = ({
           >
             {state.soundEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
           </button>
+
+          <button
+            type="button"
+            onClick={() => setGangControlOpen(true)}
+            title="ปรับเงิน ลูกไฟ ระเบิด โล่ หัวใจ และขั้นบันไดของแต่ละแก๊ง"
+            className="min-h-[38px] px-2.5 rounded-xl border text-xs font-black cursor-pointer whitespace-nowrap bg-slate-800 hover:bg-slate-700 text-amber-200 border-amber-400/60"
+          >
+            🎛️ คุมแก๊ง
+          </button>
+          {gangControlOpen && <GangControlModal onClose={() => setGangControlOpen(false)} />}
 
           {/* Which question set is in play; the switch itself is in the settings popover */}
           <button

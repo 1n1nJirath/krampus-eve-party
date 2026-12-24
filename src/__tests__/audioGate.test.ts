@@ -6,10 +6,21 @@ import { bgmEngine } from '../utils/bgm';
 
 const originalWindow = (globalThis as unknown as { window?: unknown }).window;
 
+const param = () => ({ value: 0, setValueAtTime: vi.fn(), linearRampToValueAtTime: vi.fn(), cancelScheduledValues: vi.fn() });
+class FakeAudioContext {
+  state = 'running';
+  currentTime = 0;
+  destination = {};
+  createGain = () => ({ gain: param(), connect: vi.fn() });
+  createDynamicsCompressor = () => ({
+    threshold: param(), knee: param(), ratio: param(), attack: param(), release: param(), connect: vi.fn(),
+  });
+}
+
 function mockRoute(pathname: string, hash = '') {
   (globalThis as unknown as { window?: unknown }).window = {
     location: { pathname, hash },
-    AudioContext: vi.fn(),
+    AudioContext: FakeAudioContext,
   };
 }
 
@@ -25,10 +36,10 @@ describe('Global Display-Only Audio Gate', () => {
       expect(soundFX.enabled).toBe(false);
 
       // Should safely no-op without throwing or creating AudioContext
-      expect(() => soundFX.playSubmit()).not.toThrow();
-      expect(() => soundFX.playCountdownTick(5)).not.toThrow();
+      expect(() => soundFX.play('lock')).not.toThrow();
+      expect(() => soundFX.playCountdown(5000)).not.toThrow();
       expect(() => soundFX.playSoundboard('FANFARE')).not.toThrow();
-      expect(() => bgmEngine.syncWithGameState('LOBBY')).not.toThrow();
+      expect(() => bgmEngine.playTrack('lobby')).not.toThrow();
     }
 
     mockRoute('/display');

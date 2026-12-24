@@ -62,19 +62,19 @@ export const ElfAuctionDisplay: React.FC = () => {
   const lastPriceRef = useRef(0);
   const price = auction?.phase === 'BIDDING' ? auction.price : 0;
   useEffect(() => {
-    if (lit?.elf && !lit.landed) soundFX.playSlotReelClick(0.6);
-    else if (lit?.landed) soundFX.playReveal();
+    if (lit?.elf && !lit.landed) soundFX.play('reel-click');
+    else if (lit?.landed) soundFX.play('reveal');
   }, [lit?.elf, lit?.landed]);
   useEffect(() => {
-    if (price > lastPriceRef.current) soundFX.playCoinChange(true);
+    if (price > lastPriceRef.current) soundFX.play('coin-up');
     lastPriceRef.current = price;
   }, [price]);
   useEffect(() => {
-    if (seconds) soundFX.playTick(seconds <= 2);
+    if (seconds) soundFX.play(seconds <= 2 ? 'tick-urgent' : 'tick');
   }, [seconds]);
   useEffect(() => {
-    if (auction?.phase === 'SOLD') soundFX.playWastedStamp();
-    if (auction?.phase === 'DONE') soundFX.playFanfare();
+    if (auction?.phase === 'SOLD') soundFX.play('slam');
+    if (auction?.phase === 'DONE') soundFX.play('fanfare');
   }, [auction?.phase]);
 
   if (!auction) return null;

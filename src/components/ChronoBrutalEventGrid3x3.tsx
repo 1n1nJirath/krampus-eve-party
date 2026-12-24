@@ -99,7 +99,7 @@ export const ChronoBrutalEventGrid3x3: React.FC<ChronoBrutalEventGrid3x3Props> =
 
       if (currentSlot !== lastSlotRef.current && t < 0.99) {
         lastSlotRef.current = currentSlot;
-        soundFX.playWheelClack(Math.max(0.2, 1 - t));
+        soundFX.play('wheel-peg', { rate: 1.15 - t * 0.3 });
       }
 
       if (t < 1) {
@@ -109,7 +109,7 @@ export const ChronoBrutalEventGrid3x3: React.FC<ChronoBrutalEventGrid3x3Props> =
         setArrowDeg(totalRotDeg);
         setHighlightedSlot(targetSlot);
         setIsSettled(true);
-        soundFX.playFanfare();
+        soundFX.play('fanfare');
       }
     };
 

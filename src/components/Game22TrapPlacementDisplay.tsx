@@ -41,7 +41,7 @@ export const Game22TrapPlacementDisplay: React.FC<Game22TrapPlacementDisplayProp
     const key = `${round.id}:traps-all-done`;
     if (allSubmittedPlayedRef.current !== key) {
       allSubmittedPlayedRef.current = key;
-      soundFX.playAllTeamsLocked();
+      soundFX.play('all-locked', { delayMs: 200 });
     }
   }, [allSubmitted, round.id]);
 

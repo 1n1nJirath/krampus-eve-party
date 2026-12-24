@@ -13,9 +13,10 @@ import {
   Team,
   TeamId,
 } from '../types/game';
-import { getWheelPose, sampleMotion } from '../logic/spinMotion';
+import { getHackFrame, getWheelPose, sampleMotion, type HackFrame } from '../logic/spinMotion';
 import { soundFX } from '../utils/sound';
 import { FilmRim, KrampusHead } from './FilmReel';
+import { getJunk, WheelHack } from './WheelHack';
 import '../styles/cinemaDraw.css';
 
 const LIGHT_SLICE = '#E9DFC9';
@@ -151,6 +152,7 @@ export const ChronoWheel12: React.FC<ChronoWheel12Props> = ({
   const [settledSpin, setSettledSpin] = useState<ChronoSpinResult | null>(null);
   const [showOverlayModal, setShowOverlayModal] = useState<boolean>(false);
   const [isAnimating, setIsAnimating] = useState<boolean>(false);
+  const [hack, setHack] = useState<HackFrame | null>(null);
 
   const animFrameRef = useRef<number | null>(null);
   const layerAnimationsRef = useRef<Animation[]>([]);
@@ -184,6 +186,8 @@ export const ChronoWheel12: React.FC<ChronoWheel12Props> = ({
   }, [onTriggerSpin, currentTurnTeamId, isAnimating, spinStatus, isDemoOpen]);
 
   const stopSpinMotion = () => {
+    setHack(null);
+    soundFX.stopHack();
     if (animFrameRef.current) {
       cancelAnimationFrame(animFrameRef.current);
       animFrameRef.current = null;
@@ -267,6 +271,7 @@ export const ChronoWheel12: React.FC<ChronoWheel12Props> = ({
     );
 
     const startTime = performance.now();
+    let lastHack: HackFrame | null = null;
     const follow = (now: number) => {
       const elapsed = Number(wheelAnimation?.currentTime ?? now - startTime);
       const t = Math.max(0, Math.min(1, elapsed / totalDuration));
@@ -277,8 +282,15 @@ export const ChronoWheel12: React.FC<ChronoWheel12Props> = ({
         const expandStep = Math.floor((pose.span - 30) / 22);
         if (expandStep > lastExpandTickStepRef.current) {
           lastExpandTickStepRef.current = expandStep;
-          soundFX.playWheelClack(0.35);
+          soundFX.play('wheel-peg');
         }
+      }
+
+      const hackFrame = gachaEffect === 'GLITCH' ? getHackFrame(t, totalDuration) : null;
+      if (hackFrame && hackFrame.beat !== lastHack?.beat) {
+        if (hackFrame.stage !== lastHack?.stage) soundFX.playHack(hackFrame.stage);
+        lastHack = hackFrame;
+        setHack(hackFrame);
       }
 
       // Peg clack every time a wedge boundary crosses the pointer
@@ -287,7 +299,7 @@ export const ChronoWheel12: React.FC<ChronoWheel12Props> = ({
         lastTickStepRef.current = boundaryStep;
       } else if (boundaryStep !== lastTickStepRef.current && t < 0.99) {
         lastTickStepRef.current = boundaryStep;
-        soundFX.playWheelClack(Math.max(0.15, 1 - t));
+        if (!hackFrame) soundFX.play('wheel-peg', { rate: 1.2 - t * 0.35 });
       }
 
       if (t < 1) {
@@ -301,7 +313,7 @@ export const ChronoWheel12: React.FC<ChronoWheel12Props> = ({
       setIsAnimating(false);
       setSettledSpin(lastSpin);
       setShowOverlayModal(true);
-      soundFX.playFanfare();
+      soundFX.play('fanfare');
       onSettleSpinRef.current?.();
       // Auto-hide the temporary floating Result Pop-Up after 4.8s (also dismissible on click)
       overlayTimerRef.current = setTimeout(() => {
@@ -387,7 +399,12 @@ export const ChronoWheel12: React.FC<ChronoWheel12Props> = ({
   const heroMascot = TEAM_MASCOT_MAP[heroTeam.id];
 
   return (
-    <div className="cd relative w-full h-full flex flex-col items-center justify-center gap-3 px-4 md:px-8 py-2 overflow-hidden select-none">
+    <div
+      className={`cd relative w-full h-full flex flex-col items-center justify-center gap-3 px-4 md:px-8 py-2 overflow-hidden select-none ${
+        hack ? `is-hacked is-${hack.stage}` : ''
+      }`}
+    >
+      {hack && <WheelHack frame={hack} />}
       {/* Prominent Active Spinner Banner (Issue #10: ตาใครเป็นคนจับ) */}
       {turnTeam && (
         <div className="cd-sign w-full max-w-5xl px-7 py-5 mb-2 flex flex-wrap items-center justify-between gap-3 shrink-0">
@@ -450,6 +467,7 @@ export const ChronoWheel12: React.FC<ChronoWheel12Props> = ({
           <div ref={wheelLayerRef} className="absolute inset-0 will-change-transform">
             <svg viewBox="0 0 400 400" className="w-full h-full overflow-visible">
               {sliceAngles.map(({ wedge, startDeg, endDeg, midDeg }) => {
+                const isJunk = hack?.stage === 'hacked';
                 const palette = WHEEL_SLICE_PALETTE[wedge.index % 3];
                 const isSettledWinner =
                   settledWedgeIndex !== null && settledWedgeIndex === wedge.index;
@@ -505,7 +523,7 @@ export const ChronoWheel12: React.FC<ChronoWheel12Props> = ({
                               fontVariantNumeric: 'tabular-nums',
                             }}
                           >
-                            {wedge.traps}
+                            {isJunk ? getJunk(hack.beat, wedge.index) : wedge.traps}
                           </text>
                         </g>
 
@@ -538,7 +556,7 @@ export const ChronoWheel12: React.FC<ChronoWheel12Props> = ({
                               fontVariantNumeric: 'tabular-nums',
                             }}
                           >
-                            {wedge.shields}
+                            {isJunk ? getJunk(hack.beat, wedge.index + 12) : wedge.shields}
                           </text>
                         </g>
                       </>

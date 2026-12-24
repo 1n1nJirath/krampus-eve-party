@@ -57,6 +57,7 @@ vi.mock('../context/GameContext', () => ({
     resumeActiveTimer: noop,
     extendActiveTimer: noop,
     cutActiveTimer: noop,
+    adjustChronoItem: noop,
     expireActiveTimerNow: noop,
     setGameStage: noop,
     startMansionIntroSequence: noop,

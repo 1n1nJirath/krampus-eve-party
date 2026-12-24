@@ -27,7 +27,7 @@ export const ElfPowersDisplay: React.FC = () => {
   const isOpen = Boolean(round.elfIntro && game);
 
   useEffect(() => {
-    if (isOpen) soundFX.playReveal();
+    if (isOpen) soundFX.play('miracle');
   }, [isOpen]);
 
   if (!isOpen || !game) return null;

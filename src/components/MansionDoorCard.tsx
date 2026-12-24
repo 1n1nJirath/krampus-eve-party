@@ -63,7 +63,7 @@ export const MobileMansionDoorButton: React.FC<MobileMansionDoorButtonProps> = (
 
   useEffect(() => {
     if (!prevOpenedRef.current && isOpened) {
-      soundFX.playDoorOpen(isSafe);
+      soundFX.play(isSafe ? 'door-safe' : 'door-doom');
     }
     prevOpenedRef.current = isOpened;
   }, [isOpened, isSafe]);

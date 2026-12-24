@@ -76,7 +76,7 @@ export const TimeAlarm: React.FC<{ on: 'screen' | 'phone' }> = ({ on }) => {
   }, [deadline, getAuthoritativeNow, on]);
 
   useEffect(() => {
-    if (on === 'screen') soundFX.preloadCountdown();
+    if (on === 'screen') soundFX.preload();
   }, [on]);
 
   const isCounting =

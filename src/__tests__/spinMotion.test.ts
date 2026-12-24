@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CHRONO_GACHA_EFFECTS } from '../logic/chronoLogic';
-import { getReelStop, getWheelPose, spinEase } from '../logic/spinMotion';
+import { getHackFrame, getReelStop, getWheelPose, spinEase } from '../logic/spinMotion';
 
 const FROM = { rot: 200, arrow: 60 };
 const TARGET = 5 * 360 + 135;
@@ -28,6 +28,9 @@ describe('2.2 spin motion', () => {
         expect((((end.rot - end.arrow - TARGET) % 360) + 360.001) % 360).toBeCloseTo(0.001);
       }
 
+      // The hacked wheel jumps on purpose; see the next test
+      if (id === 'GLITCH') return;
+
       const frames = Math.round(durationMs / (1000 / 60));
       let prev = pose(0);
       let prevStep = 0;
@@ -43,6 +46,23 @@ describe('2.2 spin motion', () => {
       }
     }
   );
+
+  it('GLITCH spins normally until it is hacked, and is back on the winner before the screen returns', () => {
+    const DURATION = 10500;
+    let jumps = 0;
+    let prev = getWheelPose('GLITCH', 0, FROM, TARGET).rot;
+    for (let ms = 16; ms <= DURATION; ms += 16) {
+      const t = ms / DURATION;
+      const { rot } = getWheelPose('GLITCH', t, FROM, TARGET);
+      const stage = getHackFrame(t, DURATION)?.stage;
+      if (!stage && t < 1) expect(Math.abs(rot - prev)).toBeLessThan(15);
+      if (stage === 'hacked' && rot !== prev) jumps++;
+      if (stage === 'dark' || stage === 'reboot') expect(rot).toBe(TARGET);
+      prev = rot;
+    }
+    expect(jumps).toBeGreaterThan(12);
+    expect(getHackFrame(1, DURATION)).toBeNull();
+  });
 });
 
 describe('2.2 event reel stop', () => {

@@ -129,6 +129,7 @@ import {
   CHRONO_EVENT_SPIN_MS,
   CHRONO_EVENT_STOP_MS,
   unlockChronoWheelTeamToState,
+  adjustChronoItemState,
 } from '../logic/chronoLogic';
 import {
   enterToyFactorySortingPhase,
@@ -1170,6 +1171,7 @@ interface GameContextValue {
   resumeActiveTimer: () => void;
   extendActiveTimer: (seconds: number) => void;
   cutActiveTimer: (seconds: number) => void;
+  adjustChronoItem: (teamId: TeamId, item: 'TRAP' | 'SHIELD', delta: number) => void;
   expireActiveTimerNow: () => void;
   teamHeartbeats: Partial<Record<TeamId, number>>;
   sendPlayerHeartbeat: (teamId: TeamId) => void;
@@ -1612,24 +1614,6 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         clockOffsetRef.current = serverNow - Date.now();
       }
 
-      if (prev.round.status !== 'REVEALED' && normalized.round.status === 'REVEALED') {
-        soundFX.playReveal();
-      }
-      if (
-        normalized.soundboardCue &&
-        normalized.soundboardCue.id !== prev.soundboardCue?.id &&
-        Date.now() - normalized.soundboardCue.timestamp < 8000
-      ) {
-        soundFX.playSoundboard(normalized.soundboardCue.sfx);
-      }
-      if (normalized.buzzerQueue.length > prev.buzzerQueue.length) {
-        soundFX.playBuzzer(normalized.buzzerQueue.length);
-      } else if (
-        Object.keys(normalized.submissions).length > Object.keys(prev.submissions).length
-      ) {
-        soundFX.playSubmit();
-      }
-
       let pendingChanged = false;
       for (const [actionId, pending] of Object.entries(pendingActionsRef.current)) {
         const confirmed = isPendingActionConfirmed(pending, normalized);
@@ -1953,11 +1937,6 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         emitActionAck(event.actionId, event.teamId);
         if (event.type === 'PLAYER_HEARTBEAT') {
           return;
-        }
-        if (event.type === 'PRESS_BUZZER') {
-          soundFX.playBuzzer(res.nextState.buzzerQueue.length);
-        } else {
-          soundFX.playSubmit();
         }
         if (isUndoTransparentAction(event)) {
           const replay = (snapshot: KrampusGameState) =>
@@ -2836,7 +2815,6 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       roster?: string[],
       members?: TeamMember[]
     ) => {
-      soundFX.playSubmit();
       dispatchPlayerAction('REGISTER_TEAM', teamId, {
         name: name.trim(),
         icon,
@@ -2856,7 +2834,6 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       options?: { force?: boolean }
     ) => {
       if (!options?.force && stateRef.current.round.status !== 'ACTIVE') return;
-      soundFX.playSubmit();
       dispatchPlayerAction('SUBMIT_ANSWER', teamId, {
         value,
         secondaryValue,
@@ -2908,7 +2885,6 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const isHostCall = clientRoleRef.current === 'HOST';
       if (!isHostCall && stateRef.current.round.status !== 'ACTIVE') return;
       if (stateRef.current.buzzerQueue.some((b) => b.teamId === teamId)) return;
-      soundFX.playSubmit();
       dispatchPlayerAction('PRESS_BUZZER', teamId, { force: isHostCall });
     },
     [dispatchPlayerAction]
@@ -3231,7 +3207,6 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const bailoutNiceShield = useCallback(
     (teamId: TeamId) => {
-      soundFX.playSubmit();
       dispatchPlayerAction('BAILOUT_SHIELD', teamId, {});
     },
     [dispatchPlayerAction]
@@ -3239,7 +3214,6 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const submitSnakeDraftPick = useCallback(
     (teamId: TeamId, doorKey: string) => {
-      soundFX.playSubmit();
       dispatchPlayerAction('SNAKE_PICK', teamId, {
         doorKey,
         force: clientRoleRef.current === 'HOST',
@@ -3250,7 +3224,6 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const submitPollMinePick = useCallback(
     (teamId: TeamId, doorKey: string | null) => {
-      soundFX.playSubmit();
       dispatchPlayerAction('POLL_MINE_PICK', teamId, { doorKey });
     },
     [dispatchPlayerAction]
@@ -3298,10 +3271,6 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const now = getAuthoritativeNow();
     const previewClone = structuredClone(stateRef.current);
     const previewRes = revealAllGame1Doors(previewClone, now);
-    soundFX.playReveal();
-    if (previewRes.summary.length > 0) {
-      soundFX.playCoinChange(true);
-    }
     commitState((prev) => {
       const next = structuredClone(prev);
       revealAllGame1Doors(next, now);
@@ -3446,7 +3415,6 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (stateRef.current.round.isDemoOpen === true || stateRef.current.round.briefingOpen === true) {
         return;
       }
-      soundFX.playSubmit();
       const isDisplay = clientRoleRef.current === 'DISPLAY';
       const isAdmin = clientRoleRef.current === 'HOST';
       dispatchPlayerAction('SPIN_WHEEL', teamId, {
@@ -3532,7 +3500,6 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   /** Sets the event reel spinning until the Host stops it with `drawChronoBrutalEvent`. */
   const startChronoEventSpin = useCallback(() => {
     if (!acquireActionLock('host:chronoEventReel', 700)) return;
-    soundFX.playCoinChange(false);
     commitState((prev) => ({
       ...prev,
       round: {
@@ -3554,7 +3521,6 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const drawChronoBrutalEvent = useCallback(
     (forcedEventId?: ChronoBrutalEventId) => {
       if (!acquireActionLock('host:chronoEventReel', 700)) return;
-      soundFX.playCoinChange(false);
       commitState((prev) => {
         const next = structuredClone(prev);
         const wasTacticalAllocate =
@@ -3621,7 +3587,6 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const openChronoPreTrapWarning = useCallback(() => {
     if (!acquireActionLock('host:chronoTrapTransition', 650)) return;
-    soundFX.playReveal();
     commitState((prev) => ({
       ...prev,
       round: {
@@ -3641,7 +3606,6 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const startChronoTacticalAllocatePhase = useCallback(() => {
     if (!acquireActionLock('host:chronoTrapTransition', 650)) return;
     const now = getAuthoritativeNow();
-    soundFX.playReveal();
     commitState((prev) => ({
       ...prev,
       submissions: {},
@@ -3671,7 +3635,6 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [commitState, getAuthoritativeNow]);
 
   const revealChronoTacticalPhase = useCallback(() => {
-    soundFX.playReveal();
     commitState((prev) => {
       const next = structuredClone(prev);
       resolveChronoTacticalPhase(next);
@@ -3721,7 +3684,6 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       };
       return next;
     });
-    soundFX.playReveal();
   }, [commitState]);
 
   const placeChronoTraps = useCallback(
@@ -3730,7 +3692,6 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       allocations: Partial<Record<TeamId, number>>,
       shieldsToActivate?: number
     ) => {
-      soundFX.playSubmit();
       dispatchPlayerAction('PLACE_CHRONO_TRAPS', teamId, {
         allocations,
         shieldsToActivate,
@@ -3742,7 +3703,6 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const claimChronoYear = useCallback(
     (teamId: TeamId, year: number) => {
-      soundFX.playSubmit();
       dispatchPlayerAction('CLAIM_CHRONO_YEAR', teamId, {
         year,
         force: clientRoleRef.current === 'HOST',
@@ -3829,12 +3789,10 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         },
       };
     });
-    soundFX.playReveal();
   }, [commitState]);
 
   const selectToyFactoryDataset = useCallback(
     (teamId: TeamId, datasetId: string, boxIndex?: number) => {
-      soundFX.playSubmit();
       dispatchPlayerAction('SELECT_TOY_DATASET', teamId, {
         datasetId,
         boxIndex,
@@ -3850,7 +3808,6 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const next = structuredClone(prev);
       return startToyFactoryMemorizePhase(next, now, false) ? next : prev;
     });
-    soundFX.playReveal();
   }, [commitState, getAuthoritativeNow]);
 
   const beginToyFactoryMemorizeTimer = useCallback(() => {
@@ -3859,7 +3816,6 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const next = structuredClone(prev);
       return startToyFactoryMemorizeTimer(next, now) ? next : prev;
     });
-    soundFX.playTick(true);
   }, [commitState, getAuthoritativeNow]);
 
   const startToyFactoryActionPhase = useCallback(() => {
@@ -3868,7 +3824,6 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const next = structuredClone(prev);
       return enterToyFactorySortingPhase(next, now, false) ? next : prev;
     });
-    soundFX.playReveal();
   }, [commitState, getAuthoritativeNow]);
 
   const beginToyFactoryActionTimer = useCallback(() => {
@@ -3877,12 +3832,10 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const next = structuredClone(prev);
       return startToyFactorySortingTimer(next, now) ? next : prev;
     });
-    soundFX.playTick(true);
   }, [commitState, getAuthoritativeNow]);
 
   const triggerToyFactoryBlackout = useCallback(
     (saboteurTeamId: TeamId) => {
-      soundFX.playBuzzer(1);
       dispatchPlayerAction('TOY_BLACKOUT', saboteurTeamId, {
         force: clientRoleRef.current === 'HOST',
       });
@@ -3905,7 +3858,6 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const submitToyFactorySaboteurSort = useCallback(
     (saboteurTeamId: TeamId, orderedItemIds: string[]) => {
-      soundFX.playSubmit();
       dispatchPlayerAction('TOY_SABOTEUR_SORT', saboteurTeamId, {
         orderedItemIds,
       });
@@ -3980,9 +3932,6 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
           },
         };
       });
-      if (verdict) {
-        soundFX.playCoinChange(verdict === 'CORRECT');
-      }
     },
     [commitState]
   );
@@ -4002,7 +3951,6 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         },
       };
     });
-    soundFX.playReveal();
   }, [commitState]);
 
   const revealToyFactoryMystery = useCallback(
@@ -4025,7 +3973,6 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
           },
         };
       });
-      soundFX.playReveal();
     },
     [commitState]
   );
@@ -4073,7 +4020,6 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
       return { ...next, transactions: [tx, ...prev.transactions.slice(0, 49)] };
     });
-    soundFX.playCoinChange(true);
   }, [commitState]);
 
   const nextToyFactoryRound = useCallback(() => {
@@ -4470,8 +4416,6 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
           },
         };
       });
-
-      soundFX.playReveal();
       return { winnerTeamId: resultWinner, winningBid: resultBid, message: resultMsg };
     },
     [commitState, getAuthoritativeNow]
@@ -4565,7 +4509,6 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [commitState]);
 
   const lockRound = useCallback(() => {
-    soundFX.playTimeUp();
     const now = getAuthoritativeNow();
     commitState((prev) => {
       if (prev.round.gameStage === 'POLL_MINE' && prev.round.inputMode === 'MODE_A_CHOICE') {
@@ -4609,7 +4552,6 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (!acquireActionLock('host:revealRound', 500)) {
       return { summary: [] as string[] };
     }
-    soundFX.playReveal();
     const curRound = stateRef.current.round;
     const isTrapPhase =
       curRound.gameStage === 'TIMEJINX' &&
@@ -4695,10 +4637,6 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         },
       };
     });
-
-    if (previewScored.summary.length > 0) {
-      soundFX.playCoinChange(true);
-    }
     return { summary: previewScored.summary };
   }, [commitState]);
 
@@ -4732,7 +4670,6 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const adjustCoins = useCallback(
     (teamId: TeamId | 'ALL', delta: number, reason: string = 'ปรับยอดเหรียญโดย GM') => {
       if (delta === 0) return;
-      soundFX.playCoinChange(delta > 0);
       commitState((prev) => {
         const prevBalances: Record<TeamId, number> = {
           team1: prev.teams.team1.coins,
@@ -4822,6 +4759,15 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   );
 
   const adjustCandles = adjustShields;
+
+  const adjustChronoItem = useCallback(
+    (teamId: TeamId, item: 'TRAP' | 'SHIELD', delta: number) => {
+      commitState((prev) => adjustChronoItemState(prev, teamId, item, delta), {
+        debounceBroadcastMs: HOST_ECONOMY_DEBOUNCE_MS,
+      });
+    },
+    [commitState]
+  );
 
   const adjustLmsHearts = useCallback(
     (teamId: TeamId, delta: number) => {
@@ -5006,7 +4952,6 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
       const { summary } = computeRoundScoring(stateRef.current, quixortOutcome);
       commitState((prev) => computeRoundScoring(prev, quixortOutcome).nextState);
-      soundFX.playCoinChange(true);
       return { summary };
     },
     [commitState]
@@ -5154,7 +5099,6 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const now = getAuthoritativeNow();
       const { summary } = applyOfflineChairRewardsToState(stateRef.current, now, options);
       commitState((prev) => applyOfflineChairRewardsToState(prev, now, options).nextState);
-      soundFX.playCoinChange(true);
       return { summary };
     },
     [commitState, getAuthoritativeNow]
@@ -5171,12 +5115,10 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   );
 
   const startMansionGame = useCallback(() => {
-    soundFX.playReveal();
     commitState(toCastleFront);
   }, [commitState]);
 
   const openMansionHall = useCallback(() => {
-    soundFX.playReveal();
     commitState((prev) => ({
       ...prev,
       roomLocked: true,
@@ -5194,7 +5136,6 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [commitState]);
 
   const startLastManStandingGame = useCallback(() => {
-    soundFX.playReveal();
     commitState((prev) => {
       const lms = createInitialLastManState(prev.teams);
       const nextTeams = { ...prev.teams };
@@ -5318,7 +5259,6 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     (roundNum?: number) => {
       if (!acquireActionLock('host:startLastManPart1Trivia', 450)) return;
       const now = getAuthoritativeNow();
-      soundFX.playTick(true);
       commitState((prev) => {
         const lms = prev.round.lastMan
           ? structuredClone(prev.round.lastMan)
@@ -5391,7 +5331,6 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const revealLastManPart1Trivia = useCallback(() => {
     if (!acquireActionLock('host:revealLastManPart1Trivia', 500)) return;
     const now = getAuthoritativeNow();
-    soundFX.playReveal();
     commitState((prev) => {
       const lms = prev.round.lastMan;
       if (!lms) return prev;
@@ -5405,7 +5344,6 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const enterLastManBlackMarket = useCallback(() => {
     const now = getAuthoritativeNow();
-    soundFX.playTick(true);
     commitState((prev) => {
       const lms = prev.round.lastMan ? structuredClone(prev.round.lastMan) : null;
       if (!lms) return prev;
@@ -5469,7 +5407,6 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const enterLastManMinigamePoster = useCallback(() => {
     const now = getAuthoritativeNow();
-    soundFX.playTick(true);
     commitState((prev) => {
       const lms = prev.round.lastMan;
       if (!lms || !lms.activeMinigame) return prev;
@@ -5479,7 +5416,6 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const enterLastManMinigameRules = useCallback(() => {
     const now = getAuthoritativeNow();
-    soundFX.playTick(false);
     commitState((prev) => {
       const lms = prev.round.lastMan;
       if (!lms || !lms.activeMinigame) return prev;
@@ -5489,7 +5425,6 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const enterLastManMinigame = useCallback(() => {
     const now = getAuthoritativeNow();
-    soundFX.playTick(true);
     commitState((prev) => {
       const lms = prev.round.lastMan;
       if (!lms || !lms.activeMinigame) return prev;
@@ -5504,7 +5439,6 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (!lms || lms.activeMinigame !== 'DEATH_DICE' || lms.krampusRolled) return prev;
       const readiness = getDeathDiceReadiness(prev, now);
       if (!readiness.canRollKrampusDice) return prev;
-      soundFX.playDeathDiceChainsShatter();
       return triggerKrampusDeathDiceRoll(prev, now);
     });
   }, [commitState, getAuthoritativeNow]);
@@ -5517,23 +5451,19 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (lms.activeMinigame === 'DEATH_DICE' && !lms.krampusRolled) {
         const readiness = getDeathDiceReadiness(prev, now);
         if (!readiness.canRollKrampusDice) return prev;
-        soundFX.playDeathDiceChainsShatter();
         return triggerKrampusDeathDiceRoll(prev, now);
       }
-      soundFX.playReveal();
       return resolveGame4Minigame(prev, now);
     });
   }, [commitState, getAuthoritativeNow]);
 
   const openLastManAmidakujiSummary = useCallback(() => {
     const now = getAuthoritativeNow();
-    soundFX.playReveal();
     commitState((prev) => openAmidakujiSummary(prev, now));
   }, [commitState, getAuthoritativeNow]);
 
   const startLastManPart2Escape = useCallback(() => {
     const now = getAuthoritativeNow();
-    soundFX.playReveal();
     commitState((prev) => {
       const p2List =
         prev.lastManPart2Questions && prev.lastManPart2Questions.length > 0
@@ -5614,7 +5544,6 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const collectLastManGreedTax = useCallback(() => {
     if (!acquireActionLock('host:collectLastManGreedTax', 500)) return;
     const now = getAuthoritativeNow();
-    soundFX.playCoinChange(false);
     commitState((prev) => {
       const next = structuredClone(prev);
       return applyLmsGreedTax(next, now) ? next : prev;
@@ -5622,7 +5551,6 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [commitState, getAuthoritativeNow]);
 
   const triggerLastManFreezeWarning = useCallback(() => {
-    soundFX.playCoinChange(false);
     commitState((prev) => ({
       ...prev,
       krampusAlertMessage: '🗿 KRAMPUS มองอยู่! แก๊งต้องสาปหยุดนิ่งเป็นรูปปั้น 3 วินาที!',
@@ -5632,14 +5560,12 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const openLastManPart2StaircasePreview = useCallback(() => {
     if (!acquireActionLock('host:openLastManPart2StaircasePreview', 400)) return;
     const now = getAuthoritativeNow();
-    soundFX.playReveal();
     commitState((prev) => enterGame4Part2StaircasePreview(prev, now));
   }, [commitState, getAuthoritativeNow]);
 
   const openLastManPart2Question = useCallback(() => {
     if (!acquireActionLock('host:openLastManPart2Question', 450)) return;
     const now = getAuthoritativeNow();
-    soundFX.playTick(true);
     commitState((prev) => {
       const next = structuredClone(prev);
       const lms = next.round.lastMan;
@@ -5688,7 +5614,6 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const revealLastManPart2Question = useCallback(() => {
     if (!acquireActionLock('host:revealLastManPart2Question', 500)) return;
     const now = getAuthoritativeNow();
-    soundFX.playReveal();
     commitState((prev) => {
       const lms = prev.round.lastMan;
       if (!lms) return prev;
@@ -5780,7 +5705,6 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const lmsSoulSacrifice = useCallback(
     (teamId: TeamId) => {
-      soundFX.playCoinChange(true);
       dispatchPlayerAction('LMS_SOUL_SACRIFICE', teamId, {});
     },
     [dispatchPlayerAction]
@@ -5788,7 +5712,6 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const lmsMiseryPull = useCallback(
     (teamId: TeamId, targetTeamId: TeamId) => {
-      soundFX.playSubmit();
       dispatchPlayerAction('LMS_MISERY_PULL', teamId, { targetTeamId });
     },
     [dispatchPlayerAction]
@@ -5796,7 +5719,6 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const lmsBuyItem = useCallback(
     (teamId: TeamId, itemId: LastManShopItemId, targetTeamId?: TeamId) => {
-      soundFX.playCoinChange(false);
       dispatchPlayerAction('LMS_BUY_ITEM', teamId, { itemId, targetTeamId });
     },
     [dispatchPlayerAction]
@@ -5900,7 +5822,6 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         gap?: number;
       }
     ) => {
-      soundFX.playSubmit();
       // The Host may correct a pick that is already locked, or fill one in after time runs out.
       dispatchPlayerAction('LMS_MINIGAME_ACTION', teamId, {
         ...payload,
@@ -5912,7 +5833,6 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const lmsUseJetpack = useCallback(
     (teamId: TeamId) => {
-      soundFX.playReveal();
       dispatchPlayerAction('LMS_USE_JETPACK', teamId, {});
     },
     [dispatchPlayerAction]
@@ -6069,7 +5989,6 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const r = stateRef.current.round;
     const defaultLabel = `${r.gameStage} • ${r.title || 'จุดเซฟด่วน'}`;
     pushHostCheckpoint(customLabel?.trim() || defaultLabel);
-    soundFX.playSubmit();
   }, []);
 
   const restoreCheckpoint = useCallback(
@@ -6077,7 +5996,6 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (clientRoleRef.current !== 'HOST') return;
       const found = checkpoints.find((c) => c.id === checkpointId);
       if (!found || !found.stateSnapshot) return;
-      soundFX.playReveal();
       commitState((prev) => restoreHostSnapshot(structuredClone(found.stateSnapshot), prev));
     },
     [checkpoints, commitState]
@@ -6085,7 +6003,6 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const triggerSoundboardSfx = useCallback(
     (sfx: SoundboardSfxType) => {
-      soundFX.playSoundboard(sfx);
       const now = Date.now();
       commitState((prev) => ({
         ...prev,
@@ -6112,7 +6029,6 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const triggerKrampusAlert = useCallback(
     (msg: string | null) => {
-      if (msg) soundFX.playCoinChange(false);
       commitState((prev) => ({
         ...prev,
         krampusAlertMessage: msg,
@@ -6223,7 +6139,6 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const enterGame1Summary = useCallback(() => {
     commitState((prev) => enterPollMineSummary(prev));
-    soundFX.playReveal();
   }, [commitState]);
 
   const setGame2SpinSpeed = useCallback(
@@ -6955,6 +6870,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         resumeActiveTimer,
         extendActiveTimer,
         cutActiveTimer,
+        adjustChronoItem,
         expireActiveTimerNow,
         teamHeartbeats,
         sendPlayerHeartbeat,

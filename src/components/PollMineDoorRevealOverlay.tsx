@@ -41,13 +41,11 @@ export const PollMineDoorRevealOverlay: React.FC<PollMineDoorRevealOverlayProps>
       playedKeyRef.current = revealKey;
       setZoomedIn(false);
       setDoorOpen(false);
-      soundFX.playCountdownTick(3);
+      soundFX.play('tick-urgent');
       const tZoom = window.setTimeout(() => setZoomedIn(true), 30);
       const tOpen = window.setTimeout(() => {
         setDoorOpen(true);
-        // The countdown tick has a delayed second beat that would land on top of the door
-        soundFX.cancelScheduledCountdown();
-        soundFX.playDoorOpen(isCorrectReveal);
+        soundFX.play(isCorrectReveal ? 'door-safe' : 'door-doom');
       }, 380);
       return () => {
         window.clearTimeout(tZoom);
