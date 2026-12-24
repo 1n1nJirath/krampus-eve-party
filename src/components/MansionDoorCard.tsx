@@ -1,11 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Lock } from 'lucide-react';
 import { soundFX } from '../utils/sound';
+import { getChoiceCrest } from './display/ChoiceEmblem';
 
 export interface MobileMansionDoorButtonProps {
   doorKey: string;
   label: string;
   logoUrl?: string;
+  /** Draws the big screen's crest when there is no logo, or it does not load */
+  hasCrest?: boolean;
   isOpened: boolean;
   rank?: number;
   isSafe?: boolean;
@@ -43,6 +46,7 @@ export const MobileMansionDoorButton: React.FC<MobileMansionDoorButtonProps> = (
   doorKey,
   label,
   logoUrl,
+  hasCrest = false,
   isOpened,
   rank,
   isSafe = false,
@@ -68,6 +72,8 @@ export const MobileMansionDoorButton: React.FC<MobileMansionDoorButtonProps> = (
     prevOpenedRef.current = isOpened;
   }, [isOpened, isSafe]);
 
+  const crest = hasCrest && (!logoUrl || logoError) ? getChoiceCrest(label) : null;
+
   return (
     <button
       type="button"
@@ -88,6 +94,18 @@ export const MobileMansionDoorButton: React.FC<MobileMansionDoorButtonProps> = (
           className="kp-key w-10 h-10 font-black text-xl flex items-center justify-center shrink-0"
         >
           {doorKey}
+        </span>
+      )}
+
+      {crest && (
+        <span
+          aria-hidden="true"
+          className={`w-9 h-9 flex items-center justify-center shrink-0 text-white font-bold leading-none ${
+            crest.text.length > 2 ? 'text-[13px]' : 'text-xl'
+          }`}
+          style={{ background: crest.background }}
+        >
+          {crest.text}
         </span>
       )}
 
