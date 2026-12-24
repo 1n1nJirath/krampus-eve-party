@@ -36,9 +36,7 @@ export const ExtraTimeBuyCard: React.FC<{ teamId: TeamId }> = ({ teamId }) => {
     return (
       <div
         role="status"
-        className={`rounded-2xl px-4 py-2.5 text-center text-sm font-black shadow-xl ${
-          isMine ? 'bg-emerald-500 text-slate-950' : 'bg-slate-900 text-slate-200 border border-slate-600'
-        }`}
+        className={`kp-inset px-4 py-2.5 text-center text-sm font-black ${isMine ? 'kp-good' : ''}`}
       >
         {isMine
           ? `⏱️ ซื้อเวลามาแล้ว${secondsLeft === null ? '' : ` เหลือ ${secondsLeft} วิ`} รีบตอบเร็ว!`
@@ -57,29 +55,29 @@ export const ExtraTimeBuyCard: React.FC<{ teamId: TeamId }> = ({ teamId }) => {
   );
 
   return (
-    <div className="fixed bottom-0 inset-x-0 z-40 p-3">
-      <div className="max-w-lg mx-auto rounded-3xl bg-[#3B2430] border-2 border-[#F6C76A] p-4 shadow-2xl space-y-3">
+    <div className="kp-tray fixed bottom-0 inset-x-0 z-40 p-4">
+      <div className="max-w-lg mx-auto space-y-3">
         <div className="flex items-center justify-between gap-3">
           <div>
-            <div className="font-black text-[#F6C76A]">⏰ หมดเวลา! ขอเวลาเพิ่มไหม?</div>
-            <div className="text-xs font-bold text-[#FFF6EA]/85">
+            <div className="kp-h text-lg kp-hl">⏰ หมดเวลา! ขอเวลาเพิ่มไหม?</div>
+            <div className="text-xs font-bold kp-ink">
               ข้าขายให้ทีมเดียว ใครกดก่อนได้ก่อน~
             </div>
           </div>
           <div
             aria-label="วินาทีที่ยังกดซื้อได้"
-            className="shrink-0 w-12 h-12 rounded-full bg-[#2B2238] text-white font-mono font-black text-xl flex items-center justify-center"
+            className="kp-key shrink-0 w-12 h-12 font-black text-xl flex items-center justify-center"
           >
             {Math.ceil(windowMs / 1000)}
           </div>
         </div>
 
         {block ? (
-          <div className="rounded-2xl bg-slate-800 text-slate-300 text-center font-black text-sm py-3">
+          <div className="kp-inset text-center font-black text-sm py-3">
             เงินไม่พอนี่ ต้องมี {EXTRA_TIME_PRICE} ฿ (พวกเจ้ามี {teams[teamId].coins.toLocaleString()} ฿)
           </div>
         ) : isPending ? (
-          <div className="rounded-2xl bg-slate-800 text-amber-200 text-center font-black text-sm py-3">
+          <div className="kp-inset text-center font-black text-sm py-3">
             กำลังจ่ายเงินให้ข้า...
           </div>
         ) : confirming ? (
@@ -87,14 +85,14 @@ export const ExtraTimeBuyCard: React.FC<{ teamId: TeamId }> = ({ teamId }) => {
             <button
               type="button"
               onClick={() => setConfirming(false)}
-              className="flex-1 min-h-[52px] rounded-2xl bg-slate-700 text-white font-black"
+              className="kp-btn flex-1 min-h-[52px] font-black"
             >
               เปลี่ยนใจ
             </button>
             <button
               type="button"
               onClick={() => buyExtraTime(teamId)}
-              className="flex-[2] min-h-[52px] rounded-2xl bg-emerald-500 text-slate-950 font-black"
+              className="kp-cta flex-[2] min-h-[52px] font-black"
             >
               เอาเลย! จ่าย {EXTRA_TIME_PRICE} ฿
             </button>
@@ -103,7 +101,7 @@ export const ExtraTimeBuyCard: React.FC<{ teamId: TeamId }> = ({ teamId }) => {
           <button
             type="button"
             onClick={() => setConfirming(true)}
-            className="w-full min-h-[52px] rounded-2xl bg-[#F6C76A] text-[#120D0D] font-black text-lg"
+            className="kp-cta w-full min-h-[52px] font-black text-lg"
           >
             จ่าย {EXTRA_TIME_PRICE} ฿ ซื้อเวลา {EXTRA_TIME_SECONDS} วิ
           </button>
