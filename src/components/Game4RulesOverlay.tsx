@@ -1,3 +1,4 @@
+import { ROOM4_MINIGAME, STAIRS_LABEL } from '../logic/stageNames';
 import React, { useEffect, useState } from 'react';
 import { ChevronLeft, ChevronRight, Play } from 'lucide-react';
 import { RoundConfig } from '../types/game';
@@ -29,12 +30,12 @@ const SLIDES: Game4RuleSlideSpec[] = [
   {
     id: 'PART1_TRIVIA',
     tabLabel: '1. ลานประหาร',
-    breadcrumb: 'ห้อง 4 · ช่วงแรก',
+    breadcrumb: 'ห้องสุดท้ายแล้วนะ~',
     title: 'ลานประหาร',
     subtitle: 'เอาชีวิตให้รอด 5 รอบ แค่นั้นเอง~',
     krampusQuote: 'ตอบผิดเมื่อไหร่ ลงมาเล่นกับข้านะ~',
     bullets: [
-      'ข้าแจกหัวใจทีมละ 3 ดวง เล่นกัน 5 รอบ\nใครติดคำสาปมาจากห้อง 3 เหลือแค่ 2 ดวงนะ~',
+      'ข้าแจกหัวใจทีมละ 3 ดวง เล่นกัน 5 รอบ\nใครติดคำสาปมาจากโรงงานของเล่น เหลือแค่ 2 ดวงนะ~',
       'ตอบคำถามในมือถือ ข้อละ 60 วินาที ตอบถูกได้ 250 ฿\nถ้าถูกอยู่ทีมเดียว ข้าให้ 500 ฿',
       'ตอบผิด ต้องลงลานประหารไปเล่นมินิเกม แพ้ก็เสียหัวใจ 1 ดวง\nหัวใจหมดเมื่อไหร่ กลายเป็นวิญญาณ~',
     ],
@@ -48,97 +49,97 @@ const SLIDES: Game4RuleSlideSpec[] = [
   {
     id: 'MINIGAME_1_DICE',
     tabLabel: '2. ลูกเต๋ามรณะ',
-    breadcrumb: 'กติกา · ห้อง 4 · มินิเกมลานประหาร',
+    breadcrumb: ROOM4_MINIGAME,
     title: 'ลูกเต๋ามรณะ',
-    subtitle: 'มินิเกมบนลานประหาร',
-    krampusQuote: 'ทอยเต๋าสู้ข้า แพ้ก็เจ็บนะ~',
+    subtitle: 'ทอยแข่งกับข้า กล้าไหมล่ะ~',
+    krampusQuote: 'แพ้ก็เจ็บนะ~',
     bullets: [
-      'ทีมบนลานทอยเต๋า 3D ในมือถือก่อน',
-      'ครามปุสทอยเต๋า 2 ลูกปิดท้าย ทีมที่แต้มเท่ากันหรือมากกว่า ➔ รอด',
-      'แต้มน้อยกว่าครามปุส เสียหัวใจ 1 ดวง',
+      'ทีมบนลานกดทอยเต๋าในมือถือ ทีมละลูก',
+      'ข้าทอยทีหลัง 2 ลูก ทีมที่ไม่ได้ลงลานเลือกได้ว่าจะเข้าข้างข้า หรือช่วยเพื่อน',
+      'แต้มเท่าข้าหรือมากกว่า ก็รอด น้อยกว่าข้า เสียหัวใจ 1 ดวง',
     ],
     bottomStrip: [
-      { label: 'ชนะหรือเสมอ', value: '+150', tone: 'emerald' },
-      { label: 'แพ้เต๋า', value: '-1 หัวใจ', tone: 'crimson' },
+      { label: 'ชนะหรือเสมอ', value: 'ได้ 150 ฿', tone: 'emerald' },
+      { label: 'แต้มน้อยกว่า', value: 'เสียหัวใจ 1 ดวง', tone: 'crimson' },
       { label: 'หัวใจหมด', value: 'เป็นวิญญาณ', tone: 'crimson' },
     ],
   },
   {
     id: 'MINIGAME_2_WINE',
     tabLabel: '3. ถ้วยยาพิษ',
-    breadcrumb: 'กติกา · ห้อง 4 · มินิเกมลานประหาร',
+    breadcrumb: ROOM4_MINIGAME,
     title: 'ถ้วยยาพิษ',
-    subtitle: 'มินิเกมบนลานประหาร',
+    subtitle: 'ไวน์ 4 แก้ว มีบางแก้วที่ไม่ควรดื่ม~',
     krampusQuote: 'ถ้วยไหนมียาพิษน้า~ ดื่มให้ดีล่ะ',
     bullets: [
-      'ทีมที่รอด & วิญญาณ แอบใส่ยาพิษได้สูงสุด 2 ถ้วย',
-      'ทีมบนลานเลือกดื่ม 1 ถ้วย (เลือกซ้ำกันได้)',
-      'ดื่มโดนยาพิษ เสียหัวใจ 1 ดวง',
+      'ทีมที่รอดกับวิญญาณ แอบใส่ยาพิษกันได้ รวมทั้งโต๊ะไม่เกิน 2 แก้ว',
+      'ทีมบนลานเลือกดื่มทีมละแก้ว จะดื่มแก้วเดียวกันก็ได้',
+      'โดนยาพิษ เสียหัวใจ 1 ดวง ไม่โดนก็ได้ 150 ฿',
     ],
     bottomStrip: [
-      { label: 'รอด', value: '+150', tone: 'emerald' },
-      { label: 'โดนยาพิษ', value: '-1 หัวใจ', tone: 'crimson' },
+      { label: 'รอด', value: 'ได้ 150 ฿', tone: 'emerald' },
+      { label: 'โดนยาพิษ', value: 'เสียหัวใจ 1 ดวง', tone: 'crimson' },
       { label: 'หัวใจหมด', value: 'เป็นวิญญาณ', tone: 'crimson' },
     ],
   },
   {
     id: 'MINIGAME_3_AMIDAKUJI',
     tabLabel: '4. บันไดผี 6 เส้น',
-    breadcrumb: 'กติกา · ห้อง 4 · มินิเกมลานประหาร',
+    breadcrumb: ROOM4_MINIGAME,
     title: 'บันไดผี 6 เส้น',
-    subtitle: 'มินิเกมบนลานประหาร',
-    krampusQuote: 'ทางไหนรอด ทางไหนหลุมผี ระวังโดนป่วนล่ะ~',
+    subtitle: 'เลือกเส้นไว้ แล้วไปลุ้นว่าจะไปโผล่ตรงไหน~',
+    krampusQuote: 'ระวังเพื่อนแกล้งล่ะ~',
     bullets: [
-      'ทีมบนลานเลือกจุดเริ่มต้นเส้นที่ 1–6 ในมือถือ',
-      'ทีมที่รอด & วิญญาณ วางสะพานขวางได้ทีมละ 1 อันเพื่อช่วยหรือแกล้ง',
-      'ลุ้นเส้นทางวิ่งไปปลายทาง ใครตกหลุมกะโหลกเสียหัวใจ!',
+      'ทีมบนลานเลือกเส้นที่จะเริ่มในมือถือ มีให้เลือก 6 เส้น',
+      'ทีมที่รอดกับวิญญาณ วางสะพานได้ทีมละอัน จะช่วยหรือแกล้งก็แล้วแต่',
+      'เจอสะพานเมื่อไหร่ ต้องข้าม ใครไปโผล่ที่กะโหลก เสียหัวใจ 1 ดวง',
     ],
     bottomStrip: [
-      { label: '👑 มงกุฎ', value: '+300', tone: 'gold' },
-      { label: '🕯️ เทียน', value: '+150', tone: 'emerald' },
-      { label: '💀 กะโหลก', value: '-1 หัวใจ', tone: 'crimson' },
+      { label: '👑 มงกุฎ', value: 'ได้ 300 ฿', tone: 'gold' },
+      { label: '🕯️ เทียน', value: 'ได้ 150 ฿', tone: 'emerald' },
+      { label: '💀 กะโหลก', value: 'เสียหัวใจ 1 ดวง', tone: 'crimson' },
     ],
   },
   {
     id: 'MINIGAME_5_SPLIT_STEAL',
     tabLabel: '5. แบ่ง หรือ แย่ง',
-    breadcrumb: 'กติกา · ห้อง 4 · มินิเกมลานประหาร',
+    breadcrumb: ROOM4_MINIGAME,
     title: 'แบ่ง หรือ แย่ง',
-    subtitle: 'ใช้เมื่อตกลานประหาร 2–4 ทีม',
+    subtitle: 'มีเงินกองกลาง 300 ฿ จะแบ่งกันดี ๆ หรือจะแย่ง~',
     krampusQuote: 'ใจใครดำกว่ากัน~',
     bullets: [
-      'ทีมบนลานแอบเลือก แบ่ง หรือ แย่ง ในมือถือ',
-      'ไม่มีใครเห็นคำตอบของทีมอื่นจนกว่าจะเฉลย',
-      'ถ้าแย่งชนกันหมด เจ็บกันทุกทีม!',
+      'ทีมบนลานแอบเลือกในมือถือว่าจะแบ่งหรือแย่ง ไม่มีใครเห็นจนกว่าข้าจะเฉลย',
+      'แบ่งกันทุกทีม ได้เงินทุกทีม แต่ถ้ามีทีมเดียวที่แย่ง ทีมนั้นเอาไปคนเดียว 300 ฿',
+      'แย่งพร้อมกัน 2 ทีมขึ้นไป ไม่มีใครได้เงิน แถมเสียหัวใจทุกทีมบนลาน~',
     ],
     bottomStrip: [
-      { label: 'แบ่งกันหมด', value: '+150', tone: 'emerald' },
-      { label: 'แย่งสำเร็จ', value: '+300', tone: 'gold' },
-      { label: 'โดนแย่ง', value: '-1 หัวใจ', tone: 'crimson' },
-      { label: 'แย่งชนกัน', value: '-1 หัวใจ', tone: 'crimson' },
+      { label: 'แบ่งกันหมด', value: '2 ทีมได้ 150 ฿ มากกว่านั้นได้ 100 ฿', tone: 'emerald' },
+      { label: 'แย่งอยู่ทีมเดียว', value: 'ได้ 300 ฿', tone: 'gold' },
+      { label: 'โดนแย่ง', value: 'เสียหัวใจ 1 ดวง', tone: 'crimson' },
+      { label: 'แย่งชนกัน', value: 'เสียหัวใจ 1 ดวง', tone: 'crimson' },
     ],
   },
   {
     id: 'MINIGAME_4_DARE',
     tabLabel: '6. โหวตประหาร',
-    breadcrumb: 'กติกา · ห้อง 4 · มินิเกมลานประหาร',
+    breadcrumb: ROOM4_MINIGAME,
     title: 'โหวตประหาร',
-    subtitle: 'ใช้เมื่อตกลานประหารเพียง 1 ทีม',
-    krampusQuote: 'ไว้ชีวิต หรือ ประหาร? ให้ทีมที่เหลือตัดสิน~',
+    subtitle: 'เพื่อนรักกันแค่ไหน เดี๋ยวก็รู้~',
+    krampusQuote: 'จะไว้ชีวิต หรือจะประหารดี~',
     bullets: [
-      'ทีมที่รอด + วิญญาณ (3 ทีม) โหวตตัดสินในมือถือ',
-      'ตัดสินด้วยเสียงข้างมาก',
-      'ประหารชนะ ทีมบนลานเสียหัวใจทันที',
+      'ทีมที่รอดกับวิญญาณ โหวตในมือถือว่าจะไว้ชีวิต หรือจะประหาร',
+      'ฝั่งไหนเสียงมากกว่า ก็เอาตามนั้น',
+      'ถ้าเสียงเท่ากัน ข้าหมุนวงล้อตัดสินให้เอง~',
     ],
     bottomStrip: [
-      { label: 'ไว้ชีวิตรอด', value: '+150', tone: 'emerald' },
-      { label: 'โดนประหาร', value: '-1 หัวใจ', tone: 'crimson' },
+      { label: 'ได้ไว้ชีวิต', value: 'ได้ 150 ฿', tone: 'emerald' },
+      { label: 'โดนประหาร', value: 'เสียหัวใจ 1 ดวง', tone: 'crimson' },
     ],
   },
   {
     id: 'PART2_STAIRCASE',
     tabLabel: '7. บันไดสู่บัลลังก์',
-    breadcrumb: 'กติกา · ห้อง 4 · ช่วงที่ 2',
+    breadcrumb: STAIRS_LABEL,
     title: 'บันไดสู่บัลลังก์ 25 ขั้น',
     subtitle: 'แปลงเงินสะสมทุก 500 ฿ = +1 ขั้น (สูงสุด +5 ขั้น)',
     krampusQuote: 'ปีนให้ถึงขั้น 25 ก่อนบันไดพังตามหลังล่ะ~',
@@ -333,12 +334,12 @@ const VisualDiagram: React.FC<{ slideId: Game4RuleSlideId }> = ({ slideId }) => 
             />
             {/* Right-Side Outcomes */}
             {[
-              { txt: '💀 -1 ❤️', fill: '#FDA4AF' },
-              { txt: '🕯️ +150', fill: '#6EE7B7' },
-              { txt: '💀 -1 ❤️', fill: '#FDA4AF' },
-              { txt: '👑 +300', fill: '#F6C76A' },
-              { txt: '💀 -1 ❤️', fill: '#FDA4AF' },
-              { txt: '🕯️ +150', fill: '#6EE7B7' },
+              { txt: '💀 เสียหัวใจ', fill: '#FDA4AF' },
+              { txt: '🕯️ 150 ฿', fill: '#6EE7B7' },
+              { txt: '💀 เสียหัวใจ', fill: '#FDA4AF' },
+              { txt: '👑 300 ฿', fill: '#F6C76A' },
+              { txt: '💀 เสียหัวใจ', fill: '#FDA4AF' },
+              { txt: '🕯️ 150 ฿', fill: '#6EE7B7' },
             ].map((o, i) => (
               <text key={i} x="366" y={29 + i * 34} textAnchor="start" fill={o.fill} fontSize="14" fontWeight="900">
                 {o.txt}
@@ -352,14 +353,14 @@ const VisualDiagram: React.FC<{ slideId: Game4RuleSlideId }> = ({ slideId }) => 
       return (
         <div className="flex flex-col gap-6 text-xl md:text-3xl font-black" style={{ textShadow: SHADOW }}>
           <div className="flex items-center gap-4">
-            <span className="text-emerald-300">ไว้ชีวิต ชนะ</span>
-            <span className="text-[#F6C76A]">➔</span>
-            <span className="text-[#FFF6EA]">รอด +150</span>
+            <span className="text-emerald-300">โหวตไว้ชีวิตมากกว่า</span>
+            <span className="text-[#F6C76A]">=</span>
+            <span className="text-[#FFF6EA]">รอด ได้ 150 ฿</span>
           </div>
           <div className="flex items-center gap-4">
-            <span className="text-rose-400">ประหาร ชนะ</span>
-            <span className="text-[#F6C76A]">➔</span>
-            <span className="text-rose-200">ทีมบนลาน -1 หัวใจ</span>
+            <span className="text-rose-400">โหวตประหารมากกว่า</span>
+            <span className="text-[#F6C76A]">=</span>
+            <span className="text-rose-200">ทีมบนลานเสียหัวใจ 1 ดวง</span>
           </div>
         </div>
       );
@@ -368,19 +369,19 @@ const VisualDiagram: React.FC<{ slideId: Game4RuleSlideId }> = ({ slideId }) => 
       return (
         <div className="flex flex-col gap-5 text-lg md:text-2xl font-black" style={{ textShadow: SHADOW }}>
           <div className="flex items-center gap-4">
-            <span className="text-emerald-300">แบ่ง เจอ แบ่ง</span>
-            <span className="text-[#F6C76A]">➔</span>
-            <span className="text-[#FFF6EA]">รอดทั้งหมด +150</span>
+            <span className="text-emerald-300">แบ่งกันทุกทีม</span>
+            <span className="text-[#F6C76A]">=</span>
+            <span className="text-[#FFF6EA]">ได้เงินทุกทีม</span>
           </div>
           <div className="flex items-center gap-4">
-            <span className="text-[#F6C76A]">แย่ง เจอ แบ่ง</span>
-            <span className="text-[#F6C76A]">➔</span>
-            <span className="text-amber-200">คนแย่ง +300 / คนแบ่ง -1 หัวใจ</span>
+            <span className="text-[#F6C76A]">แย่งอยู่ทีมเดียว</span>
+            <span className="text-[#F6C76A]">=</span>
+            <span className="text-amber-200">คนแย่งได้ 300 ฿ คนแบ่งเสียหัวใจ</span>
           </div>
           <div className="flex items-center gap-4">
-            <span className="text-rose-400">แย่ง เจอ แย่ง</span>
-            <span className="text-[#F6C76A]">➔</span>
-            <span className="text-rose-200">เจ็บทั้งหมด -1 หัวใจ</span>
+            <span className="text-rose-400">แย่งกัน 2 ทีมขึ้นไป</span>
+            <span className="text-[#F6C76A]">=</span>
+            <span className="text-rose-200">เสียหัวใจทุกทีม</span>
           </div>
         </div>
       );

@@ -142,7 +142,7 @@ describe('4-Layer Live-Event Crash-Immunity & Game 4 UX Overhaul', () => {
     );
 
     expect(html).toContain('🔒 ทอยแล้ว!');
-    expect(html).not.toContain('เปิดแต้ม: 6');
+    expect(html).not.toContain('ได้ 6 แต้ม');
     expect(html).not.toContain('animate-bounce');
   });
 

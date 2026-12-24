@@ -23,35 +23,35 @@ export interface MinigamePosterSpec {
 export const MINIGAME_POSTER_SPECS: Record<LastManMinigameId, MinigamePosterSpec> = {
   POISONED_WINE: {
     title: 'ถ้วยยาพิษ',
-    subtitle: 'ถ้วยไหนมียาพิษ? ดื่มผิดเสียหัวใจ',
+    subtitle: 'ไวน์ 4 แก้ว มีบางแก้วที่ไม่ควรดื่ม~',
     krampusQuote: 'ดื่มให้ดีล่ะ~',
     krampusPose: 'poison',
     accentGlow: 'rgba(132,204,22,0.22)',
   },
   SPLIT_OR_STEAL: {
     title: 'แบ่ง หรือ แย่ง',
-    subtitle: 'ไว้ใจกัน หรือหักหลังเอาไปคนเดียว?',
+    subtitle: 'ไว้ใจเพื่อนได้แค่ไหนเชียว?',
     krampusQuote: 'ใจใครดำกว่ากัน~',
     krampusPose: 'gold',
     accentGlow: 'rgba(245,158,11,0.24)',
   },
   DARE_VOTE: {
     title: 'โหวตประหาร',
-    subtitle: 'ทีมที่รอดเป็นคนตัดสินชะตา',
+    subtitle: 'จะรอดหรือไม่ ให้เพื่อนตัดสิน~',
     krampusQuote: 'ไว้ชีวิต หรือประหาร?',
     krampusPose: 'gavel',
     accentGlow: 'rgba(220,38,38,0.26)',
   },
   DEATH_DICE: {
     title: 'ลูกเต๋ามรณะ',
-    subtitle: 'ทอยเต๋าสู้ครามปุส แต้มน้อยกว่าเจ็บตัว',
+    subtitle: 'ทอยแข่งกับข้า กล้าไหมล่ะ~',
     krampusQuote: 'แพ้ก็เจ็บนะ~',
     krampusPose: 'dice',
     accentGlow: 'rgba(225,29,72,0.26)',
   },
   AMIDAKUJI: {
     title: 'บันไดผี 6 เส้น',
-    subtitle: 'เลือกเส้น 1–6 · หมอกบังสะพานไว้หมด',
+    subtitle: 'เลือกเส้นไว้ แล้วไปลุ้นว่าจะไปโผล่ตรงไหน~',
     krampusQuote: 'หมอกหนาจัง~',
     krampusPose: 'lantern',
     accentGlow: 'rgba(56,189,248,0.24)',
@@ -202,7 +202,7 @@ export const MinigamePosterIntro: React.FC<{
             className="i-title"
             style={{ fontSize: 36, fontWeight: 800, lineHeight: 1.3, color: '#F6C76A' }}
           >
-            ลานประหาร · มินิเกม {displayNo}/{totalMinigames}
+            ของเล่นชิ้นโปรดของข้า ชิ้นที่ {displayNo}
           </span>
           <div className="i-title" style={{ minHeight: titleSize * 1.15, transformOrigin: '0 50%' }}>
             <div
@@ -243,7 +243,7 @@ export const MinigamePosterIntro: React.FC<{
             }}
           >
             <span style={{ fontSize: 32, fontWeight: 800, lineHeight: 1.3, color: '#E6D8C6' }}>
-              ผู้ที่ต้องลงเล่น ({players.length} ทีม)
+              ใครต้องลงมาเล่นบ้างน้า~
             </span>
             <div
               style={{

@@ -1,3 +1,4 @@
+import { ROOM4_MINIGAME } from '../logic/stageNames';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   AMIDAKUJI_LANES,
@@ -25,22 +26,22 @@ const TEAM_COLORS: Record<TeamId, string> = {
 const OUTCOME_META = {
   EXECUTE: {
     icon: '💀',
-    label: '-1 ❤️',
-    summaryLabel: '💀 โดนกับดัก · -1 ❤️',
+    label: 'เสียหัวใจ',
+    summaryLabel: '💀 เจอกะโหลก เสียหัวใจ 1 ดวง',
     boxCls: 'bg-rose-950/90 border-rose-500/80 text-rose-200',
     glow: 'drop-shadow-[0_0_18px_rgba(244,63,94,0.9)]',
   },
   SAFE_150: {
     icon: '🕯️',
-    label: '+150 ฿',
-    summaryLabel: '🕯️ รอดปลอดภัย · +150 ฿',
+    label: '150 ฿',
+    summaryLabel: '🕯️ เจอเทียน ได้ 150 ฿',
     boxCls: 'bg-emerald-950/90 border-emerald-400/80 text-emerald-200',
     glow: 'drop-shadow-[0_0_18px_rgba(16,185,129,0.85)]',
   },
   JACKPOT_300: {
     icon: '👑',
-    label: '+300 ฿',
-    summaryLabel: '👑 แจ็กพอต · +300 ฿',
+    label: '300 ฿',
+    summaryLabel: '👑 เจอมงกุฎ ได้ 300 ฿',
     boxCls: 'bg-amber-950/90 border-[#F6C76A] text-[#FDE68A]',
     glow: 'drop-shadow-[0_0_22px_rgba(246,199,106,0.95)]',
   },
@@ -188,10 +189,10 @@ export const AmidakujiBoard: React.FC<AmidakujiBoardProps> = ({
       >
         <div className="text-center space-y-1 shrink-0">
           <div className="text-xs md:text-sm font-mono font-black text-[#F6C76A] uppercase tracking-widest">
-            🪜 KRAMPUS AMIDAKUJI · ROUND SUMMARY
+            {ROOM4_MINIGAME} · บันไดผี
           </div>
           <h3 className="font-manor-display text-3xl md:text-5xl font-black text-[#FFF6EA]">
-            📊 สรุปผลบันไดผี · ใครโดนอะไรบ้าง!
+            ใครเจออะไรบ้างน้า~
           </h3>
         </div>
 
@@ -224,10 +225,10 @@ export const AmidakujiBoard: React.FC<AmidakujiBoardProps> = ({
                     </div>
                     <div className="text-sm md:text-base font-bold text-[#E6D8C6]/90">
                       {tr
-                        ? `เสา #${tr.startLane} ➔ ช่อง #${tr.endLane}`
+                        ? `เริ่มเส้น ${tr.startLane} ไปโผล่เส้น ${tr.endLane}`
                         : placedRung
-                        ? `นอกลาน (วางสะพานป่วน เสา #${placedRung.gap + 1}↔#${placedRung.gap + 2})`
-                        : 'นอกลาน (รอดปลอดภัย)'}
+                        ? `วางสะพานเชื่อมเส้น ${placedRung.gap + 1} กับ ${placedRung.gap + 2}`
+                        : 'ไม่ได้ลงลาน'}
                     </div>
                   </div>
                 </div>
@@ -241,7 +242,7 @@ export const AmidakujiBoard: React.FC<AmidakujiBoardProps> = ({
                   </div>
                 ) : (
                   <div className="px-5 py-2.5 rounded-2xl border-2 bg-slate-900/80 border-slate-600/70 text-slate-200 text-base md:text-lg font-black whitespace-nowrap shrink-0">
-                    🛡️ นอกลาน · 0 ❤️
+                    🛡️ รอบนี้รอดตัวไป
                   </div>
                 )}
               </div>
@@ -263,14 +264,14 @@ export const AmidakujiBoard: React.FC<AmidakujiBoardProps> = ({
       {/* Boxless Header */}
       <div className="text-center space-y-0.5 shrink-0">
         <div className="text-xs md:text-sm font-mono font-black text-[#F6C76A] uppercase tracking-widest">
-          🪜 KRAMPUS AMIDAKUJI · บันไดผี 6 เสาแนวตั้ง
+          {ROOM4_MINIGAME} · บันไดผี 6 เส้น
         </div>
         <h3 className="font-manor-display text-2xl md:text-4xl font-bold text-[#FFF6EA]">
           {isRevealed
             ? traceDone
-              ? 'เปิดเส้นทางชะตาครบทุกทีม!'
-              : 'กำลังไต่ลงตามเส้นทางชะตา...'
-            : 'ทีมลานประหารเลือกเสา (#1–#6) · ทีมนอกลานวางสะพานขวาง!'}
+              ? 'ถึงปลายทางกันหมดแล้ว~'
+              : 'จะไปโผล่ตรงไหนน้า...'
+            : 'เลือกเส้นให้ดี ทางลงมันไม่ตรงหรอกนะ~'}
         </h3>
       </div>
 
@@ -309,7 +310,7 @@ export const AmidakujiBoard: React.FC<AmidakujiBoardProps> = ({
 
                 {/* Crisp Gold-Rimmed #1..#6 Column Crest */}
                 <div className="w-11 h-9 md:w-14 md:h-10 rounded-xl bg-gradient-to-br from-[#3A2315] to-[#1A0F12] border-2 border-[#F6C76A] flex items-center justify-center font-mono font-black text-lg md:text-2xl text-[#FDE68A] shadow-[0_0_14px_rgba(246,199,106,0.45)]">
-                  #{lane}
+                  {lane}
                 </div>
               </div>
             );
@@ -444,10 +445,10 @@ export const AmidakujiBoard: React.FC<AmidakujiBoardProps> = ({
             <div className="absolute inset-x-0 top-[14%] bottom-[14%] flex flex-col items-center justify-center bg-gradient-to-b from-transparent via-[#180E16]/92 to-transparent pointer-events-none">
               <div className="text-4xl md:text-5xl mb-1 animate-pulse">🌫️</div>
               <div className="text-xl md:text-3xl font-black text-[#F6C76A]">
-                หมอกบังสะพานอยู่ ({allRungs.length} สะพาน)!
+                ข้าซ่อนสะพานไว้ {allRungs.length} อัน~
               </div>
               <div className="text-sm md:text-lg font-bold text-[#F3E8D2]/90 mt-1">
-                ทีมนอกลานวางสะพานป่วนไปแล้ว{' '}
+                เพื่อนของพวกเจ้าวางเพิ่มไปแล้ว{' '}
                 <span className="text-purple-300 font-black">
                   ⚡ {Object.keys(amidakuji.teamRungs || {}).length} อัน
                 </span>

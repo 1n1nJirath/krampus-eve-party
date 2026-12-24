@@ -1,3 +1,4 @@
+import { getRoom2Label } from '../logic/stageNames';
 import React, { useMemo } from 'react';
 import { DisplayMode, RoundConfig, Team, TeamId } from '../types/game';
 import {
@@ -160,7 +161,7 @@ export const ChronoTacticalRevealBoard: React.FC<ChronoTacticalRevealBoardProps>
         }}
       >
         <span style={{ fontSize: 32, fontWeight: 800, lineHeight: 1.25, color: '#F6C76A' }}>
-          ห้อง 2 · รอบกับดัก · ข้อ {questionNumber}
+          {getRoom2Label('CHRONO_SUB2_TRAP', questionNumber)}
         </span>
         <span
           style={{

@@ -1,3 +1,4 @@
+import { getRoom2Label } from '../logic/stageNames';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { RoundConfig, Team, TeamId, TeamSubmission } from '../types/game';
 import {
@@ -285,7 +286,7 @@ export const Game2CinemaDisplay: React.FC<Game2CinemaDisplayProps> = ({
               lineHeight: 1.2,
             }}
           >
-            ห้อง 2 · โรงหนังย้อนเวลา · {partNum === 1 ? 'รอบแรก' : partNum === 2 ? 'รอบกับดัก' : 'รอบเก้าอี้'} ข้อ {questionNumber}
+            {getRoom2Label(chronoSub, questionNumber)}
           </div>
           <div
             className="font-semibold text-[#F3E8D2]"

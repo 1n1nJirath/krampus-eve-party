@@ -1,3 +1,4 @@
+import { STAIRS_LABEL } from './stageNames';
 import {
   BLACK_MARKET_ITEMS,
   createInitialLastManState,
@@ -566,7 +567,7 @@ export function applyLmsStartPart2Escape(next: KrampusGameState, now: number): b
     ...next.round,
     id: `lms-p2-q0-${now}`,
     inputMode: 'MODE_A_CHOICE',
-    title: 'ช่วงที่ 2 • บันไดหนีตาย 25 ขั้น (The Final Escape)',
+    title: STAIRS_LABEL,
     subtitle: 'ขั้นตอนที่ 1: อ่านเบาะแสตั้งต้นก่อนเปิดคำถาม!',
     questionText: q.clueText,
     choiceCount: q.choices.length,

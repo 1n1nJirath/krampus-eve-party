@@ -1,3 +1,4 @@
+import { getAdminRoomCode } from '../../logic/stageNames';
 import React, { useEffect, useState } from 'react';
 import {
   Cloud,
@@ -177,7 +178,7 @@ export const SettingsEditorDrawer: React.FC<SettingsEditorDrawerProps> = ({
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
                           <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-slate-800 text-amber-300">
-                            {preset.id}
+                            {getAdminRoomCode(preset.id)}
                           </span>
                           <span className="text-xs font-black text-white truncate">
                             {preset.title}

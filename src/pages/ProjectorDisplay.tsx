@@ -1,3 +1,4 @@
+import { FINALE, ROOM2_PART_NAMES, getRoom1Label, getRoom4Label } from '../logic/stageNames';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { getPollMineTargetText } from '../logic/pollMine';
 import confetti from 'canvas-confetti';
@@ -95,42 +96,14 @@ import {
 import { useScreenWakeLock } from '../utils/useScreenWakeLock';
 import { DisplayMode, GameStage, TeamId } from '../types/game';
 
-const STAGE_META: Record<GameStage, { badge: string; name: string; color: string }> = {
-  LOBBY: {
-    badge: 'LOBBY • SOUTH PARK CUTOUT EDITION',
-    name: 'THE KRAMPUS EVE - มหากาพย์การเอาชีวิตรอดในคืนคริสต์มาสอีฟ',
-    color: 'from-red-900 via-slate-900 to-emerald-950',
-  },
-  WORLD_MAP: {
-    badge: 'KRAMPUS MANSION • WORLD MAP',
-    name: 'แผนที่คฤหาสน์ครามปุส (Mansion World Map)',
-    color: 'from-amber-950 via-red-950 to-slate-950',
-  },
-  POLL_MINE: {
-    badge: 'GAME 1 • THE DOORS OF DOOM',
-    name: 'THE DOORS OF DOOM',
-    color: 'from-amber-900/80 via-red-950 to-slate-950',
-  },
-  TIMEJINX: {
-    badge: 'GAME 2 • THE CHRONO CRUSH',
-    name: 'THE CHRONO CRUSH (กงล้อกาลเวลาของครามปุส)',
-    color: 'from-emerald-950 via-slate-900 to-amber-950',
-  },
-  QUIXORT: {
-    badge: 'GAME 3 • THE TOY FACTORY CHAOS',
-    name: 'THE TOY FACTORY CHAOS (สายพานคัดแยกของเล่นผีสิง)',
-    color: 'from-purple-950 via-red-950 to-slate-950',
-  },
-  TRIVIA_MURDER: {
-    badge: 'ห้อง 4 · ลานประหาร',
-    name: 'ลานประหาร',
-    color: 'from-red-950 via-black to-red-950',
-  },
-  FINALE: {
-    badge: 'JUDGMENT NIGHT • FINALE',
-    name: 'คำพิพากษาแห่งครามปุส (Nice vs Naughty List)',
-    color: 'from-amber-900 via-red-950 to-black',
-  },
+const STAGE_COLORS: Record<GameStage, string> = {
+  LOBBY: 'from-red-900 via-slate-900 to-emerald-950',
+  WORLD_MAP: 'from-amber-950 via-red-950 to-slate-950',
+  POLL_MINE: 'from-amber-900/80 via-red-950 to-slate-950',
+  TIMEJINX: 'from-emerald-950 via-slate-900 to-amber-950',
+  QUIXORT: 'from-purple-950 via-red-950 to-slate-950',
+  TRIVIA_MURDER: 'from-red-950 via-black to-red-950',
+  FINALE: 'from-amber-900 via-red-950 to-black',
 };
 
 export const ProjectorDisplay: React.FC = () => {
@@ -557,7 +530,7 @@ export const ProjectorDisplay: React.FC = () => {
     }
   };
 
-  const stageInfo = STAGE_META[round.gameStage] || STAGE_META.POLL_MINE;
+  const stageColor = STAGE_COLORS[round.gameStage] || STAGE_COLORS.POLL_MINE;
   const latestTx = state.transactions[0];
   const isEightDoorsGame = round.gameStage === 'POLL_MINE' && round.inputMode === 'MODE_A_CHOICE';
   const subRound = round.eightDoorsSubRound || 'SUB1_SURVIVAL';
@@ -774,7 +747,7 @@ export const ProjectorDisplay: React.FC = () => {
             />
           ) : (
             <div
-              className={`pointer-events-none fixed inset-0 bg-gradient-to-br ${stageInfo.color}`}
+              className={`pointer-events-none fixed inset-0 bg-gradient-to-br ${stageColor}`}
             />
           )}
           <div
@@ -1316,7 +1289,7 @@ export const ProjectorDisplay: React.FC = () => {
               <div className="flex-1 min-w-0 space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-manor-display text-sm md:text-lg font-bold text-[#F6C76A]">
-                    ห้อง 1 · โถงประตู ({round.choiceCount} บาน)
+                    {getRoom1Label(round.eightDoorsSubRound === 'SUB2_SNAKE_DRAFT' ? 2 : 1)}
                   </span>
                   {round.status === 'IDLE' && round.questionPreviewOpen && (
                     <span className="px-3 py-0.5 rounded-full bg-[#F6C76A] text-[#2B2238] font-mono font-black text-xs">
@@ -1626,7 +1599,7 @@ export const ProjectorDisplay: React.FC = () => {
                   <div className="relative z-10 flex items-center justify-between gap-4 pr-28 shrink-0">
                     <div className="flex flex-wrap items-center gap-3">
                       <span className="text-sm md:text-lg font-black text-[#F6C76A] tracking-wide">
-                        ห้อง 4 · ลานประหาร · รอบ {lms.part1Round} จาก 5
+                        {getRoom4Label(lms.part1Round)}
                       </span>
                     </div>
                   </div>
@@ -1885,12 +1858,12 @@ export const ProjectorDisplay: React.FC = () => {
                       return (
                         <div className="flex-1 min-h-0 flex flex-col justify-center items-center text-center gap-2 px-4 overflow-hidden">
                           <div className="font-manor-display text-3xl md:text-5xl font-bold text-[#F6C76A] shrink-0">
-                            ⚖️ โหวตประหาร vs ปล่อยรอด
+                            ⚖️ โหวตประหาร
                           </div>
                           {lms.dareTieBreakerActive ? (
                             <div className="w-full flex-1 min-h-0 flex flex-col items-center justify-center gap-1">
                               <div className="text-[#FCA5A5] font-black text-lg md:text-2xl shrink-0">
-                                ⚖️ ผลโหวตเสมอ ({spareCount} vs {execCount})! ครามปุสหมุนกงล้อชี้ชะตา!
+                                เสียงเท่ากันเหรอ? งั้นข้าตัดสินเอง~
                               </div>
                               <DarevoteTrollWheel
                                 teamLabel={
@@ -1912,8 +1885,8 @@ export const ProjectorDisplay: React.FC = () => {
                             <div className="w-full max-w-4xl flex flex-col items-center gap-5">
                               {/* Score Tally */}
                               <div className="text-2xl md:text-4xl font-black text-[#FFF6EA]">
-                                ผลโหวต: <span className="text-emerald-300">💚 ปล่อยรอด {spareCount} เสียง</span>{' '}
-                                <span className="text-slate-400">vs</span>{' '}
+                                <span className="text-emerald-300">💚 ไว้ชีวิต {spareCount} เสียง</span>{' '}
+                                <span className="text-slate-400">·</span>{' '}
                                 <span className="text-rose-400">💀 ประหาร {execCount} เสียง</span>
                               </div>
 
@@ -1930,8 +1903,7 @@ export const ProjectorDisplay: React.FC = () => {
                                       }`}
                                     >
                                       <span>{getDisplayTeamLabel(teams[tid], tid)}</span>
-                                      <span>➔</span>
-                                      <span>{vote === 'SPARE' ? '💚 ปล่อยรอด' : '💀 ประหาร'}</span>
+                                      <span>{vote === 'SPARE' ? '💚 ไว้ชีวิต' : '💀 ประหาร'}</span>
                                     </div>
                                   ))}
                                 </div>
@@ -1947,19 +1919,19 @@ export const ProjectorDisplay: React.FC = () => {
                               >
                                 <div className="text-3xl md:text-5xl font-black">
                                   {executeAll
-                                    ? '💀 มติประหาร! โดนหัก -1 ❤️'
-                                    : '💚 มติปล่อยรอด! รอดปลอดภัย (+150 ฿ · 0 ❤️)'}
+                                    ? '💀 เพื่อนสั่งประหาร! เสียหัวใจ 1 ดวง'
+                                    : '💚 เพื่อนไว้ชีวิต! ได้ 150 ฿'}
                                 </div>
                                 {isTie && (
                                   <div className="text-sm md:text-lg font-bold text-amber-300">
-                                    ⚖️ คะแนนโหวตเสมอกัน — ยกประโยชน์ให้ผู้ต้องหารอดชีวิต!
+                                    เสียงเท่ากัน รอบนี้ข้าปล่อยไป~
                                   </div>
                                 )}
                               </div>
                             </div>
                           ) : (
                             <div className="text-2xl md:text-4xl font-black text-[#FFF6EA]">
-                              ทีมปลอดภัย & วิญญาณ โหวตว่าจะ ปล่อยรอด (SPARE) หรือ ประหาร (EXECUTE)!
+                              จะไว้ชีวิต หรือจะประหารดี~ แอบโหวตกันในมือถือเลย
                             </div>
                           )}
                         </div>
@@ -1983,12 +1955,12 @@ export const ProjectorDisplay: React.FC = () => {
                         <div className="flex-1 min-h-0 flex flex-col justify-between items-center text-center py-2">
                           <div className="space-y-1">
                             <div className="font-manor-display text-4xl md:text-5xl font-bold text-[#F6C76A]">
-                              🤝 แบ่งหรือแย่ง (Split or Steal)
+                              🤝 แบ่ง หรือ แย่ง
                             </div>
                             <div className="text-base md:text-xl font-bold text-[#E6D8C6]">
                               {isRev
-                                ? 'เปิดเผยคำตัดสินของทีมบนลานประหาร!'
-                                : 'จับมือรอด (+150 ฿) หรือแทงข้างหลัง (+300 ฿) · ทีมนอกลานทายผล (+100 ฿)'}
+                                ? 'ใครใจดำบ้าง มาดูกัน~'
+                                : 'มีเงินกองกลาง 300 ฿ จะแบ่งกันดี ๆ หรือจะแย่ง~'}
                             </div>
                           </div>
 
@@ -2004,12 +1976,12 @@ export const ProjectorDisplay: React.FC = () => {
                               const rewardBadge = !isRev
                                 ? null
                                 : outcome === 'ALL_SPLIT'
-                                ? { text: kfOrPicked.length >= 3 ? '+100 ฿' : '+150 ฿', positive: true }
+                                ? { text: kfOrPicked.length >= 3 ? 'ได้ 100 ฿' : 'ได้ 150 ฿', positive: true }
                                 : outcome === 'ALL_STEAL'
-                                ? { text: '-1 ❤️', positive: false }
+                                ? { text: 'เสียหัวใจ 1 ดวง', positive: false }
                                 : pick === 'STEAL'
-                                ? { text: '+300 ฿', positive: true }
-                                : { text: '-1 ❤️', positive: false };
+                                ? { text: 'ได้ 300 ฿', positive: true }
+                                : { text: 'เสียหัวใจ 1 ดวง', positive: false };
                               return (
                                 <div key={tid} className="flex flex-col items-center gap-2">
                                   <img
@@ -2043,11 +2015,11 @@ export const ProjectorDisplay: React.FC = () => {
                                     {!isRev
                                       ? pick
                                         ? '🔒 เลือกแล้ว'
-                                        : '⏳ รอตัดสินใจ'
+                                        : 'คิดอยู่...'
                                       : pick === 'STEAL'
-                                      ? '🗡️ STEAL!'
+                                      ? '🗡️ แย่ง!'
                                       : pick === 'SPLIT'
-                                      ? '🤝 SPLIT'
+                                      ? '🤝 แบ่ง'
                                       : '—'}
                                   </span>
                                   {rewardBadge && (
@@ -2069,8 +2041,8 @@ export const ProjectorDisplay: React.FC = () => {
                           <div className="min-h-[1.75rem] text-base md:text-xl font-black text-[#F6C76A]">
                             {isRev &&
                               (correctPredictors.length > 0
-                                ? `🔮 ทายผลถูก (+100 ฿): ${correctPredictors.join(' · ')}`
-                                : '🔮 ไม่มีทีมนอกลานทายผลถูกในรอบนี้')}
+                                ? `🔮 ทายถูก ได้ 100 ฿: ${correctPredictors.join(' · ')}`
+                                : '🔮 ไม่มีใครทายถูกเลย~')}
                           </div>
                         </div>
                       );
@@ -2488,15 +2460,12 @@ export const ProjectorDisplay: React.FC = () => {
                 {/* Crimson Velvet Marquee Top Trim */}
                 <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 rounded-2xl bg-gradient-to-r from-[#4A0E17] via-[#661420] to-[#4A0E17] border-2 border-[#C89D54]/80">
                   <span className="font-manor-display font-black text-sm md:text-base text-[#F6C76A]">
-                    🎬 ห้อง 2 ·{' '}
-                    {chronoSub === 'CHRONO_SUB1_CLASSIC'
-                      ? 'รอบแรก'
-                      : chronoSub === 'CHRONO_SUB2_TRAP'
-                      ? chronoPhase === 'TRAP_PLACEMENT' ||
-                        chronoPhase === 'GAME2_2_TACTICAL_ALLOCATE'
-                        ? 'รอบกับดัก · ปาใส่กันเลย!'
-                        : 'รอบกับดัก · ทายให้แม่นล่ะ~'
-                      : 'รอบเก้าอี้'}
+                    🎬 {ROOM2_PART_NAMES[chronoSub]}
+                    {chronoSub === 'CHRONO_SUB2_TRAP' &&
+                      (chronoPhase === 'TRAP_PLACEMENT' ||
+                      chronoPhase === 'GAME2_2_TACTICAL_ALLOCATE'
+                        ? ' · ปาใส่กันเลย!'
+                        : ' · ทายให้แม่นล่ะ~')}
                   </span>
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="px-3 py-0.5 rounded-full bg-[#120D0D] text-[#F6C76A] font-mono font-bold text-xs border border-[#C89D54]/70">
@@ -2742,13 +2711,8 @@ export const ProjectorDisplay: React.FC = () => {
                     ตอนนี้อยู่ที่
                   </div>
                   <div className="font-manor-display text-lg font-black text-[#F3E8D2] mt-0.5">
-                    ห้อง 2 ·{' '}
-                    {chronoSub === 'CHRONO_SUB1_CLASSIC'
-                      ? 'รอบแรก'
-                      : chronoSub === 'CHRONO_SUB2_TRAP'
-                      ? 'รอบกับดัก'
-                      : 'รอบเก้าอี้'}{' '}
-                    ข้อ {(() => {
+                    {ROOM2_PART_NAMES[chronoSub]} · ม้วนที่{' '}
+                    {(() => {
                       const m = String(round.presetId || round.id || '').match(/(\d+)/);
                       const num = m ? parseInt(m[1], 10) : 1;
                       return ((num - 1) % 3) + 1;
@@ -3488,7 +3452,7 @@ export const ProjectorDisplay: React.FC = () => {
                 style={{ textShadow: '0 4px 16px rgba(0,0,0,0.95)' }}
               >
                 <div className="text-xs md:text-base font-black text-[#F6C76A] tracking-[0.25em] uppercase">
-                  THE KRAMPUS EVE · GRAND FINALE CEREMONY
+                  {FINALE}
                 </div>
                 <h2
                   className="text-3xl md:text-5xl font-black text-[#FFF6EA]"
@@ -3498,7 +3462,7 @@ export const ProjectorDisplay: React.FC = () => {
                     ? '👑 ผู้พิชิตบัลลังก์คริสต์มาส!'
                     : revealStep === 3
                     ? 'เหลือผู้รอดชีวิตทีมสุดท้าย...'
-                    : 'คำพิพากษาจัดอันดับคืนคริสต์มาสอีฟ'}
+                    : 'ใครดื้อที่สุด ข้าจดไว้หมดแล้ว~'}
                 </h2>
               </header>
 

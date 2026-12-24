@@ -1,3 +1,4 @@
+import { STAIRS_LABEL, getStairsQuestionLabel } from '../logic/stageNames';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   LastManPart2Question,
@@ -230,11 +231,11 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
       >
         <Game4CastleBackdrop intensity="deep" />
 
-        {/* TOP ROW: Left Title (`ห้อง 4.2 · บันไดหนีตาย` / `ก่อนออกวิ่ง`) + Right Krampus Speech Bubble */}
+        {/* TOP ROW: Left Title (room name / `ก่อนออกวิ่ง`) + Right Krampus Speech Bubble */}
         <header className="relative z-20 flex items-start justify-between gap-6 shrink-0" style={{ textShadow: SHADOW }}>
           <div className="space-y-1">
             <div className="text-base md:text-xl font-black text-[#F6C76A] tracking-[0.14em]">
-              ห้อง 4.2 · บันไดหนีตาย
+              {STAIRS_LABEL}
             </div>
             <h1
               className="font-black text-[#FFF6EA] leading-none"
@@ -425,7 +426,7 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
         <header className="relative z-20 flex items-start justify-between gap-6 shrink-0">
           <div className="space-y-1 max-w-[70vw]" style={{ textShadow: SHADOW }}>
             <div className="text-base md:text-xl font-black text-[#F6C76A] tracking-wide">
-              ห้อง 4 · บันไดหนีตาย · ข้อ {questionNumber}
+              {getStairsQuestionLabel(questionNumber)}
             </div>
             {cleanPart2ClueText(question.clueText) && (
               <div className="text-sm md:text-lg font-bold text-[#F3E8D2]/90 italic">
@@ -726,7 +727,7 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
         {isStaircasePreview ? (
           <div className="max-w-[66vw] space-y-1.5" style={{ textShadow: SHADOW }}>
             <div className="text-sm md:text-lg font-black text-[#F6C76A]">
-              ห้อง 4.2 · บันไดหนีตาย
+              {STAIRS_LABEL}
             </div>
             <h1
               className="font-black text-[#FFF6EA] leading-tight"
@@ -744,7 +745,7 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
         ) : (
         <div className="max-w-[66vw] space-y-1.5" style={{ textShadow: SHADOW }}>
           <div className="text-sm md:text-lg font-black text-[#F6C76A]">
-            ห้อง 4 · บันไดหนีตาย · เฉลยข้อ {questionNumber}
+            {getStairsQuestionLabel(questionNumber)}
           </div>
 
           {/* Original Color-Coded Truth Readout: A จริง · B จริง · C ไม่จริง */}

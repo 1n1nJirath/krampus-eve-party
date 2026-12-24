@@ -1,3 +1,4 @@
+import { ROOM2_PART_NAMES } from '../logic/stageNames';
 import React, { useEffect, useRef, useState } from 'react';
 import { TEAM_ORDER, getActiveTeamIds } from '../data/initialData';
 import { RoundConfig, Team, TeamId, TeamSubmission } from '../types/game';
@@ -146,7 +147,7 @@ export const Game22TrapPlacementDisplay: React.FC<Game22TrapPlacementDisplayProp
         >
           <div className="flex flex-wrap items-center gap-3">
             <span className="text-sm md:text-lg font-extrabold tracking-wide text-[#F6C76A]">
-              ห้อง 2 · รอบกับดัก
+              {ROOM2_PART_NAMES.CHRONO_SUB2_TRAP}
             </span>
             {activeEvent && (
               <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-[#4A0E17]/90 border border-[#C89D54] text-xs md:text-sm font-black text-[#FFE28A]">

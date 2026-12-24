@@ -1,3 +1,4 @@
+import { getRoom3Label } from './stageNames';
 import { getTeam12SortingMembers } from '../data/defaultRoster';
 import { getQuestionsForMode } from './questionModeLogic';
 import {
@@ -186,7 +187,7 @@ export function applyToyDatasetSelection(
   next.round.timerEndAt = null;
   next.round.timerRemainingMs = null;
   next.round.briefingOpen = false;
-  next.round.title = `ห้อง 3 โรงงานของเล่น · รอบ ${tf.roundIndex}/${tf.pairings.length}`;
+  next.round.title = getRoom3Label(tf.roundIndex);
   next.round.subtitle = ds.direction;
   next.round.questionText = ds.title;
   return true;

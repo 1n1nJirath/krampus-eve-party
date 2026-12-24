@@ -1,3 +1,4 @@
+import { getRoom1Label } from '../logic/stageNames';
 import React, { useEffect, useRef, useState } from 'react';
 import { Game1TurnOrderStrip } from './Game1TurnOrderStrip';
 import { DoorChoice, RoundConfig, Team, TeamId } from '../types/game';
@@ -421,7 +422,7 @@ export const Game13AmphitheaterDisplay: React.FC<Game13AmphitheaterDisplayProps>
                 className="font-bold tracking-wide text-[#F6C76A]"
                 style={{ fontSize: 'clamp(0.95rem, 1.4vw, 1.7rem)' }}
               >
-                ห้อง 1 · โถงประตู {count} บาน · รอบตัดสิน
+                {getRoom1Label(3)}
               </span>
               {activeQ3TeamId && (
                 <span className="px-3 py-0.5 rounded-full bg-emerald-500/25 border border-emerald-400 text-emerald-200 text-xs xl:text-sm font-black whitespace-nowrap">
@@ -435,7 +436,7 @@ export const Game13AmphitheaterDisplay: React.FC<Game13AmphitheaterDisplayProps>
               )}
               {isRevealed && Boolean(round.pollMineWinnerTeamIds?.length) && (
                 <span className="px-3 py-0.5 rounded-full bg-[#F6C76A] text-[#120D0D] text-xs xl:text-sm font-black shadow whitespace-nowrap">
-                  👑 {round.pollMineWinnerTeamIds!.length > 1 ? 'ชนะห้อง 1 ด้วยกัน' : 'ชนะห้อง 1'}:{' '}
+                  👑 {round.pollMineWinnerTeamIds!.length > 1 ? 'รอดจากโถงนี้ไปได้ด้วยกัน' : 'รอดจากโถงนี้ไปได้'}:{' '}
                       {round.pollMineWinnerTeamIds!
                         .map((tid) => getDisplayTeamLabel(teams[tid], tid))
                         .join(' และ ')}

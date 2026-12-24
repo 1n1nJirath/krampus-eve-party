@@ -130,7 +130,7 @@ describe('Game 4 Forensic Matrix (RTDB Round-Trip, Spoilers, Poisoned Wine, Race
       })
     );
     expect(amidakujiHtml).toContain('#1');
-    expect(amidakujiHtml).toContain('#6');
+    expect(amidakujiHtml).toContain('บันไดผี 6 เส้น');
 
     // 1B. Poisoned Wine with empty chalicePicks stripped by RTDB
     let wineState = makeGame4Base();
@@ -150,7 +150,7 @@ describe('Game 4 Forensic Matrix (RTDB Round-Trip, Spoilers, Poisoned Wine, Race
         teamIdsByChalice: { 1: [], 2: [], 3: [], 4: [] },
       })
     );
-    expect(wineHtml).toContain('โต๊ะเลี้ยงไวน์อาบยาพิษ');
+    expect(wineHtml).toContain('ของเล่นชิ้นโปรดของข้า · ถ้วยยาพิษ');
 
     // 1C. Part 2 Staircase (PART2_INTRO Rules, PART2_STAIRCASE_PREVIEW, PART2_QUESTION & PART2_REVEAL) after RTDB round-trip
     let p2State = startGame4Part2Escape(makeGame4Base(), SAMPLE_P2_Q1, 10_000, () => 0);
@@ -252,10 +252,10 @@ describe('Game 4 Forensic Matrix (RTDB Round-Trip, Spoilers, Poisoned Wine, Race
         teamIdsByChalice: { 1: [], 2: ['team1'], 3: [], 4: [] },
       })
     );
-    expect(revealHtml).toContain('✨ ปลอดภัย! +150 ฿');
-    expect(revealHtml).toContain('☠️ ยาพิษ · ไม่มีทีมเลือก');
-    expect(revealHtml).toContain('ปลอดภัย · ไม่มีทีมเลือก');
-    expect(revealHtml).not.toContain('☠️ ยาพิษ! -1 ❤️');
+    expect(revealHtml).toContain('✨ รอด! ได้ 150 ฿');
+    expect(revealHtml).toContain('☠️ ยาพิษ แต่ไม่มีใครดื่ม');
+    expect(revealHtml).toContain('ไม่มีพิษ แต่ไม่มีใครดื่ม');
+    expect(revealHtml).not.toContain('☠️ ยาพิษ! เสียหัวใจ 1 ดวง');
   });
 
   it('Case 3: Timer-expiry + duplicate/second submission race idempotency in Game 4', () => {
@@ -490,7 +490,7 @@ describe('Game 4 Forensic Matrix (RTDB Round-Trip, Spoilers, Poisoned Wine, Race
 
     // Rules modal returns explicit 2/3/4-team Split or Steal rules
     const rules = getPlayerRulesForRound(sTwoSteal.round);
-    expect(rules.title).toContain('Split or Steal');
+    expect(rules.title).toContain('แบ่ง หรือ แย่ง');
     expect(rules.howToPlay.join(' ')).toContain('2 ทีมขึ้นไป');
   });
 
@@ -539,7 +539,7 @@ describe('Game 4 Forensic Matrix (RTDB Round-Trip, Spoilers, Poisoned Wine, Race
       })
     );
     expect(hiddenHtml).not.toContain('Team 1');
-    expect(hiddenHtml).toContain('ยืนยันแก้วแล้ว 1 ทีม');
+    expect(hiddenHtml).toContain('ดื่มไปแล้ว 1 ทีม');
 
     // Krampus speed: +1.5 in R1-3 (idx 0..2, steps <= 12), +2.0 in R4+ (idx >= 3) or living step > 12
     expect(getDefaultPart2KrampusSpeed(0, base.round.lastMan!.teamStates)).toBe(1.5);
@@ -622,8 +622,8 @@ describe('Game 4 Forensic Matrix (RTDB Round-Trip, Spoilers, Poisoned Wine, Race
         teams: revealed.teams,
       })
     );
-    expect(boardHtml).toContain('บันไดผี 6 เสาแนวตั้ง');
-    expect(boardHtml).not.toContain('สรุปผลบันไดผี');
+    expect(boardHtml).toContain('ของเล่นชิ้นโปรดของข้า · บันไดผี 6 เส้น');
+    expect(boardHtml).not.toContain('ใครเจออะไรบ้างน้า~');
 
     // Manual Admin trigger opens Summary cleanly and survives RTDB round-trip < 3 KB
     const summaryState = openAmidakujiSummary(revealed, 15_000);
@@ -641,13 +641,13 @@ describe('Game 4 Forensic Matrix (RTDB Round-Trip, Spoilers, Poisoned Wine, Race
         teams: syncedSummary.teams,
       })
     );
-    expect(summaryHtml).toContain('สรุปผลบันไดผี');
+    expect(summaryHtml).toContain('ใครเจออะไรบ้างน้า~');
     expect(summaryHtml).toContain('Team 1');
     expect(summaryHtml).toContain('Team 2');
     expect(summaryHtml).toContain('Team 3');
     expect(summaryHtml).toContain('Team 4');
-    expect(summaryHtml).toContain('เสา #1');
-    expect(summaryHtml).toContain('เสา #4');
+    expect(summaryHtml).toContain('เริ่มเส้น 1');
+    expect(summaryHtml).toContain('เริ่มเส้น 4');
   });
 
   it('Game 4 Part 1 (5 questions) & Part 2 (25 questions) Master Sheet bank + Balanced Stratified Deck + <3KB Zero-Leak RTDB Sync', () => {
