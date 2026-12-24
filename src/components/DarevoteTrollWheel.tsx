@@ -1,172 +1,158 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { DARE_WHEEL_SLICES, DareWheelSlice } from '../logic/game4';
+import { AXE_FALL_MS, DARE_SPIN_MS, DARE_WHEEL_HANGS, getDareWheelRot } from '../logic/dareShow';
+import { DARE_WHEEL_SLICES } from '../logic/game4';
 import { soundFX } from '../utils/sound';
 import { KrampusHead } from './FilmReel';
+import { BladePointer } from './display/dareArt';
 import { CandleIcon, SkullIcon } from './display/gallowsIcons';
+import { withoutLeadingEmoji } from './display/DoorsRoomDisplay';
+
+const WEDGE = 360 / DARE_WHEEL_SLICES.length;
+const TURNS = 5;
+/** Below this many degrees per ms the light of the room follows the wedge on top. Faster would flash. */
+const GLOW_MAX_SPEED = 0.09;
+
+const at = (deg: number, r: number) =>
+  `${(Math.sin((deg * Math.PI) / 180) * r).toFixed(2)} ${(-Math.cos((deg * Math.PI) / 180) * r).toFixed(2)}`;
+
+/** Drawn once: turning it is a transform of the whole picture. */
+const WheelPicture = React.memo(() => (
+  <>
+    <circle r="50" fill="#120d0c" />
+    <circle r="48.6" fill="#5b4632" />
+    <circle r="45" fill="#1d1513" />
+    {DARE_WHEEL_SLICES.map((slice, i) => {
+      const isSpared = slice.result === 'SURVIVE';
+      return (
+        <g key={slice.id} transform={`rotate(${(i + 0.5) * WEDGE})`}>
+          <path
+            d={`M0 0L${at(-WEDGE / 2, 44)}A44 44 0 0 1 ${at(WEDGE / 2, 44)}z`}
+            fill={isSpared ? '#e2d2a8' : '#8a111b'}
+            stroke="#1d1513"
+            strokeWidth="0.9"
+          />
+          <path
+            d={`M${at(-WEDGE / 2, 25)}A25 25 0 0 1 ${at(WEDGE / 2, 25)}`}
+            fill="none"
+            stroke={isSpared ? '#a98f5b' : '#5d0a11'}
+            strokeWidth="0.6"
+          />
+          <svg x="-6.5" y="-42" width="13" height="13" viewBox="0 0 13 13" fontSize="10.8">
+            {isSpared ? <CandleIcon /> : <SkullIcon />}
+          </svg>
+          <text y="-26.6" textAnchor="middle" fontSize="2.7" fill={isSpared ? '#2b1c12' : '#ffe9d2'}>
+            {withoutLeadingEmoji(slice.shortLabel)}
+          </text>
+          <circle
+            cx={Math.sin((WEDGE / 2) * (Math.PI / 180)) * 46.8}
+            cy={-Math.cos((WEDGE / 2) * (Math.PI / 180)) * 46.8}
+            r="1.3"
+            fill="#e9b64a"
+            stroke="#2a1a0e"
+            strokeWidth="0.5"
+          />
+        </g>
+      );
+    })}
+  </>
+));
+WheelPicture.displayName = 'WheelPicture';
 
 interface DarevoteTrollWheelProps {
-  teamLabel: string;
-  settledResult?: 'SURVIVE' | 'EXECUTE';
-  /** Authoritative slice ID from Host (ensures 100% deterministic pointer landing) */
-  activeSliceId?: string | null;
-  onSpinComplete: (result: 'SURVIVE' | 'EXECUTE') => void;
+  /** The slice the host drew, or null while the wheel waits for the GM. */
+  sliceId: string | null;
+  /** False once the result may show, and on a page opened after the spin. */
+  isSpinning: boolean;
 }
 
-/** Krampus's wheel for a tied vote: ten wedges, candle or skull, landing on the host's slice. */
-export const DarevoteTrollWheel: React.FC<DarevoteTrollWheelProps> = ({
-  teamLabel,
-  settledResult,
-  activeSliceId,
-  onSpinComplete,
-}) => {
-  const [angle, setAngle] = useState(0);
-  const [spinning, setSpinning] = useState(false);
-  const [landedSlice, setLandedSlice] = useState<DareWheelSlice | null>(null);
-  const animatedSliceIdRef = useRef<string | null>(null);
-  const localTimersRef = useRef<number[]>([]);
-  // Kept in a ref: a new callback on every render must not restart or cut off the spin.
-  const onSpinCompleteRef = useRef(onSpinComplete);
-  onSpinCompleteRef.current = onSpinComplete;
+/** Krampus's wheel for a tied vote. Candle and skull take turns, so every edge is life or death. */
+export const DarevoteTrollWheel: React.FC<DarevoteTrollWheelProps> = ({ sliceId, isSpinning }) => {
+  const wheelRef = useRef<SVGSVGElement>(null);
+  const pointerRef = useRef<HTMLDivElement>(null);
+  const [glow, setGlow] = useState<'SURVIVE' | 'EXECUTE' | null>(null);
 
-  const sliceDeg = 360 / DARE_WHEEL_SLICES.length;
-
-  const clearLocalTimers = () => {
-    localTimersRef.current.forEach((id) => window.clearTimeout(id));
-    localTimersRef.current = [];
-  };
+  const index = DARE_WHEEL_SLICES.findIndex((s) => s.id === sliceId);
+  const slice = DARE_WHEEL_SLICES[index];
+  const restingRot = index < 0 ? 0 : 360 - (index + 0.5) * WEDGE;
 
   useEffect(() => {
-    return () => {
-      clearLocalTimers();
+    const turn = (rot: number, flick = 0) => {
+      if (wheelRef.current) wheelRef.current.style.transform = `rotate(${rot}deg)`;
+      if (pointerRef.current) pointerRef.current.style.transform = `rotate(${flick}deg)`;
     };
-  }, []);
-
-  // Authoritative Host-driven spin animation when `activeSliceId` arrives on /display
-  useEffect(() => {
-    clearLocalTimers();
-
-    if (!activeSliceId) {
-      animatedSliceIdRef.current = null;
-      setLandedSlice(null);
-      setSpinning(false);
+    if (!isSpinning || index < 0) {
+      turn(restingRot);
       return;
     }
-    if (animatedSliceIdRef.current === activeSliceId) return;
-    animatedSliceIdRef.current = activeSliceId;
 
-    const targetIdx = DARE_WHEEL_SLICES.findIndex((s) => s.id === activeSliceId);
-    const safeIdx = targetIdx >= 0 ? targetIdx : 0;
-    const slice = DARE_WHEEL_SLICES[safeIdx];
-    const centerDeg = safeIdx * sliceDeg + sliceDeg / 2;
-    const baseTarget = 360 * 6 + (360 - centerDeg);
-
-    setSpinning(true);
-    setLandedSlice(null);
-
-    const schedule = (ms: number, fn: () => void) => {
-      localTimersRef.current.push(window.setTimeout(fn, ms));
-    };
-
-    // /display-only rhythmic wheel tick cues during spin deceleration
-    const tickDelays = [120, 260, 420, 620, 860, 1140, 1460, 1840, 2280, 2760];
-    tickDelays.forEach((ms, i) => {
-      schedule(ms, () => {
-        soundFX.play('wheel-peg', { rate: 1.2 - i * 0.04 });
-      });
-    });
+    const startedAt = Date.now();
+    const target = TURNS * 360 + restingRot;
+    const isSlippingOver = Math.floor(index / 2) % 2 === 0;
+    const hangs = DARE_WHEEL_HANGS.map((share) => share * DARE_SPIN_MS);
+    let last = { ms: 0, rot: 0, pegAt: -Infinity };
+    let frame = 0;
 
     soundFX.play('wheel-launch');
-    [0, 300, 700, 1200, 1700, 2200].forEach((ms, i) => {
-      schedule(ms, () => soundFX.setWheelSpeed(1 - i * 0.17));
-    });
-    schedule(2560, () => soundFX.play('wheel-tense'));
-
-    // False-stop tease then bounce cleanly onto authoritative target slice
-    setAngle(baseTarget - 34);
-    schedule(2600, () => setAngle(baseTarget + 12));
-    schedule(3200, () => setAngle(baseTarget));
-    schedule(3850, () => {
-      soundFX.stopWheel();
-      setSpinning(false);
-      setLandedSlice(slice);
-      if (slice.result === 'EXECUTE') {
-        soundFX.play('stamp');
-      } else {
-        soundFX.play('miracle');
+    const step = () => {
+      const ms = Math.min(DARE_SPIN_MS, Date.now() - startedAt);
+      const rot = getDareWheelRot(ms / DARE_SPIN_MS, target, WEDGE, isSlippingOver);
+      const speed = ms > last.ms ? Math.abs(rot - last.rot) / (ms - last.ms) : 0;
+      const wedgesPassed = Math.floor(rot / WEDGE);
+      let { pegAt } = last;
+      if (wedgesPassed !== Math.floor(last.rot / WEDGE) && ms - pegAt > 55) {
+        pegAt = ms;
+        soundFX.play('wheel-peg', { rate: 0.8 + Math.min(0.5, speed * 0.8) });
       }
-      onSpinCompleteRef.current(slice.result);
-    });
-
-    return () => {
-      clearLocalTimers();
-      soundFX.stopWheel();
-      animatedSliceIdRef.current = null;
+      hangs.forEach((hang, i) => {
+        if (last.ms < hang && ms >= hang) soundFX.play(i === 0 ? 'wheel-tense' : 'wheel-stall');
+      });
+      // The blade is pushed aside by a peg and swings back
+      turn(rot, -9 * Math.exp(-(ms - pegAt) / 90));
+      soundFX.setWheelSpeed(Math.min(1, speed * 1.4));
+      const count = DARE_WHEEL_SLICES.length;
+      const onTop = DARE_WHEEL_SLICES[(((-wedgesPassed - 1) % count) + count) % count];
+      setGlow(speed < GLOW_MAX_SPEED && ms > hangs[0] / 2 ? onTop.result : null);
+      last = { ms, rot, pegAt };
+      if (ms < DARE_SPIN_MS) frame = window.requestAnimationFrame(step);
     };
-  }, [activeSliceId, sliceDeg]);
+    step();
+    return () => {
+      window.cancelAnimationFrame(frame);
+      soundFX.stopWheel();
+    };
+  }, [isSpinning, index, restingRot]);
 
-  // Fallback for legacy non-sliceId usage
+  const wasSpinning = useRef(false);
   useEffect(() => {
-    if (!activeSliceId && settledResult && !spinning) {
-      const targetIdx = DARE_WHEEL_SLICES.findIndex((s) => s.result === settledResult);
-      if (targetIdx >= 0) {
-        const centerDeg = targetIdx * sliceDeg + sliceDeg / 2;
-        setAngle(360 - centerDeg);
-        setLandedSlice(DARE_WHEEL_SLICES[targetIdx]);
+    if (wasSpinning.current && !isSpinning && slice) {
+      if (slice.result === 'EXECUTE') {
+        soundFX.play('answer-gallows');
+        soundFX.play('lose-gallows', { delayMs: AXE_FALL_MS + 1100 });
+      } else {
+        soundFX.play('win-gallows');
       }
     }
-  }, [activeSliceId, settledResult, spinning, sliceDeg]);
+    wasSpinning.current = isSpinning;
+  }, [isSpinning, slice]);
 
-  const wedges = DARE_WHEEL_SLICES.map(
-    (s, i) =>
-      `${s.result === 'SURVIVE' ? '#d9c9a4' : '#7d0f18'} ${i * sliceDeg}deg ${(i + 1) * sliceDeg}deg`
-  ).join(', ');
-  const resolvedSlice =
-    landedSlice ||
-    (activeSliceId && !spinning
-      ? DARE_WHEEL_SLICES.find((s) => s.id === activeSliceId) || null
-      : null);
-
+  const light = isSpinning ? glow : slice?.result;
   return (
-    <div className="gl-wheel">
-      <div className="gl-wheel-rim">
-        <div
-          className="gl-wheel-face"
-          style={{
-            background: `conic-gradient(${wedges})`,
-            transform: `rotate(${angle}deg)`,
-            transition: spinning
-              ? 'transform 2.55s cubic-bezier(0.12, 0.85, 0.25, 1)'
-              : 'transform 0.55s ease-out',
-          }}
-        >
-          {DARE_WHEEL_SLICES.map((s, i) => (
-            <i key={s.id} style={{ transform: `rotate(${i * sliceDeg + sliceDeg / 2}deg)` }}>
-              {s.result === 'SURVIVE' ? <CandleIcon /> : <SkullIcon />}
-            </i>
-          ))}
-        </div>
-        <svg viewBox="0 0 100 100" aria-hidden="true" className="gl-wheel-hub">
-          <circle cx="50" cy="50" r="46" fill="#1d1716" stroke="#6a5c55" strokeWidth="6" />
-          <g transform="translate(50 52) scale(0.95)">
-            <KrampusHead fill="#d8c9a6" cut="#1d1716" />
-          </g>
-        </svg>
-        <svg viewBox="0 0 40 60" aria-hidden="true" className="gl-wheel-pointer">
-          <path d="M20 58 4 16C0 6 8 2 20 2s20 4 16 14z" fill="#c9ccc6" stroke="#191413" strokeWidth="3" />
-        </svg>
-      </div>
-      <div className="gl-wheel-say">
-        <h2>{teamLabel}</h2>
-        {resolvedSlice ? (
-          <>
-            <p>{resolvedSlice.taunt}</p>
-            <strong className={resolvedSlice.result === 'SURVIVE' ? 'is-good' : 'is-bad'}>
-              {resolvedSlice.result === 'SURVIVE' ? 'รอด! ได้ 150 ฿' : 'โดนประหาร! เสียหัวใจ 1 ดวง'}
-            </strong>
-          </>
-        ) : (
-          <p>{spinning ? 'จะรอดหรือไม่รอดน้า...' : 'เดี๋ยวข้าหมุนให้ ใจเย็น ๆ~'}</p>
-        )}
+    <div
+      className={`gl-wheel ${light === 'SURVIVE' ? 'is-life' : light === 'EXECUTE' ? 'is-death' : ''} ${
+        slice && !isSpinning ? 'is-landed' : ''
+      }`}
+    >
+      <svg ref={wheelRef} viewBox="-50 -50 100 100" aria-hidden="true" className="gl-wheel-face">
+        <WheelPicture />
+      </svg>
+      <svg viewBox="-16 -16 32 32" aria-hidden="true" className="gl-wheel-hub">
+        <circle r="15.4" fill="#1d1716" stroke="#6a5c55" strokeWidth="1.2" />
+        <g transform="translate(0 -4.6) scale(0.27)">
+          <KrampusHead fill="#d8c9a6" cut={light === 'EXECUTE' ? '#d11a2a' : '#1d1716'} />
+        </g>
+      </svg>
+      <div ref={pointerRef} className="gl-wheel-pointer">
+        <BladePointer />
       </div>
     </div>
   );

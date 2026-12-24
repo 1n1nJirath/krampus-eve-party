@@ -56,6 +56,13 @@ export function getScreenSounds(prev: KrampusGameState, next: KrampusGameState):
     // Every gang that locks in sounds a little higher than the last
     sounds.push({ name: 'lock', rate: 1 + (answered - 1) * 0.12 });
   }
+  const countVotes = (round: typeof a) => Object.keys(round.lastMan?.dareVotes ?? {}).length;
+  if (phaseB === 'PART1_MINIGAME' && countVotes(b) > countVotes(a)) {
+    sounds.push({ name: 'lock', rate: 1 + (countVotes(b) - 1) * 0.12 });
+  }
+  if (!a.lastMan?.dareTieBreakerActive && b.lastMan?.dareTieBreakerActive) {
+    sounds.push({ name: 'laugh' });
+  }
   if (next.buzzerQueue.length > prev.buzzerQueue.length) sounds.push({ name: 'buzzer' });
 
   const hasOwnReveal =
@@ -93,7 +100,8 @@ export function getScreenSounds(prev: KrampusGameState, next: KrampusGameState):
     teamsA && teamsB && some((tid) => (teamsB[tid]?.hearts ?? 0) < (teamsA[tid]?.hearts ?? 0));
   const climbed =
     teamsA && teamsB && some((tid) => (teamsB[tid]?.step ?? 0) > (teamsA[tid]?.step ?? 0));
-  if (lostHeart && b.lastMan?.activeMinigame !== 'DEATH_DICE') {
+  // The dice and the execution vote show it themselves, after their own suspense
+  if (lostHeart && !hasOwnReveal) {
     sounds.push({ name: 'heart-lost', delayMs });
   }
   if (climbed) sounds.push({ name: 'climb', delayMs });

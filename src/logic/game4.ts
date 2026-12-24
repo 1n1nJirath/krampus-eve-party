@@ -868,6 +868,10 @@ export function resolveGame4Minigame(
       return spinDareVoteTieBreakerWheel(state, now, rng);
     }
     const executeAll = execCount > spareCount;
+    // The floor is emptied below, so the screens learn from this who was judged
+    lms.dareTieBreakResults = Object.fromEntries(
+      kfTeams.map((tid) => [tid, executeAll ? 'EXECUTE' : 'SURVIVE'])
+    );
     kfTeams.forEach((tid) => {
       if (executeAll) hurt(tid);
       else survive(tid);

@@ -1,11 +1,10 @@
-import React, { useState } from 'react';
+import React from 'react';
 import type { LastManStandingState, Team, TeamId } from '../../types/game';
 import { getDisplayTeamLabel } from '../../logic/adminFlowLogic';
 import { getTeamCharSrc } from '../../utils/teamCharacter';
 import { KRAMPUS_SPRITES } from '../../utils/krampusSprites';
-import { DarevoteTrollWheel } from '../DarevoteTrollWheel';
 import { ELF_SAVED_HEART, MinigameHeader, Prisoner } from './gallowsArt';
-import { AxeIcon, CandleIcon, CoinsIcon } from './gallowsIcons';
+import { CoinsIcon } from './gallowsIcons';
 
 interface StageProps {
   lms: LastManStandingState;
@@ -15,106 +14,6 @@ interface StageProps {
 
 const isOnFloor = (lms: LastManStandingState, tid: TeamId) =>
   !lms.teamStates?.[tid]?.isGhost && Boolean(lms.teamStates?.[tid]?.inKillingFloor);
-
-/** Names the team whose elf took the hit when the whole floor shares one verdict. */
-const ElfSavedLine: React.FC<{ lms: LastManStandingState; teams: Record<TeamId, Team> }> = ({
-  lms,
-  teams,
-}) =>
-  lms.elfBlockedTeamId ? (
-    <p className="gl-elf">
-      เอลฟ์โต้รับแทน {getDisplayTeamLabel(teams[lms.elfBlockedTeamId])} หัวใจอยู่ครบ~
-    </p>
-  ) : null;
-
-export const DareVoteStage: React.FC<StageProps> = ({ lms, teams, activeTeams }) => {
-  const [landedSliceId, setLandedSliceId] = useState<string | null>(null);
-  const isRevealed = lms.phase === 'PART1_MINIGAME_REVEAL';
-  const votes = Object.entries(lms.dareVotes || {}) as Array<[TeamId, 'SPARE' | 'EXECUTE']>;
-  const spared = votes.filter(([, v]) => v === 'SPARE').map(([tid]) => tid);
-  const executed = votes.filter(([, v]) => v === 'EXECUTE').map(([tid]) => tid);
-  const isExecuted = executed.length > spared.length;
-  const isTie = executed.length === spared.length;
-
-  if (lms.dareTieBreakerActive) {
-    const accused = activeTeams.filter(
-      (tid) => Boolean(lms.dareTieBreakResults?.[tid]) || isOnFloor(lms, tid)
-    );
-    return (
-      <>
-        <MinigameHeader title="โหวตประหาร" line="เสียงเท่ากันเหรอ? งั้นข้าตัดสินเอง~" />
-        <DarevoteTrollWheel
-          teamLabel={
-            accused.map((tid) => getDisplayTeamLabel(teams[tid])).join(' และ ') || 'แก๊งบนลานประหาร'
-          }
-          activeSliceId={lms.activeDareWheelSliceId}
-          settledResult={Object.values(lms.dareTieBreakResults || {})[0]}
-          onSpinComplete={() => setLandedSliceId(lms.activeDareWheelSliceId ?? null)}
-        />
-        {landedSliceId && landedSliceId === lms.activeDareWheelSliceId && (
-          <ElfSavedLine lms={lms} teams={teams} />
-        )}
-      </>
-    );
-  }
-
-  const side = (name: string, icon: React.ReactNode, voters: TeamId[], className: string) => (
-    <section className={`gl-ballot ${className}`}>
-      <h2>
-        {icon}
-        {name}
-      </h2>
-      {isRevealed && (
-        <>
-          <strong>{voters.length} เสียง</strong>
-          <ul>
-            {voters.map((tid) => (
-              <li key={tid}>
-                <img src={getTeamCharSrc(teams[tid], tid)} alt="" />
-                <span>{getDisplayTeamLabel(teams[tid])}</span>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-    </section>
-  );
-
-  return (
-    <>
-      <MinigameHeader
-        title="โหวตประหาร"
-        line={isRevealed ? 'เพื่อนรักกันแค่ไหน ดูเอาเอง~' : 'แอบโหวตกันในมือถือเลย ข้าไม่ฟ้องใครหรอก~'}
-      />
-      <div className={`gl-trial ${isRevealed ? 'is-revealed' : ''}`}>
-        {side('ไว้ชีวิต', <CandleIcon />, spared, 'is-spare')}
-        {isRevealed ? (
-          <img className="gl-judge" src={KRAMPUS_SPRITES.gavel} alt="" />
-        ) : (
-          <div className="gl-accused">
-            {activeTeams
-              .filter((tid) => isOnFloor(lms, tid))
-              .map((tid) => (
-                <Prisoner key={tid} teamId={tid} team={teams[tid]} look="caught" />
-              ))}
-          </div>
-        )}
-        {side('ประหาร', <AxeIcon />, executed, 'is-execute')}
-      </div>
-      {isRevealed ? (
-        <div className={`gl-verdict ${isExecuted ? 'is-bad' : 'is-good'}`}>
-          <strong>
-            {isExecuted ? 'เพื่อนสั่งประหาร! เสียหัวใจ 1 ดวง' : 'เพื่อนไว้ชีวิต! ได้ 150 ฿'}
-          </strong>
-          {isTie && <span>เสียงเท่ากัน รอบนี้ข้าปล่อยไป~</span>}
-          <ElfSavedLine lms={lms} teams={teams} />
-        </div>
-      ) : (
-        <p className="gl-bottom-line">จะไว้ชีวิต หรือจะประหารดี~</p>
-      )}
-    </>
-  );
-};
 
 export const SplitOrStealStage: React.FC<StageProps> = ({ lms, teams, activeTeams }) => {
   const isRevealed = lms.phase === 'PART1_MINIGAME_REVEAL';

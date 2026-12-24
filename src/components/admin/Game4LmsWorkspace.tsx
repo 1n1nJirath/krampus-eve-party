@@ -6,6 +6,7 @@ import { getQuestionsForMode } from '../../logic/questionModeLogic';
 import { GREED_TAX_AFTER_ROUND } from '../../logic/lastManLogic';
 import { getDeathDiceReadiness, getPart2QuestionByIndex, getPart2Statements, cleanPart2ClueText } from '../../logic/game4';
 import { LastManMinigameId } from '../../types/game';
+import { useDareShow } from '../../utils/useDareShow';
 import { SafeActionButton } from '../SafeActionButton';
 import { RoundStepperBar } from './RoundStepperBar';
 import { ShowDirectorBar } from './ShowDirectorBar';
@@ -54,6 +55,7 @@ export const Game4LmsWorkspace: React.FC<Game4LmsWorkspaceProps> = ({ onGoToFina
     revealRound,
     resetRoundSubmissions,
   } = useGame();
+  const isDareShow = useDareShow(state.round);
 
   const { round, teams } = state;
   const isOnAir = round.gameStage === 'TRIVIA_MURDER' && Boolean(round.lastMan);
@@ -443,7 +445,10 @@ export const Game4LmsWorkspace: React.FC<Game4LmsWorkspaceProps> = ({ onGoToFina
                     lms.phase === 'PART1_GREED_TAX' ||
                     (lms.phase === 'PART1_TRIVIA_REVEAL' && !lms.activeMinigame)
                   ) {
-                    p1NextLabel = isTaxNext
+                    p1NextDisabled = isDareShow;
+                    p1NextLabel = isDareShow
+                      ? '⏳ รอผลโหวตบนจอใหญ่ก่อน'
+                      : isTaxNext
                       ? '💸 เก็บภาษีคนรวย (ครึ่งของส่วนที่เกิน 1,000 ฿)'
                       : lms.part1Round < 5
                         ? `▶ ไปรอบที่ ${lms.part1Round + 1}/5`
