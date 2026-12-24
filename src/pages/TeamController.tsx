@@ -83,6 +83,8 @@ import { SafeActionButton, useSafeClick } from '../components/SafeActionButton';
 import { MobileMansionDoorButton } from '../components/MansionDoorCard';
 import { GiftBox, pickBoxColor } from '../components/manor/GiftBox';
 import { ElfBidCard } from '../components/ElfBidCard';
+import { ElfPowerCard } from '../components/ElfPowerCard';
+import { getToyFactoryElfHelp } from '../logic/elfPowers';
 import { ELF_BLOCKED_HEART_TEXT, getShownMoney } from '../logic/elfAuction';
 import { ExtraTimeBuyCard } from '../components/ExtraTimeBuyCard';
 import { Game3PayoutTable } from '../components/Game3PayoutTable';
@@ -1278,6 +1280,7 @@ export const TeamController: React.FC = () => {
           MAIN CONTROLLER BODY
       ============================================================ */}
       <main className="relative z-10 flex-1 max-w-lg w-full mx-auto px-4 pt-3 pb-8 flex flex-col justify-between gap-4">
+        <ElfPowerCard teamId={selectedTeamId} />
         <ExtraTimeBuyCard teamId={selectedTeamId} />
         {/* Synced 3-Slide Story / Tutorial on Mobile */}
         {typeof state.storySlideIndex === 'number' &&
@@ -2837,7 +2840,7 @@ export const TeamController: React.FC = () => {
                           {(round.chronoEventEffects || [])
                             .filter((ef) => ef.teamId === selectedTeamId)
                             .map((ef, idx) => (
-                              <div key={idx} className="font-black kp-no">
+                              <div key={idx} className={`font-black ${ef.type === 'ELF' ? 'kp-ok' : 'kp-no'}`}>
                                 {ef.label}
                               </div>
                             ))}
@@ -3476,7 +3479,8 @@ export const TeamController: React.FC = () => {
                 {(tf.phase === 'REVEAL_JUDGE' || tf.phase === 'ROUND_SUMMARY') && (() => {
                   const tfDelta = isRevealed ? computeTeamRoundCoinDelta(state, selectedTeamId) : 0;
                   const tfOutcome = getAnswerOutcomeFeedbackStyle(tfDelta);
-                  const roundScore = getToyFactoryRoundScore(tf.revealSlots);
+                  const elfHelp = getToyFactoryElfHelp(teams, tf.pairings[tf.roundIndex - 1]);
+                  const roundScore = getToyFactoryRoundScore(tf.revealSlots, elfHelp);
                   return (
                     <div className="flex-1 flex flex-col gap-3 overflow-y-auto">
                       <div
@@ -3518,6 +3522,8 @@ export const TeamController: React.FC = () => {
                               ? 'จำแม่นนี่ ข้าให้รางวัล~'
                               : roundScore.isHoldingCursed
                               ? '💀 ผิดเกิน 3 ช่อง โดนข้าสาป! ห้องสุดท้ายเริ่มด้วย 2 ❤️'
+                              : roundScore.isCurseBlocked
+                              ? '🧝 ผิดเกิน 3 ช่อง แต่เอลฟ์โต้รับคำสาปแทนให้!'
                               : 'รอดคำสาปไปได้นะรอบนี้~'}
                           </p>
                         )}
@@ -3525,7 +3531,7 @@ export const TeamController: React.FC = () => {
                           ดูเฉลยบนจอใหญ่ได้เลย
                         </p>
                         {isRevealed && !isSpectator && (
-                          <Game3PayoutTable wrongCount={roundScore.wrongCount} />
+                          <Game3PayoutTable wrongCount={roundScore.wrongCount} help={elfHelp} />
                         )}
                       </div>
 
@@ -3658,14 +3664,18 @@ export const TeamController: React.FC = () => {
                         <div className="grid grid-cols-1 gap-2.5">
                           {round.choices.slice(0, 4).map((c) => {
                             const isSelected = g4TriviaDraft === c.key;
+                            const isRemoved =
+                              round.elfHint?.teamId === selectedTeamId && round.elfHint.removedKey === c.key;
                             return (
                               <button
                                 key={c.key}
                                 type="button"
-                                disabled={isG4TimerExpired || isAnyActionPending}
+                                disabled={isRemoved || isG4TimerExpired || isAnyActionPending}
                                 onClick={() => setG4TriviaDraft(c.key)}
                                 className={`kp-choice min-h-[56px] p-4 text-left flex items-center gap-3.5 transition-all duration-150 cursor-pointer disabled:opacity-50 ${
-                                  isSelected
+                                  isRemoved
+                                    ? 'is-faded line-through'
+                                    : isSelected
                                     ? 'is-on'
                                     : g4TriviaDraft
                                     ? 'is-faded'

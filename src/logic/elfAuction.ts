@@ -12,21 +12,17 @@ export const ELF_DRAW_MS = 4_500;
 
 export const ELF_ORDER: ElfId[] = ['AI', 'OMSIN', 'RAIN', 'TO'];
 
-export const ELVES: Record<ElfId, { name: string; power: string; when: string }> = {
-  AI: { name: 'เอลฟ์ไอ๊', power: 'แถมไฟให้อีก 1\u00a0ดวง', when: 'ใช้ในเกม 1 โถงประตู' },
-  OMSIN: { name: 'เอลฟ์ออมสิน', power: 'ทายพลาดครั้งแรก เสียแค่ครึ่งเดียว', when: 'ใช้ในเกม 2 โรงหนัง' },
-  RAIN: { name: 'เอลฟ์เรน', power: 'ซื้อเวลาเพิ่มฟรี 1\u00a0ครั้ง', when: 'ใช้ในเกม 2, 3 หรือ 4' },
-  TO: { name: 'เอลฟ์โต้', power: 'รับเจ็บแทน 1\u00a0ครั้ง ไม่เสียหัวใจ', when: 'ใช้ในเกม 4 ลานประหาร' },
+/** `skill` is all the auction tells; the power itself is shown when each game starts. */
+export const ELVES: Record<ElfId, { name: string; skill: string }> = {
+  AI: { name: 'เอลฟ์ไอ๊', skill: 'ช่วยส่องทาง' },
+  OMSIN: { name: 'เอลฟ์ออมสิน', skill: 'ช่วยเรื่องเงิน' },
+  RAIN: { name: 'เอลฟ์เรน', skill: 'ช่วยเรื่องเวลา' },
+  TO: { name: 'เอลฟ์โต้', skill: 'ช่วยรับเจ็บ' },
 };
 
 export const ELF_BLOCKED_HEART_TEXT = '🛡️ เอลฟ์โต้รับแทน! หัวใจอยู่ครบ';
 
 export type ElfBidBlock = 'ELF_BID_CLOSED' | 'ELF_BID_HAS_ELF' | 'ELF_BID_LEADING' | 'ELF_BID_OUTBID';
-
-/** Whether the team's elf still has its one-time help to give. */
-export function hasElfPower(team: Team | undefined, elf: ElfId): boolean {
-  return Boolean(team && team.elf === elf && !team.elfUsed);
-}
 
 export function getUnsoldElves(auction: ElfAuctionState): ElfId[] {
   return ELF_ORDER.filter((id) => !auction.sales[id]);
@@ -85,7 +81,7 @@ export function withElfStart(
     coins: base.coins + getElfLeftover(state, team.id),
     shields: torches,
     candles: torches,
-    elfUsed: false,
+    elfUsedIn: [],
   };
 }
 
@@ -112,7 +108,7 @@ export function clearElfAuction(prev: KrampusGameState): KrampusGameState {
     const team = next.teams[tid];
     team.coins -= getElfLeftover(prev, tid);
     delete team.elf;
-    delete team.elfUsed;
+    delete team.elfUsedIn;
   }
   next.elfAuction = null;
   return next;
@@ -149,7 +145,7 @@ function sell(prev: KrampusGameState, sale: ElfSale, now: number): KrampusGameSt
   const team = next.teams[sale.teamId];
   const leftover = ELF_BUDGET - sale.price;
   team.elf = elf;
-  team.elfUsed = false;
+  team.elfUsedIn = [];
   team.coins += leftover;
   next.elfAuction = {
     ...next.elfAuction!,

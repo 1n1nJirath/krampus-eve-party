@@ -323,7 +323,7 @@ export const LobbyWorkspace: React.FC<LobbyWorkspaceProps> = ({
                 {(t.elf || t.subGm?.name) && (
                   <div className="text-[11px] font-bold text-amber-300/90 truncate">
                     {t.elf
-                      ? `🧝 ${ELVES[t.elf].name}${t.elfUsed ? ' (ใช้พลังแล้ว)' : ''}`
+                      ? `🧝 ${ELVES[t.elf].name}`
                       : `🛡️ Sub-GM (ไม่ลงเล่น): ${t.subGm?.name}`}
                   </div>
                 )}

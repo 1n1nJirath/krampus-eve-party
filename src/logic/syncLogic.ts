@@ -1404,7 +1404,7 @@ export function stripStaticDataForSync(state: KrampusGameState): CompactSyncStat
         : {}),
       ...(t.toyFactoryCurse ? { toyFactoryCurse: true } : {}),
       ...(t.elf ? { elf: t.elf } : {}),
-      ...(t.elfUsed ? { elfUsed: true } : {}),
+      ...(t.elfUsedIn?.length ? { elfUsedIn: t.elfUsedIn } : {}),
     };
   }
 

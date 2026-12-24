@@ -1,3 +1,4 @@
+import { getToyFactoryElfHelp } from '../logic/elfPowers';
 import { getRoom3Label } from '../logic/stageNames';
 import React, { useEffect, useRef, useState } from 'react';
 import { RoundConfig, Team, TeamId, ToyFactoryDataset } from '../types/game';
@@ -156,7 +157,10 @@ export const Game3ToyFactoryDisplay: React.FC<Game3ToyFactoryDisplayProps> = ({
   const isReveal = tf.phase === 'REVEAL_JUDGE';
   const isRoundSummary = tf.phase === 'ROUND_SUMMARY';
   const slotCount = (tf.revealSlots || []).length;
-  const score = getToyFactoryRoundScore(tf.revealSlots || []);
+  const score = getToyFactoryRoundScore(
+    tf.revealSlots || [],
+    getToyFactoryElfHelp(teams, tf.pairings[tf.roundIndex - 1])
+  );
   const allJudged = slotCount > 0 && score.unjudgedCount === 0;
 
   const isBlindTopicPhase = tf.phase === 'TOPIC_SELECT';
@@ -765,6 +769,11 @@ export const Game3ToyFactoryDisplay: React.FC<Game3ToyFactoryDisplayProps> = ({
                 >
                   {score.sortingReward > 0 ? '+' : ''}{score.sortingReward} ฿
                 </div>
+                {score.wrongCount > 0 && sortingTeam?.elf === 'OMSIN' && (
+                  <div className="text-lg md:text-2xl font-black text-[#F6C76A]">
+                    🧝 เอลฟ์ออมสินต่อราคาให้ ผิดช่องละ 25 ฿
+                  </div>
+                )}
               </div>
 
               {/* Right: Answer Holder Team */}
@@ -799,6 +808,8 @@ export const Game3ToyFactoryDisplay: React.FC<Game3ToyFactoryDisplayProps> = ({
                     ? `+${score.holdingReward} ฿`
                     : score.isHoldingCursed
                     ? '💀 โดนข้าสาป! ห้องสุดท้ายเหลือ 2 ❤️'
+                    : score.isCurseBlocked
+                    ? '🧝 เอลฟ์โต้รับคำสาปแทน!'
                     : 'รอดคำสาปไปได้นะ~'}
                 </div>
               </div>

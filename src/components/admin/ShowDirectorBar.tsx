@@ -38,9 +38,9 @@ interface ShowDirectorBarProps {
 
 export const ShowDirectorBar: React.FC<ShowDirectorBarProps> = ({
   phases,
-  nextLabel,
-  onNext,
-  nextDisabled = false,
+  nextLabel: stageNextLabel,
+  onNext: stageOnNext,
+  nextDisabled: stageNextDisabled = false,
   confirmWarning: stageWarning = null,
   statusBadge,
   extraRight,
@@ -55,8 +55,14 @@ export const ShowDirectorBar: React.FC<ShowDirectorBarProps> = ({
     extendActiveTimer,
     expireActiveTimerNow,
     buyExtraTime,
+    closeElfIntro,
   } = useGame();
   const { round } = state;
+  // The elf page covers the big screen, so it has to go before the stage's own next step
+  const isElfIntro = Boolean(round.elfIntro);
+  const nextLabel = isElfIntro ? '▶ ปิดหน้าพลังเอลฟ์ แล้วไปต่อ' : stageNextLabel;
+  const onNext = isElfIntro ? closeElfIntro : stageOnNext;
+  const nextDisabled = !isElfIntro && stageNextDisabled;
 
   const [nowMs, setNowMs] = useState<number>(() => getAuthoritativeNow());
   const [confirmUntil, setConfirmUntil] = useState<number>(0);
@@ -72,6 +78,8 @@ export const ShowDirectorBar: React.FC<ShowDirectorBarProps> = ({
     ? `Team ${state.teams[extraTimeBuyer].number} ซื้อเวลาไว้และยังตอบอยู่`
     : extraTimeTeams.length > 0
     ? 'ยังมีกลุ่มที่ซื้อเวลาได้'
+    : isElfIntro
+    ? null
     : stageWarning;
 
   useEffect(() => {

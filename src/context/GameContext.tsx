@@ -164,13 +164,19 @@ import {
   clearElfAuction,
   drawNextElf,
   finishElfAuction,
-  hasElfPower,
   openElfBidding,
   settleElfCountdown,
   startElfAuction,
   startElfCountdown,
   withElfStart,
 } from '../logic/elfAuction';
+import {
+  getToyFactoryElfHelp,
+  hasElfPower,
+  markElfUsed,
+  restoreElfPower,
+  trackElfPowers,
+} from '../logic/elfPowers';
 import {
   applyGame4Part1TriviaReveal,
   buildBalancedPart2QuestionDeck,
@@ -728,9 +734,9 @@ export function computeRoundScoring(
       const year = resolvedYears[tid];
       if (year === undefined) continue;
       let res = scoreChronoTeam({ ...r, elfHalfLossTeamId: null }, tid, year, maxDiff);
-      if (res.delta < 0 && hasElfPower(nextTeams[tid], 'OMSIN')) {
+      if (res.delta < 0 && hasElfPower(nextTeams[tid], 'OMSIN', 2)) {
         elfHalfLossTeamId = tid;
-        nextTeams[tid].elfUsed = true;
+        markElfUsed(nextTeams[tid], 2);
         res = scoreChronoTeam({ ...r, elfHalfLossTeamId }, tid, year, maxDiff);
       }
       nextTeams[tid].coins += res.delta;
@@ -1042,6 +1048,7 @@ interface GameContextValue {
   lmsMiseryPull: (teamId: TeamId, targetTeamId: TeamId) => void;
   lmsBuyItem: (teamId: TeamId, itemId: LastManShopItemId, targetTeamId?: TeamId) => void;
   buyExtraTime: (teamId: TeamId) => void;
+  closeElfIntro: () => void;
   placeElfBid: (teamId: TeamId, price: number) => void;
   /** Moves the elf auction one Host step forward (START also restarts it). */
   runElfAuction: (step: ElfAuctionStep) => void;
@@ -1639,10 +1646,13 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const prev = stateRef.current;
       const rawNext = updater(prev);
       if (!rawNext || rawNext === prev) return;
-      const next = trackExtraTimeWindow(
+      const next = trackElfPowers(
         prev,
-        ensurePollMineTurnOrder(sanitizeGameState(rawNext)),
-        getAuthoritativeNow()
+        trackExtraTimeWindow(
+          prev,
+          ensurePollMineTurnOrder(sanitizeGameState(rawNext)),
+          getAuthoritativeNow()
+        )
       );
       if (!options?.skipUndo && !(options?.debounceBroadcastMs && options.debounceBroadcastMs > 0)) {
         hostUndoStackRef.current = pushHostUndoSnapshot(hostUndoStackRef.current, prev, 8);
@@ -4008,7 +4018,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const next = structuredClone(prev);
       if (!applyToyFactoryFinalize(next)) return prev;
 
-      const score = getToyFactoryRoundScore(tf.revealSlots);
+      const score = getToyFactoryRoundScore(tf.revealSlots, getToyFactoryElfHelp(prev.teams, pair));
       const nameOf = (tid: TeamId) => next.teams[tid].name;
       let reason = `เกม 3 รอบ ${tf.roundIndex}: ${nameOf(pair.sortingTeamId)} เรียงถูก ${score.correctCount}/${tf.revealSlots.length} ช่อง +${score.sortingReward} ฿`;
       if (score.holdingReward > 0) {
@@ -5161,6 +5171,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const nextTeams = { ...prev.teams };
       TEAM_ORDER.forEach((tid) => {
         nextTeams[tid] = { ...nextTeams[tid], isInKillingFloor: false };
+        restoreElfPower(nextTeams[tid], 4);
       });
       const modeBank = getQuestionsForMode(prev.gameMode || 'live');
       return {
@@ -5747,6 +5758,12 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     },
     [dispatchPlayerAction]
   );
+
+  const closeElfIntro = useCallback(() => {
+    commitState((prev) =>
+      prev.round.elfIntro ? { ...prev, round: { ...prev.round, elfIntro: false } } : prev
+    );
+  }, [commitState]);
 
   const buyExtraTime = useCallback(
     (teamId: TeamId) => dispatchPlayerAction('BUY_EXTRA_TIME', teamId, {}),
@@ -6832,6 +6849,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         lmsMiseryPull,
         lmsBuyItem,
         buyExtraTime,
+        closeElfIntro,
         placeElfBid,
         runElfAuction,
         lmsMinigameAction,

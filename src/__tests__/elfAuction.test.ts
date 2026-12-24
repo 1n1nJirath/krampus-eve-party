@@ -214,16 +214,16 @@ describe('elf powers', () => {
       chairAssignments: { 8: ['team1'], 9: ['team2'] },
       elfHalfLossTeamId: 'team1',
     });
-    state.teams.team1.elfUsed = true;
+    state.teams.team1.elfUsedIn = [2];
     const used = applyOfflineChairRewardsToState(state).nextState;
     expect(used.teams.team1.coins).toBe(1_000 - 2 * (1_000 - fresh().teams.team1.coins));
 
     const again = applyOfflineChairRewardsToState(fresh(), 1, { allowReaward: true }).nextState;
-    expect(again.teams.team1).toMatchObject({ coins: fresh().teams.team1.coins, elfUsed: true });
+    expect(again.teams.team1).toMatchObject({ coins: fresh().teams.team1.coins, elfUsedIn: [2] });
 
     function fresh() {
       const clean = structuredClone(state);
-      clean.teams.team1.elfUsed = false;
+      clean.teams.team1.elfUsedIn = [];
       return applyOfflineChairRewardsToState(clean).nextState;
     }
   });
@@ -260,6 +260,6 @@ describe('elf powers', () => {
     expect(after.round.lastMan!.teamStates.team1.hearts).toBe(hearts);
     expect(after.round.lastMan!.teamStates.team2.hearts).toBe(hearts - 1);
     expect(after.round.lastMan!.elfBlockedTeamId).toBe('team1');
-    expect(after.teams.team1.elfUsed).toBe(true);
+    expect(after.teams.team1.elfUsedIn).toEqual([4]);
   });
 });

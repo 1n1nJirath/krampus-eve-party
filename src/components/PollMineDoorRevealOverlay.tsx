@@ -1,5 +1,6 @@
+import { ELF_DOOR_TEXT } from '../logic/pollMine';
 import React, { useEffect, useRef, useState } from 'react';
-import { PollMineTurnOutcome, RoundConfig, Team, TeamId } from '../types/game';
+import { ElfId, PollMineTurnOutcome, RoundConfig, Team, TeamId } from '../types/game';
 import { getDisplayTeamLabel } from '../logic/adminFlowLogic';
 import { KRAMPUS_SPRITES } from '../utils/krampusSprites';
 import { getGame1TeamCharSrc } from './Game1TeamStageHud';
@@ -238,13 +239,18 @@ export const PollMineDoorRevealOverlay: React.FC<PollMineDoorRevealOverlayProps>
                   ? `✅ ถูกบาน! เอาไป ${outcome.coinDelta} ฿`
                   : '❌ ผิดบาน! ข้าดับไฟ 1 ดวง แล้วปิดคืน~'
                 : isCorrect
-                ? '✅ ชิ เจอจนได้! เอาไป 200 ฿ กับไฟ 1 ดวง'
+                ? `✅ ชิ เจอจนได้! เอาไป ${outcome.coinDelta} ฿ กับไฟ 1 ดวง`
                 : '❌ ติดกับข้าแล้ว~ เสียไฟ 1 ดวง'}
             </div>
 
             {outcome.eliminated && (
               <div className="px-5 py-1.5 rounded-full bg-rose-700 text-white font-black text-base md:text-lg whitespace-nowrap shadow-lg">
                 💀 ไฟหมดแล้ว... {teamLabel} ตายทันที!
+              </div>
+            )}
+            {outcome.elfHelp && (
+              <div className="px-5 py-1.5 rounded-full bg-[#F6C76A] text-[#120D0D] font-black text-base md:text-xl whitespace-nowrap shadow-lg">
+                {ELF_DOOR_TEXT[outcome.elfHelp as ElfId]}
               </div>
             )}
             {outcome.revived && (

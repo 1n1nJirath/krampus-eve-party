@@ -61,6 +61,12 @@
 .ea-pair-team { height: 30vh; margin-right: -2vw; }
 .ea-pair-elf { height: 27vh; }
 
+/* ---------- Every team's power, on entering a game ---------- */
+.ea-powers { z-index: 45; }
+.ea-powers .ea-sign { min-height: 27vh; justify-content: flex-start; }
+.ea-powers .ea-elf-name { color: var(--paper); opacity: 0.85; font-size: clamp(1rem, 1.25vw, 1.8rem); }
+.ea-powers .ea-power { margin-top: 0.8vh; font-size: clamp(1.25rem, 1.7vw, 2.5rem); }
+
 /* ---------- One elf on the crate, one price ---------- */
 .ea-block { flex: 1; min-height: 0; display: grid; grid-template-columns: 0.8fr 1fr; align-items: center; gap: 4vw; width: 100%; max-width: 78vw; }
 .ea-on-crate { display: flex; flex-direction: column; align-items: center; }
@@ -68,17 +74,6 @@
 .ea-crate { width: min(100%, 30vw); margin-top: -2vh; padding: 1.6vh 1.2vw; }
 .ea-crate h2 { font-size: clamp(1.9rem, 2.8vw, 4rem); color: var(--gold); }
 .ea-crate p { font-weight: 700; font-size: clamp(1.1rem, 1.5vw, 2.2rem); }
-.ea-sign .ea-when,
-.ea-crate .ea-when {
-  width: fit-content;
-  margin: 0.6vh auto 0;
-  padding: 0.1em 0.8em;
-  border-radius: 4px;
-  color: var(--ink);
-  background: var(--gold);
-  font-size: clamp(1.05rem, 1.35vw, 2rem);
-  font-weight: 800;
-}
 .ea-price {
   position: relative;
   color: var(--ink);

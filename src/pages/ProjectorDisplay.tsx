@@ -51,6 +51,7 @@ import { formatMemberYearBadge, normalizeTeamMembers } from '../logic/rosterLogi
 import { STORY_SLIDES } from '../data/storySlides';
 import { ExtraTimeBanner } from '../components/ExtraTimeBanner';
 import { ElfAuctionDisplay } from '../components/ElfAuctionDisplay';
+import { ElfPowersDisplay } from '../components/ElfPowersDisplay';
 import { ElfBlockedHeartBanner } from '../components/ElfBlockedHeartBanner';
 import { ELF_BLOCKED_HEART_TEXT, ELVES } from '../logic/elfAuction';
 import { CountdownTimer } from '../components/CountdownTimer';
@@ -182,7 +183,7 @@ export const ProjectorDisplay: React.FC = () => {
   }, [round.briefingOpen, activePhaseKey]);
 
   const showPhaseBriefing = Boolean(
-    activePhaseKey && (forceBriefing || (round.briefingOpen && !dismissedPhases[activePhaseKey]))
+    !round.elfIntro && activePhaseKey && (forceBriefing || (round.briefingOpen && !dismissedPhases[activePhaseKey]))
   );
 
   useEffect(() => {
@@ -862,6 +863,8 @@ export const ProjectorDisplay: React.FC = () => {
           />
         </div>
       )}
+
+      <ElfPowersDisplay />
 
       {/* Phase Rules & Demo Briefing Modal */}
       {showPhaseBriefing && activePhaseKey && (
@@ -2077,6 +2080,7 @@ export const ProjectorDisplay: React.FC = () => {
                               {getDisplayTeamLabel(teams[r.teamId], r.teamId)}
                             </span>
                             <span className="font-mono font-black text-rose-300">
+                              {r.elfHelped && '🧝 เอลฟ์ออมสินช่วยจ่าย '}
                               {r.before} ฿ → {r.after} ฿
                             </span>
                           </div>

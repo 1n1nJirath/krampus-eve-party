@@ -45,7 +45,7 @@ function getLitElf(auction: ElfAuctionState, now: number): { elf: ElfId | null; 
   return { elf: pool[(first + hop) % pool.length], landed: false };
 }
 
-const NightScene: React.FC = () => (
+export const NightScene: React.FC = () => (
   <svg
     aria-hidden="true"
     viewBox="0 0 1920 1080"
@@ -79,7 +79,7 @@ const NightScene: React.FC = () => (
   </svg>
 );
 
-const TeamFace: React.FC<{ teamId: TeamId; className: string }> = ({ teamId, className }) => (
+export const TeamFace: React.FC<{ teamId: TeamId; className: string }> = ({ teamId, className }) => (
   <img src={`/art/char-${teamId.replace('team', '')}.png`} alt="" className={className} />
 );
 
@@ -151,10 +151,7 @@ export const ElfAuctionDisplay: React.FC = () => {
                       {sold ? (
                         <p>ไปอยู่กับ {label(sold.teamId)} แล้ว</p>
                       ) : (
-                        <>
-                          <p>{ELVES[id].power}</p>
-                          <p className="ea-when">{ELVES[id].when}</p>
-                        </>
+                        <p>{ELVES[id].skill}</p>
                       )}
                     </div>
                   </article>
@@ -164,6 +161,8 @@ export const ElfAuctionDisplay: React.FC = () => {
             <p className="ea-foot">
               ข้าให้เงินทีมละ {ELF_BUDGET} ฿ เริ่มที่ {ELF_START_PRICE} ฿ จะบิดเพิ่มเท่าไหร่ก็ได้ ขั้นละ {ELF_BID_STEP} ฿
               เหลือเท่าไหร่ก็เก็บไว้เล่นต่อ
+              <br />
+              ส่วนพลังของเอลฟ์ ข้าจะเปิดให้ดูทีละเกม~
             </p>
           </>
         )}
@@ -175,8 +174,7 @@ export const ElfAuctionDisplay: React.FC = () => {
                 <ElfPortrait elf={current} className="ea-body" />
                 <div className="ea-crate">
                   <h2>{ELVES[current].name}</h2>
-                  <p>{ELVES[current].power}</p>
-                  <p className="ea-when">{ELVES[current].when}</p>
+                  <p>{ELVES[current].skill}</p>
                 </div>
               </div>
 
@@ -279,7 +277,7 @@ export const ElfAuctionDisplay: React.FC = () => {
                       <h2>{label(tid)}</h2>
                       {elf && (
                         <p>
-                          {ELVES[elf].name} {ELVES[elf].power}
+                          {ELVES[elf].name} {ELVES[elf].skill}
                         </p>
                       )}
                       <small>

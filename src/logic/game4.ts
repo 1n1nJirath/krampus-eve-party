@@ -1,4 +1,4 @@
-import { hasElfPower } from './elfAuction';
+import { hasElfPower, markElfUsed } from './elfPowers';
 import { STAIRS_LABEL } from './stageNames';
 import { getActiveTeamIds, TEAM_ORDER } from '../data/initialData';
 import {
@@ -187,8 +187,8 @@ export function spinDareVoteTieBreakerWheel(
 /** Takes one heart after a lost minigame, unless Elf To steps in (once per game). Mutates `next`. */
 function loseMinigameHeart(next: KrampusGameState, tid: TeamId): void {
   const lms = next.round.lastMan!;
-  if (hasElfPower(next.teams[tid], 'TO')) {
-    next.teams[tid].elfUsed = true;
+  if (hasElfPower(next.teams[tid], 'TO', 4)) {
+    markElfUsed(next.teams[tid], 4);
     lms.elfBlockedTeamId = tid;
     return;
   }
