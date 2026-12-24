@@ -494,7 +494,10 @@ describe('TDZ & Render Smoke Test across /admin and /display', () => {
     };
     const g1Html = renderToStaticMarkup(<TeamController />);
     expect(g1Html).toContain('1,400 ฿');
-    expect(g1Html).toContain('🔥 2 ดวง');
-    expect(g1Html).toContain('💀 ไม่รอด');
+    expect(g1Html).toContain('ไม่รอด');
+    g1.round.pollMineEliminatedTeams = [];
+    const g1InPlayHtml = renderToStaticMarkup(<TeamController />);
+    expect(g1InPlayHtml).toContain('ไฟ 2 ดวง');
+    expect(g1InPlayHtml).not.toContain('ไม่รอด');
   });
 });

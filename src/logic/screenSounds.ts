@@ -17,7 +17,7 @@ const AFTER_RESULT_MS = AFTER_REVEAL_MS + 1900;
 /** Every gang has its own fist. */
 const KNOCK_RATES: Record<TeamId, number> = { team1: 1, team2: 1.08, team3: 0.94, team4: 0.88 };
 
-/** Sleigh bells on the road, and what is heard on arrival, by place. */
+/** Footsteps in the snow while the line is drawn, and what is heard on arrival, by place. */
 const JOURNEY_SOUNDS = ['journey-doors', 'journey-cinema', 'journey-toys', 'journey-gallows'] as const;
 
 export type RoomFlavour = 'doors' | 'cinema' | 'toys' | 'gallows' | 'stairs';

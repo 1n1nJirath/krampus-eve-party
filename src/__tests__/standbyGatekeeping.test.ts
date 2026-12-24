@@ -343,6 +343,7 @@ describe('Suite 7: Admin Flow & Strict Standby Gatekeeping', () => {
       '2018': 'team2', // diff 2 -> +400
       '2012': 'team3', // diff 4 -> -400
     };
+    s2.round.chairAbsent = ['team4'];
     expect(scoreGame23ChairAssignment(s2.round, 'team1').delta).toBe(1000);
     expect(scoreGame23ChairAssignment(s2.round, 'team2').delta).toBe(400);
     expect(scoreGame23ChairAssignment(s2.round, 'team3').delta).toBe(-400);

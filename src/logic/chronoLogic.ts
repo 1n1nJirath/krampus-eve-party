@@ -412,14 +412,14 @@ export function getChronoSub2PhaseSequence(
  * Returns the starting phase when continuing to the next Game 2.2 question
  * after teams have already spun the 12-wedge wheel:
  * - 2.2.1 & 2.2.2: start at `GAME2_2_EVENT` (Event before Bombs)
- * - 2.2.3: start at `GAME2_2_TACTICAL_ALLOCATE` (Bombs before Event)
+ * - 2.2.3: start at `PRE_TRAP_WARNING`, which announces that the bombs now come before the Event
  */
 export function getInitialContinuingSub2Phase(
   round: RoundConfig
-): 'GAME2_2_EVENT' | 'GAME2_2_TACTICAL_ALLOCATE' {
+): 'GAME2_2_EVENT' | 'PRE_TRAP_WARNING' {
   return shouldSpinChronoEventBeforeQuestion(round)
     ? 'GAME2_2_EVENT'
-    : 'GAME2_2_TACTICAL_ALLOCATE';
+    : 'PRE_TRAP_WARNING';
 }
 
 /**
@@ -780,6 +780,29 @@ export function isBrutalEventEligible(
   }
 }
 
+/** Whether an event drawn after the throwing would change anything for at least one gang. */
+function doesEventHitThrows(state: KrampusGameState, eventId: ChronoBrutalEventId): boolean {
+  const { chronoTrapsPlaced: placed, chronoShieldsActivated: raised, chronoQuotas: quotas } = state.round;
+  return getActiveTeamIds(state.teams).some((tid) => {
+    const throws = Object.values(placed?.[tid] ?? {}).map((n) => n ?? 0);
+    const thrown = throws.reduce((sum, n) => sum + n, 0);
+    switch (eventId) {
+      case 'MANDATORY_MAYHEM':
+        return (quotas?.[tid] ?? 0) >= 3 && thrown === 0;
+      case 'MIRROR_CURSE':
+        return throws.some((n) => n > 2);
+      case 'SHIELD_SHATTER':
+        return (raised?.[tid] ?? 0) > 1;
+      case 'RICHEST_TARGET':
+        return (raised?.[tid] ?? 0) > 0 && isTeamRichestRank1(state.teams, tid);
+      case 'DOUBLE_BLOOD':
+        return thrown > 0;
+      default:
+        return false;
+    }
+  });
+}
+
 /**
  * Returns all currently eligible Brutal Events (excluding already-used events when possible).
  */
@@ -788,6 +811,16 @@ export function getEligibleBrutalEvents(
   usedEvents: ChronoBrutalEventId[] = []
 ): ChronoBrutalEventMeta[] {
   const usedSet = new Set(usedEvents);
+  if (state && !shouldSpinChronoEventBeforeQuestion(state.round)) {
+    // Drawn after the throwing: only events that still change what was thrown
+    const late = CHRONO_BRUTAL_EVENTS.filter((e) => e.timing !== 'IMMEDIATE');
+    const biting = late.filter((e) => doesEventHitThrows(state, e.id));
+    const unusedBiting = biting.filter((e) => !usedSet.has(e.id));
+    if (unusedBiting.length > 0) return unusedBiting;
+    if (biting.length > 0) return biting;
+    const unused = late.filter((e) => !usedSet.has(e.id));
+    return unused.length > 0 ? unused : late;
+  }
   if (!state) {
     const unused = CHRONO_BRUTAL_EVENTS.filter((e) => !usedSet.has(e.id));
     return unused.length > 0 ? [...unused] : [...CHRONO_BRUTAL_EVENTS];

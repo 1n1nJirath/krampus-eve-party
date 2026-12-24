@@ -9,8 +9,10 @@ import {
 } from '../../data/initialData';
 import {
   canRevealCurrentRound,
+  getDisplayTeamLabel,
   getNextChronoPreset,
   getNormalizedChairAssignments,
+  getUnconfirmedChairTeams,
 } from '../../logic/adminFlowLogic';
 import {
   calculateOfflineChronoScores,
@@ -21,6 +23,7 @@ import {
   formatChronoRevealAnswer,
   getChronoBrutalEventMeta,
   getDeterministicLockedParity,
+  getEligibleBrutalEvents,
   isBrutalEventEligible,
   resolveChronoUnitMeta,
   shouldSpinChronoEventBeforeQuestion,
@@ -33,6 +36,7 @@ import {
 import { ChronoAnswerType, ChronoSubRound, TeamId, YearUnit } from '../../types/game';
 import { getChronoPresetsForSubRound } from '../../logic/questionModeLogic';
 import { SafeActionButton } from '../SafeActionButton';
+import { ChairCheck } from './ChairCheck';
 import { ShowDirectorBar } from './ShowDirectorBar';
 
 interface Game2ChronoWorkspaceProps {
@@ -123,6 +127,7 @@ export const Game2ChronoWorkspace: React.FC<Game2ChronoWorkspaceProps> = ({
     isSub2 && (chronoPhase === 'GAME2_2_TACTICAL_ALLOCATE' || chronoPhase === 'TRAP_PLACEMENT');
   const isTacticalReveal = isSub2 && chronoPhase === 'GAME2_2_TACTICAL_REVEAL';
 
+  const lateEvents = getEligibleBrutalEvents(state).map((event) => event.id);
   const activeTeams = getActiveTeamIds(teams);
   const spinOrder =
     round.chronoSpinOrder && round.chronoSpinOrder.length > 0
@@ -254,9 +259,9 @@ export const Game2ChronoWorkspace: React.FC<Game2ChronoWorkspaceProps> = ({
             const currentPhase = resolveCurrentGame2Phase(round);
             const currentPhaseIdx = phases.indexOf(currentPhase);
             const submittedCount = activeTeams.filter((tid) => Boolean(state.submissions[tid])).length;
-            const assignedChairCount = activeTeams.filter((tid) =>
-              Object.values(getNormalizedChairAssignments(round)).some((list) => list.includes(tid))
-            ).length;
+            const unconfirmed = getUnconfirmedChairTeams(state);
+            const isChairRound = chronoSub === 'CHRONO_SUB3_FAST_FINGER';
+            let isNextBlocked = false;
 
             let nextLabel = '▶ ดำเนินการขั้นถัดไป';
             let onNextClick: () => void = () => {};
@@ -307,11 +312,11 @@ export const Game2ChronoWorkspace: React.FC<Game2ChronoWorkspaceProps> = ({
                 onNextClick = revealChronoTacticalPhase;
               }
             } else if (currentPhase === 'PRE_TRAP_WARNING') {
-              nextLabel = '▶ เข้าสู่เฟสปาระเบิด 2.2.3 (เริ่มจับเวลา 60 วิ)';
+              nextLabel = '▶ เริ่มปากับดัก (จับเวลา 60 วิ)';
               onNextClick = startChronoTacticalAllocatePhase;
             } else if (currentPhase === 'TRAP_PLACEMENT') {
               if (!isEventBeforePlacement && !round.chronoActiveEvent) {
-                nextLabel = '▶ ไปสุ่ม Event หลังวางระเบิด ➔';
+                nextLabel = '▶ ปาครบแล้ว ไปสุ่ม Event';
                 onNextClick = openChronoEventStage;
               } else {
                 nextLabel = '▶ สรุปการโจมตี & ป้องกัน (Kill Feed)';
@@ -338,9 +343,12 @@ export const Game2ChronoWorkspace: React.FC<Game2ChronoWorkspaceProps> = ({
             } else if (currentPhase === 'ANSWERING') {
               nextLabel = '▶ เฉลยคำตอบ';
               onNextClick = handleReveal;
-              if (chronoSub === 'CHRONO_SUB3_FAST_FINGER') {
-                if (assignedChairCount < activeTeams.length) {
-                  confirmWarning = `ยังจัดเก้าอี้ไม่ครบ ${activeTeams.length} แก๊ง (${assignedChairCount}/${activeTeams.length})`;
+              if (isChairRound) {
+                if (unconfirmed.length > 0) {
+                  isNextBlocked = true;
+                  nextLabel = `ยืนยันเก้าอี้ของ ${unconfirmed
+                    .map((tid) => getDisplayTeamLabel(teams[tid]))
+                    .join(', ')} ก่อน`;
                 }
               } else if (round.isTimerRunning !== false && submittedCount < activeTeams.length) {
                 confirmWarning = `เหลืออีก ${activeTeams.length - submittedCount} แก๊งยังไม่ส่ง`;
@@ -348,6 +356,7 @@ export const Game2ChronoWorkspace: React.FC<Game2ChronoWorkspaceProps> = ({
             } else if (currentPhase === 'REVEAL') {
               nextLabel = nextPreset ? `▶ ข้อถัดไป (${nextPreset.title})` : '▶ จบห้อง 2 กลับแผนที่ (ไปห้อง 3)';
               onNextClick = handleNext;
+              if (isChairRound && !round.offlineChairsAwarded) confirmWarning = 'ยังไม่ได้แจกเงินข้อนี้';
             }
 
             return (
@@ -361,10 +370,11 @@ export const Game2ChronoWorkspace: React.FC<Game2ChronoWorkspaceProps> = ({
                 }))}
                 nextLabel={nextLabel}
                 onNext={onNextClick}
+                nextDisabled={isNextBlocked}
                 confirmWarning={confirmWarning}
                 statusBadge={
-                  chronoSub === 'CHRONO_SUB3_FAST_FINGER'
-                    ? `เก้าอี้ ${assignedChairCount}/${activeTeams.length} แก๊ง`
+                  isChairRound
+                    ? `ยืนยันเก้าอี้แล้ว ${activeTeams.length - unconfirmed.length}/${activeTeams.length} แก๊ง`
                     : `${submittedCount} / ${activeTeams.length} แก๊งส่งแล้ว`
                 }
               />
@@ -431,7 +441,9 @@ export const Game2ChronoWorkspace: React.FC<Game2ChronoWorkspaceProps> = ({
                     <div className="flex items-center gap-2">
                       <Sparkles className="w-4 h-4 text-amber-400" />
                       <span className="text-xs font-black text-amber-300 uppercase">
-                        GAME 2.2 FLOW: กงล้อ 12 ช่อง ➔ อีเวนต์โหด ➔ ปาระเบิด/ยกโล่ ➔ ทายปี
+                        {isEventBeforePlacement
+                          ? 'ลำดับข้อนี้: สุ่ม Event แล้วปาหรือยกโล่ แล้วทาย'
+                          : 'ลำดับข้อนี้: ปาหรือยกโล่ก่อน แล้วสุ่ม Event แล้วสรุป แล้วทาย'}
                       </span>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
@@ -699,7 +711,9 @@ export const Game2ChronoWorkspace: React.FC<Game2ChronoWorkspaceProps> = ({
 
                     <div className="flex flex-wrap gap-1 pt-1">
                       {CHRONO_BRUTAL_EVENTS.map((ev) => {
-                        const eligible = isBrutalEventEligible(state, ev.id);
+                        const eligible = isEventBeforePlacement
+                          ? isBrutalEventEligible(state, ev.id)
+                          : lateEvents.includes(ev.id);
                         return (
                           <button
                             key={ev.id}
@@ -855,19 +869,12 @@ export const Game2ChronoWorkspace: React.FC<Game2ChronoWorkspaceProps> = ({
                         (sum, arr) => sum + arr.length,
                         0
                       );
-                      const activeTeamPillCls: Record<TeamId, string> = {
-                        team1: 'bg-rose-500 text-white border-white ring-2 ring-rose-300 shadow scale-[1.03]',
-                        team2: 'bg-emerald-400 text-slate-950 border-white ring-2 ring-emerald-200 shadow scale-[1.03]',
-                        team3: 'bg-amber-400 text-slate-950 border-white ring-2 ring-amber-200 shadow scale-[1.03]',
-                        team4: 'bg-sky-400 text-slate-950 border-white ring-2 ring-sky-200 shadow scale-[1.03]',
-                      };
-
                       return (
                         <div className="space-y-3">
                           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                             <div>
                               <span className="font-black text-emerald-300">
-                                🪑 แผงระบุแก๊งนั่งเก้าอี้ดนตรี 10 ตัว (แก๊งละ 1 ตัว ตัวละ 1 แก๊ง กดซ้ำเพื่อเอาออก)
+                                แก๊งไหนนั่งตัวไหน ยืนยันให้ครบทุกแก๊งก่อนเฉลย (กดซ้ำเพื่อเอาออก)
                               </span>
                               <div className="font-mono text-[11px] text-amber-300 mt-0.5">
                                 เฉลย: เก้าอี้ #{Math.max(1, round.targetYear - minY + 1)} ({round.targetYear}) • ตรงเป๊ะ +1,000 ฿ • ±1–2 ปี +400 ฿ • ห่าง ≥3 ปี หักปีละ -100 ฿
@@ -877,7 +884,7 @@ export const Game2ChronoWorkspace: React.FC<Game2ChronoWorkspaceProps> = ({
                             <button
                               type="button"
                               onClick={clearAllOfflineChairs}
-                              disabled={totalChairPicks === 0 || isChairsLocked}
+                              disabled={(totalChairPicks === 0 && !round.chairAbsent?.length) || isChairsLocked}
                               className="px-3 py-1.5 rounded-xl bg-red-950/75 hover:bg-red-900 disabled:opacity-40 text-red-200 border border-red-500/60 text-xs font-black flex items-center gap-1 cursor-pointer transition"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
@@ -885,73 +892,7 @@ export const Game2ChronoWorkspace: React.FC<Game2ChronoWorkspaceProps> = ({
                             </button>
                           </div>
 
-                          <div className="grid grid-cols-2 sm:grid-cols-5 lg:grid-cols-10 gap-2">
-                            {Array.from({ length: 10 }, (_, idx) => {
-                              const yr = minY + idx;
-                              const seatedTeams = normalizedChairs[idx] || [];
-                              const chairEval = calculateSingleChronoChairDelta(yr, round.targetYear);
-                              const isExact = chairEval.diff === 0;
-                              const isNear = chairEval.diff > 0 && chairEval.diff <= 2;
-                              const hasAnyTeam = seatedTeams.length > 0;
-
-                              return (
-                                <div
-                                  key={yr}
-                                  className={`p-2 rounded-xl border-2 flex flex-col justify-between gap-2 transition ${
-                                    hasAnyTeam
-                                      ? 'bg-slate-900 border-amber-400 ring-1 ring-amber-400/50 shadow-md'
-                                      : isExact
-                                      ? 'bg-amber-950/60 border-amber-400/80'
-                                      : isNear
-                                      ? 'bg-emerald-950/45 border-emerald-500/50'
-                                      : 'bg-slate-900 border-slate-800'
-                                  }`}
-                                >
-                                  <div className="text-center">
-                                    <div className="text-[10px] font-mono font-black text-amber-300">
-                                      🪑 เก้าอี้ {idx + 1}
-                                    </div>
-                                    <div className="font-mono font-black text-sm text-white mt-0.5">
-                                      {yr}
-                                    </div>
-                                    <div
-                                      className={`text-[10px] font-mono font-black ${
-                                        chairEval.delta > 0
-                                          ? 'text-emerald-300'
-                                          : 'text-rose-300'
-                                      }`}
-                                    >
-                                      {chairEval.delta > 0
-                                        ? `+${chairEval.delta.toLocaleString()} ฿`
-                                        : `${chairEval.delta.toLocaleString()} ฿`}
-                                    </div>
-                                  </div>
-
-                                  {/* Team pills (T1..T4): one chair per team, one team per chair */}
-                                  <div className="grid grid-cols-2 gap-1 pt-1.5 border-t border-slate-800">
-                                    {TEAM_ORDER.map((tid) => {
-                                      const active = seatedTeams.includes(tid);
-                                      return (
-                                        <button
-                                          key={tid}
-                                          type="button"
-                                          disabled={isChairsLocked}
-                                          onClick={() => toggleOfflineChairTeam(idx, tid)}
-                                          className={`py-1 rounded-lg font-mono font-black text-[11px] border cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 transition ${
-                                            active
-                                              ? activeTeamPillCls[tid]
-                                              : 'bg-slate-950 text-slate-300 border-slate-700 hover:border-amber-400/70 hover:text-white'
-                                          }`}
-                                        >
-                                          T{teams[tid].number}
-                                        </button>
-                                      );
-                                    })}
-                                  </div>
-                                </div>
-                              );
-                            })}
-                          </div>
+                          <ChairCheck isLocked={isChairsLocked} />
 
                           {/* 4-Team Live Score Preview Strip + Award / Recalculate Controls */}
                           <div className="rounded-xl bg-slate-900 border border-slate-800 p-2.5 flex flex-col xl:flex-row xl:items-center justify-between gap-3">
@@ -987,7 +928,10 @@ export const Game2ChronoWorkspace: React.FC<Game2ChronoWorkspaceProps> = ({
                             <div className="flex flex-wrap items-center gap-2 shrink-0">
                               <SafeActionButton
                                 type="button"
-                                disabled={Boolean(round.offlineChairsAwarded)}
+                                disabled={
+                                  Boolean(round.offlineChairsAwarded) ||
+                                  getUnconfirmedChairTeams(state).length > 0
+                                }
                                 loadingText="กำลังคำนวณคะแนน..."
                                 onClick={() => {
                                   const res = calculateAndAwardOfflineChairs();

@@ -725,6 +725,7 @@ describe('Suite 3: Game 2 — THE CHRONO CRUSH (12-Wedge Wheel + 11 Gacha Effect
     s23.round.rewardsApplied = true;
     s23.round.offlineChairsAwarded = false;
     s23.round.chairAssignments = chairAssignments;
+    s23.round.chairAbsent = ['team4'];
 
     expect(scoreGame23ChairAssignment(s23.round, 'team1').delta).toBe(1000);
     expect(scoreGame23ChairAssignment(s23.round, 'team2').delta).toBe(1400);
@@ -736,7 +737,7 @@ describe('Suite 3: Game 2 — THE CHRONO CRUSH (12-Wedge Wheel + 11 Gacha Effect
     expect(first.nextState.teams.team1.coins).toBe(2000);
     expect(first.nextState.teams.team2.coins).toBe(2400);
     expect(first.nextState.teams.team3.coins).toBe(100);
-    expect(first.nextState.teams.team4.coins).toBe(1000);
+    expect(first.nextState.teams.team4.coins).toBe(900);
 
     // Double-award guard blocks accidental second click
     const second = applyOfflineChairRewardsToState(first.nextState, 8500);

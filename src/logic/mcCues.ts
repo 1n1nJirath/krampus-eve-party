@@ -1,3 +1,4 @@
+import { getUnconfirmedChairTeams } from './adminFlowLogic';
 import {
   ElfGame,
   GameStage,
@@ -209,7 +210,7 @@ function getMapStep(state: KrampusGameState): Step {
         'ให้เอลฟ์ของทุกแก๊งกดเคาะประตูบนมือถือ',
       ],
       waitingFor: TEAM_ORDER.filter((tid) => !getKnocks(state.round, tid)),
-      next: 'เปิดประตูคฤหาสน์ ขึ้นเลื่อนไปดูแผนที่',
+      next: 'เปิดประตูคฤหาสน์ ไปดูแผนที่',
     };
   }
   const nextRoom = ROOM_OF_STAGE.find(([stage]) => !state.clearedStages?.includes(stage));
@@ -308,6 +309,11 @@ function getCinemaStep(state: KrampusGameState): Step {
         `พลาด 3 ขึ้นไป เสีย${unit}ละ 100 ฿ มากสุด 1,000 ฿`,
         ...(isTrap ? ['โดนกับดักแล้วยังแม่น ได้ 2 เท่า'] : []),
       ];
+  if (phase === 'ANSWERING' || phase === 'QUESTION_PREVIEW' || phase === 'CHOICES_REVEALED') {
+    pay.push(
+      `${isChairs ? 'ไม่มานั่ง' : 'ไม่ตอบ'} ครั้งแรกเสีย 100 ฿ ครั้งที่สอง 500 ฿ ครั้งที่สามขึ้นไป 1,000 ฿`
+    );
+  }
   const isDrawingEvent = phase === 'EVENT_SPIN' || phase === 'EVENT_REVEAL';
   const event = round.chronoEventRevealedOnDisplay || !isDrawingEvent
     ? getChronoBrutalEventMeta(round.chronoActiveEvent)
@@ -347,8 +353,12 @@ function getCinemaStep(state: KrampusGameState): Step {
       };
     case 'PRE_TRAP_WARNING':
       return {
-        now: 'เตือนทุกแก๊งให้ปรึกษากัน กำลังจะได้ปากับดัก',
-        stress: ['มีเวลา 60 วินาที', 'เลือกว่าจะปาใส่ใคร กับจะยกโล่กี่ใบ', ...eventRule],
+        now: isEventFirst
+          ? 'เตือนทุกแก๊งให้ปรึกษากัน กำลังจะได้ปากับดัก'
+          : 'บอกว่าข้อสุดท้ายสลับลำดับ ปาก่อน แล้วค่อยจับฉลากกติกาพิเศษ',
+        stress: [
+          ...(isEventFirst ? [] : ['ปาไปแล้วแก้ไม่ได้ สรุปว่าใครโดนหลังจับฉลาก']),
+          'มีเวลา 60 วินาที', 'เลือกว่าจะปาใส่ใคร กับจะยกโล่กี่ใบ', ...eventRule],
         next: 'เริ่มจับเวลาปากับดัก',
       };
     case 'TRAP_PLACEMENT':
@@ -392,7 +402,7 @@ function getCinemaStep(state: KrampusGameState): Step {
           ? 'หมดเวลา ชวนลุ้นคำตอบ'
           : 'ให้ทุกแก๊งส่งคำตอบในมือถือ',
         stress: isChairs ? pay : [...eventRule, ...pay, BUY_TIME],
-        waitingFor: isChairs ? undefined : notAnswered(state, active),
+        waitingFor: isChairs ? getUnconfirmedChairTeams(state) : notAnswered(state, active),
         next: 'เฉลยคำตอบ',
       };
     }

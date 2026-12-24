@@ -1266,6 +1266,8 @@ export function stripStaticDataForSync(state: KrampusGameState): CompactSyncStat
       delete compactRound.offlineChairAssignments;
     }
   }
+  if (!compactRound.chairAbsent?.length) delete compactRound.chairAbsent;
+  if (!Object.keys(compactRound.noAnswerFines ?? {}).length) delete compactRound.noAnswerFines;
   if (!compactRound.offlineChairsAwarded) {
     delete compactRound.offlineChairsAwarded;
   }
@@ -1400,6 +1402,7 @@ export function stripStaticDataForSync(state: KrampusGameState): CompactSyncStat
       ...(t.toyFactoryCurse ? { toyFactoryCurse: true } : {}),
       ...(t.elf ? { elf: t.elf } : {}),
       ...(t.elfUsedIn?.length ? { elfUsedIn: t.elfUsedIn } : {}),
+      ...(t.noAnswers ? { noAnswers: t.noAnswers } : {}),
     };
   }
 

@@ -53,7 +53,7 @@ export const ChronoTacticalRevealBoard: React.FC<ChronoTacticalRevealBoardProps>
     <CinemaHouse>
       <Marquee label={getRoom2Label('CHRONO_SUB2_TRAP', getReelNumber(round))}>
         <h1>ใครโดนบ้างน้า~</h1>
-        <span>โดนแล้วยังทายตรงเป๊ะ หรือพลาดแค่ 1 {getChronoShortUnit(round)} ข้าจ่าย 2 เท่า!</span>
+        <span>โดนแล้วยังพลาดไม่เกิน 1 {getChronoShortUnit(round)} ข้าจ่าย 2 เท่า!</span>
         {event && <mark>{event.title}</mark>}
       </Marquee>
       <FilmScreen className="cn-feed-screen">

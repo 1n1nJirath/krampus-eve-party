@@ -13,9 +13,11 @@ export const PLACES: Record<JourneyStage, { name: string; taunt: string }> = {
 };
 
 /** The ride, in ms from the start. The `journey-*.mp3` sounds have the same beats. */
-export const RIDE_MS = 3400;
-export const ARRIVE_MS = 4300;
-export const JOURNEY_MS = 4900;
+export const LINE_FROM_MS = 600;
+export const LINE_TO_MS = 3500;
+/** The place's painting fills the screen, with its name */
+export const ARRIVE_MS = 4500;
+export const JOURNEY_MS = 6200;
 
 export interface Journey {
   /** Stops on the road: 0 is the mansion, 1 to 4 the places */
@@ -26,8 +28,8 @@ export interface Journey {
 export const stopOf = (stage: GameStage): number =>
   JOURNEY_STAGES.indexOf(stage as JourneyStage) + 1;
 
-/** Where the sleigh stands: at the furthest place already played. */
-export function getSleighStop(clearedStages: GameStage[] = []): number {
+/** Where the red line ends: at the furthest place already played. */
+export function getCurrentStop(clearedStages: GameStage[] = []): number {
   return Math.max(0, ...clearedStages.map(stopOf));
 }
 
@@ -43,5 +45,5 @@ export function getJourney(
   clearedStages: GameStage[] = []
 ): Journey | null {
   const to = stopOf(after);
-  return before === 'WORLD_MAP' && to > 0 ? { from: getSleighStop(clearedStages), to } : null;
+  return before === 'WORLD_MAP' && to > 0 ? { from: getCurrentStop(clearedStages), to } : null;
 }
