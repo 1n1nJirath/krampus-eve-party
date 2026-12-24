@@ -1,4 +1,4 @@
-import { FINALE, ROOM2_PART_NAMES, STAIRS_LABEL, getRoom4Label } from '../logic/stageNames';
+import { FINALE, ROOM2_PART_NAMES, STAIRS_LABEL } from '../logic/stageNames';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   getPollMineTargetText,
@@ -8,7 +8,6 @@ import {
 import { FUNNY_TEAM_NAMES } from '../data/teamNames';
 import { findTeamUsingName, rollTeamName } from '../logic/teamName';
 import { createPortal } from 'react-dom';
-import { GothicWineChalice } from '../components/GothicWineChalice';
 import {
   CheckCircle2,
   Delete,
@@ -54,7 +53,7 @@ import {
   TOY_FACTORY_PREP_SECONDS,
   isToyFactoryBlackoutActive,
   isToyFactoryPeekWindowOpen,
-  isToyFactoryWildcard,
+  sayToyFactoryDirection,
   shouldMaskPlayClockForBlackout,
   shouldMountToyFactoryItems,
 } from '../logic/toyFactoryLogic';
@@ -76,9 +75,8 @@ import {
   MEMBER_YEARS,
   NICKNAME_MAX,
 } from '../logic/memberRules';
-import { formatMemberTag, formatMemberYearBadge, normalizeTeamMembers } from '../logic/rosterLogic';
+import { formatMemberYearBadge, normalizeTeamMembers } from '../logic/rosterLogic';
 import {
-  AMIDAKUJI_ROWS,
   AMIDAKUJI_SPECTATOR_COLS,
   canPlaceAmidakujiRung,
   getCombinedAmidakujiRungs,
@@ -101,9 +99,14 @@ import { isDoneForNow } from '../logic/phoneCueLogic';
 import { useDoorKnock, useHeldValue } from '../utils/useDoorKnock';
 import { useJourney } from '../utils/useJourney';
 import { JourneyPhone } from '../components/play/JourneyPhone';
+import { GuessReel, Loot, TrapSeats } from '../components/play/cinemaPhone';
+import { AnswerTags, CrewCards, GiftShelf, LeverArt } from '../components/play/factoryPhone';
+import { ChaseStrip, CupTable, PotArt, RopeBoard, TwoSides } from '../components/play/gallowsPhone';
+import { getTeamCharSrc } from '../utils/teamCharacter';
+import { GangHeader } from '../components/play/GangHeader';
 import { DareVotePhone } from '../components/play/DareVotePhone';
 import { MobileMansionDoorButton } from '../components/MansionDoorCard';
-import { GiftBox, pickBoxColor } from '../components/manor/GiftBox';
+import { GiftBox } from '../components/display/toyFactoryArt';
 import { ElfPowerCard } from '../components/ElfPowerCard';
 import { getToyFactoryElfHelp } from '../logic/elfPowers';
 import { ELF_BLOCKED_HEART_TEXT, getShownMoney } from '../logic/elfAuction';
@@ -1105,148 +1108,34 @@ export const TeamController: React.FC = () => {
       className="kp play-scroll-viewport min-h-[100dvh] w-full overflow-y-auto overscroll-y-contain flex flex-col justify-between select-none pb-28 relative"
     >
       <RoomWall />
-      {/* ============================================================
-          MOBILE CONTROLLER TOP STATUS BAR (its lower edge is dressed per room)
-      ============================================================ */}
-      <header className="kp-top sticky top-0 z-30 px-4 pt-2 pb-1.5">
-        <div className="max-w-lg mx-auto flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <span
-              className="kp-pennant w-3 h-11 shrink-0"
-              style={{
-                background:
-                  team.number === 1
-                    ? '#ef4444'
-                    : team.number === 2
-                    ? '#10b981'
-                    : team.number === 3
-                    ? '#eab308'
-                    : '#38bdf8',
-              }}
-            />
-            <button
-              type="button"
-              disabled={Boolean(state.isProfileLocked)}
-              onClick={() => {
-                if (!state.isProfileLocked) setIsEditingRegistration(true);
-              }}
-              className="w-11 h-11 flex items-center justify-center shrink-0 overflow-hidden disabled:opacity-85"
-              title={
-                state.isProfileLocked
-                  ? 'ถูกล็อกระหว่างเกม'
-                  : 'แตะเพื่อแก้ชื่อแก๊ง'
+      <GangHeader
+        team={team}
+        name={
+          round.gameStage === 'LOBBY' || round.gameStage === 'FINALE'
+            ? team.name
+            : getDisplayTeamLabel(team, selectedTeamId)
+        }
+        money={shownMoney}
+        rank={round.gameStage === 'LOBBY' || round.gameStage === 'FINALE' ? teamRank : null}
+        isConnected={isConnected}
+        torches={round.gameStage === 'POLL_MINE' ? purse.torches : undefined}
+        isOut={round.gameStage === 'POLL_MINE' && purse.isOut}
+        life={
+          round.gameStage === 'TRIVIA_MURDER' && round.lastMan
+            ? {
+                hearts: shownLms?.hearts ?? 3,
+                isGhost: Boolean(shownLms?.isGhost),
+                isOnFloor: Boolean(shownLms?.inKillingFloor),
+                step:
+                  round.lastMan.phase.startsWith('PART2_') || round.lastMan.phase === 'CHAMPION'
+                    ? shownLms?.step ?? 0
+                    : undefined,
               }
-            >
-              <TeamSouthParkAvatar slotNumber={team.number} className="w-11 h-11" />
-            </button>
-            <div className="min-w-0">
-              <div className="flex items-center gap-1.5">
-                <span className="text-xs font-manor-display font-bold kp-hl">
-                  {getDisplayTeamLabel(team, selectedTeamId)}
-                </span>
-                {(round.gameStage === 'LOBBY' || round.gameStage === 'FINALE') && teamRank !== null && (
-                  <span className="kp-tag px-2 py-0.2 text-[11px] font-bold">
-                    อันดับ {teamRank}
-                  </span>
-                )}
-              </div>
-              <div className="flex items-center gap-1.5 font-manor-display font-bold text-sm kp-ink truncate">
-                <span className="truncate">
-                  {round.gameStage === 'LOBBY' || round.gameStage === 'FINALE'
-                    ? `${team.icon} ${team.name}`
-                    : `${team.icon} ${getDisplayTeamLabel(team, selectedTeamId)}`}
-                </span>
-                {isConnected ? (
-                  <span role="img" aria-label="เชื่อมต่อแล้ว" className="kp-online shrink-0" />
-                ) : (
-                  <span className="kp-tag shrink-0 px-1.5 py-0.5 text-[11px] font-bold">
-                    🟡 กำลังต่อใหม่...
-                  </span>
-                )}
-              </div>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2 shrink-0 relative z-20">
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                setRulesDrawerOpen((v) => !v);
-              }}
-              className="kp-btn relative z-20 px-3 py-2 font-bold text-xs touch-manipulation cursor-pointer pointer-events-auto"
-            >
-              📜 กติกาเกมนี้
-            </button>
-          </div>
-        </div>
-
-        {/* PERSISTENT LIVE TEAM RESOURCE BAR (`ทรัพยากรของทีม`) */}
-        <div
-          aria-label="ของที่แก๊งเจ้ามี"
-          className="pt-1"
-        >
-          <div className="max-w-lg mx-auto flex flex-wrap items-center justify-between gap-x-2.5 gap-y-1 text-sm font-black tabular-nums">
-            {shownMoney !== null && (
-              <span className="kp-coins inline-flex items-center gap-1">
-                💰 {shownMoney.toLocaleString()} ฿
-              </span>
-            )}
-
-            {round.gameStage === 'POLL_MINE' && (() => {
-              return (
-                <div className="flex items-center gap-1.5">
-                  <span
-                    className={`kp-tag inline-flex items-center gap-1 px-2 py-0.5 ${
-                      purse.torches <= 1
-                        ? 'kp-bad'
-                        : 'kp-hl'
-                    }`}
-                  >
-                    🔥 {purse.torches} ดวง
-                  </span>
-                  {purse.isOut && (
-                    <span className="kp-tag kp-bad inline-flex items-center px-2 py-0.5">
-                      💀 ไม่รอด
-                    </span>
-                  )}
-                </div>
-              );
-            })()}
-
-            {round.gameStage === 'TRIVIA_MURDER' && round.lastMan && (() => {
-              const myLms = shownLms ?? {
-                hearts: 3,
-                isGhost: false,
-                inKillingFloor: false,
-                step: 0,
-              };
-              const isPart2Stage =
-                round.lastMan.phase.startsWith('PART2_') || round.lastMan.phase === 'CHAMPION';
-              const roleBadge = myLms.isGhost
-                ? { text: '👻 วิญญาณ', cls: 'kp-cool' }
-                : myLms.inKillingFloor
-                ? { text: '💀 ลานประหาร', cls: 'kp-bad' }
-                : { text: 'ยังรอดอยู่', cls: 'kp-good' };
-              return (
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="kp-tag kp-bad inline-flex items-center gap-1 px-2 py-0.5">
-                    ❤️ {myLms.hearts ?? 0} ดวง
-                  </span>
-                  <span className={`kp-tag inline-flex items-center px-2 py-0.5 ${roleBadge.cls}`}>
-                    {roleBadge.text}
-                  </span>
-                  {isPart2Stage && (
-                    <span className="kp-tag inline-flex items-center gap-1 px-2 py-0.5">
-                      🪜 ขั้น {myLms.step ?? 0}
-                    </span>
-                  )}
-                </div>
-              );
-            })()}
-          </div>
-        </div>
-      </header>
+            : undefined
+        }
+        onEdit={state.isProfileLocked ? undefined : () => setIsEditingRegistration(true)}
+        onRules={() => setRulesDrawerOpen((v) => !v)}
+      />
 
       {/* ============================================================
           MAIN CONTROLLER BODY
@@ -1362,7 +1251,7 @@ export const TeamController: React.FC = () => {
               round.lastMan.phase === 'PART2_REVEAL' ||
               round.lastMan.phase === 'CHAMPION')
           ) && (
-          <div className="flex items-end gap-2.5">
+          <div className="kp-ask flex items-end gap-2.5">
             <img
               src={(() => {
                 let pose: KrampusPose = 'gift';
@@ -1411,10 +1300,10 @@ export const TeamController: React.FC = () => {
                 });
               })()}
               alt="ครามปุส"
-              className="w-[72px] h-[88px] object-contain shrink-0 -mr-1"
+              className="kp-ask-host w-[72px] h-[88px] object-contain shrink-0 -mr-1"
             />
             <div className="kp-say flex-1 min-w-0 p-3.5">
-              <div className="flex items-center justify-between gap-2 mb-1.5">
+              <div className="kp-ask-bar flex items-center justify-between gap-2 mb-1.5">
                 <span className="kp-room-name min-w-0">
                   {round.title}
                 </span>
@@ -1429,6 +1318,7 @@ export const TeamController: React.FC = () => {
                   <CountdownTimer skin="room" />
                 )}
               </div>
+              <div className="kp-ask-body">
               {round.gameStage === 'TRIVIA_MURDER' &&
               round.lastMan &&
               (round.lastMan.phase === 'PART1_MINIGAME' ||
@@ -1441,45 +1331,45 @@ export const TeamController: React.FC = () => {
                 const myTs = lms.teamStates?.[selectedTeamId];
                 const isKf = Boolean(myTs && !myTs.isGhost && myTs.inKillingFloor);
                 const mg = lms.activeMinigame;
-                let mgTitle = '💀 ลานประหาร';
+                let mgTitle = 'ลานประหาร';
                 let mgObjective = 'ดูจอใหญ่ไว้ล่ะ~';
                 if (lms.phase === 'KRAMPUS_TWIST') {
-                  mgTitle = '👹 มาถึงห้องสุดท้ายจนได้สินะ~';
+                  mgTitle = 'มาถึงห้องสุดท้ายจนได้สินะ~';
                   mgObjective = 'เงยหน้าดูจอใหญ่ ข้ามีเรื่องจะบอก';
                 } else if (lms.phase === 'PART1_TRIVIA_REVEAL') {
-                  mgTitle = '⚖️ ใครรอด ใครไม่รอด~';
+                  mgTitle = 'ใครรอด ใครไม่รอด~';
                   mgObjective = isKf ? 'พวกเจ้าต้องลงลานประหาร' : 'รอบนี้ข้าปล่อยไปก่อน';
                 } else if (lms.phase === 'PART1_MINIGAME_POSTER') {
-                  mgTitle = '🎬 รอบนี้เล่นอะไรดีน้า~';
+                  mgTitle = 'รอบนี้เล่นอะไรดีน้า~';
                   mgObjective = 'เงยหน้าดูจอใหญ่เลย';
                 } else if (lms.phase === 'MINIGAME_RULES') {
-                  mgTitle = '📖 ฟังกติกาก่อน';
+                  mgTitle = 'ฟังกติกาก่อน';
                   mgObjective = 'ข้าอธิบายรอบเดียวนะ ดูจอใหญ่~';
                 } else if (lms.phase === 'PART1_MINIGAME_REVEAL') {
-                  mgTitle = '⚖️ ใครรอด ใครเจ็บ~';
+                  mgTitle = 'ใครรอด ใครเจ็บ~';
                   mgObjective = 'ดูผลบนจอใหญ่เลย';
                 } else if (mg === 'POISONED_WINE') {
-                  mgTitle = '🍷 ถ้วยยาพิษ';
+                  mgTitle = 'ถ้วยยาพิษ';
                   mgObjective = isKf
                     ? 'เลือกมาแก้วนึง ดื่มให้ดีล่ะ~'
                     : 'แอบวางยาแก้วไหนดีน้า~';
                 } else if (mg === 'AMIDAKUJI') {
-                  mgTitle = '🪜 บันไดผี 6 เส้น';
+                  mgTitle = 'บันไดผี 6 เส้น';
                   mgObjective = isKf
                     ? 'จะเริ่มจากเส้นไหนดี?'
                     : 'วางสะพานช่วยเพื่อน หรือแกล้งเพื่อนดี~';
                 } else if (mg === 'DEATH_DICE') {
-                  mgTitle = '🎲 ลูกเต๋ามรณะ';
+                  mgTitle = 'ลูกเต๋ามรณะ';
                   mgObjective = isKf
                     ? 'ทอยแข่งกับข้า กล้าไหมล่ะ~'
                     : 'จะเข้าข้างข้า หรือช่วยเพื่อน?';
                 } else if (mg === 'DARE_VOTE') {
-                  mgTitle = '⚖️ โหวตประหาร';
+                  mgTitle = 'โหวตประหาร';
                   mgObjective = isKf
                     ? 'จะรอดหรือไม่ ให้เพื่อนตัดสิน~'
                     : 'จะไว้ชีวิต หรือจะประหารดี~';
                 } else if (mg === 'SPLIT_OR_STEAL') {
-                  mgTitle = '🤝 แบ่ง หรือ แย่ง';
+                  mgTitle = 'แบ่ง หรือ แย่ง';
                   mgObjective = isKf
                     ? 'ไว้ใจเพื่อนได้แค่ไหนเชียว?'
                     : 'ทายถูก ข้าให้ 100 ฿';
@@ -1521,6 +1411,7 @@ export const TeamController: React.FC = () => {
                   <p className="text-xs kp-dim font-bold mt-1">{round.subtitle}</p>
                 </>
               )}
+              </div>
             </div>
           </div>
         )}
@@ -2340,12 +2231,6 @@ export const TeamController: React.FC = () => {
             const minY = round.yearMin ?? (round.yearUnit === 'BE' ? 2520 : 1980);
             const maxY = round.yearMax ?? (round.yearUnit === 'BE' ? 2569 : 2026);
             const chronoUnitMeta = resolveChronoUnitMeta(round);
-            const unitLabel =
-              chronoUnitMeta.answerType === 'year'
-                ? round.yearUnit === 'BE'
-                  ? 'พ.ศ.'
-                  : 'ค.ศ.'
-                : chronoUnitMeta.unitLabel || chronoUnitMeta.shortUnit;
             const netTraps = chronoSub === 'CHRONO_SUB2_TRAP' ? getChronoNetTraps(round, selectedTeamId) : 0;
             const sliderBounds = computeChronoSliderBounds(round, selectedTeamId, netTraps);
             const { lockedParity, step, sliderMin, sliderMax } = sliderBounds;
@@ -2380,7 +2265,6 @@ export const TeamController: React.FC = () => {
               (acc, v) => acc + (v ?? 0),
               0
             );
-            const remainingQuota = Math.max(0, myQuota - usedQuota);
 
             const allYears: number[] = [];
             if (chronoSub === 'CHRONO_SUB3_FAST_FINGER') {
@@ -2398,7 +2282,7 @@ export const TeamController: React.FC = () => {
                   </div>
                   {currentSpinTid && teams[currentSpinTid] && (
                     <div className="kp-inset kp-bad w-full px-4 py-2.5 text-base font-black kp-ink">
-                      🎡 ตาของ{' '}
+                      ตาของ{' '}
                       <span className="kp-hl">
                         {getDisplayTeamLabel(teams[currentSpinTid], currentSpinTid)}
                       </span>{' '}
@@ -2408,7 +2292,7 @@ export const TeamController: React.FC = () => {
                   {round.isDemoOpen || round.briefingOpen ? (
                     <>
                       <h3 className="kp-h text-xl kp-hl">
-                        📖 อ่านกติกาบนจอใหญ่ให้จบก่อน
+                        อ่านกติกาบนจอใหญ่ให้จบก่อน
                       </h3>
                       <p className="text-xs kp-dim">
                         อย่าใจร้อน เดี๋ยวข้าให้หมุนทุกแก๊ง~
@@ -2418,7 +2302,7 @@ export const TeamController: React.FC = () => {
                   round.chronoLastSpin?.teamId === selectedTeamId ? (
                     <>
                       <h3 className="kp-h text-2xl kp-hl">
-                        🎡 จะได้อะไรน้า~
+                        จะได้อะไรน้า~
                       </h3>
                       <p className="text-xs kp-dim">
                         ดูจอใหญ่ไว้ วงล้อหยุดเมื่อไหร่ ของเข้ากระเป๋าพวกเจ้าเลย
@@ -2428,7 +2312,7 @@ export const TeamController: React.FC = () => {
                     privateSpinRevealedRoundId === `${round.id}-dismissed` ? (
                       <>
                         <div className="text-sm font-black kp-ok">
-                          🔒 ซ่อนให้แล้ว จำได้ใช่ไหม?
+                          ซ่อนให้แล้ว จำได้ใช่ไหม?
                         </div>
                         <p className="text-xs kp-dim">
                           รอแก๊งอื่นหมุนให้ครบก่อน แล้วค่อยปาใส่กัน
@@ -2442,14 +2326,7 @@ export const TeamController: React.FC = () => {
                         <h3 className="kp-h text-2xl kp-ok">
                           “{mySpunWedge.name.replace(/\s*\(.*?\)/g, '')}”
                         </h3>
-                        <div className="flex flex-wrap items-center justify-center gap-3 w-full">
-                          <span className="kp-tag kp-bad px-4 py-2.5 text-lg font-black whitespace-nowrap">
-                            💣 กับดัก {mySpunWedge.traps} ลูก
-                          </span>
-                          <span className="kp-tag kp-cool px-4 py-2.5 text-lg font-black whitespace-nowrap">
-                            🛡️ โล่ {mySpunWedge.shields} ใบ
-                          </span>
-                        </div>
+                        <Loot traps={mySpunWedge.traps} shields={mySpunWedge.shields} />
                         <button
                           type="button"
                           onClick={() => setPrivateSpinRevealedRoundId(`${round.id}-dismissed`)}
@@ -2472,22 +2349,22 @@ export const TeamController: React.FC = () => {
                       <SafeActionButton
                         type="button"
                         disabled={isAnyActionPending || Boolean(round.isDemoOpen) || Boolean(round.briefingOpen)}
-                        loadingText="🎡 หมุนแล้ว..."
+                        loadingText="หมุนแล้ว..."
                         onClick={() => spinChronoWheel(selectedTeamId)}
                         className="kp-cta w-full py-5 font-black text-xl disabled:opacity-50"
                       >
-                        🎡 หมุนเลย!
+                        หมุนเลย!
                       </SafeActionButton>
                     </>
                   ) : (
                     <>
                       <h3 className="kp-h text-xl kp-hl">
                         {round.chronoSpinStatus === 'SPINNING' && round.chronoLastSpin
-                          ? `🎡 ${getDisplayTeamLabel(teams[round.chronoLastSpin.teamId], round.chronoLastSpin.teamId)} กำลังหมุน จะได้อะไรน้า~`
+                          ? `${getDisplayTeamLabel(teams[round.chronoLastSpin.teamId], round.chronoLastSpin.teamId)} กำลังหมุน จะได้อะไรน้า~`
                           : round.wheelSpinUnlocked && (round.wheelActiveTeamId || currentSpinTid)
-                          ? `⏳ ตาของ ${getDisplayTeamLabel(teams[(round.wheelActiveTeamId || currentSpinTid)!], (round.wheelActiveTeamId || currentSpinTid)!)} หมุน`
+                          ? `ตาของ ${getDisplayTeamLabel(teams[(round.wheelActiveTeamId || currentSpinTid)!], (round.wheelActiveTeamId || currentSpinTid)!)} หมุน`
                           : currentSpinTid
-                          ? '⏳ เดี๋ยวข้าให้หมุน รอแป๊บ~'
+                          ? 'เดี๋ยวข้าให้หมุน รอแป๊บ~'
                           : 'หมุนครบทุกแก๊งแล้ว!'}
                       </h3>
                       <p className="text-xs kp-dim">
@@ -2524,14 +2401,7 @@ export const TeamController: React.FC = () => {
                       </p>
                     </>
                   )}
-                  <div className="flex flex-wrap items-center justify-center gap-2 text-xs">
-                    <span className="kp-tag kp-bad px-3 py-1 whitespace-nowrap font-bold">
-                      💣 กับดัก {myQuota} ลูก
-                    </span>
-                    <span className="kp-tag kp-cool px-3 py-1 whitespace-nowrap font-bold">
-                      🛡️ โล่ {myShieldInv} ใบ
-                    </span>
-                  </div>
+                  <Loot traps={myQuota} shields={myShieldInv} />
                 </div>
               ) : chronoSub === 'CHRONO_SUB2_TRAP' &&
                 chronoPhase === 'PRE_TRAP_WARNING' ? (
@@ -2544,14 +2414,7 @@ export const TeamController: React.FC = () => {
                   <h3 className="kp-h text-xl kp-hl leading-snug">
                     เล็งไว้หรือยัง ว่าจะปาใส่ใคร?
                   </h3>
-                  <div className="flex flex-wrap items-center justify-center gap-2 text-xs">
-                    <span className="kp-tag kp-bad px-3.5 py-1.5 font-bold">
-                      💣 กับดัก {myQuota} ลูก
-                    </span>
-                    <span className="kp-tag kp-cool px-3.5 py-1.5 font-bold">
-                      🛡️ โล่ {myShieldInv} ใบ
-                    </span>
-                  </div>
+                  <Loot traps={myQuota} shields={myShieldInv} />
                   <p className="text-xs font-bold kp-dim">
                     เวลามีไม่มากนะ คุยกันไว้ก่อนเลย
                   </p>
@@ -2574,8 +2437,8 @@ export const TeamController: React.FC = () => {
                       {netTraps === 0
                         ? 'ทายได้ตามใจเลย'
                         : netTraps === 1
-                        ? `🔒 ทายได้แค่${lockedParityText}`
-                        : `🔒 ทายได้ทีละ ${step}`}
+                        ? `ทายได้แค่${lockedParityText}`
+                        : `ทายได้ทีละ ${step}`}
                     </div>
                   </div>
                   <p className="text-xs kp-dim">
@@ -2589,22 +2452,15 @@ export const TeamController: React.FC = () => {
                   <div className="kp-tag px-4 py-1.5 font-black text-xs">
                     {ROOM2_PART_NAMES.CHRONO_SUB3_FAST_FINGER}
                   </div>
-                  <div className="kp-inset w-full p-5 space-y-2">
-                    <h2 className="kp-h text-xl kp-ink leading-snug">
-                      {round.questionText}
-                    </h2>
-                    <div className="pt-2">
-                      <span className="kp-tag inline-block px-4 py-1.5 font-black text-xl">
-                        {minY} ถึง {maxY}
-                      </span>
-                    </div>
+                  <div className="kp-h text-3xl kp-hl">
+                    {minY} ถึง {maxY}
                   </div>
                   <div className="kp-inset kp-good w-full px-5 py-4 font-black text-lg leading-snug">
                     {isRevealed
-                      ? '🪑 ใครนั่งถูกตัวบ้างน้า~'
+                      ? 'ใครนั่งถูกตัวบ้างน้า~'
                       : round.status === 'LOCKED'
-                      ? '🪑 หมดเวลา! ห้ามลุกหนีนะ~'
-                      : '🏃‍♂️ วางมือถือ แล้ววิ่งเลย!'}
+                      ? 'หมดเวลา! ห้ามลุกหนีนะ~'
+                      : 'วางมือถือ แล้ววิ่งเลย!'}
                   </div>
                   <p className="text-xs font-bold kp-dim">
                     {isRevealed
@@ -2617,7 +2473,7 @@ export const TeamController: React.FC = () => {
                   <div className="kp-board flex-1 flex flex-col items-center justify-center p-6 text-center gap-2">
                     <RoomIcon name="hourglass" />
                     <h3 className="kp-h text-xl kp-hl">
-                      👁️ อ่านโจทย์ไปก่อน ข้ายังไม่จับเวลา~
+                      อ่านโจทย์ไปก่อน ข้ายังไม่จับเวลา~
                     </h3>
                   </div>
                 ) : (
@@ -2657,7 +2513,7 @@ export const TeamController: React.FC = () => {
                       onClick={() => placeChronoTraps(selectedTeamId, {}, 0)}
                       className="kp-cta w-full py-5 font-black text-xl flex items-center justify-center gap-2 disabled:opacity-60"
                     >
-                      🙏 สาธุ!
+                      สาธุ!
                     </SafeActionButton>
                   </div>
                 ) : (
@@ -2673,114 +2529,26 @@ export const TeamController: React.FC = () => {
                     </div>
                   )}
 
-                  <div className="kp-inset p-3 text-center space-y-2">
-                    <div className="flex flex-wrap items-center justify-center gap-2 text-xs font-black">
-                      <span className="kp-tag kp-bad px-3 py-1 whitespace-nowrap">
-                        💣 กับดักเหลือ {remainingQuota} จาก {myQuota} ลูก
-                      </span>
-                      <span className="kp-tag kp-cool px-3 py-1 whitespace-nowrap">
-                        🛡️ มีโล่ {myShieldInv} ใบ
-                      </span>
-                    </div>
-
-                    {/* Shield Activation Control */}
-                    <div className="kp-inset kp-cool flex items-center justify-between gap-2 px-3 py-2">
-                      <div className="text-left">
-                        <div className="text-xs font-black kp-hl">
-                          🛡️ จะยกโล่กี่ใบ?
-                        </div>
-                        <div className="text-[10px] kp-dim">
-                          {isShieldBlockedByRichestEvent
-                            ? 'รวยนักใช่ไหม ข้อนี้ห้ามยกโล่~'
-                            : round.chronoActiveEvent === 'SHIELD_SHATTER'
-                            ? 'ยกได้ใบเดียวนะ เกินนั้นแตกหมด~'
-                            : 'โล่ 1 ใบ กันกับดักได้ 1 ลูก'}
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-2 shrink-0">
-                        <button
-                          type="button"
-                          disabled={draftShieldsToActivate <= 0}
-                          onClick={() =>
-                            setDraftShieldsToActivate((prev) => Math.max(0, prev - 1))
-                          }
-                          className="kp-btn w-8 h-8 disabled:opacity-35 font-black"
-                        >
-                          -
-                        </button>
-                        <span className="w-7 text-center font-black text-lg kp-hl">
-                          {draftShieldsToActivate}
-                        </span>
-                        <button
-                          type="button"
-                          disabled={draftShieldsToActivate >= maxShieldsThisRound}
-                          onClick={() =>
-                            setDraftShieldsToActivate((prev) =>
-                              Math.min(maxShieldsThisRound, prev + 1)
-                            )
-                          }
-                          className="kp-btn w-8 h-8 disabled:opacity-35 font-black"
-                        >
-                          +
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="space-y-2.5 flex-1 overflow-y-auto">
-                    {TEAM_ORDER.filter((tid) => tid !== selectedTeamId).map((targetTid) => {
-                      const targetTeam = teams[targetTid];
-                      const count = draftTrapAllocations[targetTid] ?? 0;
-                      const targetShieldInv = round.chronoShieldInventory?.[targetTid] ?? 0;
-                      const targetTrapInv = round.chronoQuotas?.[targetTid] ?? 0;
-                      return (
-                        <div
-                          key={targetTid}
-                          className="kp-inset p-3 flex items-center justify-between gap-2"
-                        >
-                          <div className="min-w-0">
-                            <div className="font-extrabold text-sm kp-ink truncate">
-                              {targetTeam.icon} {getDisplayTeamLabel(targetTeam, targetTid)}
-                            </div>
-                            <div className="text-[11px] kp-dim">
-                              จะปาใส่กี่ลูก?
-                            </div>
-                          </div>
-                          <div className="flex items-center gap-2 shrink-0">
-                            <button
-                              type="button"
-                              disabled={count <= 0}
-                              onClick={() =>
-                                setDraftTrapAllocations((prev) => ({
-                                  ...prev,
-                                  [targetTid]: Math.max(0, (prev[targetTid] ?? 0) - 1),
-                                }))
-                              }
-                              className="kp-btn w-9 h-9 disabled:opacity-35 font-black text-lg"
-                            >
-                              -
-                            </button>
-                            <span className="w-7 text-center font-black text-xl kp-hl">
-                              {count}
-                            </span>
-                            <button
-                              type="button"
-                              disabled={remainingQuota <= 0}
-                              onClick={() =>
-                                setDraftTrapAllocations((prev) => ({
-                                  ...prev,
-                                  [targetTid]: (prev[targetTid] ?? 0) + 1,
-                                }))
-                              }
-                              className="kp-btn w-9 h-9 disabled:opacity-35 font-black text-lg"
-                            >
-                              +
-                            </button>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
+                  <TrapSeats
+                    teams={teams}
+                    self={selectedTeamId}
+                    quota={myQuota}
+                    thrown={draftTrapAllocations}
+                    onThrow={(target, count) =>
+                      setDraftTrapAllocations((prev) => ({ ...prev, [target]: count }))
+                    }
+                    shields={{
+                      owned: myShieldInv,
+                      max: maxShieldsThisRound,
+                      raised: draftShieldsToActivate,
+                      note: isShieldBlockedByRichestEvent
+                        ? 'รวยนักใช่ไหม ข้อนี้ห้ามยกโล่~'
+                        : round.chronoActiveEvent === 'SHIELD_SHATTER'
+                        ? 'ยกได้ใบเดียวนะ เกินนั้นแตกหมด~'
+                        : 'โล่ 1 ใบ กันกับดักได้ 1 ลูก',
+                    }}
+                    onRaise={setDraftShieldsToActivate}
+                  />
 
                   <SafeActionButton
                     type="button"
@@ -2831,62 +2599,24 @@ export const TeamController: React.FC = () => {
                         }`}
                       >
                         {netTraps === 1
-                          ? `💣 โดน 1 ลูก ทายได้แค่${lockedParityText}นะ~`
+                          ? `โดน 1 ลูก ทายได้แค่${lockedParityText}นะ~`
                           : netTraps === 2
-                          ? `💣 โดน 2 ลูก ทายได้ทีละ 5 นะ~`
+                          ? `โดน 2 ลูก ทายได้ทีละ 5 นะ~`
                           : netTraps >= 3
-                          ? `💣 โดนไป ${netTraps} ลูก ทายได้ทีละ 10 เท่านั้น สมน้ำหน้า~`
-                          : '🛡️ รอดมาได้ อยากทายเลขไหนก็เอาเลย'}
+                          ? `โดนไป ${netTraps} ลูก ทายได้ทีละ 10 เท่านั้น สมน้ำหน้า~`
+                          : 'รอดมาได้ อยากทายเลขไหนก็เอาเลย'}
                       </div>
                     </div>
                   )}
 
-                  <div className="kp-board p-5 text-center space-y-4 my-auto">
-                    <div className="text-xs kp-hl">
-                      เลื่อนไปที่คำตอบของเจ้า ตั้งแต่ {formatChronoValue(minY, round)} ถึง {formatChronoValue(maxY, round)}
-                    </div>
-                    <div className="text-4xl font-black kp-ink">
-                      {formatChronoValue(clampedSliderYear, round)}
-                    </div>
-
-                    <input
-                      type="range"
-                      min={sliderMin}
-                      max={sliderMax}
-                      step={step}
-                      value={clampedSliderYear}
-                      onChange={(e) => setDraftSliderYear(Number(e.target.value))}
-                      className={`kp-slider w-full appearance-none cursor-pointer ${
-                        netTraps >= 3 ? 'h-5' : 'h-3'
-                      }`}
-                    />
-
-                    <div className="flex items-center justify-between text-xs kp-dim">
-                      <span>{formatChronoValue(sliderMin, round)}</span>
-                      <span>{formatChronoValue(sliderMax, round)}</span>
-                    </div>
-
-                    <div className="flex items-center justify-center gap-3">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setDraftSliderYear(Math.max(sliderMin, clampedSliderYear - step))
-                        }
-                        className="kp-btn px-6 py-2.5 font-black text-lg"
-                      >
-                        -{step}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setDraftSliderYear(Math.min(sliderMax, clampedSliderYear + step))
-                        }
-                        className="kp-btn px-6 py-2.5 font-black text-lg"
-                      >
-                        +{step}
-                      </button>
-                    </div>
-                  </div>
+                  <GuessReel
+                    value={clampedSliderYear}
+                    min={sliderMin}
+                    max={sliderMax}
+                    step={step}
+                    format={(value) => formatChronoValue(value, round)}
+                    onChange={setDraftSliderYear}
+                  />
 
                   <SafeActionButton
                     type="button"
@@ -2930,7 +2660,7 @@ export const TeamController: React.FC = () => {
                 </div>
                 {pendingBuzzer.attempts >= 2 && (
                   <div className="text-xs font-bold kp-hl">
-                    🔄 กำลังลองส่งซ้ำอัตโนมัติ (ครั้งที่ {pendingBuzzer.attempts})...
+                    กำลังลองส่งซ้ำอัตโนมัติ (ครั้งที่ {pendingBuzzer.attempts})...
                   </div>
                 )}
               </div>
@@ -2939,7 +2669,7 @@ export const TeamController: React.FC = () => {
                 <div className="kp-board text-center p-6 w-full">
                   <RoomIcon name="hourglass" />
                   <div className="text-xl font-bold kp-hl">
-                    👁️ กำลังดูโจทย์ — รอ Host กดเริ่มจับเวลา
+                    กำลังดูโจทย์ — รอ Host กดเริ่มจับเวลา
                   </div>
                 </div>
               ) : (
@@ -3018,62 +2748,29 @@ export const TeamController: React.FC = () => {
 
             return (
               <div className="flex-1 flex flex-col gap-3">
-                {/* Round & 4-Role Pairings Header */}
-                <div className="kp-inset p-3">
-                  <div className="flex items-center justify-between text-xs kp-hl font-bold mb-2">
-                    <span>
-                      กะที่ {tf.roundIndex}
-                    </span>
-                    <span className="kp-tag kp-bad px-2 py-0.5">
-                      {isSorting
-                        ? '🧩 พวกเจ้าคือแก๊งเรียง'
-                        : isHolding
-                        ? '🃏 พวกเจ้าคือแก๊งถือคำตอบ'
-                        : '😈 พวกเจ้าคือแก๊งแกล้ง'}
-                    </span>
+                {!isToyFactoryRoleCall && tf.phase !== 'ROLE_ANNOUNCE' && (
+                  <CrewCards
+                    teams={teams}
+                    self={selectedTeamId}
+                    crew={[
+                      { teamId: sortingTeamId, role: 'sort' as const },
+                      { teamId: holdingTeamId, role: 'hold' as const },
+                      ...TEAM_ORDER.filter((t) => t !== sortingTeamId && t !== holdingTeamId).map(
+                        (teamId) => ({ teamId, role: 'prank' as const })
+                      ),
+                    ].filter(({ teamId }) => tf.phase !== 'TOPIC_SELECT' || teamId === selectedTeamId || !isSorting)}
+                  />
+                )}
+                {tf.phase !== 'ROLE_ANNOUNCE' && tf.phase !== 'TOPIC_SELECT' && giftShow !== 'crane' && giftShow !== 'shake' && activeDataset && (
+                  <div className="fp-order">
+                    <p>{sayToyFactoryDirection(activeDataset.direction)}</p>
+                    {activeDataset.imageUrl && (
+                      <button type="button" onClick={() => setShowGame3ImageModal(true)} className="kp-btn">
+                        ดูรูปโผ
+                      </button>
+                    )}
                   </div>
-                  <div className="grid grid-cols-3 gap-1.5 text-[11px]">
-                    <div className="kp-inset px-2.5 py-1.5">
-                      <div className="kp-hl font-bold">🃏 ถือคำตอบ</div>
-                      <div className="font-black kp-ink truncate">
-                        {getDisplayTeamLabel(teams[holdingTeamId], holdingTeamId)}
-                      </div>
-                    </div>
-                    <div className="kp-inset kp-good px-2.5 py-1.5">
-                      <div className="kp-ok font-bold">🧩 เรียง</div>
-                      <div className="font-black kp-ink truncate">
-                        {getDisplayTeamLabel(teams[sortingTeamId], sortingTeamId)}
-                      </div>
-                    </div>
-                    <div className="kp-inset kp-bad px-2.5 py-1.5">
-                      <div className="kp-no font-bold">😈 แกล้ง</div>
-                      <div className="font-black kp-ink leading-snug">
-                        {TEAM_ORDER.filter((t) => t !== sortingTeamId && t !== holdingTeamId)
-                          .map((t) => getDisplayTeamLabel(teams[t], t))
-                          .join(', ')}
-                      </div>
-                    </div>
-                  </div>
-                  {tf.phase !== 'TOPIC_SELECT' && giftShow !== 'crane' && giftShow !== 'shake' && activeDataset && (
-                    <div className="kp-inset mt-2 px-3 py-2 text-center space-y-1.5">
-                      <div className="text-xs font-black kp-hl">{activeDataset.title}</div>
-                      <div className="text-[11px] font-bold kp-ink">
-                        {activeDataset.direction}
-                      </div>
-                      {activeDataset.imageUrl && (
-                        <div className="flex items-center justify-center pt-0.5">
-                          <button
-                            type="button"
-                            onClick={() => setShowGame3ImageModal(true)}
-                            className="kp-btn px-3.5 py-1.5 font-black text-xs transition"
-                          >
-                            🖼️ ดูรูปโผ #1–#12
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </div>
+                )}
 
                 {/* Simple Full-Screen Image Modal for Optional Game 3 Category Image (Leaves Sort State Untouched) */}
                 {showGame3ImageModal && activeDataset?.imageUrl && (
@@ -3084,7 +2781,7 @@ export const TeamController: React.FC = () => {
                   >
                     <div className="w-full max-w-lg flex items-center justify-between gap-2">
                       <span className="text-sm font-black kp-hl truncate">
-                        🖼️ รูปโผ #1–#12
+                        รูปโผ #1–#12
                       </span>
                       <button
                         type="button"
@@ -3129,66 +2826,14 @@ export const TeamController: React.FC = () => {
                   <div className="flex-1 flex flex-col">
                     {isSorting ? (
                       <>
-                        {/* Krampus Prompt Callout */}
-                        <div className="flex items-end gap-2.5 pt-1 pb-2">
-                          <img
-                            src={KRAMPUS_SPRITES.gift}
-                            alt="ครามปุส"
-                            className="w-[68px] h-[82px] object-contain shrink-0"
-                          />
-                          <div className="kp-inset px-4 py-2.5">
-                            <div className="text-lg font-bold leading-snug kp-ink">
-                              เลือกกล่องของขวัญ 1 ใบ
-                            </div>
-                            <div className="text-xs kp-dim">
-                              ข้างในมีอะไรให้เรียง ข้าไม่บอก~
-                            </div>
-                          </div>
-                        </div>
-
-                        {/* 2-Column Tactile Gift Box Grid */}
-                        <div className="grid grid-cols-2 gap-3 pt-2 content-start flex-1">
-                          {datasets.slice(0, 6).map((ds, dIdx) => {
-                            const used = tf.usedDatasetIds.includes(ds.id);
-                            const chosen = confirmedDatasetId === ds.id;
-                            const [bg, ribbon] = pickBoxColor(dIdx + 1);
-                            return (
-                              <button
-                                key={ds.id}
-                                type="button"
-                                disabled={used || isAnyActionPending}
-                                aria-pressed={chosen}
-                                onClick={() => setConfirmedDatasetId(chosen ? null : ds.id)}
-                                className={`kp-crate min-h-[146px] flex flex-col items-center justify-end gap-2.5 px-2 pt-3.5 pb-3 transition-all disabled:cursor-not-allowed touch-manipulation ${
-                                  used
-                                    ? 'is-off opacity-45'
-                                    : chosen
-                                    ? 'is-on'
-                                    : ''
-                                }`}
-                              >
-                                <div style={{ paddingTop: 22 }}>
-                                  <GiftBox
-                                    n={dIdx + 1}
-                                    bg={used ? '#3E3342' : bg}
-                                    ribbon={used ? '#5B4E60' : ribbon}
-                                    size="88px"
-                                    glow={chosen}
-                                    isOpen={chosen && !used}
-                                  />
-                                </div>
-                                <span
-                                  className="text-sm font-bold"
-                                  style={{
-                                    color: used ? 'var(--dim)' : 'var(--ink)',
-                                  }}
-                                >
-                                  {used ? 'เปิดไปแล้ว' : `กล่อง ${dIdx + 1}`}
-                                </span>
-                              </button>
-                            );
-                          })}
-                        </div>
+                        <GiftShelf
+                          boxes={datasets
+                            .slice(0, 6)
+                            .map((ds) => ({ id: ds.id, isUsed: tf.usedDatasetIds.includes(ds.id) }))}
+                          chosenId={confirmedDatasetId}
+                          isDisabled={isAnyActionPending}
+                          onChoose={setConfirmedDatasetId}
+                        />
 
                         {/* Sticky Bottom Gold Confirm CTA */}
                         {(() => {
@@ -3205,7 +2850,7 @@ export const TeamController: React.FC = () => {
                                 setConfirmedDatasetId(null);
                                 selectToyFactoryDataset(selectedTeamId, id, chosenIdx + 1);
                               }}
-                              className={`kp-cta mt-4 mb-1 w-full min-h-[54px] text-lg font-bold transition touch-manipulation ${
+                              className={`kp-cta mt-3 mb-1 w-full min-h-[54px] text-lg font-bold transition touch-manipulation ${
                                 ready
                                   ? ''
                                   : 'is-off'
@@ -3218,8 +2863,8 @@ export const TeamController: React.FC = () => {
                       </>
                     ) : (
                       <div className="kp-board flex-1 flex flex-col items-center justify-center p-6 text-center gap-3">
-                        <div className="pt-6">
-                          <GiftBox n="?" bg="#9B4DCA" ribbon="#7CF0C8" size="120px" showBow={false} />
+                        <div className="h-[120px] mt-6">
+                          <GiftBox index={3} isPeeking />
                         </div>
                         <h3 className="kp-h text-xl kp-ink">
                           รอ {getDisplayTeamLabel(teams[sortingTeamId], sortingTeamId)} เลือกกล่องอยู่...
@@ -3267,7 +2912,7 @@ export const TeamController: React.FC = () => {
                           <>
                             {isHostUnlocked ? (
                               <div className="kp-inset kp-good p-3 text-center font-black">
-                                🔓 ข้าใจดี เปิดคำตอบให้ดูหมดเลย~
+                                ข้าใจดี เปิดคำตอบให้ดูหมดเลย~
                               </div>
                             ) : showAssignedCards ? (
                               <div
@@ -3292,55 +2937,11 @@ export const TeamController: React.FC = () => {
                                     />
                                   </div>
                                 )}
-                                {tf.assignments.map((a, idx) => {
-                                  const isWildcard = isToyFactoryWildcard(a);
-                                  const unitText = activeDataset?.unitLabel || 'หน่วย';
-                                  return (
-                                    <div
-                                      key={`${a.itemId}-${idx}`}
-                                      className={`kp-inset p-4 transition-all ${
-                                        isWildcard
-                                          ? 'kp-bad'
-                                          : ''
-                                      }`}
-                                    >
-                                      <div className="flex items-center justify-between gap-2">
-                                        <span className="text-sm font-black kp-hl">
-                                          👤 {a.memberName}
-                                        </span>
-                                        {isWildcard && (
-                                          <span className="kp-tag kp-bad px-2.5 py-0.5 text-[11px] font-black">
-                                            🎭 ตัวป่วน
-                                          </span>
-                                        )}
-                                      </div>
-                                      {isWildcard && !isHostUnlocked ? (
-                                        <div className="mt-2 flex items-center gap-2.5">
-                                          <span
-                                            className="text-2xl font-black kp-hl"
-                                           
-                                          >
-                                            ?
-                                          </span>
-                                          <span className="text-lg font-black kp-hl tabular-nums">
-                                            · {a.realValue || `? ${unitText}`}
-                                          </span>
-                                        </div>
-                                      ) : (
-                                        <>
-                                          <div className="mt-1.5 text-lg font-black kp-ink">
-                                            {a.label}
-                                          </div>
-                                          {isHostUnlocked && a.realValue && (
-                                            <div className="kp-tag kp-good mt-1 inline-block px-3 py-1 text-sm font-black">
-                                              {a.realValue}
-                                            </div>
-                                          )}
-                                        </>
-                                      )}
-                                    </div>
-                                  );
-                                })}
+                                <AnswerTags
+                                  assignments={tf.assignments}
+                                  unitLabel={activeDataset?.unitLabel || 'หน่วย'}
+                                  isOpen={isHostUnlocked}
+                                />
                               </div>
                             ) : (
                               tf.phase === 'PREP_10S' && timerStage !== 'EXPIRED' && prepRemainingSec > 0 ? (
@@ -3412,24 +3013,20 @@ export const TeamController: React.FC = () => {
                               disabled={!canClickBlackout}
                               loadingText="กำลังดับไฟ..."
                               onClick={() => triggerToyFactoryBlackout(selectedTeamId)}
-                              className={`kp-cta kp-bad ${
-                                tf.phase === 'ACTION' ? 'min-h-[56px] px-4 py-2' : 'min-h-[150px] p-6'
-                              } flex flex-col items-center justify-center gap-2 font-black transition-all ${canClickBlackout ? '' : 'is-off cursor-not-allowed'}`}
+                              className={`fp-blackout ${canClickBlackout ? '' : 'is-off cursor-not-allowed'}`}
                             >
-                              {tf.phase !== 'ACTION' && <RoomIcon name="candle" />}
-                              <span className={tf.phase === 'ACTION' ? 'text-base' : 'text-2xl'}>
+                              <LeverArt isOff={isBlackoutRunning || usedBlackoutCharge} />
+                              <span>
                                 {tf.phase === 'ACTION' && usedBlackoutCharge
                                   ? 'ดับไฟไปแล้ว รอบนี้หมดสิทธิ์~'
                                   : isBlackoutRunning
                                   ? 'มืดอยู่เลย~'
                                   : isFinalMinuteLocked && tf.phase === 'ACTION'
-                                  ? '🔒 นาทีสุดท้าย ข้าไม่ให้ดับแล้ว'
+                                  ? 'นาทีสุดท้าย ข้าไม่ให้ดับแล้ว'
                                   : 'ดับไฟนาฬิกา'}
                               </span>
                               {tf.phase !== 'ACTION' && (
-                                <span className="text-xs font-bold">
-                                  รอแก๊งเรียงเริ่มเรียงก่อน ค่อยกด
-                                </span>
+                                <small>รอแก๊งเรียงเริ่มเรียงก่อน ค่อยกด</small>
                               )}
                             </SafeActionButton>
 
@@ -3498,9 +3095,9 @@ export const TeamController: React.FC = () => {
                             {roundScore.holdingReward > 0
                               ? 'จำแม่นนี่ ข้าให้รางวัล~'
                               : roundScore.isHoldingCursed
-                              ? '💀 ผิดเกิน 3 ช่อง โดนข้าสาป! ห้องสุดท้ายเริ่มด้วย 2 ❤️'
+                              ? 'ผิดเกิน 3 ช่อง โดนข้าสาป! ห้องสุดท้ายเริ่มด้วย 2 ❤️'
                               : roundScore.isCurseBlocked
-                              ? '🧝 ผิดเกิน 3 ช่อง แต่เอลฟ์โต้รับคำสาปแทนให้!'
+                              ? 'ผิดเกิน 3 ช่อง แต่เอลฟ์โต้รับคำสาปแทนให้!'
                               : 'รอดคำสาปไปได้นะรอบนี้~'}
                           </p>
                         )}
@@ -3514,27 +3111,15 @@ export const TeamController: React.FC = () => {
 
                       {Boolean(tf.game3CardsUnlocked) && tf.assignments.length > 0 && (
                         <div className="space-y-2.5">
-                          <div className="text-xs font-black kp-ok text-center">
-                            🔓 คำตอบของรอบนี้
-                          </div>
-                          {tf.assignments.map((a, idx) => (
-                            <div
-                              key={`${a.itemId}-${idx}`}
-                              className="kp-inset kp-good p-3.5 flex items-center justify-between gap-3"
-                            >
-                              <div className="min-w-0">
-                                <div className="text-xs font-black kp-hl">
-                                  👤 {a.memberName}
-                                </div>
-                                <div className="text-sm font-black kp-ink truncate">
-                                  {a.label}
-                                </div>
-                              </div>
-                              <span className="kp-tag kp-good px-3 py-1 text-xs font-black shrink-0">
-                                {a.realValue || a.mysteryClue || '—'}
-                              </span>
-                            </div>
-                          ))}
+                          <div className="kp-h text-base kp-hl text-center">คำตอบของรอบนี้</div>
+                          <AnswerTags
+                            assignments={tf.assignments.map((a) => ({
+                              ...a,
+                              realValue: a.realValue || a.mysteryClue || '',
+                            }))}
+                            unitLabel={activeDataset?.unitLabel || 'หน่วย'}
+                            isOpen
+                          />
                         </div>
                       )}
                     </div>
@@ -3611,10 +3196,6 @@ export const TeamController: React.FC = () => {
                 {/* PART1_TRIVIA (Standard 4-Choice Trivia A-D, 60s) */}
                 {lms.phase === 'PART1_TRIVIA' && (
                   <div className="flex-1 flex flex-col gap-3">
-                    <div className="kp-h text-base kp-hl text-center">
-                      {getRoom4Label(lms.part1Round)}
-                    </div>
-
                     {round.status === 'IDLE' ? (
                       <div className="kp-board flex-1 flex flex-col items-center justify-center p-6 text-center gap-3">
                         <RoomIcon name="hourglass" />
@@ -3647,8 +3228,8 @@ export const TeamController: React.FC = () => {
                         <RoomIcon name="lock" />
                         <div className="text-lg font-black kp-no">
                           {round.status !== 'ACTIVE'
-                            ? '⏳ ใจเย็น ข้ายังไม่จับเวลา~'
-                            : '⏰ หมดเวลาแล้ว~!'}
+                            ? 'ใจเย็น ข้ายังไม่จับเวลา~'
+                            : 'หมดเวลาแล้ว~!'}
                         </div>
                       </div>
                     ) : (
@@ -3664,7 +3245,7 @@ export const TeamController: React.FC = () => {
                                 type="button"
                                 disabled={isRemoved || isG4TimerExpired || isAnyActionPending}
                                 onClick={() => setG4TriviaDraft(c.key)}
-                                className={`kp-choice min-h-[56px] p-4 text-left flex items-center gap-3.5 transition-all duration-150 cursor-pointer disabled:opacity-50 ${
+                                className={`kp-choice lp-slab disabled:opacity-50 ${
                                   isRemoved
                                     ? 'is-faded line-through'
                                     : isSelected
@@ -3675,18 +3256,13 @@ export const TeamController: React.FC = () => {
                                 }`}
                               >
                                 <span
-                                  className="kp-key w-11 h-11 font-black text-xl flex items-center justify-center shrink-0"
+                                  className="kp-key"
                                 >
                                   {c.key}
                                 </span>
-                                <span className="font-black text-base leading-snug flex-1">
+                                <span className="lp-text">
                                   {c.label}
                                 </span>
-                                {isSelected && (
-                                  <span className="kp-tag kp-bad px-2 py-0.5 text-[10px] font-black shrink-0">
-                                    เลือกอยู่
-                                  </span>
-                                )}
                               </button>
                             );
                           })}
@@ -3694,7 +3270,7 @@ export const TeamController: React.FC = () => {
                         <SafeActionButton
                           type="button"
                           disabled={!g4TriviaDraft || isG4TimerExpired || isAnyActionPending}
-                          loadingText="⏳ กำลังส่งให้ข้า..."
+                          loadingText="กำลังส่งให้ข้า..."
                           onClick={() => {
                             if (!g4TriviaDraft || isG4TimerExpired) return;
                             submitTeamAnswer(selectedTeamId, g4TriviaDraft);
@@ -3702,7 +3278,7 @@ export const TeamController: React.FC = () => {
                           className="kp-cta w-full min-h-[54px] py-3.5 font-black text-lg"
                         >
                           {isG4TimerExpired
-                            ? '⏱️ หมดเวลาแล้ว'
+                            ? 'หมดเวลาแล้ว'
                             : g4TriviaDraft
                             ? `ตอบเลย! ข้อ ${g4TriviaDraft}`
                             : 'เลือกมาก่อนสักข้อสิ~'}
@@ -3758,7 +3334,7 @@ export const TeamController: React.FC = () => {
                                 onClick={() => lmsMiseryPull(selectedTeamId, tid)}
                                 className="kp-btn py-3 px-4 font-black text-sm flex items-center justify-center gap-1.5"
                               >
-                                🪝 ลาก {teams[tid].icon} {teams[tid].name} ลงลานประหาร!
+                                ลาก {teams[tid].icon} {teams[tid].name} ลงลานประหาร!
                               </SafeActionButton>
                             ))}
                         </div>
@@ -3790,13 +3366,13 @@ export const TeamController: React.FC = () => {
                     ) : (
                       <>
                         <div className="kp-inset px-3 py-2 text-center text-xs font-black kp-hl">
-                          🛒 ตลาดมืดเปิดแล้ว! ซื้อปุ๊บ ออกฤทธิ์ปั๊บ! (เงินคงเหลือ: {team.coins.toLocaleString()} ฿)
+                          ตลาดมืดเปิดแล้ว! ซื้อปุ๊บ ออกฤทธิ์ปั๊บ! (เงินคงเหลือ: {team.coins.toLocaleString()} ฿)
                         </div>
 
                         {lmsPendingTargetItem && (
                           <div className="kp-inset p-3 space-y-2">
                             <div className="flex items-center justify-between text-xs font-black kp-hl">
-                              <span>🎯 เลือกแก๊งเป้าหมาย:</span>
+                              <span>เลือกแก๊งเป้าหมาย:</span>
                               <button
                                 type="button"
                                 onClick={() => setLmsPendingTargetItem(null)}
@@ -3942,10 +3518,7 @@ export const TeamController: React.FC = () => {
                   <div className="flex-1 flex flex-col justify-center gap-3">
                     {/* Death Dice (Killing Floor vs Safe/Ghost Spectator Spell Vote) */}
                     {lms.activeMinigame === 'DEATH_DICE' && (!myState.inKillingFloor || myState.isGhost) && (
-                      <div className="kp-board p-5 text-center space-y-3">
-                        <h3 className="kp-h text-lg kp-hl">
-                          🔮 จะเข้าข้างใครดี?
-                        </h3>
+                      <div className="lp-stage">
                         <p className="text-xs kp-dim">
                           ฝั่งไหนเสียงมากกว่า แต้มของข้าก็เปลี่ยนตามนั้น
                         </p>
@@ -3954,8 +3527,8 @@ export const TeamController: React.FC = () => {
                             <div className="text-base font-black kp-ok">
                               เลือกไปแล้ว{' '}
                               {lms.deathDiceSpectatorVotes?.[selectedTeamId] === 1
-                                ? '🔥 เข้าข้างครามปุส'
-                                : '❄️ ช่วยเพื่อน'}
+                                ? 'เข้าข้างครามปุส'
+                                : 'ช่วยเพื่อน'}
                             </div>
                             <div className="text-xs font-bold kp-ok">
                               เปลี่ยนใจไม่ได้แล้วนะ รอดูข้าทอยบนจอใหญ่~
@@ -3963,46 +3536,29 @@ export const TeamController: React.FC = () => {
                           </div>
                         ) : (
                           <>
-                            <div className="grid grid-cols-1 gap-3">
-                              <button
-                                type="button"
-                                disabled={isAnyActionPending || isG4TimerExpired || Boolean(lms.krampusRolled)}
-                                onClick={() => setDeathDiceVoteDraft(1)}
-                                className={`kp-choice min-h-[56px] py-3.5 px-4 font-black text-base flex items-center justify-between gap-2 transition-all duration-150 cursor-pointer disabled:opacity-50 ${
-                                  deathDiceVoteDraft === 1
-                                    ? 'kp-bad is-on'
-                                    : deathDiceVoteDraft === -1
-                                    ? 'kp-bad is-faded'
-                                    : 'kp-bad'
-                                }`}
-                              >
-                                <span>🔥 เข้าข้างครามปุส เพิ่ม 1 แต้ม</span>
-                                {deathDiceVoteDraft === 1 && (
-                                  <span className="kp-tag px-2 py-0.5 text-[10px] font-black">
-                                    เลือกอยู่
-                                  </span>
-                                )}
-                              </button>
-                              <button
-                                type="button"
-                                disabled={isAnyActionPending || isG4TimerExpired || Boolean(lms.krampusRolled)}
-                                onClick={() => setDeathDiceVoteDraft(-1)}
-                                className={`kp-choice min-h-[56px] py-3.5 px-4 font-black text-base flex items-center justify-between gap-2 transition-all duration-150 cursor-pointer disabled:opacity-50 ${
-                                  deathDiceVoteDraft === -1
-                                    ? 'kp-cool is-on'
-                                    : deathDiceVoteDraft === 1
-                                    ? 'kp-cool is-faded'
-                                    : 'kp-cool'
-                                }`}
-                              >
-                                <span>❄️ ช่วยเพื่อน ลดครามปุส 1 แต้ม</span>
-                                {deathDiceVoteDraft === -1 && (
-                                  <span className="kp-tag px-2 py-0.5 text-[10px] font-black">
-                                    เลือกอยู่
-                                  </span>
-                                )}
-                              </button>
-                            </div>
+                            <TwoSides
+                              isLocked={isAnyActionPending || isG4TimerExpired || Boolean(lms.krampusRolled)}
+                              chosen={deathDiceVoteDraft ? String(deathDiceVoteDraft) : null}
+                              onChoose={(id) => setDeathDiceVoteDraft(id === '1' ? 1 : -1)}
+                              sides={[
+                                {
+                                  id: '-1',
+                                  tone: 'cool',
+                                  title: 'ช่วยเพื่อน',
+                                  detail: 'ข้าได้น้อยลง 1 แต้ม',
+                                  art: active
+                                    .filter((tid) => lms.teamStates[tid]?.inKillingFloor)
+                                    .map((tid) => <img key={tid} src={getTeamCharSrc(teams[tid], tid)} alt="" />),
+                                },
+                                {
+                                  id: '1',
+                                  tone: 'bad',
+                                  title: 'เข้าข้างข้า',
+                                  detail: 'ข้าได้เพิ่ม 1 แต้ม',
+                                  art: <img src={KRAMPUS_SPRITES.dice} alt="" />,
+                                },
+                              ]}
+                            />
                             <SafeActionButton
                               type="button"
                               disabled={
@@ -4011,7 +3567,7 @@ export const TeamController: React.FC = () => {
                                 isG4TimerExpired ||
                                 Boolean(lms.krampusRolled)
                               }
-                              loadingText="⏳ กำลังส่งให้ข้า..."
+                              loadingText="กำลังส่งให้ข้า..."
                               onClick={() => {
                                 if (!deathDiceVoteDraft || isG4TimerExpired) return;
                                 lmsMinigameAction(selectedTeamId, {
@@ -4022,9 +3578,9 @@ export const TeamController: React.FC = () => {
                               className="kp-cta w-full min-h-[54px] py-3.5 font-black text-base"
                             >
                               {isG4TimerExpired
-                                ? '⏰ หมดเวลาแล้ว~!'
+                                ? 'หมดเวลาแล้ว~!'
                                 : deathDiceVoteDraft === 1
-                                ? 'ขอเข้าข้างครามปุส!'
+                                ? 'ขอเข้าข้างเจ้า ครามปุส!'
                                 : deathDiceVoteDraft === -1
                                 ? 'ขอช่วยเพื่อน!'
                                 : 'เลือกข้างมาก่อนสิ~'}
@@ -4036,14 +3592,11 @@ export const TeamController: React.FC = () => {
 
                     {/* Death Dice (Killing Floor Individual Colored Die Roll) */}
                     {lms.activeMinigame === 'DEATH_DICE' && myState.inKillingFloor && !myState.isGhost && (
-                      <div className="kp-board p-5 text-center space-y-4">
-                        <h3 className="kp-h text-lg kp-hl">
-                          🎲 ทอยแข่งกับข้า กล้าไหมล่ะ~
-                        </h3>
-                        <div className="flex justify-center py-2">
+                      <div className="lp-stage">
+                        <div className="lp-die">
                           <Dice3DCube
                             value={lms.teamDiceRolls?.[selectedTeamId]}
-                            size={112}
+                            size={150}
                             variant={selectedTeamId}
                           />
                         </div>
@@ -4057,12 +3610,12 @@ export const TeamController: React.FC = () => {
                             }
                             className="kp-cta w-full min-h-[56px] py-4 font-black text-xl flex items-center justify-center gap-2 disabled:opacity-60"
                           >
-                            🎲 ทอยเลย!
+                            ทอยเลย!
                           </SafeActionButton>
                         ) : (
                           <div className="kp-inset px-4 py-3 text-sm font-bold kp-ink space-y-1 kp-after-roll">
                             <div className="text-base font-black kp-hl">
-                              🎲 พวกเจ้าทอยได้ {lms.teamDiceRolls?.[selectedTeamId]} แต้ม อย่าเพิ่งบอกใครล่ะ~
+                              พวกเจ้าทอยได้ {lms.teamDiceRolls?.[selectedTeamId]} แต้ม อย่าเพิ่งบอกใครล่ะ~
                             </div>
                             <div className="text-xs kp-dim">
                               รอแก๊งอื่นก่อน เดี๋ยวเปิดพร้อมกันบนจอใหญ่
@@ -4072,7 +3625,7 @@ export const TeamController: React.FC = () => {
                       </div>
                     )}
 
-                    {/* Poisoned Wine — Tactile 2x2 Illustrated Chalices (NO text buttons) */}
+                    {/* Poisoned Wine — the goblets of the big screen, in the same row */}
                     {lms.activeMinigame === 'POISONED_WINE' && (!myState.inKillingFloor || myState.isGhost) && (() => {
                       const isPoisonConfirmed = Boolean(lms.poisonConfirmedTeams?.[selectedTeamId]);
                       const confirmedList =
@@ -4080,49 +3633,16 @@ export const TeamController: React.FC = () => {
                           ? lmsPoisonPicks
                           : (lms.poisonedChalices || []);
                       return (
-                        <div className="kp-board p-4 text-center space-y-3">
-                          <div className="space-y-0.5">
-                            <h3 className="kp-h text-base kp-hl">
-                              ☠️ แอบวางยาแก้วไหนดี?
-                            </h3>
-                            <div className="text-xs font-bold kp-dim">
-                              วางได้แก้วเดียว จะไปซ้ำกับใครไหม ข้าไม่บอกหรอก~
-                            </div>
-                          </div>
-
-                          <div className="kp-inset grid grid-cols-2 gap-3 p-3">
-                            {[1, 2, 3, 4].map((num) => {
-                              const picked = isPoisonConfirmed
-                                ? confirmedList.includes(num)
-                                : lmsPoisonPicks.includes(num);
-                              return (
-                                <button
-                                  key={num}
-                                  type="button"
-                                  disabled={isPoisonConfirmed || isG4TimerExpired || isAnyActionPending}
-                                  onClick={() => setLmsPoisonPicks(picked ? [] : [num])}
-                                  aria-label={`แก้วหมายเลข ${num}`}
-                                  className={`kp-cup relative flex flex-col items-center justify-center p-1.5 min-h-[120px] transition-all duration-300 cursor-pointer disabled:cursor-not-allowed ${
-                                    picked
-                                      ? 'is-on kp-good'
-                                      : 'opacity-85'
-                                  }`}
-                                >
-                                  {picked && (
-                                    <span className="absolute top-1.5 right-2 text-lg">
-                                      ☠️
-                                    </span>
-                                  )}
-                                  <div className="w-24 h-28">
-                                    <GothicWineChalice
-                                      numeral={num}
-                                      variant={picked ? 'poisoned' : 'normal'}
-                                    />
-                                  </div>
-                                </button>
-                              );
-                            })}
-                          </div>
+                        <div className="lp-stage">
+                          <p className="text-sm font-bold kp-dim">
+                            วางได้แก้วเดียว จะไปซ้ำกับใครไหม ข้าไม่บอกหรอก~
+                          </p>
+                          <CupTable
+                            picked={isPoisonConfirmed ? confirmedList : lmsPoisonPicks}
+                            look={(_, isPicked) => (isPicked ? 'poisoned' : 'normal')}
+                            isLocked={isPoisonConfirmed || isG4TimerExpired || isAnyActionPending}
+                            onPick={(cup) => setLmsPoisonPicks(lmsPoisonPicks.includes(cup) ? [] : [cup])}
+                          />
 
                           {isPoisonConfirmed ? (
                             <div className="kp-inset kp-good p-3.5 space-y-1">
@@ -4142,7 +3662,7 @@ export const TeamController: React.FC = () => {
                                   isG4TimerExpired ||
                                   isAnyActionPending
                                 }
-                                loadingText="⏳ กำลังส่งให้ข้า..."
+                                loadingText="กำลังส่งให้ข้า..."
                                 onClick={() =>
                                   lmsMinigameAction(selectedTeamId, {
                                     subType: 'POISON_SET',
@@ -4153,9 +3673,9 @@ export const TeamController: React.FC = () => {
                                 className="kp-cta w-full min-h-[54px] py-3.5 font-black text-base"
                               >
                                 {isG4TimerExpired
-                                  ? '⏰ หมดเวลาแล้ว~!'
+                                  ? 'หมดเวลาแล้ว~!'
                                   : lmsPoisonPicks.length > 0
-                                  ? '☠️ วางยาเลย!'
+                                  ? `วางยาแก้ว ${lmsPoisonPicks[0]} เลย!`
                                   : 'เลือกแก้วมาก่อนสิ~'}
                               </SafeActionButton>
                             </div>
@@ -4168,55 +3688,20 @@ export const TeamController: React.FC = () => {
                       const pickedChalice = lms.chalicePicks?.[selectedTeamId];
                       const activeChalice = pickedChalice ?? pendingChalicePick;
                       return (
-                        <div className="kp-board p-4 text-center space-y-3">
-                          <h3 className="kp-h text-base kp-ink">
-                            {pickedChalice
-                              ? `🍷 ดื่มแก้ว ${pickedChalice} ไปแล้ว`
-                              : '🍷 แก้วไหนดีน้า ดื่มให้ดีล่ะ~'}
-                          </h3>
-
-                          <div className="kp-inset grid grid-cols-2 gap-3 p-3">
-                            {[1, 2, 3, 4].map((num) => {
-                              const isDrunk = pickedChalice === num;
-                              const isSelected = activeChalice === num;
-                              const isDimmed = activeChalice !== null && !isSelected;
-                              return (
-                                <button
-                                  key={num}
-                                  type="button"
-                                  disabled={Boolean(pickedChalice) || isG4TimerExpired || isAnyActionPending}
-                                  onClick={() => setPendingChalicePick(num)}
-                                  aria-label={`แก้วหมายเลข ${num}`}
-                                  className={`kp-cup relative flex flex-col items-center justify-center p-1.5 min-h-[120px] transition-all duration-300 cursor-pointer disabled:cursor-not-allowed ${
-                                    isDrunk
-                                      ? 'kp-good'
-                                      : isSelected
-                                      ? 'is-on'
-                                      : isDimmed
-                                      ? 'is-faded opacity-45'
-                                      : ''
-                                  }`}
-                                >
-                                  {isDrunk && (
-                                    <span className="kp-tag kp-good absolute top-1.5 right-1.5 z-10 px-2 py-0.5 text-[11px] font-black">
-                                      ✓ ดื่มแล้ว
-                                    </span>
-                                  )}
-                                  <div className="w-24 h-28">
-                                    <GothicWineChalice
-                                      numeral={num}
-                                      variant={isDrunk ? 'empty' : isSelected ? 'selected' : 'normal'}
-                                    />
-                                  </div>
-                                </button>
-                              );
-                            })}
-                          </div>
+                        <div className="lp-stage">
+                          <CupTable
+                            picked={activeChalice ? [activeChalice] : []}
+                            look={(cup, isPicked) =>
+                              pickedChalice === cup ? 'empty' : isPicked ? 'selected' : 'normal'
+                            }
+                            isLocked={Boolean(pickedChalice) || isG4TimerExpired || isAnyActionPending}
+                            onPick={setPendingChalicePick}
+                          />
 
                           {pickedChalice ? (
                             <div className="kp-inset kp-good p-3.5 space-y-1">
                               <div className="text-base font-black kp-ok">
-                                รสชาติเป็นไงบ้าง? รอดูบนจอใหญ่~
+                                ดื่มแก้ว {pickedChalice} ไปแล้ว รสชาติเป็นไงบ้าง?
                               </div>
                             </div>
                           ) : (
@@ -4228,7 +3713,7 @@ export const TeamController: React.FC = () => {
                                   isG4TimerExpired ||
                                   isAnyActionPending
                                 }
-                                loadingText="⏳ กำลังส่งให้ข้า..."
+                                loadingText="กำลังส่งให้ข้า..."
                                 onClick={() => {
                                   if (pendingChalicePick === null || isG4TimerExpired) return;
                                   const chalice = pendingChalicePick;
@@ -4240,9 +3725,9 @@ export const TeamController: React.FC = () => {
                                 className="kp-cta w-full min-h-[54px] py-3.5 font-black text-base"
                               >
                                 {isG4TimerExpired
-                                  ? '⏰ หมดเวลาแล้ว~!'
+                                  ? 'หมดเวลาแล้ว~!'
                                   : pendingChalicePick !== null
-                                  ? `🍷 ดื่มแก้ว ${pendingChalicePick} เลย!`
+                                  ? `ดื่มแก้ว ${pendingChalicePick} เลย!`
                                   : 'เลือกแก้วมาก่อนสิ~'}
                               </SafeActionButton>
                             </div>
@@ -4251,23 +3736,15 @@ export const TeamController: React.FC = () => {
                       );
                     })()}
 
-                    {/* Horizontal Amidakuji — Killing Floor: Vertical 1..6 Start-Lane Bars (Switchable until final 15s!) */}
+                    {/* Ghost ladder, on the floor: pick a rope, switchable until the last 15 s */}
                     {lms.activeMinigame === 'AMIDAKUJI' && lms.amidakuji && myState.inKillingFloor && !myState.isGhost && (() => {
                       const pickedLane = lms.amidakuji.lanePicks?.[selectedTeamId];
                       const activeLane = pendingAmidakujiLane ?? pickedLane;
                       const isAmidakujiLaneLocked =
                         isG4TimerExpired || (urgentSecLeft !== null && urgentSecLeft <= 15);
-                      const slot = ((Math.max(1, team.number) - 1) % 4) + 1;
                       return (
-                        <div className="kp-board p-4 space-y-3">
-                          <div className="text-center space-y-0.5">
-                            <h3 className="kp-h text-base kp-hl">
-                              🪜 จะเริ่มจากเส้นไหนดี?
-                            </h3>
-                            <p className="text-[11px] font-bold kp-dim">
-                              เปลี่ยนใจได้จนกว่าจะเหลือ 15 วินาทีนะ
-                            </p>
-                          </div>
+                        <div className="lp-stage">
+                          <p className="text-sm font-bold kp-dim">เปลี่ยนใจได้จนกว่าจะเหลือ 15 วินาทีนะ</p>
 
                           {isAmidakujiLaneLocked && (
                             <div className="kp-inset kp-bad px-3 py-2 text-center text-xs font-black kp-no">
@@ -4275,55 +3752,13 @@ export const TeamController: React.FC = () => {
                             </div>
                           )}
 
-                          <div className="space-y-1.5">
-                            {[1, 2, 3, 4, 5, 6].map((lane) => {
-                              const isSelected = activeLane === lane;
-                              return (
-                                <button
-                                  key={lane}
-                                  type="button"
-                                  disabled={isAmidakujiLaneLocked || isAnyActionPending}
-                                  onClick={() => setPendingAmidakujiLane(lane)}
-                                  className={`kp-choice w-full min-h-[46px] px-3 py-1.5 flex items-center gap-3 transition-all cursor-pointer disabled:cursor-not-allowed ${
-                                    isSelected
-                                      ? 'is-on'
-                                      : 'opacity-85'
-                                  }`}
-                                >
-                                  <span
-                                    className={`kp-key w-11 h-10 font-black text-base flex items-center justify-center shrink-0 ${
-                                      isSelected
-                                        ? ''
-                                        : 'kp-hl'
-                                    }`}
-                                  >
-                                    {lane}
-                                  </span>
-
-                                  <div className="flex-1 flex items-center gap-2 min-w-0">
-                                    {isSelected ? (
-                                      <>
-                                        <img
-                                          src={`/art/char-${slot}.png`}
-                                          alt={team.name}
-                                          className="w-9 h-9 object-contain shrink-0 drop-shadow-[0_0_10px_rgba(246,199,106,0.85)]"
-                                        />
-                                        <span className="text-xs font-black kp-hl truncate">
-                                          เริ่มเส้นนี้
-                                        </span>
-                                      </>
-                                    ) : (
-                                      <div className="kp-rope w-full h-1" />
-                                    )}
-                                  </div>
-
-                                  <span className="text-sm font-black kp-hl shrink-0">
-                                    ➔
-                                  </span>
-                                </button>
-                              );
-                            })}
-                          </div>
+                          <RopeBoard
+                            outcomes={lms.amidakuji.outcomes}
+                            lit={activeLane ? [activeLane] : []}
+                            riders={activeLane ? [{ lane: activeLane, team, teamId: selectedTeamId }] : []}
+                            isLocked={isAmidakujiLaneLocked || isAnyActionPending}
+                            onPickLane={setPendingAmidakujiLane}
+                          />
 
                           {isAmidakujiLaneLocked ? (
                             <div className="kp-inset kp-good p-3.5 text-center space-y-1">
@@ -4351,7 +3786,7 @@ export const TeamController: React.FC = () => {
                                   isAmidakujiLaneLocked ||
                                   isAnyActionPending
                                 }
-                                loadingText="⏳ กำลังส่งให้ข้า..."
+                                loadingText="กำลังส่งให้ข้า..."
                                 onClick={() => {
                                   if (pendingAmidakujiLane === null || isAmidakujiLaneLocked) return;
                                   const lane = pendingAmidakujiLane;
@@ -4377,172 +3812,41 @@ export const TeamController: React.FC = () => {
                       );
                     })()}
 
-                    {/* Horizontal Amidakuji — Safe & Ghost Spectators: Same-Axis Interactive Mini-Ladder */}
+                    {/* Ghost ladder, everyone else: hang one bridge between two ropes */}
                     {lms.activeMinigame === 'AMIDAKUJI' && lms.amidakuji && (!myState.inKillingFloor || myState.isGhost) && (() => {
                       const lockedRung = lms.amidakuji.teamRungs?.[selectedTeamId];
                       const otherTeamRungs = { ...(lms.amidakuji.teamRungs || {}) };
                       delete otherTeamRungs[selectedTeamId];
                       const existing = getCombinedAmidakujiRungs(lms.amidakuji.rungs, otherTeamRungs);
                       const activeRung = lockedRung ?? pendingAmidakujiRung;
-                      const interactiveCols = AMIDAKUJI_SPECTATOR_COLS; // [1, 4, 7] -> ซ้าย / กลาง / ขวา
-                      const zoneLabels = ['ซ้าย', 'กลาง', 'ขวา'] as const;
-                      const trackPct = [8, 25, 42, 58, 75, 92];
-                      const kfLaneTeams: Record<number, TeamId[]> = { 1: [], 2: [], 3: [], 4: [], 5: [], 6: [] };
-                      for (const [tid, l] of Object.entries(lms.amidakuji.lanePicks || {})) {
-                        if (typeof l === 'number' && kfLaneTeams[l]) kfLaneTeams[l].push(tid as TeamId);
-                      }
+                      const spots = lockedRung
+                        ? []
+                        : AMIDAKUJI_SPECTATOR_COLS.flatMap((row) =>
+                            [0, 1, 2, 3, 4].map((gap) => ({ row, gap }))
+                          ).filter(({ row, gap }) => canPlaceAmidakujiRung(existing, row, gap));
 
                       return (
-                        <div className="kp-board p-3.5 space-y-3">
-                          <div className="text-center space-y-0.5">
-                            <h3 className="kp-h text-base kp-hl">
-                              ⚡ วางสะพานตรงไหนดี?
-                            </h3>
-                            <p className="text-[11px] font-bold kp-dim">
-                              แตะ + ได้อันเดียว จะช่วยหรือแกล้งก็แล้วแต่
-                            </p>
-                          </div>
-
-                          {/* Direct-Manipulation Horizontal Mini-Ladder */}
-                          <div className="kp-inset grid grid-cols-[44px_1fr_64px] gap-1.5 items-stretch h-[320px] p-2">
-                            {/* Left Column: #1-#6 + Locked KF Mascot Heads */}
-                            <div className="relative h-full">
-                              {[1, 2, 3, 4, 5, 6].map((lane, idx) => {
-                                const kfs = kfLaneTeams[lane] || [];
-                                const isAffected =
-                                  activeRung && (activeRung.gap + 1 === lane || activeRung.gap + 2 === lane);
-                                return (
-                                  <div
-                                    key={lane}
-                                    className="absolute inset-x-0 -translate-y-1/2 flex items-center justify-end gap-0.5"
-                                    style={{ top: `${trackPct[idx]}%` }}
-                                  >
-                                    {kfs.length > 0 ? (
-                                      <img
-                                        src={`/art/char-${((Math.max(1, teams[kfs[0]]?.number ?? 1) - 1) % 4) + 1}.png`}
-                                        alt=""
-                                        className="w-5 h-5 object-contain"
-                                      />
-                                    ) : null}
-                                    <span
-                                      className={`kp-tag px-1.5 py-0.5 text-[11px] font-black ${
-                                        isAffected
-                                          ? 'kp-ink'
-                                          : 'kp-hl'
-                                      }`}
-                                    >
-                                      {lane}
-                                    </span>
-                                  </div>
-                                );
-                              })}
-                            </div>
-
-                            {/* Center Interactive Ladder Board */}
-                            <div className="relative h-full">
-                              <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="w-full h-full">
-                                {[0, 1, 2, 3, 4, 5].map((idx) => {
-                                  const y = trackPct[idx];
-                                  const isHighlighted =
-                                    activeRung && (activeRung.gap === idx || activeRung.gap + 1 === idx);
-                                  return (
-                                    <line
-                                      key={idx}
-                                      x1={0}
-                                      y1={y}
-                                      x2={100}
-                                      y2={y}
-                                      stroke={isHighlighted ? '#8d0f17' : '#6b4f2c'}
-                                      strokeWidth={isHighlighted ? '2.2' : '1.2'}
-                                      strokeOpacity={isHighlighted ? '1' : '0.8'}
-                                    />
-                                  );
-                                })}
-
-                                {/* Mystery Mobile Board: Krampus pre-built bridges are intentionally HIDDEN on /play! */}
-
-                                {/* Live Preview / Locked Bridge */}
-                                {activeRung && (() => {
-                                  const x = ((activeRung.row + 0.5) / AMIDAKUJI_ROWS) * 100;
-                                  return (
-                                    <g>
-                                      <line
-                                        x1={x}
-                                        y1={trackPct[activeRung.gap]}
-                                        x2={x}
-                                        y2={trackPct[activeRung.gap + 1]}
-                                        stroke="#8d0f17"
-                                        strokeWidth="3.2"
-                                        strokeLinecap="round"
-                                      />
-                                      <circle cx={x} cy={trackPct[activeRung.gap]} r="2.6" fill="#221714" />
-                                      <circle cx={x} cy={trackPct[activeRung.gap + 1]} r="2.6" fill="#221714" />
-                                    </g>
-                                  );
-                                })()}
-                              </svg>
-
-                              {/* Zone Headers (ซ้าย / กลาง / ขวา) */}
-                              <div className="pointer-events-none absolute inset-x-0 -top-1 flex justify-around text-[10px] font-black kp-dim">
-                                {zoneLabels.map((lbl) => (
-                                  <span key={lbl}>{lbl}</span>
-                                ))}
-                              </div>
-
-                              {/* Thumb-Friendly Open '+' Bridge Targets Across the 3 Dedicated Spectator Zones */}
-                              {!lockedRung &&
-                                interactiveCols.map((row, colIdx) => {
-                                  const leftPct = [18, 50, 82][colIdx] ?? ((row + 0.5) / AMIDAKUJI_ROWS) * 100;
-                                  return [0, 1, 2, 3, 4].map((gap) => {
-                                    const valid = canPlaceAmidakujiRung(existing, row, gap);
-                                    if (!valid) return null;
-                                    const isPicked =
-                                      activeRung?.row === row && activeRung?.gap === gap;
-                                    const midY = (trackPct[gap] + trackPct[gap + 1]) / 2;
-                                    return (
-                                      <button
-                                        key={`tap-${row}-${gap}`}
-                                        type="button"
-                                        disabled={isG4TimerExpired || isAnyActionPending}
-                                        onClick={() => setPendingAmidakujiRung({ row, gap })}
-                                        aria-label={`วางสะพานเชื่อมเส้น ${gap + 1} และ ${gap + 2}`}
-                                        className={`absolute -translate-x-1/2 -translate-y-1/2 kp-rung w-11 h-11 flex items-center justify-center font-black text-base cursor-pointer ${
-                                          isPicked ? 'is-on' : ''
-                                        }`}
-                                        style={{ left: `${leftPct}%`, top: `${midY}%` }}
-                                      >
-                                        {isPicked ? '⚡' : '+'}
-                                      </button>
-                                    );
-                                  });
-                                })}
-                            </div>
-
-                            {/* Right Column: Color-Coded Destination Badges */}
-                            <div className="relative h-full">
-                              {lms.amidakuji.outcomes.map((out, idx) => (
-                                <div
-                                  key={idx}
-                                  className={`absolute inset-x-0 kp-tag -translate-y-1/2 px-1 py-0.5 text-[11px] font-black text-center whitespace-nowrap ${
-                                    out === 'EXECUTE'
-                                      ? 'kp-bad'
-                                      : out === 'JACKPOT_300'
-                                      ? 'kp-hl'
-                                      : 'kp-good'
-                                  }`}
-                                  style={{ top: `${trackPct[idx]}%` }}
-                                >
-                                  {out === 'EXECUTE' ? '💀' : out === 'JACKPOT_300' ? '👑 300' : '🕯️ 150'}
-                                </div>
-                              ))}
-                            </div>
-                          </div>
+                        <div className="lp-stage">
+                          <p className="text-sm font-bold kp-dim">วางได้อันเดียว จะช่วยหรือแกล้งก็แล้วแต่</p>
+                          <RopeBoard
+                            outcomes={lms.amidakuji.outcomes}
+                            lit={activeRung ? [activeRung.gap + 1, activeRung.gap + 2] : []}
+                            riders={Object.entries(lms.amidakuji.lanePicks || {}).flatMap(([tid, lane]) =>
+                              typeof lane === 'number'
+                                ? [{ lane, team: teams[tid as TeamId], teamId: tid as TeamId }]
+                                : []
+                            )}
+                            bridge={activeRung}
+                            spots={spots}
+                            isLocked={isG4TimerExpired || isAnyActionPending}
+                            onPickSpot={setPendingAmidakujiRung}
+                          />
 
                           {/* Plain-Thai Readout + Sticky Confirm */}
                           {lockedRung ? (
                             <div className="kp-inset kp-good p-3 text-center space-y-0.5">
                               <div className="text-sm font-black kp-ok">
-                                ⚡ เชื่อมเส้น {lockedRung.gap + 1} กับ {lockedRung.gap + 2} แล้ว~
+                                เชื่อมเส้น {lockedRung.gap + 1} กับ {lockedRung.gap + 2} แล้ว~
                               </div>
                               <div className="text-xs kp-ink">
                                 รอดูบนจอใหญ่ว่าใครจะโดน
@@ -4576,9 +3880,9 @@ export const TeamController: React.FC = () => {
                                   className="kp-cta w-full min-h-[54px] py-3 font-black text-base"
                                 >
                                   {isG4TimerExpired
-                                    ? '⏰ หมดเวลาแล้ว~!'
+                                    ? 'หมดเวลาแล้ว~!'
                                     : pendingAmidakujiRung
-                                    ? '⚡ วางตรงนี้แหละ!'
+                                    ? 'วางตรงนี้แหละ!'
                                     : 'เลือกที่วางมาก่อนสิ~'}
                                 </SafeActionButton>
                               </div>
@@ -4595,14 +3899,11 @@ export const TeamController: React.FC = () => {
                       const lockedChoice = lms.splitStealPicks?.[selectedTeamId];
                       const activeChoice = lockedChoice || splitStealDraft;
                       return (
-                        <div className="kp-board p-5 text-center space-y-3">
-                          <h3 className="kp-h text-lg kp-hl">
-                            🤝 จะแบ่ง หรือจะแย่ง?
-                          </h3>
+                        <div className="lp-stage">
                           {lockedChoice ? (
                             <div className="kp-inset kp-good p-4 text-center space-y-1">
                               <div className="text-lg font-black kp-ok">
-                                เลือก{lockedChoice === 'SPLIT' ? 'แบ่ง 🤝' : 'แย่ง 🗡️'} ไปแล้ว
+                                เลือก{lockedChoice === 'SPLIT' ? 'แบ่ง' : 'แย่ง'} ไปแล้ว
                               </div>
                               <div className="text-xs font-bold kp-ok">
                                 เงียบไว้ล่ะ รอดูบนจอใหญ่~
@@ -4610,36 +3911,31 @@ export const TeamController: React.FC = () => {
                             </div>
                           ) : (
                             <>
-                              <div className="grid grid-cols-1 gap-3">
-                                <button
-                                  type="button"
-                                  disabled={isG4TimerExpired || isAnyActionPending}
-                                  onClick={() => setSplitStealDraft('SPLIT')}
-                                  className={`kp-choice py-4 font-black text-base flex items-center justify-center gap-2 transition disabled:opacity-50 disabled:cursor-not-allowed ${
-                                    activeChoice === 'SPLIT'
-                                      ? 'kp-good is-on'
-                                      : 'kp-good'
-                                  }`}
-                                >
-                                  🤝 แบ่งกันดี ๆ
-                                </button>
-                                <button
-                                  type="button"
-                                  disabled={isG4TimerExpired || isAnyActionPending}
-                                  onClick={() => setSplitStealDraft('STEAL')}
-                                  className={`kp-choice py-4 font-black text-base flex items-center justify-center gap-2 transition disabled:opacity-50 disabled:cursor-not-allowed ${
-                                    activeChoice === 'STEAL'
-                                      ? 'kp-bad is-on'
-                                      : 'kp-bad'
-                                  }`}
-                                >
-                                  🗡️ แย่งมาคนเดียว
-                                </button>
-                              </div>
+                              <TwoSides
+                                isLocked={isG4TimerExpired || isAnyActionPending}
+                                chosen={activeChoice}
+                                onChoose={(id) => setSplitStealDraft(id === 'SPLIT' ? 'SPLIT' : 'STEAL')}
+                                sides={[
+                                  {
+                                    id: 'SPLIT',
+                                    tone: 'good',
+                                    title: 'แบ่ง',
+                                    detail: 'แบ่งกันดี ๆ',
+                                    art: <PotArt isGrabbed={false} />,
+                                  },
+                                  {
+                                    id: 'STEAL',
+                                    tone: 'bad',
+                                    title: 'แย่ง',
+                                    detail: 'เอามาคนเดียว',
+                                    art: <PotArt isGrabbed />,
+                                  },
+                                ]}
+                              />
                               <SafeActionButton
                                 type="button"
                                 disabled={!splitStealDraft || isG4TimerExpired || isAnyActionPending}
-                                loadingText="⏳ กำลังส่งให้ข้า..."
+                                loadingText="กำลังส่งให้ข้า..."
                                 onClick={() => {
                                   if (!splitStealDraft || isG4TimerExpired) return;
                                   lmsMinigameAction(selectedTeamId, {
@@ -4649,7 +3945,7 @@ export const TeamController: React.FC = () => {
                                 }}
                                 className="kp-cta w-full min-h-[52px] py-3 font-black text-base"
                               >
-                                {isG4TimerExpired ? '⏰ หมดเวลาแล้ว~!' : splitStealDraft ? 'เอาแบบนี้แหละ!' : 'เลือกมาก่อนสิ~'}
+                                {isG4TimerExpired ? 'หมดเวลาแล้ว~!' : splitStealDraft ? 'เอาแบบนี้แหละ!' : 'เลือกมาก่อนสิ~'}
                               </SafeActionButton>
                             </>
                           )}
@@ -4662,10 +3958,7 @@ export const TeamController: React.FC = () => {
                       const lockedPred = lms.splitStealPredictions?.[selectedTeamId];
                       const activePred = lockedPred || splitStealPredictDraft;
                       return (
-                        <div className="kp-board p-5 text-center space-y-3">
-                          <h3 className="kp-h text-lg kp-hl">
-                            🔮 เพื่อนจะแบ่งหรือจะแย่ง?
-                          </h3>
+                        <div className="lp-stage">
                           {lockedPred ? (
                             <div className="kp-inset kp-good p-4 text-center space-y-1">
                               <div className="text-base font-black kp-ok">
@@ -4677,12 +3970,12 @@ export const TeamController: React.FC = () => {
                             </div>
                           ) : (
                             <>
-                              <div className="grid grid-cols-1 gap-2.5">
+                              <div className="grid grid-cols-1 gap-3">
                                 {(
                                   [
-                                    { id: 'ALL_SPLIT', label: '🤝 แบ่งกันทุกแก๊ง' },
-                                    { id: 'MIXED', label: '🗡️ มีคนแย่งอยู่แก๊งเดียว' },
-                                    { id: 'ALL_STEAL', label: '💥 แย่งกัน 2 แก๊งขึ้นไป' },
+                                    { id: 'ALL_SPLIT', label: 'แบ่งกันทุกแก๊ง' },
+                                    { id: 'MIXED', label: 'มีคนแย่งอยู่แก๊งเดียว' },
+                                    { id: 'ALL_STEAL', label: 'แย่งกัน 2 แก๊งขึ้นไป' },
                                   ] as const
                                 ).map((opt) => (
                                   <button
@@ -4690,20 +3983,17 @@ export const TeamController: React.FC = () => {
                                     type="button"
                                     disabled={isG4TimerExpired || isAnyActionPending}
                                     onClick={() => setSplitStealPredictDraft(opt.id)}
-                                    className={`kp-choice min-h-[50px] py-3 px-4 font-black text-sm flex items-center justify-center gap-2 transition disabled:opacity-50 disabled:cursor-not-allowed ${
-                                      activePred === opt.id
-                                        ? 'is-on'
-                                        : ''
-                                    }`}
+                                    aria-pressed={activePred === opt.id}
+                                    className={`kp-choice lp-slab disabled:opacity-50 ${activePred === opt.id ? 'is-on' : ''}`}
                                   >
-                                    {opt.label}
+                                    <span className="lp-text text-center">{opt.label}</span>
                                   </button>
                                 ))}
                               </div>
                               <SafeActionButton
                                 type="button"
                                 disabled={!splitStealPredictDraft || isG4TimerExpired || isAnyActionPending}
-                                loadingText="⏳ กำลังส่งให้ข้า..."
+                                loadingText="กำลังส่งให้ข้า..."
                                 onClick={() => {
                                   if (!splitStealPredictDraft || isG4TimerExpired) return;
                                   lmsMinigameAction(selectedTeamId, {
@@ -4713,7 +4003,7 @@ export const TeamController: React.FC = () => {
                                 }}
                                 className="kp-cta w-full min-h-[50px] py-3 font-black text-base"
                               >
-                                {isG4TimerExpired ? '⏰ หมดเวลาแล้ว~!' : splitStealPredictDraft ? 'ทายแบบนี้แหละ!' : 'เลือกมาก่อนสิ~'}
+                                {isG4TimerExpired ? 'หมดเวลาแล้ว~!' : splitStealPredictDraft ? 'ทายแบบนี้แหละ!' : 'เลือกมาก่อนสิ~'}
                               </SafeActionButton>
                             </>
                           )}
@@ -4770,10 +4060,10 @@ export const TeamController: React.FC = () => {
                               {lms.elfBlockedTeamId === selectedTeamId
                                 ? ELF_BLOCKED_HEART_TEXT
                                 : traced.outcome === 'EXECUTE'
-                                ? '💀 เจอกะโหลก เสียหัวใจ 1 ดวง'
+                                ? 'เจอกะโหลก เสียหัวใจ 1 ดวง'
                                 : traced.outcome === 'JACKPOT_300'
-                                ? '👑 เจอมงกุฎ ได้ 300 ฿'
-                                : '🕯️ เจอเทียน ได้ 150 ฿'}
+                                ? 'เจอมงกุฎ ได้ 300 ฿'
+                                : 'เจอเทียน ได้ 150 ฿'}
                             </div>
                           </>
                         ) : (
@@ -4858,7 +4148,6 @@ export const TeamController: React.FC = () => {
                     0,
                     Math.round((myState.step - lms.krampusStep) * 10) / 10
                   );
-                  const isKrampusClose = krampusGap <= 2;
 
                   const confirmedSub =
                     mySubmission && !mySubmission.isAutoTimeout ? mySubmission : null;
@@ -4880,37 +4169,16 @@ export const TeamController: React.FC = () => {
                     className="flex-1 flex flex-col justify-between gap-3 -mx-4 -mt-3 px-4 pt-3 pb-24 min-h-[calc(100vh-76px)]"
                   >
 
-                    {/* ZONE 1 — Single Slim Telemetry Ribbon (~48px, Frosted, Zero Double Borders) */}
-                    <div
-                      className={`kp-inset relative z-10 min-h-[48px] px-3 py-2 flex items-center justify-between gap-2 ${
-                        isGhostRole
-                          ? 'kp-cool'
-                          : ''
-                      }`}
-                    >
-                      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 min-w-0">
-                        <span
-                          className="text-xs font-black whitespace-nowrap kp-hl"
-                        >
-                          {isGhostRole
-                            ? '👻 วิญญาณ ขึ้นได้ถึง 3 ขั้น'
-                            : '🕯️ ยังรอด ขึ้นได้ถึง 2 ขั้น'}
-                        </span>
-                        <span className="text-[11px] font-bold kp-dim tabular-nums whitespace-nowrap">
-                          อยู่ขั้น {myClimb.step}
-                        </span>
-                        {!isStairsShow && <span
-                          className={`text-[11px] font-black tabular-nums whitespace-nowrap ${
-                            isKrampusClose ? 'kp-no' : 'kp-dim'
-                          }`}
-                        >
-                          · 😈 ข้าตามอยู่ {krampusGap} ขั้น
-                        </span>}
-                      </div>
-
-                      <div className="shrink-0">
-                        <CountdownTimer skin="room" />
-                      </div>
+                    {/* Where the gang is, and how close Krampus is */}
+                    <div className="lp-chase-row">
+                      <ChaseStrip
+                        team={team}
+                        teamId={selectedTeamId}
+                        isGhost={isGhostRole}
+                        step={myClimb.step}
+                        gap={isStairsShow ? null : krampusGap}
+                      />
+                      <CountdownTimer skin="room" />
                     </div>
 
                     {/* ZONE 2 & 3 — Part 2 Pre-Run Rules (`PART2_INTRO`), Staircase Preview (`PART2_STAIRCASE_PREVIEW`), OR Active Question Tiles */}
@@ -4921,7 +4189,7 @@ export const TeamController: React.FC = () => {
                             {STAIRS_LABEL}
                           </div>
                           <h3 className="font-manor-display text-2xl font-black kp-ink">
-                            🏁 พวกเจ้าเริ่มที่ขั้น {lms.startingStepBreakdown?.[selectedTeamId]?.bonusSteps ?? myState.step}
+                            พวกเจ้าเริ่มที่ขั้น {lms.startingStepBreakdown?.[selectedTeamId]?.bonusSteps ?? myState.step}
                           </h3>
                           <div className="kp-inset p-3.5 text-left space-y-2 text-xs font-bold kp-ink">
                             <div><span className="kp-hl font-black">1.</span> เงินทุก 500 ฿ แลกได้ 1 ขั้น ไม่เกิน 5 ขั้น วิญญาณเริ่มที่พื้น</div>
@@ -4959,10 +4227,10 @@ export const TeamController: React.FC = () => {
                             {STAIRS_LABEL}
                           </div>
                           <h3 className="font-manor-display text-xl font-black kp-ink leading-snug">
-                            👀 ดูบนจอใหญ่สิ ยืนตรงไหนกัน~
+                            ดูบนจอใหญ่สิ ยืนตรงไหนกัน~
                           </h3>
                           <div className="kp-tag inline-flex items-center justify-center gap-2 px-5 py-2 text-sm font-black">
-                            🏁 {myState.isGhost ? '👻 วิญญาณ เริ่มที่พื้นนะ' : `เริ่มวิ่งจากขั้น ${myState.step}`}
+                            {myState.isGhost ? 'วิญญาณ เริ่มที่พื้นนะ' : `เริ่มวิ่งจากขั้น ${myState.step}`}
                           </div>
                         </div>
                       </div>
@@ -4970,30 +4238,17 @@ export const TeamController: React.FC = () => {
                     <>
                     {/* ZONE 2 — Clean Unboxed Question, Clue & Short Instruction Micro-Line */}
                     {lms.phase !== 'CHAMPION' && (
-                      <div className="relative z-10 px-1 pt-1 space-y-1.5">
-                        <h2 className="kp-h text-lg kp-ink leading-snug">
-                          {p2Q.questionText}
-                        </h2>
-                        {cleanClue && (
-                          <p
-                            className="text-xs font-semibold leading-relaxed kp-hl"
-                          >
-                            💡 ข้าใบ้ให้: {cleanClue}
-                          </p>
-                        )}
-                        <p className="text-[11px] font-bold kp-dim">
+                      <>
+                        <div className="lp-notice">
+                          <h2>{p2Q.questionText}</h2>
+                          {cleanClue && <p>ข้าใบ้ให้: {cleanClue}</p>}
+                        </div>
+                        <p className="kp-h text-base kp-hl text-center">
                           {isGhostRole
-                            ? '👻 ข้อไหนจริง แตะเลย วิญญาณได้ตอบ 3 ข้อ ถูกข้อละ 1 ขั้น'
-                            : 'ข้อไหนจริง แตะเลย ถ้าข้าโกหกหมด ก็ไม่ต้องเลือก ถูกข้อละ 1 ขั้น'}
+                            ? 'แตะข้อที่จริง วิญญาณได้ตอบ 3 ข้อ'
+                            : 'แตะข้อที่จริง ข้าอาจโกหกหมดเลยก็ได้~'}
                         </p>
-                        <div
-                          className={`h-px w-full  ${
-                            isGhostRole
-                              ? ''
-                              : ''
-                          }`}
-                        />
-                      </div>
+                      </>
                     )}
 
                     {/* ZONE 3 — Large Tactile Toggle Choice Tiles OR Champion / Locked Receipt */}
@@ -5008,7 +4263,7 @@ export const TeamController: React.FC = () => {
                     ) : pendingSubmission && lms.phase === 'PART2_QUESTION' ? (
                       <div className="relative z-10 flex-1 flex flex-col items-center justify-center py-10 text-center gap-2">
                         <Loader2 className="w-10 h-10 kp-hl animate-spin" />
-                        <div className="text-lg font-black kp-ink">⏳ กำลังส่งให้ข้า...</div>
+                        <div className="text-lg font-black kp-ink">กำลังส่งให้ข้า...</div>
                       </div>
                     ) : (
                       <div className="relative z-10 flex-1 flex flex-col justify-start gap-3 pt-1">
@@ -5017,8 +4272,8 @@ export const TeamController: React.FC = () => {
                             <CheckCircle2 className="w-5 h-5 kp-ok shrink-0" />
                             <div className="text-xs font-black kp-ok leading-snug">
                               {confirmed1BasedNums.length > 0
-                                ? `✅ ตอบว่าข้อ ${confirmed1BasedNums.map(toPart2Letter).join(' กับ ')} จริง`
-                                : '✅ ตอบว่าไม่จริงสักข้อ'}
+                                ? `ตอบว่าข้อ ${confirmed1BasedNums.map(toPart2Letter).join(' กับ ')} จริง`
+                                : 'ตอบว่าไม่จริงสักข้อ'}
                             </div>
                           </div>
                         )}
@@ -5031,6 +4286,7 @@ export const TeamController: React.FC = () => {
                             <button
                               key={st.index}
                               type="button"
+                              aria-pressed={isSelected}
                               disabled={isLockedPhase}
                               onClick={() => {
                                 if (isLockedPhase) return;
@@ -5039,48 +4295,11 @@ export const TeamController: React.FC = () => {
                                   [st.index]: !prev[st.index],
                                 }));
                               }}
-                              className={`kp-choice kp-step w-full min-h-[68px] px-3.5 py-3 text-left flex items-center justify-between gap-3 transition-all duration-150 disabled:cursor-not-allowed ${
-                                isSelected
-                                  ? isGhostRole
-                                    ? 'kp-cool is-on'
-                                    : 'is-on'
-                                  : ''
-                              } ${confirmedSub ? 'opacity-90' : ''}`}
+                              className={`kp-choice lp-slab disabled:cursor-not-allowed ${isSelected ? 'is-on' : ''}`}
                             >
-                              {/* Left: Embossed Number Medallion */}
-                              <span
-                                className={`kp-key w-9 h-9 font-black text-sm flex items-center justify-center shrink-0 ${
-                                  isSelected
-                                    ? isGhostRole
-                                      ? 'kp-cool'
-                                      : ''
-                                    : 'kp-dim'
-                                }`}
-                              >
-                                {toPart2Letter(st.index + 1)}
-                              </span>
-
-                              {/* Center: Crisp Bold Option Text */}
-                              <span
-                                className={`flex-1 text-base font-semibold leading-snug ${
-                                  isSelected ? 'kp-ink' : 'kp-dim'
-                                }`}
-                              >
-                                {st.text}
-                              </span>
-
-                              {/* Right: Unmistakable State Chip */}
-                              <span
-                                className={`kp-tag shrink-0 px-3 py-1.5 text-xs font-black whitespace-nowrap flex items-center gap-1 ${
-                                  isSelected
-                                    ? isGhostRole
-                                      ? 'kp-cool'
-                                      : 'kp-good'
-                                    : 'kp-dim'
-                                }`}
-                              >
-                                {isSelected ? '✓ จริง' : 'ไม่จริง'}
-                              </span>
+                              <span className="kp-key">{toPart2Letter(st.index + 1)}</span>
+                              <span className="lp-text">{st.text}</span>
+                              <span className="lp-mark">{isSelected ? 'จริง' : 'ไม่จริง'}</span>
                             </button>
                           );
                         })}
@@ -5099,7 +4318,7 @@ export const TeamController: React.FC = () => {
                           <SafeActionButton
                             type="button"
                             disabled={!unlocked || isAnyActionPending}
-                            loadingText="⏳ กำลังส่งให้ข้า..."
+                            loadingText="กำลังส่งให้ข้า..."
                             onClick={() => {
                               if (!unlocked) return;
                               submitTeamAnswer(
@@ -5385,7 +4604,7 @@ export const TeamController: React.FC = () => {
                   {/* 1. Goal */}
                   <div className="kp-inset p-3.5 space-y-1">
                     <div className="text-xs font-black kp-no">
-                      🎯 ต้องทำอะไร
+                      ต้องทำอะไร
                     </div>
                     <p className="text-sm font-bold kp-ink leading-[1.6]">{goalLine}</p>
                     {round.gameStage === 'QUIXORT' && <Game3PayoutTable />}
@@ -5394,7 +4613,7 @@ export const TeamController: React.FC = () => {
                   {/* 2. How to Play */}
                   <div className="kp-inset p-3.5 space-y-2">
                     <div className="text-xs font-black kp-no">
-                      📜 เล่นยังไง
+                      เล่นยังไง
                     </div>
                     <ul className="space-y-1.5 text-sm font-bold kp-ink leading-[1.6]">
                       {howToPlayLines.map((b, i) => (
@@ -5409,7 +4628,7 @@ export const TeamController: React.FC = () => {
                   {/* 3. Penalty */}
                   <div className="kp-inset kp-bad p-3.5 space-y-1">
                     <div className="text-xs font-black kp-no">
-                      💀 ถ้าพลาดล่ะ
+                      ถ้าพลาดล่ะ
                     </div>
                     <p className="text-sm font-bold kp-ink leading-[1.6]">{penaltyLine}</p>
                   </div>

@@ -52,20 +52,17 @@ export const ElfPowerCard: React.FC<{ teamId: TeamId }> = ({ teamId }) => {
 
   if (!elf) return null;
   const hint = round.elfHint?.teamId === teamId ? round.elfHint : null;
+  const isUsed = !hint && Boolean(elfUsedIn?.includes(game));
+  const { name } = ELVES[elf];
   return (
-    <div className={`kp-inset flex items-center gap-3 px-3 py-2 ${hint ? 'kp-good' : ''}`}>
-      <ElfPortrait elf={elf} className="h-12 shrink-0" />
-      <p className="text-sm font-bold kp-ink leading-snug">
-        {hint ? (
-          <span className="font-black">
-            {ELVES[elf].name}กระซิบว่า {hint.text}
-          </span>
-        ) : elfUsedIn?.includes(game) ? (
-          `${ELVES[elf].name}ช่วยไปแล้ว ห้องหน้าค่อยว่ากันใหม่~`
-        ) : (
-          ELF_POWERS[elf][game]
-        )}
-      </p>
-    </div>
+    <section className={`ep ${hint ? 'is-hint' : isUsed ? 'is-used' : ''}`}>
+      <ElfPortrait elf={elf} className="ep-elf" />
+      <div className="ep-say">
+        <strong>
+          {hint ? `${name}กระซิบว่า` : isUsed ? `${name}ช่วยไปแล้ว` : `${name}คอยช่วยพวกเจ้าอยู่`}
+        </strong>
+        <p>{hint ? hint.text : isUsed ? 'ห้องหน้าค่อยว่ากันใหม่~' : ELF_POWERS[elf][game]}</p>
+      </div>
+    </section>
   );
 };
