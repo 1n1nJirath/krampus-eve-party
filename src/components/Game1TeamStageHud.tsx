@@ -239,7 +239,7 @@ export const Game1SummaryStage: React.FC<Game1SummaryStageProps> = ({ round, tea
 
       <div className="relative z-10 text-center text-sm md:text-base font-bold text-[#E6D8C6]/85 pb-2">
         {qNum < 3
-          ? `เตรียมเข้าสู่ข้อที่ ${qNum + 1}/3 · คิววนต่อเนื่องจากเดิม!`
+          ? `เตรียมเข้าสู่ข้อที่ ${qNum + 1}/3${qNum === 1 ? ' · เริ่มที่ Team 4' : ' · สุ่มลำดับทีมใหม่ทุกรอบ'}`
           : 'จบห้อง 1 เรียบร้อย! รอ Admin พากลับแผนที่ 4 ห้อง'}
       </div>
     </div>

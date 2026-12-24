@@ -861,7 +861,7 @@ export const MonitorSidebar: React.FC = () => {
                           )}
                         </div>
 
-                        {t.shields <= 0 && (
+                        {t.shields <= 0 && !round.pollMineEliminatedTeams?.includes(tid) && (
                           <button
                             type="button"
                             onClick={() => bailoutNiceShield(tid)}

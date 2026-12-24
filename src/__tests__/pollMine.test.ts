@@ -5,11 +5,12 @@ import {
   advancePollMineNextTurn,
   appendQ3MissedDoorLog,
   applyPollMinePick,
-  buildPollMineSnakeOrder,
+  buildPollMineTurnOrder,
   buildSavedPresetFromRound,
   ensurePollMineTurnOrder,
   enterPollMineSummary,
   getPollMinePickBlockReason,
+  getPollMineTurnRounds,
   initPollMineGame,
   mergeGame1CustomPresets,
   resolveGame1TurnTimeout,
@@ -38,6 +39,17 @@ function makeReadyState(): KrampusGameState {
   return initPollMineGame(base);
 }
 
+/** 1.3 with a fixed order, so a test can name the team whose turn it is. */
+function startQ3(): KrampusGameState {
+  const state = startPollMineQuestion(makeReadyState(), 3, make12Choices(), 25, 1000);
+  state.round.snakeDraftOrder = [
+    ...(['team1', 'team2', 'team3', 'team4'] as const),
+    ...(['team2', 'team1', 'team4', 'team3'] as const),
+    ...(['team4', 'team3', 'team1', 'team2'] as const),
+  ];
+  return state;
+}
+
 describe('Game 1: The Poll Mine (12 Doors / 4 Teams / Inflation Control)', () => {
   it('initializes all 4 teams with 1,000 Coins and 3 Torches', () => {
     const state = makeReadyState();
@@ -47,20 +59,15 @@ describe('Game 1: The Poll Mine (12 Doors / 4 Teams / Inflation Control)', () =>
     });
   });
 
-  it('builds continuous cyclic order (1->2->3->4) and carries over nextTurnTeamIndex across Q1 -> Q2 -> Q3', () => {
+  it('runs 1.1 as 1-2-3-4 twice and 1.2 as 4-3-2-1 twice, whoever played last', () => {
     const state = makeReadyState();
-    expect(buildPollMineSnakeOrder(state.teams, 1, 0)).toEqual([
-      'team1',
-      'team2',
-      'team3',
-      'team4',
-      'team1',
-      'team2',
-      'team3',
-      'team4',
-    ]);
+    expect(buildPollMineTurnOrder(state.teams, 1).join()).toBe(
+      'team1,team2,team3,team4,team1,team2,team3,team4'
+    );
+    expect(buildPollMineTurnOrder(state.teams, 2).join()).toBe(
+      'team4,team3,team2,team1,team4,team3,team2,team1'
+    );
 
-    // Q1 ends after 2 picks (team1, team2) -> nextTurnTeamIndex = 2 (team3)
     let q1 = startPollMineQuestion(state, 1, make12Choices(), 25, 1000);
     q1 = applyPollMinePick(q1, 'team1', 'A', 1100).nextState;
     expect(q1.round.status).toBe('ACTIVE'); // Does NOT end after 1 pick!
@@ -83,21 +90,53 @@ describe('Game 1: The Poll Mine (12 Doors / 4 Teams / Inflation Control)', () =>
     expect(q1.round.pollMineTurnPhase).toBe('PICKING');
     q1 = applyPollMinePick(q1, 'team2', 'B', 1200).nextState;
     q1 = advancePollMineNextTurn(q1, 1250);
-    expect(q1.round.nextTurnTeamIndex).toBe(2); // Next is team3
 
-    // Q2 starts directly at team3 (nextTurnTeamIndex = 2)
-    let q2 = startPollMineQuestion(q1, 2, make12Choices(), 25, 2000);
-    expect(q2.round.snakeDraftOrder?.[0]).toBe('team3');
-    expect(q2.round.snakeDraftOrder?.[1]).toBe('team4');
-    expect(q2.round.snakeDraftOrder?.[2]).toBe('team1');
+    const q2 = startPollMineQuestion(q1, 2, make12Choices(), 25, 2000);
+    expect(q2.round.snakeDraftIndex).toBe(0);
+    expect(q2.round.snakeDraftOrder?.[0]).toBe('team4');
+  });
 
-    // Finish Q2 on team3's turn -> nextTurnTeamIndex = 3 (team4) -> Q3 starts at team4!
-    q2 = applyPollMinePick(q2, 'team3', 'C', 2100).nextState;
-    q2 = advancePollMineNextTurn(q2, 2150);
-    expect(q2.round.nextTurnTeamIndex).toBe(3);
-    const q3 = startPollMineQuestion(q2, 3, make12Choices(), 25, 3000);
-    expect(q3.round.snakeDraftIndex).toBe(3);
-    expect(q3.round.snakeDraftOrder?.[q3.round.snakeDraftIndex!]).toBe('team4');
+  it('shuffles all 3 rounds of 1.3 without repeating a place or giving a team two turns in a row', () => {
+    const { teams } = makeReadyState();
+    const seen = new Set<string>();
+    for (let n = 0; n < 200; n++) {
+      const order = buildPollMineTurnOrder(teams, 3);
+      seen.add(order.join());
+      const rounds = getPollMineTurnRounds(order);
+      expect(rounds.map((r) => [...r].sort().join())).toEqual(
+        Array(3).fill('team1,team2,team3,team4')
+      );
+      for (let place = 0; place < 4; place++) {
+        expect(new Set(rounds.map((r) => r[place])).size).toBe(3);
+      }
+      order.slice(1).forEach((tid, i) => expect(tid).not.toBe(order[i]));
+    }
+    expect(seen.size).toBeGreaterThan(20);
+    // Fewer teams still get a complete order
+    teams.team4.isRegistered = false;
+    expect(buildPollMineTurnOrder(teams, 3)).toHaveLength(9);
+    teams.team3.isRegistered = false;
+    expect(buildPollMineTurnOrder(teams, 3)).toHaveLength(6);
+  });
+
+  it('skips a team that is out of 1.3 without giving its turns to the others', () => {
+    let state = startQ3();
+    for (const tid of ['team2', 'team3', 'team4'] as const) state.teams[tid].shields = 10;
+    state.teams.team1.shields = 1;
+    state.teams.team3.coins = 5000;
+    const played: string[] = [];
+    while (!state.round.pollMinePendingQuestionEnd) {
+      const tid = state.round.snakeDraftOrder![state.round.snakeDraftIndex!];
+      played.push(tid);
+      state = applyPollMinePick(state, tid, 'A', 2000).nextState;
+      if (!state.round.pollMinePendingQuestionEnd) state = advancePollMineNextTurn(state, 2000);
+    }
+    expect(played).toHaveLength(10);
+    expect(played.filter((tid) => tid === 'team1')).toHaveLength(1);
+    expect(state.round.pollMineWinnerTeamId).toBe('team3');
+    // Being out is final: no paid revival
+    const revive = { type: 'BAILOUT_SHIELD', teamId: 'team1', payload: {}, clientTimestamp: 1, actionId: 'r' };
+    expect(applyPlayerAction(state, revive as never, 3000).status).toBe('REJECTED');
   });
 
   it('Q1 rewards +200 Coins & +1 Torch on Top 5 (#1-#5), and Q2 treats #1-#2 as traps while rewarding #3-#7', () => {
@@ -114,14 +153,14 @@ describe('Game 1: The Poll Mine (12 Doors / 4 Teams / Inflation Control)', () =>
     const compactPhaseA = stripStaticDataForSync(state);
     expect(compactPhaseA.round.choices.find((c) => c.key === 'A')?.rank).toBeUndefined();
 
-    // Q2: starts at team2 (carried over from Q1 Turn 1) -> picks rank #1 (A) -> TRAP in Q2! (-1 Torch, 0 Coins)
+    // Q2: always starts at team4 -> picks rank #1 (A) -> TRAP in Q2! (-1 Torch, 0 Coins)
     state = advancePollMineNextTurn(state, 1200);
     state = startPollMineQuestion(state, 2, make12Choices(), 25, 2000);
-    res = applyPollMinePick(state, 'team2', 'A', 2100);
+    res = applyPollMinePick(state, 'team4', 'A', 2100);
     expect(res.applied).toBe(true);
     state = advancePollMineNextTurn(res.nextState, 2150);
-    expect(state.teams.team2.coins).toBe(1000);
-    expect(state.teams.team2.shields).toBe(2);
+    expect(state.teams.team4.coins).toBe(1000);
+    expect(state.teams.team4.shields).toBe(2);
     expect(state.round.pollMineLastTurnOutcome?.isCorrect).toBe(false);
 
     // Q2 Turn 2: team3 picks rank #3 (C) -> TARGET in Q2! (+200 Coins, +1 Torch)
@@ -173,7 +212,7 @@ describe('Game 1: The Poll Mine (12 Doors / 4 Teams / Inflation Control)', () =>
   });
 
   it('Q3 sequential #12 -> #1 keeps exact doors open with openedByTeamId, closes wrong doors back, and eliminates when <3 doors opened', () => {
-    let state = startPollMineQuestion(makeReadyState(), 3, make12Choices(), 25, 1000);
+    let state = startQ3();
 
     // Turn 1 (team1): picks wrong door A (#1 instead of #12) -> -1 Torch, door closes back!
     let res = applyPollMinePick(state, 'team1', 'A', 1100);
@@ -222,7 +261,7 @@ describe('Game 1: The Poll Mine (12 Doors / 4 Teams / Inflation Control)', () =>
   });
 
   it('Q3 ends automatically after 3 full rounds (12 turns) via pollMinePendingQuestionEnd', () => {
-    let state = startPollMineQuestion(makeReadyState(), 3, make12Choices(), 25, 1000);
+    let state = startQ3();
     // Give plenty of torches so nobody dies early
     (['team1', 'team2', 'team3', 'team4'] as const).forEach((tid) => {
       state.teams[tid].shields = 10;
@@ -243,7 +282,7 @@ describe('Game 1: The Poll Mine (12 Doors / 4 Teams / Inflation Control)', () =>
   });
 
   it('tracks Host-only Q3 (1.3) missed doors log without leaking ranks into STATE_SYNC', () => {
-    let state = startPollMineQuestion(makeReadyState(), 3, make12Choices(), 25, 1000);
+    let state = startQ3();
     // team1 misses rank #12 by picking A (#1)
     state = applyPollMinePick(state, 'team1', 'A', 1100).nextState;
     const log1 = appendQ3MissedDoorLog([], state.round);
@@ -391,25 +430,25 @@ describe('Game 1: Host proxy pick', () => {
     it(`${subRound}: a question loaded from the bank gets a turn queue, so a pick opens a door`, () => {
       const prev = makeReadyState();
       prev.round.gameStage = 'POLL_MINE';
-      prev.round.nextTurnTeamIndex = 2;
       const preset = DEFAULT_PRESETS.find(
         (p) => p.gameStage === 'POLL_MINE' && p.eightDoorsSubRound === subRound
       )!;
       const loaded = { ...prev, round: createRoundFromPreset(preset) };
       expect(loaded.round.snakeDraftOrder).toEqual([]);
 
-      const fixed = ensurePollMineTurnOrder(prev, loaded);
+      const fixed = ensurePollMineTurnOrder(loaded);
       const r = fixed.round;
-      expect(r.snakeDraftOrder![r.snakeDraftIndex!]).toBe('team3');
+      expect(r.snakeDraftOrder).toHaveLength(subRound === 'SUB3_POLARITY' ? 12 : 8);
+      const first = r.snakeDraftOrder![r.snakeDraftIndex!];
       expect(getPollMinePickBlockReason(r)).not.toBeNull();
 
       const active = { ...fixed, round: { ...r, status: 'ACTIVE' as const } };
       expect(getPollMinePickBlockReason(active.round)).toBeNull();
-      const res = applyPollMinePick(active, 'team3', r.choices[0].key);
+      const res = applyPollMinePick(active, first, r.choices[0].key);
       expect(res.applied).toBe(true);
       expect(getPollMinePickBlockReason(res.nextState.round)).not.toBeNull();
       // An existing queue is never rebuilt mid-question
-      expect(ensurePollMineTurnOrder(active, res.nextState)).toBe(res.nextState);
+      expect(ensurePollMineTurnOrder(res.nextState)).toBe(res.nextState);
     });
   });
 });

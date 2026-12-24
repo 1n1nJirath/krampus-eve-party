@@ -137,7 +137,7 @@ import {
 } from '../logic/toyFactoryLogic';
 import {
   advancePollMineNextTurn,
-  buildPollMineSnakeOrder,
+  buildPollMineTurnOrder,
   buildSavedPresetFromRound,
   clearCustomGame1Presets,
   enterPollMineSummary,
@@ -1588,7 +1588,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (!rawNext || rawNext === prev) return;
       const next = trackExtraTimeWindow(
         prev,
-        ensurePollMineTurnOrder(prev, sanitizeGameState(rawNext)),
+        ensurePollMineTurnOrder(sanitizeGameState(rawNext)),
         getAuthoritativeNow()
       );
       if (!options?.skipUndo && !(options?.debounceBroadcastMs && options.debounceBroadcastMs > 0)) {
@@ -4155,20 +4155,13 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
             ? prev.round.durationSeconds
             : 90;
         const isEnteringGame1 = prev.round.gameStage !== 'POLL_MINE';
-        const activeCount = Math.max(
-          1,
-          TEAM_ORDER.filter((tid) => prev.teams[tid]?.isRegistered).length || TEAM_ORDER.length
-        );
-        const startTurnIdx = isEnteringGame1
-          ? 0
-          : (prev.round.nextTurnTeamIndex ?? 0) % activeCount;
         const snakeOrder =
           subRound === 'SUB1_SURVIVAL'
-            ? buildPollMineSnakeOrder(prev.teams, 1, startTurnIdx)
+            ? buildPollMineTurnOrder(prev.teams, 1)
             : subRound === 'SUB2_SNAKE_DRAFT'
-            ? buildPollMineSnakeOrder(prev.teams, 2, startTurnIdx)
+            ? buildPollMineTurnOrder(prev.teams, 2)
             : subRound === 'SUB3_POLARITY'
-            ? buildPollMineSnakeOrder(prev.teams, 3, startTurnIdx)
+            ? buildPollMineTurnOrder(prev.teams, 3)
             : [];
 
         // Initialize 1,000 Coins & 3 Torches when entering Game 1 from another stage
@@ -4203,7 +4196,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
             safeRankMin: safeMin,
             safeRankMax: safeMax,
             snakeDraftOrder: snakeOrder,
-            snakeDraftIndex: subRound === 'SUB3_POLARITY' ? startTurnIdx : 0,
+            snakeDraftIndex: 0,
             snakeDraftPicks: [],
             pollMineTurnPhase: 'PICKING',
             pollMineActiveRevealDoorKey: null,
@@ -4214,7 +4207,6 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
               team3: nextTeams.team3?.coins ?? 0,
               team4: nextTeams.team4?.coins ?? 0,
             },
-            nextTurnTeamIndex: startTurnIdx,
             pollMineExpectedRank: subRound === 'SUB3_POLARITY' ? 12 : undefined,
             pollMineEliminatedTeams: subRound === 'SUB3_POLARITY' ? [] : undefined,
             pollMineTrapExhausted: false,
@@ -5849,7 +5841,6 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
                 };
               }
             });
-            nextRound.nextTurnTeamIndex = 0;
             nextRound.pollMineLastTurnOutcome = null;
           }
           return {

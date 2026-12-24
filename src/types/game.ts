@@ -464,7 +464,7 @@ export interface RoundConfig {
   lastOpenedDoorKey?: string | null;      // ประตูที่ทีมชนะประมูลเพิ่งเลือกในด่านย่อยที่ 2
   safeRankMin?: number;                   // อันดับต่ำสุดของโซนปลอดภัย (Auto-suggest & editable)
   safeRankMax?: number;                   // อันดับสูงสุดของโซนปลอดภัย (Auto-suggest & editable)
-  snakeDraftOrder?: TeamId[];             // ลำดับคิว Snake Draft (ด่านย่อยที่ 1)
+  snakeDraftOrder?: TeamId[];             // ลำดับเทิร์นทั้งข้อของเกม 1 (ทุกรอบต่อกัน)
   snakeDraftIndex?: number;               // index คิวปัจจุบันใน snakeDraftOrder
   snakeDraftPicks?: Array<{
     teamId: TeamId;
@@ -497,8 +497,6 @@ export interface RoundConfig {
     revived?: boolean;
     eliminated?: boolean;
   } | null;
-  /** Persistent cyclic turn pointer (0..3) carried across Q1 -> Q2 -> Q3 in Game 1 */
-  nextTurnTeamIndex?: number;
   /** Unified Game 1 turn phase: PICKING -> AWAITING_NEXT_TURN -> QUESTION_REVEAL -> GAME1_SUMMARY */
   pollMineTurnPhase?: 'PICKING' | 'AWAITING_NEXT_TURN' | 'QUESTION_REVEAL' | 'GAME1_SUMMARY';
   /** Door key currently spotlighted in AWAITING_NEXT_TURN reveal */

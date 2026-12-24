@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { Game1TurnOrderStrip } from './Game1TurnOrderStrip';
 import { DoorChoice, RoundConfig, Team, TeamId } from '../types/game';
 import { TEAM_ORDER } from '../data/initialData';
 import { getDisplayTeamLabel } from '../logic/adminFlowLogic';
@@ -450,6 +451,8 @@ export const Game13AmphitheaterDisplay: React.FC<Game13AmphitheaterDisplayProps>
                 {round.questionText || round.title}
               </h1>
             )}
+
+            <Game1TurnOrderStrip round={round} teams={teams} size="lg" />
 
             <div className="flex flex-wrap items-center gap-3 text-xs xl:text-sm font-bold text-[#F6C76A]/95">
               <span>เปิดเรียงจาก #12 ➔ #1 บนมือถือ · ถูก +100 ฿ (เปิด #1 +500 ฿) · ผิด -1 🔥 และปิดประตูกลับ</span>

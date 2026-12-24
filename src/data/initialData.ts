@@ -251,7 +251,7 @@ export const DEFAULT_PRESETS: QuestionPreset[] = [
     inputMode: 'MODE_A_CHOICE',
     eightDoorsSubRound: 'SUB1_SURVIVAL',
     title: 'ห้อง 1 · โถงประตู 12 บาน · ข้อที่ 1 (เป้าหมาย #1–#5)',
-    subtitle: 'วนคิวต่อเนื่อง Team 1 ➔ 2 ➔ 3 ➔ 4 (สูงสุด 8 เทิร์น) — หาประตูเป้าหมาย #1–#5 (+200 ฿, +1 🔥) · พลาด -1 🔥',
+    subtitle: 'เรียงคิว Team 1 ➔ 2 ➔ 3 ➔ 4 สองรอบ — หาประตูเป้าหมาย #1–#5 (+200 ฿, +1 🔥) · พลาด -1 🔥',
     questionText: 'สาเหตุยอดฮิตที่ทำให้มาเรียน / มานัดสายที่สุด',
     choiceCount: 12,
     choices: [
@@ -280,7 +280,7 @@ export const DEFAULT_PRESETS: QuestionPreset[] = [
     inputMode: 'MODE_A_CHOICE',
     eightDoorsSubRound: 'SUB2_SNAKE_DRAFT',
     title: 'ห้อง 1 · โถงประตู 12 บาน · ข้อที่ 2 (เป้าหมาย #3–#7)',
-    subtitle: 'วนคิวต่อเนื่องจากข้อ 1 (สูงสุด 8 เทิร์น) — หาประตูเป้าหมาย #3–#7 (+200 ฿, +1 🔥) · ระวัง #1–#2 และ #8–#12 คือกับดัก!',
+    subtitle: 'เรียงคิว Team 4 ➔ 3 ➔ 2 ➔ 1 สองรอบ — หาประตูเป้าหมาย #3–#7 (+200 ฿, +1 🔥) · ระวัง #1–#2 และ #8–#12 คือกับดัก!',
     questionText: 'พฤติกรรมที่เกิดขึ้นบ่อยที่สุดเวลาไปกินบุฟเฟ่ต์กับเพื่อน',
     choiceCount: 12,
     choices: [
@@ -309,7 +309,7 @@ export const DEFAULT_PRESETS: QuestionPreset[] = [
     inputMode: 'MODE_A_CHOICE',
     eightDoorsSubRound: 'SUB3_POLARITY',
     title: 'ห้อง 1 · โถงประตู 12 บาน · ข้อที่ 3 (Final #12 ➔ #1)',
-    subtitle: 'วนคิวต่อเนื่องจากข้อ 2 — เปิดประตูออนไลน์เรียงจากอันดับน้อยสุดไปมากสุด (#12 ➔ #1) · ผิดลำดับประตูปิดกลับและเสีย -1 🔥',
+    subtitle: 'สุ่มลำดับทีมใหม่ทุกรอบ — เปิดประตูออนไลน์เรียงจากอันดับน้อยสุดไปมากสุด (#12 ➔ #1) · ผิดลำดับประตูปิดกลับและเสีย -1 🔥',
     questionText: 'แอปพลิเคชันที่เปิดใช้งานบ่อยที่สุดในชีวิตประจำวัน',
     choiceCount: 12,
     choices: [

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { Game1TurnOrderStrip } from '../Game1TurnOrderStrip';
 import { ChevronDown, ChevronUp, DoorOpen, EyeOff, Gavel, Lock, Map, RotateCcw, Shuffle, Unlock, Zap } from 'lucide-react';
 import { useGame } from '../../context/GameContext';
 import { getSuggestedSafeRange, TEAM_ORDER } from '../../data/initialData';
@@ -320,20 +321,20 @@ export const Game1DoorsWorkspace: React.FC<Game1DoorsWorkspaceProps> = ({
                       {
                         sub: 'SUB1_SURVIVAL' as EightDoorsSubRound,
                         tag: 'ข้อที่ 1 (Top 5)',
-                        title: 'Cyclic Turn 1→2→3→4 (#1–#5)',
+                        title: 'ลำดับ 1→2→3→4 สองรอบ (#1–#5)',
                         subText: 'ถูก +200 ฿, +1 🔥 / พลาด -1 🔥 / 7 กับดัก -200 ฿ ทุกทีม',
                       },
                       {
                         sub: 'SUB2_SNAKE_DRAFT' as EightDoorsSubRound,
                         tag: 'ข้อที่ 2 (Middle 5)',
-                        title: 'Cyclic Continue (#3–#7)',
-                        subText: 'เริ่มต่อจากทีมถัดไป! ระวัง #1–#2 คือกับดัก',
+                        title: 'ลำดับ 4→3→2→1 สองรอบ (#3–#7)',
+                        subText: 'เริ่มที่ทีม 4 เสมอ! ระวัง #1–#2 คือกับดัก',
                       },
                       {
                         sub: 'SUB3_POLARITY' as EightDoorsSubRound,
                         tag: 'ข้อที่ 3 (Final Online)',
                         title: 'Sequential #12 ➔ #1 (เล่นบนมือถือ)',
-                        subText: 'เริ่มต่อจากทีมถัดไป! เล่นครบ 3 รอบ หรือเหลือประตู 2 บาน • คบเพลิงหมด (0 🔥) ตายทันที!',
+                        subText: 'สุ่มลำดับทุกรอบ! เล่นครบ 3 รอบ หรือเหลือประตู 2 บาน • คบเพลิงหมด (0 🔥) ตายทันที!',
                       },
                     ] as const
                   ).map((item) => {
@@ -410,7 +411,7 @@ export const Game1DoorsWorkspace: React.FC<Game1DoorsWorkspaceProps> = ({
                   </span>
                   {questionNum < 3 ? (
                     <span className="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-700 text-slate-200 font-bold">
-                      เทิร์น {Math.min(snakeIdx + 1, 8)}/8 • เจอเป้า {openedTargetsCount}/5 • กับดัก {openedTrapsCount}/7
+                      เทิร์น {Math.min(snakeIdx + 1, snakeOrder.length)}/{snakeOrder.length} • เจอเป้า {openedTargetsCount}/5 • กับดัก {openedTrapsCount}/7
                     </span>
                   ) : (
                     <span className="px-2.5 py-1 rounded-lg bg-emerald-950 border border-emerald-500/40 text-emerald-200 font-bold">
@@ -418,6 +419,7 @@ export const Game1DoorsWorkspace: React.FC<Game1DoorsWorkspaceProps> = ({
                     </span>
                   )}
                 </div>
+                <Game1TurnOrderStrip round={round} teams={teams} />
                 {activeTurnTeamId && (
                   <span className="px-3 py-1 rounded-lg bg-emerald-500/20 border border-emerald-400 text-emerald-200 font-black">
                     🎯 คิวปัจจุบัน: Team {teams[activeTurnTeamId]?.number} ({teams[activeTurnTeamId]?.name})
@@ -1267,7 +1269,7 @@ export const Game1DoorsWorkspace: React.FC<Game1DoorsWorkspaceProps> = ({
                   </span>
                   {questionNum < 3 ? (
                     <span className="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-700 text-slate-200 font-bold">
-                      เทิร์น {Math.min(snakeIdx + 1, 8)}/8 • เจอเป้า {openedTargetsCount}/5 • กับดัก {openedTrapsCount}/7
+                      เทิร์น {Math.min(snakeIdx + 1, snakeOrder.length)}/{snakeOrder.length} • เจอเป้า {openedTargetsCount}/5 • กับดัก {openedTrapsCount}/7
                     </span>
                   ) : (
                     <span className="px-2.5 py-1 rounded-lg bg-emerald-950 border border-emerald-500/40 text-emerald-200 font-bold">
@@ -1275,6 +1277,7 @@ export const Game1DoorsWorkspace: React.FC<Game1DoorsWorkspaceProps> = ({
                     </span>
                   )}
                 </div>
+                <Game1TurnOrderStrip round={round} teams={teams} />
                 {activeTurnTeamId && (
                   <span className="px-3 py-1 rounded-lg bg-emerald-500/20 border border-emerald-400 text-emerald-200 font-black">
                     🎯 คิวปัจจุบัน: Team {teams[activeTurnTeamId]?.number} ({teams[activeTurnTeamId]?.name})

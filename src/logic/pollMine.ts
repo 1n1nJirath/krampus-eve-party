@@ -16,6 +16,7 @@ export const POLL_MINE_TARGET_REWARD = 200;
 export const POLL_MINE_ALL_TRAPS_PENALTY = -200;
 export const POLL_MINE_REVIVAL_COST = 500;
 export const POLL_MINE_REVIVAL_TORCHES = 2;
+export const POLL_MINE_Q1_Q2_ROUNDS = 2;
 export const POLL_MINE_Q3_MAX_ROUNDS = 3;
 
 export function getPollMineActiveTeams(teams: Record<TeamId, Team>): TeamId[] {
@@ -23,34 +24,65 @@ export function getPollMineActiveTeams(teams: Record<TeamId, Team>): TeamId[] {
   return reg.length >= 2 ? reg : [...TEAM_ORDER];
 }
 
-export function buildPollMineCyclicOrder(
+function shuffle<T>(items: T[]): T[] {
+  const out = [...items];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+
+/**
+ * Random turn order for 1.3, round after round. No team keeps the same place in two rounds, and the
+ * team that closes a round never opens the next one.
+ */
+function buildShuffledRounds(active: TeamId[], roundCount: number): TeamId[] {
+  // With two teams those rules can't both hold for three rounds, so they simply alternate
+  if (active.length < 3) {
+    const first = shuffle(active);
+    return Array.from({ length: roundCount }, () => first).flat();
+  }
+  for (;;) {
+    const rounds: TeamId[][] = [shuffle(active)];
+    for (let tries = 0; rounds.length < roundCount && tries < 100; tries++) {
+      const candidate = shuffle(active);
+      const previous = rounds[rounds.length - 1];
+      if (
+        candidate[0] !== previous[previous.length - 1] &&
+        candidate.every((tid, place) => rounds.every((r) => r[place] !== tid))
+      ) {
+        rounds.push(candidate);
+      }
+    }
+    if (rounds.length === roundCount) return rounds.flat();
+  }
+}
+
+/** Every turn of a question in order: 1.1 is 1-2-3-4 twice, 1.2 is 4-3-2-1 twice, 1.3 is random. */
+export function buildPollMineTurnOrder(
   teams: Record<TeamId, Team>,
-  questionNumber: 1 | 2 | 3,
-  startTeamIndex: number = 0
+  questionNumber: 1 | 2 | 3
 ): TeamId[] {
   const active = getPollMineActiveTeams(teams);
-  if (active.length === 0) return [];
-  const start = ((startTeamIndex % active.length) + active.length) % active.length;
-  if (questionNumber === 3) {
-    // Q3: Continuous cyclic base order 1 -> 2 -> 3 -> 4 (pointer starts at startTeamIndex)
-    return [...active];
-  }
-  // Q1 & Q2: Continuous cyclic 8 turns starting from carried-over startTeamIndex
-  const turns: TeamId[] = [];
-  for (let i = 0; i < 8; i++) {
-    turns.push(active[(start + i) % active.length]);
-  }
-  return turns;
+  if (questionNumber === 3) return buildShuffledRounds(active, POLL_MINE_Q3_MAX_ROUNDS);
+  const oneRound = questionNumber === 2 ? [...active].reverse() : active;
+  return Array.from({ length: POLL_MINE_Q1_Q2_ROUNDS }, () => oneRound).flat();
+}
+
+/** Splits a question's turns into rounds in which every team plays once. */
+export function getPollMineTurnRounds(order: TeamId[]): TeamId[][] {
+  const perRound = new Set(order).size;
+  const rounds: TeamId[][] = [];
+  for (let i = 0; i < order.length; i += perRound) rounds.push(order.slice(i, i + perRound));
+  return rounds;
 }
 
 /**
  * A question loaded straight from the question bank arrives without a turn queue. Without one, neither
- * the players nor the Host can open a door, so build the queue here and carry the turn over from `prev`.
+ * the players nor the Host can open a door, so build the queue here.
  */
-export function ensurePollMineTurnOrder(
-  prev: KrampusGameState,
-  next: KrampusGameState
-): KrampusGameState {
+export function ensurePollMineTurnOrder(next: KrampusGameState): KrampusGameState {
   const r = next.round;
   const questionNumber =
     r.eightDoorsSubRound === 'SUB1_SURVIVAL'
@@ -70,19 +102,12 @@ export function ensurePollMineTurnOrder(
   ) {
     return next;
   }
-  const activeCount = Math.max(1, getPollMineActiveTeams(next.teams).length);
-  const carried =
-    r.nextTurnTeamIndex ??
-    (prev.round.gameStage === 'POLL_MINE' ? prev.round.nextTurnTeamIndex : undefined) ??
-    0;
-  const startTurnIdx = carried % activeCount;
   return {
     ...next,
     round: {
       ...r,
-      snakeDraftOrder: buildPollMineCyclicOrder(next.teams, questionNumber, startTurnIdx),
-      snakeDraftIndex: questionNumber === 3 ? startTurnIdx : 0,
-      nextTurnTeamIndex: startTurnIdx,
+      snakeDraftOrder: buildPollMineTurnOrder(next.teams, questionNumber),
+      snakeDraftIndex: 0,
       pollMineTurnPhase: r.pollMineTurnPhase ?? 'PICKING',
       pollMineExpectedRank: questionNumber === 3 ? r.pollMineExpectedRank ?? 12 : undefined,
       pollMineEliminatedTeams: questionNumber === 3 ? r.pollMineEliminatedTeams ?? [] : undefined,
@@ -107,15 +132,6 @@ export function getPollMinePickBlockReason(round: RoundConfig): string | null {
   if (round.status === 'LOCKED') return 'เวลาหยุดอยู่ เริ่มจับเวลาต่อก่อน จึงจะเลือกแทนได้';
   if (round.status !== 'ACTIVE') return 'ข้อนี้เฉลยแล้ว';
   return null;
-}
-
-/** Backwards-compatible alias */
-export function buildPollMineSnakeOrder(
-  teams: Record<TeamId, Team>,
-  questionNumber: 1 | 2 | 3,
-  startTeamIndex: number = 0
-): TeamId[] {
-  return buildPollMineCyclicOrder(teams, questionNumber, startTeamIndex);
 }
 
 export function getPollMineTargetRange(subRound: EightDoorsSubRound): { min: number; max: number } {
@@ -169,12 +185,7 @@ export function startPollMineQuestion(
       : questionNumber === 2
       ? 'SUB2_SNAKE_DRAFT'
       : 'SUB3_POLARITY';
-  const active = getPollMineActiveTeams(next.teams);
-  const startTurnIdx =
-    questionNumber === 1
-      ? 0
-      : ((next.round.nextTurnTeamIndex ?? 0) % Math.max(1, active.length));
-  const order = buildPollMineCyclicOrder(next.teams, questionNumber, startTurnIdx);
+  const order = buildPollMineTurnOrder(next.teams, questionNumber);
   const { min, max } = getPollMineTargetRange(subRound);
   const cleanChoices = choices.slice(0, 12).map((c) => ({ ...c, isOpened: false }));
 
@@ -203,11 +214,10 @@ export function startPollMineQuestion(
     safeRankMin: min,
     safeRankMax: max,
     snakeDraftOrder: order,
-    snakeDraftIndex: questionNumber === 3 ? startTurnIdx : 0,
+    snakeDraftIndex: 0,
     snakeDraftPicks: [],
     doorRevealMode: 'instant',
     lastOpenedDoorKey: null,
-    nextTurnTeamIndex: startTurnIdx,
     pollMineExpectedRank: questionNumber === 3 ? 12 : undefined,
     pollMineEliminatedTeams: questionNumber === 3 ? [] : undefined,
     pollMineTrapExhausted: false,
@@ -251,19 +261,19 @@ export function getPollMineWinner(state: KrampusGameState): TeamId {
   })[0];
 }
 
-function advanceQ3TurnIndex(
+/** The next 1.3 turn whose team is still in, or null when all rounds are played. */
+function findNextQ3TurnIndex(
   order: TeamId[],
   currentIdx: number,
   eliminated: Set<TeamId>
-): number {
-  const len = order.length;
-  for (let offset = 1; offset <= len; offset++) {
-    const candidateIdx = (currentIdx + offset) % len;
-    if (!eliminated.has(order[candidateIdx])) {
-      return candidateIdx;
-    }
-  }
-  return currentIdx;
+): number | null {
+  const next = order.findIndex((tid, i) => i > currentIdx && !eliminated.has(tid));
+  return next === -1 ? null : next;
+}
+
+/** The question's turn queue. States always carry one; an empty queue means nobody can pick. */
+function getTurnOrder(round: RoundConfig): TeamId[] {
+  return round.snakeDraftOrder ?? [];
 }
 
 /**
@@ -286,16 +296,9 @@ export function applyPollMinePick(
   }
 
   const subRound = r.eightDoorsSubRound || 'SUB1_SURVIVAL';
-  const active = getPollMineActiveTeams(state.teams);
-  const order = r.snakeDraftOrder && r.snakeDraftOrder.length > 0
-    ? r.snakeDraftOrder
-    : buildPollMineCyclicOrder(
-        state.teams,
-        subRound === 'SUB2_SNAKE_DRAFT' ? 2 : subRound === 'SUB3_POLARITY' ? 3 : 1,
-        r.nextTurnTeamIndex ?? 0
-      );
+  const order = getTurnOrder(r);
   const idx = r.snakeDraftIndex ?? 0;
-  const activeTid = order[idx % order.length];
+  const activeTid = order[idx];
   if (activeTid !== teamId) {
     return { applied: false, nextState: state };
   }
@@ -304,8 +307,6 @@ export function applyPollMinePick(
   const nr = next.round;
   const team = next.teams[teamId];
   const turnSec = nr.durationSeconds || 90;
-  const currentTeamPos = Math.max(0, active.indexOf(teamId));
-  const nextCyclicTeamIdx = (currentTeamPos + 1) % Math.max(1, active.length);
 
   // -------------------------------------------------------------------------
   // QUESTION 3 (FINAL ROUND): Sequential #12 -> #1 (Online via /play)
@@ -351,16 +352,12 @@ export function applyPollMinePick(
       applied: true,
     });
     nr.snakeDraftPicks = q3Picks;
-    const maxQ3Turns = POLL_MINE_Q3_MAX_ROUNDS * Math.max(1, order.length);
-    const reachedQ3RoundCap = q3Picks.length >= maxQ3Turns;
 
     if (isExactMatch && door) {
       // Exact match: door stays open with big #rank & opening team avatar, pause in AWAITING_NEXT_TURN
       nr.choices[doorIdx] = { ...door, isOpened: true, openedByTeamId: teamId };
       nr.lastOpenedDoorKey = door.key;
       nr.pollMineExpectedRank = expectedRank - 1;
-      const nextQ3Idx = advanceQ3TurnIndex(order, idx, eliminated);
-      nr.nextTurnTeamIndex = nextQ3Idx;
       nr.pollMineLastTurnOutcome = {
         teamId,
         doorIndex: doorIdx,
@@ -386,7 +383,7 @@ export function applyPollMinePick(
         door.rank === 1 ||
         nr.pollMineExpectedRank < 1 ||
         remainingDoors <= 2 ||
-        reachedQ3RoundCap;
+        findNextQ3TurnIndex(order, idx, eliminated) === null;
       nr.pollMineTurnPhase = 'AWAITING_NEXT_TURN';
       nr.pollMineActiveRevealDoorKey = door.key;
       nr.pollMinePendingQuestionEnd = questionEnded;
@@ -416,8 +413,6 @@ export function applyPollMinePick(
       wasEliminated = true;
     }
 
-    const nextQ3Idx = advanceQ3TurnIndex(order, idx, eliminated);
-    nr.nextTurnTeamIndex = nextQ3Idx;
     nr.lastOpenedDoorKey = door?.key ?? null;
     nr.pollMineLastTurnOutcome = {
       teamId,
@@ -446,8 +441,9 @@ export function applyPollMinePick(
         : `❌ ผิดลำดับ! -1 🔥`,
     };
 
-    const survivors = order.filter((tid) => !eliminated.has(tid));
-    const questionEnded = survivors.length <= 1 || reachedQ3RoundCap;
+    const survivors = [...new Set(order)].filter((tid) => !eliminated.has(tid));
+    const questionEnded =
+      survivors.length <= 1 || findNextQ3TurnIndex(order, idx, eliminated) === null;
     nr.pollMineTurnPhase = 'AWAITING_NEXT_TURN';
     nr.pollMineActiveRevealDoorKey = door?.key ?? null;
     nr.pollMinePendingQuestionEnd = questionEnded;
@@ -456,13 +452,13 @@ export function applyPollMinePick(
     nr.timerEndAt = null;
     nr.timerRemainingMs = 0;
     if (questionEnded) {
-      nr.pollMineWinnerTeamId = survivors[0] ?? getPollMineWinner(next);
+      nr.pollMineWinnerTeamId = getPollMineWinner(next);
     }
     return { applied: true, nextState: next };
   }
 
   // -------------------------------------------------------------------------
-  // QUESTIONS 1 & 2 (Top 5 / Middle 5, Snake Draft 8 turns)
+  // QUESTIONS 1 & 2 (Top 5 / Middle 5, two rounds)
   // -------------------------------------------------------------------------
   if (idx >= order.length) {
     return { applied: false, nextState: state };
@@ -530,7 +526,6 @@ export function applyPollMinePick(
     }
   }
 
-  nr.nextTurnTeamIndex = nextCyclicTeamIdx;
   nr.pollMineLastFeedback = {
     teamId,
     doorKey: door?.key || null,
@@ -619,19 +614,12 @@ export function resolveGame1TurnTimeout(
     return { applied: false, nextState: state };
   }
   const subRound = r.eightDoorsSubRound || 'SUB1_SURVIVAL';
-  const order =
-    r.snakeDraftOrder && r.snakeDraftOrder.length > 0
-      ? r.snakeDraftOrder
-      : buildPollMineCyclicOrder(
-          state.teams,
-          subRound === 'SUB2_SNAKE_DRAFT' ? 2 : subRound === 'SUB3_POLARITY' ? 3 : 1,
-          r.nextTurnTeamIndex ?? 0
-        );
+  const order = getTurnOrder(r);
   if (order.length === 0) {
     return { applied: false, nextState: state };
   }
   const idx = r.snakeDraftIndex ?? 0;
-  const activeTid = order[idx % order.length];
+  const activeTid = order[idx];
   if (!activeTid) {
     return { applied: false, nextState: state };
   }
@@ -652,13 +640,7 @@ export function advancePollMineNextTurn(
   const next = cloneGameState(state);
   const nr = next.round;
   const subRound = nr.eightDoorsSubRound || 'SUB1_SURVIVAL';
-  const order = nr.snakeDraftOrder && nr.snakeDraftOrder.length > 0
-    ? nr.snakeDraftOrder
-    : buildPollMineCyclicOrder(
-        next.teams,
-        subRound === 'SUB2_SNAKE_DRAFT' ? 2 : subRound === 'SUB3_POLARITY' ? 3 : 1,
-        nr.nextTurnTeamIndex ?? 0
-      );
+  const order = getTurnOrder(r);
   const idx = nr.snakeDraftIndex ?? 0;
   const turnSec = nr.durationSeconds || 90;
 
@@ -682,9 +664,7 @@ export function advancePollMineNextTurn(
 
   if (subRound === 'SUB3_POLARITY') {
     const eliminated = new Set<TeamId>(nr.pollMineEliminatedTeams || []);
-    const nextQ3Idx = advanceQ3TurnIndex(order, idx, eliminated);
-    nr.snakeDraftIndex = nextQ3Idx;
-    nr.nextTurnTeamIndex = nextQ3Idx;
+    nr.snakeDraftIndex = findNextQ3TurnIndex(order, idx, eliminated) ?? idx;
   } else {
     nr.snakeDraftIndex = idx + 1;
   }

@@ -119,6 +119,8 @@ export function buildSnakeDraftOrder(
 export function applyBailoutToState(next: KrampusGameState, tid: TeamId, now: number): boolean {
   const team = next.teams?.[tid];
   if (!team || team.shields > 0) return false;
+  // Running out of torches in 1.3 is final, so never charge a team that stays out anyway
+  if (next.round.pollMineEliminatedTeams?.includes(tid)) return false;
   const prevBalances = {
     team1: next.teams.team1.coins,
     team2: next.teams.team2.coins,
