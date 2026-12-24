@@ -1,4 +1,4 @@
-import { ROOM2_PART_NAMES, STAIRS_LABEL, getRoom4Label } from '../logic/stageNames';
+import { FINALE, ROOM2_PART_NAMES, STAIRS_LABEL, getRoom4Label } from '../logic/stageNames';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { getPollMineTargetText, isPollMineWaitMode } from '../logic/pollMine';
 import { FUNNY_TEAM_NAMES } from '../data/teamNames';
@@ -32,6 +32,7 @@ import {
   getSuggestedSafeRange,
 } from '../data/initialData';
 import {
+  computeFinaleSharedRanking,
   computeTeamRoundCoinDelta,
   getAnswerOutcomeFeedbackStyle,
   getDisplayTeamLabel,
@@ -518,9 +519,15 @@ export const TeamController: React.FC = () => {
 
   const teamRank = useMemo(() => {
     if (!selectedTeamId) return 1;
+    if (state.round.gameStage === 'FINALE') {
+      // Coins are spent on the staircase, so the finale ranks teams by the race. Stay quiet
+      // until the projector has announced everyone.
+      if ((state.round.finaleRevealStep ?? 0) < 4) return null;
+      return computeFinaleSharedRanking(state).find((e) => e.team.id === selectedTeamId)?.rank ?? null;
+    }
     const sorted = TEAM_ORDER.map((id) => teams[id]).sort((a, b) => b.coins - a.coins);
     return sorted.findIndex((t) => t.id === selectedTeamId) + 1;
-  }, [teams, selectedTeamId]);
+  }, [state, teams, selectedTeamId]);
 
   // Derive pending actions & submission lock state for reliable optimistic UI + 2s ACK/Retry
   const allPendingActions = useMemo(() => Object.values(pendingActions), [pendingActions]);
@@ -1168,9 +1175,9 @@ export const TeamController: React.FC = () => {
                 <span className="text-xs font-manor-display font-bold kp-hl">
                   {getDisplayTeamLabel(team, selectedTeamId)}
                 </span>
-                {(round.gameStage === 'LOBBY' || round.gameStage === 'FINALE') && (
+                {(round.gameStage === 'LOBBY' || round.gameStage === 'FINALE') && teamRank !== null && (
                   <span className="kp-tag px-2 py-0.2 text-[11px] font-bold">
-                    อันดับ #{teamRank}
+                    อันดับ {teamRank}
                   </span>
                 )}
               </div>
@@ -1314,7 +1321,7 @@ export const TeamController: React.FC = () => {
               onClick={requestManualSync}
               className="kp-btn px-3 py-1.5 font-black shrink-0"
             >
-              Reconnect / Sync
+              ลองใหม่
             </button>
           </div>
         )}
@@ -1345,6 +1352,28 @@ export const TeamController: React.FC = () => {
                   : ''}
               </span>
             </div>
+          </div>
+        )}
+
+        {round.gameStage === 'FINALE' && (
+          <div className="kp-board my-auto flex flex-col items-center px-7 py-9 gap-3 text-center">
+            <RoomIcon name={teamRank === 1 ? 'crown' : 'horns'} />
+            <div className="text-sm font-black kp-dim">{FINALE}</div>
+            <h3
+              className="kp-h text-2xl kp-hl"
+              style={{ textWrap: 'balance' }}
+            >
+              {teamRank === null
+                ? 'ดูบนจอใหญ่สิ ใครจะร่วงก่อนน้า~'
+                : teamRank === 1
+                ? 'ก็ได้... บัลลังก์นี้เป็นของพวกเจ้า'
+                : `พวกเจ้าได้อันดับ ${teamRank}`}
+            </h3>
+            {teamRank !== null && (
+              <p className="text-sm font-bold kp-ink">
+                {teamRank === 1 ? 'อย่าเพิ่งนั่งเพลินล่ะ ปีหน้าข้าจะมาเอาคืน~' : 'ปีหน้าค่อยมาดื้อกันใหม่นะ~'}
+              </p>
+            )}
           </div>
         )}
 
@@ -1598,6 +1627,7 @@ export const TeamController: React.FC = () => {
             ALREADY SUBMITTED STATE + UNIVERSAL REVEAL OUTCOME FEEDBACK
         ========================================================== */}
         {round.status !== 'IDLE' &&
+          round.gameStage !== 'FINALE' &&
           round.inputMode !== 'MODE_C_BUZZER' &&
           !(round.gameStage === 'TRIVIA_MURDER' && round.lastMan) &&
           mySubmission && (() => {
@@ -2233,6 +2263,7 @@ export const TeamController: React.FC = () => {
             STANDARD MODE A: MULTIPLE CHOICE CONTROLLER (e.g. Trivia Murder Party)
         ========================================================== */}
         {round.status !== 'IDLE' &&
+          round.gameStage !== 'FINALE' &&
           round.inputMode === 'MODE_A_CHOICE' &&
           !isEightDoorsGame &&
           !(round.gameStage === 'TRIVIA_MURDER' && round.lastMan) &&
@@ -5371,10 +5402,10 @@ export const TeamController: React.FC = () => {
         createPortal(
           (() => {
             const rulesInfo = getPlayerRulesForRound(round);
-            const goalLine = rulesInfo.goal || 'ร่วมมือกันในทีมเพื่อทำคะแนนและเอาตัวรอดในเกมนี้';
+            const goalLine = rulesInfo.goal || 'ช่วยกันเอาตัวรอดจากห้องนี้ให้ได้ล่ะ~';
             const howToPlayLines = Array.isArray(rulesInfo.howToPlay) ? rulesInfo.howToPlay : [];
             const penaltyLine =
-              rulesInfo.penalty || 'หากตอบผิดหรือหมดเวลาจะเสียโอกาส/โดนบทลงโทษตามกติกาของด่าน';
+              rulesInfo.penalty || 'ตอบผิดหรือหมดเวลา ข้าไม่ปล่อยไว้แน่~';
             return (
               <div
                 role="dialog"
