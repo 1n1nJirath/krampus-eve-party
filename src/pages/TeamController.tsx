@@ -3427,12 +3427,12 @@ export const TeamController: React.FC = () => {
                           <p className="text-sm font-bold text-[#FFF6EA]">
                             {roundScore.isPerfect
                               ? 'ถูกหมดเลยรึ... ชิ เอาเงินไป!'
-                              : `ถูก ${roundScore.correctCount} จาก ${tf.revealSlots.length} ช่อง`}
+                              : `ถูก ${roundScore.correctCount} ช่อง ผิด ${roundScore.wrongCount} ช่อง`}
                           </p>
                         )}
                         {isRevealed && isHolding && (
                           <p className="text-sm font-bold text-[#FFF6EA]">
-                            {roundScore.isPerfect
+                            {roundScore.holdingReward > 0
                               ? 'จำแม่นนี่ ข้าให้รางวัล~'
                               : roundScore.isHoldingCursed
                               ? '💀 ผิดเกิน 3 ช่อง โดนข้าสาป! ห้องสุดท้ายเริ่มด้วย 2 ❤️'

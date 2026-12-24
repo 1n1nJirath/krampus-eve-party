@@ -460,14 +460,14 @@ export function getPlayerRulesForRound(round: RoundConfig): PlayerRulesSpec {
     return {
       badge: 'ห้อง 3 · โรงงานของเล่น',
       title: 'ของเล่นข้าปนกันหมดแล้ว~',
-      goal: 'เรียงของ 12 ชิ้นให้ถูกลำดับ ข้าให้ช่องละ 50 ฿ ถูกครบ 12 ช่อง ข้าให้ 800 ฿ ไปเลย',
+      goal: 'เรียงของ 12 ชิ้นให้ถูกลำดับ ถูกข้าให้ช่องละ 50 ฿ ผิดข้าหักช่องละ 100 ฿ ถ้าถูกครบ 12 ช่อง เอาไปเลย 800 ฿',
       howToPlay: [
         '🧩 ทีมเรียง เลือกของขวัญมาหนึ่งกล่อง แล้วไปเรียงหน้าเวทีให้เสร็จก่อนหมดเวลา',
         '🃏 ทีมถือคำตอบ มีเวลาจำ 60 วิ แล้วคอยบอกทีมเรียง ใบไหนเป็นตัวป่วน ข้าให้เห็นแค่ตัวเลข ชื่อต้องเดาเอาเอง~',
         '😈 ทีมแกล้ง ดับไฟนาฬิกาได้ทีมละครั้ง ครั้งละ 20 วิ แต่นาทีสุดท้ายข้าไม่ให้กดแล้ว',
         '📱 ทีมแกล้งแอบเรียงในมือถือไปด้วยได้ ถูกครบ 12 ช่อง ข้าให้ 400 ฿ ผิดแม้แต่ช่องเดียวก็อด~',
       ],
-      penalty: 'ถูกครบ ทีมถือคำตอบได้ด้วย 300 ฿ แต่ถ้าผิดเกิน 3 ช่อง ข้าจะสาปทีมถือคำตอบ ให้เริ่มห้องสุดท้ายด้วยหัวใจแค่ 2 ดวง!',
+      penalty: 'ทีมถือคำตอบไม่โดนหักเงิน ถ้าทีมเรียงผิดไม่เกิน 2 ช่อง ข้าให้ 300 ฿ แต่ถ้าผิดเกิน 3 ช่อง โดนข้าสาป เริ่มห้องสุดท้ายด้วยหัวใจแค่ 2 ดวง!',
     };
   }
 
@@ -659,7 +659,7 @@ export function computeTeamRoundCoinDelta(
     const pair = tf.pairings[tf.roundIndex - 1];
     if (!pair) return 0;
     const score = getToyFactoryRoundScore(tf.revealSlots);
-    if (teamId === pair.sortingTeamId) return score.sortingReward;
+    if (teamId === pair.sortingTeamId) return score.sortingDelta;
     if (teamId === pair.holdingTeamId) return score.holdingReward;
     return tf.saboteurSubmissions?.[teamId]?.rewardCoins ?? 0;
   }

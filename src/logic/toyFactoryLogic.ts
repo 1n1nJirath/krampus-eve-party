@@ -21,7 +21,9 @@ export const GAME3_SECRET_TIME_CUT_MS = 10000;
 export const GAME3_BLACKOUT_LOCKOUT_SECONDS = 60;
 export const GAME3_MAX_REWARD = 800;
 export const GAME3_REWARD_PER_CORRECT_SLOT = 50;
+export const GAME3_PENALTY_PER_WRONG_SLOT = 100;
 export const GAME3_HOLDING_REWARD = 300;
+export const GAME3_MAX_WRONG_FOR_HOLDING_REWARD = 2;
 export const GAME3_MAX_WRONG_WITHOUT_CURSE = 3;
 export const GAME3_SABOTEUR_CO_SORT_REWARD = Math.floor(GAME3_MAX_REWARD * 0.5); // +400 ฿ (all-or-nothing 12/12)
 
@@ -534,12 +536,16 @@ export interface ToyFactoryRoundScore {
   /** Slots the Host has not marked yet; the round cannot be paid out until this is 0 */
   unjudgedCount: number;
   isPerfect: boolean;
-  sortingReward: number;
+  /** Coins won or lost by the sorting team; negative when the wrong slots cost more than the correct ones earn */
+  sortingDelta: number;
   holdingReward: number;
   isHoldingCursed: boolean;
 }
 
-/** Game 3 pay-out: every correct slot earns money, nothing is taken for wrong ones. */
+/**
+ * Game 3 pay-out. The sorting team earns money for each correct slot and loses money for each
+ * wrong one. The holding team is paid when at most 2 slots are wrong and never loses money.
+ */
 export function getToyFactoryRoundScore(slots: ToyFactoryRevealSlot[]): ToyFactoryRoundScore {
   const correctCount = slots.filter((s) => s.verdict === 'CORRECT').length;
   const wrongCount = slots.filter((s) => s.verdict === 'WRONG').length;
@@ -549,8 +555,13 @@ export function getToyFactoryRoundScore(slots: ToyFactoryRevealSlot[]): ToyFacto
     wrongCount,
     unjudgedCount: slots.length - correctCount - wrongCount,
     isPerfect,
-    sortingReward: isPerfect ? GAME3_MAX_REWARD : correctCount * GAME3_REWARD_PER_CORRECT_SLOT,
-    holdingReward: isPerfect ? GAME3_HOLDING_REWARD : 0,
+    sortingDelta: isPerfect
+      ? GAME3_MAX_REWARD
+      : correctCount * GAME3_REWARD_PER_CORRECT_SLOT - wrongCount * GAME3_PENALTY_PER_WRONG_SLOT,
+    holdingReward:
+      slots.length > 0 && correctCount >= slots.length - GAME3_MAX_WRONG_FOR_HOLDING_REWARD
+        ? GAME3_HOLDING_REWARD
+        : 0,
     isHoldingCursed: wrongCount > GAME3_MAX_WRONG_WITHOUT_CURSE,
   };
 }
@@ -591,7 +602,9 @@ export function applyToyFactoryFinalize(next: KrampusGameState): boolean {
   const score = getToyFactoryRoundScore(tf.revealSlots);
   if (tf.revealSlots.length === 0 || score.unjudgedCount > 0) return false;
 
-  next.teams[currentPair.sortingTeamId].coins += score.sortingReward;
+  // A penalty stops at 0 coins, and never lifts a team that is already in debt
+  const sortingTeam = next.teams[currentPair.sortingTeamId];
+  sortingTeam.coins = Math.max(Math.min(0, sortingTeam.coins), sortingTeam.coins + score.sortingDelta);
   next.teams[currentPair.holdingTeamId].coins += score.holdingReward;
   if (score.isHoldingCursed) next.teams[currentPair.holdingTeamId].toyFactoryCurse = true;
   applySaboteurCoSortRewards(next.teams, tf);
