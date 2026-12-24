@@ -17,10 +17,14 @@ import {
   getHackFrame,
   getWheelPose,
   sampleMotion,
+  PUMP_STROKES,
   WHEEL_CUES,
+  getTrickFrame,
+  type TrickFrame,
   type HackFrame,
 } from '../logic/spinMotion';
 import { soundFX } from '../utils/sound';
+import { PointerFace, PointerHunter, WheelTrick } from './WheelTrick';
 import { FilmRim, KrampusHead } from './FilmReel';
 import { getJunk, WheelHack } from './WheelHack';
 import '../styles/cinemaDraw.css';
@@ -140,6 +144,9 @@ export function getTargetRotationForWedge(wedgeIndex: number, extraSpins: number
   return extraSpins * 360 + alignDeg;
 }
 
+const strokeStyle = (trick: TrickFrame, spinMs: number) =>
+  ({ '--stroke': `${Math.round((trick.length * spinMs) / PUMP_STROKES)}ms` }) as React.CSSProperties;
+
 export const ChronoWheel12: React.FC<ChronoWheel12Props> = ({
   lastSpin,
   spinStatus,
@@ -162,6 +169,8 @@ export const ChronoWheel12: React.FC<ChronoWheel12Props> = ({
   const [showOverlayModal, setShowOverlayModal] = useState<boolean>(false);
   const [isAnimating, setIsAnimating] = useState<boolean>(false);
   const [hack, setHack] = useState<HackFrame | null>(null);
+  const [trick, setTrick] = useState<TrickFrame | null>(null);
+  const slideRef = useRef<HTMLDivElement>(null);
 
   const animFrameRef = useRef<number | null>(null);
   const layerAnimationsRef = useRef<Animation[]>([]);
@@ -196,6 +205,7 @@ export const ChronoWheel12: React.FC<ChronoWheel12Props> = ({
 
   const stopSpinMotion = () => {
     setHack(null);
+    setTrick(null);
     soundFX.stopHack();
     soundFX.stopWheel();
     if (animFrameRef.current) {
@@ -250,6 +260,14 @@ export const ChronoWheel12: React.FC<ChronoWheel12Props> = ({
       overlayTimerRef.current = null;
     }
 
+    // During a spin the wheel takes the middle of the stage; the column it leaves never moves
+    const slide = slideRef.current;
+    const column = slide?.parentElement?.getBoundingClientRect();
+    if (slide && column) {
+      const toCentre = window.innerWidth / 2 - (column.left + column.width / 2);
+      slide.style.setProperty('--to-centre', `${compact ? 0 : Math.round(toCentre)}px`);
+    }
+
     const { targetWedgeIndex, gachaEffect, lockedArrowDeg } = lastSpin;
     setSettledSpin(null);
     setShowOverlayModal(false);
@@ -260,7 +278,8 @@ export const ChronoWheel12: React.FC<ChronoWheel12Props> = ({
 
     const from = {
       rot: ((currentRotRef.current % 360) + 360) % 360,
-      arrow: currentArrowRef.current,
+      // The chase leaves the pointer a few turns ahead
+      arrow: currentArrowRef.current % 360,
     };
     const target = getTargetRotationForWedge(targetWedgeIndex);
     const totalDuration = lastSpin.durationMs || getGachaSpinDurationMs(gachaEffect);
@@ -282,6 +301,7 @@ export const ChronoWheel12: React.FC<ChronoWheel12Props> = ({
 
     const startTime = performance.now();
     let lastHack: HackFrame | null = null;
+    let lastBeat: TrickFrame['beat'] | null = null;
     const cues = [...WHEEL_CUES[gachaEffect]];
     let lastPose = { ...from, elapsed: 0 };
     soundFX.play('wheel-launch');
@@ -304,6 +324,12 @@ export const ChronoWheel12: React.FC<ChronoWheel12Props> = ({
         if (hackFrame.stage !== lastHack?.stage) soundFX.playHack(hackFrame.stage);
         lastHack = hackFrame;
         setHack(hackFrame);
+      }
+
+      const trickFrame = getTrickFrame(gachaEffect, t);
+      if (trickFrame && trickFrame.beat !== lastBeat) {
+        lastBeat = trickFrame.beat;
+        setTrick(trickFrame);
       }
 
       if (cues.length > 0 && t >= cues[0][0]) soundFX.play(cues.shift()![1]);
@@ -417,6 +443,10 @@ export const ChronoWheel12: React.FC<ChronoWheel12Props> = ({
     ? 'w-[250px] h-[250px] sm:w-[290px] sm:h-[290px]'
     : 'w-[min(100vh_-_260px,46vw)] h-[min(100vh_-_260px,46vw)] max-w-[760px] max-h-[760px]';
 
+  const spinMs = lastSpin?.durationMs || (lastSpin ? getGachaSpinDurationMs(lastSpin.gachaEffect) : 0);
+  const isPointerAwake =
+    lastSpin?.gachaEffect === 'ARROW_TROLL' || lastSpin?.gachaEffect === 'ARROW_CHASE';
+
   const heroTeam = settledTeam || turnTeam || teams.team1;
   const heroMascot = TEAM_MASCOT_MAP[heroTeam.id];
 
@@ -424,8 +454,9 @@ export const ChronoWheel12: React.FC<ChronoWheel12Props> = ({
     <div
       className={`cd relative w-full h-full flex flex-col items-center justify-center gap-3 px-4 md:px-8 py-2 overflow-hidden select-none ${
         hack ? `is-hacked is-${hack.stage}` : ''
-      }`}
+      } ${isAnimating && !compact ? 'is-spinning' : ''} ${trick ? 'is-trick' : ''}`}
     >
+      <div className="wt-dark" />
       {hack && <WheelHack frame={hack} />}
       {/* Prominent Active Spinner Banner (Issue #10: ตาใครเป็นคนจับ) */}
       {turnTeam && (
@@ -459,11 +490,11 @@ export const ChronoWheel12: React.FC<ChronoWheel12Props> = ({
         </div>
       )}
 
-      <div className="flex-1 min-h-0 w-full flex flex-col lg:flex-row items-center justify-center gap-6 lg:gap-12 overflow-hidden">
+      <div className="wt-row flex-1 min-h-0 w-full flex flex-col lg:flex-row items-center justify-center gap-6 lg:gap-12 overflow-hidden">
       {/* LEFT COLUMN: Title Header + 12-Slice Gothic Trap Wheel */}
       <div className="flex flex-col items-start justify-center gap-3 shrink-0">
         {/* Top-Left Storybook Header (Matching Reference Image 1) */}
-        <div className="flex flex-wrap items-end justify-between w-full gap-3 pl-1">
+        <div className="wt-aside flex flex-wrap items-end justify-between w-full gap-3 pl-1">
           <div>
             <div className="text-xs md:text-sm font-bold tracking-wide text-[#E7BE6A]">
               {ROOM2_PART_NAMES.CHRONO_SUB2_TRAP}
@@ -475,14 +506,36 @@ export const ChronoWheel12: React.FC<ChronoWheel12Props> = ({
         </div>
 
       {/* 12-frame film reel */}
-        <div className="relative flex items-end justify-center gap-2 max-w-full">
+        <div ref={slideRef} className="wt-slide relative flex items-end justify-center gap-2 max-w-full">
         <div
-          className={`relative ${wheelViewportClass} shrink-0 flex items-center justify-center`}
+          className={`wt-stage relative ${wheelViewportClass} shrink-0 flex items-center justify-center ${
+            trick && lastSpin ? `is-${lastSpin.gachaEffect} is-${trick.beat}` : ''
+          }`}
+          style={trick ? strokeStyle(trick, spinMs) : undefined}
         >
+          {trick && lastSpin && (
+            <WheelTrick
+              layer="behind"
+              effect={lastSpin.gachaEffect}
+              frame={trick}
+              spinMs={spinMs}
+              targetWedgeIndex={lastSpin.targetWedgeIndex}
+            />
+          )}
           {/* Reel flange */}
           <svg viewBox="0 0 400 400" className="w-full h-full overflow-visible drop-shadow-[0_18px_30px_rgba(0,0,0,0.65)]">
             <circle cx="200" cy="200" r="204" fill="#8D8576" stroke="#3B3632" strokeWidth="3" />
             <circle cx="200" cy="200" r="199" fill="#15110F" />
+            <g className="wt-bulbs">
+              {[0, 1].map((half) => (
+                <g key={half}>
+                  {Array.from({ length: 18 }, (_, i) => {
+                    const { x, y } = polarToCartesian(200, 200, 201.5, (i * 2 + half) * 10);
+                    return <circle key={i} cx={x} cy={y} r="3.4" />;
+                  })}
+                </g>
+              ))}
+            </g>
           </svg>
 
           {/* The wheel and the pointer each get their own layer, so a spin only moves finished pictures */}
@@ -498,8 +551,10 @@ export const ChronoWheel12: React.FC<ChronoWheel12Props> = ({
 
                 // Tangential outer-rim alignment: rotate(midDeg) aligns upright along the outer perimeter
                 // (since polarToCartesian measures midDeg clockwise from 12 o'clock, equivalent to standard midAngle + 90deg).
-                const bombPos = polarToCartesian(200, 200, 152, midDeg);
-                const shieldPos = polarToCartesian(200, 200, 114, midDeg);
+                // An inflated wedge has room for bigger pictures
+                const grow = 1 + Math.max(0, Math.min(1, (sliceSpan - 30) / 150)) * 0.9;
+                const bombPos = polarToCartesian(200, 200, 152 - (grow - 1) * 6, midDeg);
+                const shieldPos = polarToCartesian(200, 200, 114 - (grow - 1) * 14, midDeg);
                 const isLightSlice = palette.bg === LIGHT_SLICE;
                 const textStroke = isLightSlice ? 'rgba(233,223,201,0.9)' : 'rgba(18,13,13,0.92)';
 
@@ -515,7 +570,7 @@ export const ChronoWheel12: React.FC<ChronoWheel12Props> = ({
                       <>
                         {/* Outer Rim Row: Bomb Icon + Trap Count (Tangentially Aligned) */}
                         <g
-                          transform={`translate(${bombPos.x.toFixed(2)}, ${bombPos.y.toFixed(2)}) rotate(${midDeg.toFixed(2)})`}
+                          transform={`translate(${bombPos.x.toFixed(2)}, ${bombPos.y.toFixed(2)}) rotate(${midDeg.toFixed(2)}) scale(${grow.toFixed(3)})`}
                         >
                           <g transform="translate(-23, -11) scale(0.86)">
                             <path
@@ -551,7 +606,7 @@ export const ChronoWheel12: React.FC<ChronoWheel12Props> = ({
 
                         {/* Inner Rim Row: Shield Icon + Shield Count (Tangentially Aligned) */}
                         <g
-                          transform={`translate(${shieldPos.x.toFixed(2)}, ${shieldPos.y.toFixed(2)}) rotate(${midDeg.toFixed(2)})`}
+                          transform={`translate(${shieldPos.x.toFixed(2)}, ${shieldPos.y.toFixed(2)}) rotate(${midDeg.toFixed(2)}) scale(${grow.toFixed(3)})`}
                         >
                           <g transform="translate(-20, -9.5) scale(0.78)">
                             <path
@@ -603,6 +658,8 @@ export const ChronoWheel12: React.FC<ChronoWheel12Props> = ({
           {/* Pointer: one of Krampus's horns */}
           <div ref={arrowLayerRef} className="absolute inset-0 will-change-transform">
             <svg viewBox="0 0 400 400" className="w-full h-full overflow-visible">
+              {trick && lastSpin?.gachaEffect === 'ARROW_CHASE' && <PointerHunter beat={trick.beat} />}
+              <g className={`wt-pointer ${isPointerAwake && trick ? `is-alive is-${trick.beat}` : ''}`}>
               <path
                 d="M181 -16C184 4 191 22 200 36 209 22 216 4 219 -16z"
                 fill="#E8B64C"
@@ -616,8 +673,19 @@ export const ChronoWheel12: React.FC<ChronoWheel12Props> = ({
                 stroke="#7A4F16"
                 strokeWidth="2.5"
               />
+              {isPointerAwake && trick && <PointerFace beat={trick.beat} />}
+              </g>
             </svg>
           </div>
+          {trick && lastSpin && (
+            <WheelTrick
+              layer="front"
+              effect={lastSpin.gachaEffect}
+              frame={trick}
+              spinMs={spinMs}
+              targetWedgeIndex={lastSpin.targetWedgeIndex}
+            />
+          )}
         </div>
 
         </div>
@@ -625,7 +693,7 @@ export const ChronoWheel12: React.FC<ChronoWheel12Props> = ({
 
       {/* RIGHT COLUMN: Full-Body Character Hero + 4-Team Spin Status (NO Resource Counts on /display) */}
       {!compact && (
-        <div className="w-full max-w-md lg:max-w-lg min-w-0 cd-card flex flex-col justify-center gap-5 p-8 text-[#FFF8EE]">
+        <div className="w-full max-w-md lg:max-w-lg min-w-0 cd-card wt-aside flex flex-col justify-center gap-5 p-8 text-[#FFF8EE]">
           {/* 1. Active / Last Spin Hero with Full-Body Character Art (object-contain, no crop) */}
           <div className="flex items-center gap-4 min-w-0">
             <img

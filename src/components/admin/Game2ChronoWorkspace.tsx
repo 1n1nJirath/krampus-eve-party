@@ -615,14 +615,11 @@ export const Game2ChronoWorkspace: React.FC<Game2ChronoWorkspaceProps> = ({
                         >
                           <div className="flex items-center justify-between gap-1">
                             <span className="text-xs font-black text-amber-300">
-                              🎲 Weighted Randomizer (Auto)
-                            </span>
-                            <span className="px-1.5 py-0.5 rounded bg-amber-400 text-slate-950 font-mono text-[10px] font-black">
-                              RNG ENGINE
+                              🎲 สุ่มให้
                             </span>
                           </div>
                           <div className="text-[11px] text-slate-300 mt-1">
-                            สุ่มอัตโนมัติตามน้ำหนักความน่าจะเป็นรวม 100%
+                            ไม่ซ้ำแบบที่ออกไปแล้วในรอบนี้
                           </div>
                         </button>
 
@@ -645,7 +642,7 @@ export const Game2ChronoWorkspace: React.FC<Game2ChronoWorkspaceProps> = ({
                                   {ef.badge}
                                 </span>
                               </div>
-                              <div className="text-[11px] text-slate-400 mt-1 line-clamp-1">
+                              <div className="text-[11px] text-slate-400 mt-1">
                                 {ef.subtitle}
                               </div>
                             </button>

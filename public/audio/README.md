@@ -5,7 +5,7 @@ Everything here was arranged or synthesized for this game. Instruments are rende
 - `countdown.mp3`: the last 10 seconds of every clock, one bar per second. "Carol of the Bells" (Mykola Leontovych, 1916).
 - `time-up.mp3`: time runs out. The blast comes 0.44 s in, matching `--hit` in `src/styles/timeAlarm.css`.
 - `sfx/`: sound effects, listed in `src/utils/sound.ts`.
-  The voices in `sfx/stairs-*` and of the crowd in `sfx/bid`, `sold`, `gang-here` and `gangs-all-here` are cut, slowed down and mixed from [Teeworlds](https://github.com/teeworlds/teeworlds) (zlib license, altered here) and [Freedoom](https://github.com/freedoom/freedoom) (BSD license, altered here). Their notices are in `LICENSES.txt`.
+  The voices in `sfx/stairs-*` and `sfx/trick-*` and of the crowd in `sfx/bid`, `sold`, `gang-here` and `gangs-all-here` are cut, slowed down and mixed from [Teeworlds](https://github.com/teeworlds/teeworlds) (zlib license, altered here) and [Freedoom](https://github.com/freedoom/freedoom) (BSD license, altered here). Their notices are in `LICENSES.txt`.
 - `countdown-<room>.mp3` and `time-up-<room>.mp3`: the same two sounds in the style of each room, with the same bars and the same blast time. Doors: wood, chains and slamming doors. Cinema: an old projector and a horror organ. Toys: "Jingle Bells" (Pierpont, 1857) in a minor key on toy instruments, with steam and a bursting boiler. Gallows: Dies irae, bells and the blade. Stairs: "Carol of the Bells", running steps and Krampus. `src/logic/screenSounds.ts` picks the room; the two files without a room are for the lobby and the map.
 - `sfx/gift-*.mp3`: presents in game 3 fall, peek, are fetched by a crane, shake and burst. The three fits in `gift-shake` match `tf-fits` in `src/styles/toyFactoryDisplay.css`.
 - Phones use none of these files: `src/utils/phoneCues.ts` makes their few short tones.
@@ -33,5 +33,7 @@ Everything here was arranged or synthesized for this game. Instruments are rende
 | `auction` | Elf auction | We Wish You a Merry Christmas (traditional) in a minor key |
 | `slots` | Event reel in 2.2 | Galop infernal, the can-can (Offenbach, 1858) |
 | `podium` | Before the champion | Dies irae |
+
+`sfx/trick-*` are the slapstick of the 2.2 wheel; `sfx/trick-chase` plays the galop from Orpheus in the Underworld (Offenbach, 1858).
 
 Every other track uses the melody of its room.
