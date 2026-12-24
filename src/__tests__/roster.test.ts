@@ -27,13 +27,13 @@ describe('Roster Name+Dept+Year & Compact Sync', () => {
     expect(parsedTsv[0]).toEqual({
       teamId: 'team1',
       name: 'นายสมชาย ใจดี',
-      dept: 'เคมี',
+      dept: 'Chem',
       year: '2',
     });
     expect(parsedTsv[1]).toEqual({
       teamId: 'team2',
       name: 'นางสาวสมหญิง รักเรียน',
-      dept: 'ชีววิทยา',
+      dept: 'Biozoo',
       year: '1',
     });
 
@@ -42,7 +42,7 @@ describe('Roster Name+Dept+Year & Compact Sync', () => {
     const parsedCsv = parseRosterBulkText(csv);
     expect(parsedCsv).toHaveLength(5);
     expect(parsedCsv[0].teamId).toBe('team1');
-    expect(parsedCsv[0].name).toBe('นายสมชาย ใจดี');
+    expect(parsedCsv[0].name).toBe('สมชาย');
   });
 
   it('formats member tag as Name (Dept Year)', () => {

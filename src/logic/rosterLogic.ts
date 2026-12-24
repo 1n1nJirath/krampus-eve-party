@@ -1,4 +1,5 @@
 import { Team, TeamId, TeamMember } from '../types/game';
+import { findMemberYear, toDepartmentName } from './memberRules';
 
 export type WireTeamMember = [string, string, string]; // [name, dept, year]
 
@@ -224,8 +225,8 @@ export function parseRosterBulkText(
     rows.push({
       teamId,
       name,
-      dept: dept.trim(),
-      year: year.trim(),
+      dept: toDepartmentName(dept),
+      year: findMemberYear(year) ?? year.trim(),
     });
   }
   return rows;
@@ -234,11 +235,11 @@ export function parseRosterBulkText(
 export function buildRosterCsvTemplate(): string {
   const lines = [
     'Team,Name,Dept,Year',
-    'Team 1,นายสมชาย ใจดี,เคมี,2',
-    'Team 1,นางสาวสมหญิง รักเรียน,ชีววิทยา,1',
-    'Team 2,นายธนากร กล้าหาญ,ฟิสิกส์,3',
-    'Team 3,นางสาวปิยะดา ใฝ่ดี,คณิตศาสตร์,2',
-    'Team 4,นายกิตติพงษ์ เก่งกล้า,วิทยาการคอมพิวเตอร์,4',
+    'Team 1,สมชาย,Chem,2',
+    'Team 1,สมหญิง,Biozoo,1',
+    'Team 2,ธนากร,Physic,3',
+    'Team 3,ปิยะดา,MathCom,2',
+    'Team 4,กิตติพงษ์,Geo,4',
   ];
   return `\uFEFF${lines.join('\n')}`;
 }
