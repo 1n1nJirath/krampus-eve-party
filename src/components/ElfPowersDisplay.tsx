@@ -5,7 +5,7 @@ import { TEAM_ORDER } from '../data/initialData';
 import { getDisplayTeamLabel } from '../logic/adminFlowLogic';
 import { ELVES } from '../logic/elfAuction';
 import { ELF_POWERS, getElfGame } from '../logic/elfPowers';
-import { ROOM3, ROOM4 } from '../logic/stageNames';
+import { ROOM_NAMES } from '../logic/stageNames';
 import { soundFX } from '../utils/sound';
 import { HallWall } from './display/doorArt';
 import { ElfBoard, ElfNotice, TeamWithElf } from './display/elfParts';
@@ -13,11 +13,10 @@ import '../styles/doorsDisplay.css';
 import '../styles/elfAuction.css';
 
 /** The room each game is played in, so the page already looks like where the teams are going. */
-const ROOMS: Record<ElfGame, { name: string; picture?: string }> = {
-  1: { name: 'โถงสิบสองประตู' },
-  2: { name: 'โรงหนังผีสิง', picture: '/assets/art/bg-game2-chrono.webp' },
-  3: { name: ROOM3, picture: '/assets/art/bg-game3-toy.webp' },
-  4: { name: ROOM4, picture: '/assets/art/bg-game4-lms.webp' },
+const ROOM_PICTURES: Partial<Record<ElfGame, string>> = {
+  2: '/assets/art/bg-game2-chrono.webp',
+  3: '/assets/art/bg-game3-toy.webp',
+  4: '/assets/art/bg-game4-lms.webp',
 };
 
 /** Projector, on entering a game: what every team's elf can do in this game only. */
@@ -32,12 +31,12 @@ export const ElfPowersDisplay: React.FC = () => {
   }, [isOpen]);
 
   if (!isOpen || !game) return null;
-  const { name, picture } = ROOMS[game];
+  const picture = ROOM_PICTURES[game];
   return (
     <div className="ea ea-powers">
       {picture ? <img src={picture} alt="" className="ea-room" /> : <HallWall />}
       <div className="gt">
-        <ElfBoard kicker={`เกม ${game} ${name}`}>เกมนี้ เอลฟ์ของพวกเจ้าช่วยอะไรได้บ้าง~</ElfBoard>
+        <ElfBoard kicker={ROOM_NAMES[game]}>เอลฟ์ของพวกเจ้าช่วยอะไรได้บ้าง~</ElfBoard>
         <div className="ea-line-up">
           {TEAM_ORDER.map((tid, i) => {
             const { elf } = teams[tid];
@@ -60,7 +59,7 @@ export const ElfPowersDisplay: React.FC = () => {
             );
           })}
         </div>
-        <p className="ea-foot">ช่วยได้แค่เกมนี้นะ เกมหน้าข้าเปลี่ยนพลังให้ใหม่~</p>
+        <p className="ea-foot">ช่วยได้แค่ห้องนี้นะ ห้องหน้าข้าเปลี่ยนพลังให้ใหม่~</p>
       </div>
     </div>
   );

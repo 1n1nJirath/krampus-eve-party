@@ -5,6 +5,7 @@ import { TEAM_ORDER } from '../data/initialData';
 import { getDisplayTeamLabel } from '../logic/adminFlowLogic';
 import { ELVES } from '../logic/elfAuction';
 import { ELF_POWERS, getElfGame } from '../logic/elfPowers';
+import { ROOM_NAMES } from '../logic/stageNames';
 import { ElfPortrait } from './ElfPortrait';
 
 /** Team phone: every elf's power when a game starts, then a reminder of the team's own. */
@@ -20,7 +21,7 @@ export const ElfPowerCard: React.FC<{ teamId: TeamId }> = ({ teamId }) => {
     return (
       <div className="fixed inset-0 z-40 kp-shade overflow-y-auto p-4 flex">
         <div className="kp-board m-auto max-w-md w-full p-5 space-y-4 text-center">
-          <p className="text-sm font-black kp-dim">เกม {game}</p>
+          <p className="text-sm font-black kp-dim">{ROOM_NAMES[game]}</p>
           {elf && (
             <div className="flex flex-col items-center gap-2">
               <ElfPortrait elf={elf} className="h-36" />
@@ -60,7 +61,7 @@ export const ElfPowerCard: React.FC<{ teamId: TeamId }> = ({ teamId }) => {
             {ELVES[elf].name}กระซิบว่า {hint.text}
           </span>
         ) : elfUsedIn?.includes(game) ? (
-          `${ELVES[elf].name}ช่วยไปแล้ว เกมหน้าค่อยว่ากันใหม่~`
+          `${ELVES[elf].name}ช่วยไปแล้ว ห้องหน้าค่อยว่ากันใหม่~`
         ) : (
           ELF_POWERS[elf][game]
         )}

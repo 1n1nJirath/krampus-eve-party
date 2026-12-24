@@ -1,5 +1,6 @@
 import React from 'react';
-import { Team } from '../../types/game';
+import { ElfId, Team } from '../../types/game';
+import { ELVES } from '../../logic/elfAuction';
 import { getTeamCharSrc } from '../../utils/teamCharacter';
 import { ElfPortrait } from '../ElfPortrait';
 import { Nail, Paper } from './gateParts';
@@ -34,6 +35,15 @@ export const ElfNotice: React.FC<ElfNoticeProps> = ({ seed, figure, isLit, isDim
       {children}
     </div>
   </article>
+);
+
+/** The couplet that hints at what the elf is good at, one half to a line. */
+export const ElfVerse: React.FC<{ elf: ElfId }> = ({ elf }) => (
+  <p className="ea-verse">
+    {ELVES[elf].verse[0]}
+    <br />
+    {ELVES[elf].verse[1]}
+  </p>
 );
 
 export const TeamWithElf: React.FC<{ team: Team }> = ({ team }) => (

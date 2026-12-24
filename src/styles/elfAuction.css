@@ -36,6 +36,7 @@
 }
 .ea-paper h2 { font-size: calc(var(--u) * 3); line-height: 1.35; }
 .ea-paper p { font-size: calc(var(--u) * 2.1); line-height: 1.4; color: var(--red-ink); }
+.ea-paper .ea-verse { line-height: 1.5; }
 .ea-paper small { font-size: calc(var(--u) * 1.65); color: var(--ink-soft); }
 .ea-paper .ea-power { font-size: calc(var(--u) * 2.1); line-height: 1.45; color: var(--ink); }
 .ea-paper p span { display: inline-block; }

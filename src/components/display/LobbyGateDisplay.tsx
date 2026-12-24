@@ -13,6 +13,8 @@ const ONE_LINE_NAME = 25;
 interface LobbyGateDisplayProps {
   teams: Record<TeamId, Team>;
   defaultRosters?: Partial<Record<TeamId, string[]>>;
+  /** Before the elf auction nobody has a phone to sign in with yet. */
+  isBeforeAuction: boolean;
 }
 
 const TeamSheet: React.FC<{ team: Team; tid: TeamId; members: TeamMember[] }> = ({
@@ -69,7 +71,11 @@ const TeamSheet: React.FC<{ team: Team; tid: TeamId; members: TeamMember[] }> = 
 };
 
 /** Lobby: four guest lists nailed up in front of the mansion, sealed as each team arrives. */
-export const LobbyGateDisplay: React.FC<LobbyGateDisplayProps> = ({ teams, defaultRosters }) => (
+export const LobbyGateDisplay: React.FC<LobbyGateDisplayProps> = ({
+  teams,
+  defaultRosters,
+  isBeforeAuction,
+}) => (
   <>
     <ManorScene shade="linear-gradient(180deg, rgba(9,10,20,0.35), rgba(9,10,20,0.55) 45%, rgba(9,10,20,0.8))" />
     <Snowfall />
@@ -93,7 +99,9 @@ export const LobbyGateDisplay: React.FC<LobbyGateDisplayProps> = ({ teams, defau
           ))}
         </div>
         <p className="gt-lobby-note">
-          สแกน QR แล้วบอกชื่อทีมของพวกเจ้ามา เข้าประตูไปแล้ว ข้าไม่ให้เปลี่ยนชื่อนะ~
+          {isBeforeAuction
+            ? 'ยังไม่ต้องรีบบอกชื่อ เดี๋ยวข้าพาเอลฟ์มาให้พวกเจ้าประมูลกันก่อน~'
+            : 'ให้เอลฟ์สแกน QR แล้วบอกชื่อทีมของพวกเจ้ามา เข้าประตูไปแล้ว ข้าไม่ให้เปลี่ยนชื่อนะ~'}
         </p>
       </div>
     </div>

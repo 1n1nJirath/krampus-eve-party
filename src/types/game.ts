@@ -894,7 +894,6 @@ export type PlayerActionType =
   | 'LMS_MINIGAME_ACTION'
   | 'LMS_USE_JETPACK'
   | 'BUY_EXTRA_TIME'
-  | 'ELF_BID'
   | 'PLAYER_HEARTBEAT';
 
 export interface PlayerActionEvent {

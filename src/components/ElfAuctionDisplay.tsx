@@ -18,7 +18,7 @@ import { ELF_AUCTION_LABEL } from '../logic/stageNames';
 import { soundFX } from '../utils/sound';
 import { getTeamCharSrc } from '../utils/teamCharacter';
 import { ElfPortrait } from './ElfPortrait';
-import { ElfBoard, ElfNotice, TeamWithElf } from './display/elfParts';
+import { ElfBoard, ElfNotice, ElfVerse, TeamWithElf } from './display/elfParts';
 import { ManorScene, Nail, Paper, Snowfall, WaxSeal } from './display/gateParts';
 import '../styles/elfAuction.css';
 
@@ -111,7 +111,7 @@ export const ElfAuctionDisplay: React.FC = () => {
                   >
                     {sold && <WaxSeal />}
                     <h2>{ELVES[id].name}</h2>
-                    <p>{sold ? `ไปอยู่กับ ${label(sold.teamId)} แล้ว` : ELVES[id].skill}</p>
+                    {sold ? <p>ไปอยู่กับ {label(sold.teamId)} แล้ว</p> : <ElfVerse elf={id} />}
                   </ElfNotice>
                 );
               })}
@@ -120,7 +120,7 @@ export const ElfAuctionDisplay: React.FC = () => {
               ข้าให้เงินทีมละ {ELF_BUDGET} ฿ เริ่มที่ {ELF_START_PRICE} ฿ จะบิดเพิ่มเท่าไหร่ก็ได้ ขั้นละ {ELF_BID_STEP} ฿
               เหลือเท่าไหร่ก็เก็บไว้เล่นต่อ
               <br />
-              ส่วนพลังของเอลฟ์ ข้าจะเปิดให้ดูทีละเกม~
+              ส่วนพลังของเอลฟ์ ข้าจะเปิดให้ดูทีละห้อง~
             </p>
           </>
         )}
@@ -130,7 +130,7 @@ export const ElfAuctionDisplay: React.FC = () => {
             <div className="ea-on-sale">
               <ElfNotice seed={45} figure={<ElfPortrait elf={current} />}>
                 <h2>{ELVES[current].name}</h2>
-                <p>{ELVES[current].skill}</p>
+                <ElfVerse elf={current} />
               </ElfNotice>
             </div>
 
@@ -218,9 +218,7 @@ export const ElfAuctionDisplay: React.FC = () => {
                 <ElfNotice key={tid} seed={41 + i} figure={<TeamWithElf team={teams[tid]} />}>
                   <h2>{label(tid)}</h2>
                   {teams[tid].elf && (
-                    <p>
-                      <span>{ELVES[teams[tid].elf!].name}</span> <span>{ELVES[teams[tid].elf!].skill}</span>
-                    </p>
+                    <p>ได้{ELVES[teams[tid].elf!].name}</p>
                   )}
                   <small>
                     {getElfLeftover(state, tid)

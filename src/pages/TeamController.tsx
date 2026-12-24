@@ -82,7 +82,6 @@ import { TeamSouthParkAvatar } from '../components/SouthParkArt';
 import { SafeActionButton, useSafeClick } from '../components/SafeActionButton';
 import { MobileMansionDoorButton } from '../components/MansionDoorCard';
 import { GiftBox, pickBoxColor } from '../components/manor/GiftBox';
-import { ElfBidCard } from '../components/ElfBidCard';
 import { ElfPowerCard } from '../components/ElfPowerCard';
 import { getToyFactoryElfHelp } from '../logic/elfPowers';
 import { ELF_BLOCKED_HEART_TEXT, getShownMoney } from '../logic/elfAuction';
@@ -705,6 +704,22 @@ export const TeamController: React.FC = () => {
           </h1>
           <p className="text-sm font-bold kp-ink leading-relaxed">
             เงินของพวกเจ้ายังอยู่ครบ รอแอดมินเรียกแล้วค่อยกลับมาวิ่งหนีข้าต่อ
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  // The elves hold the phones, and until the auction ends no team has an elf
+  if (round.gameStage === 'WORLD_MAP' && round.introStep === 'AUCTION') {
+    return (
+      <div data-room="gate" className="kp min-h-[100dvh] w-full flex flex-col items-center justify-center p-6 text-center select-none">
+        <RoomWall />
+        <div className="kp-board max-w-md w-full p-7 space-y-4">
+          <RoomIcon name="gift" />
+          <h1 className="font-manor-display text-2xl font-black kp-hl">เอลฟ์ เก็บมือถือก่อน~</h1>
+          <p className="text-sm font-bold kp-ink leading-relaxed">
+            ข้ากำลังเปิดประมูลพวกเจ้าอยู่บนจอใหญ่ ได้ทีมแล้วค่อยหยิบขึ้นมาใหม่
           </p>
         </div>
       </div>
@@ -1554,11 +1569,7 @@ export const TeamController: React.FC = () => {
         )}
 
         {/* Waiting / Ready Overlay if in LOBBY, WORLD_MAP, or Round is IDLE */}
-        {round.gameStage === 'WORLD_MAP' && round.introStep === 'AUCTION' && (
-          <ElfBidCard teamId={selectedTeamId} />
-        )}
-        {(round.gameStage === 'LOBBY' ||
-          (round.gameStage === 'WORLD_MAP' && round.introStep !== 'AUCTION')) && (
+        {(round.gameStage === 'LOBBY' || round.gameStage === 'WORLD_MAP') && (
           <div className="kp-board flex-1 flex flex-col items-center justify-center kp-ink p-6 text-center my-2 space-y-4">
             <TeamSouthParkAvatar slotNumber={team.number} className="w-28 h-28" />
             <div className="kp-tag kp-good inline-flex items-center gap-1.5 px-4 py-1.5 font-manor-display font-bold text-sm">

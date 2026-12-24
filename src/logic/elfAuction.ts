@@ -5,24 +5,20 @@ export const ELF_BUDGET = 300;
 export const ELF_START_PRICE = 100;
 export const ELF_BID_STEP = 10;
 export const ELF_COUNTDOWN_MS = 5_000;
-/** A bid tapped in the last instant still has to travel to the Host. */
-export const ELF_COUNTDOWN_GRACE_MS = 700;
 /** How long the screens shuffle the elves before one is lit. */
 export const ELF_DRAW_MS = 4_500;
 
 export const ELF_ORDER: ElfId[] = ['AI', 'OMSIN', 'RAIN', 'TO'];
 
-/** `skill` is all the auction tells; the power itself is shown when each game starts. */
-export const ELVES: Record<ElfId, { name: string; skill: string }> = {
-  AI: { name: 'เอลฟ์ไอ๊', skill: 'ช่วยส่องทาง' },
-  OMSIN: { name: 'เอลฟ์ออมสิน', skill: 'ช่วยเรื่องเงิน' },
-  RAIN: { name: 'เอลฟ์เรน', skill: 'ช่วยเรื่องเวลา' },
-  TO: { name: 'เอลฟ์โต้', skill: 'ช่วยรับเจ็บ' },
+/** `verse` only hints at what the elf is good at; the power itself is shown when each game starts. */
+export const ELVES: Record<ElfId, { name: string; verse: [string, string] }> = {
+  AI: { name: 'เอลฟ์ไอ๊', verse: ['ราตรีมืดมิด', 'สะกิดให้เห็น'] },
+  OMSIN: { name: 'เอลฟ์ออมสิน', verse: ['เศษทองร่วงหล่น', 'มีคนคอยเก็บ'] },
+  RAIN: { name: 'เอลฟ์เรน', verse: ['ทรายร่วงเกือบหมด', 'ยังอดใจรอ'] },
+  TO: { name: 'เอลฟ์โต้', verse: ['คมเขี้ยวพุ่งมา', 'เอาบ่าเข้ารับ'] },
 };
 
 export const ELF_BLOCKED_HEART_TEXT = '🛡️ เอลฟ์โต้รับแทน! หัวใจอยู่ครบ';
-
-export type ElfBidBlock = 'ELF_BID_CLOSED' | 'ELF_BID_HAS_ELF' | 'ELF_BID_LEADING' | 'ELF_BID_OUTBID';
 
 export function getUnsoldElves(auction: ElfAuctionState): ElfId[] {
   return ELF_ORDER.filter((id) => !auction.sales[id]);
@@ -55,18 +51,17 @@ export function getElfLeftover(
 
 /**
  * Money the team's phone shows. The starting 1,000 ฿ is only introduced once the mansion opens, so
- * until then the phone shows the auction money alone, or nothing (null) when there is none.
+ * until then the phone shows what is left from the auction, or nothing (null) when there was none.
  */
 export function getShownMoney(state: KrampusGameState, teamId: TeamId): number | null {
-  const { round, elfAuction, teams, clearedStages } = state;
+  const { round, teams, clearedStages } = state;
   const isIntro =
     !clearedStages?.length &&
     (round.gameStage === 'LOBBY' ||
       (round.gameStage === 'WORLD_MAP' &&
         (round.introStep === 'AUCTION' || round.introStep === 'MANSION')));
   if (!isIntro) return teams[teamId].coins ?? 0;
-  if (!elfAuction || round.gameStage === 'LOBBY') return null;
-  return teams[teamId].elf ? getElfLeftover(state, teamId) : ELF_BUDGET;
+  return teams[teamId].elf ? getElfLeftover(state, teamId) : null;
 }
 
 /** Entering Game 1 resets every team, so what the auction gave them is added back here. */
@@ -185,13 +180,14 @@ export function openElfBidding(prev: KrampusGameState, now: number): KrampusGame
   return { ...prev, elfAuction: { ...auction, phase: 'BIDDING' } };
 }
 
-/** Why the team can't bid now, or null when it can. */
-export function getElfBidBlock(state: KrampusGameState, teamId: TeamId): ElfBidBlock | null {
+export function canTeamBid(state: KrampusGameState, teamId: TeamId): boolean {
   const auction = state.elfAuction;
-  if (state.round.introStep !== 'AUCTION' || auction?.phase !== 'BIDDING') return 'ELF_BID_CLOSED';
-  if (state.teams[teamId].elf) return 'ELF_BID_HAS_ELF';
-  if (auction.leader === teamId) return 'ELF_BID_LEADING';
-  return null;
+  return (
+    state.round.introStep === 'AUCTION' &&
+    auction?.phase === 'BIDDING' &&
+    !state.teams[teamId].elf &&
+    auction.leader !== teamId
+  );
 }
 
 /** Whether a team may name this price: any step of 10 from the lowest allowed up to the budget. */
@@ -201,31 +197,24 @@ export function isElfBidPriceValid(auction: ElfAuctionState, price: number): boo
   );
 }
 
-/** `price` is what the team picked. It is refused once another team has reached or passed it. */
+/** The GM enters what a team called out. A bid that isn't allowed changes nothing. */
 export function placeElfBid(
   prev: KrampusGameState,
   teamId: TeamId,
   price: number,
   now: number
-): { state: KrampusGameState; block: ElfBidBlock | null } {
-  const block = getElfBidBlock(prev, teamId);
-  if (block) return { state: prev, block };
-  const auction = prev.elfAuction!;
-  if (!isElfBidPriceValid(auction, price)) return { state: prev, block: 'ELF_BID_OUTBID' };
-  if (price >= ELF_BUDGET) {
-    return { state: sell(prev, { teamId, price, how: 'BID' }, now), block: null };
-  }
+): KrampusGameState {
+  const auction = prev.elfAuction;
+  if (!auction || !canTeamBid(prev, teamId) || !isElfBidPriceValid(auction, price)) return prev;
+  if (price >= ELF_BUDGET) return sell(prev, { teamId, price, how: 'BID' }, now);
   return {
-    state: {
-      ...prev,
-      elfAuction: {
-        ...auction,
-        price,
-        leader: teamId,
-        countdownEndsAt: auction.countdownEndsAt === null ? null : now + ELF_COUNTDOWN_MS,
-      },
+    ...prev,
+    elfAuction: {
+      ...auction,
+      price,
+      leader: teamId,
+      countdownEndsAt: auction.countdownEndsAt === null ? null : now + ELF_COUNTDOWN_MS,
     },
-    block: null,
   };
 }
 
@@ -256,4 +245,10 @@ export function finishElfAuction(prev: KrampusGameState): KrampusGameState {
   const auction = prev.elfAuction;
   if (auction?.phase !== 'SOLD' || getUnsoldElves(auction).length > 0) return prev;
   return { ...prev, elfAuction: { ...auction, phase: 'DONE' } };
+}
+
+/** Goes on without elves: the auction counts as done, with nothing sold. */
+export function skipElfAuction(prev: KrampusGameState): KrampusGameState {
+  const next = startElfAuction(prev);
+  return { ...next, elfAuction: { ...next.elfAuction!, phase: 'DONE' } };
 }

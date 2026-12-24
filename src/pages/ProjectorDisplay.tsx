@@ -955,7 +955,11 @@ export const ProjectorDisplay: React.FC = () => {
       >
         {/* STAGE 0.1: LOBBY VIEW */}
         {round.gameStage === 'LOBBY' && (
-          <LobbyGateDisplay teams={teams} defaultRosters={state.defaultRosters} />
+          <LobbyGateDisplay
+            teams={teams}
+            defaultRosters={state.defaultRosters}
+            isBeforeAuction={!state.elfAuction && !state.isProfileLocked}
+          />
         )}
 
         {/* Synced 3-Slide Story & Tutorial Overlay */}
@@ -2809,7 +2813,7 @@ export const ProjectorDisplay: React.FC = () => {
               ) : (
                 <div className="text-xs text-slate-300">
                   {round.gameStage === 'POLL_MINE'
-                    ? `ข้าแจกทีมละ 1,000 ฿ กับไฟ 3 ดวง${state.elfAuction ? ' แล้วบวกของจากลานประมูลให้อีก' : ''}`
+                    ? `ข้าแจกทีมละ 1,000 ฿ กับไฟ 3 ดวง${TEAM_ORDER.some((tid) => teams[tid].elf) ? ' แล้วบวกของจากลานประมูลให้อีก' : ''}`
                     : 'เก็บเงินไว้ให้ดี ห้องสุดท้ายได้ใช้แน่~'}
                 </div>
               )}

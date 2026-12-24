@@ -116,35 +116,38 @@ export const LobbyWorkspace: React.FC<LobbyWorkspaceProps> = ({
   const isAtCastleFront = round.gameStage === 'WORLD_MAP' && round.introStep === 'MANSION';
   const isAtAuction = round.gameStage === 'WORLD_MAP' && round.introStep === 'AUCTION';
   const isAtHallMap = round.gameStage === 'WORLD_MAP' && !isAtCastleFront && !isAtAuction;
-  const curStage0Idx = !state.isProfileLocked
+  const isAuctionOver = state.elfAuction?.phase === 'DONE';
+  const curStage0Idx = isAtAuction
     ? 0
-    : round.gameStage === 'LOBBY' || isAtAuction
-    ? 1
+    : round.gameStage === 'LOBBY'
+    ? isAuctionOver
+      ? 1
+      : 0
     : isAtCastleFront
     ? 2
     : 3;
 
   const stage0Phases = [
-    { id: 'LOCK', label: '1. ล็อกรายชื่อทีม' },
-    { id: 'AUCTION', label: '2. ประมูลเอลฟ์' },
+    { id: 'AUCTION', label: '1. ประมูลเอลฟ์' },
+    { id: 'LOCK', label: '2. ลงชื่อและล็อกทีม' },
     { id: 'CASTLE', label: '3. หน้าปราสาท 4 มาสคอต' },
     { id: 'HALL', label: '4. เปิดประตูคฤหาสน์' },
   ];
 
-  let nextLabel = '▶ ล็อกรายชื่อทีมทั้ง 4 ทีม';
-  let nextAction = () => setProfileLocked(true);
+  let nextLabel = '🧝 1. เปิดลานประมูลเอลฟ์';
+  let nextAction = () => runElfAuction('START');
   let nextDisabled = false;
   let confirmWarning: string | null = null;
 
-  if (!state.isProfileLocked) {
-    nextLabel = '🔒 1. ล็อกรายชื่อทีม (เตรียมเริ่มงาน)';
-    nextAction = () => setProfileLocked(true);
-    if (regCount < 4) {
-      confirmWarning = `ลงทะเบียนแล้ว ${regCount}/4 ทีม`;
+  if (round.gameStage === 'LOBBY') {
+    if (isAuctionOver && !state.isProfileLocked) {
+      nextLabel = '🔒 2. ล็อกรายชื่อทีม';
+      nextAction = () => setProfileLocked(true);
+      if (regCount < 4) confirmWarning = `ลงทะเบียนแล้ว ${regCount}/4 ทีม`;
+    } else if (isAuctionOver) {
+      nextLabel = '🏰 3. เริ่มเกม (ขึ้นหน้าปราสาท 4 มาสคอต)';
+      nextAction = () => startMansionGame();
     }
-  } else if (round.gameStage === 'LOBBY') {
-    nextLabel = '🧝 2. เปิดลานประมูลเอลฟ์';
-    nextAction = () => runElfAuction('START');
   } else if (isAtAuction && state.elfAuction) {
     const auction = state.elfAuction;
     const elfName = auction.current ? ELVES[auction.current].name : '';
@@ -169,8 +172,10 @@ export const LobbyWorkspace: React.FC<LobbyWorkspaceProps> = ({
       nextLabel = remaining ? `🎲 สุ่มเอลฟ์ตัวต่อไป (เหลือ ${remaining})` : '📜 สรุปว่าใครได้เอลฟ์ตัวไหน';
       nextAction = () => runElfAuction(remaining ? 'DRAW' : 'FINISH');
     } else {
-      nextLabel = '🏰 3. เริ่มเกม (ขึ้นหน้าปราสาท 4 มาสคอต)';
-      nextAction = () => startMansionGame();
+      nextLabel = state.isProfileLocked
+        ? '🏰 3. เริ่มเกม (ขึ้นหน้าปราสาท 4 มาสคอต)'
+        : '📝 2. ให้เอลฟ์สแกน QR ลงชื่อทีม';
+      nextAction = () => runElfAuction('LEAVE');
     }
   } else if (isAtCastleFront) {
     nextLabel = '🚪 4. เปิดประตูคฤหาสน์ (เข้าแผนที่ 4 ห้อง)';
@@ -272,7 +277,7 @@ export const LobbyWorkspace: React.FC<LobbyWorkspaceProps> = ({
         }
       />
 
-      {state.isProfileLocked && (round.gameStage === 'LOBBY' || isAtAuction) && <ElfAuctionPanel />}
+      {(round.gameStage === 'LOBBY' || isAtAuction) && <ElfAuctionPanel />}
 
       {/* Compact 4-Team Connection & Registration Checklist */}
       <div className="rounded-2xl bg-slate-900 border border-slate-800 p-4 space-y-3">
