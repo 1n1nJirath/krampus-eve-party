@@ -1824,7 +1824,7 @@ export const TeamController: React.FC = () => {
                   </h3>
                   <p className="text-xs text-slate-300 font-bold">
                     {subRound === 'SUB3_POLARITY'
-                      ? `รอบตัดสิน #12 ➔ #1 • เป้าหมายถัดไป: #${expectedQ3Rank}`
+                      ? `รอบตัดสิน ไล่จาก #12 ลงไป • เป้าหมายถัดไป: #${expectedQ3Rank}`
                       : `คิวที่ ${Math.min(snakeIdx + 1, snakeOrder.length)}/${snakeOrder.length} • เป้าหมาย: #${safeMin}–#${safeMax} (+200 ฿, +1 🔥)`}
                   </p>
                 </div>
@@ -3507,7 +3507,7 @@ export const TeamController: React.FC = () => {
                       THE LAST MAN STANDING
                     </h3>
                     <p className="text-sm font-bold text-slate-100 leading-relaxed">
-                      เงิน Holy Coins คือกระสุนและแต้มต่อ! เอาชีวิตรอด 4 รอบ แล้ววิ่งขึ้นบันไดหนีตาย 25 ขั้นเป็นทีมแรกเพื่อคว้าแชมป์!
+                      เงิน Holy Coins คือกระสุนและแต้มต่อ! เอาชีวิตรอด 5 รอบ แล้ววิ่งขึ้นบันไดหนีตาย 25 ขั้นเป็นทีมแรกเพื่อคว้าแชมป์!
                     </p>
                   </div>
                 )}

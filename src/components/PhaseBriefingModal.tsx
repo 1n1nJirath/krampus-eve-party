@@ -71,11 +71,11 @@ const SLIDE_SPECS: Record<
   'POLL_MINE:SUB3_POLARITY': {
     breadcrumb: 'กติกา · ห้อง 1 · ข้อ 1.3 (Final)',
     title: 'โถงประตู 12 บาน',
-    subtitle: 'ออนไลน์เรียงลำดับ #12 ➔ #11 ➔ ... ➔ #1 · คบเพลิงหมด (0 🔥) = ตายทันที!',
-    krampusQuote: 'เปิดไล่จาก #12 ไป #1 ไฟหมดรอบนี้ตายทันทีนะ~',
+    subtitle: 'เริ่มที่ #12 แล้วไล่ลงไปทีละอันดับ · คบเพลิงหมด (0 🔥) = ตายทันที!',
+    krampusQuote: 'เริ่มที่ #12 แล้วไล่ลงไป ไฟหมดรอบนี้ตายทันทีนะ~',
     bgArt: MANOR_ASSETS.backgrounds.game1Doors,
     bullets: [
-      'เปิดประตูออนไลน์เรียงจากอันดับน้อยสุดไปมากสุด\n(#12 ➔ #11 ➔ ... ➔ #1)',
+      'เปิดประตูบนมือถือ เริ่มที่ #12\nแล้วไล่ลงไปทีละอันดับ (#12 ➔ #11 ➔ #10 ➔ ...)',
       'สุ่มลำดับทีมใหม่ทุกรอบ · เล่นครบ 3 รอบ หรือเหลือประตู 2 บาน',
       'เปิดผิดลำดับ: ประตูจะปิดกลับโดยไม่บอกเลขอันดับ และเสีย -1 🔥',
       'คบเพลิงหมด (0 🔥) = ตายทันที! (ไม่มีการจ่ายเงินกู้ชีพในรอบ 1.3)',
@@ -215,10 +215,10 @@ const RoomVisualDiagram: React.FC<{
     return (
       <div className="flex flex-col items-center gap-5 w-full">
         <div className="flex items-center justify-center gap-2 xl:gap-3">
-          {['#12', '#11', '...', '#2', '#1'].map((lbl, idx) =>
+          {['#12', '#11', '#10', '#9', '...'].map((lbl, idx) =>
             lbl === '...' ? (
               <span key={idx} className="text-2xl xl:text-3xl font-black text-[#F6C76A]">
-                ➔ ... ➔
+                ➔ ...
               </span>
             ) : (
               <div

@@ -4143,7 +4143,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
           SUB2_SNAKE_DRAFT: `ข้อที่ 2 (Middle 5): หาประตู #3–#7 (+200 ฿, +1 🔥) • #1–#2 และ #8–#12 คือกับดัก!`,
           SUB2_AUCTION: `ด่านย่อยที่ 2 (รอบ 2.${iter} ประมูลชิงสิทธิ์): บิดเพิ่มทีละ 50 ฿ เพื่อเปิดประตูอันดับ ${safeMin}-${safeMax} (+700 ฿)`,
           SUB2_DOOR_AND_BET: `ด่านย่อยที่ 2 (รอบ 2.${iter} เลือกประตู & แทงข้าง)`,
-          SUB3_POLARITY: `ข้อที่ 3 (Final Online #12 ➔ #1): เปิดประตูเรียงจาก #12 ไล่ขึ้นไปหา #1 บนมือถือ!`,
+          SUB3_POLARITY: `ข้อที่ 3 (Final): เปิดประตูเริ่มที่ #12 แล้วไล่ลงไปทีละอันดับบนมือถือ!`,
         };
 
         const duration =

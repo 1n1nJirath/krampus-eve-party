@@ -308,8 +308,8 @@ export const DEFAULT_PRESETS: QuestionPreset[] = [
     gameStage: 'POLL_MINE',
     inputMode: 'MODE_A_CHOICE',
     eightDoorsSubRound: 'SUB3_POLARITY',
-    title: 'ห้อง 1 · โถงประตู 12 บาน · ข้อที่ 3 (Final #12 ➔ #1)',
-    subtitle: 'สุ่มลำดับทีมใหม่ทุกรอบ — เปิดประตูออนไลน์เรียงจากอันดับน้อยสุดไปมากสุด (#12 ➔ #1) · ผิดลำดับประตูปิดกลับและเสีย -1 🔥',
+    title: 'ห้อง 1 · โถงประตู 12 บาน · ข้อที่ 3 (Final ไล่จาก #12)',
+    subtitle: 'สุ่มลำดับทีมใหม่ทุกรอบ — เปิดประตูเริ่มที่ #12 แล้วไล่ลงไปทีละอันดับ · ผิดลำดับประตูปิดกลับและเสีย -1 🔥',
     questionText: 'แอปพลิเคชันที่เปิดใช้งานบ่อยที่สุดในชีวิตประจำวัน',
     choiceCount: 12,
     choices: [

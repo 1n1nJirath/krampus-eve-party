@@ -205,10 +205,10 @@ export function startPollMineQuestion(
         ? 'เกม 1 · ข้อที่ 1 (Top 5)'
         : questionNumber === 2
         ? 'เกม 1 · ข้อที่ 2 (Middle 5)'
-        : 'เกม 1 · ข้อที่ 3 (Final #12 ➔ #1)'),
+        : 'เกม 1 · ข้อที่ 3 (Final ไล่จาก #12)'),
     subtitle:
       questionNumber === 3
-        ? 'เปิดประตูเรียงจากอันดับน้อยสุด (#12) ไล่ขึ้นไปหา (#1)!'
+        ? 'เปิดประตูเริ่มที่ #12 แล้วไล่ลงไปทีละอันดับ!'
         : `ตามหา 5 อันดับเป้าหมาย (#${min}–#${max})`,
     questionText: meta?.questionText ?? next.round.questionText,
     choiceCount: cleanChoices.length,
