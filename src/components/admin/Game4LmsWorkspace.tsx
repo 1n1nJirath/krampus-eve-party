@@ -183,7 +183,7 @@ export const Game4LmsWorkspace: React.FC<Game4LmsWorkspaceProps> = ({ onGoToFina
               onClick={startLastManStandingGame}
               className="px-5 py-3 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-black text-sm shadow-lg transition shrink-0"
             >
-              💀 เริ่มเกมที่ 4 (Krampus Twist + 4 ❤️)
+              💀 เริ่มเกมที่ 4 (Krampus Twist + 3 ❤️)
             </SafeActionButton>
           </div>
         </div>
@@ -311,7 +311,7 @@ export const Game4LmsWorkspace: React.FC<Game4LmsWorkspaceProps> = ({ onGoToFina
               if (lms.phase === 'MINIGAME_RULES' && lms.activeMinigame) {
                 return {
                   label: `5. ⚔️ เริ่มเล่นมินิเกม (${lms.activeMinigame})`,
-                  sublabel: 'เริ่มจับเวลามินิเกม 30 วินาที',
+                  sublabel: 'เริ่มจับเวลามินิเกม 60 วินาที',
                   onClick: enterLastManMinigame,
                 };
               }
