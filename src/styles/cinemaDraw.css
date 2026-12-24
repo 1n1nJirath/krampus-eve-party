@@ -1,0 +1,126 @@
+/*
+ * Room 2.2 draws on the big screen: the trap wheel is a film reel and the event draw is a
+ * hand-cranked projector. Drawn in CSS and SVG only. Moving parts animate `transform` alone,
+ * so the browser can play them without repainting.
+ */
+.cd {
+  --screen: #0c0a09;
+  --cream: #e9dfc9;
+  --gold: #f6c76a;
+  --red: #a5121e;
+  --red-dark: #5d0a11;
+  --iron: #2b2826;
+  --film-holes: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='34' height='28'%3E%3Crect x='9' y='6' width='16' height='16' rx='3' fill='%23e9dfc9'/%3E%3C/svg%3E");
+}
+.cd-title { font-family: 'Sriracha', 'Pattaya', 'Noto Serif Thai', serif; font-weight: 400; line-height: 1.35; }
+
+/* ---------- Lit theatre sign ---------- */
+.cd-sign {
+  position: relative;
+  color: #fff3dc;
+  background: linear-gradient(180deg, #b81522, #7c0d17);
+  border-radius: 6px;
+  box-shadow: 0 6px 0 #3a060b, 0 18px 34px rgba(0, 0, 0, 0.6);
+}
+.cd-sign::before,
+.cd-sign::after {
+  content: '';
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  height: 10px;
+  background: radial-gradient(circle, #fff0b8 0 3.5px, rgba(255, 214, 120, 0.35) 4px 5px, transparent 5.5px) 0 0 / 26px 10px round;
+}
+.cd-sign::before { top: 5px; }
+.cd-sign::after { bottom: 5px; }
+
+.cd-cta {
+  background: var(--cream);
+  color: #2a0a0d;
+  border-radius: 4px;
+  box-shadow: 0 4px 0 #8f8468;
+}
+.cd-cta:not(:disabled):hover { background: #fff6e0; }
+.cd-cta:not(:disabled):active { transform: translateY(3px); box-shadow: 0 1px 0 #8f8468; }
+.cd-cta:disabled { background: #5a1a20; color: #dcbfae; box-shadow: none; }
+
+/* ---------- Silent-film title card ---------- */
+.cd-card {
+  color: var(--cream);
+  background: var(--screen);
+  border: 10px solid var(--screen);
+  outline: 2px solid var(--cream);
+  outline-offset: -8px;
+  box-shadow: inset 0 0 0 5px var(--screen), inset 0 0 0 6px #857c69, 0 18px 40px rgba(0, 0, 0, 0.65);
+}
+
+/* ---------- Cinema ticket ---------- */
+.cd-ticket {
+  color: #2a1a12;
+  background: #d9ccb0;
+  -webkit-mask: radial-gradient(circle 9px at 0 50%, transparent 98%, #000) 0 0 / 51% 100% no-repeat,
+    radial-gradient(circle 9px at 100% 50%, transparent 98%, #000) 100% 0 / 51% 100% no-repeat;
+  mask: radial-gradient(circle 9px at 0 50%, transparent 98%, #000) 0 0 / 51% 100% no-repeat,
+    radial-gradient(circle 9px at 100% 50%, transparent 98%, #000) 100% 0 / 51% 100% no-repeat;
+}
+.cd-ticket.is-waiting { background: #7d7362; }
+.cd-ticket.is-turn { background: var(--gold); }
+
+/* ---------- Strip of film ---------- */
+.cd-film {
+  padding-inline: 34px;
+  background:
+    var(--film-holes) 0 0 / 34px 28px repeat-y,
+    var(--film-holes) 100% 0 / 34px 28px repeat-y,
+    #15110f;
+}
+.cd-frame {
+  color: #241612;
+  background: radial-gradient(ellipse at 50% 45%, #f7eeda 0%, #e6d8b8 62%, #b7a47d 100%);
+  border-block: 5px solid #15110f;
+  --cut: #efe4ca;
+}
+.cd-frame svg { color: var(--red); }
+
+/* ---------- Projector ---------- */
+@media (max-height: 840px) { .cd-projector { transform: scale(0.86); } }
+.cd-machine {
+  position: relative;
+  background: linear-gradient(180deg, #3b3734, #211e1c);
+  border-radius: 10px;
+  box-shadow: inset 0 2px 0 #6c655e, inset 0 -4px 0 #0f0d0c, 0 28px 60px rgba(0, 0, 0, 0.75);
+}
+.cd-rivet {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 35%, #b4aca2, #57514b 60%, #26221f);
+}
+.cd-gate {
+  position: relative;
+  overflow: hidden;
+  background: #15110f;
+  box-shadow: 0 0 0 6px #0d0b0a, 0 0 0 8px #8a7443;
+}
+/* Only the middle frame is in front of the lamp */
+.cd-gate-dark { position: absolute; inset-inline: 0; height: 112px; z-index: 20; pointer-events: none; }
+.cd-gate-dark.is-top { top: 0; background: linear-gradient(180deg, rgba(10, 6, 4, 0.86), rgba(10, 6, 4, 0.5)); }
+.cd-gate-dark.is-bottom { bottom: 0; background: linear-gradient(0deg, rgba(10, 6, 4, 0.86), rgba(10, 6, 4, 0.5)); }
+.cd-gate-lit {
+  position: absolute;
+  inset: 112px 0 112px;
+  z-index: 21;
+  pointer-events: none;
+  border-block: 5px solid var(--red);
+}
+.cd-horn { position: absolute; top: 50%; z-index: 30; width: 54px; height: 44px; margin-top: -22px; }
+
+.cd-reel { animation: cd-turn 1.6s linear infinite paused; }
+.cd-crank { transform-origin: 50% 50%; animation: cd-turn 1.1s linear infinite paused; }
+.is-running .cd-reel,
+.is-running .cd-crank { animation-play-state: running; }
+@keyframes cd-turn { to { transform: rotate(360deg); } }
+
+.cd-track { background: #0d0b0a; box-shadow: 0 0 0 2px #8a7443; overflow: hidden; }
+.cd-track > * { background: repeating-linear-gradient(90deg, var(--gold) 0 14px, #a97a26 14px 18px); }

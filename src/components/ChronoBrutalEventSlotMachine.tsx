@@ -10,7 +10,10 @@ import { getReelStop, sampleMotion, spinEase } from '../logic/spinMotion';
 import { ChronoBrutalEventId, DisplayMode, RoundConfig, Team, TeamId } from '../types/game';
 import { soundFX } from '../utils/sound';
 import { KRAMPUS_SPRITES } from '../utils/krampusSprites';
+import { FilmReel, HornPointer } from './FilmReel';
 import { Game22EventExplainStage } from './Game22EventExplainStage';
+import { CHRONO_EVENT_ICONS, RoomIcon } from './play/RoomIcon';
+import '../styles/cinemaDraw.css';
 
 export interface ChronoBrutalEventSlotMachineProps {
   activeEventId?: ChronoBrutalEventId | null;
@@ -45,19 +48,6 @@ function formatSlotEventTitle(title: string): string {
     .trim();
 }
 
-const MARQUEE_BULB_POSITIONS = [
-  { left: '4%', top: '76%' },
-  { left: '6%', top: '42%' },
-  { left: '12%', top: '16%' },
-  { left: '21%', top: '10%' },
-  { left: '31%', top: '10%' },
-  { left: '69%', top: '10%' },
-  { left: '79%', top: '10%' },
-  { left: '88%', top: '16%' },
-  { left: '94%', top: '42%' },
-  { left: '96%', top: '76%' },
-] as const;
-
 export const ChronoBrutalEventSlotMachine: React.FC<ChronoBrutalEventSlotMachineProps> = ({
   activeEventId,
   drawnAt,
@@ -75,9 +65,8 @@ export const ChronoBrutalEventSlotMachine: React.FC<ChronoBrutalEventSlotMachine
   const settleDurationMs = settleMs ?? CHRONO_EVENT_SPIN_MS;
 
   const [isSpinning, setIsSpinning] = useState<boolean>(false);
-  const [settledRow, setSettledRow] = useState<number | null>(null);
+  const [isSettled, setIsSettled] = useState<boolean>(false);
   const [showResultPopup, setShowResultPopup] = useState<boolean>(false);
-  const isSettled = settledRow !== null;
 
   const stripRef = useRef<HTMLDivElement | null>(null);
   const progressRef = useRef<HTMLDivElement | null>(null);
@@ -88,7 +77,7 @@ export const ChronoBrutalEventSlotMachine: React.FC<ChronoBrutalEventSlotMachine
   // `pos` is how far the strip has scrolled up; row `pos / ITEM_HEIGHT_PX + 1` sits on the payline.
   useEffect(() => {
     const strip = stripRef.current;
-    setSettledRow(null);
+    setIsSettled(false);
     setShowResultPopup(false);
     if (!strip || (!isFreeSpinning && !activeEventId)) {
       handoffRef.current = null;
@@ -174,7 +163,7 @@ export const ChronoBrutalEventSlotMachine: React.FC<ChronoBrutalEventSlotMachine
         return;
       }
       setIsSpinning(false);
-      setSettledRow(Math.round(endPos / ITEM_HEIGHT_PX) + 1);
+      setIsSettled(true);
       soundFX.playSlotLockClunk();
       soundFX.playFanfare();
       popupTimer = setTimeout(() => setShowResultPopup(true), CHRONO_EVENT_EXPLAIN_DELAY_MS);
@@ -193,168 +182,96 @@ export const ChronoBrutalEventSlotMachine: React.FC<ChronoBrutalEventSlotMachine
   const cleanActiveTitle = activeMeta ? formatSlotEventTitle(activeMeta.title) : '';
 
   return (
-    <div className="relative flex-1 min-h-0 w-full max-w-full h-full flex flex-col items-center justify-center px-4 sm:px-14 md:px-16 py-3 select-none overflow-hidden box-border">
-      {/* Subtle Top-Left Stage Eyebrow */}
+    <div className="cd relative flex-1 min-h-0 w-full max-w-full h-full flex flex-col items-center justify-center px-4 sm:px-14 md:px-16 py-3 select-none overflow-hidden box-border">
       <div className="absolute top-3 left-5 text-xs md:text-sm font-bold text-[#E7BE6A] tracking-wide">
         {ROOM2_PART_NAMES.CHRONO_SUB2_TRAP}
       </div>
 
-      {/* FULLSCREEN CENTERPIECE SLOT MACHINE CABINET (Matching Reference Image 4, Bounded Inside Viewport) */}
-      <div className="relative w-full max-w-4xl flex items-center justify-center pt-10 md:pt-12 box-border">
-        {/* Krampus Mascot Perched on Top Center of Marquee */}
-        <div className="absolute -top-2 md:-top-3 left-1/2 -translate-x-1/2 z-30 pointer-events-none">
+      {/* Krampus's projector: the film runs past the lamp and stops on one frame */}
+      <div className={`cd-projector relative w-full max-w-4xl pt-16 md:pt-[5.5rem] ${isSpinning ? 'is-running' : ''}`}>
+        <FilmReel className="cd-reel hidden lg:block absolute w-64 h-64 -left-32 top-0" />
+        <FilmReel className="cd-reel hidden lg:block absolute w-64 h-64 -right-32 top-0" />
+
+        <div className="absolute top-0 left-1/2 -translate-x-1/2 z-30 pointer-events-none">
           <img
             src={KRAMPUS_SPRITES.dice}
             alt="Krampus"
-            className={`w-24 h-24 md:w-28 md:h-28 object-contain drop-shadow-[0_10px_20px_rgba(0,0,0,0.75)] transition-transform duration-300 ${
-              isSpinning ? 'scale-110 -rotate-3' : 'scale-100'
-            }`}
+            className="w-24 h-24 md:w-28 md:h-28 object-contain drop-shadow-[0_8px_12px_rgba(0,0,0,0.6)]"
           />
         </div>
 
-        {/* Main Wooden & Brass Cabinet */}
-        <div className="relative w-full max-w-4xl flex flex-col">
-          {/* Arched Marquee Top Cap */}
-          <div className="relative mx-auto w-full rounded-t-[4rem] md:rounded-t-[5.5rem] bg-gradient-to-b from-[#5A2D18] to-[#472212] border-t-[3px] border-x-[3px] border-[#C89D54] pt-12 pb-5 px-8 text-center shadow-[0_-8px_30px_rgba(0,0,0,0.5)]">
-            {/* Glowing Marquee Bulbs along the Arch */}
-            {MARQUEE_BULB_POSITIONS.map((pos, idx) => (
-              <span
-                key={idx}
-                aria-hidden="true"
-                className={`pointer-events-none absolute w-3 h-3 rounded-full bg-[#FFF0B8] shadow-[0_0_12px_3px_rgba(255,224,130,0.9)] ${
-                  isSpinning ? 'animate-pulse' : ''
-                }`}
-                style={{
-                  left: pos.left,
-                  top: pos.top,
-                  transform: 'translate(-50%, -50%)',
-                  animationDelay: `${idx * 90}ms`,
-                }}
-              />
-            ))}
+        <div className="cd-sign z-20 mx-auto w-[88%] px-8 pt-9 pb-5 text-center">
+          <h2 className="cd-title text-4xl md:text-5xl lg:text-6xl">ครามปุสจับฉลาก</h2>
+        </div>
 
-            <h2 className="font-manor-display font-black text-3xl sm:text-4xl md:text-5xl text-[#F2C15A] tracking-wide drop-shadow-[0_3px_0_rgba(30,14,8,0.95)]">
-              ครามปุสจับฉลาก
-            </h2>
+        <div className="cd-machine px-8 sm:px-14 pt-9 pb-6 -mt-2">
+          <span className="cd-rivet left-3 top-5" />
+          <span className="cd-rivet right-3 top-5" />
+          <span className="cd-rivet left-3 bottom-3" />
+          <span className="cd-rivet right-3 bottom-3" />
+
+          {/* Hand crank */}
+          <div aria-hidden="true" className="hidden sm:block absolute -right-14 bottom-10 w-28 h-28 z-10">
+            <svg viewBox="0 0 112 112" className="cd-crank w-full h-full overflow-visible">
+              <path d="M56 56V10" stroke="#99917F" strokeWidth="12" strokeLinecap="round" />
+              <circle cx="56" cy="56" r="17" fill="#57514B" stroke="#15110F" strokeWidth="4" />
+              <circle cx="56" cy="8" r="14" fill="#A5121E" stroke="#15110F" strokeWidth="4" />
+            </svg>
           </div>
 
-          {/* Cabinet Body */}
-          <div className="relative w-full rounded-b-[2rem] bg-gradient-to-b from-[#492313] to-[#3B1B0E] border-[3px] border-[#C89D54] px-6 sm:px-10 md:px-12 pt-7 pb-6 shadow-[0_24px_65px_rgba(0,0,0,0.75)]">
-            {/* Right-Side Animated Slot Lever Arm */}
-            <div
-              aria-hidden="true"
-              className="hidden sm:flex flex-col items-center absolute -right-11 md:-right-14 top-1/2 -translate-y-1/2 z-20"
-            >
-              {/* Lever Rod + Red Knob */}
-              <div
-                className="flex flex-col items-center origin-bottom transition-transform duration-500 ease-in-out"
-                style={{
-                  transform: isSpinning ? 'scaleY(0.55) translateY(34px)' : 'scaleY(1) translateY(0px)',
-                }}
-              >
-                <div className="w-10 h-10 md:w-12 md:h-12 rounded-full bg-gradient-to-br from-[#FF7E8A] via-[#DC3B4B] to-[#8F1B26] border-2 border-[#F8B4BA]/60 shadow-[0_6px_16px_rgba(0,0,0,0.6)]" />
-                <div className="w-3 h-32 md:h-40 bg-gradient-to-r from-[#C89D54] via-[#F4D37E] to-[#9A6F2A] border-x border-[#5C3D18] -mt-1" />
-              </div>
-              {/* Lever Pivot Box */}
-              <div className="w-8 h-16 -ml-4 -mt-2 rounded-r-xl bg-[#3B1B0E] border-y-2 border-r-2 border-[#C89D54] shadow-lg" />
-            </div>
-
-            {/* Full-Width 3D Cylindrical Slot Reel Window */}
-            <div
-              className="relative w-full rounded-2xl border-[3px] border-[#C89D54] overflow-hidden shadow-[inset_0_16px_28px_rgba(0,0,0,0.5),inset_0_-16px_28px_rgba(0,0,0,0.5)]"
-              style={{
-                height: `${VIEWPORT_HEIGHT_PX}px`,
-                background:
-                  'linear-gradient(180deg, #6E6359 0%, #B4A89B 14%, #F2ECE4 32%, #FFFFFF 50%, #F2ECE4 68%, #B4A89B 86%, #6E6359 100%)',
-              }}
-            >
-              {/* Top & Bottom Cylindrical Shadow Masks */}
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-x-0 top-0 h-24 z-20"
-                style={{
-                  background:
-                    'linear-gradient(180deg, rgba(28,16,12,0.72) 0%, rgba(28,16,12,0.18) 55%, rgba(28,16,12,0) 100%)',
-                }}
-              />
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-x-0 bottom-0 h-24 z-20"
-                style={{
-                  background:
-                    'linear-gradient(0deg, rgba(28,16,12,0.72) 0%, rgba(28,16,12,0.18) 55%, rgba(28,16,12,0) 100%)',
-                }}
-              />
-
-              {/* Left & Right Gold Inward Payline Triangles (Clean, No Cluttered Box) */}
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute left-0 top-1/2 -translate-y-1/2 z-30 w-0 h-0 border-y-[16px] border-y-transparent border-l-[22px] border-l-[#F2C15A] drop-shadow-[0_2px_4px_rgba(0,0,0,0.45)]"
-              />
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute right-0 top-1/2 -translate-y-1/2 z-30 w-0 h-0 border-y-[16px] border-y-transparent border-r-[22px] border-r-[#F2C15A] drop-shadow-[0_2px_4px_rgba(0,0,0,0.45)]"
-              />
-
-              {/* Idle State before Admin Triggers Spin */}
-              {!activeEventId && !isFreeSpinning ? (
-                <div className="w-full h-full flex flex-col items-center justify-center gap-3 px-8 text-center">
-                  <div className="text-5xl md:text-6xl opacity-85">🎰</div>
-                  <div className="font-manor-display font-black text-3xl sm:text-4xl md:text-5xl text-[#241B36]">
-                    ใบไหนดีน้า~
-                  </div>
-                  <div className="text-base md:text-xl font-bold text-[#5C4B42]">
-                    ใบไหนออก ข้อนี้ต้องเล่นตามนั้น
-                  </div>
+          <div className="cd-gate" style={{ height: `${VIEWPORT_HEIGHT_PX}px` }}>
+            {!activeEventId && !isFreeSpinning ? (
+              <div className="cd-film h-full">
+                <div className="cd-frame h-full flex flex-col items-center justify-center gap-2 px-8 text-center">
+                  <RoomIcon name="clapper" className="w-20 h-20" />
+                  <div className="cd-title text-4xl md:text-6xl">ใบไหนดีน้า~</div>
+                  <div className="text-base md:text-2xl font-bold">ใบไหนออก ข้อนี้ต้องเล่นตามนั้น</div>
                 </div>
-              ) : (
-                /* Scrolling Vertical Strip (`translateY`) — No Leading Numbers */
-                <div ref={stripRef} className="w-full will-change-transform">
-                  {reelStrip.map((ev, idx) => {
-                    return (
-                      <div
-                        key={`${ev.id}-${idx}`}
-                        className={`w-full px-10 flex items-center justify-center gap-4 md:gap-5 transition-opacity duration-300 ${
-                          isSettled && idx !== settledRow ? 'opacity-40' : 'opacity-100'
-                        }`}
-                        style={{ height: `${ITEM_HEIGHT_PX}px` }}
-                      >
-                        <span className="text-5xl md:text-6xl shrink-0">{ev.icon}</span>
-                        <div className="font-manor-display font-black truncate text-4xl sm:text-5xl md:text-[56px] text-[#221933]">
-                          {formatSlotEventTitle(ev.title)}
-                        </div>
+              </div>
+            ) : (
+              <>
+                <div className="cd-gate-dark is-top" />
+                <div className="cd-gate-dark is-bottom" />
+                <div className="cd-gate-lit" />
+                <HornPointer className="cd-horn left-0" />
+                <HornPointer className="cd-horn right-0 -scale-x-100" />
+
+                <div ref={stripRef} className="cd-film w-full will-change-transform">
+                  {reelStrip.map((ev, idx) => (
+                    <div
+                      key={`${ev.id}-${idx}`}
+                      className="cd-frame w-full px-8 flex items-center justify-center gap-5"
+                      style={{ height: `${ITEM_HEIGHT_PX}px` }}
+                    >
+                      <RoomIcon name={CHRONO_EVENT_ICONS[ev.id]} className="w-16 h-16 shrink-0" />
+                      <div className="cd-title truncate text-4xl sm:text-5xl md:text-[56px]">
+                        {formatSlotEventTitle(ev.title)}
                       </div>
-                    );
-                  })}
+                    </div>
+                  ))}
                 </div>
-              )}
+              </>
+            )}
+          </div>
+
+          <div className="mt-6 flex flex-col items-center gap-3">
+            <div className="cd-title text-2xl md:text-4xl text-[#FFF6EA] text-center">
+              {isFreeSpinning
+                ? 'จะหยุดเมื่อไหร่ ข้าไม่บอกหรอก~'
+                : !activeEventId
+                ? 'ข้าจะจับฉลากละนะ~'
+                : isSettled && activeMeta
+                ? `ข้าจับได้... ${cleanActiveTitle}!`
+                : 'จะออกใบไหนน้า...'}
             </div>
-
-            {/* Bottom Caption + Brass Progress Bar */}
-            <div className="mt-5 flex flex-col items-center gap-2.5">
-              <div className="text-xl sm:text-2xl md:text-3xl font-black text-[#FFF6EA] tracking-wide text-center">
-                {isFreeSpinning
-                  ? 'จะหยุดเมื่อไหร่ ข้าไม่บอกหรอก~'
-                  : !activeEventId
-                  ? 'ข้าจะจับฉลากละนะ~'
-                  : isSettled && activeMeta
-                  ? `ข้าจับได้... ${cleanActiveTitle}!`
-                  : 'จะออกใบไหนน้า...'}
-              </div>
-
-              <div className="w-64 sm:w-80 h-3.5 rounded-full bg-[#2A130A] border-2 border-[#C89D54]/80 overflow-hidden p-0.5">
-                <div
-                  ref={progressRef}
-                  className="h-full w-full origin-left rounded-full bg-gradient-to-r from-[#C89D54] via-[#F7D070] to-[#C89D54]"
-                  style={{ transform: 'scaleX(0)' }}
-                />
-              </div>
+            <div className="cd-track w-64 sm:w-80 h-3">
+              <div ref={progressRef} className="h-full w-full origin-left" style={{ transform: 'scaleX(0)' }} />
             </div>
           </div>
         </div>
       </div>
 
-      {/* FULL-BLEED EVENT EXPLANATION STAGE (Opens automatically once settled — Zero Redundant Boxes) */}
+      {/* FULL-BLEED EVENT EXPLANATION STAGE (opens by itself once settled) */}
       {showResultPopup && isSettled && activeMeta && (
         <Game22EventExplainStage
           eventId={activeMeta.id}

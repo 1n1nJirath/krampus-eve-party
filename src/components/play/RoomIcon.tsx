@@ -1,4 +1,5 @@
 import React from 'react';
+import { ChronoBrutalEventId } from '../../types/game';
 
 /** Woodcut-style silhouettes for the phone screens. `cut` areas take the colour of the surface below. */
 const CUT = 'var(--cut)';
@@ -168,3 +169,15 @@ export const RoomIcon: React.FC<{ name: RoomIconName; className?: string }> = ({
     {ICONS[name]}
   </svg>
 );
+
+/** One picture per 2.2 event, shared by phones and the big screen. */
+export const CHRONO_EVENT_ICONS: Record<ChronoBrutalEventId, RoomIconName> = {
+  HOARDER_TAX: 'scales',
+  MANDATORY_MAYHEM: 'burst',
+  MIRROR_CURSE: 'horns',
+  SHIELD_SHATTER: 'hammer',
+  RICHEST_TARGET: 'crown',
+  KRAMPUS_REDISTRIBUTION: 'gift',
+  DOUBLE_BLOOD: 'skull',
+  TRAP_SWAP: 'bomb',
+};

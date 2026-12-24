@@ -15,13 +15,23 @@ import {
 } from '../types/game';
 import { getWheelPose, sampleMotion } from '../logic/spinMotion';
 import { soundFX } from '../utils/sound';
-import { KRAMPUS_SPRITES } from '../utils/krampusSprites';
+import { FilmRim, KrampusHead } from './FilmReel';
+import '../styles/cinemaDraw.css';
 
+const LIGHT_SLICE = '#E9DFC9';
 const WHEEL_SLICE_PALETTE = [
-  { bg: '#F5ECD8', text: '#1E1610' }, // Aged Parchment Cream
-  { bg: '#7A1D28', text: '#FFF6EA' }, // Crimson Burgundy
-  { bg: '#3B2D4B', text: '#FFF6EA' }, // Deep Plum-Indigo
+  { bg: LIGHT_SLICE, text: '#1E1610' }, // Blank frame
+  { bg: '#8E1620', text: '#FFF6EA' }, // Red-tinted frame
+  { bg: '#26201D', text: '#FFF6EA' }, // Night frame
 ] as const;
+
+/** Ticket stubs are light, so team names need darker inks there than on the dark screen. */
+const TEAM_TICKET_INK: Record<TeamId, string> = {
+  team1: '#8E1620',
+  team2: '#14543B',
+  team3: '#6B4208',
+  team4: '#124A6E',
+};
 
 const TEAM_MASCOT_MAP: Record<TeamId, { img: string; color: string; bg: string; emoji: string }> = {
   team1: { img: '/art/char-1.png', color: '#FF7B7B', bg: '#5B1F26', emoji: '🔴' },
@@ -371,19 +381,18 @@ export const ChronoWheel12: React.FC<ChronoWheel12Props> = ({
 
   const wheelViewportClass = compact
     ? 'w-[250px] h-[250px] sm:w-[290px] sm:h-[290px]'
-    : 'w-[min(74vh,48vw)] h-[min(74vh,48vw)] max-w-[580px] max-h-[580px]';
+    : 'w-[min(100vh_-_260px,46vw)] h-[min(100vh_-_260px,46vw)] max-w-[760px] max-h-[760px]';
 
   const heroTeam = settledTeam || turnTeam || teams.team1;
   const heroMascot = TEAM_MASCOT_MAP[heroTeam.id];
 
   return (
-    <div className="relative w-full h-full flex flex-col items-center justify-center gap-3 px-4 md:px-8 py-2 overflow-hidden select-none">
+    <div className="cd relative w-full h-full flex flex-col items-center justify-center gap-3 px-4 md:px-8 py-2 overflow-hidden select-none">
       {/* Prominent Active Spinner Banner (Issue #10: ตาใครเป็นคนจับ) */}
       {turnTeam && (
-        <div className="w-full max-w-5xl rounded-2xl bg-gradient-to-r from-[#4A0E17] via-[#6A1522] to-[#4A0E17] border-2 border-[#C89D54] px-5 py-2.5 flex flex-wrap items-center justify-between gap-3 shadow-[0_8px_28px_rgba(0,0,0,0.65)] shrink-0">
+        <div className="cd-sign w-full max-w-5xl px-7 py-5 mb-2 flex flex-wrap items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-3">
-            <span className="text-2xl md:text-3xl">🎡</span>
-            <span className="font-manor-display font-black text-xl md:text-2xl lg:text-3xl text-[#F3E8D2] tracking-wide">
+            <span className="cd-title text-2xl md:text-3xl lg:text-4xl">
               ตาของ{' '}
               <span className="text-[#F6C76A]">
                 {getDisplayTeamLabel(turnTeam)}
@@ -399,7 +408,7 @@ export const ChronoWheel12: React.FC<ChronoWheel12Props> = ({
                 setShowOverlayModal(false);
                 onTriggerSpin(turnTeam.id);
               }}
-              className="px-5 py-2 rounded-xl border-2 bg-[#F2BC4D] hover:bg-[#F7CF73] text-[#1E1410] border-[#FFF3D6] font-black text-sm md:text-base transition active:scale-95 cursor-pointer disabled:opacity-40 shadow-lg"
+              className="cd-cta px-6 py-2.5 font-black text-base md:text-lg cursor-pointer disabled:cursor-default"
             >
               {isDemoOpen
                 ? '📖 ปิดหน้ากติกาก่อน'
@@ -420,46 +429,21 @@ export const ChronoWheel12: React.FC<ChronoWheel12Props> = ({
             <div className="text-xs md:text-sm font-bold tracking-wide text-[#E7BE6A]">
               {ROOM2_PART_NAMES.CHRONO_SUB2_TRAP}
             </div>
-            <h2 className="text-3xl md:text-4xl lg:text-[42px] font-black text-[#FFF8EE] leading-tight tracking-tight drop-shadow-[0_2px_10px_rgba(0,0,0,0.65)]">
+            <h2 className="cd-title text-4xl md:text-5xl text-[#FFF8EE]">
               วงล้อกับดัก
             </h2>
           </div>
         </div>
 
-      {/* 12-Slice Dark Gothic Storybook Wheel SVG + Free-Standing Krampus Cutout Beside Wheel */}
+      {/* 12-frame film reel */}
         <div className="relative flex items-end justify-center gap-2 max-w-full">
         <div
           className={`relative ${wheelViewportClass} shrink-0 flex items-center justify-center`}
         >
-          <svg
-            viewBox="0 0 400 400"
-            className="w-full h-full overflow-visible drop-shadow-[0_18px_36px_rgba(0,0,0,0.65)]"
-          >
-            <defs>
-              <linearGradient id="brassRimGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stopColor="#E6C275" />
-                <stop offset="50%" stopColor="#B48439" />
-                <stop offset="100%" stopColor="#855D22" />
-              </linearGradient>
-            </defs>
-
-            {/* Outer Dark Wood & Antique Brass Bezel */}
-            <circle
-              cx="200"
-              cy="200"
-              r="195"
-              fill="#4A321F"
-              stroke="url(#brassRimGrad)"
-              strokeWidth="6"
-            />
-            <circle
-              cx="200"
-              cy="200"
-              r="185"
-              fill="#1A1216"
-              stroke="#C89D54"
-              strokeWidth="2"
-            />
+          {/* Reel flange */}
+          <svg viewBox="0 0 400 400" className="w-full h-full overflow-visible drop-shadow-[0_18px_30px_rgba(0,0,0,0.65)]">
+            <circle cx="200" cy="200" r="204" fill="#8D8576" stroke="#3B3632" strokeWidth="3" />
+            <circle cx="200" cy="200" r="199" fill="#15110F" />
           </svg>
 
           {/* The wheel and the pointer each get their own layer, so a spin only moves finished pictures */}
@@ -476,16 +460,16 @@ export const ChronoWheel12: React.FC<ChronoWheel12Props> = ({
                 // (since polarToCartesian measures midDeg clockwise from 12 o'clock, equivalent to standard midAngle + 90deg).
                 const bombPos = polarToCartesian(200, 200, 152, midDeg);
                 const shieldPos = polarToCartesian(200, 200, 114, midDeg);
-                const isLightSlice = palette.bg === '#F5ECD8';
-                const textStroke = isLightSlice ? 'rgba(245,236,216,0.9)' : 'rgba(18,13,13,0.92)';
+                const isLightSlice = palette.bg === LIGHT_SLICE;
+                const textStroke = isLightSlice ? 'rgba(233,223,201,0.9)' : 'rgba(18,13,13,0.92)';
 
                 return (
                   <g key={wedge.index}>
                     <path
                       d={pathD}
                       fill={palette.bg}
-                      stroke={isSettledWinner ? '#FDE047' : '#C89D54'}
-                      strokeWidth={isSettledWinner ? '4' : '1.8'}
+                      stroke={isSettledWinner ? '#F6C76A' : '#15110F'}
+                      strokeWidth={isSettledWinner ? '6' : '4'}
                     />
                     {sliceSpan >= 14 && (
                       <>
@@ -493,7 +477,7 @@ export const ChronoWheel12: React.FC<ChronoWheel12Props> = ({
                         <g
                           transform={`translate(${bombPos.x.toFixed(2)}, ${bombPos.y.toFixed(2)}) rotate(${midDeg.toFixed(2)})`}
                         >
-                          <g transform="translate(-17, -8) scale(0.62)">
+                          <g transform="translate(-23, -11) scale(0.86)">
                             <path
                               d="M15 5.5 C16.5 3.5, 19 3.5, 20 4.5"
                               stroke="#F6C76A"
@@ -506,7 +490,7 @@ export const ChronoWheel12: React.FC<ChronoWheel12Props> = ({
                             <circle cx="8.6" cy="11.5" r="2" fill="#FCA5A5" opacity="0.85" />
                           </g>
                           <text
-                            x="7"
+                            x="8"
                             y="1"
                             textAnchor="middle"
                             dominantBaseline="central"
@@ -514,7 +498,7 @@ export const ChronoWheel12: React.FC<ChronoWheel12Props> = ({
                             stroke={textStroke}
                             strokeWidth="3.2"
                             paintOrder="stroke"
-                            fontSize={wedge.traps >= 10 ? '15.5' : '17.5'}
+                            fontSize={wedge.traps >= 10 ? '18' : '22'}
                             fontWeight="900"
                             style={{
                               fontFamily: "'IBM Plex Sans Thai Looped', sans-serif",
@@ -529,7 +513,7 @@ export const ChronoWheel12: React.FC<ChronoWheel12Props> = ({
                         <g
                           transform={`translate(${shieldPos.x.toFixed(2)}, ${shieldPos.y.toFixed(2)}) rotate(${midDeg.toFixed(2)})`}
                         >
-                          <g transform="translate(-15, -7.5) scale(0.58)">
+                          <g transform="translate(-20, -9.5) scale(0.78)">
                             <path
                               d="M12 2.5 L20 6 V12 C20 17 16.5 20.5 12 22 C7.5 20.5 4 17 4 12 V6 L12 2.5 Z"
                               fill="#4A90D9"
@@ -539,7 +523,7 @@ export const ChronoWheel12: React.FC<ChronoWheel12Props> = ({
                             />
                           </g>
                           <text
-                            x="7"
+                            x="8"
                             y="1"
                             textAnchor="middle"
                             dominantBaseline="central"
@@ -547,7 +531,7 @@ export const ChronoWheel12: React.FC<ChronoWheel12Props> = ({
                             stroke={textStroke}
                             strokeWidth="3"
                             paintOrder="stroke"
-                            fontSize="16"
+                            fontSize="20"
                             fontWeight="900"
                             style={{
                               fontFamily: "'IBM Plex Sans Thai Looped', sans-serif",
@@ -563,83 +547,45 @@ export const ChronoWheel12: React.FC<ChronoWheel12Props> = ({
                 );
               })}
 
-              {/* Decorative Brass Rim Rivets */}
-              {sliceAngles.map(({ startDeg }, i) => {
-                const pt = polarToCartesian(200, 200, 190, startDeg);
-                return (
-                  <circle
-                    key={i}
-                    cx={pt.x}
-                    cy={pt.y}
-                    r="3.2"
-                    fill="#F4D37E"
-                    stroke="#4A321F"
-                    strokeWidth="1.2"
-                  />
-                );
-              })}
+              <FilmRim />
             </svg>
           </div>
 
           <svg viewBox="0 0 400 400" className="absolute inset-0 w-full h-full overflow-visible">
-            {/* Center Hub Emblem (Ornate Antique Brass Medallion — Krampus stands free outside wheel) */}
-            <circle
-              cx="200"
-              cy="200"
-              r="42"
-              fill="#2A1417"
-              stroke="#C89D54"
-              strokeWidth="4.5"
-            />
-            <circle
-              cx="200"
-              cy="200"
-              r="32"
-              fill="#4A0E17"
-              stroke="#F6C76A"
-              strokeWidth="2"
-            />
-            <text
-              x="200"
-              y="202"
-              textAnchor="middle"
-              dominantBaseline="central"
-              fill="#F6C76A"
-              fontSize="24"
-              fontWeight="900"
-            >
-              ✦
-            </text>
+            {/* Spindle: stays still while the reel turns */}
+            <circle cx="200" cy="200" r="46" fill="#8D8576" stroke="#15110F" strokeWidth="4" />
+            <circle cx="200" cy="200" r="38" fill="#15110F" />
+            <g transform="translate(200 202) scale(0.82)">
+              <KrampusHead fill="#C8202C" cut="#F6C76A" />
+            </g>
           </svg>
 
-          {/* Top Golden Pointer Triangle */}
+          {/* Pointer: one of Krampus's horns */}
           <div ref={arrowLayerRef} className="absolute inset-0 will-change-transform">
             <svg viewBox="0 0 400 400" className="w-full h-full overflow-visible">
-              <polygon
-                points="200,32 184,-2 216,-2"
-                fill="#F4C353"
+              <path
+                d="M181 -16C184 4 191 22 200 36 209 22 216 4 219 -16z"
+                fill="#E8B64C"
+                stroke="#2A1606"
+                strokeWidth="3"
+                strokeLinejoin="round"
+              />
+              <path
+                d="M184 -5c10 5 22 5 32 0M188 8c8 4 16 4 24 0M193 20c5 3 9 3 14 0"
+                fill="none"
                 stroke="#7A4F16"
                 strokeWidth="2.5"
-                strokeLinejoin="round"
               />
             </svg>
           </div>
         </div>
 
-        {/* Free-Standing Krampus Illustration Outside the Wheel (No Circular Border or Crop — Requirement #2) */}
-        {!compact && (
-          <img
-            src={KRAMPUS_SPRITES.dice}
-            alt="Krampus"
-            className="hidden md:block w-28 lg:w-36 h-auto object-contain shrink-0 pointer-events-none select-none drop-shadow-[0_12px_24px_rgba(0,0,0,0.75)] -ml-6 mb-2"
-          />
-        )}
         </div>
       </div>
 
       {/* RIGHT COLUMN: Full-Body Character Hero + 4-Team Spin Status (NO Resource Counts on /display) */}
       {!compact && (
-        <div className="w-full max-w-md lg:max-w-lg min-w-0 flex flex-col justify-center gap-5 text-[#FFF8EE]">
+        <div className="w-full max-w-md lg:max-w-lg min-w-0 cd-card flex flex-col justify-center gap-5 p-8 text-[#FFF8EE]">
           {/* 1. Active / Last Spin Hero with Full-Body Character Art (object-contain, no crop) */}
           <div className="flex items-center gap-4 min-w-0">
             <img
@@ -676,7 +622,7 @@ export const ChronoWheel12: React.FC<ChronoWheel12Props> = ({
                 )}
               </div>
 
-              <div className="text-2xl md:text-4xl font-black text-[#F6C76A] leading-tight truncate drop-shadow-[0_2px_6px_rgba(0,0,0,0.6)]">
+              <div className="cd-title text-3xl md:text-[42px] text-[#F6C76A]">
                 {isWheelBusy
                   ? 'จะได้อะไรน้า~'
                   : settledWedge
@@ -698,7 +644,7 @@ export const ChronoWheel12: React.FC<ChronoWheel12Props> = ({
             </div>
           </div>
 
-          <hr className="border-[#C89D54]/25" />
+          <hr className="border-[#857C69]/60" />
 
           {/* 2. Wheel-Only Team Resource HUD (Team 1–4 Bombs & Shields shown EXCLUSIVELY on the Wheel Screen) */}
           <div className="grid grid-cols-2 gap-x-4 gap-y-3">
@@ -714,12 +660,8 @@ export const ChronoWheel12: React.FC<ChronoWheel12Props> = ({
               return (
                 <div
                   key={tid}
-                  className={`flex items-center gap-3 rounded-xl px-3 py-2 transition ${
-                    hasSpun
-                      ? 'opacity-100 bg-emerald-950/40 ring-1 ring-emerald-500/45'
-                      : isCurrentTurn
-                      ? 'opacity-100 bg-[#C89D54]/20 ring-2 ring-[#F6C76A]/80'
-                      : 'opacity-70 bg-[#1A1112]/60 ring-1 ring-[#C89D54]/20'
+                  className={`cd-ticket flex items-center gap-3 px-5 py-2.5 ${
+                    hasSpun ? '' : isCurrentTurn ? 'is-turn' : 'is-waiting'
                   }`}
                 >
                   <img
@@ -734,20 +676,20 @@ export const ChronoWheel12: React.FC<ChronoWheel12Props> = ({
                     <div className="flex items-center justify-between gap-1">
                       <span
                         className="text-sm md:text-base font-black truncate"
-                        style={{ color: mascot.color }}
+                        style={{ color: hasSpun || isCurrentTurn ? TEAM_TICKET_INK[tid] : '#1E1610' }}
                       >
                         {getDisplayTeamLabel(team)}
                       </span>
-                      <span className="text-[11px] font-bold text-[#E5D5C5]/80 shrink-0">
-                        {hasSpun ? '✓' : isCurrentTurn && isWheelBusy ? '🎡' : '⏳'}
+                      <span className="text-sm font-black shrink-0">
+                        {hasSpun ? '✓' : ''}
                       </span>
                     </div>
                     <div className="flex items-center gap-3 mt-1 font-extrabold tabular-nums text-sm md:text-base">
-                      <span className="inline-flex items-center gap-1 text-[#FCA5A5]">
+                      <span className="inline-flex items-center gap-1">
                         <BombSvgIcon className="w-4 h-4" />
                         {bombs}
                       </span>
-                      <span className="inline-flex items-center gap-1 text-[#7DD3FC]">
+                      <span className="inline-flex items-center gap-1">
                         <ShieldSvgIcon className="w-4 h-4" />
                         {shields}
                       </span>
@@ -758,7 +700,7 @@ export const ChronoWheel12: React.FC<ChronoWheel12Props> = ({
             })}
           </div>
 
-          <hr className="border-[#C89D54]/25" />
+          <hr className="border-[#857C69]/60" />
 
           {/* 3. Clean 2-Line Legend */}
           <div className="space-y-2.5 text-sm md:text-base">
@@ -781,17 +723,18 @@ export const ChronoWheel12: React.FC<ChronoWheel12Props> = ({
       )}
       </div>
 
-      {/* PROMINENT CENTER-SCREEN RESULT POP-UP MODAL (Single Clean Cream Parchment Card, Zero Redundant Crimson Box) */}
+      {/* Result: a title card on a strip of film */}
       {!compact && showOverlayModal && settledTeam && settledWedge && !isAnimating && (
         <div
           onClick={() => setShowOverlayModal(false)}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/78 backdrop-blur-sm p-4 md:p-8 cursor-pointer"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4 md:p-8 cursor-pointer"
           title="แตะเพื่อปิด"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="relative w-full max-w-2xl rounded-[2.25rem] bg-[#1A1112] border-4 border-[#C89D54] px-7 py-8 md:px-10 md:py-9 text-center shadow-[0_28px_85px_rgba(0,0,0,0.9)] space-y-5 cursor-default"
+            className="cd-film w-full max-w-3xl cursor-default"
           >
+            <div className="cd-card my-5 px-8 py-8 md:px-12 text-center space-y-5">
             {/* 1. Team + Full-Body Character Sprite */}
             <div className="flex flex-col items-center gap-2">
               <img
@@ -809,7 +752,7 @@ export const ChronoWheel12: React.FC<ChronoWheel12Props> = ({
 
             {/* 2. Massive Bold Gold Reward + Title */}
             <div className="space-y-2">
-              <div className="flex items-center justify-center gap-6 text-4xl md:text-6xl font-black tabular-nums text-[#F6C76A] drop-shadow-[0_4px_14px_rgba(246,199,106,0.45)]">
+              <div className="flex items-center justify-center gap-6 text-4xl md:text-6xl font-black tabular-nums text-[#F6C76A] ">
                 <span className="inline-flex items-center gap-2">
                   <BombSvgIcon className="w-10 h-10 md:w-12 md:h-12" />
                   +{settledWedge.traps}
@@ -820,20 +763,20 @@ export const ChronoWheel12: React.FC<ChronoWheel12Props> = ({
                 </span>
               </div>
               <h3
-                className="text-3xl md:text-5xl font-black text-[#FFF8EE] leading-tight"
-                style={{ fontFamily: "'Noto Serif Thai', 'IBM Plex Sans Thai Looped', serif" }}
+                className="cd-title text-4xl md:text-6xl text-[#FFF8EE]"
               >
                 {settledWedge.name.replace(/\s*\(.*?\)/g, '')}
               </h3>
             </div>
 
-            {/* 3. Single Clean Cream Parchment Description Card (#F3E8D2 / #1E1610) — Zero Duplicate Crimson Box */}
-            <div className="rounded-2xl bg-[#F3E8D2] text-[#1E1610] border-2 border-[#C89D54] px-6 py-4 text-lg md:text-2xl font-extrabold leading-relaxed shadow-inner">
+            {/* 3. What it means */}
+            <div className="bg-[#E9DFC9] text-[#1E1610] px-6 py-4 text-lg md:text-2xl font-extrabold leading-relaxed">
               {settledWedge.traps === 0 && settledWedge.shields === 0
                 ? 'มือเปล่า! กับดักก็ไม่มี โล่ก็ไม่ได้ น่าสงสารจัง~'
                 : settledWedge.shields === 0
                 ? `ได้กับดัก ${settledWedge.traps} ลูก แต่ไม่มีโล่สักใบ ระวังตัวด้วยล่ะ~`
                 : `ได้กับดัก ${settledWedge.traps} ลูก กับโล่ ${settledWedge.shields} ใบ ใช้ให้พอทั้ง 3 ข้อนะ`}
+            </div>
             </div>
           </div>
         </div>

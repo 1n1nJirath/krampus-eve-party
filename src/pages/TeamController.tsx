@@ -75,7 +75,7 @@ import { getRoundForTeam } from '../logic/extraTime';
 import { cleanPart2ClueText, getPart2EligibleIndices, getPart2QuestionByIndex, getPart2Statements } from '../logic/game4';
 import { getQuestionsForMode } from '../logic/questionModeLogic';
 import { KRAMPUS_SPRITES, KrampusPose, resolveKrampusWithUrgency } from '../utils/krampusSprites';
-import { ChronoBrutalEventId, LastManShopItemId, TeamId, TeamMember } from '../types/game';
+import { LastManShopItemId, TeamId, TeamMember } from '../types/game';
 import { CountdownTimer } from '../components/CountdownTimer';
 import { TeamSouthParkAvatar } from '../components/SouthParkArt';
 import { SafeActionButton, useSafeClick } from '../components/SafeActionButton';
@@ -84,7 +84,7 @@ import { GiftBox, pickBoxColor } from '../components/manor/GiftBox';
 import { ExtraTimeBuyCard } from '../components/ExtraTimeBuyCard';
 import { Game3PayoutTable } from '../components/Game3PayoutTable';
 import { Game3SaboteurSortBoard } from '../components/Game3SaboteurSortBoard';
-import { RoomIcon, RoomIconName } from '../components/play/RoomIcon';
+import { CHRONO_EVENT_ICONS, RoomIcon } from '../components/play/RoomIcon';
 import { getPlayRoom } from '../components/play/playRoom';
 import { Dice3DCube } from '../components/Dice3DCube';
 import { DarevoteTrollWheel } from '../components/DarevoteTrollWheel';
@@ -92,17 +92,6 @@ import { GAME4_ASSETS } from '../config/game4Assets';
 import { useScreenWakeLock } from '../utils/useScreenWakeLock';
 
 /** Icon for each rule Krampus can draw in game 2's trap round */
-const CHRONO_EVENT_ICONS: Record<ChronoBrutalEventId, RoomIconName> = {
-  HOARDER_TAX: 'scales',
-  MANDATORY_MAYHEM: 'burst',
-  MIRROR_CURSE: 'horns',
-  SHIELD_SHATTER: 'hammer',
-  RICHEST_TARGET: 'crown',
-  KRAMPUS_REDISTRIBUTION: 'gift',
-  DOUBLE_BLOOD: 'skull',
-  TRAP_SWAP: 'bomb',
-};
-
 const OUTCOME_TONES = { POSITIVE: 'kp-good', NEGATIVE: 'kp-bad', NEUTRAL: '' } as const;
 
 /** The wall behind every phone screen */
