@@ -3,6 +3,7 @@ import { RoundConfig, Team, TeamId } from '../types/game';
 import { getDisplayTeamLabel } from '../logic/adminFlowLogic';
 import { KRAMPUS_SPRITES } from '../utils/krampusSprites';
 import { getTeamCharSrc } from '../utils/teamCharacter';
+import { ELF_DOOR_TEXT } from '../logic/pollMine';
 import { soundFX } from '../utils/sound';
 import { DoorDefs, DoorFrame, DoorInside, DoorLeaf, DoorSvg, HallWall } from './display/doorArt';
 import { Nail, Paper } from './display/gateParts';
@@ -117,7 +118,7 @@ export const PollMineDoorRevealOverlay: React.FC<PollMineDoorRevealOverlayProps>
                     ? `ถูกบาน! เอาไป ${outcome.coinDelta} ฿`
                     : 'ผิดบาน! ข้าดับไฟ 1 ดวง แล้วปิดคืน~'
                   : isCorrect
-                  ? 'ชิ เจอจนได้! เอาไป 200 ฿ กับไฟ 1 ดวง'
+                  ? `ชิ เจอจนได้! เอาไป ${outcome.coinDelta} ฿ กับไฟ 1 ดวง`
                   : 'ติดกับข้าแล้ว~ เสียไฟ 1 ดวง'}
               </strong>
             </div>
@@ -125,6 +126,7 @@ export const PollMineDoorRevealOverlay: React.FC<PollMineDoorRevealOverlayProps>
           {doorOpen && outcome.eliminated && (
             <p className="is-bad">ไฟหมดแล้ว... {teamLabel} ตายทันที!</p>
           )}
+          {doorOpen && outcome.elfHelp && <p>{ELF_DOOR_TEXT[outcome.elfHelp]}</p>}
           {doorOpen && outcome.revived && <p>ไฟหมดแล้ว! จ่ายข้า 500 ฿ แลกไฟ 2 ดวง</p>}
           {doorOpen && outcome.allTrapsTriggered && (
             <p className="is-bad">โดนกับดักครบ 7 บาน! ข้าริบทีมละ 200 ฿</p>

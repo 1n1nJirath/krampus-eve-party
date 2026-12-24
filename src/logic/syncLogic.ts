@@ -48,7 +48,6 @@ import {
   endExtraTimeAfterAnswer,
   isAnswerBlockedByExtraTime,
 } from './extraTime';
-import { placeElfBid } from './elfAuction';
 import { applyPollMinePick } from './pollMine';
 import { getPart2QuestionByIndex } from './game4';
 import { areAllActiveTeamsSubmitted } from './adminFlowLogic';
@@ -637,14 +636,6 @@ export function applyPlayerAction(
       const block = applyBuyExtraTime(next, teamId, hostNow);
       ok = !block;
       if (block) rejectReason = block;
-      break;
-    }
-
-    case 'ELF_BID': {
-      const res = placeElfBid(next, teamId, Number(payload.price), hostNow);
-      ok = !res.block;
-      if (res.block) rejectReason = res.block;
-      else Object.assign(next, res.state);
       break;
     }
   }
@@ -1404,7 +1395,7 @@ export function stripStaticDataForSync(state: KrampusGameState): CompactSyncStat
         : {}),
       ...(t.toyFactoryCurse ? { toyFactoryCurse: true } : {}),
       ...(t.elf ? { elf: t.elf } : {}),
-      ...(t.elfUsed ? { elfUsed: true } : {}),
+      ...(t.elfUsedIn?.length ? { elfUsedIn: t.elfUsedIn } : {}),
     };
   }
 

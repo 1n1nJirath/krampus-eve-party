@@ -23,6 +23,7 @@ import {
   Team,
   TeamId,
 } from '../types/game';
+import { hasElfPower, markElfUsed } from './elfPowers';
 import { cloneGameState } from './lobbyLogic';
 
 export const CHRONO_EXACT_MATCH_REWARD = 600;
@@ -1375,6 +1376,21 @@ export function resolveChronoTacticalPhase(next: KrampusGameState): {
     const reflectedOntoTeam = Math.max(0, trueTraps[tid] ?? 0);
     const rawIncomingTraps = placedIncoming + reflectedOntoTeam;
     const shieldsAct = Math.max(0, resolvedActivatedShields[tid] ?? 0);
+    // Elf To catches the first trap that gets past the shields
+    if (placedIncoming > (effectiveShields[tid] ?? 0) && hasElfPower(next.teams[tid], 'TO', 2)) {
+      markElfUsed(next.teams[tid], 2);
+      effectiveShields[tid] = Math.max(0, effectiveShields[tid] ?? 0) + 1;
+      logs.push(`🧝 เอลฟ์โต้รับกับดักแทน ${next.teams[tid].name} 1 ลูก`);
+      eventEffects.push({ type: 'ELF', teamId: tid, value: 1, label: '🧝 เอลฟ์โต้รับกับดักแทนให้ 1 ลูก' });
+      killFeed.push({
+        id: `kf-elf-${tid}`,
+        kind: 'DEFENSE',
+        fromTeamId: tid,
+        toTeamId: tid,
+        count: 1,
+        text: `เอลฟ์โต้รับกับดักแทน ${next.teams[tid].name} 1 ลูก`,
+      });
+    }
     const effShield = Math.max(0, effectiveShields[tid] ?? 0);
     const netTrapsReceived = Math.max(0, placedIncoming - effShield) + reflectedOntoTeam;
 

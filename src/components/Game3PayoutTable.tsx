@@ -8,15 +8,17 @@ const LAST_ROW = LISTED_WRONG_COUNTS.length;
 interface Game3PayoutTableProps {
   /** Marks the row of the round that was just scored */
   wrongCount?: number;
+  /** What the elves of the round's two teams change */
+  help?: { halfPenalty: boolean; noCurse: boolean };
 }
 
-export const Game3PayoutTable: React.FC<Game3PayoutTableProps> = ({ wrongCount }) => {
+export const Game3PayoutTable: React.FC<Game3PayoutTableProps> = ({ wrongCount, help }) => {
   const activeRow = wrongCount === undefined ? -1 : Math.min(wrongCount, LAST_ROW);
-  const lastPayout = getToyFactoryPayout(LAST_ROW);
+  const lastPayout = getToyFactoryPayout(LAST_ROW, help);
 
   const rows = [
     ...LISTED_WRONG_COUNTS.map((wrong) => {
-      const payout = getToyFactoryPayout(wrong);
+      const payout = getToyFactoryPayout(wrong, help);
       return {
         label: wrong === 0 ? 'ไม่ผิดเลย' : `${wrong} ช่อง`,
         sorting: `${payout.sortingReward} ฿`,
@@ -26,7 +28,7 @@ export const Game3PayoutTable: React.FC<Game3PayoutTableProps> = ({ wrongCount }
     {
       label: `${LAST_ROW} ช่องขึ้นไป`,
       sorting: `${lastPayout.sortingReward} ฿ ลงไป`,
-      holding: '💀 โดนสาป',
+      holding: lastPayout.isHoldingCursed ? '💀 โดนสาป' : '0 ฿',
     },
   ];
 

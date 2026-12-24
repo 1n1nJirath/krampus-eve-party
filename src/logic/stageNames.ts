@@ -49,6 +49,14 @@ export function getRoom4Label(round: number): string {
 
 export const ROOM4_MINIGAME = 'ของเล่นชิ้นโปรดของข้า';
 
+/** Room names on their own, by game number. */
+export const ROOM_NAMES = {
+  1: ROOM1,
+  2: ROOM2_PART_NAMES.CHRONO_SUB1_CLASSIC,
+  3: ROOM3,
+  4: ROOM4,
+} as const;
+
 const STAIRS = 'บันไดสู่บัลลังก์ข้า';
 export const STAIRS_LABEL = `${STAIRS} · วิ่งสิ วิ่ง~`;
 

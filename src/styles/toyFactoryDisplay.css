@@ -221,6 +221,7 @@
 .tf-wage h3 { font-size: calc(var(--u) * 2.4); line-height: 1.35; }
 .tf-wage strong { font-size: calc(var(--u) * 3.3); line-height: 1.35; white-space: nowrap; }
 .tf-wage p { margin: auto 0; padding-inline: calc(var(--u) * 0.4); font-size: calc(var(--u) * 2.2); line-height: 1.3; white-space: pre-line; }
+.tf-wage small { display: block; font-size: calc(var(--u) * 1.75); line-height: 1.3; color: var(--ink); white-space: nowrap; }
 .tf-wage p.is-good { color: var(--green); }
 .tf-wage p.is-bad { color: var(--red); }
 

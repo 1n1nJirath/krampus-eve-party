@@ -1,3 +1,4 @@
+import { getToyFactoryElfHelp } from '../logic/elfPowers';
 import { getRoom3Label } from '../logic/stageNames';
 import React, { useEffect, useRef, useState } from 'react';
 import { RoundConfig, Team, TeamId, ToyFactoryDataset } from '../types/game';
@@ -42,12 +43,6 @@ const ROLE_JOBS: Record<FactoryRole, string> = {
   hold: 'ข้าให้ดูคำตอบแค่ 60 วิ',
   prank: 'ดับไฟแกล้ง แล้วแอบเรียงชิง 400 ฿',
 };
-
-const PAY_RULES = [
-  'ข้ามีให้ 600 ฿ ผิดช่องหนึ่งข้าหัก 50 ฿',
-  'ไม่ผิดเลย ข้าแถมอีก 200 ฿',
-  'ผิดเกิน 3 ช่อง ข้าสาปทีมถือคำตอบ!',
-];
 
 function getExplicitUnit(ds: ToyFactoryDataset | null): string {
   if (ds?.unitLabel && ds.unitLabel.trim()) return ds.unitLabel.trim();
@@ -184,7 +179,9 @@ export const Game3ToyFactoryDisplay: React.FC<Game3ToyFactoryDisplayProps> = ({
   const isRoundSummary = tf.phase === 'ROUND_SUMMARY';
   const isRoleAnnounce = tf.phase === 'ROLE_ANNOUNCE';
   const slotCount = (tf.revealSlots || []).length;
-  const score = getToyFactoryRoundScore(tf.revealSlots || []);
+  const elfHelp = getToyFactoryElfHelp(teams, activePairing);
+  const score = getToyFactoryRoundScore(tf.revealSlots || [], elfHelp);
+  const penalty = GAME3_PENALTY_PER_WRONG_SLOT / (elfHelp.halfPenalty ? 2 : 1);
   const allJudged = slotCount > 0 && score.unjudgedCount === 0;
 
   const sortingLabel = getDisplayTeamLabel(sortingTeam);
@@ -251,17 +248,26 @@ export const Game3ToyFactoryDisplay: React.FC<Game3ToyFactoryDisplayProps> = ({
           ...(score.holdingReward > 0 ? [`${holdingLabel} เอาไป ${score.holdingReward} ฿`] : []),
           ...(score.isHoldingCursed ? [`ผิดเกิน 3 ช่อง ข้าสาป ${holdingLabel}!`] : []),
         ]
-      : PAY_RULES;
+      : [
+          `ข้ามีให้ 600 ฿ ผิดช่องหนึ่งข้าหัก ${penalty} ฿`,
+          'ไม่ผิดเลย ข้าแถมอีก 200 ฿',
+          'ผิดเกิน 3 ช่อง ข้าสาปทีมถือคำตอบ!',
+        ];
 
-  const describePay = (teamId: TeamId, role: FactoryRole): { text: string; tone: string } => {
+  const describePay = (teamId: TeamId, role: FactoryRole): { text: string; tone: string; note?: string } => {
     const gained = (money: number) => ({ text: `ได้เพิ่ม ${money} ฿`, tone: 'is-good' });
     if (role === 'sort') {
-      return score.sortingReward > 0
-        ? gained(score.sortingReward)
-        : { text: 'ไม่ได้เงินเลย', tone: 'is-bad' };
+      const pay =
+        score.sortingReward > 0
+          ? gained(score.sortingReward)
+          : { text: 'ไม่ได้เงินเลย', tone: 'is-bad' };
+      return elfHelp.halfPenalty && score.wrongCount > 0
+        ? { ...pay, note: `เอลฟ์ออมสินต่อราคาให้\nผิดช่องละ ${penalty} ฿` }
+        : pay;
     }
     if (role === 'hold') {
       if (score.holdingReward > 0) return gained(score.holdingReward);
+      if (score.isCurseBlocked) return { text: 'เอลฟ์โต้รับคำสาปแทน!', tone: 'is-good' };
       return score.isHoldingCursed
         ? { text: 'โดนข้าสาป! ห้องสุดท้าย\nเหลือหัวใจ 2 ดวง', tone: 'is-bad' }
         : { text: 'รอดคำสาปไปได้นะ~', tone: '' };
@@ -399,7 +405,7 @@ export const Game3ToyFactoryDisplay: React.FC<Game3ToyFactoryDisplayProps> = ({
                         <b className={slot.verdict === 'CORRECT' ? 'is-good' : 'is-bad'}>
                           {slot.verdict === 'CORRECT'
                             ? 'ถูก'
-                            : `ผิด หัก ${GAME3_PENALTY_PER_WRONG_SLOT} ฿`}
+                            : `ผิด หัก ${penalty} ฿`}
                         </b>
                       )}
                     </div>
@@ -434,7 +440,10 @@ export const Game3ToyFactoryDisplay: React.FC<Game3ToyFactoryDisplayProps> = ({
                   <img src={getTeamCharSrc(teams[teamId], teamId)} alt="" />
                   <h3>{getDisplayTeamLabel(teams[teamId])}</h3>
                   <strong>สุทธิ {(teams[teamId]?.coins ?? 0).toLocaleString()} ฿</strong>
-                  <p className={pay.tone}>{pay.text}</p>
+                  <p className={pay.tone}>
+                    {pay.text}
+                    {pay.note && <small>{pay.note}</small>}
+                  </p>
                 </div>
               );
             })}

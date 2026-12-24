@@ -7,7 +7,7 @@ import {
   TEAM_ORDER,
 } from '../data/initialData';
 import { calculateOfflineChronoScores } from './chronoLogic';
-import { hasElfPower } from './elfAuction';
+import { getToyFactoryElfHelp, hasElfPower, markElfUsed, restoreElfPower } from './elfPowers';
 import { getPollMineRuleText } from './pollMine';
 import { getToyFactoryRoundScore } from './toyFactoryLogic';
 import {
@@ -662,7 +662,7 @@ export function computeTeamRoundCoinDelta(
     const tf = r.toyFactory;
     const pair = tf.pairings[tf.roundIndex - 1];
     if (!pair) return 0;
-    const score = getToyFactoryRoundScore(tf.revealSlots);
+    const score = getToyFactoryRoundScore(tf.revealSlots, getToyFactoryElfHelp(state.teams, pair));
     if (teamId === pair.sortingTeamId) return score.sortingReward;
     if (teamId === pair.holdingTeamId) return score.holdingReward;
     return tf.saboteurSubmissions?.[teamId]?.rewardCoins ?? 0;
@@ -989,16 +989,16 @@ export function applyOfflineChairRewardsToState(
   }
 
   // Recalculating starts over, so Elf Omsin's help on this question is up for grabs again
-  if (r.offlineChairsAwarded && r.elfHalfLossTeamId) next.teams[r.elfHalfLossTeamId].elfUsed = false;
+  if (r.offlineChairsAwarded && r.elfHalfLossTeamId) restoreElfPower(next.teams[r.elfHalfLossTeamId], 2);
   r.elfHalfLossTeamId = null;
   if (isGame23) {
     const saved = TEAM_ORDER.find(
       (tid) =>
-        hasElfPower(next.teams[tid], 'OMSIN') && scoreGame23ChairAssignment(r, tid).delta < 0
+        hasElfPower(next.teams[tid], 'OMSIN', 2) && scoreGame23ChairAssignment(r, tid).delta < 0
     );
     if (saved) {
       r.elfHalfLossTeamId = saved;
-      next.teams[saved].elfUsed = true;
+      markElfUsed(next.teams[saved], 2);
     }
   }
 

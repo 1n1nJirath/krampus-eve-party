@@ -160,17 +160,23 @@ import {
 } from '../logic/pollMine';
 import { trackExtraTimeWindow } from '../logic/extraTime';
 import {
-  ELF_COUNTDOWN_GRACE_MS,
-  clearElfAuction,
   drawNextElf,
   finishElfAuction,
-  hasElfPower,
   openElfBidding,
+  placeElfBid as applyElfBid,
   settleElfCountdown,
+  skipElfAuction,
   startElfAuction,
   startElfCountdown,
   withElfStart,
 } from '../logic/elfAuction';
+import {
+  getToyFactoryElfHelp,
+  hasElfPower,
+  markElfUsed,
+  restoreElfPower,
+  trackElfPowers,
+} from '../logic/elfPowers';
 import {
   applyGame4Part1TriviaReveal,
   buildBalancedPart2QuestionDeck,
@@ -728,9 +734,9 @@ export function computeRoundScoring(
       const year = resolvedYears[tid];
       if (year === undefined) continue;
       let res = scoreChronoTeam({ ...r, elfHalfLossTeamId: null }, tid, year, maxDiff);
-      if (res.delta < 0 && hasElfPower(nextTeams[tid], 'OMSIN')) {
+      if (res.delta < 0 && hasElfPower(nextTeams[tid], 'OMSIN', 2)) {
         elfHalfLossTeamId = tid;
-        nextTeams[tid].elfUsed = true;
+        markElfUsed(nextTeams[tid], 2);
         res = scoreChronoTeam({ ...r, elfHalfLossTeamId }, tid, year, maxDiff);
       }
       nextTeams[tid].coins += res.delta;
@@ -871,7 +877,7 @@ export function computeRoundScoring(
   };
 }
 
-export type ElfAuctionStep = 'START' | 'DRAW' | 'OPEN' | 'COUNTDOWN' | 'FINISH' | 'SKIP';
+export type ElfAuctionStep = 'START' | 'DRAW' | 'OPEN' | 'COUNTDOWN' | 'FINISH' | 'SKIP' | 'LEAVE';
 
 /** The mansion exterior, where the story starts once teams (and elves) are settled. */
 function toCastleFront(prev: KrampusGameState): KrampusGameState {
@@ -889,6 +895,29 @@ function toCastleFront(prev: KrampusGameState): KrampusGameState {
       subtitle: 'เด็ก 4 ทีม หลงมาเจอคฤหาสน์กลางหิมะ',
     },
   };
+}
+
+function toLobby(prev: KrampusGameState): KrampusGameState {
+  return {
+    ...prev,
+    roomLocked: false,
+    showLeaderboardOverlay: false,
+    showQrOverlay: false,
+    round: {
+      ...prev.round,
+      gameStage: 'LOBBY',
+      status: 'IDLE',
+      timerStartedAt: null,
+      timerEndAt: null,
+      title: 'THE KRAMPUS EVE - มหากาพย์การเอาชีวิตรอดในคืนคริสต์มาสอีฟ',
+      subtitle: 'รอ Sub-GM ประจำกลุ่มลงทะเบียนเข้าสู่คฤหาสน์ครามปุส...',
+    },
+  };
+}
+
+/** The phones only come out once each elf has a team, so teams sign in after the auction. */
+function leaveElfAuction(prev: KrampusGameState): KrampusGameState {
+  return prev.isProfileLocked ? toCastleFront(prev) : toLobby(prev);
 }
 
 interface GameContextValue {
@@ -1042,6 +1071,7 @@ interface GameContextValue {
   lmsMiseryPull: (teamId: TeamId, targetTeamId: TeamId) => void;
   lmsBuyItem: (teamId: TeamId, itemId: LastManShopItemId, targetTeamId?: TeamId) => void;
   buyExtraTime: (teamId: TeamId) => void;
+  closeElfIntro: () => void;
   placeElfBid: (teamId: TeamId, price: number) => void;
   /** Moves the elf auction one Host step forward (START also restarts it). */
   runElfAuction: (step: ElfAuctionStep) => void;
@@ -1639,10 +1669,13 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const prev = stateRef.current;
       const rawNext = updater(prev);
       if (!rawNext || rawNext === prev) return;
-      const next = trackExtraTimeWindow(
+      const next = trackElfPowers(
         prev,
-        ensurePollMineTurnOrder(sanitizeGameState(rawNext)),
-        getAuthoritativeNow()
+        trackExtraTimeWindow(
+          prev,
+          ensurePollMineTurnOrder(sanitizeGameState(rawNext)),
+          getAuthoritativeNow()
+        )
       );
       if (!options?.skipUndo && !(options?.debounceBroadcastMs && options.debounceBroadcastMs > 0)) {
         hostUndoStackRef.current = pushHostUndoSnapshot(hostUndoStackRef.current, prev, 8);
@@ -1981,15 +2014,6 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       } else if (payload.reason === 'STALE_ROUND_ID') {
         setActionSyncError(STALE_ROUND_MESSAGE);
         requestManualSyncRef.current?.();
-        triggerHaptic('ERROR');
-      } else if (payload.reason === 'ELF_BID_OUTBID') {
-        setActionSyncError('มีทีมบิดตัดหน้าไปแล้ว~ ราคาขยับแล้ว กดสู้ใหม่ได้เลย');
-        triggerHaptic('ERROR');
-      } else if (payload.reason === 'ELF_BID_LEADING') {
-        setActionSyncError('พวกเจ้านำอยู่แล้ว จะแข่งกับตัวเองทำไม~');
-        triggerHaptic('ERROR');
-      } else if (payload.reason === 'ELF_BID_CLOSED' || payload.reason === 'ELF_BID_HAS_ELF') {
-        setActionSyncError('ช้าไป ข้าปิดประมูลแล้ว~');
         triggerHaptic('ERROR');
       } else if (payload.reason === 'EXTRA_TIME_TAKEN') {
         setActionSyncError('มีทีมอื่นซื้อเวลาตัดหน้าไปแล้ว~ เงินของพวกเจ้ายังอยู่ครบ');
@@ -4008,7 +4032,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const next = structuredClone(prev);
       if (!applyToyFactoryFinalize(next)) return prev;
 
-      const score = getToyFactoryRoundScore(tf.revealSlots);
+      const score = getToyFactoryRoundScore(tf.revealSlots, getToyFactoryElfHelp(prev.teams, pair));
       const nameOf = (tid: TeamId) => next.teams[tid].name;
       let reason = `เกม 3 รอบ ${tf.roundIndex}: ${nameOf(pair.sortingTeamId)} เรียงถูก ${score.correctCount}/${tf.revealSlots.length} ช่อง +${score.sortingReward} ฿`;
       if (score.holdingReward > 0) {
@@ -5161,6 +5185,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const nextTeams = { ...prev.teams };
       TEAM_ORDER.forEach((tid) => {
         nextTeams[tid] = { ...nextTeams[tid], isInKillingFloor: false };
+        restoreElfPower(nextTeams[tid], 4);
       });
       const modeBank = getQuestionsForMode(prev.gameMode || 'live');
       return {
@@ -5748,14 +5773,21 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     [dispatchPlayerAction]
   );
 
+  const closeElfIntro = useCallback(() => {
+    commitState((prev) =>
+      prev.round.elfIntro ? { ...prev, round: { ...prev.round, elfIntro: false } } : prev
+    );
+  }, [commitState]);
+
   const buyExtraTime = useCallback(
     (teamId: TeamId) => dispatchPlayerAction('BUY_EXTRA_TIME', teamId, {}),
     [dispatchPlayerAction]
   );
 
   const placeElfBid = useCallback(
-    (teamId: TeamId, price: number) => dispatchPlayerAction('ELF_BID', teamId, { price }),
-    [dispatchPlayerAction]
+    (teamId: TeamId, price: number) =>
+      commitState((prev) => applyElfBid(prev, teamId, price, getAuthoritativeNow())),
+    [commitState, getAuthoritativeNow]
   );
 
   const runElfAuction = useCallback(
@@ -5787,7 +5819,9 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
           case 'FINISH':
             return finishElfAuction(prev);
           case 'SKIP':
-            return toCastleFront(clearElfAuction(prev));
+            return leaveElfAuction(skipElfAuction(prev));
+          case 'LEAVE':
+            return leaveElfAuction(prev);
         }
       });
     },
@@ -5799,7 +5833,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const elfCountdownEndsAt = state.elfAuction?.countdownEndsAt ?? null;
   useEffect(() => {
     if (!isHost || elfCountdownEndsAt === null) return;
-    const wait = elfCountdownEndsAt + ELF_COUNTDOWN_GRACE_MS - getAuthoritativeNow();
+    const wait = elfCountdownEndsAt - getAuthoritativeNow();
     const timer = setTimeout(
       () =>
         commitState((prev) => settleElfCountdown(prev, getAuthoritativeNow()), { skipUndo: true }),
@@ -5879,23 +5913,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const setGameStage = useCallback(
     (stage: GameStage, syncPreset: boolean = true) => {
       commitState((prev) => {
-        if (stage === 'LOBBY') {
-          return {
-            ...prev,
-            roomLocked: false,
-            showLeaderboardOverlay: false,
-            showQrOverlay: false,
-            round: {
-              ...prev.round,
-              gameStage: 'LOBBY',
-              status: 'IDLE',
-              timerStartedAt: null,
-              timerEndAt: null,
-              title: 'THE KRAMPUS EVE - มหากาพย์การเอาชีวิตรอดในคืนคริสต์มาสอีฟ',
-              subtitle: 'รอ Sub-GM ประจำกลุ่มลงทะเบียนเข้าสู่คฤหาสน์ครามปุส...',
-            },
-          };
-        }
+        if (stage === 'LOBBY') return toLobby(prev);
         if (stage === 'WORLD_MAP') {
           return {
             ...prev,
@@ -6832,6 +6850,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         lmsMiseryPull,
         lmsBuyItem,
         buyExtraTime,
+        closeElfIntro,
         placeElfBid,
         runElfAuction,
         lmsMinigameAction,
