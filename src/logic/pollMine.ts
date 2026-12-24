@@ -17,6 +17,8 @@ export const POLL_MINE_ALL_TRAPS_PENALTY = -200;
 export const POLL_MINE_REVIVAL_COST = 500;
 export const POLL_MINE_REVIVAL_TORCHES = 2;
 export const POLL_MINE_Q1_Q2_ROUNDS = 2;
+/** Coins for each door opened in the right order in 1.3. */
+export const POLL_MINE_Q3_CORRECT_REWARD = 100;
 export const POLL_MINE_Q3_MAX_ROUNDS = 3;
 
 export function getPollMineActiveTeams(teams: Record<TeamId, Team>): TeamId[] {
@@ -356,6 +358,7 @@ export function applyPollMinePick(
     if (isExactMatch && door) {
       // Exact match: door stays open with big #rank & opening team avatar, pause in AWAITING_NEXT_TURN
       nr.choices[doorIdx] = { ...door, isOpened: true, openedByTeamId: teamId };
+      team.coins += POLL_MINE_Q3_CORRECT_REWARD;
       nr.lastOpenedDoorKey = door.key;
       nr.pollMineExpectedRank = expectedRank - 1;
       nr.pollMineLastTurnOutcome = {
@@ -363,7 +366,7 @@ export function applyPollMinePick(
         doorIndex: doorIdx,
         doorKey: door.key,
         isCorrect: true,
-        coinDelta: 0,
+        coinDelta: POLL_MINE_Q3_CORRECT_REWARD,
         torchDelta: 0,
         revealedRank: door.rank,
         timestamp: now,
@@ -373,9 +376,9 @@ export function applyPollMinePick(
         doorKey: door.key,
         isSafe: true,
         rank: door.rank,
-        deltaCoins: 0,
+        deltaCoins: POLL_MINE_Q3_CORRECT_REWARD,
         deltaTorches: 0,
-        message: `✅ ถูกต้อง! #${door.rank}`,
+        message: `✅ ถูกต้อง! #${door.rank} (+${POLL_MINE_Q3_CORRECT_REWARD} ฿)`,
       };
 
       const remainingDoors = nr.choices.filter((c) => !c.isOpened).length;

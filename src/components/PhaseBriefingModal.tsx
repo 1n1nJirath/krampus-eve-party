@@ -81,7 +81,7 @@ const SLIDE_SPECS: Record<
       'คบเพลิงหมด (0 🔥) = ตายทันที! (ไม่มีการจ่ายเงินกู้ชีพในรอบ 1.3)',
     ],
     bottomStrip: [
-      { label: 'เปิดถูกลำดับ', value: 'ปลดล็อกขั้นถัดไป', tone: 'emerald' },
+      { label: 'เปิดถูกลำดับ', value: '+100 ฿', tone: 'emerald' },
       { label: 'เปิดผิดลำดับ', value: '-1 🔥 (ปิดกลับ)', tone: 'crimson' },
       { label: 'เงื่อนไขจบรอบ', value: 'ครบ 3 รอบ / เหลือ 2 บาน', tone: 'gold' },
       { label: 'คบเพลิงหมด (0 🔥)', value: 'ตายทันที!', tone: 'crimson' },

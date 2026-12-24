@@ -235,7 +235,7 @@ export const PollMineDoorRevealOverlay: React.FC<PollMineDoorRevealOverlayProps>
             >
               {isQ3
                 ? isCorrect
-                  ? `✅ ถูกลำดับ! · #${displayRank ?? ''}`
+                  ? `✅ ถูกลำดับ! · #${displayRank ?? ''} · +${outcome.coinDelta} ฿`
                   : '❌ ผิดลำดับ! · -1 🔥 (ประตูปิดกลับ)'
                 : isCorrect
                 ? '✅ ถูกเป้าหมาย · +200 ฿ · +1 🔥'

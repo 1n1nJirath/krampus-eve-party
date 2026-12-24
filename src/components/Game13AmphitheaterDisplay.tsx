@@ -455,7 +455,7 @@ export const Game13AmphitheaterDisplay: React.FC<Game13AmphitheaterDisplayProps>
             <Game1TurnOrderStrip round={round} teams={teams} size="lg" />
 
             <div className="flex flex-wrap items-center gap-3 text-xs xl:text-sm font-bold text-[#F6C76A]/95">
-              <span>เปิดเรียงจาก #12 ➔ #1 บนมือถือ · ถูก +100 ฿ (เปิด #1 +500 ฿) · ผิด -1 🔥 และปิดประตูกลับ</span>
+              <span>เปิดเรียงจาก #12 ➔ #1 บนมือถือ · ถูก +100 ฿ · ผิด -1 🔥 และปิดประตูกลับ</span>
               {lastFeedback && (
                 <span
                   className={`px-3 py-0.5 rounded-full text-xs font-black whitespace-nowrap ${

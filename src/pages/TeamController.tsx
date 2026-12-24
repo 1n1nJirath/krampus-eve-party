@@ -1832,7 +1832,7 @@ export const TeamController: React.FC = () => {
               <>
                 <div className="rounded-xl bg-emerald-950/70 border-2 border-emerald-400 px-3 py-2 text-center text-xs font-black text-emerald-200">
                   {subRound === 'SUB3_POLARITY'
-                    ? `🎯 ตาคุณเลือกแล้ว! — เปิดประตู #${expectedQ3Rank} (ผิด -1 🔥 และปิดประตูกลับ)`
+                    ? `🎯 ตาคุณเลือกแล้ว! — เปิดประตู #${expectedQ3Rank} (+100 ฿ / ผิด -1 🔥 และปิดประตูกลับ)`
                     : `🎯 ตาคุณเลือกแล้ว! (คิว ${snakeIdx + 1}/${snakeOrder.length}) — หา #${safeMin}–#${safeMax} (+200 ฿, +1 🔥 / พลาด -1 🔥)`}
                 </div>
                 {round.doorZoomPaused ? (

@@ -222,9 +222,12 @@ describe('Game 1: The Poll Mine (12 Doors / 4 Teams / Inflation Control)', () =>
     expect(state.round.choices.find((c) => c.key === 'A')?.isOpened).toBe(false);
     expect(state.round.pollMineExpectedRank).toBe(12);
 
-    // Turn 2 (team2): picks exact #12 (L) -> +100 Coins (or 0), door stays open with openedByTeamId = 'team2', expectedRank -> 11
+    // Turn 2 (team2): picks exact #12 (L) -> +100 Coins, door stays open with openedByTeamId = 'team2', expectedRank -> 11
+    const coinsBefore = state.teams.team2.coins;
     res = applyPollMinePick(state, 'team2', 'L', 1200);
     expect(res.applied).toBe(true);
+    expect(res.nextState.teams.team2.coins).toBe(coinsBefore + 100);
+    expect(res.nextState.round.pollMineLastTurnOutcome?.coinDelta).toBe(100);
     state = advancePollMineNextTurn(res.nextState, 1250);
     expect(state.round.choices.find((c) => c.key === 'L')?.isOpened).toBe(true);
     expect(state.round.choices.find((c) => c.key === 'L')?.openedByTeamId).toBe('team2');
