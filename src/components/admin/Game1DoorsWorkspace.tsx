@@ -43,10 +43,8 @@ export const Game1DoorsWorkspace: React.FC<Game1DoorsWorkspaceProps> = ({
     adjustCoins,
     adjustShields,
     bailoutNiceShield,
-    setGame1DoorRevealMode,
     saveGame1PresetEdits,
     resetGame1PresetsToDefault,
-    revealAllDoors,
     submitPollMinePick,
     setGame1TurnDuration,
   } = useGame();
@@ -717,67 +715,6 @@ export const Game1DoorsWorkspace: React.FC<Game1DoorsWorkspaceProps> = ({
                   </span>
                 )}
               </div>
-
-              {/* Host-Selectable Reveal Mode ('instant' vs 'after_all') + Reveal All Button */}
-              {(subRound === 'SUB1_SURVIVAL' || subRound === 'SUB2_SNAKE_DRAFT') && (
-                <div className="rounded-xl bg-slate-950 border border-indigo-500/40 p-3 flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-xs font-black text-indigo-300">
-                      🎛️ โหมดการเฉลยประตู:
-                    </span>
-                    <div className="inline-flex rounded-xl bg-slate-900 border border-slate-700 p-0.5">
-                      <button
-                        type="button"
-                        onClick={() => setGame1DoorRevealMode('instant')}
-                        className={`px-3 py-1 rounded-lg text-xs font-black flex items-center gap-1 transition cursor-pointer ${
-                          (round.doorRevealMode || 'instant') === 'instant'
-                            ? 'bg-amber-400 text-slate-950 shadow'
-                            : 'text-slate-300 hover:text-white'
-                        }`}
-                      >
-                        <Zap className="w-3.5 h-3.5" />
-                        <span>เฉลยทันทีที่เลือก (Instant)</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setGame1DoorRevealMode('after_all')}
-                        className={`px-3 py-1 rounded-lg text-xs font-black flex items-center gap-1 transition cursor-pointer ${
-                          round.doorRevealMode === 'after_all'
-                            ? 'bg-indigo-500 text-white shadow'
-                            : 'text-slate-300 hover:text-white'
-                        }`}
-                      >
-                        <Lock className="w-3.5 h-3.5" />
-                        <span>รอเลือกครบแล้วค่อยกดเฉลย (After All)</span>
-                      </button>
-                    </div>
-                  </div>
-
-                  {round.doorRevealMode === 'after_all' && (
-                    <SafeActionButton
-                      type="button"
-                      loadingText="กำลังเปิดเฉลยทั้งหมด..."
-                      disabled={
-                        round.status === 'REVEALED' ||
-                        !(round.snakeDraftPicks && round.snakeDraftPicks.length > 0)
-                      }
-                      onClick={() => {
-                        const res = revealAllDoors();
-                        if (res?.summary && res.summary.length > 0) {
-                          onShowFeedback(res.summary);
-                        }
-                      }}
-                      className="px-4 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-40 text-slate-950 font-black text-xs border-2 border-white shadow-lg flex items-center gap-1.5 cursor-pointer transition"
-                    >
-                      <Unlock className="w-3.5 h-3.5" />
-                      <span>
-                        เปิดเฉลยทั้งหมด (Reveal All •{' '}
-                        {(round.snakeDraftPicks || []).filter((p) => p.applied === false).length} บาน)
-                      </span>
-                    </SafeActionButton>
-                  )}
-                </div>
-              )}
 
               {/* Game 1 Fireballs (🔥 ลูกไฟ) & Offline Musical Chairs Spatial Seat-Assignment Matrix */}
               <div className="rounded-xl bg-slate-950 border border-amber-500/40 p-3 space-y-3">
