@@ -137,11 +137,10 @@ describe('4-Layer Live-Event Crash-Immunity & Game 4 UX Overhaul', () => {
         lms: clean.round.lastMan!,
         teams: clean.teams,
         activeTeams: TEAM_ORDER,
-        getTeamLabel: (t) => `Team ${t.number}`,
       })
     );
 
-    expect(html).toContain('🔒 ทอยแล้ว!');
+    expect(html).toContain('ทอยแล้ว!');
     expect(html).not.toContain('ได้ 6 แต้ม');
     expect(html).not.toContain('animate-bounce');
   });

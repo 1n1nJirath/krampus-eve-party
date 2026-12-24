@@ -1,7 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { TeamId } from '../types/game';
+import { LockIcon, SkullIcon } from './display/gallowsIcons';
 
 export type Dice3DVariant = 'default' | 'krampus' | 'blood' | 'illusion' | TeamId;
+
+/** How long a die tumbles before it shows its face. */
+export const DICE_ROLL_MS = 1900;
 
 interface Dice3DCubeProps {
   value: number | null | undefined;
@@ -16,6 +20,7 @@ interface Dice3DCubeProps {
   cracked?: boolean;
   victoryGlow?: boolean;
   rollKey?: number | string;
+  rollMs?: number;
 }
 
 const FACE_TRANSFORMS: Record<number, { rx: number; ry: number }> = {
@@ -122,6 +127,7 @@ export const Dice3DCube: React.FC<Dice3DCubeProps> = ({
   cracked = false,
   victoryGlow = false,
   rollKey,
+  rollMs = DICE_ROLL_MS,
 }) => {
   const resolvedVariant: Dice3DVariant = variant ?? (isKrampus ? 'krampus' : 'default');
   const palette = VARIANT_PALETTES[resolvedVariant] || VARIANT_PALETTES.default;
@@ -145,7 +151,7 @@ export const Dice3DCube: React.FC<Dice3DCubeProps> = ({
         ry: prev.ry + 1080 + ((target.ry - (prev.ry % 360) + 360) % 360),
         rz: 360,
       }));
-      const timer = window.setTimeout(() => setBouncing(false), 1150);
+      const timer = window.setTimeout(() => setBouncing(false), rollMs);
       return () => window.clearTimeout(timer);
     } else {
       setRot({ rx: -22, ry: 28, rz: 0 });
@@ -170,7 +176,7 @@ export const Dice3DCube: React.FC<Dice3DCubeProps> = ({
             className="leading-none drop-shadow-[0_0_12px_rgba(251,113,133,0.95)]"
             style={{ fontSize: size * 0.34 }}
           >
-            💀
+            <SkullIcon />
           </span>
           <span
             className="font-black leading-none text-[#FDE047] drop-shadow-[0_2px_10px_rgba(225,29,72,0.95)] tabular-nums"
@@ -286,7 +292,7 @@ export const Dice3DCube: React.FC<Dice3DCubeProps> = ({
             transformStyle: 'preserve-3d',
             transition: morphing
               ? 'transform 0.7s cubic-bezier(0.22, 1, 0.36, 1)'
-              : 'transform 1.1s cubic-bezier(0.18, 0.89, 0.32, 1.15)',
+              : `transform ${rollMs}ms cubic-bezier(0.2, 0.6, 0.25, 1)`,
             transform: `rotateX(${rot.rx}deg) rotateY(${rot.ry}deg) rotateZ(${rot.rz}deg)`,
           }}
         >
@@ -331,7 +337,7 @@ export const Dice3DCube: React.FC<Dice3DCubeProps> = ({
               />
             </svg>
             <div className="absolute w-12 h-12 rounded-full bg-[#1E1014]/95 border-2 border-[#F6C76A] flex items-center justify-center text-2xl shadow-[0_0_20px_rgba(246,199,106,0.85)]">
-              🔒
+              <LockIcon />
             </div>
           </div>
         )}

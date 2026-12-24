@@ -129,7 +129,6 @@ describe('Game 4 Forensic Matrix (RTDB Round-Trip, Spoilers, Poisoned Wine, Race
         teams: rtdbAmidakuji.teams,
       })
     );
-    expect(amidakujiHtml).toContain('#1');
     expect(amidakujiHtml).toContain('บันไดผี 6 เส้น');
 
     // 1B. Poisoned Wine with empty chalicePicks stripped by RTDB
@@ -145,12 +144,11 @@ describe('Game 4 Forensic Matrix (RTDB Round-Trip, Spoilers, Poisoned Wine, Race
         isRevealed: false,
         poisonedChalices: rtdbWine.round.lastMan!.poisonedChalices,
         chalicePicks: rtdbWine.round.lastMan!.chalicePicks,
-        teamBadgesByChalice: { 1: [], 2: [], 3: [], 4: [] },
         teams: rtdbWine.teams,
         teamIdsByChalice: { 1: [], 2: [], 3: [], 4: [] },
       })
     );
-    expect(wineHtml).toContain('ของเล่นชิ้นโปรดของข้า · ถ้วยยาพิษ');
+    expect(wineHtml).toContain('ถ้วยยาพิษ');
 
     // 1C. Part 2 Staircase (PART2_INTRO Rules, PART2_STAIRCASE_PREVIEW, PART2_QUESTION & PART2_REVEAL) after RTDB round-trip
     let p2State = startGame4Part2Escape(makeGame4Base(), SAMPLE_P2_Q1, 10_000, () => 0);
@@ -255,15 +253,14 @@ describe('Game 4 Forensic Matrix (RTDB Round-Trip, Spoilers, Poisoned Wine, Race
         isRevealed: true,
         poisonedChalices: [1, 3],
         chalicePicks: { team1: 2 },
-        teamBadgesByChalice: { 1: [], 2: ['Team 1'], 3: [], 4: [] },
         teams: state.teams,
         teamIdsByChalice: { 1: [], 2: ['team1'], 3: [], 4: [] },
       })
     );
-    expect(revealHtml).toContain('✨ รอด! ได้ 150 ฿');
-    expect(revealHtml).toContain('☠️ ยาพิษ แต่ไม่มีใครดื่ม');
+    expect(revealHtml).toContain('รอด! ได้ 150 ฿');
+    expect(revealHtml).toContain('ยาพิษ แต่ไม่มีใครดื่ม');
     expect(revealHtml).toContain('ไม่มีพิษ แต่ไม่มีใครดื่ม');
-    expect(revealHtml).not.toContain('☠️ ยาพิษ! เสียหัวใจ 1 ดวง');
+    expect(revealHtml).not.toContain('ยาพิษ! เสียหัวใจ 1 ดวง');
   });
 
   it('Case 3: Timer-expiry + duplicate/second submission race idempotency in Game 4', () => {
@@ -541,7 +538,6 @@ describe('Game 4 Forensic Matrix (RTDB Round-Trip, Spoilers, Poisoned Wine, Race
         isRevealed: false,
         poisonedChalices: [],
         chalicePicks: { team1: 2 },
-        teamBadgesByChalice: { 1: [], 2: ['Team 1'], 3: [], 4: [] },
         teams: base.teams,
         teamIdsByChalice: { 1: [], 2: ['team1'], 3: [], 4: [] },
       })
@@ -630,7 +626,7 @@ describe('Game 4 Forensic Matrix (RTDB Round-Trip, Spoilers, Poisoned Wine, Race
         teams: revealed.teams,
       })
     );
-    expect(boardHtml).toContain('ของเล่นชิ้นโปรดของข้า · บันไดผี 6 เส้น');
+    expect(boardHtml).toContain('บันไดผี 6 เส้น');
     expect(boardHtml).not.toContain('ใครเจออะไรบ้างน้า~');
 
     // Manual Admin trigger opens Summary cleanly and survives RTDB round-trip < 3 KB

@@ -1,6 +1,6 @@
 import React from 'react';
 import { LastManMinigameId } from '../../types/game';
-import { MANOR_ASSETS } from '../../config/manorAssets';
+import '../../styles/gallowsDisplay.css';
 import { KRAMPUS_SPRITES, KrampusPose } from '../../utils/krampusSprites';
 import {
   Stage1920,
@@ -8,7 +8,6 @@ import {
   TEAM_STAGE_COLORS,
   teamColorSlot,
   TEXT_ON_ART,
-  VOICE_FONT,
 } from './Stage1920';
 import { MINIGAME_POSTER_ART } from './minigamePosterArt';
 
@@ -102,21 +101,8 @@ export const MinigamePosterIntro: React.FC<{
   return (
     <Stage1920 zIndex={60} background="#0B0708">
       <style>{INTRO_CSS}</style>
-      <div className={still ? 'mg-still' : ''} style={{ position: 'absolute', inset: 0 }}>
-        {/* Dark Gothic Grand Staircase Backdrop + Trial Accent Ambient Glow */}
-        <img
-          src={MANOR_ASSETS.backgrounds.game4Stairs}
-          alt=""
-          aria-hidden="true"
-          style={{
-            position: 'absolute',
-            inset: 0,
-            width: '100%',
-            height: '100%',
-            objectFit: 'cover',
-            filter: 'saturate(0.6) brightness(0.52)',
-          }}
-        />
+      <div className={`gl-poster ${still ? 'mg-still' : ''}`} style={{ position: 'absolute', inset: 0 }}>
+        <div aria-hidden="true" className="gl-poster-wall" />
         <div
           aria-hidden="true"
           style={{
@@ -312,7 +298,7 @@ export const MinigamePosterIntro: React.FC<{
             style={{
               display: 'inline-block',
               maxWidth: 460,
-              fontFamily: VOICE_FONT,
+              fontFamily: TALL_FONT,
               fontWeight: 900,
               fontSize: 36,
               lineHeight: 1.25,
@@ -395,7 +381,7 @@ export const MinigamePosterIntro: React.FC<{
         >
           <span
             style={{
-              fontFamily: "'Anton', 'IBM Plex Sans Thai Looped', sans-serif",
+              fontFamily: TALL_FONT,
               fontSize: 64,
               lineHeight: 1,
               color: '#F6C76A',

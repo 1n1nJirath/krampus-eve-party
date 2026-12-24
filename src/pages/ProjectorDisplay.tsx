@@ -45,7 +45,6 @@ import { STORY_SLIDES } from '../data/storySlides';
 import { ExtraTimeBanner } from '../components/ExtraTimeBanner';
 import { ElfAuctionDisplay } from '../components/ElfAuctionDisplay';
 import { ElfPowersDisplay } from '../components/ElfPowersDisplay';
-import { ElfBlockedHeartBanner } from '../components/ElfBlockedHeartBanner';
 import { ELF_BLOCKED_HEART_TEXT, ELVES } from '../logic/elfAuction';
 import { CountdownTimer } from '../components/CountdownTimer';
 import {
@@ -68,14 +67,19 @@ import { Game23ChairsDisplay } from '../components/Game23ChairsDisplay';
 import { Game3ToyFactoryDisplay } from '../components/Game3ToyFactoryDisplay';
 import { getToyFactoryPrepSeconds } from '../logic/toyFactoryLogic';
 import { Game4Part2StaircaseDisplay } from '../components/Game4Part2StaircaseDisplay';
-import { Game4CastleBackdrop } from '../components/Game4CastleBackdrop';
 import { Game4MinigameRulesSlide } from '../components/Game4MinigameRulesSlide';
 import { MinigamePosterIntro } from '../components/manor/MinigamePosterIntro';
 import { SaboteurPopUpOverlay } from '../components/SaboteurPopUpOverlay';
 import { ChronoTacticalRevealBoard } from '../components/ChronoTacticalRevealBoard';
 import { Dice3DCube } from '../components/Dice3DCube';
 import { DeathDiceRitualStage } from '../components/DeathDiceRitualStage';
-import { DarevoteTrollWheel } from '../components/DarevoteTrollWheel';
+import { GallowsHouse } from '../components/display/gallowsArt';
+import { GallowsIntro, GallowsTriviaStage } from '../components/display/GallowsTriviaStage';
+import {
+  DareVoteStage,
+  GreedTaxStage,
+  SplitOrStealStage,
+} from '../components/display/GallowsVerdicts';
 import { PoisonedWineTable } from '../components/PoisonedWineTable';
 import { AmidakujiBoard } from '../components/AmidakujiBoard';
 import { GAME4_ASSETS } from '../config/game4Assets';
@@ -538,6 +542,7 @@ export const ProjectorDisplay: React.FC = () => {
     !isGame23ChairsAuditorium &&
     !isGame3ToyConveyor &&
     !isGame4Part2Staircase &&
+    !isGame4Part1 &&
     !isStandbyPrep;
 
   // Global Urgent Red Countdown Border & All-Teams-Submitted SFX (Games 1-4)
@@ -759,7 +764,8 @@ export const ProjectorDisplay: React.FC = () => {
         !isGame22TrapPlacement &&
         !isGame22TacticalReveal &&
         !isGame3ToyConveyor &&
-        !isGame4Part2Staircase && (
+        !isGame4Part2Staircase &&
+        !isGame4Part1 && (
         <div
           className={`pointer-events-none fixed z-20 transition-all duration-500 ${
             isKrampusProminentScreen
@@ -918,7 +924,6 @@ export const ProjectorDisplay: React.FC = () => {
       )}
 
       <ExtraTimeBanner />
-      <ElfBlockedHeartBanner />
 
       {/* ============================================================
           2. MAIN STAGE CONTENT
@@ -1076,202 +1081,84 @@ export const ProjectorDisplay: React.FC = () => {
             const p2Q = getPart2QuestionByIndex(p2List, lms.part2QuestionIndex, lms.part2QuestionOrder);
             const isPart2 = lms.phase.startsWith('PART2_') || lms.phase === 'CHAMPION';
 
+            if (isPart2) {
+              return (
+                <div
+                  className="relative flex-1 min-h-0 w-full h-full overflow-hidden flex flex-col justify-between gap-2 px-4 py-2"
+                  style={{ textShadow: '0 4px 16px rgba(0,0,0,0.88)' }}
+                >
+                  <Game4Part2StaircaseDisplay
+                    round={round}
+                    lms={lms}
+                    teams={teams}
+                    question={p2Q}
+                    submissions={state.submissions}
+                    getAuthoritativeNow={getAuthoritativeNow}
+                  />
+                </div>
+              );
+            }
+
+            const isMinigame =
+              lms.phase === 'PART1_MINIGAME' || lms.phase === 'PART1_MINIGAME_REVEAL';
+            const isMinigameRevealed = lms.phase === 'PART1_MINIGAME_REVEAL';
+            const stageProps = { lms, teams, activeTeams: active };
+
             return (
-              <div
-                className="relative flex-1 min-h-0 w-full h-full overflow-hidden flex flex-col justify-between gap-2 px-4 py-2"
-                style={{ textShadow: '0 4px 16px rgba(0,0,0,0.88)' }}
-              >
-                {!isPart2 && <Game4CastleBackdrop />}
-
-                {/* Clean Top-Left Breadcrumb (Unobstructed Top-Right Hero Timer Zone, NO Cash Bar, NO Spoiler Feed) */}
-                {!isPart2 &&
-                  lms.phase !== 'MINIGAME_RULES' &&
-                  lms.phase !== 'PART1_MINIGAME_POSTER' && (
-                  <div className="relative z-10 flex items-center justify-between gap-4 pr-28 shrink-0">
-                    <div className="flex flex-wrap items-center gap-3">
-                      <span className="text-sm md:text-lg font-black text-[#F6C76A] tracking-wide">
-                        {getRoom4Label(lms.part1Round)}
-                      </span>
-                    </div>
-                  </div>
-                )}
-
-                {/* KRAMPUS_TWIST */}
-                {lms.phase === 'KRAMPUS_TWIST' && (
-                  <div className="relative z-10 flex-1 flex flex-col items-center justify-center text-center gap-6 px-6">
-                    <img
-                      src={KRAMPUS_SPRITES.gavel}
-                      alt="Krampus"
-                      className="h-36 md:h-44 w-auto object-contain transition-opacity duration-300"
-                      style={{ filter: 'drop-shadow(0 8px 24px rgba(0,0,0,0.9))' }}
+              <>
+                <GallowsHouse className={lms.phase === 'MINIGAME_RULES' ? 'gl-rules' : ''}>
+                  <CountdownTimer skin="gallows" />
+                  {lms.phase === 'KRAMPUS_TWIST' && (
+                    <GallowsIntro label={getRoom4Label(lms.part1Round)} />
+                  )}
+                  {(lms.phase === 'PART1_TRIVIA' ||
+                    lms.phase === 'PART1_TRIVIA_REVEAL' ||
+                    lms.phase === 'PART1_MISERY_PULL') && (
+                    <GallowsTriviaStage
+                      {...stageProps}
+                      round={round}
+                      question={p1Q}
+                      submissions={submissions}
                     />
-                    <h2 className="font-manor-display text-4xl md:text-6xl font-bold text-[#F6C76A] tracking-tight">
-                      มาถึงห้องสุดท้ายจนได้สินะ~
-                    </h2>
-                    <div className="text-xl md:text-3xl font-black text-[#FFF6EA] max-w-5xl leading-relaxed space-y-1">
-                      <p>เอาชีวิตให้รอด 5 รอบก่อน แล้วค่อยไปแย่งบัลลังก์ของข้า</p>
-                      <p>
-                        เก็บเงินไว้ให้ดีล่ะ{' '}
-                        <span className="inline-block whitespace-nowrap text-rose-400">
-                          ทุก 500 ฿ แลกบันไดได้ 1 ขั้น
-                        </span>
-                      </p>
-                    </div>
-                  </div>
-                )}
-
-                {/* PART1_TRIVIA / PART1_TRIVIA_REVEAL (Boxless 3-Zone Theatre Composition, Game 2 Style) */}
-                {(lms.phase === 'PART1_TRIVIA' ||
-                  lms.phase === 'PART1_TRIVIA_REVEAL' ||
-                  lms.phase === 'PART1_MISERY_PULL') && (
-                  <div className="relative z-10 flex-1 min-h-0 flex flex-col justify-between gap-4 max-w-[92vw] mx-auto w-full py-1">
-                    {/* Middle Open Stage: Massive Question + 4 Boxless Choices (Back-of-Hall Scale) */}
-                    <div className="flex-1 min-h-0 flex flex-col justify-center gap-6">
-                      <div className="text-center space-y-2 px-4">
-                        {p1Q.imageUrl && (
-                          <img
-                            src={p1Q.imageUrl}
-                            alt="Trivia"
-                            className="max-h-36 mx-auto object-contain drop-shadow-2xl"
-                          />
-                        )}
-                        <div
-                          className="font-manor-display text-4xl md:text-5xl xl:text-6xl font-extrabold text-[#FFF6EA] leading-tight"
-                          style={{ textWrap: 'balance' }}
-                        >
-                          {p1Q.questionText}
-                        </div>
-                      </div>
-
-                      {/* Step 1 (IDLE): Question Prompt Only — Choices A-D hidden until Admin clicks เปิดชอยส์ & จับเวลา */}
-                      {lms.phase === 'PART1_TRIVIA' && round.status === 'IDLE' ? (
-                        <div className="text-center pt-2">
-                          <span className="inline-block px-5 py-2 rounded-full bg-[#1C1216]/85 border border-[#C89D54]/60 text-[#F6C76A] font-black text-lg md:text-2xl">
-                            คิดไว้ก่อนเลย เดี๋ยวข้าเปิดตัวเลือกให้~
-                          </span>
-                        </div>
-                      ) : (
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-x-14 gap-y-5 pt-2 px-4 transition-opacity duration-300">
-                          {p1Q.choices.map((c) => {
-                            const isRev = lms.phase !== 'PART1_TRIVIA';
-                            const isCorrect = c.key === p1Q.correctKey;
-                            return (
-                              <div
-                                key={c.key}
-                                className={`flex items-baseline gap-4 py-1.5 transition-all duration-300 ${
-                                  isRev && !isCorrect ? 'opacity-35' : ''
-                                }`}
-                              >
-                                <span
-                                  className={`font-mono font-black text-3xl md:text-4xl xl:text-5xl shrink-0 ${
-                                    isRev && isCorrect
-                                      ? 'text-emerald-300 drop-shadow-[0_0_18px_rgba(52,211,153,0.95)]'
-                                      : 'text-[#F6C76A]'
-                                  }`}
-                                >
-                                  {c.key}.
-                                </span>
-                                <span
-                                  className={`text-2xl md:text-3xl xl:text-4xl font-bold leading-snug ${
-                                    isRev && isCorrect ? 'text-emerald-300' : 'text-[#FFF6EA]'
-                                  }`}
-                                >
-                                  {c.label}
-                                </span>
-                              </div>
-                            );
-                          })}
-                        </div>
+                  )}
+                  {lms.phase === 'MINIGAME_RULES' && lms.activeMinigame && (
+                    <Game4MinigameRulesSlide minigameId={lms.activeMinigame} />
+                  )}
+                  {isMinigame && lms.activeMinigame === 'DEATH_DICE' && (
+                    <DeathDiceRitualStage {...stageProps} />
+                  )}
+                  {isMinigame && lms.activeMinigame === 'POISONED_WINE' && (
+                    <PoisonedWineTable
+                      isRevealed={isMinigameRevealed}
+                      poisonedChalices={lms.poisonedChalices || []}
+                      chalicePicks={lms.chalicePicks || {}}
+                      teams={teams}
+                      teamIdsByChalice={Object.fromEntries(
+                        [1, 2, 3, 4].map((num) => [
+                          num,
+                          active.filter((tid) => lms.chalicePicks?.[tid] === num),
+                        ])
                       )}
-                    </div>
+                      elfBlockedTeamId={lms.elfBlockedTeamId}
+                    />
+                  )}
+                  {isMinigame && lms.activeMinigame === 'AMIDAKUJI' && lms.amidakuji && (
+                    <AmidakujiBoard
+                      amidakuji={lms.amidakuji}
+                      isRevealed={isMinigameRevealed}
+                      teams={teams}
+                      elfBlockedTeamId={lms.elfBlockedTeamId}
+                    />
+                  )}
+                  {isMinigame && lms.activeMinigame === 'DARE_VOTE' && (
+                    <DareVoteStage {...stageProps} />
+                  )}
+                  {isMinigame && lms.activeMinigame === 'SPLIT_OR_STEAL' && (
+                    <SplitOrStealStage {...stageProps} />
+                  )}
+                  {lms.phase === 'PART1_GREED_TAX' && <GreedTaxStage lms={lms} teams={teams} />}
+                </GallowsHouse>
 
-                    {/* Bottom Foreground: 4 Full-Body Team Mascots + Hearts */}
-                    <div className="shrink-0 grid grid-cols-4 gap-4 items-end pt-2">
-                      {active.map((tid) => {
-                        const t = teams[tid];
-                        const ts = lms.teamStates?.[tid] ?? { hearts: 3, isGhost: false, inKillingFloor: false, step: 0 };
-                        const hasSub = Boolean(submissions[tid]);
-                        const isRev = lms.phase === 'PART1_TRIVIA_REVEAL';
-                        const isCorrectSub =
-                          isRev && String(submissions[tid]?.value || '') === p1Q.correctKey;
-                        const slot = ((Math.max(1, t.number) - 1) % 4) + 1;
-
-                        return (
-                          <div
-                            key={tid}
-                            className={`flex flex-col items-center gap-1 transition-all duration-500 ${
-                              ts.isGhost
-                                ? 'opacity-65'
-                                : isRev && ts.inKillingFloor
-                                ? 'translate-y-2'
-                                : !isRev && hasSub
-                                ? '-translate-y-2'
-                                : !isRev
-                                ? 'opacity-60'
-                                : ''
-                            }`}
-                          >
-                            <img
-                              src={`/art/char-${slot}.png`}
-                              alt={getDisplayTeamLabel(t, tid)}
-                              className="h-24 md:h-32 w-auto object-contain transition-all"
-                              style={{
-                                filter: ts.isGhost
-                                  ? 'drop-shadow(0 0 18px rgba(56,189,248,0.85)) saturate(0.6) brightness(1.1)'
-                                  : isRev && isCorrectSub
-                                  ? 'drop-shadow(0 0 24px rgba(52,211,153,0.95))'
-                                  : isRev && ts.inKillingFloor
-                                  ? 'drop-shadow(0 0 24px rgba(225,29,72,0.95)) brightness(0.85)'
-                                  : !isRev && hasSub
-                                  ? 'drop-shadow(0 0 20px rgba(246,199,106,0.9))'
-                                  : 'drop-shadow(0 8px 16px rgba(0,0,0,0.85))',
-                              }}
-                            />
-                            <div className="text-base md:text-lg font-black text-[#FFF6EA]">
-                              {getDisplayTeamLabel(t, tid)}
-                            </div>
-                            <div className="text-sm font-black">
-                              {ts.isGhost ? (
-                                <span className="text-cyan-300">👻 วิญญาณ</span>
-                              ) : (
-                                <span className="text-rose-400">
-                                  {'❤️'.repeat(Math.max(0, ts.hearts))}
-                                </span>
-                              )}
-                            </div>
-                            <div className="min-h-[1.5rem] text-xs md:text-sm font-black text-center">
-                              {ts.isGhost ? (
-                                <span className="text-cyan-200/80">ลอยดูอยู่~</span>
-                              ) : isRev ? (
-                                ts.inKillingFloor ? (
-                                  <span className="text-rose-400">💀 ลงมาหาข้าเลย~</span>
-                                ) : (
-                                  <span className="text-emerald-300">
-                                    ✓ รอด ได้{' '}
-                                    {(active.filter(
-                                      (x) =>
-                                        !(lms.teamStates?.[x]?.isGhost ?? false) &&
-                                        !(lms.teamStates?.[x]?.inKillingFloor ?? false)
-                                    ).length === 1
-                                      ? 500
-                                      : 250) + (lms.part1RoundBonusAll ?? 0)}{' '}
-                                    ฿
-                                  </span>
-                                )
-                              ) : hasSub ? (
-                                <span className="text-[#F6C76A]">✓ ตอบแล้ว</span>
-                              ) : (
-                                <span className="text-[#E6D8C6]/65">คิดอยู่...</span>
-                              )}
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
-
-                {/* PART1_MINIGAME_POSTER: Step 1 Theatrical Minigame Intro Poster Stage (1920x1080) */}
                 {lms.phase === 'PART1_MINIGAME_POSTER' && lms.activeMinigame && (
                   <MinigamePosterIntro
                     key={`poster-${lms.part1Round}-${lms.activeMinigame}`}
@@ -1285,312 +1172,12 @@ export const ProjectorDisplay: React.FC = () => {
                       })
                       .map((tid) => ({
                         id: tid,
-                        label: getDisplayTeamLabel(teams[tid], tid),
+                        label: getDisplayTeamLabel(teams[tid]),
                         number: teams[tid]?.number ?? Number(tid.replace('team', '')),
                       }))}
                   />
                 )}
-
-                {/* MINIGAME_RULES: Step 2 Mandatory Pre-Minigame 5-Zone Boxless Rules Slide */}
-                {lms.phase === 'MINIGAME_RULES' && lms.activeMinigame && (
-                  <Game4MinigameRulesSlide minigameId={lms.activeMinigame} />
-                )}
-
-                {/* PART1_MINIGAME / PART1_MINIGAME_REVEAL (Boxless 16:9 Fit) */}
-                {(lms.phase === 'PART1_MINIGAME' || lms.phase === 'PART1_MINIGAME_REVEAL') && (
-                  <div className="relative z-10 flex-1 min-h-0 flex flex-col justify-between gap-2 overflow-hidden">
-                    {lms.activeMinigame === 'DEATH_DICE' && (
-                      <DeathDiceRitualStage
-                        lms={lms}
-                        teams={teams}
-                        activeTeams={active}
-                        getTeamLabel={getDisplayTeamLabel}
-                      />
-                    )}
-
-                    {lms.activeMinigame === 'POISONED_WINE' && (() => {
-                      const teamBadgesByChalice: Record<number, string[]> = { 1: [], 2: [], 3: [], 4: [] };
-                      const teamIdsByChalice: Record<number, TeamId[]> = { 1: [], 2: [], 3: [], 4: [] };
-                      active.forEach((tid) => {
-                        const pick = lms.chalicePicks?.[tid];
-                        if (pick && teamBadgesByChalice[pick]) {
-                          teamBadgesByChalice[pick].push(getDisplayTeamLabel(teams[tid], tid));
-                          teamIdsByChalice[pick].push(tid);
-                        }
-                      });
-                      return (
-                        <PoisonedWineTable
-                          isRevealed={lms.phase === 'PART1_MINIGAME_REVEAL'}
-                          poisonedChalices={lms.poisonedChalices || []}
-                          chalicePicks={lms.chalicePicks || {}}
-                          teamBadgesByChalice={teamBadgesByChalice}
-                          teams={teams}
-                          teamIdsByChalice={teamIdsByChalice}
-                        />
-                      );
-                    })()}
-
-                    {lms.activeMinigame === 'AMIDAKUJI' && lms.amidakuji && (
-                      <AmidakujiBoard
-                        amidakuji={lms.amidakuji}
-                        isRevealed={lms.phase === 'PART1_MINIGAME_REVEAL'}
-                        teams={teams}
-                        elfBlockedTeamId={lms.elfBlockedTeamId}
-                      />
-                    )}
-
-                    {lms.activeMinigame === 'DARE_VOTE' && (() => {
-                      const isRev = lms.phase === 'PART1_MINIGAME_REVEAL';
-                      const voteEntries = Object.entries(lms.dareVotes || {}) as Array<[TeamId, 'SPARE' | 'EXECUTE']>;
-                      const spareCount = voteEntries.filter(([, v]) => v === 'SPARE').length;
-                      const execCount = voteEntries.filter(([, v]) => v === 'EXECUTE').length;
-                      const executeAll = execCount > spareCount;
-                      const isTie = execCount === spareCount;
-
-                      return (
-                        <div className="flex-1 min-h-0 flex flex-col justify-center items-center text-center gap-2 px-4 overflow-hidden">
-                          <div className="font-manor-display text-3xl md:text-5xl font-bold text-[#F6C76A] shrink-0">
-                            ⚖️ โหวตประหาร
-                          </div>
-                          {lms.dareTieBreakerActive ? (
-                            <div className="w-full flex-1 min-h-0 flex flex-col items-center justify-center gap-1">
-                              <div className="text-[#FCA5A5] font-black text-lg md:text-2xl shrink-0">
-                                เสียงเท่ากันเหรอ? งั้นข้าตัดสินเอง~
-                              </div>
-                              <DarevoteTrollWheel
-                                teamLabel={
-                                  active
-                                    .filter((tid) => Boolean(lms.dareTieBreakResults?.[tid]) || (!(lms.teamStates?.[tid]?.isGhost) && Boolean(lms.teamStates?.[tid]?.inKillingFloor)))
-                                    .map((tid) => getDisplayTeamLabel(teams[tid], tid))
-                                    .join(' • ') || 'ทีมบนลานประหาร'
-                                }
-                                activeSliceId={lms.activeDareWheelSliceId}
-                                settledResult={
-                                  Object.values(lms.dareTieBreakResults || {})[0]
-                                }
-                                canSpin={false}
-                                size="lg"
-                                onSpinComplete={() => {}}
-                              />
-                            </div>
-                          ) : isRev ? (
-                            <div className="w-full max-w-4xl flex flex-col items-center gap-5">
-                              {/* Score Tally */}
-                              <div className="text-2xl md:text-4xl font-black text-[#FFF6EA]">
-                                <span className="text-emerald-300">💚 ไว้ชีวิต {spareCount} เสียง</span>{' '}
-                                <span className="text-slate-400">·</span>{' '}
-                                <span className="text-rose-400">💀 ประหาร {execCount} เสียง</span>
-                              </div>
-
-                              {/* Per-Voter Breakdown Pills */}
-                              {voteEntries.length > 0 && (
-                                <div className="flex flex-wrap justify-center gap-3">
-                                  {voteEntries.map(([tid, vote]) => (
-                                    <div
-                                      key={tid}
-                                      className={`px-4 py-2 rounded-2xl border-2 text-base md:text-lg font-black flex items-center gap-2 ${
-                                        vote === 'SPARE'
-                                          ? 'bg-emerald-950/80 border-emerald-400 text-emerald-200'
-                                          : 'bg-rose-950/80 border-rose-500 text-rose-200'
-                                      }`}
-                                    >
-                                      <span>{getDisplayTeamLabel(teams[tid], tid)}</span>
-                                      <span>{vote === 'SPARE' ? '💚 ไว้ชีวิต' : '💀 ประหาร'}</span>
-                                    </div>
-                                  ))}
-                                </div>
-                              )}
-
-                              {/* Unmistakable Dramatic Final Verdict Banner */}
-                              <div
-                                className={`px-8 py-4 rounded-3xl border-[3px] shadow-2xl space-y-1 ${
-                                  executeAll
-                                    ? 'bg-rose-950/90 border-rose-400 text-rose-100 shadow-[0_0_45px_rgba(244,63,94,0.65)]'
-                                    : 'bg-emerald-950/90 border-emerald-400 text-emerald-100 shadow-[0_0_45px_rgba(16,185,129,0.6)]'
-                                }`}
-                              >
-                                <div className="text-3xl md:text-5xl font-black">
-                                  {executeAll
-                                    ? '💀 เพื่อนสั่งประหาร! เสียหัวใจ 1 ดวง'
-                                    : '💚 เพื่อนไว้ชีวิต! ได้ 150 ฿'}
-                                </div>
-                                {isTie && (
-                                  <div className="text-sm md:text-lg font-bold text-amber-300">
-                                    เสียงเท่ากัน รอบนี้ข้าปล่อยไป~
-                                  </div>
-                                )}
-                              </div>
-                            </div>
-                          ) : (
-                            <div className="text-2xl md:text-4xl font-black text-[#FFF6EA]">
-                              จะไว้ชีวิต หรือจะประหารดี~ แอบโหวตกันในมือถือเลย
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })()}
-
-                    {lms.activeMinigame === 'SPLIT_OR_STEAL' && (() => {
-                      const isRev = lms.phase === 'PART1_MINIGAME_REVEAL';
-                      const outcome = lms.splitStealOutcome;
-                      const correctPredictors = isRev && outcome
-                        ? active
-                            .filter((tid) => lms.splitStealPredictions?.[tid] === outcome)
-                            .map((tid) => getDisplayTeamLabel(teams[tid], tid))
-                        : [];
-                      const kfOrPicked = active.filter((tid) => {
-                        if (isRev) return Boolean(lms.splitStealPicks?.[tid]);
-                        return !(lms.teamStates?.[tid]?.isGhost) && Boolean(lms.teamStates?.[tid]?.inKillingFloor);
-                      });
-
-                      return (
-                        <div className="flex-1 min-h-0 flex flex-col justify-between items-center text-center py-2">
-                          <div className="space-y-1">
-                            <div className="font-manor-display text-4xl md:text-5xl font-bold text-[#F6C76A]">
-                              🤝 แบ่ง หรือ แย่ง
-                            </div>
-                            <div className="text-base md:text-xl font-bold text-[#E6D8C6]">
-                              {isRev
-                                ? 'ใครใจดำบ้าง มาดูกัน~'
-                                : 'มีเงินกองกลาง 300 ฿ จะแบ่งกันดี ๆ หรือจะแย่ง~'}
-                            </div>
-                          </div>
-
-                          <div
-                            className="w-full max-w-5xl grid gap-8 items-end justify-items-center"
-                            style={{
-                              gridTemplateColumns: `repeat(${Math.max(1, kfOrPicked.length)}, minmax(0, 1fr))`,
-                            }}
-                          >
-                            {kfOrPicked.map((tid) => {
-                              const pick = lms.splitStealPicks?.[tid];
-                              const slot = ((Math.max(1, teams[tid].number) - 1) % 4) + 1;
-                              const rewardBadge = !isRev
-                                ? null
-                                : outcome === 'ALL_SPLIT'
-                                ? { text: kfOrPicked.length >= 3 ? 'ได้ 100 ฿' : 'ได้ 150 ฿', positive: true }
-                                : lms.elfBlockedTeamId === tid
-                                ? { text: ELF_BLOCKED_HEART_TEXT, positive: true }
-                                : outcome === 'ALL_STEAL'
-                                ? { text: 'เสียหัวใจ 1 ดวง', positive: false }
-                                : pick === 'STEAL'
-                                ? { text: 'ได้ 300 ฿', positive: true }
-                                : { text: 'เสียหัวใจ 1 ดวง', positive: false };
-                              return (
-                                <div key={tid} className="flex flex-col items-center gap-2">
-                                  <img
-                                    src={`/art/char-${slot}.png`}
-                                    alt={getDisplayTeamLabel(teams[tid], tid)}
-                                    className="h-28 md:h-36 w-auto object-contain"
-                                    style={{
-                                      filter: !isRev
-                                        ? 'drop-shadow(0 8px 16px rgba(0,0,0,0.85))'
-                                        : pick === 'STEAL'
-                                        ? 'drop-shadow(0 0 24px rgba(244,63,94,0.9))'
-                                        : 'drop-shadow(0 0 24px rgba(52,211,153,0.9))',
-                                    }}
-                                  />
-                                  <span className="text-xl md:text-2xl font-black text-[#FFF6EA]">
-                                    {getDisplayTeamLabel(teams[tid], tid)}
-                                  </span>
-                                  <span
-                                    className={`px-4 py-1.5 rounded-full text-xl md:text-2xl font-black ${
-                                      !isRev
-                                        ? pick
-                                          ? 'bg-[#C89D54]/20 text-[#F6C76A]'
-                                          : 'text-slate-400'
-                                        : pick === 'STEAL'
-                                        ? 'bg-rose-600/35 text-rose-300 shadow-[0_0_24px_rgba(244,63,94,0.6)]'
-                                        : pick === 'SPLIT'
-                                        ? 'bg-emerald-600/35 text-emerald-300 shadow-[0_0_24px_rgba(16,185,129,0.6)]'
-                                        : 'text-slate-400'
-                                    }`}
-                                  >
-                                    {!isRev
-                                      ? pick
-                                        ? '🔒 เลือกแล้ว'
-                                        : 'คิดอยู่...'
-                                      : pick === 'STEAL'
-                                      ? '🗡️ แย่ง!'
-                                      : pick === 'SPLIT'
-                                      ? '🤝 แบ่ง'
-                                      : '—'}
-                                  </span>
-                                  {rewardBadge && (
-                                    <span
-                                      className={`px-4 py-1 rounded-full text-2xl md:text-3xl font-black tabular-nums ${
-                                        rewardBadge.positive
-                                          ? 'bg-emerald-500/25 text-[#6EE7B7] drop-shadow-[0_0_14px_rgba(16,185,129,0.75)]'
-                                          : 'bg-rose-600/30 text-[#FCA5A5] drop-shadow-[0_0_14px_rgba(244,63,94,0.75)]'
-                                      }`}
-                                    >
-                                      {rewardBadge.text}
-                                    </span>
-                                  )}
-                                </div>
-                              );
-                            })}
-                          </div>
-
-                          <div className="min-h-[1.75rem] text-base md:text-xl font-black text-[#F6C76A]">
-                            {isRev &&
-                              (correctPredictors.length > 0
-                                ? `🔮 ทายถูก ได้ 100 ฿: ${correctPredictors.join(' · ')}`
-                                : '🔮 ไม่มีใครทายถูกเลย~')}
-                          </div>
-                        </div>
-                      );
-                    })()}
-                  </div>
-                )}
-
-                {/* PART1_GREED_TAX */}
-                {lms.phase === 'PART1_GREED_TAX' && (
-                  <div className="relative z-10 flex-1 flex flex-col items-center justify-center text-center gap-6">
-                    <div className="text-7xl">💸</div>
-                    <h2 className="font-manor-display text-4xl md:text-6xl font-bold text-[#F6C76A]">
-                      ภาษีคนงกของ KRAMPUS!
-                    </h2>
-                    <p className="text-xl md:text-2xl font-bold text-[#FFF6EA]">
-                      ทีมใดถือเงินสดเกิน 1,000 ฿ ถูกหักเงินครึ่งหนึ่ง (50%) ทันที!
-                    </p>
-                    <div className="flex flex-col gap-3 w-full max-w-2xl">
-                      {lms.greedTaxReport.length === 0 ? (
-                        <div className="text-emerald-300 font-black text-2xl">
-                          ✨ ไม่มีทีมไหนถือเงินเกิน 1,000 ฿ — รอดภาษีทั้งหมด!
-                        </div>
-                      ) : (
-                        lms.greedTaxReport.map((r) => (
-                          <div
-                            key={r.teamId}
-                            className="flex items-center justify-between text-2xl py-1 border-b border-rose-400/25"
-                          >
-                            <span className="font-black text-[#FFF6EA]">
-                              {getDisplayTeamLabel(teams[r.teamId], r.teamId)}
-                            </span>
-                            <span className="font-mono font-black text-rose-300">
-                              {r.elfHelped && '🧝 เอลฟ์ออมสินช่วยจ่าย '}
-                              {r.before} ฿ → {r.after} ฿
-                            </span>
-                          </div>
-                        ))
-                      )}
-                    </div>
-                  </div>
-                )}
-
-                {/* PART2: BOXLESS SIDE-VIEW 25-STEP STAIRCASE RACE */}
-                {isPart2 && (
-                  <Game4Part2StaircaseDisplay
-                    round={round}
-                    lms={lms}
-                    teams={teams}
-                    question={p2Q}
-                    submissions={state.submissions}
-                    getAuthoritativeNow={getAuthoritativeNow}
-                  />
-                )}
-              </div>
+              </>
             );
           })()}
 

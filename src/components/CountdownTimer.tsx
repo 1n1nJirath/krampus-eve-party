@@ -8,8 +8,8 @@ interface CountdownTimerProps {
   size?: 'sm' | 'md' | 'lg';
   autoLockOnZero?: boolean;
   showFullScreenWarning?: boolean;
-  /** `room` draws the clock in the current room's look on /play */
-  skin?: 'default' | 'room';
+  /** `room` draws the clock in the current room's look on /play, `gallows` in game 4's on /display */
+  skin?: 'default' | 'room' | 'gallows';
 }
 
 export const CountdownTimer: React.FC<CountdownTimerProps> = ({
@@ -118,6 +118,18 @@ export const CountdownTimer: React.FC<CountdownTimerProps> = ({
     md: 'text-3xl px-4 py-2 rounded-xl',
     lg: 'text-5xl md:text-6xl px-6 py-3 rounded-2xl',
   }[size];
+
+  if (skin === 'gallows') {
+    const isShown = round.status === 'ACTIVE' || (round.status === 'LOCKED' && displaySeconds > 0);
+    return isShown ? (
+      <div
+        aria-label={`เหลือเวลา ${displaySeconds} วินาที`}
+        className={`gl-clock ${isUrgent ? 'is-urgent' : ''}`}
+      >
+        <b>{formatted}</b>
+      </div>
+    ) : null;
+  }
 
   if (showFullScreenWarning) {
     return (

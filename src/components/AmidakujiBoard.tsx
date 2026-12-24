@@ -1,4 +1,3 @@
-import { ROOM4_MINIGAME } from '../logic/stageNames';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   AMIDAKUJI_LANES,
@@ -7,9 +6,11 @@ import {
   traceAmidakujiPath,
 } from '../logic/amidakuji';
 import { TEAM_ORDER } from '../data/initialData';
-import { ELF_BLOCKED_HEART_TEXT } from '../logic/elfAuction';
 import { getDisplayTeamLabel } from '../logic/adminFlowLogic';
 import { AmidakujiState, Team, TeamId } from '../types/game';
+import { getTeamCharSrc } from '../utils/teamCharacter';
+import { ELF_SAVED_HEART, MinigameHeader } from './display/gallowsArt';
+import { CandleIcon, CrownIcon, SkullIcon } from './display/gallowsIcons';
 
 interface AmidakujiBoardProps {
   amidakuji: AmidakujiState;
@@ -28,35 +29,31 @@ const TEAM_COLORS: Record<TeamId, string> = {
 
 const OUTCOME_META = {
   EXECUTE: {
-    icon: '💀',
+    icon: <SkullIcon />,
     label: 'เสียหัวใจ',
-    summaryLabel: '💀 เจอกะโหลก เสียหัวใจ 1 ดวง',
-    boxCls: 'bg-rose-950/90 border-rose-500/80 text-rose-200',
-    glow: 'drop-shadow-[0_0_18px_rgba(244,63,94,0.9)]',
+    summary: 'เจอกะโหลก เสียหัวใจ 1 ดวง',
+    className: 'is-skull',
   },
   SAFE_150: {
-    icon: '🕯️',
-    label: '150 ฿',
-    summaryLabel: '🕯️ เจอเทียน ได้ 150 ฿',
-    boxCls: 'bg-emerald-950/90 border-emerald-400/80 text-emerald-200',
-    glow: 'drop-shadow-[0_0_18px_rgba(16,185,129,0.85)]',
+    icon: <CandleIcon />,
+    label: 'ได้ 150 ฿',
+    summary: 'เจอเทียน ได้ 150 ฿',
+    className: 'is-candle',
   },
   JACKPOT_300: {
-    icon: '👑',
-    label: '300 ฿',
-    summaryLabel: '👑 เจอมงกุฎ ได้ 300 ฿',
-    boxCls: 'bg-amber-950/90 border-[#F6C76A] text-[#FDE68A]',
-    glow: 'drop-shadow-[0_0_22px_rgba(246,199,106,0.95)]',
+    icon: <CrownIcon />,
+    label: 'ได้ 300 ฿',
+    summary: 'เจอมงกุฎ ได้ 300 ฿',
+    className: 'is-crown',
   },
 } as const;
 
 const REVEAL_DURATION_MS = 3200;
-
-function getTeamCharSrc(team: Team | undefined, tid: TeamId): string {
-  const n = team?.number ?? Number(tid.replace('team', ''));
-  const slot = ((Math.max(1, n) - 1) % 4) + 1;
-  return `/art/char-${slot}.png`;
-}
+const LANES = [1, 2, 3, 4, 5, 6];
+/** The board is drawn 88 x 25 units, so lines keep the same thickness both ways. */
+const BOARD_W = 88;
+const BOARD_H = 25;
+const toBoard = (p: { x: number; y: number }) => ({ x: p.x * (BOARD_W / 100), y: p.y * (BOARD_H / 100) });
 
 function laneToX(lane: number): number {
   return ((lane - 0.5) / AMIDAKUJI_LANES) * 100;
@@ -66,45 +63,27 @@ function rowToY(row: number): number {
   return 12 + ((row + 0.5) / AMIDAKUJI_ROWS) * 76;
 }
 
-function interpolatePolyline(
+/** The part of a path walked so far; its last point is where the team stands. */
+function walkPath(
   pts: Array<{ x: number; y: number }>,
-  t: number
-): { x: number; y: number; drawnLength: number; totalLength: number } {
-  if (pts.length === 0) return { x: 0, y: 0, drawnLength: 0, totalLength: 0 };
-  if (pts.length === 1) return { x: pts[0].x, y: pts[0].y, drawnLength: 0, totalLength: 0 };
-
-  let totalLength = 0;
-  const segLens: number[] = [];
-  for (let i = 0; i < pts.length - 1; i++) {
-    const dx = pts[i + 1].x - pts[i].x;
-    const dy = pts[i + 1].y - pts[i].y;
-    const len = Math.hypot(dx, dy);
-    segLens.push(len);
-    totalLength += len;
+  progress: number
+): Array<{ x: number; y: number }> {
+  const lengths = pts.slice(1).map((p, i) => Math.hypot(p.x - pts[i].x, p.y - pts[i].y));
+  let left = progress * lengths.reduce((sum, len) => sum + len, 0);
+  const walked = pts.slice(0, 1);
+  for (let i = 0; i < lengths.length; i++) {
+    const t = lengths[i] > 0 ? Math.min(1, left / lengths[i]) : 1;
+    walked.push({
+      x: pts[i].x + (pts[i + 1].x - pts[i].x) * t,
+      y: pts[i].y + (pts[i + 1].y - pts[i].y) * t,
+    });
+    if (t < 1) break;
+    left -= lengths[i];
   }
-  const target = Math.max(0, Math.min(1, t)) * totalLength;
-  let acc = 0;
-  for (let i = 0; i < segLens.length; i++) {
-    const seg = segLens[i];
-    if (acc + seg >= target || i === segLens.length - 1) {
-      const localT = seg > 0 ? Math.min(1, (target - acc) / seg) : 1;
-      return {
-        x: pts[i].x + (pts[i + 1].x - pts[i].x) * localT,
-        y: pts[i].y + (pts[i + 1].y - pts[i].y) * localT,
-        drawnLength: target,
-        totalLength,
-      };
-    }
-    acc += seg;
-  }
-  const last = pts[pts.length - 1];
-  return { x: last.x, y: last.y, drawnLength: totalLength, totalLength };
+  return walked;
 }
 
-/**
- * Vertical 6-Column Gothic Labyrinth Amidakuji Display (1920x1080 locked, #1 left -> #6 right)
- * + Strictly Manual Admin-Triggered Summary View (`showSummary === true`).
- */
+/** Six ropes from top to bottom with hidden bridges. The admin opens the summary by hand. */
 export const AmidakujiBoard: React.FC<AmidakujiBoardProps> = ({
   amidakuji,
   isRevealed,
@@ -137,350 +116,167 @@ export const AmidakujiBoard: React.FC<AmidakujiBoardProps> = ({
     [amidakuji.rungs, amidakuji.teamRungs]
   );
 
-  const picksByLane: Record<number, TeamId[]> = { 1: [], 2: [], 3: [], 4: [], 5: [], 6: [] };
-  for (const [tid, lane] of Object.entries(amidakuji.lanePicks || {})) {
-    if (typeof lane === 'number' && picksByLane[lane]) {
-      picksByLane[lane].push(tid as TeamId);
-    }
-  }
+  const isTraceDone = isRevealed && traceProgress >= 1;
 
-  const traceDone = isRevealed && traceProgress >= 1;
+  const traces = useMemo(
+    () =>
+      (Object.entries(amidakuji.lanePicks || {}) as Array<[TeamId, number | undefined]>)
+        .filter(([, lane]) => typeof lane === 'number')
+        .map(([tid, lane]) => {
+          const traced = traceAmidakujiPath(lane as number, allRungs, amidakuji.outcomes);
+          return { ...traced, tid, waypoints: traced.waypoints.map(toBoard) };
+        }),
+    [amidakuji.lanePicks, amidakuji.outcomes, allRungs]
+  );
 
-  const teamTraces = useMemo(() => {
-    return Object.entries(amidakuji.lanePicks || {})
-      .filter(([, startLane]) => typeof startLane === 'number')
-      .map(([tid, startLane]) => {
-        const traced = traceAmidakujiPath(startLane as number, allRungs, amidakuji.outcomes);
-        const pts = traced.waypoints;
-        return {
-          tid: tid as TeamId,
-          startLane: traced.startLane,
-          endLane: traced.endLane,
-          outcome: traced.outcome,
-          pts,
-          d: pts
-            .map((p, idx) => `${idx === 0 ? 'M' : 'L'} ${p.x.toFixed(2)} ${p.y.toFixed(2)}`)
-            .join(' '),
-        };
-      });
-  }, [amidakuji.lanePicks, amidakuji.outcomes, allRungs]);
-
-  const traceByTeam = useMemo(() => {
-    const map: Partial<Record<TeamId, (typeof teamTraces)[number]>> = {};
-    teamTraces.forEach((tr) => {
-      map[tr.tid] = tr;
-    });
-    return map;
-  }, [teamTraces]);
-
-  const finishedEndLanes = new Map<number, { tid: TeamId; outcome: string }[]>();
-  if (traceDone) {
-    teamTraces.forEach((tr) => {
-      const arr = finishedEndLanes.get(tr.endLane) || [];
-      arr.push({ tid: tr.tid, outcome: tr.outcome });
-      finishedEndLanes.set(tr.endLane, arr);
-    });
-  }
-
-  // =========================================================================
-  // MANUAL ADMIN-TRIGGERED SUMMARY SCREEN (`showSummary === true`)
-  // =========================================================================
   if (isRevealed && amidakuji.showSummary) {
     return (
-      <div
-        className="flex-1 min-h-0 h-full max-h-[1080px] w-full max-w-[1920px] mx-auto flex flex-col justify-center items-center gap-5 px-6 py-3 overflow-hidden"
-        style={{ textShadow: '0 4px 14px rgba(0,0,0,0.95)' }}
-      >
-        <div className="text-center space-y-1 shrink-0">
-          <div className="text-xs md:text-sm font-mono font-black text-[#F6C76A] uppercase tracking-widest">
-            {ROOM4_MINIGAME} · บันไดผี
-          </div>
-          <h3 className="font-manor-display text-3xl md:text-5xl font-black text-[#FFF6EA]">
-            ใครเจออะไรบ้างน้า~
-          </h3>
-        </div>
-
-        <div className="w-full max-w-5xl rounded-[28px] border-[3px] border-[#C89D54]/75 bg-gradient-to-b from-[#1C0F17]/95 via-[#130A10]/95 to-[#1B0D14]/95 shadow-[0_24px_70px_rgba(0,0,0,0.9)] p-5 md:p-6 space-y-3">
+      <>
+        <MinigameHeader title="บันไดผี 6 เส้น" line="ใครเจออะไรบ้างน้า~" />
+        <ul className="gl-found">
           {TEAM_ORDER.map((tid) => {
-            const tr = traceByTeam[tid];
+            const trace = traces.find((tr) => tr.tid === tid);
             const placedRung = amidakuji.teamRungs?.[tid];
-            const meta = tr ? OUTCOME_META[tr.outcome] || OUTCOME_META.EXECUTE : null;
-            const tColor = TEAM_COLORS[tid] || '#F6C76A';
-
+            const meta = trace && OUTCOME_META[trace.outcome];
             return (
-              <div
-                key={tid}
-                className="flex items-center justify-between gap-4 rounded-2xl bg-black/45 border border-white/10 px-5 py-3"
-              >
-                {/* Left: Standing Mascot + Team Label */}
-                <div className="flex items-center gap-4 min-w-0">
-                  <img
-                    src={getTeamCharSrc(teams?.[tid], tid)}
-                    alt={getDisplayTeamLabel(teams?.[tid], tid)}
-                    className="h-16 md:h-20 w-auto object-contain shrink-0"
-                    style={{ filter: `drop-shadow(0 0 14px ${tColor})` }}
-                  />
-                  <div className="min-w-0">
-                    <div
-                      className="text-xl md:text-2xl font-black truncate"
-                      style={{ color: tColor }}
-                    >
-                      {getDisplayTeamLabel(teams?.[tid], tid)}
-                    </div>
-                    <div className="text-sm md:text-base font-bold text-[#E6D8C6]/90">
-                      {tr
-                        ? `เริ่มเส้น ${tr.startLane} ไปโผล่เส้น ${tr.endLane}`
-                        : placedRung
+              <li key={tid}>
+                <img src={getTeamCharSrc(teams?.[tid], tid)} alt="" />
+                <div>
+                  <strong>{getDisplayTeamLabel(teams?.[tid])}</strong>
+                  <span>
+                    {trace
+                      ? `เริ่มเส้น ${trace.startLane} ไปโผล่เส้น ${trace.endLane}`
+                      : placedRung
                         ? `วางสะพานเชื่อมเส้น ${placedRung.gap + 1} กับ ${placedRung.gap + 2}`
                         : 'ไม่ได้ลงลาน'}
-                    </div>
-                  </div>
+                  </span>
                 </div>
-
-                {/* Right: Prominent Outcome Impact Badge */}
-                {meta ? (
-                  <div
-                    className={`px-5 py-2.5 rounded-2xl border-2 text-lg md:text-2xl font-black whitespace-nowrap shrink-0 ${meta.boxCls} ${meta.glow}`}
-                  >
-                    {tid === elfBlockedTeamId ? ELF_BLOCKED_HEART_TEXT : meta.summaryLabel}
-                  </div>
-                ) : (
-                  <div className="px-5 py-2.5 rounded-2xl border-2 bg-slate-900/80 border-slate-600/70 text-slate-200 text-base md:text-lg font-black whitespace-nowrap shrink-0">
-                    🛡️ รอบนี้รอดตัวไป
-                  </div>
-                )}
-              </div>
+                <b className={meta?.className}>
+                  {meta?.icon}
+                  <span>
+                    {!meta
+                      ? 'รอบนี้รอดตัวไป'
+                      : tid === elfBlockedTeamId
+                        ? ELF_SAVED_HEART
+                        : meta.summary}
+                  </span>
+                </b>
+              </li>
             );
           })}
-        </div>
-      </div>
+        </ul>
+      </>
     );
   }
 
-  // =========================================================================
-  // VERTICAL 6-COLUMN AMIDAKUJI BOARD (`#1`..`#6` Left to Right, Strict 16:9)
-  // =========================================================================
+  const placedCount = Object.keys(amidakuji.teamRungs || {}).length;
   return (
-    <div
-      className="flex-1 min-h-0 h-full max-h-[1080px] w-full max-w-[1920px] mx-auto flex flex-col justify-between gap-2 px-4 py-1 overflow-hidden"
-      style={{ textShadow: '0 4px 14px rgba(0,0,0,0.95)' }}
-    >
-      {/* Boxless Header */}
-      <div className="text-center space-y-0.5 shrink-0">
-        <div className="text-xs md:text-sm font-mono font-black text-[#F6C76A] uppercase tracking-widest">
-          {ROOM4_MINIGAME} · บันไดผี 6 เส้น
-        </div>
-        <h3 className="font-manor-display text-2xl md:text-4xl font-bold text-[#FFF6EA]">
-          {isRevealed
-            ? traceDone
+    <>
+      <MinigameHeader
+        title="บันไดผี 6 เส้น"
+        line={
+          !isRevealed
+            ? 'เลือกเส้นให้ดี ทางลงมันไม่ตรงหรอกนะ~'
+            : isTraceDone
               ? 'ถึงปลายทางกันหมดแล้ว~'
               : 'จะไปโผล่ตรงไหนน้า...'
-            : 'เลือกเส้นให้ดี ทางลงมันไม่ตรงหรอกนะ~'}
-        </h3>
-      </div>
-
-      {/* Ornate Vertical 6-Column Framed Board (~82% width centered, bounded height) */}
-      <div className="relative flex-1 min-h-0 max-h-[76vh] w-[86%] max-w-[1520px] mx-auto my-auto rounded-[28px] border-[3px] border-[#C89D54]/75 bg-gradient-to-b from-[#1A0E15]/88 via-[#120A0F]/92 to-[#1B0D14]/88 shadow-[inset_0_0_60px_rgba(0,0,0,0.9),0_18px_50px_rgba(0,0,0,0.85)] px-5 md:px-8 py-3 flex flex-col justify-between overflow-hidden">
-        {/* TOP ROW: 6 EQUAL COLUMN HEADERS (#1 -> #6 Left to Right) + Picking Mascots */}
-        <div className="grid grid-cols-6 gap-2 shrink-0 items-end pt-1">
-          {[1, 2, 3, 4, 5, 6].map((lane) => {
-            const pickedTeams = picksByLane[lane] || [];
-            return (
-              <div key={lane} className="flex flex-col items-center justify-end gap-1 min-h-[76px]">
-                {/* Picking Team Mascot(s) Standing Above Column */}
-                {pickedTeams.length > 0 && (
-                  <div className="flex items-end justify-center -space-x-2">
-                    {pickedTeams.map((tid) => {
-                      const tColor = TEAM_COLORS[tid] || '#F6C76A';
-                      return (
-                        <div key={tid} className="flex flex-col items-center">
-                          <img
-                            src={getTeamCharSrc(teams?.[tid], tid)}
-                            alt={getDisplayTeamLabel(teams?.[tid], tid)}
-                            className="h-11 md:h-14 w-auto object-contain"
-                            style={{ filter: `drop-shadow(0 0 12px ${tColor})` }}
-                          />
-                          <span
-                            className="-mt-1.5 px-1.5 py-0.5 rounded-full text-[10px] font-black text-white border border-white/40 shadow leading-none"
-                            style={{ backgroundColor: tColor }}
-                          >
-                            {getDisplayTeamLabel(teams?.[tid], tid)}
-                          </span>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-
-                {/* Crisp Gold-Rimmed #1..#6 Column Crest */}
-                <div className="w-11 h-9 md:w-14 md:h-10 rounded-xl bg-gradient-to-br from-[#3A2315] to-[#1A0F12] border-2 border-[#F6C76A] flex items-center justify-center font-mono font-black text-lg md:text-2xl text-[#FDE68A] shadow-[0_0_14px_rgba(246,199,106,0.45)]">
-                  {lane}
-                </div>
-              </div>
-            );
-          })}
+        }
+      />
+      <div className="gl-paths">
+        <div className="gl-lanes">
+          {LANES.map((lane) => (
+            <div key={lane}>
+              {traces
+                .filter((tr) => tr.startLane === lane)
+                .map(({ tid }) => (
+                  <figure key={tid}>
+                    <img src={getTeamCharSrc(teams?.[tid], tid)} alt="" />
+                    <figcaption style={{ background: TEAM_COLORS[tid] }}>
+                      {getDisplayTeamLabel(teams?.[tid])}
+                    </figcaption>
+                  </figure>
+                ))}
+              <b>{lane}</b>
+            </div>
+          ))}
         </div>
 
-        {/* MIDDLE ZONE: 6 VERTICAL DROP LINES + HORIZONTAL BRIDGES + FOG OVERLAY */}
-        <div className="relative flex-1 min-h-0 max-h-[500px] w-full my-1">
-          <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="w-full h-full">
-            {/* 6 Vertical Golden-Brass Drop Rails */}
-            {[1, 2, 3, 4, 5, 6].map((lane) => {
-              const x = laneToX(lane);
-              return (
-                <line
-                  key={`v-${lane}`}
-                  x1={x}
-                  y1={2}
-                  x2={x}
-                  y2={98}
-                  stroke="#C89D54"
-                  strokeWidth="0.9"
-                  strokeOpacity="0.85"
+        <div className="gl-ropes">
+          <svg viewBox={`0 0 ${BOARD_W} ${BOARD_H}`} aria-hidden="true">
+            <g stroke="#8d7352" strokeWidth="0.55">
+              {LANES.map((lane) => {
+                const { x } = toBoard({ x: laneToX(lane), y: 0 });
+                return <line key={lane} x1={x} y1={0} x2={x} y2={BOARD_H} />;
+              })}
+            </g>
+            {isRevealed &&
+              allRungs.map((r) => {
+                const from = toBoard({ x: laneToX(r.gap + 1), y: rowToY(r.row) });
+                const to = toBoard({ x: laneToX(r.gap + 2), y: rowToY(r.row) });
+                return (
+                  <line
+                    key={`${r.row}-${r.gap}`}
+                    x1={from.x}
+                    y1={from.y}
+                    x2={to.x}
+                    y2={to.y}
+                    stroke={r.placedBy ? '#c79bf0' : '#8d7352'}
+                    strokeWidth={r.placedBy ? 0.8 : 0.55}
+                  />
+                );
+              })}
+            {isRevealed &&
+              traces.map(({ tid, waypoints }) => (
+                <polyline
+                  key={tid}
+                  points={walkPath(waypoints, traceProgress)
+                    .map((p) => `${p.x.toFixed(2)},${p.y.toFixed(2)}`)
+                    .join(' ')}
+                  fill="none"
+                  stroke={TEAM_COLORS[tid]}
+                  strokeWidth="0.85"
+                  strokeLinejoin="round"
+                  strokeLinecap="round"
                 />
-              );
-            })}
-
-            {/* Horizontal Connecting Rungs (Revealed Only) */}
-            {isRevealed &&
-              allRungs.map((r, idx) => {
-                const y = rowToY(r.row);
-                const x1 = laneToX(r.gap + 1);
-                const x2 = laneToX(r.gap + 2);
-                const isPlayerBridge = Boolean(r.placedBy);
-                const strokeColor = isPlayerBridge ? '#C084FC' : '#D4AF37';
-                return (
-                  <g key={`hr-${idx}`}>
-                    {isPlayerBridge && (
-                      <line
-                        x1={x1}
-                        y1={y}
-                        x2={x2}
-                        y2={y}
-                        stroke="#38BDF8"
-                        strokeWidth="2.2"
-                        strokeOpacity="0.45"
-                        strokeLinecap="round"
-                      />
-                    )}
-                    <line
-                      x1={x1}
-                      y1={y}
-                      x2={x2}
-                      y2={y}
-                      stroke={strokeColor}
-                      strokeWidth={isPlayerBridge ? '1.35' : '0.85'}
-                      strokeLinecap="round"
-                    />
-                    <circle
-                      cx={x1}
-                      cy={y}
-                      r={isPlayerBridge ? '1.1' : '0.75'}
-                      fill={isPlayerBridge ? '#38BDF8' : '#F6C76A'}
-                    />
-                    <circle
-                      cx={x2}
-                      cy={y}
-                      r={isPlayerBridge ? '1.1' : '0.75'}
-                      fill={isPlayerBridge ? '#38BDF8' : '#F6C76A'}
-                    />
-                  </g>
-                );
-              })}
-
-            {/* Glowing Downward Path Traces */}
-            {isRevealed &&
-              teamTraces.map(({ tid, pts, d }) => {
-                const color = TEAM_COLORS[tid] || '#F6C76A';
-                const interp = interpolatePolyline(pts, traceProgress);
-                return (
-                  <g key={`vpath-${tid}`}>
-                    <path
-                      d={d}
-                      fill="none"
-                      stroke={color}
-                      strokeWidth="1.9"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeDasharray={interp.totalLength}
-                      strokeDashoffset={Math.max(0, interp.totalLength - interp.drawnLength)}
-                      style={{ filter: `drop-shadow(0 0 6px ${color})` }}
-                    />
-                    <circle
-                      cx={interp.x}
-                      cy={interp.y}
-                      r="1.8"
-                      fill="#FFF6EA"
-                      style={{ filter: `drop-shadow(0 0 8px ${color})` }}
-                    />
-                  </g>
-                );
-              })}
+              ))}
           </svg>
-
-          {/* Animated Mascot Token Riding Downward Along Each Path */}
-          {isRevealed &&
-            teamTraces.map(({ tid, pts }) => {
-              const interp = interpolatePolyline(pts, traceProgress);
-              const tColor = TEAM_COLORS[tid] || '#F6C76A';
+          {isRevealed ? (
+            traces.map(({ tid, waypoints }) => {
+              const spot = walkPath(waypoints, traceProgress).slice(-1)[0];
               return (
-                <div
-                  key={`rider-${tid}`}
-                  aria-hidden="true"
-                  className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 w-11 h-11 md:w-13 md:h-13 rounded-full border-2 bg-[#160D12]/95 overflow-hidden"
+                <i
+                  key={tid}
                   style={{
-                    left: `${interp.x}%`,
-                    top: `${interp.y}%`,
-                    borderColor: tColor,
-                    boxShadow: `0 0 18px ${tColor}`,
+                    left: `${(spot.x / BOARD_W) * 100}%`,
+                    top: `${(spot.y / BOARD_H) * 100}%`,
+                    borderColor: TEAM_COLORS[tid],
                   }}
                 >
-                  <img
-                    src={getTeamCharSrc(teams?.[tid], tid)}
-                    alt=""
-                    className="w-full h-full object-contain scale-110"
-                  />
-                </div>
+                  <img src={getTeamCharSrc(teams?.[tid], tid)} alt="" />
+                </i>
               );
-            })}
-
-          {/* Centered Fog Overlay During Bridge Placement (Never Hides Top #1-#6 or Bottom Outcomes) */}
-          {!isRevealed && (
-            <div className="absolute inset-x-0 top-[14%] bottom-[14%] flex flex-col items-center justify-center bg-gradient-to-b from-transparent via-[#180E16]/92 to-transparent pointer-events-none">
-              <div className="text-4xl md:text-5xl mb-1 animate-pulse">🌫️</div>
-              <div className="text-xl md:text-3xl font-black text-[#F6C76A]">
-                ข้าซ่อนสะพานไว้ {allRungs.length} อัน~
-              </div>
-              <div className="text-sm md:text-lg font-bold text-[#F3E8D2]/90 mt-1">
-                เพื่อนของพวกเจ้าวางเพิ่มไปแล้ว{' '}
-                <span className="text-purple-300 font-black">
-                  ⚡ {Object.keys(amidakuji.teamRungs || {}).length} อัน
-                </span>
-              </div>
+            })
+          ) : (
+            <div className="gl-fog">
+              <strong>ข้าซ่อนสะพานไว้ {allRungs.length} อัน~</strong>
+              <span>เพื่อนของพวกเจ้าวางเพิ่มไปแล้ว {placedCount} อัน</span>
             </div>
           )}
         </div>
 
-        {/* BOTTOM DESTINATION ROW: 6 Outcome Boxes Aligned Directly Under Columns #1..#6 */}
-        <div className="grid grid-cols-6 gap-2.5 shrink-0 pb-1">
-          {amidakuji.outcomes.map((out, idx) => {
-            const meta = OUTCOME_META[out] || OUTCOME_META.EXECUTE;
-            const arrivals = finishedEndLanes.get(idx + 1) || [];
-            const hasArrival = arrivals.length > 0;
+        <div className="gl-ends">
+          {amidakuji.outcomes.map((outcome, i) => {
+            const meta = OUTCOME_META[outcome] || OUTCOME_META.EXECUTE;
+            const isReached = isTraceDone && traces.some((tr) => tr.endLane === i + 1);
             return (
-              <div
-                key={idx}
-                className={`rounded-2xl border-2 px-2 py-2 flex flex-col items-center justify-center gap-0.5 text-center font-black transition-all duration-300 ${
-                  meta.boxCls
-                } ${meta.glow} ${hasArrival ? 'scale-105 ring-2 ring-white/80' : ''}`}
-              >
-                <span className="text-2xl md:text-3xl leading-none">{meta.icon}</span>
-                <span className="text-base md:text-xl whitespace-nowrap">{meta.label}</span>
+              <div key={i} className={`${meta.className} ${isReached ? 'is-reached' : ''}`}>
+                {meta.icon}
+                <span>{meta.label}</span>
               </div>
             );
           })}
         </div>
       </div>
-    </div>
+    </>
   );
 };

@@ -91,7 +91,6 @@ import { Game3SaboteurSortBoard } from '../components/Game3SaboteurSortBoard';
 import { CHRONO_EVENT_ICONS, RoomIcon } from '../components/play/RoomIcon';
 import { getPlayRoom } from '../components/play/playRoom';
 import { Dice3DCube } from '../components/Dice3DCube';
-import { DarevoteTrollWheel } from '../components/DarevoteTrollWheel';
 import { GAME4_ASSETS } from '../config/game4Assets';
 import { useScreenWakeLock } from '../utils/useScreenWakeLock';
 
@@ -4079,7 +4078,7 @@ export const TeamController: React.FC = () => {
                             🎲 ทอยเลย!
                           </SafeActionButton>
                         ) : (
-                          <div className="kp-inset px-4 py-3 text-sm font-bold kp-ink space-y-1">
+                          <div className="kp-inset px-4 py-3 text-sm font-bold kp-ink space-y-1 kp-after-roll">
                             <div className="text-base font-black kp-hl">
                               🎲 พวกเจ้าทอยได้ {lms.teamDiceRolls?.[selectedTeamId]} แต้ม อย่าเพิ่งบอกใครล่ะ~
                             </div>
