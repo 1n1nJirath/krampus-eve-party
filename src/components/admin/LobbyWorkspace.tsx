@@ -9,8 +9,8 @@ import { ShowDirectorBar } from './ShowDirectorBar';
 import { ElfAuctionPanel } from './ElfAuctionPanel';
 import {
   ELF_DRAW_MS,
-  ELF_START_PRICE,
   ELVES,
+  getLastElfPrice,
   getTeamsWithoutElf,
   getUnsoldElves,
 } from '../../logic/elfAuction';
@@ -165,7 +165,7 @@ export const LobbyWorkspace: React.FC<LobbyWorkspaceProps> = ({
       nextLabel = isDrawSpinning
         ? '🎲 กำลังสุ่ม...'
         : getTeamsWithoutElf(state).length === 1
-        ? `🤝 ยก${elfName}ให้แก๊งสุดท้าย (${ELF_START_PRICE} ฿)`
+        ? `🤝 ยก${elfName}ให้แก๊งสุดท้าย (${getLastElfPrice(state.elfAuction)} ฿)`
         : `🔔 เปิดประมูล${elfName}`;
       nextAction = () => runElfAuction('OPEN');
     } else if (auction.phase === 'BIDDING') {

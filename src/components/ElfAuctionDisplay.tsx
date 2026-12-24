@@ -12,6 +12,7 @@ import {
   ELF_START_PRICE,
   ELVES,
   getElfLeftover,
+  getLastElfPrice,
   getUnsoldElves,
 } from '../logic/elfAuction';
 import { computeSecondsLeft } from '../logic/syncLogic';
@@ -53,6 +54,19 @@ function getLitElf(auction: ElfAuctionState, now: number): { elf: ElfId | null; 
   const first = pool.indexOf(current) + pool.length - (hops % pool.length);
   return { elf: pool[(first + hop) % pool.length], landed: false };
 }
+
+/** Warns every gang that waiting for the last elf is not a bargain. `price` is null before any bid. */
+const LastElfPrice: React.FC<{ price: number | null }> = ({ price }) => (
+  <>
+    เอลฟ์ตัวสุดท้ายไม่ต้องบิด แต่ต้องจ่ายเท่าตัวที่แพงสุด
+    {price !== null && (
+      <>
+        {' '}
+        ตอนนี้ <strong>{price} ฿</strong>
+      </>
+    )}
+  </>
+);
 
 /** Projector: the elf auction in the snow outside the castle. */
 export const ElfAuctionDisplay: React.FC = () => {
@@ -104,6 +118,8 @@ export const ElfAuctionDisplay: React.FC = () => {
   const { phase, current } = auction;
   const label = (tid: TeamId) => getDisplayTeamLabel(teams[tid]);
   const sale = current ? auction.sales[current] : undefined;
+  const lastPrice = getLastElfPrice(auction);
+  const isLastElf = getUnsoldElves(auction).length === 1;
 
   return (
     <div className="ea">
@@ -116,7 +132,9 @@ export const ElfAuctionDisplay: React.FC = () => {
               {phase === 'OVERVIEW'
                 ? 'เอลฟ์ของข้า 4 ตัว อยากได้ตัวไหนก็บิดมา~'
                 : lit?.landed && current
-                ? `${ELVES[current].name} ขึ้นแท่นมาเลย!`
+                ? isLastElf
+                  ? `${ELVES[current].name} ตัวสุดท้าย จ่ายข้ามา ${lastPrice} ฿`
+                  : `${ELVES[current].name} ขึ้นแท่นมาเลย!`
                 : getUnsoldElves(auction).length === ELF_ORDER.length
                 ? 'ใครจะโดนประมูลก่อนน้า~'
                 : 'ตัวต่อไปเป็นใครน้า~'}
@@ -140,10 +158,10 @@ export const ElfAuctionDisplay: React.FC = () => {
               })}
             </div>
             <p className="ea-foot">
-              ข้าให้เงินแก๊งละ {ELF_BUDGET} ฿ เริ่มที่ {ELF_START_PRICE} ฿ จะบิดเพิ่มเท่าไหร่ก็ได้ ขั้นละ {ELF_BID_STEP} ฿
-              เหลือเท่าไหร่ก็เก็บไว้เล่นต่อ
+              ข้าให้เงินแก๊งละ {ELF_BUDGET} ฿ เริ่มที่ {ELF_START_PRICE} ฿ บิดเพิ่มขั้นละ {ELF_BID_STEP} ฿
+              เหลือก็เก็บไว้เล่นต่อ ส่วนพลังข้าจะเปิดให้ดูทีละห้อง~
               <br />
-              ส่วนพลังของเอลฟ์ ข้าจะเปิดให้ดูทีละห้อง~
+              <LastElfPrice price={phase === 'OVERVIEW' ? null : lastPrice} />
             </p>
           </>
         )}
@@ -185,7 +203,7 @@ export const ElfAuctionDisplay: React.FC = () => {
                       {sale.how === 'BID'
                         ? 'ปิดประมูล!'
                         : sale.how === 'LAST'
-                        ? 'เหลืออยู่แก๊งเดียว รับไปเลย~'
+                        ? 'ตัวสุดท้าย ราคาแพงสุด~'
                         : 'ไม่มีใครเอาเหรอ งั้นเอลฟ์เลือกเอง~'}
                     </p>
                     <div className="ea-winner">
@@ -206,6 +224,12 @@ export const ElfAuctionDisplay: React.FC = () => {
                 )
               )}
             </div>
+
+            {!isLastElf && sale?.how !== 'LAST' && (
+              <p className="ea-last">
+                <LastElfPrice price={lastPrice} />
+              </p>
+            )}
 
             <ul className="ea-teams">
               {TEAM_ORDER.map((tid) => {
