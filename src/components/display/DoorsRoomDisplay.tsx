@@ -309,9 +309,9 @@ export const DoorsRoomDisplay: React.FC<DoorsRoomDisplayProps> = ({ round, teams
 };
 
 function describeChange(delta: number): string {
-  if (delta > 0) return `ได้มา ${delta.toLocaleString()} ฿`;
-  if (delta < 0) return `เสียไป ${Math.abs(delta).toLocaleString()} ฿`;
-  return 'เงินเท่าเดิม';
+  if (delta > 0) return `ได้เพิ่ม ${delta.toLocaleString()} ฿ จากเดิม`;
+  if (delta < 0) return `เสียไป ${Math.abs(delta).toLocaleString()} ฿ จากเดิม`;
+  return 'เท่าเดิม';
 }
 
 /** After each question: every team in a doorway with its torches and money. */
@@ -365,11 +365,12 @@ const DoorsSummary: React.FC<{ round: RoundConfig; teams: Record<TeamId, Team> }
                   <Nail />
                   <h2>{getDisplayTeamLabel(team)}</h2>
                   {isOut ? <em>ไม่รอด</em> : <Torches count={team?.shields ?? 0} />}
-                  <strong>{coins.toLocaleString()} ฿</strong>
+                  <strong>
+                    <small>สุทธิ</small> {coins.toLocaleString()} ฿
+                  </strong>
                   {typeof start === 'number' && (
-                    <p className={coins < start ? 'gt-red' : undefined}>
+                    <p className={coins < start ? 'is-loss' : coins > start ? 'is-gain' : undefined}>
                       {describeChange(coins - start)}
-                      {round.pollMineTrapExhausted ? ' (รวมที่โดนริบ 200 ฿)' : ''}
                     </p>
                   )}
                 </div>
