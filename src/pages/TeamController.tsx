@@ -62,6 +62,7 @@ import {
   computeChronoSliderBounds,
   formatChronoValue,
   getChronoBrutalEventMeta,
+  shouldSpinChronoEventBeforeQuestion,
   CHRONO_EVENT_EXPLAIN_DELAY_MS,
   CHRONO_EVENT_SPIN_MS,
   isTeamRichestRank1,
@@ -99,6 +100,7 @@ import { isDoneForNow } from '../logic/phoneCueLogic';
 import { useDoorKnock, useHeldValue } from '../utils/useDoorKnock';
 import { useJourney } from '../utils/useJourney';
 import { JourneyPhone } from '../components/play/JourneyPhone';
+import { ChairPlan } from '../components/play/ChairPlan';
 import { GuessReel, Loot, TrapSeats } from '../components/play/cinemaPhone';
 import { AnswerTags, CrewCards, GiftShelf, LeverArt } from '../components/play/factoryPhone';
 import { ChaseStrip, CupTable, PotArt, RopeBoard, TwoSides } from '../components/play/gallowsPhone';
@@ -1093,6 +1095,8 @@ export const TeamController: React.FC = () => {
   const myBuzzerEntry = (buzzerQueue || []).find((b) => b.teamId === selectedTeamId);
   const isRoundActive = round.status === 'ACTIVE';
   const isRevealed = round.status === 'REVEALED';
+  const isChairRound =
+    round.gameStage === 'TIMEJINX' && round.chronoSubRound === 'CHRONO_SUB3_FAST_FINGER';
   const isEightDoorsGame = round.gameStage === 'POLL_MINE' && round.inputMode === 'MODE_A_CHOICE';
   const subRound = round.eightDoorsSubRound || 'SUB1_SURVIVAL';
 
@@ -1499,6 +1503,7 @@ export const TeamController: React.FC = () => {
           round.gameStage !== 'FINALE' &&
           round.inputMode !== 'MODE_C_BUZZER' &&
           !(round.gameStage === 'TRIVIA_MURDER' && round.lastMan) &&
+          !isChairRound &&
           mySubmission && (() => {
             const roundDelta = isRevealed ? computeTeamRoundCoinDelta(state, selectedTeamId) : 0;
             const outcomeStyle = getAnswerOutcomeFeedbackStyle(roundDelta);
@@ -1507,8 +1512,6 @@ export const TeamController: React.FC = () => {
               round.chronoSubRound === 'CHRONO_SUB2_TRAP' &&
               (round.chronoPhase === 'TRAP_PLACEMENT' ||
                 round.chronoPhase === 'GAME2_2_TACTICAL_ALLOCATE');
-            const isChairResult =
-              round.gameStage === 'TIMEJINX' && round.chronoSubRound === 'CHRONO_SUB3_FAST_FINGER';
             const isZeroAllocationPray =
               isTacticalAllocateLock &&
               Number(mySubmission.value) === 0 &&
@@ -1547,10 +1550,6 @@ export const TeamController: React.FC = () => {
                     ? '🙏 สวดไปก็เท่านั้น... รอดูว่าใครจะปาใส่พวกเจ้า~'
                     : isTacticalAllocateLock
                     ? 'ลงมือแล้วสินะ~'
-                    : isChairResult
-                    ? roundDelta > 0
-                      ? 'นั่งแม่นนี่นา~'
-                      : 'วิ่งเร็วไป ลืมคิดสินะ~'
                     : `แก๊ง ${team.number} ตอบแล้ว!`}
                 </h2>
 
@@ -1558,8 +1557,6 @@ export const TeamController: React.FC = () => {
                   <div className="text-xs kp-dim mb-1">
                     {isTacticalAllocateLock
                       ? 'พวกเจ้าเลือก'
-                      : isChairResult
-                      ? 'พวกเจ้านั่งเลข'
                       : 'พวกเจ้าตอบว่า'}
                   </div>
                   <div className="text-2xl font-black kp-hl">
@@ -1592,11 +1589,9 @@ export const TeamController: React.FC = () => {
                         ({mySubmission.secondaryValue})
                       </div>
                     )}
-                  {!isChairResult && (
-                    <div className="text-xs kp-dim mt-2">
-                      ใช้เวลาไป {(mySubmission.elapsedMs / 1000).toFixed(1)} วินาที
-                    </div>
-                  )}
+                  <div className="text-xs kp-dim mt-2">
+                    ใช้เวลาไป {(mySubmission.elapsedMs / 1000).toFixed(1)} วินาที
+                  </div>
                 </div>
 
                 {isRevealed && round.elfHalfLossTeamId === selectedTeamId && (
@@ -2222,9 +2217,10 @@ export const TeamController: React.FC = () => {
             (round.chronoPhase === 'SPIN_WHEEL' ||
               round.chronoPhase === 'GAME2_2_EVENT' ||
               round.chronoPhase === 'PRE_TRAP_WARNING' ||
-              round.chronoPhase === 'GAME2_2_TACTICAL_REVEAL'))) &&
+              round.chronoPhase === 'GAME2_2_TACTICAL_REVEAL')) ||
+          (isChairRound && round.questionPreviewOpen)) &&
           round.inputMode === 'MODE_B_YEAR' &&
-          !mySubmission &&
+          (!mySubmission || isChairRound) &&
           !pendingSubmission && (() => {
             const chronoSub = round.chronoSubRound || 'CHRONO_SUB1_CLASSIC';
             const chronoPhase = round.chronoPhase || 'YEAR_GUESS';
@@ -2265,11 +2261,6 @@ export const TeamController: React.FC = () => {
               (acc, v) => acc + (v ?? 0),
               0
             );
-
-            const allYears: number[] = [];
-            if (chronoSub === 'CHRONO_SUB3_FAST_FINGER') {
-              for (let y = minY; y <= maxY; y++) allYears.push(y);
-            }
 
             return (
             <div className="flex-1 flex flex-col justify-between gap-3">
@@ -2412,7 +2403,9 @@ export const TeamController: React.FC = () => {
                   </div>
                   <RoomIcon name="bomb" />
                   <h3 className="kp-h text-xl kp-hl leading-snug">
-                    เล็งไว้หรือยัง ว่าจะปาใส่ใคร?
+                    {shouldSpinChronoEventBeforeQuestion(round)
+                      ? 'เล็งไว้หรือยัง ว่าจะปาใส่ใคร?'
+                      : 'ข้อสุดท้าย ปาก่อน แล้วข้าค่อยจับฉลากกติกาพิเศษ!'}
                   </h3>
                   <Loot traps={myQuota} shields={myShieldInv} />
                   <p className="text-xs font-bold kp-dim">
@@ -2446,28 +2439,7 @@ export const TeamController: React.FC = () => {
                   </p>
                 </div>
               ) : chronoSub === 'CHRONO_SUB3_FAST_FINGER' ? (
-                /* Sub3 (Game 2.3): โหมดออฟไลน์เก้าอี้ดนตรี 10 ตัว (Read-Only Offline Screen across ACTIVE/LOCKED/REVEALED) */
-                <div className="kp-board kp-good flex-1 flex flex-col items-center justify-center p-6 text-center gap-5 my-2">
-                  <RoomIcon name="chair" />
-                  <div className="kp-tag px-4 py-1.5 font-black text-xs">
-                    {ROOM2_PART_NAMES.CHRONO_SUB3_FAST_FINGER}
-                  </div>
-                  <div className="kp-h text-3xl kp-hl">
-                    {minY} ถึง {maxY}
-                  </div>
-                  <div className="kp-inset kp-good w-full px-5 py-4 font-black text-lg leading-snug">
-                    {isRevealed
-                      ? 'ใครนั่งถูกตัวบ้างน้า~'
-                      : round.status === 'LOCKED'
-                      ? 'หมดเวลา! ห้ามลุกหนีนะ~'
-                      : 'วางมือถือ แล้ววิ่งเลย!'}
-                  </div>
-                  <p className="text-xs font-bold kp-dim">
-                    {isRevealed
-                      ? 'เงยหน้าดูจอใหญ่ ข้าเฉลยแล้ว'
-                      : 'เก้าอี้หน้าห้องเรียงจากซ้ายไปขวาเหมือนบนจอใหญ่'}
-                  </p>
-                </div>
+                <ChairPlan round={round} teams={teams} self={selectedTeamId} />
               ) : !isRoundActive ? (
                 round.status === 'IDLE' ? (
                   <div className="kp-board flex-1 flex flex-col items-center justify-center p-6 text-center gap-2">
@@ -2480,6 +2452,11 @@ export const TeamController: React.FC = () => {
                   <div className="kp-board kp-bad flex-1 flex flex-col items-center justify-center p-6 text-center">
                     <RoomIcon name="lock" />
                     <h3 className="kp-h text-xl kp-ink">หมดเวลาแล้ว~!</h3>
+                    {round.noAnswerFines?.[selectedTeamId] && (
+                      <p className="text-base font-bold kp-ink mt-2">
+                        ไม่ยอมตอบ ข้าริบ {round.noAnswerFines[selectedTeamId]?.toLocaleString()} ฿
+                      </p>
+                    )}
                   </div>
                 )
               ) : chronoSub === 'CHRONO_SUB2_TRAP' &&

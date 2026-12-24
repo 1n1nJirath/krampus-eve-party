@@ -314,3 +314,30 @@
 @media (prefers-reduced-motion: reduce) {
   .cn-feed li, .cn-ticket.is-late { animation: none; }
 }
+
+/* A gang takes its seat as soon as the GM confirms the chair */
+.cn-chairs:not(.is-revealed) .is-taken .cn-seat::before { content: ''; position: absolute; inset: calc(var(--u) * -4) calc(var(--u) * -2) 0; background: radial-gradient(closest-side, rgba(255, 214, 120, 0.55), transparent); }
+.cn-chairs:not(.is-revealed) .cn-sitters img { transform-origin: 50% 100%; animation: cn-sit 0.6s cubic-bezier(0.3, 0, 0.5, 1) both; }
+.cn-chairs:not(.is-revealed) .cn-tags { animation: cn-drop 0.35s 0.45s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.cn-chairs:not(.is-revealed) .cn-tags { margin-bottom: calc(var(--u) * 2.4); }
+.cn-chairs:not(.is-revealed) .cn-tags > div { padding: 0; background: none; }
+.cn-chairs:not(.is-revealed) .cn-tags b[data-team] { font-size: calc(var(--u) * 1.8); line-height: 1.5; box-shadow: 0 0 0 calc(var(--u) * 0.15) #f3ca70; }
+.cn-ends .is-gone { visibility: hidden; }
+.cn-absent { position: absolute; left: calc(var(--u) * 3); top: calc(var(--u) * 27.4); width: calc(var(--u) * 80); display: flex; justify-content: center; gap: calc(var(--u) * 1.2); font-size: calc(var(--u) * 1.8); line-height: 1.6; white-space: nowrap; }
+.cn-absent span { padding: 0 calc(var(--u) * 0.8); color: var(--red); background: #f4ead2; border-radius: calc(var(--u) * 0.25); }
+@keyframes cn-sit {
+  0% { transform: translateY(-70%); opacity: 0; }
+  45% { transform: translateY(0) scale(1.1, 0.86); opacity: 1; }
+  70% { transform: translateY(-5%) scale(0.97, 1.04); }
+  100% { transform: none; }
+}
+
+/* The last question of the revenge round: three frames, in their new order */
+.cn-order { width: 100%; display: grid; grid-template-columns: repeat(3, 1fr); gap: calc(var(--u) * 1.6); counter-reset: step; }
+.cn-order li { counter-increment: step; padding: calc(var(--u) * 0.8); display: flex; flex-direction: column; align-items: center; border: calc(var(--u) * 0.2) solid #4a352b; }
+.cn-order strong { font-size: calc(var(--u) * 3); line-height: 1.3; color: var(--red); }
+.cn-order strong::before { content: counter(step) '. '; }
+.cn-order span { font-size: calc(var(--u) * 1.9); line-height: 1.35; text-wrap: balance; }
+@media (prefers-reduced-motion: reduce) {
+  .cn-chairs .cn-sitters img, .cn-chairs .cn-tags { animation: none !important; }
+}

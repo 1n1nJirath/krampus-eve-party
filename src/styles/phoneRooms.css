@@ -270,3 +270,31 @@
 @media (prefers-reduced-motion: reduce) {
   .kp .ep, .kp .ep.is-hint .ep-elf, .kp .cp-pile svg { animation: none; }
 }
+
+/* Chairs of 2.3: where to run, and who sits where */
+.kp .cp-plan { --u: 6px; display: grid; gap: 12px; margin-block: 8px; }
+.kp .cp-call { padding: 14px 16px; display: grid; gap: 4px; text-align: center; color: #2a1605; background: linear-gradient(#f3ca70, #cf9a38); border-radius: 6px; }
+.kp .cp-call strong { font-family: var(--font-heading); font-size: 1.6rem; font-weight: 400; line-height: 1.3; text-wrap: balance; }
+.kp .cp-call span { font-size: 0.95rem; line-height: 1.45; }
+.kp .cp-call.is-go strong { font-size: 1.9rem; }
+.kp .cp-call.is-good { color: #fff; background: linear-gradient(#2b7a4d, #17492e); }
+.kp .cp-call.is-bad { color: #fff; background: linear-gradient(#a3201f, #651012); }
+.kp .cp-plan h4 { margin-bottom: 26px; font-family: var(--font-heading); font-size: 1rem; font-weight: 400; color: var(--hl); }
+.kp .cp-plan ol { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.kp .cp-plan li { position: relative; text-align: center; }
+.kp .cp-plan .cn-seat { height: 92px; }
+.kp .cp-plan .cn-seat-front { height: 40%; padding-inline: 0; }
+.kp .cp-plan .cn-plate { padding: 0 5px; font-size: 1.05rem; font-variant-numeric: tabular-nums; }
+.kp .cp-plan .cn-seat > img { position: absolute; left: 50%; bottom: 24px; height: 88px; max-width: none; transform: translateX(-50%); }
+.kp .cp-plan small { position: absolute; top: 5px; left: 0; width: 20px; height: 20px; display: grid; place-items: center; font-size: 0.75rem; line-height: 1; color: #f3ca70; background: #1a0c0b; border-radius: 50%; }
+.kp .cp-plan li > span { display: block; margin-top: 4px; font-size: 0.8rem; line-height: 1.6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #cdb7a4; border-radius: 3px; }
+.kp .cp-plan [data-team] { color: #fff; }
+.kp .cp-plan [data-team='1'] { background: #a3201f; }
+.kp .cp-plan [data-team='2'] { background: #1c6440; }
+.kp .cp-plan [data-team='3'] { background: #85590a; }
+.kp .cp-plan [data-team='4'] { background: #1d5680; }
+.kp .cp-plan .is-mine .cn-seat-back { box-shadow: inset 0 0 0 2px #ffe07a, 0 0 16px 3px rgba(255, 214, 120, 0.8); }
+.kp .cp-plan .is-far .cn-seat-back { filter: brightness(0.55) saturate(0.6); }
+.kp .cp-plan .is-far .cn-plate { color: #f0dcb4; background: #2a1711; }
+.kp .cp-plan .is-exact .cn-plate { background: #ffe07a; box-shadow: 0 0 0 2px #fff6d8; }
+.kp .cp-plan > p { text-align: center; font-size: 0.9rem; color: #cdb7a4; }

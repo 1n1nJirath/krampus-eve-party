@@ -1,3 +1,4 @@
+import { chargeNoAnswer, forgetNoAnswers, NO_ANSWER_RULE } from './noAnswer';
 import { ROOM2_PART_NAMES, ROOM3, ROOM4, ROOM4_MINIGAME, STAIRS_LABEL, getRoom1Label } from './stageNames';
 import {
   DOOR_LABELS,
@@ -279,6 +280,30 @@ export function getDisplayTeamLabel(
  * Assigning `teamId` to `chairIndex` automatically clears any prior team on that slot
  * (or toggles off if `teamId` was already the sole occupant).
  */
+/** Gangs in 2.3 for which the Host has confirmed neither a chair nor that they are not sitting. */
+export function getUnconfirmedChairTeams(state: Pick<KrampusGameState, 'teams' | 'round'>): TeamId[] {
+  const seated = Object.values(getNormalizedChairAssignments(state.round)).flat();
+  return getActiveTeamIds(state.teams).filter(
+    (tid) => !seated.includes(tid) && !state.round.chairAbsent?.includes(tid)
+  );
+}
+
+/** Host's word on where a gang sits in 2.3: a chair counted from 0, or nowhere. Choosing the same again takes it back. */
+export function confirmChair(round: RoundConfig, tid: TeamId, chair: number | 'ABSENT'): RoundConfig {
+  const wasAbsent = Boolean(round.chairAbsent?.includes(tid));
+  const chairAbsent = (round.chairAbsent ?? []).filter((id) => id !== tid);
+  const chairs = getNormalizedChairAssignments(round);
+  if (chair !== 'ABSENT') {
+    return { ...round, chairAbsent, chairAssignments: setExclusiveTeamOnChair(chairs, chair, tid) };
+  }
+  const left = Object.entries(chairs).filter(([, seated]) => !seated.includes(tid));
+  return {
+    ...round,
+    chairAbsent: wasAbsent ? chairAbsent : [...chairAbsent, tid],
+    chairAssignments: Object.fromEntries(left),
+  };
+}
+
 export function setExclusiveTeamOnChair(
   current: Record<number, string[]> | undefined,
   chairIndex: number,
@@ -431,7 +456,7 @@ export function getPlayerRulesForRound(round: RoundConfig): PlayerRulesSpec {
           'อ่านคำถามบนจอใหญ่ก่อน เดี๋ยวข้าเปิดเลขบนเก้าอี้ทั้ง 10 ตัวให้',
           'เก้าอี้หน้าห้องเรียงจากซ้ายไปขวาเหมือนบนจอ รีบไปนั่งให้ทันเวลาล่ะ',
         ],
-        penalty: 'พลาดตั้งแต่ 3 ขึ้นไป ข้าริบหน่วยละ 100 ฿ แต่ไม่เกิน 1,000 ฿',
+        penalty: `พลาดตั้งแต่ 3 ขึ้นไป ข้าริบหน่วยละ 100 ฿ แต่ไม่เกิน 1,000 ฿ ไม่ส่งใครมานั่งก็โดนนะ นับรวมทั้งห้องนี้ ${NO_ANSWER_RULE}`,
       };
     }
     if (sub === 'CHRONO_SUB2_TRAP') {
@@ -441,10 +466,11 @@ export function getPlayerRulesForRound(round: RoundConfig): PlayerRulesSpec {
         goal: 'ปากับดักใส่แก๊งอื่นให้ทายยาก แล้วทายของตัวเองให้แม่น ตรงเป๊ะได้ 600 ฿ พลาด 1 ได้ 300 ฿',
         howToPlay: [
           'หมุนวงล้อแก๊งละครั้ง ได้กับดักกับโล่เท่าไหร่ ใช้ให้พอทั้ง 3 ข้อนะ โล่ 1 ใบกันกับดักได้ 1 ลูก',
+          'สองข้อแรกข้าจับฉลากกติกาพิเศษก่อนปา ข้อสุดท้ายสลับกัน ต้องปาก่อนแล้วข้าค่อยจับ',
           'โดนกับดัก 1 ลูก ทายได้แค่เลขคู่หรือเลขคี่ โดน 2 ลูก ทายได้ทีละ 5 โดน 3 ลูกขึ้นไป ทายได้ทีละ 10',
           'โดนกับดักแล้วยังทายตรงเป๊ะ หรือพลาดแค่ 1 ข้าจ่ายให้ 2 เท่าเลย',
         ],
-        penalty: 'พลาดตั้งแต่ 3 ขึ้นไป ข้าริบหน่วยละ 100 ฿ แต่ไม่เกิน 1,000 ฿ ถ้าข้อนั้นข้าจับได้คืนเลือดเดือด คนที่โดนกับดักเสีย 2 เท่า',
+        penalty: `พลาดตั้งแต่ 3 ขึ้นไป ข้าริบหน่วยละ 100 ฿ แต่ไม่เกิน 1,000 ฿ ถ้าข้อนั้นข้าจับได้คืนเลือดเดือด คนที่โดนกับดักเสีย 2 เท่า ${NO_ANSWER_RULE}`,
       };
     }
     return {
@@ -455,7 +481,7 @@ export function getPlayerRulesForRound(round: RoundConfig): PlayerRulesSpec {
         'อ่านโจทย์ให้จบก่อน พอข้าเริ่มจับเวลา ค่อยเลื่อนเลือกคำตอบ มีเวลาให้คิด 90 วินาที',
         'พลาดไป 1 ปี ข้ายังให้ 300 ฿ พลาดไป 2 ปี ไม่ได้ไม่เสีย',
       ],
-      penalty: 'พลาดตั้งแต่ 3 ปีขึ้นไป ข้าริบปีละ 100 ฿ ยิ่งมั่วยิ่งจน แต่ไม่เกิน 1,000 ฿ หรอก ข้าใจดี~',
+      penalty: `พลาดตั้งแต่ 3 ปีขึ้นไป ข้าริบปีละ 100 ฿ ยิ่งมั่วยิ่งจน แต่ไม่เกิน 1,000 ฿ หรอก เงียบก็ไม่รอดนะ ${NO_ANSWER_RULE}`,
     };
   }
 
@@ -637,6 +663,8 @@ export function computeTeamRoundCoinDelta(
 
   // Game 2: The Chrono Crush
   if (r.gameStage === 'TIMEJINX' || r.inputMode === 'MODE_B_YEAR') {
+    const fine = r.noAnswerFines?.[teamId];
+    if (fine) return -fine;
     if (r.chronoSubRound === 'CHRONO_SUB3_FAST_FINGER') {
       const normalized = getNormalizedChairAssignments(r);
       const hasAnyChair = Object.values(normalized).some((arr) => arr.includes(teamId));
@@ -980,12 +1008,24 @@ export function applyOfflineChairRewardsToState(
     team4: prev.teams.team4.coins,
   };
 
+  const unconfirmed = isGame23 ? getUnconfirmedChairTeams(prev) : [];
+  if (unconfirmed.length > 0) {
+    return {
+      nextState: prev,
+      entries: [],
+      summary: [
+        `ยังไม่ได้ยืนยันเก้าอี้ของ ${unconfirmed.map((tid) => getDisplayTeamLabel(prev.teams[tid])).join(', ')}`,
+      ],
+    };
+  }
+
   // If Host recounts the chairs, revert previously awarded deltas for this question first
   if (r.offlineChairsAwarded && options?.allowReaward && r.offlineChairsAwardedDelta) {
     for (const tid of TEAM_ORDER) {
       const oldDelta = r.offlineChairsAwardedDelta[tid] ?? 0;
       next.teams[tid].coins -= oldDelta;
     }
+    forgetNoAnswers(next);
   }
 
   // Recalculating starts over, so Elf Omsin's help on this question is up for grabs again
@@ -1013,9 +1053,15 @@ export function applyOfflineChairRewardsToState(
       ? scoreGame23ChairAssignment(r, tid)
       : { teamId: tid, chairs: [], chairCount: 0, delta: 0, reason: '0 ฿' };
     entries.push(entry);
+    if (isGame23 && entry.chairCount === 0 && r.chairAbsent?.includes(tid)) {
+      const fine = chargeNoAnswer(next, tid);
+      entry.delta = -fine;
+      entry.reason = `ไม่ได้นั่ง เสีย ${fine.toLocaleString()} ฿`;
+      summary.push(`${next.teams[tid].name}: ${entry.reason}`);
+    } else {
+      next.teams[tid].coins += entry.delta;
+    }
     newAwardedDelta[tid] = entry.delta;
-
-    next.teams[tid].coins += entry.delta;
     if (entry.chairs.length > 0) {
       next.submissions[tid] = {
         teamId: tid,

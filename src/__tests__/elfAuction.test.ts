@@ -220,6 +220,7 @@ describe('elf powers', () => {
       yearMax: 2009,
       targetYear: 2000,
       chairAssignments: { 8: ['team1'], 9: ['team2'] },
+      chairAbsent: ['team3', 'team4'],
       elfHalfLossTeamId: 'team1',
     });
     state.teams.team1.elfUsedIn = [2];

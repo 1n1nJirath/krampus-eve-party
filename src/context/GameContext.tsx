@@ -1,3 +1,4 @@
+import { chargeNoAnswer } from '../logic/noAnswer';
 import { ELF_AUCTION_LABEL, FINALE, ROOM4, getRoom3Label, getRoom4Label, getStairsQuestionLabel } from '../logic/stageNames';
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { createClient, RealtimeChannel } from '@supabase/supabase-js';
@@ -101,6 +102,8 @@ import {
 } from '../logic/doorsLogic';
 import {
   applyOfflineChairRewardsToState,
+  confirmChair,
+  getUnconfirmedChairTeams,
   clearSingleChair,
   closeLeaderboardOverlay,
   expireRoundTimerState,
@@ -479,6 +482,7 @@ export function computeRoundScoring(
   };
   const nextTeams = structuredClone(prev.teams);
   let elfHalfLossTeamId: TeamId | null = null;
+  let noAnswerFines = prev.round.noAnswerFines;
   const r = prev.round;
   let subs = prev.submissions;
   let nextChoices = [...r.choices];
@@ -664,14 +668,14 @@ export function computeRoundScoring(
     }
   } else if (r.inputMode === 'MODE_B_YEAR') {
     if (r.chronoSubRound === 'CHRONO_SUB3_FAST_FINGER') {
-      const normalizedChairs = getNormalizedChairAssignments(r);
-      if (Object.keys(normalizedChairs).length > 0 && !r.offlineChairsAwarded) {
+      const unconfirmed = getUnconfirmedChairTeams(prev);
+      if (unconfirmed.length === 0 && !r.offlineChairsAwarded) {
         const chairRes = applyOfflineChairRewardsToState(prev, Date.now());
         return { nextState: chairRes.nextState, summary: chairRes.summary };
       }
-      if (Object.keys(subs).length === 0) {
+      if (unconfirmed.length > 0 || Object.keys(subs).length === 0) {
         return {
-          summary: ['เปิดเฉลยปีบนจอใหญ่แล้ว — เลือกแก๊งบนเก้าอี้ 1–10 แล้วกดคำนวณคะแนนได้ทันที'],
+          summary: ['เปิดเฉลยบนจอใหญ่แล้ว ยังไม่ได้แจกเงิน ยืนยันเก้าอี้ให้ครบทุกแก๊งก่อน'],
           nextState: {
             ...prev,
             round: {
@@ -687,6 +691,7 @@ export function computeRoundScoring(
       }
     }
     const nextSubs = { ...subs };
+    const charged = { teams: nextTeams, round: { ...r, noAnswerFines: {} } };
     const resolvedYears: Partial<Record<TeamId, number>> = {};
     let maxDiff = 0;
     const activeChronoTeams = getActiveTeamIds(prev.teams);
@@ -711,25 +716,8 @@ export function computeRoundScoring(
         }
       }
       if (year === undefined && shouldAutoTimeoutChrono) {
-        const minY = r.yearMin ?? r.targetYear - 10;
-        const maxY = r.yearMax ?? r.targetYear + 10;
-        const farYear =
-          r.targetYear + 4 <= maxY
-            ? r.targetYear + 4
-            : r.targetYear - 4 >= minY
-            ? r.targetYear - 4
-            : Math.abs(maxY - r.targetYear) >= Math.abs(r.targetYear - minY)
-            ? maxY
-            : minY;
-        year = farYear;
-        nextSubs[tid] = {
-          teamId: tid,
-          value: farYear,
-          submittedAt: Date.now(),
-          elapsedMs: (r.durationSeconds || 30) * 1000,
-          locked: true,
-          isAutoTimeout: true,
-        };
+        const fine = chargeNoAnswer(charged, tid);
+        summary.push(`${nextTeams[tid].name}: ไม่ตอบ เสีย ${fine.toLocaleString()} ฿`);
       }
       if (year === undefined) continue;
       resolvedYears[tid] = year;
@@ -748,9 +736,9 @@ export function computeRoundScoring(
       }
       nextTeams[tid].coins += res.delta;
       const unitLabel = (r.yearMax ?? 2026) < 1000 ? '' : r.yearUnit === 'BE' ? 'พ.ศ.' : 'ค.ศ.';
-      const timeoutTag = nextSubs[tid]?.isAutoTimeout ? ' (หมดเวลา)' : '';
-      summary.push(`${nextTeams[tid].name}: ตอบ ${unitLabel} ${year}${timeoutTag} — ${res.label}`);
+      summary.push(`${nextTeams[tid].name}: ตอบ ${unitLabel} ${year} — ${res.label}`);
     }
+    noAnswerFines = charged.round.noAnswerFines;
     subs = nextSubs;
   } else if (r.inputMode === 'MODE_C_BUZZER') {
     if (prev.buzzerQueue.length > 0) {
@@ -872,6 +860,7 @@ export function computeRoundScoring(
         ...prev.round,
         choices: nextChoices,
         elfHalfLossTeamId,
+        noAnswerFines,
         lastOpenedDoorKey,
         status: 'REVEALED',
         rewardsApplied: true,
@@ -1031,6 +1020,8 @@ interface GameContextValue {
   setChronoDemoOpen: (open: boolean) => void;
   assignOfflineChair: (chairKey: string, teamId: TeamId | null) => void;
   toggleOfflineChairTeam: (chairIndex: number, teamId: TeamId | null) => void;
+  /** Game 2.3: which chair (from 0) a gang really sits on, or that it is not sitting */
+  confirmGangChair: (teamId: TeamId, chair: number | 'ABSENT') => void;
   clearAllOfflineChairs: () => void;
   calculateAndAwardOfflineChairs: (options?: { allowReaward?: boolean }) => { summary: string[] };
   // Game 3: THE TOY FACTORY CHAOS
@@ -3355,8 +3346,17 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
           isContinuingSub2 &&
           (phase === 'GAME2_2_TACTICAL_ALLOCATE' || phase === 'TRAP_PLACEMENT');
 
+        // A new run of game 2 starts counting unanswered questions from zero
+        const isNewRun =
+          prev.round.gameStage !== 'TIMEJINX' &&
+          subRound === 'CHRONO_SUB1_CLASSIC' &&
+          (!targetPreset || targetPreset.id === subGroupPresets[0]?.id);
+        const teams = structuredClone(prev.teams);
+        if (isNewRun) TEAM_ORDER.forEach((tid) => delete teams[tid].noAnswers);
+
         const nextState: KrampusGameState = {
           ...prev,
+          teams,
           showLeaderboardOverlay: false,
           submissions: {},
           buzzerQueue: [],
@@ -3397,6 +3397,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
             offlineChairsAwarded: false,
             elfHalfLossTeamId: null,
             offlineChairsAwardedDelta: {},
+            chairAbsent: undefined,
+            noAnswerFines: undefined,
             isDemoOpen: false,
             questionPreviewOpen: false,
             game23ChoicesRevealed: false,
@@ -4280,6 +4282,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
             offlineChairsAwarded: false,
             elfHalfLossTeamId: null,
             offlineChairsAwardedDelta: {},
+            chairAbsent: undefined,
+            noAnswerFines: undefined,
             doorZoomPaused: false,
             questionPreviewOpen: false,
             doorRevealMode:
@@ -4664,6 +4668,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         offlineChairsAwarded: false,
         elfHalfLossTeamId: null,
         offlineChairsAwardedDelta: {},
+            chairAbsent: undefined,
+            noAnswerFines: undefined,
         timerStartedAt: null,
         timerEndAt: null,
         timerRemainingMs: prev.round.durationSeconds * 1000,
@@ -5058,6 +5064,13 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     [commitState]
   );
 
+  const confirmGangChair = useCallback(
+    (teamId: TeamId, chair: number | 'ABSENT') => {
+      commitState((prev) => ({ ...prev, round: confirmChair(prev.round, teamId, chair) }));
+    },
+    [commitState]
+  );
+
   const clearAllOfflineChairs = useCallback(() => {
     commitState((prev) => ({
       ...prev,
@@ -5067,6 +5080,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         offlineChairAssignments: {},
         polarityChairs: {},
         chronoFastFingerClaims: {},
+        chairAbsent: undefined,
       },
     }));
   }, [commitState]);
@@ -6784,6 +6798,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setChronoDemoOpen,
         assignOfflineChair,
         toggleOfflineChairTeam,
+        confirmGangChair,
         clearAllOfflineChairs,
         calculateAndAwardOfflineChairs,
         startToyFactoryGame,

@@ -59,11 +59,12 @@ export const Game2CinemaDisplay: React.FC<Game2CinemaDisplayProps> = ({
     const submission = submissions[tid];
     const miss = getMiss(tid);
     if (!submission || !Number.isFinite(miss)) {
+      const fine = round.noAnswerFines?.[tid] ?? 0;
       return (
         <div className="cn-ticket">
           <strong>ไม่ทัน</strong>
           <span>ไม่ยอมตอบ</span>
-          <em>{describeMoney(0)}</em>
+          <em className={fine ? 'is-bad' : undefined}>{describeMoney(-fine)}</em>
         </div>
       );
     }
@@ -74,11 +75,7 @@ export const Game2CinemaDisplay: React.FC<Game2CinemaDisplayProps> = ({
       <div className={`cn-ticket ${miss === 0 ? 'is-exact' : ''}`}>
         <strong>{formatChronoValue(guess, round)}</strong>
         <span>
-          {submission.isAutoTimeout
-            ? 'ไม่ทัน ข้าเดาให้เอง~'
-            : miss === 0
-            ? 'ตรงเป๊ะ'
-            : `พลาด ${miss.toLocaleString()} ${unit}`}
+          {miss === 0 ? 'ตรงเป๊ะ' : `พลาด ${miss.toLocaleString()} ${unit}`}
         </span>
         <em className={delta < 0 ? 'is-bad' : delta > 0 ? 'is-good' : undefined}>
           {describeMoney(delta)}
