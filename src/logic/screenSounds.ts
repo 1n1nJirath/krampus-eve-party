@@ -2,6 +2,7 @@ import type { KrampusGameState, RoundConfig, TeamId } from '../types/game';
 import type { PlayOptions, SfxName } from '../utils/sound';
 import { TEAM_ORDER } from '../data/initialData';
 import { shouldShowQuestionOnPlayerScreen } from './adminFlowLogic';
+import { DOOR_AJAR_MS, getKnocks, haveAllKnocked, isAtMansionDoor } from './mansionDoor';
 
 export interface ScreenSound extends PlayOptions {
   name: SfxName;
@@ -11,6 +12,9 @@ export interface ScreenSound extends PlayOptions {
 const AFTER_REVEAL_MS = 1700;
 /** Steps are climbed after everybody has heard who was right. */
 const AFTER_RESULT_MS = AFTER_REVEAL_MS + 1900;
+
+/** Every gang has its own fist. */
+const KNOCK_RATES: Record<TeamId, number> = { team1: 1, team2: 1.08, team3: 0.94, team4: 0.88 };
 
 export type RoomFlavour = 'doors' | 'cinema' | 'toys' | 'gallows' | 'stairs';
 
@@ -58,6 +62,15 @@ export function getScreenSounds(prev: KrampusGameState, next: KrampusGameState):
       if (a.gameStage === 'WORLD_MAP') return [{ name: 'mansion-enter' }];
     }
     if (a.gameStage !== b.gameStage) return [{ name: 'scene' }];
+  }
+  if (isAtMansionDoor(b)) {
+    const gang = TEAM_ORDER.find((tid) => getKnocks(b, tid) > getKnocks(a, tid));
+    if (gang) {
+      const knock: ScreenSound = { name: 'mansion-knock', rate: KNOCK_RATES[gang] };
+      return haveAllKnocked(b) && !haveAllKnocked(a)
+        ? [knock, { name: 'mansion-ajar', delayMs: DOOR_AJAR_MS }]
+        : [knock];
+    }
   }
   if (!a.isIntermission && b.isIntermission) return [{ name: 'bell' }];
 

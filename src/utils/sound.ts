@@ -8,7 +8,7 @@ import { isDisplayAudioAllowed } from './audioGate';
 
 const SFX_NAMES = [
   'all-locked', 'auction-knock', 'auction-open', 'bid', 'bid-big', 'elf-chooses', 'elf-giggle', 'elves-arrive',
-  'gang-here', 'gift-burst', 'gift-crane', 'gift-drop', 'gift-peek', 'gift-shake', 'gangs-all-here', 'mansion-enter', 'mansion-gate', 'sold', 'write',
+  'gang-here', 'gift-burst', 'gift-crane', 'gift-drop', 'gift-peek', 'gift-shake', 'gangs-all-here', 'mansion-ajar', 'mansion-enter', 'mansion-gate', 'mansion-knock', 'sold', 'write',
   'answer-cinema', 'answer-gallows', 'answer-stairs', 'answer-toys',
   'bell', 'blackout-hit', 'blackout-loop', 'bomb', 'bomb-throw', 'buzzer',
   'chains', 'champion', 'climb', 'coin-down', 'coin-up', 'door-doom', 'door-knock', 'door-safe',
@@ -54,7 +54,9 @@ const DUCK_MS: Partial<Record<SfxName, number>> = {
   'elf-draw': 4500,
   'elves-arrive': 3200,
   'gangs-all-here': 2600,
+  'mansion-ajar': 3000,
   'mansion-gate': 3200,
+  'mansion-knock': 1500,
   'mansion-enter': 3400,
   'auction-open': 1700,
   'bid-big': 1200,

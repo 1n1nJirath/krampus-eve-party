@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { CheckCircle2, ChevronDown, ChevronUp, Lock, QrCode, Trophy, Unlock, X } from 'lucide-react';
 import { useGame } from '../../context/GameContext';
 import { TEAM_ORDER } from '../../data/initialData';
+import { getKnocks } from '../../logic/mansionDoor';
 import { AdminTabId } from '../../logic/adminFlowLogic';
 import { GameStage } from '../../types/game';
 import { SafeActionButton } from '../SafeActionButton';
@@ -186,6 +187,10 @@ export const LobbyWorkspace: React.FC<LobbyWorkspaceProps> = ({
   } else if (isAtCastleFront) {
     nextLabel = '🚪 4. เปิดประตูคฤหาสน์ (เข้าแผนที่ 4 ห้อง)';
     nextAction = () => openMansionHall();
+    const quiet = TEAM_ORDER.filter((tid) => !getKnocks(round, tid));
+    if (quiet.length) {
+      confirmWarning = `ยังไม่เคาะประตู: แก๊ง ${quiet.map((tid) => teams[tid].number).join(', ')}`;
+    }
   } else {
     // At Hall Map: recommend next uncleared room
     const nextRoom =

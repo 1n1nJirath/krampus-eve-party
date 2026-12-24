@@ -22,6 +22,7 @@ import { ELF_POWERS, getElfGame } from './elfPowers';
 import { EXTRA_TIME_PRICE, getExtraTimeRunningTeam } from './extraTime';
 import { getGame2SubRoundPhases, resolveCurrentGame2Phase } from './game2Phases';
 import { GREED_TAX_AFTER_ROUND } from './lastManLogic';
+import { getKnocks } from './mansionDoor';
 import { isPollMineWaitMode } from './pollMine';
 import {
   ELF_AUCTION_LABEL,
@@ -199,7 +200,9 @@ function getMapStep(state: KrampusGameState): Step {
       stress: [
         '3 ด่านแรก เก็บเงินให้ได้มากที่สุด',
         'ด่านสุดท้าย ใช้เงินแลกขั้นบันได ใครรวยได้เริ่มสูงกว่า',
+        'ให้เอลฟ์ของทุกแก๊งกดเคาะประตูบนมือถือ',
       ],
+      waitingFor: TEAM_ORDER.filter((tid) => !getKnocks(state.round, tid)),
       next: 'เปิดประตูคฤหาสน์ เข้าแผนที่',
     };
   }

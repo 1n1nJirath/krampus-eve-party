@@ -59,6 +59,7 @@ import {
   applyLmsSoulSacrifice,
   applyLmsUseJetpack,
 } from './lastManLogic';
+import { knockMansionDoor } from './mansionDoor';
 import {
   applyToyDatasetSelection,
   applyToyFactoryBlackout,
@@ -77,6 +78,7 @@ const ROUND_SCOPED_ACTIONS = new Set<PlayerActionEvent['type']>([
   'TOY_BLACKOUT',
   'TOY_SABOTEUR_SORT',
   'BUY_EXTRA_TIME',
+  'KNOCK_MANSION_DOOR',
 ]);
 
 /** Single canonical urgency threshold (seconds) shared by red urgency borders & countdown warning ticks. */
@@ -459,6 +461,12 @@ export function applyPlayerAction(
         next.rosterVersion = (next.rosterVersion || 0) + 1;
       }
       ok = true;
+      break;
+    }
+
+    case 'KNOCK_MANSION_DOOR': {
+      ok = knockMansionDoor(next, teamId);
+      if (!ok) rejectReason = 'ROUND_NOT_ACTIVE';
       break;
     }
 

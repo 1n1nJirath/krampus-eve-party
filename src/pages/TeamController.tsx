@@ -65,6 +65,7 @@ import {
   resolveChronoUnitMeta,
   snapChronoYearToGrid,
 } from '../logic/chronoLogic';
+import { getKnocks, isAtMansionDoor } from '../logic/mansionDoor';
 import { formatMemberTag, normalizeTeamMembers } from '../logic/rosterLogic';
 import {
   AMIDAKUJI_ROWS,
@@ -97,6 +98,7 @@ import { ELF_BLOCKED_HEART_TEXT, getShownMoney } from '../logic/elfAuction';
 import { ExtraTimeBuyCard } from '../components/ExtraTimeBuyCard';
 import { Game3PayoutTable } from '../components/Game3PayoutTable';
 import { Game3SaboteurSortBoard } from '../components/Game3SaboteurSortBoard';
+import { KnockDoorPhone } from '../components/play/KnockDoorPhone';
 import { CHRONO_EVENT_ICONS, RoomIcon } from '../components/play/RoomIcon';
 import { getPlayRoom } from '../components/play/playRoom';
 import { Dice3DCube } from '../components/Dice3DCube';
@@ -124,6 +126,7 @@ export const TeamController: React.FC = () => {
     getAuthoritativeNow,
     registerTeam,
     submitTeamAnswer,
+    knockMansionDoor,
     pressTeamBuzzer,
     bailoutNiceShield,
     submitSnakeDraftPick,
@@ -540,7 +543,8 @@ export const TeamController: React.FC = () => {
           p.type !== 'SUBMIT_ANSWER' &&
           p.type !== 'PLACE_CHRONO_TRAPS' &&
           p.type !== 'CLAIM_CHRONO_YEAR' &&
-          p.type !== 'PRESS_BUZZER'
+          p.type !== 'PRESS_BUZZER' &&
+          p.type !== 'KNOCK_MANSION_DOOR'
       ) || null,
     [teamPendingActions]
   );
@@ -1473,7 +1477,14 @@ export const TeamController: React.FC = () => {
         )}
 
         {/* Waiting / Ready Overlay if in LOBBY, WORLD_MAP, or Round is IDLE */}
-        {(round.gameStage === 'LOBBY' || round.gameStage === 'WORLD_MAP') && (
+        {isAtMansionDoor(round) && (
+          <KnockDoorPhone
+            knocks={getKnocks(round, selectedTeamId)}
+            onKnock={() => knockMansionDoor(selectedTeamId)}
+          />
+        )}
+        {(round.gameStage === 'LOBBY' ||
+          (round.gameStage === 'WORLD_MAP' && !isAtMansionDoor(round))) && (
           <div className="kp-board flex-1 flex flex-col items-center justify-center kp-ink p-6 text-center my-2 space-y-4">
             <TeamSouthParkAvatar slotNumber={team.number} className="w-28 h-28" />
             <div className="kp-tag kp-good inline-flex items-center gap-1.5 px-4 py-1.5 font-manor-display font-bold text-sm">
