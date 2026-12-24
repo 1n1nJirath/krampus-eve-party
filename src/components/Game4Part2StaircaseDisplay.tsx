@@ -317,6 +317,7 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
           frame={frame}
           frameIndex={show.index}
           teams={teams}
+          question={question.questionText}
           statements={statements}
           krampusTarget={lms.krampusStep}
         />
@@ -352,6 +353,7 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
       ) : (
         <>
           {kicker}
+          <h1 className="st-asked">{question.questionText}</h1>
           <ul className="st-truths">
             {statements.map((st, idx) => {
               const isTrue = isStatementTrue(st);
