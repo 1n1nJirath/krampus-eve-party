@@ -8,7 +8,19 @@ import { isDisplayAudioAllowed } from './audioGate';
 
 export type SoundboardSfxId = 'DRUMROLL' | 'FANFARE' | 'KRAMPUS_LAUGH' | 'FAIL_HORN' | 'TIMEOUT_GONG';
 
+/** Recorded-instrument tracks; how they were made is in public/audio/README.md. */
+const COUNTDOWN_FILE = '/audio/countdown.mp3';
+const TIME_UP_FILE = '/audio/time-up.mp3';
+/** `countdown.mp3` is one bar per second for the last 10 seconds. */
+const COUNTDOWN_MS = 10_000;
+const COUNTDOWN_MAX_DRIFT_MS = 150;
+
 class SoundManager {
+  private samples: { countdown?: AudioBuffer; timeUp?: AudioBuffer } = {};
+  private samplesLoading = false;
+  private countdown: { source: AudioBufferSourceNode; gain: GainNode; startedAt: number } | null =
+    null;
+  private lastTimeUpAt = 0;
   private ctx: AudioContext | null = null;
   private compressor: DynamicsCompressorNode | null = null;
   private masterGain: GainNode | null = null;
@@ -52,7 +64,88 @@ class SoundManager {
     }
   }
 
+  /** Fetches the countdown music ahead of time, so its first note is never late. */
+  public async preloadCountdown() {
+    const ctx = this.getContext(true);
+    if (!ctx || this.samplesLoading) return;
+    this.samplesLoading = true;
+    const load = async (url: string) =>
+      ctx.decodeAudioData(await (await fetch(url)).arrayBuffer());
+    try {
+      const [countdown, timeUp] = await Promise.all([load(COUNTDOWN_FILE), load(TIME_UP_FILE)]);
+      this.samples = { countdown, timeUp };
+    } catch {
+      // Without the files the synthesized ticks and buzzer play instead
+      this.samplesLoading = false;
+    }
+  }
+
+  /** Browsers keep a page silent until somebody clicks it or presses a key. */
+  public isWaitingForClick(): boolean {
+    return this.getContext(true)?.state === 'suspended';
+  }
+
+  public async unlock() {
+    await this.getContext(true)?.resume().catch(() => {});
+  }
+
+  /**
+   * Call on every count of the last 10 seconds. Starts the music at the right bar, and moves it when
+   * the GM adds or cuts time.
+   */
+  public playCountdown(msLeft: number) {
+    const ctx = this.getContext();
+    const out = this.getOutputNode();
+    if (!ctx || !out) return;
+    const buffer = this.samples.countdown;
+    if (!buffer) {
+      this.playCountdownTick(Math.ceil(msLeft / 1000));
+      return;
+    }
+    const position = Math.max(0, COUNTDOWN_MS - msLeft) / 1000;
+    if (this.countdown) {
+      const drift = ctx.currentTime - this.countdown.startedAt - position;
+      if (Math.abs(drift) * 1000 <= COUNTDOWN_MAX_DRIFT_MS) return;
+      this.stopCountdown();
+    }
+    const source = ctx.createBufferSource();
+    const gain = ctx.createGain();
+    source.buffer = buffer;
+    source.connect(gain);
+    gain.connect(out);
+    source.start(0, position);
+    this.trackSource(source, gain);
+    this.countdown = { source, gain, startedAt: ctx.currentTime - position };
+    bgmEngine.duck(msLeft + 600);
+  }
+
+  public stopCountdown() {
+    this.cancelScheduledCountdown();
+    const playing = this.countdown;
+    this.countdown = null;
+    if (!playing || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    playing.gain.gain.setValueAtTime(1, now);
+    playing.gain.gain.linearRampToValueAtTime(0, now + 0.12);
+    try {
+      playing.source.stop(now + 0.13);
+    } catch {
+      // Already ended
+    }
+    bgmEngine.duck(120);
+  }
+
+  private trackSource(source: AudioBufferSourceNode, ...nodes: AudioNode[]) {
+    this.activeNoiseSources.add(source);
+    source.onended = () => {
+      this.activeNoiseSources.delete(source);
+      source.disconnect();
+      nodes.forEach((node) => node.disconnect());
+    };
+  }
+
   public stopAll() {
+    this.countdown = null;
     this.cancelScheduledCountdown();
     this.stopFactoryHackedBlackoutAudio();
     this.activeOscillators.forEach((osc) => {
@@ -84,7 +177,7 @@ class SoundManager {
     }
   }
 
-  private getContext(): AudioContext | null {
+  private getContext(evenIfSilent = false): AudioContext | null {
     if (!this.enabled) return null;
     if (typeof window === 'undefined') return null;
     if (!this.ctx) {
@@ -96,6 +189,8 @@ class SoundManager {
       }
     }
     if (this.ctx && this.ctx.state === 'suspended') {
+      // Sounds asked for before the first click would pile up and all go off at that click
+      if (!evenIfSilent && navigator.userActivation?.hasBeenActive === false) return null;
       this.ctx.resume().catch(() => {});
     }
     return this.ctx;
@@ -294,13 +389,28 @@ class SoundManager {
   }
 
   /**
-   * Loud, Unmistakable Timeout Alarm (00:00):
+   * Time up (00:00): the 0 lands, and Krampus's gavel smashes it 0.44 s later. Without the file:
    * Immediately ducks BGM for 1.6s and fires a layered Game-Show Buzzer + Heavy Gothic Bell/Gong Impact
    * routed through the DynamicsCompressorNode at high gain (0.95).
    */
   public playTimeUp() {
     if (!this.enabled) return;
-    this.cancelScheduledCountdown();
+    // The clock and the GM's lock can both report the same end
+    if (Date.now() - this.lastTimeUpAt < 1000) return;
+    this.lastTimeUpAt = Date.now();
+    this.stopCountdown();
+
+    const ctx = this.getContext();
+    const out = this.getOutputNode();
+    if (ctx && out && this.samples.timeUp) {
+      const source = ctx.createBufferSource();
+      source.buffer = this.samples.timeUp;
+      source.connect(out);
+      source.start();
+      this.trackSource(source);
+      bgmEngine.duck(3800);
+      return;
+    }
 
     // Immediately duck BGM so everyone in a noisy party room hears time is up
     try {
@@ -564,30 +674,6 @@ class SoundManager {
     this.scheduleTone(145, 0.14, 'square', 0.34, 0, 48);
     this.scheduleTone(120, 0.55, 'triangle', 0.32, 0.08, 660);
     this.scheduleTone(240, 0.52, 'sine', 0.24, 0.1, 880);
-  }
-
-  /**
-   * Game 3 Urgent Countdown Warning SFX (MEMORIZE 60s & SORTING 120s):
-   * - 10s..4s: crisp rhythmic mechanical clock-tick once per second
-   * - 3s..1s: urgent high-pitched countdown chimes (beep-beep-beep)
-   * - 0s: dramatic factory horn / final buzzer
-   */
-  public playGame3CountdownCue(secondsLeft: number) {
-    if (!this.enabled) return;
-    if (secondsLeft <= 0) {
-      this.playTimeUp();
-      return;
-    }
-    const sec = Math.round(secondsLeft);
-    if (sec >= 4 && sec <= 10) {
-      const freq = 960 + (10 - sec) * 55;
-      this.scheduleTone(freq, 0.045, 'triangle', 0.26, 0);
-      this.scheduleNoiseBurst(0.02, 0.2, 0, 2600, 3.2);
-    } else if (sec >= 1 && sec <= 3) {
-      const freq = 1320 + (4 - sec) * 160;
-      this.scheduleTone(freq, 0.12, 'sine', 0.34, 0);
-      this.scheduleTone(freq * 1.5, 0.09, 'triangle', 0.22, 0.04);
-    }
   }
 
   /**

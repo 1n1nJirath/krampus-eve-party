@@ -120,8 +120,6 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
   getAuthoritativeNow,
 }) => {
   const [secondsLeft, setSecondsLeft] = useState<number>(round.durationSeconds);
-  const lastSecRef = useRef(-1);
-  const timeUpKeyRef = useRef<string | null>(null);
 
   const active = getActiveTeamIds(teams);
   const isRulesInterstitial = lms.phase === 'PART2_INTRO' || lms.phase === 'PART2_CLUE';
@@ -166,8 +164,6 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
   }, [isReveal, round.id, lms.part2QuestionIndex]);
 
   useEffect(() => {
-    lastSecRef.current = -1;
-    soundFX.cancelScheduledCountdown();
     if (round.status !== 'ACTIVE' || (round.timerEndAt === null && round.timerStartedAt === null)) {
       setSecondsLeft(
         round.timerRemainingMs !== null
@@ -182,21 +178,7 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
         : (round.timerStartedAt as number) + round.durationSeconds * 1000;
 
     const tick = () => {
-      const left = computeSecondsLeft(endAt, getAuthoritativeNow());
-      setSecondsLeft(left);
-      if (left !== lastSecRef.current) {
-        lastSecRef.current = left;
-        if (left > 0 && left <= 10) {
-          soundFX.playGame3CountdownCue(left);
-        }
-      }
-      if (left === 0) {
-        const key = `${round.id}:${endAt}`;
-        if (timeUpKeyRef.current !== key) {
-          timeUpKeyRef.current = key;
-          soundFX.playTimeUp();
-        }
-      }
+      setSecondsLeft(computeSecondsLeft(endAt, getAuthoritativeNow()));
     };
     tick();
     const id = setInterval(tick, 120);

@@ -6,8 +6,6 @@ import { KRAMPUS_SPRITES } from '../utils/krampusSprites';
 import { soundFX } from '../utils/sound';
 import '../styles/timeAlarm.css';
 
-/** When Krampus's gavel lands, on the second punch of `playTimeUp`. Same as `--hit` in the CSS. */
-const HIT_MS = 440;
 const TIME_UP_MS = { screen: 3200, phone: 1700 };
 
 /** Corners of the wedges that the 0 breaks into, in % of its box, clockwise from the top left. */
@@ -36,7 +34,8 @@ const CRACKS = Array.from({ length: 11 }, (_, i) => {
 
 /**
  * The end of every clock, on the projector and on the phones: the edge of the screen flashes red
- * once a second for the last 10 seconds, and at 0 Krampus smashes the clock.
+ * once a second for the last 10 seconds, and at 0 Krampus smashes the clock. The projector also
+ * plays the music; the phones stay silent.
  */
 export const TimeAlarm: React.FC<{ on: 'screen' | 'phone' }> = ({ on }) => {
   const { state, getAuthoritativeNow } = useGame();
@@ -50,6 +49,7 @@ export const TimeAlarm: React.FC<{ on: 'screen' | 'phone' }> = ({ on }) => {
     const finish = (endedAt: number) => {
       countingRef.current = null;
       setTimeUpKey(endedAt);
+      if (on === 'screen') soundFX.playTimeUp();
     };
 
     if (deadline === null) {
@@ -73,17 +73,29 @@ export const TimeAlarm: React.FC<{ on: 'screen' | 'phone' }> = ({ on }) => {
     tick();
     const id = setInterval(tick, 100);
     return () => clearInterval(id);
-  }, [deadline, getAuthoritativeNow]);
+  }, [deadline, getAuthoritativeNow, on]);
+
+  useEffect(() => {
+    if (on === 'screen') soundFX.preloadCountdown();
+  }, [on]);
+
+  const isCounting =
+    secondsLeft !== null && secondsLeft > 0 && secondsLeft <= URGENT_THRESHOLD_SEC;
+  useEffect(() => {
+    if (on !== 'screen' || deadline === null || !isCounting) return;
+    const msLeft = deadline - getAuthoritativeNow();
+    // Right after the GM adds time, `secondsLeft` is still the old count
+    if (msLeft <= URGENT_THRESHOLD_SEC * 1000) soundFX.playCountdown(msLeft);
+  }, [on, deadline, isCounting, secondsLeft, getAuthoritativeNow]);
+  useEffect(() => {
+    if (on !== 'screen' || !isCounting) return;
+    return () => soundFX.stopCountdown();
+  }, [on, isCounting]);
 
   useEffect(() => {
     if (timeUpKey === null) return;
-    const hit =
-      on === 'screen' ? window.setTimeout(() => soundFX.playDeathDiceSlam(true), HIT_MS) : undefined;
     const done = window.setTimeout(() => setTimeUpKey(null), TIME_UP_MS[on]);
-    return () => {
-      window.clearTimeout(hit);
-      window.clearTimeout(done);
-    };
+    return () => window.clearTimeout(done);
   }, [timeUpKey, on]);
 
   if (timeUpKey !== null && !isRevealed) {
@@ -118,7 +130,7 @@ export const TimeAlarm: React.FC<{ on: 'screen' | 'phone' }> = ({ on }) => {
     );
   }
 
-  if (secondsLeft === null || secondsLeft <= 0 || secondsLeft > URGENT_THRESHOLD_SEC) return null;
+  if (!isCounting) return null;
   return (
     <div
       // A new element every second restarts the flash exactly on the count

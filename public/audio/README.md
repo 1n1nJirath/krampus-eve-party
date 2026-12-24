@@ -19,3 +19,10 @@ Place your 4 background music MP3 files in this directory (`public/audio/`):
    - **Vibe:** Triumphant holiday fanfare, heroic bells, celebratory victory theme.
 
 *Note: If any MP3 file is not yet provided, the game automatically uses the built-in Web Audio atmospheric drone fallback so the app will never crash or silence.*
+
+## Countdown sounds
+
+- `countdown.mp3`: the last 10 seconds of every clock, one bar per second. "Carol of the Bells" (Mykola Leontovych, 1916, public domain) with a ticking clock and timpani.
+- `time-up.mp3`: time runs out. The gavel hits 0.44 s in, matching `--hit` in `src/styles/timeAlarm.css`.
+
+Both were arranged for this game and rendered with the FluidR3 GM soundfont by Frank Wen (MIT license).

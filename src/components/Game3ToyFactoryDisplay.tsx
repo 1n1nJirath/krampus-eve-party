@@ -126,48 +126,6 @@ export const Game3ToyFactoryDisplay: React.FC<Game3ToyFactoryDisplayProps> = ({
     tf.phase !== 'ROUND_SUMMARY' &&
     tf.phase !== 'ROLE_ANNOUNCE';
 
-  const lastUrgentTickRef = useRef<number>(-1);
-  const prevTimerSecRef = useRef<number | null>(null);
-  const lastTimeUpPhaseRef = useRef<string | null>(null);
-
-  // Synchronized /display countdown warning ticks + 0s Time's Up Buzzer across TOPIC_SELECT, PREP_10S, and ACTION
-  useEffect(() => {
-    const isTimedPhase =
-      tf.phase === 'TOPIC_SELECT' || tf.phase === 'PREP_10S' || tf.phase === 'ACTION';
-    if (!isTimedPhase) {
-      lastUrgentTickRef.current = -1;
-      prevTimerSecRef.current = null;
-      return;
-    }
-    const prevSec = prevTimerSecRef.current;
-    prevTimerSecRef.current = activeTimerSec;
-
-    if (isTimerCurrentlyRunning && activeTimerSec > 0 && activeTimerSec <= urgentLimit) {
-      if (lastUrgentTickRef.current !== activeTimerSec) {
-        lastUrgentTickRef.current = activeTimerSec;
-        soundFX.playCountdownTick(activeTimerSec);
-      }
-    } else if (activeTimerSec > urgentLimit) {
-      lastUrgentTickRef.current = -1;
-    }
-
-    if (prevSec !== null && prevSec > 0 && activeTimerSec === 0) {
-      const key = `${tf.roundIndex}:${tf.phase}:${tf.prepEndsAt ?? round.timerEndAt ?? '0'}`;
-      if (lastTimeUpPhaseRef.current !== key) {
-        lastTimeUpPhaseRef.current = key;
-        soundFX.playTimeUp();
-      }
-    }
-  }, [
-    tf.phase,
-    tf.roundIndex,
-    tf.prepEndsAt,
-    round.timerEndAt,
-    activeTimerSec,
-    isTimerCurrentlyRunning,
-    urgentLimit,
-  ]);
-
   const isReveal = tf.phase === 'REVEAL_JUDGE';
   const isRoundSummary = tf.phase === 'ROUND_SUMMARY';
   const isRoleAnnounce = tf.phase === 'ROLE_ANNOUNCE';

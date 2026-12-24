@@ -513,6 +513,11 @@ class BgmManager {
     }
   }
 
+  /** The first click on /display lets the music that was held back start. */
+  public unlock() {
+    this.audioCtx?.resume().catch(() => {});
+  }
+
   private startFallbackMusicBox() {
     this.stopFallbackSynth();
     if (!this.isEffectivelyAllowed()) return;

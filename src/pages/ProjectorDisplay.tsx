@@ -45,6 +45,7 @@ import { ElfAuctionDisplay } from '../components/ElfAuctionDisplay';
 import { ElfPowersDisplay } from '../components/ElfPowersDisplay';
 import { CountdownTimer } from '../components/CountdownTimer';
 import { TimeAlarm } from '../components/TimeAlarm';
+import { SoundUnlock } from '../components/display/SoundUnlock';
 import {
   SnowPineForestFrame,
   StageCardIllustration,
@@ -1897,6 +1898,7 @@ export const ProjectorDisplay: React.FC = () => {
       )}
 
       <TimeAlarm on="screen" />
+      {effectiveSound && <SoundUnlock />}
     </div>
     </div>
   );
