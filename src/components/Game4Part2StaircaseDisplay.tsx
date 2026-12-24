@@ -82,7 +82,7 @@ const PART2_RULES: ReadonlyArray<{ num: number; primary: string; secondary: stri
   },
   {
     num: 6,
-    primary: 'ถึงขั้น 25 ก่อน หรือรอดอยู่ทีมเดียว ชนะ!',
+    primary: 'ถึงขั้น 25 ก่อนใคร ชนะ!',
     secondary: 'บัลลังก์ของข้าอยู่บนนั้น อยากได้ก็ขึ้นมาเอา~',
   },
 ];

@@ -5043,7 +5043,7 @@ export const TeamController: React.FC = () => {
                             <div><span className="text-amber-400 font-black">3.</span> ตัดสินถูกข้อละ 1 ขั้น ไม่กดตอบ ถอย 1 ขั้น</div>
                             <div><span className="text-amber-400 font-black">4.</span> ข้าไล่ขึ้นไปทุกข้อ ข้อละ 1.5 ถึง 2 ขั้น โดนข้าไล่ทัน กลายเป็นวิญญาณ</div>
                             <div><span className="text-amber-400 font-black">5.</span> วิญญาณปีนทันทีมที่รอด ได้สิงร่างกลับมามีชีวิต</div>
-                            <div><span className="text-amber-400 font-black">6.</span> ถึงขั้น 25 ก่อน หรือรอดอยู่ทีมเดียว ชนะ!</div>
+                            <div><span className="text-amber-400 font-black">6.</span> ถึงขั้น 25 ก่อนใคร ชนะ!</div>
                           </div>
                           <div className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-full bg-amber-950/75 border border-amber-400/60 text-xs font-black text-amber-200">
                             เตรียมขาไว้ให้ดีล่ะ~
