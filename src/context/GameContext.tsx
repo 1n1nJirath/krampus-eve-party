@@ -123,6 +123,8 @@ import {
   getInitialContinuingSub2Phase,
   resolveChronoTacticalPhase,
   settleChronoWheelSpinToState,
+  CHRONO_EVENT_EXPLAIN_DELAY_MS,
+  CHRONO_EVENT_SPIN_MS,
   unlockChronoWheelTeamToState,
 } from '../logic/chronoLogic';
 import {
@@ -3410,7 +3412,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   useEffect(() => {
     if (!isHost) return;
     if (state.round.chronoSpinStatus !== 'SPINNING' || !state.round.chronoLastSpin) return;
-    const dur = (state.round.chronoLastSpin.durationMs || 3800) + 120;
+    const dur = (state.round.chronoLastSpin.durationMs || 10000) + 400;
     const timer = setTimeout(() => {
       settleChronoWheelSpin();
     }, dur);
@@ -3463,7 +3465,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     [commitState]
   );
 
-  // Zero-spoiler Event Reveal timer: unlock /play event info ONLY after /display finishes unveiling (~3.5s)
+  // Zero-spoiler Event Reveal timer: unlock /play event info ONLY after /display finishes unveiling
   useEffect(() => {
     if (!isHost) return;
     if (
@@ -3486,7 +3488,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
           },
         };
       });
-    }, 3500);
+    }, CHRONO_EVENT_SPIN_MS + CHRONO_EVENT_EXPLAIN_DELAY_MS);
     return () => clearTimeout(timer);
   }, [
     isHost,

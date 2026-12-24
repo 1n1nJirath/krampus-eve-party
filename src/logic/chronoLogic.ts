@@ -260,7 +260,7 @@ export const CHRONO_GACHA_EFFECTS: readonly GachaEffectMeta[] = [
     title: '1. False Stop Bounce',
     subtitle: 'เหมือนจะหยุดแล้วแต่เด้งต่อเรื่อยๆ ชวนลุ้นสุดขีด!',
     badge: '20%',
-    durationMs: 7600,
+    durationMs: 11000,
   },
   {
     id: 'ARROW_TROLL',
@@ -268,7 +268,7 @@ export const CHRONO_GACHA_EFFECTS: readonly GachaEffectMeta[] = [
     title: '2. Arrow Troll',
     subtitle: 'ลูกศรหมุนหนีไปหยุดที่ช่องใหม่ — ล็อกผลตรงจุดที่ลูกศรหยุดทันที!',
     badge: '16%',
-    durationMs: 7200,
+    durationMs: 10500,
   },
   {
     id: 'BOUNCE',
@@ -276,7 +276,7 @@ export const CHRONO_GACHA_EFFECTS: readonly GachaEffectMeta[] = [
     title: '3. Bounce',
     subtitle: 'เลยเป้า 2 ช่อง แล้วเด้งสปริงกลับ',
     badge: '13%',
-    durationMs: 6800,
+    durationMs: 9500,
   },
   {
     id: 'SLIDE',
@@ -284,7 +284,7 @@ export const CHRONO_GACHA_EFFECTS: readonly GachaEffectMeta[] = [
     title: '4. Slide',
     subtitle: 'หยุดก่อน 3 ช่อง แล้วสไลด์ไหลเข้าเป้า',
     badge: '13%',
-    durationMs: 7000,
+    durationMs: 10000,
   },
   {
     id: 'TEASE',
@@ -292,15 +292,15 @@ export const CHRONO_GACHA_EFFECTS: readonly GachaEffectMeta[] = [
     title: '5. Tease',
     subtitle: 'ค้างหมิ่นเหม่ตรงเส้นแบ่ง แล้วดีดเข้าเป้า',
     badge: '10%',
-    durationMs: 7200,
+    durationMs: 10500,
   },
   {
     id: 'GLITCH',
     weight: 8,
     title: '6. Glitch',
-    subtitle: 'กระตุก RGB Warp 3 ช่องแล้ววาร์ปเข้าเป้า',
+    subtitle: 'ล้อเฮี้ยน แกว่งไปแกว่งมาแล้วเข้าเป้า',
     badge: '8%',
-    durationMs: 6600,
+    durationMs: 10500,
   },
   {
     id: 'FAKE_OUT',
@@ -308,7 +308,7 @@ export const CHRONO_GACHA_EFFECTS: readonly GachaEffectMeta[] = [
     title: '7. Fake Out',
     subtitle: 'หยุดหลอก 1 วิ (ครามปุสขำ) แล้วดีดเข้าเป้าจริง',
     badge: '8%',
-    durationMs: 7400,
+    durationMs: 10500,
   },
   {
     id: 'ARROW_CHASE',
@@ -316,7 +316,7 @@ export const CHRONO_GACHA_EFFECTS: readonly GachaEffectMeta[] = [
     title: '8. Arrow Chase',
     subtitle: 'เข็มวิ่งหนีรอบขอบล้อ จนวงล้อต้องหมุนไล่จับ!',
     badge: '6%',
-    durationMs: 7800,
+    durationMs: 11500,
   },
   {
     id: 'WEDGE_EXPAND',
@@ -324,9 +324,13 @@ export const CHRONO_GACHA_EFFECTS: readonly GachaEffectMeta[] = [
     title: '9. Wedge Expand',
     subtitle: 'ช่องเป้าหมายอยู่ไกลลิบ พองขยายเบียดช่องอื่นจนเข้าใต้เข็ม!',
     badge: '6%',
-    durationMs: 7600,
+    durationMs: 11000,
   },
 ] as const;
+
+/** How long the event reel spins on the big screen, and the pause before its rule page opens. */
+export const CHRONO_EVENT_SPIN_MS = 6000;
+export const CHRONO_EVENT_EXPLAIN_DELAY_MS = 900;
 
 export function getSpinSpeedMultiplier(speed?: ChronoSpinSpeed): number {
   if (speed === 'fast') return 0.68;

@@ -1,5 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { CHRONO_BRUTAL_EVENTS, getChronoBrutalEventMeta } from '../logic/chronoLogic';
+import {
+  CHRONO_BRUTAL_EVENTS,
+  CHRONO_EVENT_EXPLAIN_DELAY_MS,
+  CHRONO_EVENT_SPIN_MS,
+  getChronoBrutalEventMeta,
+} from '../logic/chronoLogic';
+import { sampleMotion, spinEase } from '../logic/spinMotion';
 import { ChronoBrutalEventId, DisplayMode, RoundConfig, Team, TeamId } from '../types/game';
 import { soundFX } from '../utils/sound';
 import { KRAMPUS_SPRITES } from '../utils/krampusSprites';
@@ -17,7 +23,7 @@ export interface ChronoBrutalEventSlotMachineProps {
 const ITEM_HEIGHT_PX = 112;
 const VIEWPORT_ROWS = 3;
 const VIEWPORT_HEIGHT_PX = ITEM_HEIGHT_PX * VIEWPORT_ROWS; // 336px
-const REEL_CYCLES = 6;
+const REEL_CYCLES = 5;
 
 /**
  * Strips any leading number ("1. ", "2. ") and trailing English parenthetical "(...)"
@@ -28,17 +34,6 @@ function formatSlotEventTitle(title: string): string {
     .replace(/^\d+\.\s*/, '')
     .replace(/\s*\([^)]*\)\s*$/, '')
     .trim();
-}
-
-/**
- * Deceleration curve with subtle casino slot machine overshoot bounce near lock-in.
- */
-function slotSpinEasingWithOvershoot(t: number): number {
-  if (t <= 0) return 0;
-  if (t >= 1) return 1;
-  const s = 0.65;
-  const inv = t - 1;
-  return 1 + (s + 1) * inv * inv * inv + s * inv * inv;
 }
 
 const MARQUEE_BULB_POSITIONS = [
@@ -65,12 +60,12 @@ export const ChronoBrutalEventSlotMachine: React.FC<ChronoBrutalEventSlotMachine
     []
   );
 
-  const [translateYPx, setTranslateYPx] = useState<number>(0);
   const [isSpinning, setIsSpinning] = useState<boolean>(false);
   const [isSettled, setIsSettled] = useState<boolean>(false);
-  const [spinProgress, setSpinProgress] = useState<number>(0);
   const [showResultPopup, setShowResultPopup] = useState<boolean>(false);
 
+  const stripRef = useRef<HTMLDivElement | null>(null);
+  const progressRef = useRef<HTMLDivElement | null>(null);
   const animRef = useRef<number | null>(null);
   const popupTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastClickRowRef = useRef<number>(-1);
@@ -90,9 +85,7 @@ export const ChronoBrutalEventSlotMachine: React.FC<ChronoBrutalEventSlotMachine
       lastAnimKeyRef.current = '';
       setIsSpinning(false);
       setIsSettled(false);
-      setSpinProgress(0);
       setShowResultPopup(false);
-      setTranslateYPx(0);
       return;
     }
 
@@ -121,46 +114,52 @@ export const ChronoBrutalEventSlotMachine: React.FC<ChronoBrutalEventSlotMachine
     setIsSpinning(true);
     setIsSettled(false);
     setShowResultPopup(false);
-    setSpinProgress(0);
     lastClickRowRef.current = startRowIndex;
-    setTranslateYPx(startY);
+
+    // The browser plays the reel off the main thread, so a state sync cannot make it stutter.
+    const yAt = (t: number) => startY + (endY - startY) * spinEase(t);
+    const timing: KeyframeAnimationOptions = { duration: CHRONO_EVENT_SPIN_MS, fill: 'forwards' };
+    const reel = stripRef.current?.animate(
+      sampleMotion(CHRONO_EVENT_SPIN_MS, yAt).map((y) => ({
+        transform: `translate3d(0, ${y.toFixed(2)}px, 0)`,
+      })),
+      timing
+    );
+    const progress = progressRef.current?.animate(
+      [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }],
+      timing
+    );
 
     const startTime = performance.now();
-    const durationMs = 2750;
-
-    const tick = (now: number) => {
-      const elapsed = now - startTime;
-      const t = Math.max(0, Math.min(1, elapsed / durationMs));
-      const eased = slotSpinEasingWithOvershoot(t);
-      const currentY = startY + (endY - startY) * eased;
-      setTranslateYPx(currentY);
-      setSpinProgress(Math.min(100, Math.round(t * 100)));
-
-      const centerRow = Math.round(-currentY / ITEM_HEIGHT_PX) + 1;
+    const follow = (now: number) => {
+      const elapsed = Number(reel?.currentTime ?? now - startTime);
+      const t = Math.max(0, Math.min(1, elapsed / CHRONO_EVENT_SPIN_MS));
+      const centerRow = Math.round(-yAt(t) / ITEM_HEIGHT_PX) + 1;
       if (centerRow !== lastClickRowRef.current && t < 0.96) {
         lastClickRowRef.current = centerRow;
         soundFX.playSlotReelClick(Math.max(0.18, 1 - t));
       }
 
       if (t < 1) {
-        animRef.current = requestAnimationFrame(tick);
-      } else {
-        animRef.current = null;
-        setTranslateYPx(endY);
-        setIsSpinning(false);
-        setIsSettled(true);
-        setSpinProgress(100);
-        soundFX.playSlotLockClunk();
-        soundFX.playFanfare();
-        popupTimerRef.current = setTimeout(() => {
-          setShowResultPopup(true);
-        }, 650);
+        animRef.current = requestAnimationFrame(follow);
+        return;
       }
+      animRef.current = null;
+      setIsSpinning(false);
+      setIsSettled(true);
+      soundFX.playSlotLockClunk();
+      soundFX.playFanfare();
+      popupTimerRef.current = setTimeout(() => {
+        setShowResultPopup(true);
+      }, CHRONO_EVENT_EXPLAIN_DELAY_MS);
     };
 
-    animRef.current = requestAnimationFrame(tick);
+    animRef.current = requestAnimationFrame(follow);
 
     return () => {
+      lastAnimKeyRef.current = '';
+      reel?.cancel();
+      progress?.cancel();
       if (animRef.current) {
         cancelAnimationFrame(animRef.current);
         animRef.current = null;
@@ -174,7 +173,9 @@ export const ChronoBrutalEventSlotMachine: React.FC<ChronoBrutalEventSlotMachine
 
   const activeMeta = getChronoBrutalEventMeta(activeEventId);
   const cleanActiveTitle = activeMeta ? formatSlotEventTitle(activeMeta.title) : '';
-  const centerRowIndex = Math.round(-translateYPx / ITEM_HEIGHT_PX) + 1;
+  const winningRowIndex =
+    (REEL_CYCLES - 2) * CHRONO_BRUTAL_EVENTS.length +
+    CHRONO_BRUTAL_EVENTS.findIndex((ev) => ev.id === activeEventId);
 
   return (
     <div className="relative flex-1 min-h-0 w-full max-w-full h-full flex flex-col items-center justify-center px-4 sm:px-14 md:px-16 py-3 select-none overflow-hidden box-border">
@@ -293,42 +294,19 @@ export const ChronoBrutalEventSlotMachine: React.FC<ChronoBrutalEventSlotMachine
                 </div>
               ) : (
                 /* Scrolling Vertical Strip (`translateY`) — No Leading Numbers */
-                <div
-                  className="w-full will-change-transform"
-                  style={{
-                    transform: `translate3d(0, ${translateYPx.toFixed(2)}px, 0)`,
-                  }}
-                >
+                <div ref={stripRef} className="w-full will-change-transform">
                   {reelStrip.map((ev, idx) => {
-                    const isCenter = idx === centerRowIndex;
-                    const cleanTitle = formatSlotEventTitle(ev.title);
                     return (
                       <div
                         key={`${ev.id}-${idx}`}
-                        className={`w-full px-10 flex items-center justify-center gap-4 md:gap-5 transition-opacity duration-100 ${
-                          isCenter
-                            ? 'opacity-100 scale-100'
-                            : 'opacity-45 blur-[0.8px] scale-90'
+                        className={`w-full px-10 flex items-center justify-center gap-4 md:gap-5 transition-opacity duration-300 ${
+                          isSettled && idx !== winningRowIndex ? 'opacity-40' : 'opacity-100'
                         }`}
                         style={{ height: `${ITEM_HEIGHT_PX}px` }}
                       >
-                        <span
-                          className={
-                            isCenter
-                              ? 'text-5xl md:text-6xl shrink-0'
-                              : 'text-3xl md:text-4xl shrink-0'
-                          }
-                        >
-                          {ev.icon}
-                        </span>
-                        <div
-                          className={`font-manor-display font-black truncate ${
-                            isCenter
-                              ? 'text-4xl sm:text-5xl md:text-[56px] text-[#221933]'
-                              : 'text-2xl sm:text-3xl md:text-4xl text-[#4C4256]'
-                          }`}
-                        >
-                          {cleanTitle}
+                        <span className="text-5xl md:text-6xl shrink-0">{ev.icon}</span>
+                        <div className="font-manor-display font-black truncate text-4xl sm:text-5xl md:text-[56px] text-[#221933]">
+                          {formatSlotEventTitle(ev.title)}
                         </div>
                       </div>
                     );
@@ -349,8 +327,9 @@ export const ChronoBrutalEventSlotMachine: React.FC<ChronoBrutalEventSlotMachine
 
               <div className="w-64 sm:w-80 h-3.5 rounded-full bg-[#2A130A] border-2 border-[#C89D54]/80 overflow-hidden p-0.5">
                 <div
-                  className="h-full rounded-full bg-gradient-to-r from-[#C89D54] via-[#F7D070] to-[#C89D54] transition-all duration-150"
-                  style={{ width: `${activeEventId ? spinProgress : 0}%` }}
+                  ref={progressRef}
+                  className="h-full w-full origin-left rounded-full bg-gradient-to-r from-[#C89D54] via-[#F7D070] to-[#C89D54]"
+                  style={{ transform: 'scaleX(0)' }}
                 />
               </div>
             </div>

@@ -1,0 +1,116 @@
+import type { ChronoGachaEffectId } from '../types/game';
+
+export interface WheelPose {
+  /** Wheel rotation in degrees. */
+  rot: number;
+  /** Pointer rotation in degrees. */
+  arrow: number;
+  /** Width in degrees of the winning wedge (30 unless it is being inflated). */
+  span: number;
+}
+
+/** Share of a spin spent picking up speed before it starts slowing down. */
+const RAMP = 0.12;
+const PEAK_SPEED = 1 / (RAMP / 2 + (1 - RAMP) / 3);
+
+const clamp01 = (t: number) => Math.max(0, Math.min(1, t));
+
+/** Starts from rest, speeds up briefly, then slows down for the rest of the spin. */
+export function spinEase(t: number): number {
+  if (t <= 0) return 0;
+  if (t >= 1) return 1;
+  if (t < RAMP) return (PEAK_SPEED * t * t) / (2 * RAMP);
+  const u = (t - RAMP) / (1 - RAMP);
+  return (PEAK_SPEED * RAMP) / 2 + ((PEAK_SPEED * (1 - RAMP)) / 3) * (1 - Math.pow(1 - u, 3));
+}
+
+/** Starts and ends at rest, so consecutive moves join without a jerk. */
+export function glide(t: number): number {
+  const c = clamp01(t);
+  return c * c * (3 - 2 * c);
+}
+
+const HAUNTED_SWINGS = [-60, 30, -40, 25, -12, 0];
+
+/**
+ * Wheel, pointer and wedge positions at progress `t` (0 to 1) of a 2.2 spin.
+ * `from` is the pose the last spin left behind; `target` is the rotation that puts the
+ * winning wedge under a pointer at 12 o'clock.
+ */
+export function getWheelPose(
+  effect: ChronoGachaEffectId,
+  t: number,
+  from: { rot: number; arrow: number },
+  target: number,
+  lockedArrowDeg: number = 60
+): WheelPose {
+  const spinTo = (to: number, p: number) => from.rot + (to - from.rot) * spinEase(p);
+  const part = (start: number, end: number) => clamp01((t - start) / (end - start));
+
+  let rot = spinTo(target, t);
+  let arrow = from.arrow * (1 - glide(t / 0.15));
+  let span = 30;
+
+  switch (effect) {
+    case 'FALSE_STOP_BOUNCE':
+      rot =
+        spinTo(target - 90, part(0, 0.55)) +
+        30 * (glide(part(0.57, 0.69)) + glide(part(0.71, 0.83)) + glide(part(0.86, 1)));
+      break;
+    case 'BOUNCE': {
+      const p = part(0.66, 1);
+      rot =
+        t < 0.66
+          ? spinTo(target + 60, part(0, 0.66))
+          : target + 60 * Math.cos(p * Math.PI * 2.5) * (1 - glide(p));
+      break;
+    }
+    case 'SLIDE':
+      rot = spinTo(target - 90, part(0, 0.62)) + 90 * glide(part(0.72, 1));
+      break;
+    case 'TEASE': {
+      const w = part(0.66, 0.84);
+      rot =
+        spinTo(target - 14.3, part(0, 0.66)) +
+        Math.sin(w * Math.PI * 6) * Math.sin(w * Math.PI) * 1.3 +
+        14.3 * glide(part(0.84, 1));
+      break;
+    }
+    case 'GLITCH': {
+      if (t < 0.58) {
+        rot = spinTo(target + HAUNTED_SWINGS[0], part(0, 0.58));
+      } else {
+        const pos = part(0.58, 1) * (HAUNTED_SWINGS.length - 1);
+        const i = Math.min(HAUNTED_SWINGS.length - 2, Math.floor(pos));
+        rot =
+          target + HAUNTED_SWINGS[i] + (HAUNTED_SWINGS[i + 1] - HAUNTED_SWINGS[i]) * glide(pos - i);
+      }
+      break;
+    }
+    case 'FAKE_OUT':
+      rot = spinTo(target - 30, part(0, 0.62)) + 30 * glide(part(0.8, 1));
+      break;
+    case 'ARROW_TROLL':
+      rot = spinTo(target + lockedArrowDeg, part(0, 0.64));
+      arrow += lockedArrowDeg * glide(part(0.68, 1));
+      break;
+    case 'ARROW_CHASE':
+      rot = spinTo(target, part(0, 0.52)) + 360 * glide(part(0.72, 1));
+      arrow += 120 * (glide(part(0.54, 0.72)) - glide(part(0.72, 1)));
+      break;
+    case 'WEDGE_EXPAND': {
+      const p = glide(part(0.64, 1));
+      rot = spinTo(target - 150, part(0, 0.57)) + 45 * p;
+      span = 30 + 288 * p;
+      break;
+    }
+  }
+
+  return { rot, arrow, span };
+}
+
+/** Evenly spaced samples of a 0-to-1 motion, dense enough to play back linearly. */
+export function sampleMotion<T>(durationMs: number, at: (t: number) => T): T[] {
+  const steps = Math.max(2, Math.ceil(durationMs / 32));
+  return Array.from({ length: steps + 1 }, (_, i) => at(i / steps));
+}

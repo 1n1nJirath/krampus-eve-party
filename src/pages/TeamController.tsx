@@ -58,6 +58,8 @@ import {
   computeChronoSliderBounds,
   formatChronoValue,
   getChronoBrutalEventMeta,
+  CHRONO_EVENT_EXPLAIN_DELAY_MS,
+  CHRONO_EVENT_SPIN_MS,
   isTeamRichestRank1,
   resolveChronoUnitMeta,
   snapChronoYearToGrid,
@@ -278,7 +280,10 @@ export const TeamController: React.FC = () => {
       return;
     }
     const elapsed = Date.now() - round.chronoEventDrawnAt;
-    const waitMs = Math.max(0, 2850 - elapsed);
+    const waitMs = Math.max(
+      0,
+      CHRONO_EVENT_SPIN_MS + CHRONO_EVENT_EXPLAIN_DELAY_MS - elapsed
+    );
     if (waitMs === 0) {
       setRevealedBrutalEventKey(brutalEventPopupKey);
       return;
