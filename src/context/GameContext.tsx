@@ -1106,6 +1106,8 @@ interface GameContextValue {
 const GameContext = createContext<GameContextValue | null>(null);
 
 const PLAYER_ACTION_RETRY_MS = 2000;
+const SEND_FAILED_MESSAGE = 'คำตอบยังมาไม่ถึงข้า เช็กเน็ตแล้วลองกดใหม่อีกที';
+const STALE_ROUND_MESSAGE = 'ข้าไปข้ออื่นแล้ว รอแป๊บ เดี๋ยวข้าพาไปให้ทัน~';
 const PLAYER_ACTION_MAX_ATTEMPTS = 6;
 
 export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -1520,7 +1522,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         clearBackoffTimer();
         setSyncStalled(false);
         setActionSyncError((err) =>
-          err && err.includes('กำลังซิงก์ข้อมูลรอบล่าสุด') ? null : err
+          err === STALE_ROUND_MESSAGE ? null : err
         );
       }
 
@@ -1654,7 +1656,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
             serverTs: serverTimestamp(),
           }
         ).catch(() => {
-          setActionSyncError('ส่งคำสั่งขึ้น Firebase ไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่อีกครั้ง');
+          setActionSyncError(SEND_FAILED_MESSAGE);
         });
         return;
       }
@@ -1666,7 +1668,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
             payload: event,
           })
           .catch(() => {
-            setActionSyncError('ส่งคำสั่งขึ้น Supabase ไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่อีกครั้ง');
+            setActionSyncError(SEND_FAILED_MESSAGE);
           });
       }
       return;
@@ -1704,9 +1706,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
         if (current.attempts >= PLAYER_ACTION_MAX_ATTEMPTS) {
           clearPendingAction(actionId);
-          setActionSyncError(
-            'ไม่สามารถส่งคำตอบถึง Host ได้ภายในเวลาที่กำหนด กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่อีกครั้ง'
-          );
+          setActionSyncError(SEND_FAILED_MESSAGE);
           triggerHaptic('ERROR');
           return;
         }
@@ -1923,34 +1923,32 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (!payload?.actionId) return;
       clearPendingAction(payload.actionId);
       if (payload.reason === 'INVALID_TEAM_TOKEN') {
-        setActionSyncError(
-          'รหัส Token ไม่ตรงกับเครื่อง Host — กรุณาสแกน QR ใหม่จากหน้า /admin'
-        );
+        setActionSyncError('ข้าจำเครื่องนี้ไม่ได้ ขอสแกน QR ใหม่จากแอดมินนะ');
         triggerHaptic('ERROR');
       } else if (payload.reason === 'ALREADY_LOCKED') {
-        setActionSyncError('ทีมนี้ยืนยันคำตอบไปแล้ว (ไม่สามารถเปลี่ยนได้)');
+        setActionSyncError('ทีมเจ้าตอบไปแล้ว เปลี่ยนใจไม่ได้แล้วนะ~');
         triggerHaptic('ERROR');
       } else if (payload.reason === 'PROFILE_LOCKED') {
-        setActionSyncError('ชื่อทีมและรายชื่อสมาชิกถูกล็อกแล้วเนื่องจากเกมเริ่มแล้ว');
+        setActionSyncError('เกมเริ่มแล้ว ข้าไม่ให้เปลี่ยนชื่อแล้วนะ');
         triggerHaptic('ERROR');
       } else if (payload.reason === 'TEAM_NAME_TAKEN') {
         setActionSyncError('ชื่อนี้มีทีมอื่นชิงไปแล้ว~ คิดชื่อใหม่มา');
         triggerHaptic('ERROR');
       } else if (payload.reason === 'ROUND_NOT_ACTIVE') {
-        setActionSyncError('ยังไม่เปิดให้ส่งคำตอบในจังหวะนี้ กรุณารอ Host กดเริ่มจับเวลา');
+        setActionSyncError('ตอนนี้ข้ายังไม่รับคำตอบ รอให้เวลาเดินก่อน~');
         triggerHaptic('ERROR');
       } else if (payload.reason === 'STALE_ROUND_ID') {
-        setActionSyncError('รอบคำถามถูกเปลี่ยนแล้ว กำลังซิงก์ข้อมูลรอบล่าสุดให้...');
+        setActionSyncError(STALE_ROUND_MESSAGE);
         requestManualSyncRef.current?.();
         triggerHaptic('ERROR');
       } else if (payload.reason === 'EXTRA_TIME_TAKEN') {
-        setActionSyncError('กลุ่มอื่นซื้อเวลาไปก่อนแล้ว ทีมคุณไม่เสียเงิน');
+        setActionSyncError('มีทีมอื่นซื้อเวลาตัดหน้าไปแล้ว~ เงินของพวกเจ้ายังอยู่ครบ');
         triggerHaptic('ERROR');
       } else if (payload.reason === 'EXTRA_TIME_CLOSED') {
-        setActionSyncError('หมดช่วงซื้อเวลาแล้ว ทีมคุณไม่เสียเงิน');
+        setActionSyncError('ช้าไป ข้าเลิกขายเวลาแล้ว เงินของพวกเจ้ายังอยู่ครบ');
         triggerHaptic('ERROR');
       } else if (payload.reason) {
-        setActionSyncError(`ไม่สามารถดำเนินการได้ (${payload.reason})`);
+        setActionSyncError(`อันนี้ทำไม่ได้นะ ลองใหม่อีกที (${payload.reason})`);
         triggerHaptic('ERROR');
       }
     },
