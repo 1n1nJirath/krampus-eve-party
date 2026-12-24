@@ -154,7 +154,7 @@
 /* Heading and members share one set of columns: number, name, department, year */
 .gt-sheet-row {
   display: grid;
-  grid-template-columns: calc(var(--u) * 1.7) minmax(0, 1fr) calc(var(--u) * 5.8) calc(var(--u) * 3.6);
+  grid-template-columns: calc(var(--u) * 1.7) minmax(0, 1fr) calc(var(--u) * 6.1) calc(var(--u) * 3.6);
   column-gap: calc(var(--u) * 0.35);
   align-items: center;
 }
@@ -171,7 +171,7 @@
   flex: 1;
   min-height: 0;
   max-height: calc(var(--u) * 2.6);
-  font-size: calc(var(--u) * 1.35);
+  font-size: calc(var(--u) * 1.32);
   line-height: 1.5;
   white-space: nowrap;
   border-bottom: 1px solid rgba(107, 74, 44, 0.34);
@@ -184,7 +184,6 @@
   flex: none;
   padding: calc(var(--u) * 0.7) 0 calc(var(--u) * 0.8);
   font-size: calc(var(--u) * 1.45);
- 
   color: #f4e4c1;
   text-shadow: 0 2px 6px #000;
 }
