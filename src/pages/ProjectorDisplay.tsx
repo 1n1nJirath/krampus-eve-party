@@ -44,6 +44,7 @@ import { IntermissionDisplay } from '../components/display/IntermissionDisplay';
 import { STORY_SLIDES } from '../data/storySlides';
 import { ExtraTimeBanner } from '../components/ExtraTimeBanner';
 import { ElfAuctionDisplay } from '../components/ElfAuctionDisplay';
+import { ElfPowersDisplay } from '../components/ElfPowersDisplay';
 import { ElfBlockedHeartBanner } from '../components/ElfBlockedHeartBanner';
 import { ELF_BLOCKED_HEART_TEXT, ELVES } from '../logic/elfAuction';
 import { CountdownTimer } from '../components/CountdownTimer';
@@ -166,7 +167,7 @@ export const ProjectorDisplay: React.FC = () => {
   }, [round.briefingOpen, activePhaseKey]);
 
   const showPhaseBriefing = Boolean(
-    activePhaseKey && (forceBriefing || (round.briefingOpen && !dismissedPhases[activePhaseKey]))
+    !round.elfIntro && activePhaseKey && (forceBriefing || (round.briefingOpen && !dismissedPhases[activePhaseKey]))
   );
 
   useEffect(() => {
@@ -843,6 +844,8 @@ export const ProjectorDisplay: React.FC = () => {
         </div>
       )}
 
+      <ElfPowersDisplay />
+
       {/* Phase Rules & Demo Briefing Modal */}
       {showPhaseBriefing && activePhaseKey && (
         <PhaseBriefingModal
@@ -943,7 +946,11 @@ export const ProjectorDisplay: React.FC = () => {
       >
         {/* STAGE 0.1: LOBBY VIEW */}
         {round.gameStage === 'LOBBY' && (
-          <LobbyGateDisplay teams={teams} defaultRosters={state.defaultRosters} />
+          <LobbyGateDisplay
+            teams={teams}
+            defaultRosters={state.defaultRosters}
+            isBeforeAuction={!state.elfAuction && !state.isProfileLocked}
+          />
         )}
 
         {/* Synced 3-Slide Story & Tutorial Overlay */}
@@ -1562,6 +1569,7 @@ export const ProjectorDisplay: React.FC = () => {
                               {getDisplayTeamLabel(teams[r.teamId], r.teamId)}
                             </span>
                             <span className="font-mono font-black text-rose-300">
+                              {r.elfHelped && '🧝 เอลฟ์ออมสินช่วยจ่าย '}
                               {r.before} ฿ → {r.after} ฿
                             </span>
                           </div>
@@ -2221,7 +2229,7 @@ export const ProjectorDisplay: React.FC = () => {
               ) : (
                 <div className="text-xs text-slate-300">
                   {round.gameStage === 'POLL_MINE'
-                    ? `ข้าแจกทีมละ 1,000 ฿ กับไฟ 3 ดวง${state.elfAuction ? ' แล้วบวกของจากลานประมูลให้อีก' : ''}`
+                    ? `ข้าแจกทีมละ 1,000 ฿ กับไฟ 3 ดวง${TEAM_ORDER.some((tid) => teams[tid].elf) ? ' แล้วบวกของจากลานประมูลให้อีก' : ''}`
                     : 'เก็บเงินไว้ให้ดี ห้องสุดท้ายได้ใช้แน่~'}
                 </div>
               )}

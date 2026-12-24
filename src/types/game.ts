@@ -116,7 +116,7 @@ export interface ChronoRawAttack {
 }
 
 export interface ChronoTacticalEventEffect {
-  type: 'REFLECT' | 'FINE' | 'SHATTER';
+  type: 'REFLECT' | 'FINE' | 'SHATTER' | 'ELF';
   teamId: string;
   value: number;
   label: string;
@@ -131,6 +131,9 @@ export interface ChronoTeamTacticalSummary {
 
 export type YearUnit = 'AD' | 'BE';
 export type ChronoAnswerType = 'year' | 'year_diff' | 'quantity';
+
+/** The four games, by the number in their name. */
+export type ElfGame = 1 | 2 | 3 | 4;
 
 export type ToyFactoryPhase =
   | 'ROLE_ANNOUNCE'
@@ -289,7 +292,13 @@ export interface LastManStandingState {
   dareVotes: Partial<Record<TeamId, 'SPARE' | 'EXECUTE'>>;
   krampusDiceRoll: number | null;
   teamDiceRolls: Partial<Record<TeamId, number>>;
-  greedTaxReport: Array<{ teamId: TeamId; before: number; after: number; lost: number }>;
+  greedTaxReport: Array<{
+    teamId: TeamId;
+    before: number;
+    after: number;
+    lost: number;
+    elfHelped?: boolean;
+  }>;
   teamStates: Record<TeamId, LastManTeamState>;
   part2StartSteps?: Partial<Record<TeamId, number>>;
   /** Write-once idempotency flag so reloading/re-entering Part 2 never double-deducts coins */
@@ -437,7 +446,7 @@ export interface Team {
   subGm?: TeamMember;        // Non-playing Sub-GM staff for this team
   toyFactoryCurse?: boolean; // Curse from Game 3: -1 heart in Game 4
   elf?: ElfId;               // Sub-GM won in the auction before the castle
-  elfUsed?: boolean;         // The elf's one-time help is spent
+  elfUsedIn?: ElfGame[];     // Games in which the elf already gave its one-time help
 }
 
 /** The four Sub-GMs that teams bid for: ไอ๊, ออมสิน, เรน, โต้. */
@@ -545,6 +554,8 @@ export interface RoundConfig {
     revived?: boolean;
     eliminated?: boolean;
     allTrapsTriggered?: boolean;
+    /** The elf that stepped in on this turn */
+    elfHelp?: ElfId;
     isTimeout?: boolean;
     timestamp: number;
   } | null;
@@ -645,6 +656,10 @@ export interface RoundConfig {
   introStep?: 'AUCTION' | 'MANSION' | 'HALL';
   /** Game 2: the team whose loss on this question Elf Omsin halved. */
   elfHalfLossTeamId?: TeamId | null;
+  /** The page with every team's elf power for this game is up */
+  elfIntro?: boolean;
+  /** What an elf whispers to its own team; `removedKey` is a choice it crossed out */
+  elfHint?: { teamId: TeamId; text: string; removedKey?: string } | null;
   yearPenaltyPerDiff: number; // Coins lost per 1 year off (e.g. 50 or 150)
   yearFastestBonus: number;   // Bonus coins for closest/fastest
   activeTeamId?: TeamId;      // For Quixort live action team on stage
@@ -879,7 +894,6 @@ export type PlayerActionType =
   | 'LMS_MINIGAME_ACTION'
   | 'LMS_USE_JETPACK'
   | 'BUY_EXTRA_TIME'
-  | 'ELF_BID'
   | 'PLAYER_HEARTBEAT';
 
 export interface PlayerActionEvent {

@@ -50,17 +50,23 @@ export const Paper: React.FC<{ w: number; h: number; seed: number }> = ({ w, h, 
   );
 };
 
-/** Red wax with Krampus's face pressed into it. */
-export const WaxSeal: React.FC<{ className?: string }> = ({ className = '' }) => (
+/** Red wax with Krampus's face pressed into it, or a number when `label` is given. */
+export const WaxSeal: React.FC<{ className?: string; label?: number }> = ({ className = '', label }) => (
   <svg viewBox="0 0 100 100" aria-hidden="true" className={`gt-seal ${className}`}>
     <path
       fill="#7d0d14"
       d="M50 3c9-2 14 6 22 8s16 3 18 12-1 14 3 22 5 14 0 22-9 9-12 17-9 13-18 12-12 2-20 1-13-5-21-8S9 80 9 71 1 57 3 48s7-12 8-21S20 13 29 11 41 5 50 3z"
     />
     <circle cx="50" cy="50" r="35" fill="#a5121e" stroke="#5d0a11" strokeWidth="3" />
-    <g transform="translate(50 52) scale(0.88)">
-      <KrampusHead fill="#5d0a11" cut="#c93a40" />
-    </g>
+    {label === undefined ? (
+      <g transform="translate(50 52) scale(0.88)">
+        <KrampusHead fill="#5d0a11" cut="#c93a40" />
+      </g>
+    ) : (
+      <text x="50" y="69" textAnchor="middle" fontSize="54" fill="#ffe9bd" stroke="none">
+        {label}
+      </text>
+    )}
   </svg>
 );
 

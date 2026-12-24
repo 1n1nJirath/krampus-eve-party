@@ -1,3 +1,4 @@
+import { getToyFactoryElfHelp } from '../../logic/elfPowers';
 import React, { useState } from 'react';
 import { Cog, EyeOff, Map, Users } from 'lucide-react';
 import { useGame } from '../../context/GameContext';
@@ -88,7 +89,10 @@ export const Game3ToyFactoryWorkspace: React.FC<Game3ToyFactoryWorkspaceProps> =
   const datasets = state.toyFactoryDatasets || [];
   const pair = tf?.pairings?.[tf.roundIndex - 1];
   const activeDs = datasets.find((d) => d.id === tf?.selectedDatasetId);
-  const score = getToyFactoryRoundScore(tf?.revealSlots || []);
+  const score = getToyFactoryRoundScore(
+    tf?.revealSlots || [],
+    getToyFactoryElfHelp(state.teams, tf?.pairings[tf.roundIndex - 1])
+  );
 
   const isStandbyTopicSelect =
     isOnAir && tf?.phase === 'TOPIC_SELECT' && round.status === 'IDLE';

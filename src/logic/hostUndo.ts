@@ -13,7 +13,6 @@ const UNDO_TRANSPARENT_ACTIONS = new Set<PlayerActionEvent['type']>([
   'PLACE_CHRONO_TRAPS',
   'CLAIM_CHRONO_YEAR',
   'TOY_SABOTEUR_SORT',
-  'ELF_BID',
 ]);
 
 export function isUndoTransparentAction(event: PlayerActionEvent): boolean {
@@ -25,7 +24,8 @@ export function isUndoTransparentAction(event: PlayerActionEvent): boolean {
 
 /**
  * Restores a snapshot without rolling back device access: tokens scanned since the snapshot
- * was taken, the token-lock switch and the security log always stay current.
+ * was taken, the token-lock switch and the security log always stay current. An elf auction call
+ * stops, because its 5 seconds have usually run out by now and would sell the elf again at once.
  */
 export function restoreHostSnapshot(
   snapshot: KrampusGameState,
@@ -33,6 +33,9 @@ export function restoreHostSnapshot(
 ): KrampusGameState {
   return {
     ...snapshot,
+    ...(snapshot.elfAuction?.countdownEndsAt
+      ? { elfAuction: { ...snapshot.elfAuction, countdownEndsAt: null } }
+      : {}),
     teamSessionTokens: current.teamSessionTokens ?? snapshot.teamSessionTokens,
     teamTokenLockEnabled: current.teamTokenLockEnabled,
     securityWarnings: current.securityWarnings,

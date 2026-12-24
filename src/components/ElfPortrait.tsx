@@ -3,14 +3,14 @@ import { ElfId } from '../types/game';
 import { ELVES } from '../logic/elfAuction';
 
 const LINE = '#2b1a17';
-const SKIN = '#efcfae';
+const SKIN = '#ecd2ac';
 
 /** Each elf's coat, trim and hair, muted to sit next to the team characters. */
 const LOOK: Record<ElfId, { coat: string; dark: string; trim: string; hair: string }> = {
-  AI: { coat: '#b5482f', dark: '#8c3322', trim: '#e9b65a', hair: '#3a2520' },
-  OMSIN: { coat: '#5d7a4a', dark: '#456038', trim: '#e6c069', hair: '#5a3a26' },
-  RAIN: { coat: '#4d6f8c', dark: '#38546c', trim: '#dfe6ea', hair: '#2f2a33' },
-  TO: { coat: '#6b4a73', dark: '#513657', trim: '#d9a441', hair: '#4a2c22' },
+  AI: { coat: '#9d4a40', dark: '#7b362f', trim: '#d3a04c', hair: '#3f2b27' },
+  OMSIN: { coat: '#5d6443', dark: '#474d33', trim: '#cfa75a', hair: '#5a4032' },
+  RAIN: { coat: '#526675', dark: '#3e4f5c', trim: '#d8d2c2', hair: '#35302f' },
+  TO: { coat: '#6a4a5e', dark: '#503747', trim: '#c4954a', hair: '#4a332b' },
 };
 
 /** What the elf carries is what it does: a flame, a piggy bank, an hourglass, a shield. */
@@ -72,12 +72,15 @@ export const ElfPortrait: React.FC<ElfPortraitProps> = ({ elf, className }) => {
       strokeLinecap="round"
       strokeLinejoin="round"
     >
-      <ellipse cx="96" cy="288" rx="62" ry="9" fill="rgba(0,0,0,0.35)" stroke="none" />
+      <ellipse cx="96" cy="288" rx="62" ry="9" fill="#d8bf98" strokeWidth="3" />
       {/* Boots with curled toes */}
       <path d="M72 250v26H52c-8 0-10-10-3-13 8-3 6-10 5-12M110 250v26h22c8 0 10-10 3-13-8-3-6-10-5-12" fill="#4a2f25" />
       <path d="M68 238h20v38H68zM104 238h20v38h-20z" fill="#4a2f25" />
       {/* Coat */}
       <path d="M70 158c-12 22-20 54-22 88h96c-2-34-10-66-22-88z" fill={c.coat} />
+      {/* Folds and shade, so the cloth sits next to the painted characters */}
+      <path d="M118 162c10 22 16 50 20 80l-18-4c2-28 1-52-6-74z" fill={c.dark} stroke="none" opacity="0.75" />
+      <path d="M80 176c-4 9-7 17-8 26M96 224v12" strokeWidth="3" stroke={c.dark} />
       <path d="M48 246l12-12 12 12 12-12 12 12 12-12 12 12 12-12 12 12" fill={c.trim} strokeWidth="4" />
       <path d="M53 212h86" stroke={LINE} strokeWidth="13" />
       <path d="M54 212h84" stroke="#5c3b28" strokeWidth="6" />
@@ -93,11 +96,11 @@ export const ElfPortrait: React.FC<ElfPortraitProps> = ({ elf, className }) => {
       {/* Face */}
       <ellipse cx="78" cy="118" rx="4.5" ry="6.5" fill={LINE} stroke="none" />
       <ellipse cx="115" cy="118" rx="4.5" ry="6.5" fill={LINE} stroke="none" />
-      <ellipse cx="66" cy="133" rx="8" ry="5" fill="#e39a80" opacity="0.75" stroke="none" />
-      <ellipse cx="127" cy="133" rx="8" ry="5" fill="#e39a80" opacity="0.75" stroke="none" />
-      <path d="M88 137c5 5 12 5 17 0" strokeWidth="4" />
+      <path d="M91 138q6-4 12 0" strokeWidth="3.5" />
       {/* Hat */}
       <path d="M44 78C52 40 78 18 118 12c22-3 42 8 50 30-14-8-24-8-32-3 8 10 12 24 12 39z" fill={c.coat} />
+      <path d="M118 16c18 0 30 8 38 20-10-3-18-3-25 0-9-7-20-9-33-8 6-6 12-11 20-12z" fill={c.dark} stroke="none" opacity="0.75" />
+      <path d="M72 44c-8 6-13 13-16 21M94 36c-5 5-8 10-10 16" strokeWidth="3" stroke={c.dark} />
       <path d="M40 82c34-16 78-16 112 0" strokeWidth="21" />
       <path d="M40 82c34-16 78-16 112 0" strokeWidth="12" stroke={c.trim} />
       <circle cx="170" cy="48" r="11" fill={c.trim} />

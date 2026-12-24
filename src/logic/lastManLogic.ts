@@ -6,6 +6,7 @@ import {
   getActiveTeamIds,
   TEAM_ORDER,
 } from '../data/initialData';
+import { hasElfPower, markElfUsed } from './elfPowers';
 import { getQuestionsForMode } from './questionModeLogic';
 import { buildBalancedPart2QuestionDeck, getPart2QuestionByIndex } from './game4';
 import {
@@ -487,14 +488,16 @@ export function applyLmsPart1TriviaReveal(next: KrampusGameState, now: number): 
 export function applyLmsGreedTax(next: KrampusGameState, now: number): boolean {
   const lms = next.round.lastMan;
   if (!lms) return false;
-  const report: Array<{ teamId: TeamId; before: number; after: number; lost: number }> = [];
+  const report: Array<{ teamId: TeamId; before: number; after: number; lost: number; elfHelped?: boolean }> = [];
   TEAM_ORDER.forEach((tid) => {
     const before = next.teams[tid].coins;
     if (before > 1000) {
-      const lost = Math.floor(before / 2);
+      const elfHelped = hasElfPower(next.teams[tid], 'OMSIN', 4);
+      if (elfHelped) markElfUsed(next.teams[tid], 4);
+      const lost = Math.floor(before / (elfHelped ? 4 : 2));
       const after = before - lost;
       next.teams[tid].coins = after;
-      report.push({ teamId: tid, before, after, lost });
+      report.push({ teamId: tid, before, after, lost, ...(elfHelped ? { elfHelped } : {}) });
     }
   });
   lms.greedTaxReport = report;
