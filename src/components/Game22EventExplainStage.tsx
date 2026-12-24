@@ -1,3 +1,4 @@
+import { ROOM2_PART_NAMES } from '../logic/stageNames';
 import React, { useState } from 'react';
 import { X } from 'lucide-react';
 import { TEAM_ORDER } from '../data/initialData';
@@ -795,7 +796,7 @@ export const Game22EventExplainStage: React.FC<Game22EventExplainStageProps> = (
           </div>
         ) : (
           <div className="text-center text-sm md:text-base font-bold text-[#F6C76A]/85 drop-shadow">
-            ห้อง 2 · รอบกับดัก
+            {ROOM2_PART_NAMES.CHRONO_SUB2_TRAP}
           </div>
         )}
       </div>

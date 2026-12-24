@@ -1,3 +1,4 @@
+import { ROOM2_PART_NAMES, STAIRS_LABEL, getRoom4Label } from '../logic/stageNames';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { getPollMineTargetText, isPollMineWaitMode } from '../logic/pollMine';
 import { FUNNY_TEAM_NAMES } from '../data/teamNames';
@@ -1452,8 +1453,8 @@ export const TeamController: React.FC = () => {
                 const myTs = lms.teamStates?.[selectedTeamId];
                 const isKf = Boolean(myTs && !myTs.isGhost && myTs.inKillingFloor);
                 const mg = lms.activeMinigame;
-                let mgTitle = '💀 ลานประหารคริสต์มาส';
-                let mgObjective = 'ติดตามผลบนจอใหญ่';
+                let mgTitle = '💀 ลานประหาร';
+                let mgObjective = 'ดูจอใหญ่ไว้ล่ะ~';
                 if (lms.phase === 'KRAMPUS_TWIST') {
                   mgTitle = '👹 มาถึงห้องสุดท้ายจนได้สินะ~';
                   mgObjective = 'เงยหน้าดูจอใหญ่ ข้ามีเรื่องจะบอก';
@@ -1461,39 +1462,39 @@ export const TeamController: React.FC = () => {
                   mgTitle = '⚖️ ใครรอด ใครไม่รอด~';
                   mgObjective = isKf ? 'พวกเจ้าต้องลงลานประหาร' : 'รอบนี้ข้าปล่อยไปก่อน';
                 } else if (lms.phase === 'PART1_MINIGAME_POSTER') {
-                  mgTitle = '🎬 กำลังเปิดตัวมินิเกม...';
-                  mgObjective = 'จับตาดูที่จอใหญ่! เตรียมพร้อมเข้าสู่บททดสอบ';
+                  mgTitle = '🎬 รอบนี้เล่นอะไรดีน้า~';
+                  mgObjective = 'เงยหน้าดูจอใหญ่เลย';
                 } else if (lms.phase === 'MINIGAME_RULES') {
-                  mgTitle = '📖 กติกามินิเกม';
-                  mgObjective = 'ฟังกติกาบนจอกลางก่อนเริ่มเกม!';
+                  mgTitle = '📖 ฟังกติกาก่อน';
+                  mgObjective = 'ข้าอธิบายรอบเดียวนะ ดูจอใหญ่~';
                 } else if (lms.phase === 'PART1_MINIGAME_REVEAL') {
-                  mgTitle = '⚖️ เฉลยผลมินิเกม';
-                  mgObjective = 'ดูผลลัพธ์และเหรียญที่ได้บนจอใหญ่!';
+                  mgTitle = '⚖️ ใครรอด ใครเจ็บ~';
+                  mgObjective = 'ดูผลบนจอใหญ่เลย';
                 } else if (mg === 'POISONED_WINE') {
-                  mgTitle = '🍷 โต๊ะเลี้ยงไวน์อาบยาพิษ';
+                  mgTitle = '🍷 ถ้วยยาพิษ';
                   mgObjective = isKf
-                    ? 'เลือกแตะแก้วไวน์จริง 1 ใบ แล้วกดยืนยัน'
-                    : 'แตะแก้ว 1–2 ใบเพื่อหยดยาพิษ';
+                    ? 'เลือกมาแก้วนึง ดื่มให้ดีล่ะ~'
+                    : 'แอบวางยาแก้วไหนดีน้า~';
                 } else if (mg === 'AMIDAKUJI') {
                   mgTitle = '🪜 บันไดผี 6 เส้น';
                   mgObjective = isKf
-                    ? 'เลือกเส้นออกสตาร์ต #1–#6 ฝั่งซ้ายแล้วยืนยัน'
-                    : 'แตะช่อง + ระหว่างรางเพื่อวางสะพานเชื่อม';
+                    ? 'จะเริ่มจากเส้นไหนดี?'
+                    : 'วางสะพานช่วยเพื่อน หรือแกล้งเพื่อนดี~';
                 } else if (mg === 'DEATH_DICE') {
                   mgTitle = '🎲 ลูกเต๋ามรณะ';
                   mgObjective = isKf
-                    ? 'ทอยลูกเต๋าประจำทีมสู้กับครามปุส!'
-                    : 'โหวตร่ายมนต์ +1 หรือ -1 แต้มให้ครามปุส';
+                    ? 'ทอยแข่งกับข้า กล้าไหมล่ะ~'
+                    : 'จะเข้าข้างข้า หรือช่วยเพื่อน?';
                 } else if (mg === 'DARE_VOTE') {
                   mgTitle = '⚖️ โหวตประหาร';
                   mgObjective = isKf
-                    ? 'รอลุ้นผลโหวตชี้ชะตาจากทีมนอกลาน'
-                    : 'โหวตปล่อยรอด (SPARE) หรือประหาร (EXECUTE)';
+                    ? 'จะรอดหรือไม่ ให้เพื่อนตัดสิน~'
+                    : 'จะไว้ชีวิต หรือจะประหารดี~';
                 } else if (mg === 'SPLIT_OR_STEAL') {
-                  mgTitle = '🤝 แบ่งหรือแย่ง (Split or Steal)';
+                  mgTitle = '🤝 แบ่ง หรือ แย่ง';
                   mgObjective = isKf
-                    ? 'เลือก SPLIT หรือ STEAL แล้วยืนยันคำตอบ'
-                    : 'ทายผลลานประหารรับโบนัส +100 ฿!';
+                    ? 'ไว้ใจเพื่อนได้แค่ไหนเชียว?'
+                    : 'ทายถูก ข้าให้ 100 ฿';
                 }
                 return (
                   <div className="space-y-0.5">
@@ -2396,7 +2397,7 @@ export const TeamController: React.FC = () => {
                 <div className="flex-1 flex flex-col items-center justify-center rounded-3xl bg-[#1A1112] border-2 border-[#C89D54] p-6 text-center gap-4 my-auto shadow-xl">
                   <div className="text-5xl">🎡</div>
                   <div className="inline-block px-3.5 py-1 rounded-full bg-[#C89D54] text-[#120D0D] font-mono font-black text-xs uppercase">
-                    ห้อง 2 · รอบกับดัก
+                    {ROOM2_PART_NAMES.CHRONO_SUB2_TRAP}
                   </div>
                   {currentSpinTid && teams[currentSpinTid] && (
                     <div className="w-full rounded-2xl bg-[#4A0E17] border-2 border-[#C89D54] px-4 py-2.5 text-base font-black text-[#F3E8D2] shadow">
@@ -2589,7 +2590,7 @@ export const TeamController: React.FC = () => {
                 <div className="flex-1 flex flex-col items-center justify-center rounded-3xl bg-gradient-to-b from-emerald-950/95 via-slate-900 to-slate-950 border-4 border-amber-400 p-6 text-center shadow-[0_0_40px_rgba(245,158,11,0.3)] gap-5 my-2">
                   <div className="text-6xl animate-bounce">🪑</div>
                   <div className="px-4 py-1.5 rounded-full bg-amber-400 text-slate-950 font-black text-xs">
-                    ห้อง 2 · รอบเก้าอี้
+                    {ROOM2_PART_NAMES.CHRONO_SUB3_FAST_FINGER}
                   </div>
                   <div className="w-full rounded-2xl bg-black/70 border-2 border-white/20 p-5 space-y-2">
                     <h2 className="text-xl md:text-2xl font-black text-white leading-snug">
@@ -3024,7 +3025,7 @@ export const TeamController: React.FC = () => {
                 <div className="rounded-2xl bg-[#2B1B24] border-2 border-[#C89D54] p-3">
                   <div className="flex items-center justify-between text-xs font-mono text-[#F6C76A] font-bold mb-2">
                     <span>
-                      รอบ {tf.roundIndex}/{tf.pairings.length}
+                      กะที่ {tf.roundIndex}
                     </span>
                     <span className="px-2 py-0.5 rounded bg-[#4A0E17] border border-[#C89D54]/70 text-[#FFF6EA]">
                       {isSorting
@@ -3631,7 +3632,7 @@ export const TeamController: React.FC = () => {
                   <div className="flex-1 flex flex-col gap-3">
                     <div className="rounded-2xl bg-[#1E1418] border-2 border-[#C89D54] p-4 text-center">
                       <div className="text-[11px] font-mono font-black text-[#F6C76A] mb-1">
-                        ห้อง 4 · ลานประหาร · รอบ {lms.part1Round} จาก 5
+                        {getRoom4Label(lms.part1Round)}
                       </div>
                       <div className="text-base md:text-lg font-black text-[#FFF6EA] leading-snug">
                         {round.questionText}
@@ -3939,10 +3940,10 @@ export const TeamController: React.FC = () => {
                   <div className="flex-1 flex flex-col items-center justify-center rounded-3xl bg-[#1A1016]/95 border-2 border-[#C89D54] p-7 text-center gap-3.5 shadow-[0_12px_40px_rgba(0,0,0,0.75)]">
                     <div className="text-5xl">🎬</div>
                     <h3 className="text-xl font-black text-[#F6C76A]">
-                      กำลังเปิดตัวมินิเกม... จับตาดูที่จอใหญ่!
+                      รอบนี้เล่นอะไรดีน้า~
                     </h3>
                     <p className="text-sm text-[#E6D8C6]/90">
-                      รอแอดมินเปิดสไลด์กติกาและเริ่มจับเวลา
+                      เงยหน้าดูจอใหญ่เลย
                     </p>
                   </div>
                 )}
@@ -3952,10 +3953,10 @@ export const TeamController: React.FC = () => {
                   <div className="flex-1 flex flex-col items-center justify-center rounded-3xl bg-slate-900 border-2 border-[#C89D54] p-6 text-center gap-3">
                     <div className="text-5xl">📖</div>
                     <h3 className="text-xl font-black text-[#F6C76A]">
-                      กำลังอธิบายกติกามินิเกมบนจอกลาง...
+                      ฟังกติกาก่อน ดูจอใหญ่~
                     </h3>
                     <p className="text-sm text-slate-300">
-                      ฟังกติกาให้ดี ทั้งทีมบนลานประหารและทีมนอกลานมีบทบาททุกคน!
+                      ทีมที่ไม่ได้ลงลานก็มีอะไรให้ทำนะ
                     </p>
                   </div>
                 )}
@@ -3967,21 +3968,21 @@ export const TeamController: React.FC = () => {
                     {lms.activeMinigame === 'DEATH_DICE' && (!myState.inKillingFloor || myState.isGhost) && (
                       <div className="rounded-3xl bg-[#2B1B24] border-2 border-[#C89D54] p-5 text-center space-y-3">
                         <h3 className="text-lg font-black text-[#F6C76A]">
-                          🔮 ร่ายมนต์เปลี่ยนแต้มลูกเต๋า Krampus!
+                          🔮 จะเข้าข้างใครดี?
                         </h3>
                         <p className="text-xs text-slate-300">
-                          เสียงข้างมากจะเปลี่ยนแต้มครามปุสในช็อตสุดท้าย! (ไม่มีเพดาน ทะลุ 7–8 ได้!)
+                          ฝั่งไหนเสียงมากกว่า แต้มของข้าก็เปลี่ยนตามนั้น
                         </p>
                         {lms.deathDiceSpectatorVotes?.[selectedTeamId] ? (
                           <div className="rounded-2xl bg-emerald-950/75 border-2 border-emerald-400 p-4 text-center space-y-1">
                             <div className="text-base font-black text-emerald-200">
-                              ✅ ยืนยันและล็อกคำตอบแล้ว:{' '}
+                              เลือกไปแล้ว{' '}
                               {lms.deathDiceSpectatorVotes?.[selectedTeamId] === 1
-                                ? '🔥 เสริมมนต์ (+1)'
-                                : '❄️ คลายมนต์ (-1)'}
+                                ? '🔥 เข้าข้างครามปุส'
+                                : '❄️ ช่วยเพื่อน'}
                             </div>
                             <div className="text-xs font-bold text-emerald-100/80">
-                              ไม่สามารถเปลี่ยนได้ · รอครามปุสปลดโซ่เต๋า 2 ลูกบนจอใหญ่...
+                              เปลี่ยนใจไม่ได้แล้วนะ รอดูข้าทอยบนจอใหญ่~
                             </div>
                           </div>
                         ) : (
@@ -3999,7 +4000,7 @@ export const TeamController: React.FC = () => {
                                     : 'bg-rose-950/70 text-rose-200 border-rose-500'
                                 }`}
                               >
-                                <span>🔥 เสริมมนต์ Krampus (+1 แต้ม)</span>
+                                <span>🔥 เข้าข้างครามปุส เพิ่ม 1 แต้ม</span>
                                 {deathDiceVoteDraft === 1 && (
                                   <span className="px-2 py-0.5 rounded-full bg-amber-300 text-slate-950 text-[10px] font-black">
                                     เลือกอยู่
@@ -4018,7 +4019,7 @@ export const TeamController: React.FC = () => {
                                     : 'bg-sky-950/70 text-sky-200 border-sky-500'
                                 }`}
                               >
-                                <span>❄️ คลายมนต์ Krampus (-1 แต้ม)</span>
+                                <span>❄️ ช่วยเพื่อน ลดครามปุส 1 แต้ม</span>
                                 {deathDiceVoteDraft === -1 && (
                                   <span className="px-2 py-0.5 rounded-full bg-slate-950 text-sky-300 text-[10px] font-black">
                                     เลือกอยู่
@@ -4045,12 +4046,12 @@ export const TeamController: React.FC = () => {
                               className="w-full min-h-[54px] py-3.5 rounded-2xl bg-[#F6C76A] hover:bg-[#C89D54] disabled:bg-slate-800 disabled:text-slate-500 text-[#120D0D] font-black text-base shadow-xl"
                             >
                               {isG4TimerExpired
-                                ? '⏱️ หมดเวลาแล้ว'
+                                ? '⏰ หมดเวลาแล้ว~!'
                                 : deathDiceVoteDraft === 1
-                                ? '🔒 ยืนยันร่ายมนต์ (🔥 เสริมมนต์ +1)'
+                                ? 'ขอเข้าข้างครามปุส!'
                                 : deathDiceVoteDraft === -1
-                                ? '🔒 ยืนยันร่ายมนต์ (❄️ คลายมนต์ -1)'
-                                : 'แตะเลือกมนต์ก่อนยืนยัน'}
+                                ? 'ขอช่วยเพื่อน!'
+                                : 'เลือกข้างมาก่อนสิ~'}
                             </SafeActionButton>
                           </>
                         )}
@@ -4061,7 +4062,7 @@ export const TeamController: React.FC = () => {
                     {lms.activeMinigame === 'DEATH_DICE' && myState.inKillingFloor && !myState.isGhost && (
                       <div className="rounded-3xl bg-[#2B1B24] border-2 border-[#C89D54] p-5 text-center space-y-4">
                         <h3 className="text-lg font-black text-[#F6C76A]">
-                          🎲 ทอยเต๋าประจำทีมสู้กับครามปุส!
+                          🎲 ทอยแข่งกับข้า กล้าไหมล่ะ~
                         </h3>
                         <div className="flex justify-center py-2">
                           <Dice3DCube
@@ -4080,15 +4081,15 @@ export const TeamController: React.FC = () => {
                             }
                             className="w-full min-h-[56px] py-4 rounded-2xl bg-[#F6C76A] hover:bg-[#C89D54] text-[#120D0D] font-black text-xl border-2 border-white flex items-center justify-center gap-2 disabled:opacity-60 shadow-lg"
                           >
-                            🎲 กดทอยเต๋าประจำทีม!
+                            🎲 ทอยเลย!
                           </SafeActionButton>
                         ) : (
                           <div className="rounded-2xl bg-slate-950/80 border border-amber-400/60 px-4 py-3 text-sm font-bold text-[#F3E8D2] space-y-1">
                             <div className="text-base font-black text-[#F6C76A]">
-                              🎲 แต้มของทีมคุณคือ {lms.teamDiceRolls?.[selectedTeamId]} (ปิดลับบนจอใหญ่จนกว่าจะหมดเวลา!)
+                              🎲 พวกเจ้าทอยได้ {lms.teamDiceRolls?.[selectedTeamId]} แต้ม อย่าเพิ่งบอกใครล่ะ~
                             </div>
                             <div className="text-xs text-[#E6D8C6]/85">
-                              ⏳ รอทีมอื่นทอย &amp; ทีมนอกลานร่ายมนต์ให้ครบ ก่อนเปิดเต๋าพร้อมกันบนจอใหญ่!
+                              รอทีมอื่นก่อน เดี๋ยวเปิดพร้อมกันบนจอใหญ่
                             </div>
                           </div>
                         )}
@@ -4106,10 +4107,10 @@ export const TeamController: React.FC = () => {
                         <div className="rounded-3xl bg-gradient-to-b from-[#2B121C] to-[#170A10] border-2 border-[#C89D54] p-4 text-center space-y-3 shadow-2xl">
                           <div className="flex items-center justify-between gap-2">
                             <h3 className="text-base font-black text-[#F6C76A]">
-                              ☠️ แอบวางยาพิษใส่แก้ว (1–2 แก้ว)
+                              ☠️ แอบวางยาแก้วไหนดี?
                             </h3>
                             <span className="px-2.5 py-0.5 rounded-full bg-[#120D0D] border border-emerald-400/60 text-emerald-300 text-xs font-black tabular-nums">
-                              เลือกแล้ว {isPoisonConfirmed ? confirmedList.length : lmsPoisonPicks.length}/2 แก้ว
+                              {isPoisonConfirmed ? confirmedList.length : lmsPoisonPicks.length} จาก 2 แก้ว
                             </span>
                           </div>
 
@@ -4157,10 +4158,10 @@ export const TeamController: React.FC = () => {
                           {isPoisonConfirmed ? (
                             <div className="rounded-2xl bg-emerald-950/85 border-2 border-emerald-400 p-3.5 space-y-1">
                               <div className="text-base font-black text-emerald-300">
-                                ✅ ยืนยันวางยาพิษเรียบร้อย! (#{confirmedList.join(', #')})
+                                วางยาแก้ว {confirmedList.join(' กับ ')} แล้ว อย่าหลุดปากล่ะ~
                               </div>
                               <div className="text-xs font-bold text-[#F3E8D2]/85">
-                                รอทีมบนลานประหารเลือกดื่ม...
+                                ทีนี้ก็รอดูว่าใครจะดื่ม
                               </div>
                             </div>
                           ) : (
@@ -4172,7 +4173,7 @@ export const TeamController: React.FC = () => {
                                   isG4TimerExpired ||
                                   isAnyActionPending
                                 }
-                                loadingText="กำลังยืนยัน..."
+                                loadingText="⏳ กำลังส่งให้ข้า..."
                                 onClick={() =>
                                   lmsMinigameAction(selectedTeamId, {
                                     subType: 'POISON_SET',
@@ -4183,8 +4184,10 @@ export const TeamController: React.FC = () => {
                                 className="w-full min-h-[54px] py-3.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-400 hover:from-emerald-400 hover:to-teal-300 disabled:from-slate-800 disabled:to-slate-800 disabled:text-slate-500 text-[#0B1410] font-black text-base shadow-[0_8px_24px_rgba(0,0,0,0.8)] border-2 border-white/25"
                               >
                                 {isG4TimerExpired
-                                  ? '⏰ หมดเวลาแล้ว'
-                                  : `☠️ ยืนยันวางยาพิษ (${lmsPoisonPicks.length} แก้ว)`}
+                                  ? '⏰ หมดเวลาแล้ว~!'
+                                  : lmsPoisonPicks.length > 0
+                                  ? '☠️ วางยาเลย!'
+                                  : 'เลือกแก้วมาก่อนสิ~'}
                               </SafeActionButton>
                             </div>
                           )}
@@ -4199,8 +4202,8 @@ export const TeamController: React.FC = () => {
                         <div className="rounded-3xl bg-gradient-to-b from-[#3A0C16] to-[#1A080D] border-2 border-[#C89D54] p-4 text-center space-y-3 shadow-2xl">
                           <h3 className="text-base font-black text-[#FFF6EA]">
                             {pickedChalice
-                              ? `🍷 คุณดื่มแก้วหมายเลข ${pickedChalice} แล้ว`
-                              : '🍷 แตะเลือกแก้วไวน์ 1 ใบ แล้วยืนยัน!'}
+                              ? `🍷 ดื่มแก้ว ${pickedChalice} ไปแล้ว`
+                              : '🍷 แก้วไหนดีน้า ดื่มให้ดีล่ะ~'}
                           </h3>
 
                           <div className="grid grid-cols-2 gap-3 p-3 rounded-2xl bg-[#270810]/85 border border-[#C89D54]/45">
@@ -4244,7 +4247,7 @@ export const TeamController: React.FC = () => {
                           {pickedChalice ? (
                             <div className="rounded-2xl bg-emerald-950/85 border-2 border-emerald-400 p-3.5 space-y-1">
                               <div className="text-base font-black text-emerald-300">
-                                🔒 ดื่มแก้วหมายเลข {pickedChalice} แล้ว — รอเปิดผลบนจอใหญ่...
+                                รสชาติเป็นไงบ้าง? รอดูบนจอใหญ่~
                               </div>
                             </div>
                           ) : (
@@ -4256,7 +4259,7 @@ export const TeamController: React.FC = () => {
                                   isG4TimerExpired ||
                                   isAnyActionPending
                                 }
-                                loadingText="กำลังยืนยัน..."
+                                loadingText="⏳ กำลังส่งให้ข้า..."
                                 onClick={() => {
                                   if (pendingChalicePick === null || isG4TimerExpired) return;
                                   const chalice = pendingChalicePick;
@@ -4268,10 +4271,10 @@ export const TeamController: React.FC = () => {
                                 className="w-full min-h-[54px] py-3.5 rounded-2xl bg-[#F6C76A] hover:bg-[#C89D54] disabled:bg-slate-800 disabled:text-slate-500 text-[#120D0D] font-black text-base shadow-[0_8px_24px_rgba(0,0,0,0.8)] border-2 border-[#FFF6EA]/30"
                               >
                                 {isG4TimerExpired
-                                  ? '⏰ หมดเวลาแล้ว'
+                                  ? '⏰ หมดเวลาแล้ว~!'
                                   : pendingChalicePick !== null
-                                  ? `🍷 ยืนยันดื่มแก้วหมายเลข ${pendingChalicePick}`
-                                  : '🍷 แตะเลือกแก้วที่ต้องการดื่ม'}
+                                  ? `🍷 ดื่มแก้ว ${pendingChalicePick} เลย!`
+                                  : 'เลือกแก้วมาก่อนสิ~'}
                               </SafeActionButton>
                             </div>
                           )}
@@ -4290,16 +4293,16 @@ export const TeamController: React.FC = () => {
                         <div className="rounded-3xl bg-[#1D1218] border-2 border-[#C89D54] p-4 space-y-3">
                           <div className="text-center space-y-0.5">
                             <h3 className="text-base font-black text-[#F6C76A]">
-                              🪜 เลือกเสาเริ่มต้นด้านบน (#1 ซ้าย ➔ #6 ขวา)
+                              🪜 จะเริ่มจากเส้นไหนดี?
                             </h3>
                             <p className="text-[11px] font-bold text-[#E6D8C6]/80">
-                              ย้ายช่องเลือกได้อิสระจนกว่าจะเหลือ 15 วินาทีสุดท้าย!
+                              เปลี่ยนใจได้จนกว่าจะเหลือ 15 วินาทีนะ
                             </p>
                           </div>
 
                           {isAmidakujiLaneLocked && (
                             <div className="rounded-2xl bg-rose-950/90 border-2 border-rose-400 px-3 py-2 text-center text-xs sm:text-sm font-black text-rose-200">
-                              🔒 15 วิสุดท้าย — ล็อกช่องเลือกแล้ว ย้ายไม่ได้!
+                              15 วินาทีสุดท้ายแล้ว เปลี่ยนไม่ได้แล้วนะ~
                             </div>
                           )}
 
@@ -4325,7 +4328,7 @@ export const TeamController: React.FC = () => {
                                         : 'bg-[#26161E] text-[#F6C76A] border-[#C89D54]/50'
                                     }`}
                                   >
-                                    #{lane}
+                                    {lane}
                                   </span>
 
                                   <div className="flex-1 flex items-center gap-2 min-w-0">
@@ -4337,7 +4340,7 @@ export const TeamController: React.FC = () => {
                                           className="w-9 h-9 object-contain shrink-0 drop-shadow-[0_0_10px_rgba(246,199,106,0.85)]"
                                         />
                                         <span className="text-xs font-black text-[#F6C76A] truncate">
-                                          ➔ ออกสตาร์ตเส้น #{lane}
+                                          เริ่มเส้นนี้
                                         </span>
                                       </>
                                     ) : (
@@ -4357,18 +4360,18 @@ export const TeamController: React.FC = () => {
                             <div className="rounded-2xl bg-emerald-950/85 border-2 border-emerald-400 p-3.5 text-center space-y-1">
                               <div className="text-base font-black text-emerald-300">
                                 {pickedLane
-                                  ? `🔒 ล็อกเสาที่ ${pickedLane} เรียบร้อยแล้ว!`
-                                  : '⏰ หมดสิทธิ์ย้ายช่องแล้ว'}
+                                  ? `เริ่มจากเส้น ${pickedLane} เปลี่ยนไม่ได้แล้ว~`
+                                  : 'ไม่ยอมเลือกเอง ข้าเลือกให้นะ~'}
                               </div>
                               <div className="text-xs text-[#F3E8D2]">
-                                รอเปิดหมอกเฉลยเส้นทางบนจอใหญ่...
+                                รอดูบนจอใหญ่ว่าจะไปโผล่ตรงไหน
                               </div>
                             </div>
                           ) : (
                             <div className="pt-1 space-y-1.5">
                               {pickedLane && (
                                 <div className="text-center text-xs font-black text-emerald-300">
-                                  ✅ ตำแหน่งปัจจุบัน: เสาที่ {pickedLane} (แตะเสาอื่นเพื่อย้ายได้ก่อน 15 วิสุดท้าย)
+                                  ตอนนี้อยู่เส้น {pickedLane} ยังเปลี่ยนใจได้นะ
                                 </div>
                               )}
                               <SafeActionButton
@@ -4379,7 +4382,7 @@ export const TeamController: React.FC = () => {
                                   isAmidakujiLaneLocked ||
                                   isAnyActionPending
                                 }
-                                loadingText="กำลังยืนยัน..."
+                                loadingText="⏳ กำลังส่งให้ข้า..."
                                 onClick={() => {
                                   if (pendingAmidakujiLane === null || isAmidakujiLaneLocked) return;
                                   const lane = pendingAmidakujiLane;
@@ -4393,11 +4396,11 @@ export const TeamController: React.FC = () => {
                               >
                                 {pendingAmidakujiLane !== null && pendingAmidakujiLane !== pickedLane
                                   ? pickedLane
-                                    ? `🔄 ย้ายไปเสาที่ ${pendingAmidakujiLane}`
-                                    : `🚪 ยืนยันเลือกเสาที่ ${pendingAmidakujiLane}`
+                                    ? `ย้ายไปเส้น ${pendingAmidakujiLane}!`
+                                    : `เอาเส้น ${pendingAmidakujiLane}!`
                                   : pickedLane
-                                  ? `✅ อยู่เสาที่ ${pickedLane} (แตะเสาอื่นเพื่อย้าย)`
-                                  : '🚪 แตะเลือกเสาเริ่มต้น (1–6)'}
+                                  ? `เลือกเส้น ${pickedLane} แล้ว`
+                                  : 'เลือกเส้นมาก่อนสิ~'}
                               </SafeActionButton>
                             </div>
                           )}
@@ -4424,10 +4427,10 @@ export const TeamController: React.FC = () => {
                         <div className="rounded-3xl bg-[#1D1218] border-2 border-[#C89D54] p-3.5 space-y-3">
                           <div className="text-center space-y-0.5">
                             <h3 className="text-base font-black text-[#F6C76A]">
-                              ⚡ แตะช่อง + ระหว่างรางเพื่อวางสะพานป่วน 1 อัน
+                              ⚡ วางสะพานตรงไหนดี?
                             </h3>
                             <p className="text-[11px] font-bold text-[#E6D8C6]/80">
-                              ซ้าย (#1–#6) ➔ ขวา (รางวัล) ตรงกับจอใหญ่ 100%
+                              แตะ + ได้อันเดียว จะช่วยหรือแกล้งก็แล้วแต่
                             </p>
                           </div>
 
@@ -4459,7 +4462,7 @@ export const TeamController: React.FC = () => {
                                           : 'bg-[#26161E] text-[#F6C76A]'
                                       }`}
                                     >
-                                      #{lane}
+                                      {lane}
                                     </span>
                                   </div>
                                 );
@@ -4562,7 +4565,7 @@ export const TeamController: React.FC = () => {
                                   }`}
                                   style={{ top: `${trackPct[idx]}%` }}
                                 >
-                                  {out === 'EXECUTE' ? '💀 -1' : out === 'JACKPOT_300' ? '👑 +300' : '🕯️ +150'}
+                                  {out === 'EXECUTE' ? '💀' : out === 'JACKPOT_300' ? '👑 300' : '🕯️ 150'}
                                 </div>
                               ))}
                             </div>
@@ -4572,18 +4575,18 @@ export const TeamController: React.FC = () => {
                           {lockedRung ? (
                             <div className="rounded-2xl bg-emerald-950/85 border-2 border-emerald-400 p-3 text-center space-y-0.5">
                               <div className="text-sm font-black text-emerald-300">
-                                ⚡ ยืนยันวางสะพานเชื่อม #{lockedRung.gap + 1} ↕ #{lockedRung.gap + 2} แล้ว!
+                                ⚡ เชื่อมเส้น {lockedRung.gap + 1} กับ {lockedRung.gap + 2} แล้ว~
                               </div>
                               <div className="text-xs text-[#F3E8D2]/85">
-                                รอดูเส้นทางจริงบนจอใหญ่!
+                                รอดูบนจอใหญ่ว่าใครจะโดน
                               </div>
                             </div>
                           ) : (
                             <div className="space-y-2">
                               <div className="text-center text-xs font-black text-purple-200">
                                 {pendingAmidakujiRung
-                                  ? `⚡ สะพานเชื่อมเส้น #${pendingAmidakujiRung.gap + 1} ↕ #${pendingAmidakujiRung.gap + 2}`
-                                  : 'แตะช่อง + ระหว่างรางเพื่อวางสะพาน'}
+                                  ? `เชื่อมเส้น ${pendingAmidakujiRung.gap + 1} กับ ${pendingAmidakujiRung.gap + 2}`
+                                  : 'แตะ + ตรงที่อยากวางได้เลย'}
                               </div>
                               <div className="pt-1">
                                 <SafeActionButton
@@ -4606,10 +4609,10 @@ export const TeamController: React.FC = () => {
                                   className="w-full min-h-[54px] py-3 rounded-2xl bg-gradient-to-r from-purple-500 to-cyan-400 hover:from-purple-400 hover:to-cyan-300 disabled:from-slate-800 disabled:to-slate-800 disabled:text-slate-500 text-[#0B0A12] font-black text-base shadow-[0_8px_24px_rgba(0,0,0,0.8)] border-2 border-white/25"
                                 >
                                   {isG4TimerExpired
-                                    ? '⏰ หมดเวลาแล้ว'
+                                    ? '⏰ หมดเวลาแล้ว~!'
                                     : pendingAmidakujiRung
-                                    ? `⚡ ยืนยันวางสะพานเชื่อม #${pendingAmidakujiRung.gap + 1} ↕ #${pendingAmidakujiRung.gap + 2}`
-                                    : '⚡ แตะช่อง + เพื่อเลือกตำแหน่งสะพาน'}
+                                    ? '⚡ วางตรงนี้แหละ!'
+                                    : 'เลือกที่วางมาก่อนสิ~'}
                                 </SafeActionButton>
                               </div>
                             </div>
@@ -4623,10 +4626,10 @@ export const TeamController: React.FC = () => {
                       <div className="rounded-3xl bg-gradient-to-b from-[#3A0C16] via-[#1E0A10] to-[#12090D] border-2 border-[#F6C76A] p-6 text-center space-y-3 shadow-2xl">
                         <div className="text-5xl animate-pulse">🎡</div>
                         <h3 className="text-xl font-black text-[#F6C76A]">
-                          ⚖️ ผลโหวตเสมอกัน!
+                          เสียงเท่ากันเหรอ?
                         </h3>
                         <p className="text-sm font-bold text-[#F3E8D2]">
-                          🎡 กำลังหมุนกงล้อวัดดวงชี้ชะตาบนจอใหญ่ — ลุ้นพร้อมกันเลย!
+                          งั้นข้าหมุนวงล้อตัดสินเอง ดูจอใหญ่~
                         </p>
                       </div>
                     )}
@@ -4636,16 +4639,16 @@ export const TeamController: React.FC = () => {
                       return (
                       <div className="rounded-3xl bg-slate-900 border-2 border-rose-500 p-5 text-center space-y-3">
                         <h3 className="text-lg font-black text-white">
-                          ⚖️ โหวตชี้ชะตาทีมบนลานประหาร!
+                          ⚖️ จะเอายังไงกับเพื่อนดี~
                         </h3>
                         {lockedVote ? (
                           <div className="rounded-2xl bg-emerald-950/75 border-2 border-emerald-400 p-4 text-center space-y-1">
                             <div className="text-base font-black text-emerald-200">
-                              ✅ ยืนยันและล็อกคำตัดสินแล้ว:{' '}
-                              {lockedVote === 'SPARE' ? '💚 ไว้ชีวิต (SPARE)' : '💀 ประหาร (EXECUTE)'}
+                              โหวตไปแล้ว{' '}
+                              {lockedVote === 'SPARE' ? '💚 ไว้ชีวิต' : '💀 ประหาร'}
                             </div>
                             <div className="text-xs font-bold text-emerald-100/80">
-                              ไม่สามารถเปลี่ยนได้ · รอเปิดผลโหวตบนจอใหญ่...
+                              เปลี่ยนใจไม่ได้แล้วนะ รอดูบนจอใหญ่~
                             </div>
                           </div>
                         ) : (
@@ -4663,7 +4666,7 @@ export const TeamController: React.FC = () => {
                                     : 'bg-emerald-950 text-emerald-200 border-emerald-500'
                                 }`}
                               >
-                                💚 ไว้ชีวิต (SPARE)
+                                💚 ไว้ชีวิต
                               </button>
                               <button
                                 type="button"
@@ -4677,7 +4680,7 @@ export const TeamController: React.FC = () => {
                                     : 'bg-red-950 text-red-200 border-red-500'
                                 }`}
                               >
-                                💀 ประหาร (EXECUTE)
+                                💀 ประหาร
                               </button>
                             </div>
                             <SafeActionButton
@@ -4694,12 +4697,12 @@ export const TeamController: React.FC = () => {
                               className="w-full min-h-[52px] py-3 rounded-2xl bg-[#F6C76A] hover:bg-[#C89D54] disabled:bg-slate-800 disabled:text-slate-500 text-[#120D0D] font-black text-base shadow-lg"
                             >
                               {isG4TimerExpired
-                                ? '⏱️ หมดเวลาแล้ว'
+                                ? '⏰ หมดเวลาแล้ว~!'
                                 : dareVoteDraft === 'SPARE'
-                                ? '🔒 ยืนยันคำตัดสิน (💚 ไว้ชีวิต)'
+                                ? 'ปล่อยเพื่อนไปเถอะ!'
                                 : dareVoteDraft === 'EXECUTE'
-                                ? '🔒 ยืนยันคำตัดสิน (💀 ประหาร)'
-                                : 'แตะเลือกคำตัดสินก่อนยืนยัน'}
+                                ? 'ประหารเลย!'
+                                : 'เลือกมาก่อนสิ~'}
                             </SafeActionButton>
                           </>
                         )}
@@ -4714,15 +4717,15 @@ export const TeamController: React.FC = () => {
                       return (
                         <div className="rounded-3xl bg-slate-900 border-2 border-amber-400 p-5 text-center space-y-3">
                           <h3 className="text-lg font-black text-amber-300">
-                            🤝 หักหลังแบ่งสมบัติ (Split or Steal)
+                            🤝 จะแบ่ง หรือจะแย่ง?
                           </h3>
                           {lockedChoice ? (
                             <div className="rounded-2xl bg-emerald-950/75 border-2 border-emerald-400 p-4 text-center space-y-1">
                               <div className="text-lg font-black text-emerald-200">
-                                🔒 ยืนยันเลือก {lockedChoice === 'SPLIT' ? '🤝 SPLIT' : '🗡️ STEAL'} แล้ว
+                                เลือก{lockedChoice === 'SPLIT' ? 'แบ่ง 🤝' : 'แย่ง 🗡️'} ไปแล้ว
                               </div>
                               <div className="text-xs font-bold text-emerald-100/80">
-                                รอเปิดผลบนจอใหญ่...
+                                เงียบไว้ล่ะ รอดูบนจอใหญ่~
                               </div>
                             </div>
                           ) : (
@@ -4738,7 +4741,7 @@ export const TeamController: React.FC = () => {
                                       : 'bg-emerald-950 text-emerald-200 border-emerald-500'
                                   }`}
                                 >
-                                  🤝 จับมือรอดไปด้วยกัน (SPLIT)
+                                  🤝 แบ่งกันดี ๆ
                                 </button>
                                 <button
                                   type="button"
@@ -4750,13 +4753,13 @@ export const TeamController: React.FC = () => {
                                       : 'bg-red-950 text-red-200 border-red-500'
                                   }`}
                                 >
-                                  🗡️ แทงข้างหลัง! (STEAL +300 ฿)
+                                  🗡️ แย่งมาคนเดียว
                                 </button>
                               </div>
                               <SafeActionButton
                                 type="button"
                                 disabled={!splitStealDraft || isG4TimerExpired || isAnyActionPending}
-                                loadingText="กำลังยืนยันคำตอบ..."
+                                loadingText="⏳ กำลังส่งให้ข้า..."
                                 onClick={() => {
                                   if (!splitStealDraft || isG4TimerExpired) return;
                                   lmsMinigameAction(selectedTeamId, {
@@ -4766,7 +4769,7 @@ export const TeamController: React.FC = () => {
                                 }}
                                 className="w-full min-h-[52px] py-3 rounded-2xl bg-[#F6C76A] hover:bg-[#C89D54] disabled:bg-slate-800 disabled:text-slate-500 text-[#120D0D] font-black text-base shadow-lg"
                               >
-                                {isG4TimerExpired ? '⏰ หมดเวลาส่งคำตอบแล้ว' : '✅ ยืนยันคำตอบ'}
+                                {isG4TimerExpired ? '⏰ หมดเวลาแล้ว~!' : splitStealDraft ? 'เอาแบบนี้แหละ!' : 'เลือกมาก่อนสิ~'}
                               </SafeActionButton>
                             </>
                           )}
@@ -4781,15 +4784,15 @@ export const TeamController: React.FC = () => {
                       return (
                         <div className="rounded-3xl bg-[#2B1B24] border-2 border-[#C89D54] p-5 text-center space-y-3">
                           <h3 className="text-lg font-black text-[#F6C76A]">
-                            🔮 ทายผลลานประหาร (ทายถูก +100 ฿!)
+                            🔮 เพื่อนจะแบ่งหรือจะแย่ง?
                           </h3>
                           {lockedPred ? (
                             <div className="rounded-2xl bg-emerald-950/75 border-2 border-emerald-400 p-4 text-center space-y-1">
                               <div className="text-base font-black text-emerald-200">
-                                🔒 ยืนยันคำทายแล้ว!
+                                ทายไปแล้ว~
                               </div>
                               <div className="text-xs font-bold text-emerald-100/80">
-                                รอเฉลยพร้อมกันบนจอใหญ่...
+                                รอดูบนจอใหญ่~
                               </div>
                             </div>
                           ) : (
@@ -4797,9 +4800,9 @@ export const TeamController: React.FC = () => {
                               <div className="grid grid-cols-1 gap-2.5">
                                 {(
                                   [
-                                    { id: 'ALL_SPLIT', label: '🤝 แบ่งกันหมด (All Split)' },
-                                    { id: 'MIXED', label: '🗡️ มีคนหักหลัง (Mixed Split & Steal)' },
-                                    { id: 'ALL_STEAL', label: '💥 แย่งชนกันยับ (All Steal)' },
+                                    { id: 'ALL_SPLIT', label: '🤝 แบ่งกันทุกทีม' },
+                                    { id: 'MIXED', label: '🗡️ มีคนแย่งอยู่ทีมเดียว' },
+                                    { id: 'ALL_STEAL', label: '💥 แย่งกัน 2 ทีมขึ้นไป' },
                                   ] as const
                                 ).map((opt) => (
                                   <button
@@ -4820,7 +4823,7 @@ export const TeamController: React.FC = () => {
                               <SafeActionButton
                                 type="button"
                                 disabled={!splitStealPredictDraft || isG4TimerExpired || isAnyActionPending}
-                                loadingText="กำลังยืนยันคำทาย..."
+                                loadingText="⏳ กำลังส่งให้ข้า..."
                                 onClick={() => {
                                   if (!splitStealPredictDraft || isG4TimerExpired) return;
                                   lmsMinigameAction(selectedTeamId, {
@@ -4830,7 +4833,7 @@ export const TeamController: React.FC = () => {
                                 }}
                                 className="w-full min-h-[50px] py-3 rounded-2xl bg-[#F6C76A] hover:bg-[#C89D54] disabled:bg-slate-800 disabled:text-slate-500 text-[#120D0D] font-black text-base shadow-lg"
                               >
-                                {isG4TimerExpired ? '⏰ หมดเวลาส่งคำทายแล้ว' : '✅ ยืนยันคำตอบ'}
+                                {isG4TimerExpired ? '⏰ หมดเวลาแล้ว~!' : splitStealPredictDraft ? 'ทายแบบนี้แหละ!' : 'เลือกมาก่อนสิ~'}
                               </SafeActionButton>
                             </>
                           )}
@@ -4841,7 +4844,7 @@ export const TeamController: React.FC = () => {
                     {(((lms.activeMinigame === 'DARE_VOTE' && myState.inKillingFloor && !lms.dareTieBreakerActive) ||
                       (lms.activeMinigame === 'DARE_VOTE' && lms.dareTieBreakerActive && (!myState.inKillingFloor || myState.isGhost)))) && (
                       <div className="rounded-3xl bg-slate-900 border border-slate-700 p-6 text-center text-sm font-bold text-slate-300">
-                        👀 ดูเหตุการณ์สดบนหน้าเวทีและจอใหญ่!
+                        👀 ดูจอใหญ่ไว้ล่ะ~
                       </div>
                     )}
                   </div>
@@ -4866,7 +4869,7 @@ export const TeamController: React.FC = () => {
                     return (
                       <div className="flex-1 flex flex-col items-center justify-center rounded-3xl bg-[#1A0E16] border-2 border-[#C89D54] p-6 text-center gap-3 shadow-2xl">
                         <div className="text-xs font-mono font-black text-[#F6C76A] uppercase tracking-widest">
-                          📊 สรุปผลบันไดผี · ของทีมคุณ
+                          ไปโผล่ตรงไหนน้า~
                         </div>
                         {traced ? (
                           <>
@@ -4878,7 +4881,7 @@ export const TeamController: React.FC = () => {
                                 : '🕯️'}
                             </div>
                             <div className="text-lg font-black text-[#FFF6EA]">
-                              เสา #{traced.startLane} ➔ ช่อง #{traced.endLane}
+                              เริ่มเส้น {traced.startLane} ไปโผล่เส้น {traced.endLane}
                             </div>
                             <div
                               className={`px-4 py-2 rounded-2xl border-2 text-lg font-black ${
@@ -4890,20 +4893,20 @@ export const TeamController: React.FC = () => {
                               }`}
                             >
                               {traced.outcome === 'EXECUTE'
-                                ? '💀 โดนกับดัก · -1 ❤️'
+                                ? '💀 เจอกะโหลก เสียหัวใจ 1 ดวง'
                                 : traced.outcome === 'JACKPOT_300'
-                                ? '👑 แจ็กพอต · +300 ฿'
-                                : '🕯️ รอดปลอดภัย · +150 ฿'}
+                                ? '👑 เจอมงกุฎ ได้ 300 ฿'
+                                : '🕯️ เจอเทียน ได้ 150 ฿'}
                             </div>
                           </>
                         ) : (
                           <>
                             <div className="text-4xl">🛡️</div>
                             <div className="text-lg font-black text-[#FFF6EA]">
-                              ทีมคุณอยู่นอกลานประหาร
+                              รอบนี้ไม่ได้ลงลาน
                             </div>
                             <div className="px-4 py-1.5 rounded-2xl bg-slate-900 border border-slate-600 text-sm font-black text-slate-200">
-                              รอดปลอดภัย (0 ❤️)
+                              รอดตัวไปนะ~
                             </div>
                           </>
                         )}
@@ -4918,7 +4921,7 @@ export const TeamController: React.FC = () => {
                     <h3 className="text-xl font-black text-amber-300">
                       {lms.phase === 'PART1_GREED_TAX'
                         ? 'Krampus เก็บภาษีคนงก (>1,000 ฿ หัก 50%)!'
-                        : 'เฉลยผลลานประหารบนจอใหญ่แล้ว!'}
+                        : 'ใครรอด ใครเจ็บ ดูบนจอใหญ่~'}
                     </h3>
                   </div>
                   );
@@ -5033,7 +5036,7 @@ export const TeamController: React.FC = () => {
                       <div className="relative z-10 flex-1 flex flex-col justify-center gap-3 py-3">
                         <div className="rounded-3xl bg-[#1A0E16]/90 border-2 border-[#C89D54] p-5 space-y-3.5 text-center shadow-2xl">
                           <div className="text-xs font-mono font-black text-[#F6C76A] uppercase tracking-widest">
-                            ห้อง 4.2 · บันไดหนีตาย 25 ขั้น
+                            {STAIRS_LABEL}
                           </div>
                           <h3 className="font-manor-display text-2xl font-black text-[#FFF6EA]">
                             🏁 จุดเริ่มต้นของคุณ: ขั้น {lms.startingStepBreakdown?.[selectedTeamId]?.bonusSteps ?? myState.step}
@@ -5056,7 +5059,7 @@ export const TeamController: React.FC = () => {
                         <div className="rounded-3xl bg-[#1A0E16]/90 border-2 border-[#C89D54] p-6 space-y-4 text-center shadow-2xl">
                           <div className="text-4xl">🪜</div>
                           <div className="text-xs font-mono font-black text-[#F6C76A] uppercase tracking-widest">
-                            ห้อง 4.2 · ตำแหน่งเริ่มต้นบนบันไดจริง
+                            {STAIRS_LABEL}
                           </div>
                           <h3 className="font-manor-display text-xl sm:text-2xl font-black text-[#FFF6EA] leading-snug">
                             👀 ดูตำแหน่งเริ่มต้นของทีมคุณบนจอใหญ่! เตรียมรับคำถามข้อที่ 1...

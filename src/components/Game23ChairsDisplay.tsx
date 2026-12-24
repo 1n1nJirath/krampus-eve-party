@@ -1,3 +1,4 @@
+import { getRoom2Label } from '../logic/stageNames';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { RoundConfig, Team, TeamId } from '../types/game';
 import {
@@ -263,7 +264,7 @@ export const Game23ChairsDisplay: React.FC<Game23ChairsDisplayProps> = ({
               lineHeight: 1.25,
             }}
           >
-            ห้อง 2 · โรงหนังย้อนเวลา · รอบเก้าอี้ ข้อ {questionNumber}
+            {getRoom2Label('CHRONO_SUB3_FAST_FINGER', questionNumber)}
           </div>
           <div
             className="font-semibold text-[#F3E8D2]"

@@ -1,3 +1,4 @@
+import { FINALE, ROOM4, getRoom3Label, getRoom4Label, getStairsQuestionLabel } from '../logic/stageNames';
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { createClient, RealtimeChannel } from '@supabase/supabase-js';
 import { deleteApp, FirebaseApp, initializeApp } from 'firebase/app';
@@ -3691,7 +3692,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
           gameStage: 'QUIXORT',
           inputMode: 'MODE_D_SECRET',
           modeDSubType: 'QUIXORT_BET',
-          title: `ห้อง 3 โรงงานของเล่น · รอบ 1/${pairings.length}`,
+          title: getRoom3Label(1),
           subtitle: 'มีของขวัญ 6 กล่อง เลือกมากล่องหนึ่งสิ~',
           questionText: 'เลือกของขวัญมาหนึ่งกล่องสิ~',
           durationSeconds: durSec,
@@ -4004,7 +4005,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         round: {
           ...prev.round,
           id: `round-tf-${Date.now()}`,
-          title: `ห้อง 3 โรงงานของเล่น · รอบ ${nextIndex}/${tf.pairings.length}`,
+          title: getRoom3Label(nextIndex),
           subtitle: 'เลือกมาอีกกล่องสิ~',
           questionText: 'เลือกของขวัญมาอีกกล่องสิ~',
           timerStartedAt: null,
@@ -5149,7 +5150,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
           id: `round-lms-${Date.now()}`,
           gameStage: 'TRIVIA_MURDER',
           inputMode: 'MODE_A_CHOICE',
-          title: 'ห้อง 4 · ลานประหาร',
+          title: ROOM4,
           subtitle: 'เอาชีวิตให้รอด 5 รอบก่อน แล้วค่อยไปแย่งบัลลังก์ของข้า~',
           questionText: 'มาถึงห้องสุดท้ายจนได้สินะ~',
           status: 'IDLE',
@@ -5210,7 +5211,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
             id: `lms-p1-r${rNum}-${now}`,
             gameStage: 'TRIVIA_MURDER',
             inputMode: 'MODE_A_CHOICE',
-            title: `ห้อง 4 · ลานประหาร รอบ ${rNum}`,
+            title: getRoom4Label(rNum),
             subtitle: 'อ่านไปก่อน เดี๋ยวข้าเปิดตัวเลือกให้ มีเวลา 60 วินาทีนะ',
             questionText: q.questionText,
             choiceCount: 4,
@@ -5283,7 +5284,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
             id: `lms-p1-r${rNum}-${now}`,
             gameStage: 'TRIVIA_MURDER',
             inputMode: 'MODE_A_CHOICE',
-            title: `ห้อง 4 · ลานประหาร รอบ ${rNum}`,
+            title: getRoom4Label(rNum),
             subtitle: 'ตอบถูกได้ 250 ฿ ถูกทีมเดียวได้ 500 ฿ ตอบผิดลงลานประหารนะ~',
             questionText: q.questionText,
             choiceCount: 4,
@@ -5509,7 +5510,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         round: {
           ...prev.round,
           id: `lms-p1-r${nextRound}-${now}`,
-          title: `ห้อง 4 · ลานประหาร รอบ ${nextRound}`,
+          title: getRoom4Label(nextRound),
           subtitle: 'อ่านไปก่อน เดี๋ยวข้าเปิดตัวเลือกให้ มีเวลา 60 วินาทีนะ',
           questionText: q.questionText,
           choiceCount: 4,
@@ -5572,7 +5573,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const safeChoices = Array.isArray(q.choices) ? q.choices : [];
       next.round = {
         ...next.round,
-        title: `ช่วงที่ 2 • ข้อที่ ${lms.part2QuestionIndex + 1}: บันไดหนีตาย 25 ขั้น`,
+        title: getStairsQuestionLabel(lms.part2QuestionIndex + 1),
         subtitle:
           (q.clueText || '').replace(/^(?:💡\s*)?(?:คำใบ้|เบาะแส)\s*[:：]\s*/i, '').trim() ||
           'แตะเลือกเฉพาะข้อที่ใช่ (ตัดสินใจถูกข้อละ +1 ขั้น)',
@@ -5644,7 +5645,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       next.round = {
         ...next.round,
         id: `lms-p2-q${nextIdx}-${now}`,
-        title: `ช่วงที่ 2 • ข้อที่ ${nextIdx + 1}: บันไดสู่บัลลังก์ 25 ขั้น`,
+        title: getStairsQuestionLabel(nextIdx + 1),
         subtitle: (q.clueText || '').replace(/^(?:💡\s*)?(?:คำใบ้|เบาะแส)\s*[:：]\s*/i, '').trim() || 'แตะเลือกเฉพาะข้อที่ใช่ (ตัดสินใจถูกข้อละ +1 ขั้น)',
         questionText: q.questionText,
         choiceCount: 3,
@@ -5779,8 +5780,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
           timerStartedAt: null,
           timerEndAt: null,
           title: toFinale
-            ? 'คำพิพากษาแห่งครามปุส (Nice vs Naughty List)'
-            : 'คฤหาสน์ครามปุส (Mansion World Map)',
+            ? FINALE
+            : 'คฤหาสน์ของข้า',
         },
       }));
     },
@@ -5819,7 +5820,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
               status: 'IDLE',
               timerStartedAt: null,
               timerEndAt: null,
-              title: 'คฤหาสน์ครามปุส (Mansion World Map)',
+              title: 'คฤหาสน์ของข้า',
               subtitle: 'เลือกด่านบททดสอบทั้ง 4 ห้องแห่งคฤหาสน์ครามปุส',
             },
           };
@@ -5833,7 +5834,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
               gameStage: 'FINALE',
               timerStartedAt: null,
               timerEndAt: null,
-              title: 'คำพิพากษาแห่งครามปุส (Nice vs Naughty List)',
+              title: FINALE,
             },
           };
         }

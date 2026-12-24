@@ -205,16 +205,16 @@ export const DeathDiceRitualStage: React.FC<DeathDiceRitualStageProps> = ({
       <div className="relative z-10 shrink-0 flex items-center justify-center gap-4">
         {beat < 3 ? (
           <div className="inline-flex items-center gap-2.5 px-5 py-1.5 rounded-full bg-[#1C0B1C]/85 border border-[#C084FC]/55 text-sm md:text-base font-black text-[#E9D5FF] shadow-[0_0_24px_rgba(168,85,247,0.35)]">
-            <span>🔮 มนต์นอกลาน:</span>
+            <span>🔮 เลือกข้างแล้ว</span>
             <span className="text-[#F6C76A] tabular-nums">
-              {votedCount} / {spectatorList.length} ทีมพร้อมแล้ว
+              {votedCount} จาก {spectatorList.length} ทีม
             </span>
           </div>
         ) : (
           <div className="inline-flex flex-wrap items-center justify-center gap-3 px-6 py-1.5 rounded-full bg-[#1E0B14]/90 border-2 border-[#F6C76A]/80 text-base md:text-xl font-black shadow-[0_0_28px_rgba(246,199,106,0.45)]">
-            <span className="text-[#FB7185] tabular-nums">🔥 เสริมมนต์ {buffVotes}</span>
-            <span className="text-[#F3E8D2]/70">vs</span>
-            <span className="text-[#7DD3FC] tabular-nums">❄️ คลายมนต์ {nerfVotes}</span>
+            <span className="text-[#FB7185] tabular-nums">🔥 เข้าข้างข้า {buffVotes} ทีม</span>
+            <span className="text-[#F3E8D2]/70">·</span>
+            <span className="text-[#7DD3FC] tabular-nums">❄️ ช่วยเพื่อน {nerfVotes} ทีม</span>
             <span
               className={`ml-2 px-3 py-0.5 rounded-full text-sm md:text-base ${
                 modifier > 0
@@ -225,10 +225,10 @@ export const DeathDiceRitualStage: React.FC<DeathDiceRitualStageProps> = ({
               }`}
             >
               {modifier > 0
-                ? '🔥 +1 แต้มครามปุส!'
+                ? 'ข้าได้เพิ่ม 1 แต้ม~'
                 : modifier < 0
-                ? '❄️ -1 แต้มครามปุส!'
-                : '⚖️ มนต์หักล้างกัน!'}
+                ? 'ข้าโดนลด 1 แต้ม!'
+                : 'เท่ากัน แต้มเท่าเดิม'}
             </span>
           </div>
         )}
@@ -251,7 +251,7 @@ export const DeathDiceRitualStage: React.FC<DeathDiceRitualStageProps> = ({
             {/* Die 1: Blood Die */}
             <div className="flex flex-col items-center gap-2">
               <span className="text-xs md:text-sm font-black tracking-wide text-[#FCA5A5]">
-                🩸 เต๋าโลหิต (1–3)
+                🩸 เต๋าเลือด
               </span>
               <Dice3DCube
                 value={beat >= 1 ? die1 : null}
@@ -268,7 +268,7 @@ export const DeathDiceRitualStage: React.FC<DeathDiceRitualStageProps> = ({
             {/* Die 2: Illusion Die */}
             <div className="flex flex-col items-center gap-2">
               <span className="text-xs md:text-sm font-black tracking-wide text-[#D8B4FE]">
-                🔮 เต๋ามายา (0–💀4)
+                🔮 เต๋าลวงตา
               </span>
               <Dice3DCube
                 value={die2DisplayedValue}
@@ -306,27 +306,27 @@ export const DeathDiceRitualStage: React.FC<DeathDiceRitualStageProps> = ({
           <div className="min-h-[2.2rem] flex items-center justify-center">
             {!isRevealed ? (
               <span className="text-base md:text-xl font-black text-[#F6C76A] animate-pulse">
-                🔒 รอทุกทีมทอย &amp; ทีมนอกลานร่ายมนต์ให้ครบก่อนปลดโซ่เต๋าครามปุส...
+                พวกเจ้าทอยกันก่อนเลย เดี๋ยวข้าทอยทีหลัง~
               </span>
             ) : beat === 0.5 ? (
               <span className="text-lg md:text-2xl font-black text-[#F6C76A] transition-opacity duration-300">
-                🔓 เปิดผลเต๋าผู้เล่นทุกทีมแล้ว! เตรียมปลดโซ่เต๋า Krampus...
+                ได้แค่นี้เองเหรอ? ตาข้าบ้างล่ะ~
               </span>
             ) : beat === 2 ? (
               <span className="text-lg md:text-2xl font-black text-[#D8B4FE] transition-opacity duration-300">
-                🔮 ควันมายากำลังปกคลุมเต๋าลูกที่ 2...
+                แน่ใจนะว่าเห็นแต้มนั้นจริง ๆ...
               </span>
             ) : beat === 2.5 && die2 === 4 ? (
               <span className="text-xl md:text-3xl font-black text-[#FB7185] drop-shadow-[0_0_24px_rgba(251,113,133,0.85)]">
-                🔮 มนต์มายา! กลายเป็น 💀4!
+                หลอกเล่นน่ะ จริง ๆ แล้วได้ 4 ต่างหาก~
               </span>
             ) : beat === 2.5 && die2 === 0 ? (
               <span className="text-xl md:text-3xl font-black text-[#7DD3FC] drop-shadow-[0_0_24px_rgba(125,211,252,0.85)]">
-                ✨ มนต์เสื่อม! แต้มแตกเหลือ 0!
+                อ้าว... เหลือ 0 ซะงั้น!
               </span>
             ) : isKrampusCritical ? (
               <span className="text-xl md:text-3xl font-black text-[#FDE047] drop-shadow-[0_0_24px_rgba(253,224,71,0.85)]">
-                💀 KRAMPUS CRITICAL! ({finalTotal} แต้ม ทะลุเพดาน!)
+                💀 ข้าได้ตั้ง {finalTotal} แต้ม ไม่มีใครรอดหรอก~
               </span>
             ) : null}
           </div>
@@ -402,20 +402,20 @@ export const DeathDiceRitualStage: React.FC<DeathDiceRitualStageProps> = ({
                 <div className="min-h-[2rem] flex items-center justify-center">
                   {won ? (
                     <span className="px-4 py-1 rounded-full bg-emerald-500/90 text-slate-950 font-black text-base md:text-lg shadow-[0_0_22px_rgba(52,211,153,0.85)]">
-                      ✨ รอด! +150 ฿
+                      ✨ รอด! ได้ 150 ฿
                     </span>
                   ) : lost ? (
                     <span className="px-4 py-1 rounded-full bg-rose-600/95 text-white font-black text-base md:text-lg shadow-[0_0_22px_rgba(225,29,72,0.85)]">
-                      {ts?.isGhost ? '👻 เป็นวิญญาณ!' : '💔 -1 ❤️'}
+                      {ts?.isGhost ? '👻 เป็นวิญญาณแล้ว~' : '💔 เสียหัวใจ 1 ดวง'}
                     </span>
                   ) : roll == null ? (
                     <span className="text-sm md:text-base font-bold text-[#F3E8D2]/75">
-                      ⏳ กำลังทอย...
+                      ยังไม่ทอย...
                     </span>
                   ) : !isUnsealed ? (
-                    <span className="text-sm font-black text-[#F6C76A]">🔒 ปิดแต้มลับจนหมดเวลา</span>
+                    <span className="text-sm font-black text-[#F6C76A]">เดี๋ยวค่อยเปิดพร้อมกัน</span>
                   ) : (
-                    <span className="text-sm font-black text-[#FFE28A]">🎲 เปิดแต้ม: {roll}</span>
+                    <span className="text-sm font-black text-[#FFE28A]">🎲 ได้ {roll} แต้ม</span>
                   )}
                 </div>
               </div>

@@ -152,7 +152,7 @@ export const Game1SummaryStage: React.FC<Game1SummaryStageProps> = ({ round, tea
       {/* Top Header */}
       <div className="relative z-10 text-center space-y-1.5 pt-2">
         <div className="text-sm md:text-lg font-black text-[#F6C76A] tracking-widest uppercase">
-          ห้อง 1 · โถงประตู 12 บาน · จบข้อที่ {qNum}/3
+          ปิดประตูก่อน ข้าจะนับศพ
         </div>
         <h2
           className="font-black text-3xl md:text-5xl text-[#FFF6EA]"
@@ -166,7 +166,7 @@ export const Game1SummaryStage: React.FC<Game1SummaryStageProps> = ({ round, tea
               : 'ใครรอดจากห้องแรกบ้าง?'
             : round.pollMineTrapExhausted
             ? '💥 โดนกับดักครบ 7 บาน ข้าริบทีมละ 200 ฿'
-            : `ใครรวย ใครไฟใกล้หมด? จบข้อที่ ${qNum}`}
+            : 'ใครรวย ใครไฟใกล้หมดน้า~'}
         </h2>
       </div>
 
@@ -191,7 +191,7 @@ export const Game1SummaryStage: React.FC<Game1SummaryStageProps> = ({ round, tea
             >
               {isWinner && (
                 <span className="px-4 py-1 rounded-full bg-[#F6C76A] text-[#120D0D] font-black text-sm md:text-base shadow-lg animate-bounce whitespace-nowrap">
-                  👑 ชนะห้อง 1
+                  👑 รอดจากโถงนี้ไปได้
                 </span>
               )}
               <img

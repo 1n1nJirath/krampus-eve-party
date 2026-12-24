@@ -1,3 +1,4 @@
+import { ROOM2_PART_NAMES, ROOM3, getRoom1Label } from '../logic/stageNames';
 import React from 'react';
 import { Play } from 'lucide-react';
 import { RoundConfig } from '../types/game';
@@ -32,7 +33,7 @@ const SLIDE_SPECS: Record<
   BoxlessRuleSlideSpec
 > = {
   'POLL_MINE:SUB1_SURVIVAL': {
-    breadcrumb: 'ห้อง 1 · ข้อแรก',
+    breadcrumb: getRoom1Label(1),
     title: 'โถงประตู 12 บาน',
     subtitle: 'คนส่วนใหญ่ตอบอะไรกันนะ? หา 5 อันดับแรกให้เจอสิ~',
     krampusQuote: 'หลังประตูบางบานมีเงิน บางบานมี... ลองเปิดดูสิ~',
@@ -51,7 +52,7 @@ const SLIDE_SPECS: Record<
     ],
   },
   'POLL_MINE:SUB2_SNAKE_DRAFT': {
-    breadcrumb: 'ห้อง 1 · ข้อสอง',
+    breadcrumb: getRoom1Label(2),
     title: 'โถงประตู 12 บาน',
     subtitle: 'คราวนี้หาอันดับ 3 ถึง 7 นะ~',
     krampusQuote: 'ที่หนึ่งก็เป็นกับดักได้นะ~',
@@ -70,7 +71,7 @@ const SLIDE_SPECS: Record<
     ],
   },
   'POLL_MINE:SUB3_POLARITY': {
-    breadcrumb: 'ห้อง 1 · รอบตัดสิน',
+    breadcrumb: getRoom1Label(3),
     title: 'โถงประตู 12 บาน',
     subtitle: 'รอบนี้ต้องเปิดเรียงจากอันดับ 12 ห้ามข้าม!',
     krampusQuote: 'ไฟหมดรอบนี้ ข้าไม่รับเงินแล้วนะ~',
@@ -89,7 +90,7 @@ const SLIDE_SPECS: Record<
     ],
   },
   'TIMEJINX:CHRONO_SUB1_CLASSIC': {
-    breadcrumb: 'ห้อง 2 · รอบแรก',
+    breadcrumb: ROOM2_PART_NAMES.CHRONO_SUB1_CLASSIC,
     title: 'โรงหนังย้อนเวลา',
     krampusQuote: 'จำได้ไหมว่าเรื่องนี้เกิดปีไหน~',
     bgArt: MANOR_ASSETS.backgrounds.game2Cinema,
@@ -106,7 +107,7 @@ const SLIDE_SPECS: Record<
     ],
   },
   'TIMEJINX:CHRONO_SUB2_TRAP': {
-    breadcrumb: 'ห้อง 2 · รอบกับดัก',
+    breadcrumb: ROOM2_PART_NAMES.CHRONO_SUB2_TRAP,
     title: 'โรงหนังย้อนเวลา',
     subtitle: 'รอบนี้ปาใส่กันได้ ข้าไม่ห้าม~',
     krampusQuote: 'ใครเคยแค้นใคร เชิญเลย~',
@@ -124,7 +125,7 @@ const SLIDE_SPECS: Record<
     ],
   },
   'TIMEJINX:CHRONO_SUB3_FAST_FINGER': {
-    breadcrumb: 'ห้อง 2 · รอบเก้าอี้',
+    breadcrumb: ROOM2_PART_NAMES.CHRONO_SUB3_FAST_FINGER,
     title: 'โรงหนังย้อนเวลา',
     subtitle: 'วางมือถือซะ รอบนี้ข้าจะให้วิ่ง~',
     krampusQuote: 'ใครขาสั้น ข้าขอโทษล่วงหน้านะ~',
@@ -141,7 +142,7 @@ const SLIDE_SPECS: Record<
     ],
   },
   'QUIXORT:MAIN': {
-    breadcrumb: 'ห้อง 3',
+    breadcrumb: ROOM3,
     title: 'โรงงานของเล่น',
     subtitle: 'ของเล่นข้าปนกันหมดแล้ว เรียงให้ข้าทีสิ~',
     krampusQuote: 'พลาดเยอะ ระวังโดนสาปนะ~',

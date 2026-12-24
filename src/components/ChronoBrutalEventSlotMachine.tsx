@@ -1,3 +1,4 @@
+import { ROOM2_PART_NAMES } from '../logic/stageNames';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CHRONO_BRUTAL_EVENTS,
@@ -195,7 +196,7 @@ export const ChronoBrutalEventSlotMachine: React.FC<ChronoBrutalEventSlotMachine
     <div className="relative flex-1 min-h-0 w-full max-w-full h-full flex flex-col items-center justify-center px-4 sm:px-14 md:px-16 py-3 select-none overflow-hidden box-border">
       {/* Subtle Top-Left Stage Eyebrow */}
       <div className="absolute top-3 left-5 text-xs md:text-sm font-bold text-[#E7BE6A] tracking-wide">
-        ห้อง 2 · รอบกับดัก
+        {ROOM2_PART_NAMES.CHRONO_SUB2_TRAP}
       </div>
 
       {/* FULLSCREEN CENTERPIECE SLOT MACHINE CABINET (Matching Reference Image 4, Bounded Inside Viewport) */}

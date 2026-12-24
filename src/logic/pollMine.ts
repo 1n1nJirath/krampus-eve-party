@@ -1,3 +1,4 @@
+import { getRoom1Label } from './stageNames';
 import { TEAM_ORDER } from '../data/initialData';
 import {
   ChoiceOption,
@@ -222,11 +223,7 @@ export function startPollMineQuestion(
     eightDoorsSubRound: subRound,
     title:
       meta?.title ||
-      (questionNumber === 1
-        ? 'ห้อง 1 · ข้อแรก'
-        : questionNumber === 2
-        ? 'ห้อง 1 · ข้อสอง'
-        : 'ห้อง 1 · รอบตัดสิน'),
+      getRoom1Label(questionNumber),
     subtitle:
       questionNumber === 3
         ? 'เปิดอันดับ 12 ให้เจอก่อน แล้วค่อยหา 11, 10, 9 ต่อไปเรื่อย ๆ'
@@ -901,7 +898,7 @@ export function buildSavedPresetFromRound(
     gameStage: 'POLL_MINE',
     inputMode: 'MODE_A_CHOICE',
     eightDoorsSubRound: sub,
-    title: round.title || existingPreset?.title || 'ห้อง 1 · โถงประตู 12 บาน',
+    title: round.title || existingPreset?.title || getRoom1Label(1),
     subtitle: round.subtitle || existingPreset?.subtitle || '',
     questionText: round.questionText || existingPreset?.questionText || '',
     choiceCount: count,

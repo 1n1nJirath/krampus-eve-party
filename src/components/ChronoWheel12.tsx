@@ -1,3 +1,4 @@
+import { ROOM2_PART_NAMES } from '../logic/stageNames';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CHRONO_WHEEL_WEDGES,
@@ -417,7 +418,7 @@ export const ChronoWheel12: React.FC<ChronoWheel12Props> = ({
         <div className="flex flex-wrap items-end justify-between w-full gap-3 pl-1">
           <div>
             <div className="text-xs md:text-sm font-bold tracking-wide text-[#E7BE6A]">
-              ห้อง 2 · รอบกับดัก
+              {ROOM2_PART_NAMES.CHRONO_SUB2_TRAP}
             </div>
             <h2 className="text-3xl md:text-4xl lg:text-[42px] font-black text-[#FFF8EE] leading-tight tracking-tight drop-shadow-[0_2px_10px_rgba(0,0,0,0.65)]">
               วงล้อกับดัก

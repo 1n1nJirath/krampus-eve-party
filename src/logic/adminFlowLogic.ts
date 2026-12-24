@@ -1,3 +1,4 @@
+import { ROOM2_PART_NAMES, ROOM3, ROOM4, ROOM4_MINIGAME, STAIRS_LABEL, getRoom1Label } from './stageNames';
 import {
   DOOR_LABELS,
   getActiveTeamIds,
@@ -378,7 +379,7 @@ export function getPlayerRulesForRound(round: RoundConfig): PlayerRulesSpec {
     const sub = round.eightDoorsSubRound || 'SUB1_SURVIVAL';
     if (sub === 'SUB3_POLARITY') {
       return {
-        badge: 'ห้อง 1 · รอบตัดสิน',
+        badge: getRoom1Label(3),
         title: 'รอบตัดสิน! ไฟหมดคือตาย~',
         goal: 'เปิดอันดับ 12 ให้เจอก่อน แล้วค่อยหา 11, 10, 9 ต่อไปเรื่อย ๆ ห้ามข้าม',
         howToPlay: [
@@ -392,7 +393,7 @@ export function getPlayerRulesForRound(round: RoundConfig): PlayerRulesSpec {
     }
     if (sub === 'SUB2_SNAKE_DRAFT' || sub === 'SUB2_AUCTION' || sub === 'SUB2_DOOR_AND_BET') {
       return {
-        badge: 'ห้อง 1 · ข้อสอง',
+        badge: getRoom1Label(2),
         title: 'ที่หนึ่งก็เป็นกับดักได้นะ~',
         goal: 'คราวนี้หาอันดับ 3 ถึง 7 ให้เจอ เจอบานไหน ข้าให้ 200 ฿ แถมไฟอีก 1 ดวง',
         howToPlay: [
@@ -405,7 +406,7 @@ export function getPlayerRulesForRound(round: RoundConfig): PlayerRulesSpec {
       };
     }
     return {
-      badge: 'ห้อง 1 · ข้อแรก',
+      badge: getRoom1Label(1),
       title: 'คนส่วนใหญ่ตอบอะไรกันนะ?',
       goal: 'หา 5 คำตอบที่คนตอบเยอะที่สุดให้เจอ เจอบานไหน ข้าให้ 200 ฿ แถมไฟอีก 1 ดวง',
       howToPlay: [
@@ -422,7 +423,7 @@ export function getPlayerRulesForRound(round: RoundConfig): PlayerRulesSpec {
     const sub = round.chronoSubRound || 'CHRONO_SUB1_CLASSIC';
     if (sub === 'CHRONO_SUB3_FAST_FINGER') {
       return {
-        badge: 'ห้อง 2 · รอบเก้าอี้',
+        badge: ROOM2_PART_NAMES.CHRONO_SUB3_FAST_FINGER,
         title: 'วางมือถือซะ รอบนี้ข้าจะให้วิ่ง~',
         goal: 'ส่งคนไปนั่งเก้าอี้ที่ตรงกับคำตอบ ทีมละ 1 ตัว ตรงเป๊ะได้ 1,000 ฿ พลาดไม่เกิน 2 ได้ 400 ฿',
         howToPlay: [
@@ -434,7 +435,7 @@ export function getPlayerRulesForRound(round: RoundConfig): PlayerRulesSpec {
     }
     if (sub === 'CHRONO_SUB2_TRAP') {
       return {
-        badge: 'ห้อง 2 · รอบกับดัก',
+        badge: ROOM2_PART_NAMES.CHRONO_SUB2_TRAP,
         title: 'ใครเคยแค้นใคร เชิญเลย~',
         goal: 'ปากับดักใส่ทีมอื่นให้ทายยาก แล้วทายของตัวเองให้แม่น ตรงเป๊ะได้ 600 ฿ พลาด 1 ได้ 300 ฿',
         howToPlay: [
@@ -446,7 +447,7 @@ export function getPlayerRulesForRound(round: RoundConfig): PlayerRulesSpec {
       };
     }
     return {
-      badge: 'ห้อง 2 · รอบแรก',
+      badge: ROOM2_PART_NAMES.CHRONO_SUB1_CLASSIC,
       title: 'จำได้ไหมว่าเรื่องนี้เกิดปีไหน?',
       goal: 'ดูเรื่องบนจอแล้วเดาคำตอบให้ใกล้ที่สุด ตรงเป๊ะ ข้าให้เลย 600 ฿',
       howToPlay: [
@@ -459,7 +460,7 @@ export function getPlayerRulesForRound(round: RoundConfig): PlayerRulesSpec {
 
   if (round.gameStage === 'QUIXORT') {
     return {
-      badge: 'ห้อง 3 · โรงงานของเล่น',
+      badge: ROOM3,
       title: 'ของเล่นข้าปนกันหมดแล้ว~',
       goal: 'เรียงของ 12 ชิ้นให้ถูกลำดับ ข้ามีให้ 600 ฿ ผิดช่องหนึ่งข้าหัก 50 ฿ ไม่ผิดเลย ข้าแถมให้อีก 200 ฿',
       howToPlay: [
@@ -485,25 +486,25 @@ export function getPlayerRulesForRound(round: RoundConfig): PlayerRulesSpec {
 
     if (isSplitOrSteal) {
       return {
-        badge: 'เกม 4.1 • มินิเกมแบ่งหรือแย่ง (Split or Steal)',
-        title: '🤝 แบ่งหรือแย่ง (Split or Steal · 2–4 ทีม)',
-        goal: 'ทีมบนลานประหารเลือกจับมือ SPLIT หรือหักหลัง STEAL ชิงกองกลาง 300 ฿ เพื่อเอาชีวิตรอด!',
+        badge: ROOM4_MINIGAME,
+        title: '🤝 แบ่ง หรือ แย่ง',
+        goal: 'มีเงินกองกลาง 300 ฿ ทีมบนลานแอบเลือกว่าจะแบ่งหรือจะแย่ง',
         howToPlay: [
-          'ทุกคนเลือก SPLIT (แบ่ง): รอดทั้งหมด (0 ❤️) และแบ่งกองกลาง 300 ฿ (2 ทีม = +150 ฿/ทีม · 3–4 ทีม = +100 ฿/ทีม)',
-          'มีคนเลือก STEAL แค่ 1 ทีม: คนหักหลังคนเดียวรอดและเหมา +300 ฿! ส่วนทีมที่เลือก SPLIT โดนหักหลังเสีย -1 ❤️',
-          'มีคนเลือก STEAL ตั้งแต่ 2 ทีมขึ้นไป: กองกลางแตก! แพ้ยกแผง 0 ฿ และเสีย -1 ❤️ ทุกคน (ทั้งคน Steal และคน Split)',
-          'ทีมนอกลาน/วิญญาณทายผลล่วงหน้าถูก รับ +100 ฿',
+          'แบ่งกันทุกทีม รอดหมด ถ้ามี 2 ทีมได้ทีมละ 150 ฿ มากกว่านั้นได้ทีมละ 100 ฿',
+          'แย่งอยู่ทีมเดียว เอาไปเลย 300 ฿ ส่วนทีมที่แบ่ง เสียหัวใจ 1 ดวง',
+          'แย่งพร้อมกัน 2 ทีมขึ้นไป ไม่มีใครได้เงิน และเสียหัวใจกันทุกทีมบนลาน',
+          'ทีมที่รอดกับวิญญาณ ทายผลได้ ทายถูก ข้าให้ 100 ฿',
         ],
-        penalty: 'หากโดนหักหลัง, ชนกัน 2+ STEAL, หรือไม่กดยืนยันในเวลา: ได้ 0 ฿ และเสีย -1 ❤️ ทันที!',
+        penalty: 'หมดเวลาแล้วยังไม่เลือก เสียหัวใจ 1 ดวงนะ~',
       };
     }
 
     return {
-      badge: isP2 ? 'เกม 4.2 • บันไดสู่บัลลังก์ 25 ขั้น' : 'ห้อง 4 · ลานประหาร',
+      badge: isP2 ? STAIRS_LABEL : ROOM4,
       title: isP2 ? 'The Final Escape (เลือกเฉพาะข้อที่ใช่)' : 'ตอบผิดเมื่อไหร่ ลงมาเล่นกับข้านะ~',
       goal: isP2
         ? 'ทีมร่างมีชีวิตที่ไต่ถึงขั้นที่ 25 ก่อนคว้าแชมป์!'
-        : 'เอาชีวิตให้รอด 5 รอบ รักษาหัวใจไว้ให้ดี ข้าให้มาทีมละ 3 ดวง ใครติดคำสาปจากห้อง 3 เหลือ 2 ดวง',
+        : 'เอาชีวิตให้รอด 5 รอบ รักษาหัวใจไว้ให้ดี ข้าให้มาทีมละ 3 ดวง ใครติดคำสาปจากโรงงานของเล่น เหลือ 2 ดวง',
       howToPlay: isP2
         ? [
             'แตะเลือกเฉพาะข้อที่ใช่ (ไม่เลือกเลยก็กดยืนยันได้) · ตัดสินใจถูกข้อละ +1 ขั้น',

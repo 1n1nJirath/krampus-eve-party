@@ -1,3 +1,4 @@
+import { ROOM4_MINIGAME } from '../logic/stageNames';
 import React from 'react';
 import { Team, TeamId } from '../types/game';
 import { ChaliceVisualVariant, GothicWineChalice } from './GothicWineChalice';
@@ -90,14 +91,14 @@ export const PoisonedWineTable: React.FC<PoisonedWineTableProps> = ({
       {/* Floating Boxless Header */}
       <div className="relative z-20 text-center space-y-1 shrink-0">
         <div className="text-xs md:text-sm font-mono font-black text-[#F6C76A] tracking-widest uppercase">
-          โต๊ะเลี้ยงไวน์อาบยาพิษ · THE POISONED BANQUET
+          {ROOM4_MINIGAME} · ถ้วยยาพิษ
         </div>
         <h3 className="font-manor-display text-3xl md:text-5xl font-bold text-[#FFF6EA]">
-          {isRevealed ? 'เฉลยแก้วไวน์ต้องคำสาป!' : 'เลือกแก้ว 1–4 เพื่อเอาชีวิตรอด'}
+          {isRevealed ? 'แก้วไหนมียาพิษน้า...' : 'แก้วไหนดีน้า ดื่มให้ดีล่ะ~'}
         </h3>
         {!isRevealed && (
           <div className="inline-flex items-center gap-2 px-4 py-1 rounded-full bg-black/55 border border-[#F6C76A]/45 text-xs md:text-sm font-black text-[#F6C76A]">
-            <span>🔒 ยืนยันแก้วแล้ว {lockedDrinkerCount} ทีม · ซ่อนตัวเลือกไว้จนกว่าจะหมดเวลา!</span>
+            <span>ดื่มไปแล้ว {lockedDrinkerCount} ทีม แก้วไหน ข้ายังไม่บอก</span>
           </div>
         )}
       </div>
@@ -234,7 +235,7 @@ export const PoisonedWineTable: React.FC<PoisonedWineTableProps> = ({
                             : 'bg-amber-950/85 text-[#FDE68A] drop-shadow-[0_0_14px_rgba(246,199,106,0.8)]'
                         }`}
                       >
-                        {isPoison ? '☠️ ยาพิษ! -1 ❤️' : '✨ ปลอดภัย! +150 ฿'}
+                        {isPoison ? '☠️ ยาพิษ! เสียหัวใจ 1 ดวง' : '✨ รอด! ได้ 150 ฿'}
                       </div>
                     ) : (
                       <div
@@ -244,7 +245,7 @@ export const PoisonedWineTable: React.FC<PoisonedWineTableProps> = ({
                             : 'bg-[#1C1116]/75 text-[#E6D8C6]/75 border border-[#C89D54]/30'
                         }`}
                       >
-                        {isPoison ? '☠️ ยาพิษ · ไม่มีทีมเลือก' : 'ปลอดภัย · ไม่มีทีมเลือก'}
+                        {isPoison ? '☠️ ยาพิษ แต่ไม่มีใครดื่ม' : 'ไม่มีพิษ แต่ไม่มีใครดื่ม'}
                       </div>
                     )
                   ) : null}

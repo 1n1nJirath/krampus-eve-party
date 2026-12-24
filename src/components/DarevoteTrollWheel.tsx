@@ -283,13 +283,13 @@ export const DarevoteTrollWheel: React.FC<DarevoteTrollWheelProps> = ({
             </div>
             <div className={`${isLarge ? 'text-xl md:text-3xl' : 'text-sm'} font-black text-[#F6C76A]`}>
               {resolvedSlice.result === 'SURVIVE'
-                ? '💚 รอดชีวิต! (+150 ฿ · 0 ❤️)'
-                : '💀 โดนประหาร! (-1 ❤️)'}
+                ? '💚 รอด! ได้ 150 ฿'
+                : '💀 โดนประหาร! เสียหัวใจ 1 ดวง'}
             </div>
           </>
         ) : spinning ? (
           <div className="text-xl md:text-3xl font-black text-[#F6C76A] animate-pulse">
-            🎡 กงล้อครามปุสกำลังหมุนชี้ชะตา...
+            จะรอดหรือไม่รอดน้า...
           </div>
         ) : canSpin ? (
           <button
@@ -297,11 +297,11 @@ export const DarevoteTrollWheel: React.FC<DarevoteTrollWheelProps> = ({
             onClick={handleLocalSpin}
             className="min-h-[48px] px-6 py-2.5 rounded-full bg-[#C89D54] hover:bg-[#F6C76A] text-[#120D0D] font-black text-base shadow-xl cursor-pointer"
           >
-            🎡 หมุนวงล้อชี้ชะตา!
+            🎡 หมุนเลย!
           </button>
         ) : (
           <div className="text-lg md:text-2xl font-bold text-[#F3E8D2]/90">
-            ⏳ รอ Admin กดหมุนกงล้อวัดดวงชี้ชะตา!
+            เดี๋ยวข้าหมุนให้ ใจเย็น ๆ~
           </div>
         )}
       </div>

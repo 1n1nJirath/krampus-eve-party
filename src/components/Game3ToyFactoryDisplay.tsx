@@ -1,3 +1,4 @@
+import { getRoom3Label } from '../logic/stageNames';
 import React, { useEffect, useRef, useState } from 'react';
 import { RoundConfig, Team, TeamId, ToyFactoryDataset } from '../types/game';
 import { TEAM_ORDER } from '../data/initialData';
@@ -330,11 +331,7 @@ export const Game3ToyFactoryDisplay: React.FC<Game3ToyFactoryDisplayProps> = ({
           >
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm xl:text-lg font-extrabold tracking-wide">
               <div>
-                <span className="text-[#F6C76A]">ห้อง 3 โรงงานของเล่น</span>
-                <span className="text-[#FFF6EA]/60 mx-2">·</span>
-                <span className="text-[#FFF6EA]">
-                  รอบ {tf.roundIndex}/{tf.pairings.length}
-                </span>
+                <span className="text-[#F6C76A]">{getRoom3Label(tf.roundIndex)}</span>
               </div>
               {/* Compact 4-Team Role Mascot Strip */}
               <div className="flex items-center gap-3 text-xs xl:text-sm">
@@ -728,7 +725,7 @@ export const Game3ToyFactoryDisplay: React.FC<Game3ToyFactoryDisplayProps> = ({
               style={{ textShadow: '0 4px 16px rgba(0,0,0,0.95)' }}
             >
               <div className="text-sm xl:text-lg font-black text-[#F6C76A] tracking-widest uppercase">
-                ห้อง 3 โรงงานของเล่น · จบรอบ {tf.roundIndex}/{tf.pairings.length}
+                เลิกกะ ข้าขอตรวจของ
               </div>
               <div
                 className={`text-3xl md:text-5xl font-black ${
