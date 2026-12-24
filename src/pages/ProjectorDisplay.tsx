@@ -1,4 +1,4 @@
-import { FINALE, ROOM2_PART_NAMES, getRoom4Label } from '../logic/stageNames';
+import { FINALE, getRoom4Label } from '../logic/stageNames';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import confetti from 'canvas-confetti';
 import {
@@ -31,17 +31,12 @@ import {
   CURSE_CATALOG,
   TEAM_ORDER,
   getActiveTeamIds,
-  getChronoNetTraps,
-  getChronoSliderStep,
-  getChronoTrapsReceived,
-  scoreChronoTeam,
 } from '../data/initialData';
 import { getQuestionsForMode } from '../logic/questionModeLogic';
 import {
   computeFinaleSharedRanking,
   computeSharedTeamsRanking,
   getDisplayTeamLabel,
-  getNormalizedChairAssignments,
   scoreGame13ChairAssignment,
 } from '../logic/adminFlowLogic';
 import { LobbyGateDisplay } from '../components/display/LobbyGateDisplay';
@@ -67,7 +62,7 @@ import { ChronoWheel12 } from '../components/ChronoWheel12';
 import { ChronoBrutalEventSlotMachine } from '../components/ChronoBrutalEventSlotMachine';
 import { Game2CinemaDisplay } from '../components/Game2CinemaDisplay';
 import { Game22EventExplainStage } from '../components/Game22EventExplainStage';
-import { Game22TrapPlacementDisplay } from '../components/Game22TrapPlacementDisplay';
+import { Game22PreThrowDisplay, Game22TrapPlacementDisplay } from '../components/Game22TrapPlacementDisplay';
 import { Game23ChairsDisplay } from '../components/Game23ChairsDisplay';
 import { Game3ToyFactoryDisplay } from '../components/Game3ToyFactoryDisplay';
 import { getToyFactoryPrepSeconds } from '../logic/toyFactoryLogic';
@@ -85,12 +80,6 @@ import { AmidakujiBoard } from '../components/AmidakujiBoard';
 import { GAME4_ASSETS } from '../config/game4Assets';
 import { MANOR_ASSETS } from '../config/manorAssets';
 import { KRAMPUS_SPRITES, KrampusPose, resolveKrampusWithUrgency } from '../utils/krampusSprites';
-import {
-  calculateOfflineChronoScores,
-  CHRONO_WHEEL_WEDGES,
-  getChronoBrutalEventMeta,
-  getDeterministicLockedParity,
-} from '../logic/chronoLogic';
 import { useScreenWakeLock } from '../utils/useScreenWakeLock';
 import { DisplayMode, GameStage, TeamId } from '../types/game';
 
@@ -764,6 +753,8 @@ export const ProjectorDisplay: React.FC = () => {
         !isGame2CinemaAuditorium &&
         !isEightDoorsGame &&
         !isGame23ChairsAuditorium &&
+        !isGame22Event &&
+        !(isGame22SpinWheel && round.isDemoOpen) &&
         !isGame22TrapPlacement &&
         !isGame22TacticalReveal &&
         !isGame3ToyConveyor &&
@@ -1820,66 +1811,34 @@ export const ProjectorDisplay: React.FC = () => {
               />
             );
           }
-          const chronoSub = round.chronoSubRound || 'CHRONO_SUB1_CLASSIC';
           const chronoPhase = round.chronoPhase || 'YEAR_GUESS';
-          const minY = round.yearMin ?? (round.yearUnit === 'BE' ? 2520 : 1980);
-          const maxY = round.yearMax ?? (round.yearUnit === 'BE' ? 2569 : 2026);
-          const unitLabel = '';
-          const span = Math.max(1, maxY - minY);
-          const targetPct = Math.min(100, Math.max(0, ((round.targetYear - minY) / span) * 100));
-          const isRevealed = round.status === 'REVEALED';
+          if (chronoPhase === 'PRE_TRAP_WARNING') {
+            return <Game22PreThrowDisplay round={round} teams={teams} />;
+          }
+          if (chronoPhase === 'GAME2_2_TACTICAL_ALLOCATE' || chronoPhase === 'TRAP_PLACEMENT') {
+            return (
+              <Game22TrapPlacementDisplay
+                round={round}
+                teams={teams}
+                submissions={submissions}
+                getAuthoritativeNow={getAuthoritativeNow}
+              />
+            );
+          }
+          if (chronoPhase === 'GAME2_2_TACTICAL_REVEAL') {
+            return <ChronoTacticalRevealBoard round={round} teams={teams} />;
+          }
 
-          const activeTeams = getActiveTeamIds(teams);
+          // The wheel and the event draw
           const spinOrder =
             round.chronoSpinOrder && round.chronoSpinOrder.length > 0
               ? round.chronoSpinOrder
-              : activeTeams;
-          const spinIdx = round.chronoSpinIndex ?? 0;
-          const currentSpinTid: TeamId | null =
-            spinIdx < spinOrder.length ? spinOrder[spinIdx] : null;
-          const activeBrutalEvent = getChronoBrutalEventMeta(round.chronoActiveEvent);
-
-          let maxDiff = 0;
-          for (const tid of TEAM_ORDER) {
-            const s = submissions[tid];
-            if (!s) continue;
-            const d = Math.abs(Number(s.value) - round.targetYear);
-            if (d > maxDiff) maxDiff = d;
-          }
-
-          const allYears: number[] = [];
-          if (chronoSub === 'CHRONO_SUB3_FAST_FINGER') {
-            for (let y = minY; y <= maxY; y++) allYears.push(y);
-          }
+              : getActiveTeamIds(teams);
+          const currentSpinTid: TeamId | null = spinOrder[round.chronoSpinIndex ?? 0] ?? null;
 
           return (
           <div className="flex-1 min-h-0 w-full max-w-full h-full flex flex-col justify-between gap-4 overflow-x-hidden box-border">
-            {/* A. GAME 2.2 PHASE 1: FULL-BLEED EVENT EXPLANATION ("ห้อง 2.2 · อธิบายผลสล็อต") OR FULL-VIEWPORT 12-WEDGE WHEEL */}
-            {chronoSub === 'CHRONO_SUB2_TRAP' && chronoPhase === 'SPIN_WHEEL' ? (
-              round.isDemoOpen ? (
-                <Game22EventExplainStage
-                  eventId={round.chronoActiveEvent}
-                  interactiveSelector={true}
-                />
-              ) : (
-                <div className="flex-1 min-h-0 w-full h-full flex items-center justify-center overflow-hidden">
-                  <ChronoWheel12
-                    lastSpin={round.chronoLastSpin}
-                    spinStatus={round.chronoSpinStatus}
-                    teams={teams}
-                    currentTurnTeamId={currentSpinTid}
-                    spunWedges={round.chronoSpunWedges}
-                    chronoQuotas={round.chronoQuotas}
-                    chronoShieldInventory={round.chronoShieldInventory}
-                    onTriggerSpin={(tid) => spinChronoWheel(tid)}
-                    onSettleSpin={settleChronoWheelSpin}
-                    displayMode={effectiveDisplayMode}
-                    isDemoOpen={Boolean(round.isDemoOpen)}
-                  />
-                </div>
-              )
-            ) : chronoSub === 'CHRONO_SUB2_TRAP' && chronoPhase === 'GAME2_2_EVENT' ? (
-              /* B. GAME 2.2 PHASE 2: VERTICAL SLOT MACHINE REEL ANIMATION FOR BRUTAL EVENTS */
+            {chronoPhase === 'GAME2_2_EVENT' ? (
               <ChronoBrutalEventSlotMachine
                 activeEventId={round.chronoActiveEvent}
                 drawnAt={round.chronoEventDrawnAt}
@@ -1890,567 +1849,24 @@ export const ProjectorDisplay: React.FC = () => {
                 round={round}
                 teams={teams}
               />
-            ) : chronoSub === 'CHRONO_SUB2_TRAP' &&
-              chronoPhase === 'PRE_TRAP_WARNING' ? (() => {
-              const activeEv = getChronoBrutalEventMeta(round.chronoActiveEvent);
-              return (
-                <div className="w-full h-screen max-w-[1920px] max-h-[1080px] mx-auto flex flex-col items-center justify-center px-8 text-center overflow-hidden">
-                  <div className="relative w-[94vw] max-w-[1780px] h-[74vh] rounded-2xl bg-[#09080c]/95 border-2 border-[#C89D54]/65 shadow-[0_24px_64px_rgba(0,0,0,0.92)] overflow-hidden flex flex-col items-center justify-center gap-5 px-14">
-                    <div className="pointer-events-none absolute inset-y-0 left-0 w-[4vw] max-w-[72px] bg-[#4B0C16] border-r-2 border-[#C89D54]/45" />
-                    <div className="pointer-events-none absolute inset-y-0 right-0 w-[4vw] max-w-[72px] bg-[#4B0C16] border-l-2 border-[#C89D54]/45" />
-                    <span className="px-6 py-1.5 rounded-full bg-rose-950/90 border-2 border-rose-400/75 text-rose-200 font-black text-lg md:text-xl tracking-wide shadow-lg">
-                      เดี๋ยวได้ปากันแล้ว~
-                    </span>
-                    <h2
-                      className="font-manor-display font-black text-4xl md:text-6xl xl:text-7xl text-[#FFE28A] leading-tight max-w-5xl"
-                      style={{ textShadow: '0 4px 24px rgba(246,199,106,0.5)' }}
-                    >
-                      เล็งไว้หรือยัง ว่าจะปาใส่ใคร?
-                    </h2>
-                    {activeEv && (
-                      <div className="inline-flex items-center gap-2.5 px-5 py-2 rounded-2xl bg-amber-950/75 border border-amber-400/60 text-amber-200 text-lg md:text-xl font-black">
-                        <span>{activeEv.icon}</span>
-                        <span>{activeEv.title}: {activeEv.ruleSummary}</span>
-                      </div>
-                    )}
-                    <div className="flex items-center justify-center gap-4 pt-2">
-                      <img
-                        src={KRAMPUS_SPRITES.hourglass}
-                        alt="Krampus Warning"
-                        className="h-28 md:h-36 w-auto object-contain drop-shadow-[0_10px_22px_rgba(0,0,0,0.9)]"
-                      />
-                      <div className="text-left space-y-1">
-                        <p className="text-xl md:text-2xl font-bold text-[#F3E8D2]">
-                          จะปาหรือจะยกโล่ ตกลงกันให้ดี เวลามีไม่มากนะ
-                        </p>
-                        <div className="text-base md:text-lg font-semibold text-[#CBD5E1]">
-                          เดี๋ยวข้าให้สัญญาณ แล้วกดบนมือถือได้เลย
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              );
-            })() : chronoSub === 'CHRONO_SUB2_TRAP' &&
-              (chronoPhase === 'GAME2_2_TACTICAL_ALLOCATE' ||
-                chronoPhase === 'TRAP_PLACEMENT') ? (
-              <Game22TrapPlacementDisplay
-                round={round}
-                teams={teams}
-                submissions={submissions}
-                getAuthoritativeNow={getAuthoritativeNow}
-              />
-            ) : chronoSub === 'CHRONO_SUB2_TRAP' &&
-              chronoPhase === 'GAME2_2_TACTICAL_REVEAL' ? (
-              /* C. GAME 2.2 PHASE 4: TWO-COLUMN RAW ATTACK KILL FEED + SHIELD CLASH SUMMARY */
-              <ChronoTacticalRevealBoard
-                round={round}
-                teams={teams}
-                displayMode={effectiveDisplayMode}
-              />
+            ) : round.isDemoOpen ? (
+              <Game22EventExplainStage eventId={round.chronoActiveEvent} interactiveSelector={true} />
             ) : (
-            /* D. VINTAGE CINEMA STAGE ("ห้อง 2 · โรงหนังย้อนเวลา") + SIDE PANEL ("แถบด้านข้าง") — Issues #11, #15 & Zero Overflow */
-            <div className="flex-1 min-h-0 w-full max-w-full flex flex-col xl:flex-row gap-4 overflow-x-hidden box-border">
-              {/* MAIN VINTAGE CINEMA SCREEN */}
-              <div className="flex-1 min-w-0 max-w-full flex flex-col justify-between gap-4 rounded-[2rem] bg-[#120D0D]/90 border-2 border-[#C89D54]/70 shadow-[0_20px_55px_rgba(0,0,0,0.8)] p-4 md:p-5 overflow-hidden box-border">
-                {/* Crimson Velvet Marquee Top Trim */}
-                <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 rounded-2xl bg-gradient-to-r from-[#4A0E17] via-[#661420] to-[#4A0E17] border-2 border-[#C89D54]/80">
-                  <span className="font-manor-display font-black text-sm md:text-base text-[#F6C76A]">
-                    🎬 {ROOM2_PART_NAMES[chronoSub]}
-                    {chronoSub === 'CHRONO_SUB2_TRAP' &&
-                      (chronoPhase === 'TRAP_PLACEMENT' ||
-                      chronoPhase === 'GAME2_2_TACTICAL_ALLOCATE'
-                        ? ' · ปาใส่กันเลย!'
-                        : ' · ทายให้แม่นล่ะ~')}
-                  </span>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="px-3 py-0.5 rounded-full bg-[#120D0D] text-[#F6C76A] font-mono font-bold text-xs border border-[#C89D54]/70">
-                      {unitLabel} {minY} ถึง {maxY}
-                    </span>
-                    {chronoSub === 'CHRONO_SUB2_TRAP' && activeBrutalEvent && (
-                      <span className="px-3 py-0.5 rounded-full bg-[#F3E8D2] text-[#4A0E17] font-black text-xs border border-[#C89D54]">
-                        {activeBrutalEvent.icon} {activeBrutalEvent.title}
-                      </span>
-                    )}
-                  </div>
-                </div>
-
-                {/* High-Contrast Aged Parchment Question Banner (#F3E8D2 / #1E1610) */}
-                {round.questionText &&
-                  !(
-                    chronoSub === 'CHRONO_SUB2_TRAP' &&
-                    (chronoPhase === 'TRAP_PLACEMENT' ||
-                      chronoPhase === 'GAME2_2_TACTICAL_ALLOCATE')
-                  ) && (
-                    <div className="rounded-2xl bg-[#F3E8D2] text-[#1E1610] border-2 border-[#C89D54] px-6 py-4 text-center shadow-inner">
-                      <div className="text-xl md:text-3xl font-black leading-snug">
-                        {round.questionText}
-                      </div>
-                    </div>
-                  )}
-
-              <div className="flex flex-col items-center justify-center py-3 px-4 rounded-2xl bg-[#1A1212] border-2 border-[#C89D54]/50">
-
-              {chronoSub === 'CHRONO_SUB2_TRAP' &&
-              (chronoPhase === 'TRAP_PLACEMENT' ||
-                chronoPhase === 'GAME2_2_TACTICAL_ALLOCATE') ? (
-                <div className="text-center py-2">
-                  <div className="text-3xl md:text-5xl font-black text-amber-300">
-                    จะปาใส่ใคร จะยกโล่กี่ใบ?
-                  </div>
-                  <div className="text-sm md:text-base text-slate-200 mt-1">
-                    โดน 1 ลูกทายได้แค่เลขคู่หรือเลขคี่ 2 ลูกทายได้ทีละ 5 โดน 3 ลูกขึ้นไปทายได้ทีละ 10
-                  </div>
-                </div>
-              ) : chronoSub === 'CHRONO_SUB2_TRAP' &&
-                chronoPhase === 'GAME2_2_TACTICAL_REVEAL' ? (
-                <div className="text-center py-3 space-y-2 w-full max-w-4xl">
-                  <div className="text-3xl md:text-5xl font-black text-amber-300">
-                    ใครโดนบ้างน้า~
-                  </div>
-                  {round.chronoEventLogs && round.chronoEventLogs.length > 0 && (
-                    <div className="rounded-2xl bg-red-950/80 border-2 border-red-400 p-3 text-base md:text-xl font-black text-amber-200 space-y-1">
-                      {round.chronoEventLogs.map((log, idx) => (
-                        <div key={idx}>{log}</div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              ) : chronoSub === 'CHRONO_SUB3_FAST_FINGER' ? (
-                /* Game 2.3: Atmospheric Vintage Chrono Cinema Auditorium (Curved Velvet Seating Arc — Requirement #6) */
-                <div className="relative w-full max-w-full overflow-hidden py-3 px-2 md:px-4 space-y-5 box-border">
-                  {/* Warm Overhead Cinema Spotlight Cones */}
-                  <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-x-0 -top-6 h-56 opacity-55"
-                    style={{
-                      background:
-                        'radial-gradient(ellipse 42% 85% at 22% 0%, rgba(246,199,106,0.34), transparent 72%), radial-gradient(ellipse 46% 90% at 50% 0%, rgba(246,199,106,0.42), transparent 75%), radial-gradient(ellipse 42% 85% at 78% 0%, rgba(246,199,106,0.34), transparent 72%)',
-                    }}
-                  />
-
-                  {/* Ornate Cinema Marquee / Scroll Banner */}
-                  <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 px-4 py-2 rounded-full bg-gradient-to-r from-transparent via-[#4A0E17]/90 to-transparent border-y border-[#C89D54]/70">
-                    <span className="text-xs md:text-sm font-black text-[#F6C76A] tracking-wide">
-                      ⬅️ ซ้ายสุด • {unitLabel} {minY}
-                    </span>
-                    <span className="text-sm md:text-lg font-black text-[#F3E8D2] text-center">
-                      {isRevealed
-                        ? `✨ เฉลยที่นั่งแห่งกาลเวลา: ${unitLabel} ${round.targetYear} ✨`
-                        : round.offlineChairMode === 'anchors_only'
-                        ? '🎬 กะระยะปีแล้ววิ่งไปนั่งเก้าอี้โรงหนัง 1–10 หน้าห้อง!'
-                        : '🎬 เก้าอี้โรงหนังย้อนเวลา 1–10 (ซ้าย ➔ ขวา) — วิ่งไปนั่งปีที่ใช่!'}
-                    </span>
-                    <span className="text-xs md:text-sm font-black text-[#F6C76A] tracking-wide">
-                      {unitLabel} {maxY} • ขวาสุด ➡️
-                    </span>
-                  </div>
-
-                  {/* Curved Semicircular Cinema Seating Arc (10 Velvet Seat Silhouettes) */}
-                  <div className="relative z-10 w-full max-w-full flex items-end justify-between gap-1.5 md:gap-2 pt-8 pb-6 px-1">
-                    {allYears.slice(0, 10).map((yr, idx, arr) => {
-                      const chairNum = idx + 1;
-                      const isFirst = idx === 0;
-                      const isLast = idx === arr.length - 1;
-                      const isAnchor = isFirst || isLast;
-                      const isAnchorsOnly = round.offlineChairMode === 'anchors_only';
-                      const showYearValue = isRevealed || !isAnchorsOnly || isAnchor;
-                      const isTarget = isRevealed && yr === round.targetYear;
-                      const isNearTarget =
-                        isRevealed && !isTarget && Math.abs(yr - round.targetYear) <= 2;
-                      const isDimmed = isRevealed && !isTarget;
-                      const seatedTeamIds = getNormalizedChairAssignments(round)[idx] || [];
-
-                      // Gentle parabolic theatre arc: center seats sit lower, edge seats curve gently upward
-                      const norm = (idx - 4.5) / 4.5; // -1 .. +1
-                      const arcOffsetPx = Math.round((1 - norm * norm) * 20);
-
-                      return (
-                        <div
-                          key={yr}
-                          className="relative flex-1 min-w-0 flex flex-col items-center justify-end transition-all duration-500"
-                          style={{ transform: `translateY(${arcOffsetPx}px)` }}
-                        >
-                          {/* Perched Full-Body Character + Circular Brass Medallion for Seated Teams */}
-                          {seatedTeamIds.length > 0 && (
-                            <div className="flex flex-col items-center -mb-3 z-20">
-                              <img
-                                src={`/art/char-${teams[seatedTeamIds[0]]?.number || 1}.png`}
-                                alt={getDisplayTeamLabel(teams[seatedTeamIds[0]], seatedTeamIds[0])}
-                                className="h-14 md:h-20 w-auto object-contain drop-shadow-[0_6px_14px_rgba(246,199,106,0.6)]"
-                              />
-                              <div className="flex flex-wrap justify-center gap-0.5 -mt-1">
-                                {seatedTeamIds.map((tid) => (
-                                  <span
-                                    key={tid}
-                                    className="w-7 h-7 md:w-8 md:h-8 rounded-full bg-gradient-to-b from-[#F6C76A] to-[#B48439] text-[#1A100C] border-2 border-[#FFF6EA] font-mono font-black text-[10px] md:text-xs flex items-center justify-center shadow-lg"
-                                    title={getDisplayTeamLabel(teams[tid], tid)}
-                                  >
-                                    T{teams[tid]?.number}
-                                  </span>
-                                ))}
-                              </div>
-                            </div>
-                          )}
-
-                          {/* Velvet Cinema Seat Silhouette (Arched Backrest + Brass Decade Crest) */}
-                          <div
-                            className={`relative w-full rounded-t-[2rem] rounded-b-xl pt-3 pb-2.5 px-1 flex flex-col items-center justify-between text-center min-h-[138px] md:min-h-[158px] transition-all duration-500 ${
-                              isTarget
-                                ? 'bg-gradient-to-b from-[#F6C76A] via-[#D99B38] to-[#7A4B12] text-[#1A100C] ring-4 ring-[#FFF6EA] scale-105 shadow-[0_0_40px_rgba(246,199,106,0.9)] z-10'
-                                : isDimmed
-                                ? isNearTarget
-                                  ? 'bg-gradient-to-b from-[#234736] to-[#12261D] text-emerald-200 ring-2 ring-emerald-400/70 opacity-85'
-                                  : 'bg-gradient-to-b from-[#2C151A] to-[#160B0D] text-[#B8A69E] opacity-40'
-                                : isAnchor
-                                ? 'bg-gradient-to-b from-[#7B1826] via-[#53101A] to-[#2B080D] text-[#FFF6EA] ring-2 ring-[#F6C76A] shadow-[0_10px_25px_rgba(0,0,0,0.65)]'
-                                : 'bg-gradient-to-b from-[#631420] via-[#450E16] to-[#26080C] text-[#FFF6EA] ring-1 ring-[#C89D54]/55 shadow-[0_8px_18px_rgba(0,0,0,0.55)]'
-                            }`}
-                          >
-                            {/* Brass Seat Crest Number */}
-                            <div
-                              className={`w-6 h-6 rounded-full flex items-center justify-center font-mono font-black text-[11px] border ${
-                                isTarget
-                                  ? 'bg-[#1A100C] text-[#F6C76A] border-[#1A100C]'
-                                  : 'bg-[#1A0D0F]/80 text-[#F6C76A] border-[#C89D54]/70'
-                              }`}
-                            >
-                              {chairNum}
-                            </div>
-
-                            {/* Year / Mystery Plaque */}
-                            <div className="my-auto py-1">
-                              {showYearValue ? (
-                                <div
-                                  className={`font-mono font-black tracking-tight leading-none ${
-                                    isTarget
-                                      ? 'text-lg md:text-2xl text-[#1A100C]'
-                                      : isAnchor
-                                      ? 'text-lg md:text-2xl text-[#F6C76A]'
-                                      : 'text-base md:text-xl text-[#FFF6EA]'
-                                  }`}
-                                >
-                                  {yr}
-                                </div>
-                              ) : (
-                                <div className="font-mono font-black text-base md:text-lg text-[#C89D54]/70">
-                                  ????
-                                </div>
-                              )}
-                            </div>
-
-                            {/* Subtle Armrest / Outcome Ribbon */}
-                            <div className="w-full pt-1 border-t border-white/15 text-[10px] font-black leading-tight truncate">
-                              {isTarget
-                                ? '🎯 +1,000฿'
-                                : isNearTarget
-                                ? `±${Math.abs(yr - round.targetYear)}ปี +400฿`
-                                : isRevealed
-                                ? `-${Math.min(1000, Math.abs(yr - round.targetYear) * 100)}฿`
-                                : isFirst
-                                ? 'ซ้ายสุด'
-                                : isLast
-                                ? 'ขวาสุด'
-                                : `ที่นั่ง ${chairNum}`}
-                            </div>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              ) : (
-                <div className="w-full max-w-4xl space-y-3">
-                  <div className="text-center">
-                    {isRevealed ? (
-                      <div className="text-5xl md:text-7xl font-mono font-black text-amber-300 drop-shadow-[0_0_25px_rgba(234,179,8,0.6)]">
-                        ✨ {unitLabel} {round.targetYear} ✨
-                      </div>
-                    ) : (
-                      <div className="text-4xl md:text-5xl font-mono font-black text-slate-400 tracking-widest">
-                        {unitLabel} ? ? ? ?
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Animated Chrono Needle Timeline Bar */}
-                  <div className="relative pt-6 pb-2 px-2">
-                    <div className="h-4 rounded-full bg-slate-900 border-2 border-amber-500/50 relative overflow-visible">
-                      {/* Target Needle */}
-                      <div
-                        className={`absolute -top-6 -translate-x-1/2 transition-all duration-1000 ease-out flex flex-col items-center ${
-                          isRevealed ? 'opacity-100 scale-110' : 'opacity-0 scale-75'
-                        }`}
-                        style={{ left: `${targetPct}%` }}
-                      >
-                        <span className="px-2 py-0.5 rounded bg-amber-400 text-black font-mono font-black text-xs border-2 border-black shadow">
-                          {round.targetYear}
-                        </span>
-                        <div className="w-1 h-7 bg-amber-400 shadow-[0_0_12px_#facc15]" />
-                      </div>
-                    </div>
-                    <div className="flex justify-between text-xs font-mono font-bold text-slate-300 mt-1.5">
-                      <span>{unitLabel} {minY}</span>
-                      <span>{unitLabel} {Math.round((minY + maxY) / 2)}</span>
-                      <span>{unitLabel} {maxY}</span>
-                    </div>
-                  </div>
-                </div>
-              )}
+              <div className="flex-1 min-h-0 w-full h-full flex items-center justify-center overflow-hidden">
+                <ChronoWheel12
+                  lastSpin={round.chronoLastSpin}
+                  spinStatus={round.chronoSpinStatus}
+                  teams={teams}
+                  currentTurnTeamId={currentSpinTid}
+                  spunWedges={round.chronoSpunWedges}
+                  chronoQuotas={round.chronoQuotas}
+                  chronoShieldInventory={round.chronoShieldInventory}
+                  onTriggerSpin={(tid) => spinChronoWheel(tid)}
+                  onSettleSpin={settleChronoWheelSpin}
+                  displayMode={effectiveDisplayMode}
+                  isDemoOpen={Boolean(round.isDemoOpen)}
+                />
               </div>
-              </div>
-
-              {/* SIDE PANEL ("แถบด้านข้าง") FOR GAME 2 — Issue #11 */}
-              <aside className="hidden xl:flex w-72 shrink-0 flex-col gap-3 rounded-[2rem] bg-[#1A1112] border-2 border-[#C89D54] p-4 text-[#F3E8D2] shadow-xl">
-                <div className="rounded-xl bg-[#4A0E17] border border-[#C89D54] px-3.5 py-2.5">
-                  <div className="text-[11px] font-black uppercase tracking-wider text-[#E7BE6A]">
-                    ตอนนี้อยู่ที่
-                  </div>
-                  <div className="font-manor-display text-lg font-black text-[#F3E8D2] mt-0.5">
-                    {ROOM2_PART_NAMES[chronoSub]} · ม้วนที่{' '}
-                    {(() => {
-                      const m = String(round.presetId || round.id || '').match(/(\d+)/);
-                      const num = m ? parseInt(m[1], 10) : 1;
-                      return ((num - 1) % 3) + 1;
-                    })()}
-                  </div>
-                </div>
-
-                <div className="rounded-xl bg-[#120D0D]/80 border border-[#C89D54]/40 p-3 space-y-2">
-                  <div className="text-xs font-black text-[#E7BE6A] uppercase tracking-wider">
-                    ใครตอบแล้วบ้าง
-                  </div>
-                  <div className="space-y-1.5">
-                    {TEAM_ORDER.map((tid) => {
-                      const t = teams[tid];
-                      const hasSub = Boolean(submissions[tid]);
-                      return (
-                        <div
-                          key={tid}
-                          className={`flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl border text-xs font-black ${
-                            hasSub
-                              ? 'bg-emerald-950/70 border-emerald-400/70 text-emerald-200'
-                              : 'bg-[#1F1516] border-[#C89D54]/30 text-[#F3E8D2]/85'
-                          }`}
-                        >
-                          <span className="truncate">
-                            {t.icon} {getDisplayTeamLabel(t, tid)}
-                          </span>
-                          <span className="shrink-0 font-mono">
-                            {hasSub ? '✅ ตอบแล้ว' : '⏳ ยังคิดอยู่'}
-                          </span>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                <div className="mt-auto rounded-xl bg-[#F3E8D2] text-[#1E1610] border-2 border-[#C89D54] p-3 space-y-1">
-                  <div className="text-[11px] font-black uppercase text-[#4A0E17]">
-                    ตอนนี้
-                  </div>
-                  <div className="text-xs font-black">
-                    {round.status === 'ACTIVE'
-                      ? '🟢 ตอบได้เลย!'
-                      : round.status === 'REVEALED'
-                      ? '✨ เฉลยแล้ว~'
-                      : round.questionPreviewOpen
-                      ? '👁️ อ่านโจทย์ไปก่อน'
-                      : '🟡 เดี๋ยวเริ่มแล้วนะ'}
-                  </div>
-                  {activeBrutalEvent && (
-                    <div className="pt-1 border-t border-[#C89D54]/50 text-xs font-extrabold text-[#7A1422]">
-                      {activeBrutalEvent.icon} {activeBrutalEvent.title}
-                    </div>
-                  )}
-                </div>
-              </aside>
-            </div>
-            )}
-
-            {/* 4 Team Status Cards (Hidden during Full-Screen SPIN_WHEEL, Slot Machine EVENT, and 2-Column TACTICAL_REVEAL) */}
-            {!(
-              chronoSub === 'CHRONO_SUB2_TRAP' &&
-              (chronoPhase === 'SPIN_WHEEL' ||
-                chronoPhase === 'GAME2_2_EVENT' ||
-                chronoPhase === 'GAME2_2_TACTICAL_REVEAL')
-            ) && (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-              {TEAM_ORDER.map((tid) => {
-                const team = teams[tid];
-                const sub = submissions[tid];
-                const quota = round.chronoQuotas?.[tid] ?? 0;
-                const shieldInv = round.chronoShieldInventory?.[tid] ?? 0;
-                const shield = round.chronoShields?.[tid] ?? 0;
-                const trapsRecv = getChronoTrapsReceived(round, tid);
-                const netTraps = getChronoNetTraps(round, tid);
-                const step = getChronoSliderStep(netTraps);
-                const lockedParity = getDeterministicLockedParity(round, tid);
-                const parityLabel = lockedParity === 'EVEN' ? '🔒 คู่' : '🔒 คี่';
-                const spunIdx = round.chronoSpunWedges?.[tid];
-                const spunWedge =
-                  typeof spunIdx === 'number' ? CHRONO_WHEEL_WEDGES[spunIdx] : null;
-
-                const submittedYear = sub ? Number(sub.value) : null;
-                const scoreRes =
-                  isRevealed && submittedYear !== null && chronoPhase === 'YEAR_GUESS'
-                    ? scoreChronoTeam(round, tid, submittedYear, maxDiff)
-                    : null;
-
-                return (
-                  <div
-                    key={tid}
-                    className={`relative rounded-3xl p-4 ring-2 transition-all flex flex-col justify-between ${
-                      scoreRes && scoreRes.delta > 0
-                        ? 'bg-emerald-950/90 ring-[#6EE7B7]'
-                        : scoreRes && scoreRes.delta < 0
-                        ? 'bg-red-950/90 ring-[#FF8A92]'
-                        : sub
-                        ? 'bg-[#3B2430] ring-[#F6C76A]/80'
-                        : 'bg-[#3B2430]/85 ring-[#4A3D5E]'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2 mb-2">
-                      <div className="flex items-center gap-2 min-w-0">
-                        <span
-                          className="w-1.5 h-8 rounded-full shrink-0"
-                          style={{ background: team.color }}
-                        />
-                        <span className="text-2xl shrink-0">{team.icon}</span>
-                        <div className="truncate">
-                          <div className="font-manor-display font-extrabold text-base md:text-lg text-[#FFF6EA] truncate">
-                            {getDisplayTeamLabel(team, tid)}
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-
-                    {chronoSub === 'CHRONO_SUB2_TRAP' && chronoPhase === 'SPIN_WHEEL' ? (
-                      <div className="my-2 p-3 rounded-2xl bg-black/60 border border-white/10 text-center">
-                        {spunWedge ? (
-                          <div>
-                            <div className="text-xs font-bold text-amber-300">{spunWedge.name}</div>
-                            <div className="text-xs font-bold text-emerald-300 mt-0.5">
-                              ✅ ของเข้ากระเป๋าแล้ว
-                            </div>
-                          </div>
-                        ) : (
-                          <div className="text-sm font-bold text-slate-300 py-2">
-                            {currentSpinTid === tid ? '🎡 หมุนอยู่...' : '⏳ รอหมุน'}
-                          </div>
-                        )}
-                      </div>
-                    ) : chronoSub === 'CHRONO_SUB2_TRAP' &&
-                      (chronoPhase === 'GAME2_2_EVENT' ||
-                        chronoPhase === 'TRAP_PLACEMENT' ||
-                        chronoPhase === 'GAME2_2_TACTICAL_ALLOCATE' ||
-                        chronoPhase === 'GAME2_2_TACTICAL_REVEAL') ? (
-                      <div className="my-2 p-3 rounded-2xl bg-black/60 border border-white/10 text-center space-y-1.5">
-                        {chronoPhase === 'GAME2_2_TACTICAL_REVEAL' ? (
-                          <div className="text-sm font-black text-red-300">
-                            โดนปา {trapsRecv} ลูก ยกโล่ {shield} ใบ{' '}
-                            {netTraps === 0
-                              ? 'รอด!'
-                              : netTraps === 1
-                              ? 'ทายได้แค่เลขคู่หรือเลขคี่'
-                              : `ทายได้ทีละ ${step}`}
-                          </div>
-                        ) : (
-                          <div className="text-xs font-bold text-emerald-300">
-                            {sub ? '✓ เลือกแล้ว' : '⏳ แอบวางแผนอยู่...'}
-                          </div>
-                        )}
-                      </div>
-                    ) : (
-                      <div className="my-2 py-3 px-2 rounded-2xl bg-black/60 border border-white/10 text-center">
-                        {chronoSub === 'CHRONO_SUB3_FAST_FINGER' ? (
-                          !isRevealed ? (
-                            <div className="text-lg font-bold text-slate-300 animate-pulse py-2">
-                              🏃‍♂️ วิ่งไปนั่งเก้าอี้ 1–10 หน้าห้อง!
-                            </div>
-                          ) : (() => {
-                            const offlineRes = calculateOfflineChronoScores(
-                              getNormalizedChairAssignments(round),
-                              minY,
-                              round.targetYear,
-                              round.elfHalfLossTeamId
-                            )[tid];
-                            if (offlineRes && offlineRes.chairCount > 0) {
-                              return (
-                                <div className="space-y-1">
-                                  <div className="text-xs font-bold text-slate-300">
-                                    🪑 นั่ง {offlineRes.chairCount} เก้าอี้:{' '}
-                                    <span className="font-mono text-amber-300">
-                                      {offlineRes.years.join(', ')}
-                                    </span>
-                                  </div>
-                                  <div
-                                    className={`inline-block px-3 py-1 rounded-full text-sm font-mono font-black ${
-                                      offlineRes.coinDelta > 0
-                                        ? 'bg-emerald-400 text-black'
-                                        : offlineRes.coinDelta < 0
-                                        ? 'bg-red-600 text-white'
-                                        : 'bg-slate-700 text-slate-200'
-                                    }`}
-                                  >
-                                    {offlineRes.coinDelta > 0
-                                      ? `+${offlineRes.coinDelta.toLocaleString()} ฿`
-                                      : `${offlineRes.coinDelta.toLocaleString()} ฿`}
-                                  </div>
-                                </div>
-                              );
-                            }
-                            return (
-                              <div className="text-sm font-bold text-slate-400 py-2">
-                                ไม่ได้นั่งเก้าอี้ (0 ฿)
-                              </div>
-                            );
-                          })()
-                        ) : !sub ? (
-                          <div className="text-lg font-bold text-slate-300 animate-pulse py-2">
-                            กำลังเลื่อนแถบปี...
-                          </div>
-                        ) : !isRevealed ? (
-                          <div>
-                            <div className="text-2xl font-extrabold text-emerald-400 flex items-center justify-center gap-2">
-                              <Lock className="w-5 h-5" />
-                              {chronoSub === 'CHRONO_SUB3_FAST_FINGER'
-                                ? `ล็อกปี ${submittedYear}`
-                                : 'ล็อกคำตอบแล้ว'}
-                            </div>
-                            {chronoSub === 'CHRONO_SUB2_TRAP' && netTraps >= 1 && (
-                              <div className="text-xs font-bold text-amber-300 mt-1">
-                                🔥 ติดกับดัก {netTraps === 1 ? parityLabel : `ทีละ ${step} ปี`} (ลุ้นโบนัส x2!)
-                              </div>
-                            )}
-                          </div>
-                        ) : (
-                          <div>
-                            <div className="text-xs text-slate-300">ปีที่ทาย ({unitLabel}):</div>
-                            <div className="text-4xl font-mono font-black text-white my-0.5">
-                              {submittedYear}
-                            </div>
-                            {scoreRes && (
-                              <div
-                                className={`inline-block px-3 py-1 rounded-full text-xs font-black mt-1 ${
-                                  scoreRes.delta > 0
-                                    ? 'bg-emerald-400 text-black'
-                                    : scoreRes.delta < 0
-                                    ? 'bg-red-600 text-white'
-                                    : 'bg-slate-700 text-slate-200'
-                                }`}
-                              >
-                                {scoreRes.label}
-                              </div>
-                            )}
-                          </div>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
             )}
           </div>
           );

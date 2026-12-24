@@ -1,27 +1,20 @@
-import { ROOM2_PART_NAMES } from '../logic/stageNames';
 import React, { useState } from 'react';
 import { X } from 'lucide-react';
 import { TEAM_ORDER } from '../data/initialData';
 import { getDisplayTeamLabel } from '../logic/adminFlowLogic';
-import {
-  CHRONO_BRUTAL_EVENTS,
-  getChronoBrutalEventMeta,
-  isTeamRichestRank1,
-} from '../logic/chronoLogic';
-import { MANOR_ASSETS } from '../config/manorAssets';
+import { CHRONO_BRUTAL_EVENTS, isTeamRichestRank1 } from '../logic/chronoLogic';
 import { KRAMPUS_SPRITES } from '../utils/krampusSprites';
-import { ChronoBrutalEventId, RoundConfig, Team, TeamId } from '../types/game';
-import '../styles/manorElements.css';
+import { getTeamCharSrc } from '../utils/teamCharacter';
+import type { ChronoBrutalEventId, RoundConfig, Team, TeamId } from '../types/game';
+import { Bomb, CinemaHost, CinemaHouse, FilmScreen, Marquee, Shield } from './display/cinemaArt';
 
 interface Game22EventExplainStageProps {
-  /** Initial or locked event ID to display. */
   eventId?: ChronoBrutalEventId | null;
-  /** When true (pre-spin demo mode), allows switching through all 8 events. */
+  /** Before the draw: lets the admin step through all the events. */
   interactiveSelector?: boolean;
-  /** Live round & teams to render actual affected team mascots on Event Reveal. */
+  /** With both of these, the teams the event hits are named. */
   round?: RoundConfig;
   teams?: Record<TeamId, Team>;
-  /** Optional close callback (e.g., closing settled slot machine explanation overlay). */
   onClose?: () => void;
 }
 
@@ -92,50 +85,132 @@ const EVENT_VISUAL_SPECS: Record<ChronoBrutalEventId, EventVisualSpec> = {
   },
 };
 
-/** Image with seamless drop-in override from `/assets/game2/*` falling back to built-in art. */
-const DropInImg: React.FC<{
-  primarySrc: string;
-  fallbackSrc: string;
-  alt: string;
-  className?: string;
-  style?: React.CSSProperties;
-}> = ({ primarySrc, fallbackSrc, alt, className, style }) => {
-  const [failed, setFailed] = useState(false);
-  return (
-    <img
-      src={failed ? fallbackSrc : primarySrc}
-      onError={() => {
-        if (!failed) setFailed(true);
-      }}
-      alt={alt}
-      className={className}
-      style={style}
-    />
-  );
+type Token = 'bomb' | 'shield' | 'broken' | 'banned';
+
+interface SceneSide {
+  /** Character shown, 1 to 4 */
+  character?: 1 | 2 | 3 | 4;
+  caption: string;
+  tokens?: Token[];
+  /** Large outcome in place of a character */
+  isOutcome?: boolean;
+  note?: string;
+}
+
+interface EventScene {
+  from: SceneSide;
+  arrows: Array<{ text?: string; isBack?: boolean; isBad?: boolean }>;
+  to: SceneSide;
+}
+
+const EVENT_SCENES: Record<ChronoBrutalEventId, EventScene> = {
+  MIRROR_CURSE: {
+    from: { character: 1, caption: 'Team 1 ปา 3 ลูก', tokens: ['bomb', 'bomb', 'bomb'] },
+    arrows: [{ text: 'Team 2 โดน 2 ลูก' }, { text: 'ลูกที่ 3 เด้งกลับ!', isBack: true, isBad: true }],
+    to: { character: 2, caption: 'Team 2', tokens: ['bomb', 'bomb'] },
+  },
+  MANDATORY_MAYHEM: {
+    from: { character: 1, caption: 'มีตั้ง 3 ลูก', tokens: ['bomb', 'bomb', 'bomb'] },
+    arrows: [{ text: 'ไม่ยอมปา', isBad: true }],
+    to: { caption: 'เสีย 300 ฿', isOutcome: true, note: 'ไม่ปาเอง ช่วยไม่ได้~' },
+  },
+  HOARDER_TAX: {
+    from: { character: 3, caption: 'มีเกิน 8 ชิ้น', tokens: ['bomb', 'bomb', 'bomb', 'shield', 'shield'] },
+    arrows: [{ text: 'ริบ 2 ชิ้น!', isBad: true }],
+    to: {
+      caption: 'ของข้าแล้ว~',
+      tokens: ['bomb', 'bomb'],
+      isOutcome: true,
+      note: 'กับดักก่อน ไม่พอค่อยเอาโล่',
+    },
+  },
+  SHIELD_SHATTER: {
+    from: { character: 4, caption: 'ยก 2 ใบ!', tokens: ['shield', 'shield'] },
+    arrows: [{ isBad: true }],
+    to: {
+      caption: 'แตกหมดเลย!',
+      tokens: ['broken', 'broken'],
+      isOutcome: true,
+      note: 'ยกใบเดียวไม่เป็นไร',
+    },
+  },
+  RICHEST_TARGET: {
+    from: { character: 1, caption: 'รวยที่สุด ห้ามยกโล่!', tokens: ['banned'] },
+    arrows: [{ text: 'ปาใส่ได้เต็มที่เลย!', isBack: true, isBad: true }],
+    to: { character: 2, caption: 'ทีมอื่น', tokens: ['bomb', 'bomb'] },
+  },
+  KRAMPUS_REDISTRIBUTION: {
+    from: { character: 1, caption: 'ทีมของเยอะสุด', tokens: ['bomb', 'bomb', 'bomb', 'shield', 'shield'] },
+    arrows: [{ text: 'ต้องแบ่ง 2 ชิ้น!' }],
+    to: { character: 2, caption: 'ทีมของน้อยสุด' },
+  },
+  DOUBLE_BLOOD: {
+    from: { character: 1, caption: 'โดนแล้วทายพลาด', tokens: ['bomb'] },
+    arrows: [{ isBad: true }],
+    to: { caption: 'เสีย 2 เท่า!', isOutcome: true, note: 'ข้อนี้ข้าไม่ปรานีแล้ว~' },
+  },
+  TRAP_SWAP: {
+    from: { character: 1, caption: 'กับดักเยอะสุด', tokens: ['bomb', 'bomb', 'bomb'] },
+    arrows: [{ text: 'สลับกันหมดเลย!' }, { isBack: true }],
+    to: { character: 4, caption: 'กับดักน้อยสุด', tokens: ['bomb'] },
+  },
 };
 
-const BombToken: React.FC<{ size?: number }> = ({ size = 34 }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" className="shrink-0 drop-shadow-[0_3px_8px_rgba(0,0,0,0.75)]" aria-hidden="true">
-    <path d="M14.5 8.5l3-3M18 4l1.5-1M19.5 6.5H22" stroke="#F6C76A" strokeWidth="2.4" strokeLinecap="round" />
-    <circle cx="10" cy="14" r="8" fill="#D2383F" stroke="#FFF6EA" strokeWidth="1.6" />
-  </svg>
+const TokenRow: React.FC<{ tokens?: Token[] }> = ({ tokens }) =>
+  tokens ? (
+    <div className="cn-tokens">
+      {tokens.map((token, i) =>
+        token === 'bomb' ? (
+          <Bomb key={i} />
+        ) : (
+          <Shield key={i} isBroken={token === 'broken'} isBanned={token === 'banned'} />
+        )
+      )}
+    </div>
+  ) : null;
+
+const Side: React.FC<{ side: SceneSide }> = ({ side }) => (
+  <div className={`cn-side ${side.isOutcome ? 'is-outcome' : ''}`}>
+    <TokenRow tokens={side.tokens} />
+    <strong>{side.caption}</strong>
+    {side.note && <span>{side.note}</span>}
+    {side.character && <img src={`/art/char-${side.character}.png`} alt="" />}
+  </div>
 );
 
-const ShieldToken: React.FC<{ size?: number; broken?: boolean }> = ({ size = 34, broken = false }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" className="shrink-0 drop-shadow-[0_3px_8px_rgba(0,0,0,0.75)]" aria-hidden="true">
-    <path
-      d="M12 2l8 3.5v6c0 5-3.5 9-8 10.5-4.5-1.5-8-5.5-8-10.5v-6z"
-      fill={broken ? '#64748B' : '#3A86C2'}
-      stroke="#FFF6EA"
-      strokeWidth="1.6"
-      strokeLinejoin="round"
-    />
-    {broken && (
-      <path d="M13 4l-3 6 4 3-3 7" stroke="#FF6B6B" strokeWidth="2.2" fill="none" strokeLinecap="round" />
-    )}
-  </svg>
-);
+/** Teams an event hits right now, with what they are holding. */
+function getHitTeams(
+  eventId: ChronoBrutalEventId,
+  round: RoundConfig,
+  teams: Record<TeamId, Team>
+): Array<{ tid: TeamId; text: string }> {
+  const traps = (tid: TeamId) => round.chronoQuotas?.[tid] ?? 0;
+  const shields = (tid: TeamId) => round.chronoShieldInventory?.[tid] ?? 0;
+  const ends = (count: (tid: TeamId) => number) => {
+    const sorted = [...TEAM_ORDER].sort((a, b) => count(b) - count(a));
+    return [sorted[0], sorted[sorted.length - 1]];
+  };
 
+  switch (eventId) {
+    case 'TRAP_SWAP':
+      return ends(traps).map((tid) => ({ tid, text: `มีกับดัก ${traps(tid)} ลูก` }));
+    case 'KRAMPUS_REDISTRIBUTION': {
+      const total = (tid: TeamId) => traps(tid) + shields(tid);
+      return ends(total).map((tid) => ({ tid, text: `มีของ ${total(tid)} ชิ้น` }));
+    }
+    case 'RICHEST_TARGET':
+      return TEAM_ORDER.filter((tid) => isTeamRichestRank1(teams, tid)).map((tid) => ({
+        tid,
+        text: 'ห้ามยกโล่!',
+      }));
+    case 'SHIELD_SHATTER':
+      return TEAM_ORDER.map((tid) => ({ tid, text: `มีโล่ ${shields(tid)} ใบ` }));
+    default:
+      return [];
+  }
+}
+
+/** Explains one special rule of 2.2, as a scene from a silent film. */
 export const Game22EventExplainStage: React.FC<Game22EventExplainStageProps> = ({
   eventId,
   interactiveSelector = false,
@@ -143,663 +218,84 @@ export const Game22EventExplainStage: React.FC<Game22EventExplainStageProps> = (
   teams,
   onClose,
 }) => {
-  const [selectedId, setSelectedId] = useState<ChronoBrutalEventId>(
-    eventId || 'MIRROR_CURSE'
-  );
-  const activeId: ChronoBrutalEventId = interactiveSelector
-    ? selectedId
-    : eventId || 'MIRROR_CURSE';
-
-  const meta = getChronoBrutalEventMeta(activeId) || CHRONO_BRUTAL_EVENTS[2];
+  const [selectedId, setSelectedId] = useState<ChronoBrutalEventId>(eventId || 'MIRROR_CURSE');
+  const activeId = interactiveSelector ? selectedId : eventId || 'MIRROR_CURSE';
   const spec = EVENT_VISUAL_SPECS[activeId];
-
-  const renderTrajectoryDiagram = () => {
-    switch (activeId) {
-      case 'MIRROR_CURSE':
-        return (
-          <div className="relative w-full max-w-5xl flex items-end justify-between gap-4 px-4 md:px-10">
-            {/* Left Team 1 */}
-            <div className="flex flex-col items-center gap-2 shrink-0">
-              <div className="flex items-center gap-1.5 text-lg md:text-2xl font-black text-[#FCA5A5] drop-shadow-[0_3px_10px_rgba(0,0,0,0.95)]">
-                <span>Team 1 ปา 3 ลูก</span>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <BombToken size={30} />
-                <BombToken size={30} />
-                <BombToken size={30} />
-              </div>
-              <DropInImg
-                primarySrc="/assets/game2/char-team1.png"
-                fallbackSrc={MANOR_ASSETS.characters.crimson}
-                alt="Team 1"
-                className="h-44 md:h-56 w-auto object-contain drop-shadow-[0_14px_26px_rgba(0,0,0,0.9)]"
-              />
-            </div>
-
-            {/* Center Dual-Trajectory SVG Arrows */}
-            <div className="flex-1 flex flex-col items-center justify-center pb-10 min-w-0">
-              <svg viewBox="0 0 460 220" className="w-full max-w-[460px] h-auto overflow-visible">
-                <defs>
-                  <marker id="arrow-gold" markerWidth="10" markerHeight="10" refX="7" refY="5" orient="auto">
-                    <path d="M0,1 L9,5 L0,9 Z" fill="#F6C76A" />
-                  </marker>
-                  <marker id="arrow-crimson" markerWidth="11" markerHeight="11" refX="7" refY="5" orient="auto">
-                    <path d="M0,1 L9,5 L0,9 Z" fill="#FF6B7B" />
-                  </marker>
-                </defs>
-                {/* Top Arc Right: 2 bombs land on Team 2 */}
-                <path
-                  d="M 24 72 Q 230 14 428 72"
-                  fill="none"
-                  stroke="#F6C76A"
-                  strokeWidth="5"
-                  strokeDasharray="10 8"
-                  markerEnd="url(#arrow-gold)"
-                />
-                <text
-                  x="230"
-                  y="32"
-                  textAnchor="middle"
-                  fill="#F6C76A"
-                  fontSize="22"
-                  fontWeight="900"
-                  style={{ fontFamily: "'IBM Plex Sans Thai Looped', sans-serif" }}
-                >
-                  Team 2 โดน 2 ลูก
-                </text>
-
-                {/* Bottom Crimson Bounce-Back Arc Left: 3rd bomb reflects piercing shield */}
-                <path
-                  d="M 426 146 Q 230 206 32 146"
-                  fill="none"
-                  stroke="#FF6B7B"
-                  strokeWidth="6"
-                  markerEnd="url(#arrow-crimson)"
-                  style={{ filter: 'drop-shadow(0 0 10px rgba(255,107,123,0.75))' }}
-                />
-                <text
-                  x="230"
-                  y="196"
-                  textAnchor="middle"
-                  fill="#FF8A95"
-                  fontSize="23"
-                  fontWeight="900"
-                  style={{ fontFamily: "'IBM Plex Sans Thai Looped', sans-serif" }}
-                >
-                  ลูกที่ 3 เด้งกลับ!
-                </text>
-              </svg>
-            </div>
-
-            {/* Right Team 2 */}
-            <div className="flex flex-col items-center gap-2 shrink-0">
-              <div className="flex items-center gap-1.5 text-lg md:text-2xl font-black text-[#6EE7B7] drop-shadow-[0_3px_10px_rgba(0,0,0,0.95)]">
-                <span>Team 2</span>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <BombToken size={30} />
-                <BombToken size={30} />
-              </div>
-              <DropInImg
-                primarySrc="/assets/game2/char-team2.png"
-                fallbackSrc={MANOR_ASSETS.characters.emerald}
-                alt="Team 2"
-                className="h-44 md:h-56 w-auto object-contain drop-shadow-[0_14px_26px_rgba(0,0,0,0.9)]"
-              />
-            </div>
-          </div>
-        );
-
-      case 'MANDATORY_MAYHEM':
-        return (
-          <div className="relative w-full max-w-4xl flex items-end justify-center gap-8 md:gap-14 px-4">
-            <div className="flex flex-col items-center gap-2">
-              <div className="flex items-center gap-2 text-xl md:text-2xl font-black text-[#F6C76A]">
-                <BombToken size={32} />
-                <span>มีตั้ง 3 ลูก</span>
-              </div>
-              <DropInImg
-                primarySrc="/assets/game2/char-team1.png"
-                fallbackSrc={MANOR_ASSETS.characters.crimson}
-                alt="Team 1"
-                className="h-48 md:h-60 w-auto object-contain drop-shadow-[0_14px_26px_rgba(0,0,0,0.9)]"
-              />
-            </div>
-
-            <div className="flex flex-col items-center gap-3 pb-16">
-              <div className="relative flex items-center justify-center w-24 h-24 rounded-full border-4 border-[#FF6B7B] bg-[#4A0E17]/70 shadow-[0_0_24px_rgba(255,107,123,0.45)]">
-                <span className="text-3xl font-black text-[#FFF6EA]">ปา</span>
-                <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-                  <div className="w-24 h-1.5 bg-[#FF6B7B] rotate-45 rounded-full" />
-                </div>
-              </div>
-              <svg viewBox="0 0 180 40" className="w-40 h-9">
-                <defs>
-                  <marker id="mm-arr" markerWidth="10" markerHeight="10" refX="7" refY="5" orient="auto">
-                    <path d="M0,1 L9,5 L0,9 Z" fill="#FF6B7B" />
-                  </marker>
-                </defs>
-                <line x1="12" y1="20" x2="162" y2="20" stroke="#FF6B7B" strokeWidth="6" markerEnd="url(#mm-arr)" />
-              </svg>
-            </div>
-
-            <div className="flex flex-col items-center gap-2 pb-16">
-              <div
-                className="text-5xl md:text-7xl font-black tabular-nums text-[#FF7B89]"
-                style={{ textShadow: '0 0 28px rgba(255,107,123,0.75), 0 4px 12px rgba(0,0,0,0.95)' }}
-              >
-                เสีย 300 ฿
-              </div>
-              <div className="text-lg md:text-2xl font-black text-[#F3E8D2]">
-                ไม่ปาเอง ช่วยไม่ได้~
-              </div>
-            </div>
-          </div>
-        );
-
-      case 'HOARDER_TAX':
-        return (
-          <div className="relative w-full max-w-4xl flex items-end justify-center gap-8 md:gap-12 px-4">
-            <div className="flex flex-col items-center gap-2">
-              <div className="text-xl md:text-2xl font-black text-[#F6C76A]">
-                มีเกิน 8 ชิ้น
-              </div>
-              <div className="flex items-center gap-1">
-                <BombToken size={28} />
-                <BombToken size={28} />
-                <ShieldToken size={28} />
-                <span className="text-xl font-black text-[#FFF6EA] ml-1">…</span>
-              </div>
-              <DropInImg
-                primarySrc="/assets/game2/char-team3.png"
-                fallbackSrc={MANOR_ASSETS.characters.aurum}
-                alt="Team 3"
-                className="h-44 md:h-56 w-auto object-contain drop-shadow-[0_14px_26px_rgba(0,0,0,0.9)]"
-              />
-            </div>
-
-            <div className="flex flex-col items-center gap-2 pb-16">
-              <span className="text-xl md:text-2xl font-black text-[#FF8A95]">ริบ 2 ชิ้น!</span>
-              <svg viewBox="0 0 220 44" className="w-48 h-10">
-                <defs>
-                  <marker id="ht-arr" markerWidth="10" markerHeight="10" refX="7" refY="5" orient="auto">
-                    <path d="M0,1 L9,5 L0,9 Z" fill="#FF6B7B" />
-                  </marker>
-                </defs>
-                <line x1="12" y1="22" x2="202" y2="22" stroke="#FF6B7B" strokeWidth="6" strokeDasharray="10 7" markerEnd="url(#ht-arr)" />
-              </svg>
-              <span className="text-sm md:text-base font-bold text-[#F3E8D2]/90">
-                กับดักก่อน ไม่พอค่อยเอาโล่
-              </span>
-            </div>
-
-            <div className="flex flex-col items-center gap-2 pb-4">
-              <div className="flex items-center gap-2">
-                <BombToken size={34} />
-                <BombToken size={34} />
-              </div>
-              <div className="text-3xl md:text-4xl font-black text-[#FF7B89]">ของข้าแล้ว~</div>
-            </div>
-          </div>
-        );
-
-      case 'SHIELD_SHATTER':
-        return (
-          <div className="relative w-full max-w-4xl flex items-end justify-center gap-8 md:gap-14 px-4">
-            <div className="flex flex-col items-center gap-2">
-              <div className="flex items-center gap-2 text-xl md:text-2xl font-black text-[#7DD3FC]">
-                <ShieldToken size={32} />
-                <ShieldToken size={32} />
-                <span>ยก 2 ใบ!</span>
-              </div>
-              <DropInImg
-                primarySrc="/assets/game2/char-team4.png"
-                fallbackSrc={MANOR_ASSETS.characters.frostbite}
-                alt="Team 4"
-                className="h-44 md:h-56 w-auto object-contain drop-shadow-[0_14px_26px_rgba(0,0,0,0.9)]"
-              />
-            </div>
-
-            <div className="flex flex-col items-center gap-2 pb-16">
-              <svg viewBox="0 0 180 40" className="w-40 h-9">
-                <defs>
-                  <marker id="ss-arr" markerWidth="10" markerHeight="10" refX="7" refY="5" orient="auto">
-                    <path d="M0,1 L9,5 L0,9 Z" fill="#FF6B7B" />
-                  </marker>
-                </defs>
-                <line x1="12" y1="20" x2="162" y2="20" stroke="#FF6B7B" strokeWidth="6" markerEnd="url(#ss-arr)" />
-              </svg>
-              <span className="text-base md:text-lg font-bold text-emerald-300">
-                ยกใบเดียวไม่เป็นไร
-              </span>
-            </div>
-
-            <div className="flex flex-col items-center gap-2 pb-14">
-              <div className="flex items-center gap-2">
-                <ShieldToken size={46} broken />
-                <ShieldToken size={46} broken />
-              </div>
-              <div className="text-2xl md:text-4xl font-black text-[#FF7B89]">
-                แตกหมดเลย!
-              </div>
-            </div>
-          </div>
-        );
-
-      case 'RICHEST_TARGET':
-        return (
-          <div className="relative w-full max-w-5xl flex items-end justify-between gap-4 px-4 md:px-10">
-            <div className="flex flex-col items-center gap-2 shrink-0">
-              <div className="text-2xl md:text-3xl font-black text-[#F6C76A]">👑 รวยที่สุด</div>
-              <div className="relative flex items-center justify-center">
-                <ShieldToken size={44} />
-                <div className="absolute w-14 h-1.5 bg-[#FF6B7B] rotate-45 rounded-full" />
-              </div>
-              <DropInImg
-                primarySrc="/assets/game2/char-team1.png"
-                fallbackSrc={MANOR_ASSETS.characters.crimson}
-                alt="Team 1"
-                className="h-44 md:h-56 w-auto object-contain drop-shadow-[0_14px_26px_rgba(0,0,0,0.9)]"
-              />
-            </div>
-
-            <div className="flex-1 flex flex-col items-center gap-2 pb-16">
-              <div className="text-2xl md:text-4xl font-black text-[#FF8A95]">
-                ห้ามยกโล่!
-              </div>
-              <svg viewBox="0 0 320 46" className="w-64 md:w-80 h-11">
-                <defs>
-                  <marker id="rt-arr" markerWidth="10" markerHeight="10" refX="7" refY="5" orient="auto">
-                    <path d="M0,1 L9,5 L0,9 Z" fill="#F6C76A" />
-                  </marker>
-                </defs>
-                <line x1="304" y1="23" x2="18" y2="23" stroke="#F6C76A" strokeWidth="6" strokeDasharray="10 7" markerEnd="url(#rt-arr)" />
-              </svg>
-              <div className="text-base md:text-xl font-bold text-[#F3E8D2]">
-                ปาใส่ได้เต็มที่เลย!
-              </div>
-            </div>
-
-            <div className="flex flex-col items-center gap-2 shrink-0">
-              <div className="flex items-center gap-1.5">
-                <BombToken size={34} />
-                <BombToken size={34} />
-              </div>
-              <DropInImg
-                primarySrc="/assets/game2/char-team2.png"
-                fallbackSrc={MANOR_ASSETS.characters.emerald}
-                alt="Team 2"
-                className="h-44 md:h-56 w-auto object-contain drop-shadow-[0_14px_26px_rgba(0,0,0,0.9)]"
-              />
-            </div>
-          </div>
-        );
-
-      case 'KRAMPUS_REDISTRIBUTION':
-        return (
-          <div className="relative w-full max-w-5xl flex items-end justify-between gap-4 px-4 md:px-10">
-            <div className="flex flex-col items-center gap-2 shrink-0">
-              <div className="text-xl md:text-2xl font-black text-[#F6C76A]">ทีมของเยอะสุด</div>
-              <DropInImg
-                primarySrc="/assets/game2/char-team1.png"
-                fallbackSrc={MANOR_ASSETS.characters.crimson}
-                alt="Team 1"
-                className="h-44 md:h-56 w-auto object-contain drop-shadow-[0_14px_26px_rgba(0,0,0,0.9)]"
-              />
-            </div>
-
-            <div className="flex-1 flex flex-col items-center gap-2 pb-16">
-              <div className="text-xl md:text-3xl font-black text-[#F6C76A]">
-                มีมากกว่าตั้งแต่ 5 ชิ้น ต้องแบ่ง 2 ชิ้น!
-              </div>
-              <svg viewBox="0 0 360 54" className="w-full max-w-[360px] h-12">
-                <defs>
-                  <marker id="kr-arr" markerWidth="10" markerHeight="10" refX="7" refY="5" orient="auto">
-                    <path d="M0,1 L9,5 L0,9 Z" fill="#F6C76A" />
-                  </marker>
-                </defs>
-                <path d="M 16 36 Q 180 4 340 36" fill="none" stroke="#F6C76A" strokeWidth="6" markerEnd="url(#kr-arr)" />
-              </svg>
-              <div className="flex items-center gap-2">
-                <BombToken size={32} />
-                <ShieldToken size={32} />
-              </div>
-            </div>
-
-            <div className="flex flex-col items-center gap-2 shrink-0">
-              <div className="text-xl md:text-2xl font-black text-[#6EE7B7]">ทีมของน้อยสุด</div>
-              <DropInImg
-                primarySrc="/assets/game2/char-team2.png"
-                fallbackSrc={MANOR_ASSETS.characters.emerald}
-                alt="Team 2"
-                className="h-44 md:h-56 w-auto object-contain drop-shadow-[0_14px_26px_rgba(0,0,0,0.9)]"
-              />
-            </div>
-          </div>
-        );
-
-      case 'DOUBLE_BLOOD':
-        return (
-          <div className="relative w-full max-w-4xl flex items-end justify-center gap-8 md:gap-14 px-4">
-            <div className="flex flex-col items-center gap-2">
-              <div className="flex items-center gap-2 text-xl md:text-2xl font-black text-[#FF8A95]">
-                <BombToken size={32} />
-                <span>ทายพลาด</span>
-              </div>
-              <DropInImg
-                primarySrc="/assets/game2/char-team1.png"
-                fallbackSrc={MANOR_ASSETS.characters.crimson}
-                alt="Team 1"
-                className="h-44 md:h-56 w-auto object-contain drop-shadow-[0_14px_26px_rgba(0,0,0,0.9)]"
-              />
-            </div>
-
-            <div className="flex flex-col items-center pb-16">
-              <svg viewBox="0 0 180 40" className="w-40 h-9">
-                <defs>
-                  <marker id="db-arr" markerWidth="10" markerHeight="10" refX="7" refY="5" orient="auto">
-                    <path d="M0,1 L9,5 L0,9 Z" fill="#FF6B7B" />
-                  </marker>
-                </defs>
-                <line x1="12" y1="20" x2="162" y2="20" stroke="#FF6B7B" strokeWidth="6" markerEnd="url(#db-arr)" />
-              </svg>
-            </div>
-
-            <div className="flex flex-col items-center gap-2 pb-14">
-              <div
-                className="text-5xl md:text-7xl font-black text-[#FF6B7B]"
-                style={{ textShadow: '0 0 32px rgba(255,80,100,0.85), 0 4px 12px rgba(0,0,0,0.95)' }}
-              >
-                2 เท่า!
-              </div>
-              <div className="text-lg md:text-2xl font-black text-[#F3E8D2]">
-                ข้อนี้ข้าไม่ปรานีแล้ว~
-              </div>
-            </div>
-          </div>
-        );
-
-      case 'TRAP_SWAP':
-      default:
-        return (
-          <div className="relative w-full max-w-5xl flex items-end justify-between gap-4 px-4 md:px-10">
-            <div className="flex flex-col items-center gap-2 shrink-0">
-              <div className="text-xl md:text-2xl font-black text-[#FCA5A5]">กับดักเยอะสุด</div>
-              <div className="flex items-center gap-1">
-                <BombToken size={30} />
-                <BombToken size={30} />
-                <BombToken size={30} />
-              </div>
-              <DropInImg
-                primarySrc="/assets/game2/char-team1.png"
-                fallbackSrc={MANOR_ASSETS.characters.crimson}
-                alt="Team 1"
-                className="h-44 md:h-56 w-auto object-contain drop-shadow-[0_14px_26px_rgba(0,0,0,0.9)]"
-              />
-            </div>
-
-            <div className="flex-1 flex flex-col items-center gap-2 pb-16">
-              <svg viewBox="0 0 380 120" className="w-full max-w-[380px] h-auto">
-                <defs>
-                  <marker id="ts-arr-r" markerWidth="10" markerHeight="10" refX="7" refY="5" orient="auto">
-                    <path d="M0,1 L9,5 L0,9 Z" fill="#F6C76A" />
-                  </marker>
-                  <marker id="ts-arr-l" markerWidth="10" markerHeight="10" refX="7" refY="5" orient="auto">
-                    <path d="M0,1 L9,5 L0,9 Z" fill="#7DD3FC" />
-                  </marker>
-                </defs>
-                <path d="M 24 38 Q 190 4 352 38" fill="none" stroke="#F6C76A" strokeWidth="6" markerEnd="url(#ts-arr-r)" />
-                <path d="M 356 82 Q 190 116 28 82" fill="none" stroke="#7DD3FC" strokeWidth="6" markerEnd="url(#ts-arr-l)" />
-                <text
-                  x="190"
-                  y="66"
-                  textAnchor="middle"
-                  fill="#FFF6EA"
-                  fontSize="24"
-                  fontWeight="900"
-                  style={{ fontFamily: "'IBM Plex Sans Thai Looped', sans-serif" }}
-                >
-                  สลับกันหมดเลย!
-                </text>
-              </svg>
-            </div>
-
-            <div className="flex flex-col items-center gap-2 shrink-0">
-              <div className="text-xl md:text-2xl font-black text-[#7DD3FC]">กับดักน้อยสุด</div>
-              <div className="flex items-center gap-1">
-                <BombToken size={30} />
-              </div>
-              <DropInImg
-                primarySrc="/assets/game2/char-team4.png"
-                fallbackSrc={MANOR_ASSETS.characters.frostbite}
-                alt="Team 4"
-                className="h-44 md:h-56 w-auto object-contain drop-shadow-[0_14px_26px_rgba(0,0,0,0.9)]"
-              />
-            </div>
-          </div>
-        );
-    }
-  };
+  const scene = EVENT_SCENES[activeId];
+  const hitTeams =
+    !interactiveSelector && round && teams ? getHitTeams(activeId, round, teams) : [];
 
   return (
-    <div
-      className="fixed inset-0 z-50 w-full h-screen overflow-hidden select-none bg-[#120D0D] text-[#FFF8EE]"
-      style={{ fontFamily: "'IBM Plex Sans Thai Looped', sans-serif" }}
+    <CinemaHouse
+      isOver
+      className={`cn-event ${interactiveSelector || hitTeams.length > 0 ? '' : 'is-tall'}`}
     >
-      {/* Full-Bleed Snowy Gothic Mansion Backdrop (Supports drop-in /assets/game2/mansion-bg.png) */}
-      <DropInImg
-        primarySrc="/assets/game2/mansion-bg.png"
-        fallbackSrc={MANOR_ASSETS.backgrounds.lobby}
-        alt=""
-        className="absolute inset-0 w-full h-full object-cover object-center pointer-events-none"
-      />
-      <div
-        aria-hidden="true"
-        className="absolute inset-0 pointer-events-none"
-        style={{
-          background:
-            'linear-gradient(180deg, rgba(14,9,14,0.88) 0%, rgba(18,12,18,0.62) 45%, rgba(12,8,12,0.82) 100%)',
-        }}
-      />
-
-      {/* Optional Close Button (when opened as Slot Machine settled reveal) */}
+      <Marquee label={spec.timingLabel}>
+        <h1>{spec.cleanTitle}</h1>
+      </Marquee>
       {onClose && (
-        <button
-          type="button"
-          onClick={onClose}
-          className="fixed top-4 right-5 z-50 px-4 py-2 rounded-full bg-[#1E1415]/85 hover:bg-[#4A0E17] text-[#F3E8D2] border border-[#C89D54] font-bold text-sm flex items-center gap-1.5 cursor-pointer shadow-lg"
-        >
-          <X className="w-4 h-4" />
-          <span>ปิด</span>
+        <button type="button" className="cn-close" onClick={onClose}>
+          <X aria-hidden="true" />
+          ปิด
         </button>
       )}
-
-      {/* TOP-LEFT FLOATING HEADER + TOP-RIGHT FREE-STANDING KRAMPUS */}
-      <div className="relative z-20 w-full h-full flex flex-col justify-between px-[4vw] pt-[3.2vh] pb-[3vh]">
-        <div className="flex items-start justify-between gap-6">
-          {/* Top-Left Floating Header (Zero Boxy Cards) */}
-          <div
-            className="max-w-[70vw] space-y-2"
-            style={{ textShadow: '0 3px 8px rgba(0,0,0,0.95), 0 8px 24px rgba(0,0,0,0.95)' }}
-          >
-            <div className="flex items-center gap-3">
-              <span className="inline-flex items-center justify-center w-11 h-11 rounded-full bg-gradient-to-br from-[#F6C76A] to-[#9E7027] text-2xl shadow-[0_4px_16px_rgba(200,157,84,0.6)]">
-                {meta.icon}
-              </span>
-              <span className="text-base md:text-xl font-bold tracking-wide text-[#F6C76A]">
-                {spec.timingLabel}
-              </span>
-            </div>
-
-            <h1
-              className="font-black text-[#FFF8EE] leading-tight"
-              style={{
-                fontFamily: 'var(--font-heading)',
-                fontSize: 'clamp(2.2rem, 4.4vw, 5.2rem)',
-              }}
-            >
-              {spec.cleanTitle}
-            </h1>
-
-            <p
-              className="font-bold text-[#F3E8D2] leading-snug"
-              style={{ fontSize: 'clamp(1.1rem, 1.85vw, 2.35rem)' }}
-            >
-              <span>{spec.leadText}</span>
-              <span className="text-[#FF7B89] font-black">{spec.penaltyHighlight}</span>
-            </p>
-          </div>
-
-          {/* Top-Right Free-Standing Krampus Cutout (NO Circular Border) + Comic Speech Bubble */}
-          <div className="hidden md:flex flex-col items-center shrink-0 pr-2 mt-9">
-            <div
-              className="mb-1 font-bold text-[#F6C76A] -rotate-2 whitespace-nowrap"
-              style={{
-                fontFamily: "'Mali', 'IBM Plex Sans Thai Looped', cursive",
-                fontSize: 'clamp(1.05rem, 1.7vw, 2.15rem)',
-                textShadow: '0 2px 8px rgba(0,0,0,0.95)',
-              }}
-            >
-              {spec.krampusSpeech}
-            </div>
-            <DropInImg
-              primarySrc={KRAMPUS_SPRITES.dice}
-              fallbackSrc={KRAMPUS_SPRITES.cinema}
-              alt="ครามปุส"
-              className="mn-float w-32 lg:w-40 h-auto object-contain drop-shadow-[0_14px_24px_rgba(0,0,0,0.88)]"
-            />
-          </div>
-        </div>
-
-        {/* CENTER CHARACTER & TRAJECTORY DIAGRAM */}
-        <div className="flex-1 flex flex-col items-center justify-center gap-3 min-h-0">
-          {renderTrajectoryDiagram()}
-
-          {/* Live Affected Team Mascots Strip (Shown on Event Reveal when round & teams are available) */}
-          {!interactiveSelector && round && teams && (() => {
-            const quotas = round.chronoQuotas || {};
-            const shields = round.chronoShieldInventory || {};
-            const getChar = (tid: TeamId) => {
-              const n = teams[tid]?.number ?? Number(tid.replace('team', ''));
-              return `/art/char-${((Math.max(1, n) - 1) % 4) + 1}.png`;
-            };
-
-            if (activeId === 'TRAP_SWAP') {
-              const sorted = [...TEAM_ORDER].sort((a, b) => (quotas[b] ?? 0) - (quotas[a] ?? 0));
-              const maxTid = sorted[0];
-              const minTid = sorted[sorted.length - 1];
-              return (
-                <div className="flex items-center justify-center gap-6 pt-1">
-                  <div className="flex items-center gap-2">
-                    <img src={getChar(maxTid)} alt="" className="h-14 w-auto object-contain" />
-                    <span className="text-sm md:text-base font-black text-[#FCA5A5]">
-                      {getDisplayTeamLabel(teams[maxTid])} (💣{quotas[maxTid] ?? 0})
-                    </span>
-                  </div>
-                  <span className="text-2xl font-black text-[#F6C76A]">⇄</span>
-                  <div className="flex items-center gap-2">
-                    <img src={getChar(minTid)} alt="" className="h-14 w-auto object-contain" />
-                    <span className="text-sm md:text-base font-black text-[#6EE7B7]">
-                      {getDisplayTeamLabel(teams[minTid])} (💣{quotas[minTid] ?? 0})
-                    </span>
-                  </div>
-                </div>
-              );
-            }
-
-            if (activeId === 'KRAMPUS_REDISTRIBUTION') {
-              const totals = TEAM_ORDER.map((tid) => ({
-                tid,
-                total: (quotas[tid] ?? 0) + (shields[tid] ?? 0),
-              })).sort((a, b) => b.total - a.total);
-              const rich = totals[0];
-              const poor = totals[totals.length - 1];
-              return (
-                <div className="flex items-center justify-center gap-6 pt-1">
-                  <div className="flex items-center gap-2">
-                    <img src={getChar(rich.tid)} alt="" className="h-14 w-auto object-contain" />
-                    <span className="text-sm md:text-base font-black text-[#FDE68A]">
-                      {getDisplayTeamLabel(teams[rich.tid])} ({rich.total} ชิ้น)
-                    </span>
-                  </div>
-                  <span className="text-2xl font-black text-[#F6C76A]">แบ่งให้ 2 ชิ้น</span>
-                  <div className="flex items-center gap-2">
-                    <img src={getChar(poor.tid)} alt="" className="h-14 w-auto object-contain" />
-                    <span className="text-sm md:text-base font-black text-[#6EE7B7]">
-                      {getDisplayTeamLabel(teams[poor.tid])} ({poor.total} ชิ้น)
-                    </span>
-                  </div>
-                </div>
-              );
-            }
-
-            if (activeId === 'RICHEST_TARGET') {
-              const richest = TEAM_ORDER.filter((tid) => isTeamRichestRank1(teams, tid));
-              return (
-                <div className="flex flex-wrap items-center justify-center gap-5 pt-1">
-                  {richest.map((tid) => (
-                    <div key={tid} className="flex items-center gap-2">
-                      <img src={getChar(tid)} alt="" className="h-14 w-auto object-contain" />
-                      <span className="text-sm md:text-base font-black text-[#FB7185]">
-                        🎯 {getDisplayTeamLabel(teams[tid])} ห้ามยกโล่!
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              );
-            }
-
-            return (
-              <div className="flex flex-wrap items-center justify-center gap-5 pt-1">
-                {TEAM_ORDER.map((tid) => {
-                  const badge =
-                    activeId === 'BOMB_SALE'
-                      ? `💣 ${quotas[tid] ?? 0}`
-                      : activeId === 'SHIELD_SHATTER'
-                      ? `🛡️ ${shields[tid] ?? 0}`
-                      : '';
-                  return (
-                    <div key={tid} className="flex items-center gap-2">
-                      <img src={getChar(tid)} alt="" className="h-12 w-auto object-contain" />
-                      <span className="text-xs md:text-sm font-black text-[#F3E8D2]">
-                        {getDisplayTeamLabel(teams[tid])} {badge}
-                      </span>
-                    </div>
-                  );
-                })}
+      <FilmScreen>
+        <p className="cn-lead">
+          {spec.leadText}
+          <strong>{spec.penaltyHighlight}</strong>
+        </p>
+        <div className="cn-scene">
+          <Side side={scene.from} />
+          <div className="cn-arrows">
+            {scene.arrows.map((arrow, i) => (
+              <div key={i} className={arrow.isBad ? 'is-bad' : undefined}>
+                {arrow.text && <span>{arrow.text}</span>}
+                <svg viewBox="0 0 200 26" aria-hidden="true">
+                  <path
+                    d="M4 13h180M170 3l18 10-18 10"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="6"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    transform={arrow.isBack ? 'matrix(-1 0 0 1 200 0)' : undefined}
+                  />
+                </svg>
               </div>
-            );
-          })()}
+            ))}
+          </div>
+          <Side side={scene.to} />
         </div>
+      </FilmScreen>
+      <CinemaHost src={KRAMPUS_SPRITES.dice} speech={spec.krampusSpeech} />
 
-        {/* BOTTOM FOOTER: Event Switcher in Pre-Spin Demo Mode OR Subtle Status Line */}
-        {interactiveSelector ? (
-          <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
-            {CHRONO_BRUTAL_EVENTS.map((ev) => {
-              const isSelected = ev.id === activeId;
-              const shortTitle = ev.title.replace(/\s*\([^)]*\)\s*$/, '');
-              return (
-                <button
-                  key={ev.id}
-                  type="button"
-                  onClick={() => setSelectedId(ev.id)}
-                  className={`px-3.5 py-1.5 rounded-full text-xs md:text-sm font-black transition cursor-pointer ${
-                    isSelected
-                      ? 'bg-[#F6C76A] text-[#1A1112] shadow-[0_0_16px_rgba(246,199,106,0.7)] scale-105'
-                      : 'bg-[#1A1112]/70 text-[#F3E8D2]/80 hover:text-[#FFF8EE] hover:bg-[#4A0E17]/80'
-                  }`}
-                >
-                  {ev.icon} {shortTitle}
-                </button>
-              );
-            })}
-          </div>
-        ) : (
-          <div className="text-center text-sm md:text-base font-bold text-[#F6C76A]/85 drop-shadow">
-            {ROOM2_PART_NAMES.CHRONO_SUB2_TRAP}
-          </div>
-        )}
-      </div>
-    </div>
+      {interactiveSelector ? (
+        <nav className="cn-picker">
+          {CHRONO_BRUTAL_EVENTS.map((event) => (
+            <button
+              key={event.id}
+              type="button"
+              className={event.id === activeId ? 'is-on' : undefined}
+              onClick={() => setSelectedId(event.id)}
+            >
+              {EVENT_VISUAL_SPECS[event.id].cleanTitle}
+            </button>
+          ))}
+        </nav>
+      ) : (
+        <div className="cn-hit-teams">
+          {teams &&
+            hitTeams.map(({ tid, text }) => (
+              <div key={tid}>
+                <img src={getTeamCharSrc(teams[tid], tid)} alt="" />
+                <div>
+                  <b data-team={teams[tid]?.number}>{getDisplayTeamLabel(teams[tid])}</b>
+                  <span>{text}</span>
+                </div>
+              </div>
+            ))}
+        </div>
+      )}
+    </CinemaHouse>
   );
 };

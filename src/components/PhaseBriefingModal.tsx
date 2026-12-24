@@ -5,6 +5,7 @@ import { RoundConfig } from '../types/game';
 import { getPollMineRuleText } from '../logic/pollMine';
 import { MANOR_ASSETS } from '../config/manorAssets';
 import { KRAMPUS_SPRITES } from '../utils/krampusSprites';
+import { CinemaRulesSlide } from './display/CinemaRulesSlide';
 import { DoorsRulesSlide } from './display/DoorsRulesSlide';
 import { Game4RulesOverlay } from './Game4RulesOverlay';
 
@@ -163,6 +164,12 @@ const SLIDE_SPECS: Record<
   },
 };
 
+const CINEMA_PARTS: Partial<Record<PhaseBriefingKey, 1 | 2 | 3>> = {
+  'TIMEJINX:CHRONO_SUB1_CLASSIC': 1,
+  'TIMEJINX:CHRONO_SUB2_TRAP': 2,
+  'TIMEJINX:CHRONO_SUB3_FAST_FINGER': 3,
+};
+
 const DOORS_QUESTION_NUMBERS: Partial<Record<PhaseBriefingKey, 1 | 2 | 3>> = {
   'POLL_MINE:SUB1_SURVIVAL': 1,
   'POLL_MINE:SUB2_SNAKE_DRAFT': 2,
@@ -171,132 +178,7 @@ const DOORS_QUESTION_NUMBERS: Partial<Record<PhaseBriefingKey, 1 | 2 | 3>> = {
 
 const SHADOW = '0 4px 16px rgba(0,0,0,0.88)';
 
-const RoomVisualDiagram: React.FC<{
-  phaseKey: Exclude<PhaseBriefingKey, 'TRIVIA_MURDER:PART1' | 'TRIVIA_MURDER:PART2'>;
-}> = ({ phaseKey }) => {
-  if (phaseKey === 'TIMEJINX:CHRONO_SUB1_CLASSIC') {
-    const bars = [
-      { yr: 2003, val: '-400', h: 52, tone: 'crimson' },
-      { yr: 2004, val: '-300', h: 64, tone: 'crimson' },
-      { yr: 2005, val: '0', h: 42, tone: 'neutral' },
-      { yr: 2006, val: '+300', h: 86, tone: 'emerald' },
-      { yr: 2007, val: '+600', h: 124, tone: 'gold' },
-      { yr: 2008, val: '+300', h: 86, tone: 'emerald' },
-      { yr: 2009, val: '0', h: 42, tone: 'neutral' },
-      { yr: 2010, val: '-300', h: 64, tone: 'crimson' },
-      { yr: 2011, val: '-400', h: 52, tone: 'crimson' },
-    ];
-    return (
-      <div className="flex items-end gap-2.5 md:gap-3.5 pt-4">
-        {bars.map((b) => (
-          <div key={b.yr} className="flex flex-col items-center gap-1.5">
-            <span
-              className={`text-xs md:text-sm font-black tabular-nums ${
-                b.tone === 'gold'
-                  ? 'text-[#F6C76A]'
-                  : b.tone === 'emerald'
-                  ? 'text-[#6EE7B7]'
-                  : b.tone === 'crimson'
-                  ? 'text-[#FCA5A5]'
-                  : 'text-[#E6D8C6]'
-              }`}
-              style={{ textShadow: SHADOW }}
-            >
-              {b.val}
-            </span>
-            <div
-              className="w-8 md:w-10 rounded-t-lg transition-all"
-              style={{
-                height: b.h,
-                background:
-                  b.tone === 'gold'
-                    ? 'linear-gradient(180deg, #F6C76A, #B45309)'
-                    : b.tone === 'emerald'
-                    ? 'linear-gradient(180deg, #34D399, #065F46)'
-                    : b.tone === 'crimson'
-                    ? 'linear-gradient(180deg, #F87171, #7F1D1D)'
-                    : 'linear-gradient(180deg, #64748B, #334155)',
-                boxShadow:
-                  b.tone === 'gold' ? '0 0 22px rgba(246,199,106,0.75)' : '0 4px 12px rgba(0,0,0,0.6)',
-              }}
-            />
-            <span className="text-xs md:text-sm font-black tabular-nums text-[#FFF6EA]">
-              {b.yr}
-            </span>
-          </div>
-        ))}
-      </div>
-    );
-  }
-
-  if (phaseKey === 'TIMEJINX:CHRONO_SUB2_TRAP') {
-    return (
-      <div className="flex items-center gap-6 md:gap-8">
-        {/* Mini Spinning Wheel Graphic */}
-        <div
-          className="w-28 h-28 md:w-36 md:h-36 rounded-full border-4 border-[#F6C76A] flex flex-col items-center justify-center shrink-0"
-          style={{
-            background:
-              'conic-gradient(#7F1D1D 0 60deg, #1E3A8A 60deg 120deg, #064E3B 120deg 180deg, #581C87 180deg 240deg, #78350F 240deg 300deg, #881337 300deg 360deg)',
-            boxShadow: '0 0 30px rgba(246,199,106,0.45)',
-          }}
-        >
-          <div className="w-12 h-12 rounded-full bg-[#120D0D] border-2 border-[#F6C76A] flex items-center justify-center text-xl">
-            💣
-          </div>
-        </div>
-
-        <div className="space-y-2.5 text-sm md:text-lg font-black" style={{ textShadow: SHADOW }}>
-          <div className="text-[#F6C76A]">💣 โดน 1 ลูก ทายได้แค่เลขคู่หรือเลขคี่</div>
-          <div className="text-[#FCA5A5]">💣💣 โดน 2 ลูก ทายได้ทีละ 5</div>
-          <div className="text-[#FF6B7B]">💣💣💣 โดน 3 ลูก ทายได้ทีละ 10</div>
-          <div className="pt-1 text-xs md:text-base font-bold text-[#7DD3FC]">
-            🛡️ โล่ 1 ใบ กันกับดักได้ 1 ลูก
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  if (phaseKey === 'TIMEJINX:CHRONO_SUB3_FAST_FINGER') {
-    const years = [2015, 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024];
-    return (
-      <div className="flex flex-col items-center gap-3">
-        <div className="flex items-end gap-1.5 md:gap-2">
-          {years.map((yr) => {
-            const isExact = yr === 2020;
-            const isClose = yr === 2018 || yr === 2019 || yr === 2021 || yr === 2022;
-            return (
-              <div key={yr} className="flex flex-col items-center gap-1">
-                <span
-                  className={`text-[10px] md:text-xs font-black tabular-nums ${
-                    isExact ? 'text-[#F6C76A]' : isClose ? 'text-[#6EE7B7]' : 'text-transparent'
-                  }`}
-                >
-                  {isExact ? '+1,000' : isClose ? '+400' : '0'}
-                </span>
-                <div
-                  className={`w-9 h-12 md:w-11 md:h-14 rounded-t-xl flex items-center justify-center font-black text-[11px] md:text-xs tabular-nums ${
-                    isExact
-                      ? 'bg-[#F6C76A] text-[#1A0F0A] scale-110'
-                      : isClose
-                      ? 'bg-[#991B1B] text-[#FFF6EA] ring-2 ring-[#6EE7B7]'
-                      : 'bg-[#58111A] text-[#F3E8D2]/80'
-                  }`}
-                  style={{
-                    boxShadow: isExact ? '0 0 24px rgba(246,199,106,0.9)' : '0 4px 10px rgba(0,0,0,0.6)',
-                  }}
-                >
-                  {yr}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-    );
-  }
-
+const RoomVisualDiagram: React.FC = () => {
   // Game 3: The Toy Factory (Chaos Disruptor ? ตัวป่วน + Clock Blackout, NO -10s mention)
   return (
     <div className="flex flex-col items-center gap-5 w-full max-w-2xl">
@@ -414,6 +296,11 @@ export const PhaseBriefingModal: React.FC<PhaseBriefingModalProps> = ({
     );
   }
 
+  const cinemaPart = CINEMA_PARTS[phaseKey];
+  if (cinemaPart) {
+    return <CinemaRulesSlide part={cinemaPart} rules={spec} onStartGame={onStartGame} />;
+  }
+
   return (
     <div
       className="fixed inset-0 z-50 w-full h-screen overflow-hidden flex flex-col justify-between px-[4vw] py-[3.2vh] text-[#FFF6EA] select-none bg-[#120D0D]"
@@ -483,7 +370,7 @@ export const PhaseBriefingModal: React.FC<PhaseBriefingModalProps> = ({
       {/* ZONE 3 & 4: CENTER STAGE */}
       <main className="relative z-20 flex-1 w-full max-w-[1680px] mx-auto grid grid-cols-1 lg:grid-cols-[43%_57%] items-center gap-12 px-10 my-2">
         <div className="flex flex-col items-center justify-center text-center w-full overflow-hidden">
-          <RoomVisualDiagram phaseKey={phaseKey} />
+          <RoomVisualDiagram />
         </div>
 
         <div
