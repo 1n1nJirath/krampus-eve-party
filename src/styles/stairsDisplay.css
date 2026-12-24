@@ -173,7 +173,6 @@
 .st-book .is-naughty { background: var(--red); }
 .st-book.is-money b { font-size: calc(var(--u) * 4.2); white-space: nowrap; }
 .is-money-page .gl-game-head h1 { font-size: calc(var(--u) * 3.9); line-height: 1.4; }
-.st-close { position: absolute; right: calc(var(--u) * 4); bottom: calc(var(--u) * 1.4); padding: calc(var(--u) * 0.3) calc(var(--u) * 1.4); font-size: calc(var(--u) * 1.8); line-height: 1.5; color: var(--cream); background: #6d0d13; cursor: pointer; }
 
 @media (prefers-reduced-motion: reduce) {
   .st * { animation: none !important; transition: none !important; }

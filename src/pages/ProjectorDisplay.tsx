@@ -103,7 +103,6 @@ export const ProjectorDisplay: React.FC = () => {
     settleChronoWheelSpin,
     setChronoDemoOpen,
     setDisplayZoom,
-    closeLeaderboardAndReturnToMap,
     getAuthoritativeNow,
   } = useGame();
   useScreenWakeLock(true);
@@ -1886,7 +1885,6 @@ export const ProjectorDisplay: React.FC = () => {
         <MoneyLedger
           rankedTeams={rankedTeams}
           isEndOfGame={Boolean(state.isEndOfGameLeaderboard)}
-          onClose={closeLeaderboardAndReturnToMap}
         />
       )}
 

@@ -381,7 +381,7 @@ export const Game3ToyFactoryWorkspace: React.FC<Game3ToyFactoryWorkspaceProps> =
                 (tf.phase === 'PREP_10S' || tf.phase === 'ACTION') &&
                 timerStage === 'RUNNING'
               ) {
-                g3ConfirmWarning = 'เวลายังเดินอยู่ — กดอีกครั้งเพื่อข้ามเลย';
+                g3ConfirmWarning = 'เวลายังเดินอยู่';
               }
 
               return (

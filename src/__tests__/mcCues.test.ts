@@ -35,6 +35,7 @@ const GAME4_PHASES: LastManPhase[] = [
   'MINIGAME_RULES',
   'PART1_MINIGAME',
   'PART1_MINIGAME_REVEAL',
+  'PART1_GREED_TAX',
   'PART2_INTRO',
   'PART2_CLUE',
   'PART2_STAIRCASE_PREVIEW',
@@ -96,6 +97,15 @@ describe('MC prompter cues', () => {
     const { name } = MC_MINIGAMES.POISONED_WINE;
     expect(textOf(inGame4('PART1_TRIVIA_REVEAL', extra))).not.toContain(name);
     expect(textOf(inGame4('PART1_MINIGAME_POSTER', extra))).toContain(name);
+  });
+
+  it('announces the rich tax after round 2, and what each gang pays', () => {
+    expect(getMcCue(inGame4('PART1_MINIGAME_REVEAL', { part1Round: 2 })).next).toContain('ภาษี');
+    expect(getMcCue(inGame4('PART1_MINIGAME_REVEAL', { part1Round: 3 })).next).not.toContain('ภาษี');
+    const greedTaxReport = [{ teamId: 'team1', before: 3000, after: 2000, lost: 1000 }];
+    const cue = getMcCue(inGame4('PART1_GREED_TAX', { part1Round: 2, greedTaxReport }));
+    expect(cue.stress.join()).toContain('1,000 ฿');
+    expect(cue.next).toContain('รอบที่ 3');
   });
 
   it('never carries the answer before the reveal', () => {

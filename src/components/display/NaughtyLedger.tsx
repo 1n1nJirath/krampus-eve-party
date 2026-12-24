@@ -94,8 +94,7 @@ export const FinaleStage: React.FC<{ state: KrampusGameState }> = ({ state }) =>
 export const MoneyLedger: React.FC<{
   rankedTeams: ReturnType<typeof computeSharedTeamsRanking>;
   isEndOfGame: boolean;
-  onClose: () => void;
-}> = ({ rankedTeams, isEndOfGame, onClose }) => (
+}> = ({ rankedTeams, isEndOfGame }) => (
   <StairsHouse isOver className="is-money-page">
     <header className="gl-game-head">
       <GallowsKicker label="บัญชีเงินของพวกเจ้า" />
@@ -118,8 +117,5 @@ export const MoneyLedger: React.FC<{
         </li>
       ))}
     </ol>
-    <button type="button" className="st-close" onClick={onClose}>
-      {isEndOfGame ? 'ไปห้องต่อไป~' : 'ปิดบัญชี'}
-    </button>
   </StairsHouse>
 );

@@ -3,6 +3,7 @@ import { EyeOff, Skull } from 'lucide-react';
 import { useGame } from '../../context/GameContext';
 import { getActiveTeamIds } from '../../data/initialData';
 import { getQuestionsForMode } from '../../logic/questionModeLogic';
+import { GREED_TAX_AFTER_ROUND } from '../../logic/lastManLogic';
 import { getDeathDiceReadiness, getPart2QuestionByIndex, getPart2Statements, cleanPart2ClueText } from '../../logic/game4';
 import { LastManMinigameId } from '../../types/game';
 import { SafeActionButton } from '../SafeActionButton';
@@ -37,6 +38,7 @@ export const Game4LmsWorkspace: React.FC<Game4LmsWorkspaceProps> = ({ onGoToFina
     revealLastManMinigame,
     openLastManAmidakujiSummary,
     advanceFromLastManMinigame,
+    collectLastManGreedTax,
     startLastManPart2Escape,
     openLastManPart2StaircasePreview,
     openLastManPart2Question,
@@ -106,7 +108,7 @@ export const Game4LmsWorkspace: React.FC<Game4LmsWorkspaceProps> = ({ onGoToFina
                 : 'text-slate-300 hover:text-white'
             }`}
           >
-            ⚔️ Part 1: ตลาดมืด & ลานประหาร
+            ⚔️ Part 1: ลานประหาร
           </button>
           <button
             type="button"
@@ -174,7 +176,7 @@ export const Game4LmsWorkspace: React.FC<Game4LmsWorkspaceProps> = ({ onGoToFina
                 พร้อมเริ่มเกมที่ 4: The Last Man Standing (ตัดสินแชมป์ค่าย)
               </div>
               <p className="text-xs text-slate-300 mt-1">
-                กดเพื่อเปิดประกาศ Krampus Twist และแจกหัวใจ 4 ดวงให้ทุกแก๊ง (เริ่มต้นในโหมด 🟡 STANDBY)
+                กดเพื่อเปิดประกาศ Krampus Twist และแจกหัวใจ 3 ดวงให้ทุกแก๊ง (เริ่มต้นในโหมด 🟡 STANDBY)
               </p>
             </div>
             <SafeActionButton
@@ -280,6 +282,7 @@ export const Game4LmsWorkspace: React.FC<Game4LmsWorkspaceProps> = ({ onGoToFina
             const activeStep: 1 | 2 | 3 | 4 = isTriviaStandby
               ? 2
               : lms.phase === 'PART1_MINIGAME_REVEAL' ||
+                lms.phase === 'PART1_GREED_TAX' ||
                 (lms.phase === 'PART1_TRIVIA_REVEAL' && !lms.activeMinigame)
               ? 4
               : 3;
@@ -341,6 +344,8 @@ export const Game4LmsWorkspace: React.FC<Game4LmsWorkspaceProps> = ({ onGoToFina
               };
             })();
 
+            const isTaxNext =
+              lms.part1Round === GREED_TAX_AFTER_ROUND && lms.phase !== 'PART1_GREED_TAX';
             const step4Config =
               lms.part1Round < 5
                 ? {
@@ -367,7 +372,7 @@ export const Game4LmsWorkspace: React.FC<Game4LmsWorkspaceProps> = ({ onGoToFina
                     { id: 'MINIGAME_REVEAL', label: '6. เฉลยมินิเกม' },
                   ];
                   const curP1 =
-                    lms.phase === 'PART1_MINIGAME_REVEAL'
+                    lms.phase === 'PART1_MINIGAME_REVEAL' || lms.phase === 'PART1_GREED_TAX'
                       ? 'MINIGAME_REVEAL'
                       : lms.phase === 'PART1_MINIGAME'
                       ? 'MINIGAME'
@@ -435,14 +440,19 @@ export const Game4LmsWorkspace: React.FC<Game4LmsWorkspaceProps> = ({ onGoToFina
                     p1NextAction = openLastManAmidakujiSummary;
                   } else if (
                     lms.phase === 'PART1_MINIGAME_REVEAL' ||
+                    lms.phase === 'PART1_GREED_TAX' ||
                     (lms.phase === 'PART1_TRIVIA_REVEAL' && !lms.activeMinigame)
                   ) {
-                    p1NextLabel =
-                      lms.part1Round < 5
+                    p1NextLabel = isTaxNext
+                      ? '💸 เก็บภาษีคนรวย (ครึ่งของส่วนที่เกิน 1,000 ฿)'
+                      : lms.part1Round < 5
                         ? `▶ ไปรอบที่ ${lms.part1Round + 1}/5`
                         : '▶ เข้าสู่ช่วงที่ 2 (บันได 25 ขั้น)';
-                    p1NextAction =
-                      lms.part1Round < 5 ? advanceFromLastManMinigame : startLastManPart2Escape;
+                    p1NextAction = isTaxNext
+                      ? collectLastManGreedTax
+                      : lms.part1Round < 5
+                      ? advanceFromLastManMinigame
+                      : startLastManPart2Escape;
                   }
 
                   const livingTeams = active.filter((tid) => !lms.teamStates?.[tid]?.isGhost);
@@ -460,7 +470,7 @@ export const Game4LmsWorkspace: React.FC<Game4LmsWorkspaceProps> = ({ onGoToFina
                     !isDeathDiceActive &&
                     round.isTimerRunning !== false
                   ) {
-                    p1ConfirmWarning = 'มินิเกมกำลังจับเวลาอยู่ — กดอีกครั้งเพื่อเฉลยเลย';
+                    p1ConfirmWarning = 'มินิเกมกำลังจับเวลาอยู่';
                   }
 
                   const p1StatusBadge =
@@ -508,7 +518,7 @@ export const Game4LmsWorkspace: React.FC<Game4LmsWorkspaceProps> = ({ onGoToFina
                     type="button"
                     showSpinner={false}
                     onClick={() => {
-                      if (window.confirm('รีเซ็ตเกมที่ 4 กลับไป Krampus Twist ตั้งแต่รอบ 1?')) {
+                      if (window.confirm('รีเซ็ตเกมที่ 4 กลับไป Krampus Twist ตั้งแต่รอบ 1? ถ้าเริ่มบันไดไปแล้ว เงินที่แลกเป็นขั้นจะคืนให้ทุกแก๊ง')) {
                         startLastManStandingGame();
                       }
                     }}
@@ -717,7 +727,11 @@ export const Game4LmsWorkspace: React.FC<Game4LmsWorkspaceProps> = ({ onGoToFina
 
                   let p2NextLabel = '▶ เปิดคำถาม & เริ่มจับเวลา';
                   let p2NextAction = openLastManPart2Question;
-                  if (isIntroPhase) {
+                  if (!isPart2Phase) {
+                    // Opening a question from here would skip the money-to-steps head start
+                    p2NextLabel = '🪜 เริ่มช่วงที่ 2: แปลงเงินเป็นขั้น';
+                    p2NextAction = startLastManPart2Escape;
+                  } else if (isIntroPhase) {
                     p2NextLabel = '▶ ดูตำแหน่งเริ่มต้นบนบันไดจริง';
                     p2NextAction = openLastManPart2StaircasePreview;
                   } else if (isPreviewPhase) {
@@ -735,8 +749,15 @@ export const Game4LmsWorkspace: React.FC<Game4LmsWorkspaceProps> = ({ onGoToFina
                   }
 
                   const missingP2 = active.filter((tid) => !state.submissions?.[tid]).length;
-                  const p2ConfirmWarning =
-                    (isQActive || isQLocked) && round.isTimerRunning !== false && missingP2 > 0
+                  const isPart1Finished =
+                    lms.part1Round >= 5 &&
+                    (lms.phase === 'PART1_MINIGAME_REVEAL' ||
+                      (lms.phase === 'PART1_TRIVIA_REVEAL' && !lms.activeMinigame));
+                  const p2ConfirmWarning = !isPart2Phase
+                    ? isPart1Finished
+                      ? null
+                      : `ลานประหารยังไม่จบ (รอบ ${lms.part1Round}/5)`
+                    : (isQActive || isQLocked) && round.isTimerRunning !== false && missingP2 > 0
                       ? `เหลืออีก ${missingP2} แก๊งยังไม่ส่งคำตอบ`
                       : null;
 
@@ -915,7 +936,7 @@ export const Game4LmsWorkspace: React.FC<Game4LmsWorkspaceProps> = ({ onGoToFina
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <div className="rounded-2xl bg-slate-900 border border-slate-800 p-4 space-y-2.5 max-h-[65vh] overflow-y-auto">
             <h3 className="text-xs font-black text-rose-300 uppercase">
-              📝 แก้ไขโจทย์ช่วงที่ 1 (4 รอบ • 4 ตัวเลือก + รูปภาพ)
+              📝 แก้ไขโจทย์ช่วงที่ 1 ({p1List.length} ข้อ • 4 ตัวเลือก + รูปภาพ)
             </h3>
             {p1List.map((q, idx) => (
               <div

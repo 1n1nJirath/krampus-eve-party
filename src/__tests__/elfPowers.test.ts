@@ -167,10 +167,16 @@ describe('elf powers in games 2 to 4', () => {
     const state = withElves({ team1: 'OMSIN' });
     state.teams.team1.coins = 2_000;
     state.teams.team2.coins = 2_000;
+    state.teams.team3.coins = 1_000;
+    state.teams.team4.coins = 1_020;
     state.round = { ...state.round, gameStage: 'TRIVIA_MURDER', lastMan: createInitialLastManState(state.teams) };
     applyLmsGreedTax(state, 1);
-    expect(state.teams.team1.coins).toBe(1_500);
-    expect(state.teams.team2.coins).toBe(1_000);
+    expect(state.teams.team1.coins).toBe(1_750);
+    expect(state.teams.team2.coins).toBe(1_500);
+    // Money up to 1,000 ฿ is left alone, so the tax never changes the ranking
+    expect(state.teams.team3.coins).toBe(1_000);
+    expect(state.teams.team4.coins).toBe(1_010);
+    expect(state.round.lastMan!.greedTaxReport.map((r) => r.teamId)).toEqual(['team1', 'team2', 'team4']);
   });
 });
 
