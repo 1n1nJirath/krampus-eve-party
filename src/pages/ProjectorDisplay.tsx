@@ -58,6 +58,8 @@ import { MansionIntroHubDisplay } from '../components/MansionIntroHubDisplay';
 import { SafeActionButton } from '../components/SafeActionButton';
 import { PollMineDoorRevealOverlay } from '../components/PollMineDoorRevealOverlay';
 import { useDoorKnock } from '../utils/useDoorKnock';
+import { useStairsShow } from '../utils/useStairsShow';
+import { getStairsMusic } from '../logic/stairsShow';
 import { DoorsRoomDisplay } from '../components/display/DoorsRoomDisplay';
 import { URGENT_THRESHOLD_SEC } from '../logic/syncLogic';
 import { ChronoWheel12 } from '../components/ChronoWheel12';
@@ -163,7 +165,13 @@ export const ProjectorDisplay: React.FC = () => {
   useScreenSounds(state);
 
   const isDoorKnock = useDoorKnock(round);
-  const bgmCue = getBgmCue(state, showPhaseBriefing, isDoorKnock);
+  const stairsShow = useStairsShow(round, teams);
+  const bgmCue = getBgmCue(
+    state,
+    showPhaseBriefing,
+    isDoorKnock,
+    stairsShow?.isRunning ? getStairsMusic(stairsShow.frame) : null
+  );
   useEffect(() => {
     const peakAt =
       bgmCue.deadline === null ? null : Date.now() + bgmCue.deadline - getAuthoritativeNow();

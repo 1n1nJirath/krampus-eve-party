@@ -1,4 +1,4 @@
-import type { KrampusGameState, RoundConfig } from '../types/game';
+import type { KrampusGameState, RoundConfig, TeamId } from '../types/game';
 import type { PlayOptions, SfxName } from '../utils/sound';
 import { TEAM_ORDER } from '../data/initialData';
 import { shouldShowQuestionOnPlayerScreen } from './adminFlowLogic';
@@ -17,7 +17,28 @@ function getRoomFlavour({ gameStage, lastMan }: RoundConfig) {
   if (gameStage === 'POLL_MINE') return 'doors';
   if (gameStage === 'TIMEJINX') return 'cinema';
   if (gameStage === 'QUIXORT') return 'toys';
-  return lastMan?.phase.startsWith('PART2_') ? 'stairs' : 'gallows';
+  const isOnStairs = lastMan?.phase.startsWith('PART2_') || lastMan?.phase === 'CHAMPION';
+  return isOnStairs ? 'stairs' : 'gallows';
+}
+
+/** Gangs signing in at the gate, or changing what is written on their sheet. */
+function getGuestSounds(prev: KrampusGameState, next: KrampusGameState): ScreenSound[] {
+  const isHere = (state: KrampusGameState, tid: TeamId) => Boolean(state.teams[tid].isRegistered);
+  const here = TEAM_ORDER.filter((tid) => isHere(next, tid)).length;
+  if (TEAM_ORDER.some((tid) => isHere(next, tid) && !isHere(prev, tid))) {
+    const arrival: ScreenSound = { name: 'gang-here', rate: 0.94 + here * 0.06 };
+    return here === TEAM_ORDER.length
+      ? [arrival, { name: 'gangs-all-here', delayMs: 1100 }]
+      : [arrival];
+  }
+  const sheetOf = ({ teams }: KrampusGameState, tid: TeamId) =>
+    JSON.stringify([
+      teams[tid].name,
+      (teams[tid].members ?? []).map(({ name, dept, year }) => [name, dept, year]),
+    ]);
+  return TEAM_ORDER.some((tid) => isHere(next, tid) && sheetOf(prev, tid) !== sheetOf(next, tid))
+    ? [{ name: 'write' }]
+    : [];
 }
 
 /**
@@ -28,10 +49,20 @@ export function getScreenSounds(prev: KrampusGameState, next: KrampusGameState):
   const a = prev.round;
   const b = next.round;
 
-  if (a.gameStage !== b.gameStage) return [{ name: 'scene' }];
+  if (a.gameStage !== b.gameStage || a.introStep !== b.introStep) {
+    if (b.gameStage === 'WORLD_MAP') {
+      if (b.introStep === 'AUCTION') return [{ name: 'elves-arrive' }];
+      if (b.introStep === 'MANSION') return [{ name: 'mansion-gate' }];
+      if (a.gameStage === 'WORLD_MAP') return [{ name: 'mansion-enter' }];
+    }
+    if (a.gameStage !== b.gameStage) return [{ name: 'scene' }];
+  }
   if (!a.isIntermission && b.isIntermission) return [{ name: 'bell' }];
 
-  const sounds: ScreenSound[] = [];
+  const sounds: ScreenSound[] = b.gameStage === 'LOBBY' ? getGuestSounds(prev, next) : [];
+  if (prev.storySlideIndex !== next.storySlideIndex && typeof next.storySlideIndex === 'number') {
+    sounds.push({ name: 'page' });
+  }
   const phaseA = a.lastMan?.phase;
   const phaseB = b.lastMan?.phase;
   const isNewPhase = phaseA !== phaseB;
@@ -92,6 +123,8 @@ export function getScreenSounds(prev: KrampusGameState, next: KrampusGameState):
   if (judged) sounds.push({ name: judged.verdict === 'CORRECT' ? 'toy-good' : 'toy-bad' });
 
   // What the gangs own
+  // After an answer on the stairs, every step is heard when it is climbed
+  const isStairsAnswer = isQuestionAnswered && flavour === 'stairs';
   const delayMs = isQuestionAnswered ? AFTER_RESULT_MS : isReveal ? AFTER_REVEAL_MS : 0;
   const teamsA = a.lastMan?.teamStates;
   const teamsB = b.lastMan?.teamStates;
@@ -101,15 +134,16 @@ export function getScreenSounds(prev: KrampusGameState, next: KrampusGameState):
   const climbed =
     teamsA && teamsB && some((tid) => (teamsB[tid]?.step ?? 0) > (teamsA[tid]?.step ?? 0));
   // The dice and the execution vote show it themselves, after their own suspense
-  if (lostHeart && !hasOwnReveal) {
+  if (lostHeart && !hasOwnReveal && !isStairsAnswer) {
     sounds.push({ name: 'heart-lost', delayMs });
   }
-  if (climbed) sounds.push({ name: 'climb', delayMs });
+  if (climbed && !isStairsAnswer) sounds.push({ name: 'climb', delayMs });
   const earned = some((tid) => next.teams[tid].coins > prev.teams[tid].coins);
-  if (isQuestionAnswered && flavour !== 'doors') {
+  if (isStairsAnswer) {
+    // `StairsCaption` plays the climb
+  } else if (isQuestionAnswered && flavour !== 'doors' && flavour !== 'stairs') {
     // Somebody was right, or Krampus laughs at everybody
-    const result = earned || climbed ? 'win' : 'lose';
-    sounds.push({ name: `${result}-${flavour}`, delayMs: AFTER_REVEAL_MS });
+    sounds.push({ name: `${earned ? 'win' : 'lose'}-${flavour}`, delayMs: AFTER_REVEAL_MS });
   } else if (!judged && !next.showLeaderboardOverlay && !hasOwnReveal) {
     if (earned) {
       sounds.push({ name: 'coin-up', delayMs });

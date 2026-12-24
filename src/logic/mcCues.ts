@@ -609,7 +609,7 @@ function getStairsStep(state: KrampusGameState): Step {
       };
     case 'PART2_REVEAL':
       return {
-        now: 'พากย์ว่าใครขึ้นกี่ขั้น ครามปุสไล่ถึงไหน',
+        now: 'จอโชว์ทีละแก๊ง พากย์ตาม ใครขึ้นกี่ขั้น ครามปุสไล่ถึงไหน',
         stress: [...steps, `ครามปุส ขั้น ${lms.krampusStep}`],
         next: 'เข้าข้อต่อไป',
       };

@@ -22,6 +22,11 @@ import { ElfBoard, ElfNotice, ElfVerse, TeamWithElf } from './display/elfParts';
 import { ManorScene, Nail, Paper, Snowfall, WaxSeal } from './display/gateParts';
 import '../styles/elfAuction.css';
 
+/** A raise this big makes everybody gasp. */
+const BIG_RAISE = 200;
+/** Every elf laughs in a voice of its own. */
+const GIGGLE_RATE: Record<ElfId, number> = { AI: 1, OMSIN: 0.82, RAIN: 1.2, TO: 0.68 };
+
 /** Re-renders with the shared clock while `active`, so every screen counts the same seconds. */
 function useClock(active: boolean): number {
   const { getAuthoritativeNow } = useGame();
@@ -67,19 +72,28 @@ export const ElfAuctionDisplay: React.FC = () => {
   }, [isLanternMoving]);
   useEffect(() => {
     if (lit?.elf && !lit.landed) soundFX.play('reel-click', { volume: 0.5 });
-    else if (lit?.landed) soundFX.play('reveal');
+    else if (lit?.landed && lit.elf) {
+      soundFX.play('reveal');
+      soundFX.play('elf-giggle', { rate: GIGGLE_RATE[lit.elf], delayMs: 700 });
+    }
   }, [lit?.elf, lit?.landed]);
   useEffect(() => {
-    if (price > lastPriceRef.current) soundFX.play('coin-up');
+    const raise = price - lastPriceRef.current;
     lastPriceRef.current = price;
+    // The higher the price, the higher the bell
+    if (raise > 0) {
+      soundFX.play(raise >= BIG_RAISE ? 'bid-big' : 'bid', { rate: 0.95 + (price / ELF_BUDGET) * 0.25 });
+    }
   }, [price]);
   useEffect(() => {
-    if (seconds) soundFX.play(seconds <= 2 ? 'tick-urgent' : 'tick');
+    if (seconds) soundFX.play('auction-knock', { rate: seconds <= 2 ? 1.15 : 0.95 });
   }, [seconds]);
+  const saleHow = auction?.phase === 'SOLD' && auction.current ? auction.sales[auction.current]?.how : null;
   useEffect(() => {
-    if (auction?.phase === 'SOLD') soundFX.play('slam');
+    if (auction?.phase === 'BIDDING') soundFX.play('auction-open');
+    if (auction?.phase === 'SOLD') soundFX.play(saleHow === 'ELF_PICK' ? 'elf-chooses' : 'sold');
     if (auction?.phase === 'DONE') soundFX.play('fanfare');
-  }, [auction?.phase]);
+  }, [auction?.phase, saleHow]);
 
   if (!auction) return null;
   const { phase, current } = auction;

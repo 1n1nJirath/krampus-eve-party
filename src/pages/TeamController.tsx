@@ -82,6 +82,7 @@ import { TimeAlarm } from '../components/TimeAlarm';
 import { TeamSouthParkAvatar } from '../components/SouthParkArt';
 import { SafeActionButton, useSafeClick } from '../components/SafeActionButton';
 import { useDareShow } from '../utils/useDareShow';
+import { useStairsShow } from '../utils/useStairsShow';
 import { useDoorKnock, useHeldValue } from '../utils/useDoorKnock';
 import { DareVotePhone } from '../components/play/DareVotePhone';
 import { MobileMansionDoorButton } from '../components/MansionDoorCard';
@@ -266,9 +267,10 @@ export const TeamController: React.FC = () => {
   // Money, torches and hearts must not give away a result before the big screen shows it
   const isDoorKnock = useDoorKnock(round);
   const isDareShow = useDareShow(round);
+  const isStairsShow = Boolean(useStairsShow(round, teams)?.isRunning);
   const shownLms = useHeldValue(
     round.lastMan?.teamStates?.[selectedTeamId as TeamId],
-    isDareShow
+    isDareShow || isStairsShow
   );
   const purse = useHeldValue(
     {
@@ -4870,7 +4872,9 @@ export const TeamController: React.FC = () => {
                       : getQuestionsForMode(state.gameMode || 'live').lastManPart2Questions;
                   const p2Q = getPart2QuestionByIndex(p2List, lms.part2QuestionIndex ?? 0, lms.part2QuestionOrder);
                   const statements = getPart2Statements(p2Q);
-                  const isGhostRole = Boolean(myState.isGhost);
+                  // What the big screen has shown so far
+                  const myClimb = isStairsShow && shownLms ? shownLms : myState;
+                  const isGhostRole = Boolean(myClimb.isGhost);
                   const eligibleIndices = getPart2EligibleIndices(isGhostRole);
                   const visibleStatements = statements.filter((st) =>
                     eligibleIndices.includes(st.index)
@@ -4929,15 +4933,15 @@ export const TeamController: React.FC = () => {
                             : '🕯️ ยังรอด ขึ้นได้ถึง 2 ขั้น'}
                         </span>
                         <span className="text-[11px] font-bold kp-dim tabular-nums whitespace-nowrap">
-                          อยู่ขั้น {myState.step}
+                          อยู่ขั้น {myClimb.step}
                         </span>
-                        <span
+                        {!isStairsShow && <span
                           className={`text-[11px] font-black tabular-nums whitespace-nowrap ${
                             isKrampusClose ? 'kp-no' : 'kp-dim'
                           }`}
                         >
                           · 😈 ข้าตามอยู่ {krampusGap} ขั้น
-                        </span>
+                        </span>}
                       </div>
 
                       <div className="shrink-0">
@@ -4966,6 +4970,21 @@ export const TeamController: React.FC = () => {
                           <div className="kp-tag inline-flex items-center justify-center gap-2 px-4 py-2 text-xs font-black">
                             เตรียมขาไว้ให้ดีล่ะ~
                           </div>
+                        </div>
+                      </div>
+                    ) : isStairsShow ? (
+                      <div className="relative z-10 flex-1 flex flex-col justify-center gap-3 py-4">
+                        <div className="kp-board p-6 space-y-4 text-center">
+                          <RoomIcon name="steps" />
+                          <div className="text-xs font-black kp-hl">{STAIRS_LABEL}</div>
+                          <h3 className="font-manor-display text-2xl font-black kp-ink leading-snug">
+                            เงยหน้าดูจอใหญ่เร็ว!
+                          </h3>
+                          <p className="text-sm font-bold kp-dim">
+                            {isGhostRole
+                              ? 'ลุ้นสิ จะได้สิงร่างใครไหม~'
+                              : 'พวกเจ้ากำลังวิ่งขึ้นบันได ข้าตามหลังมาติด ๆ~'}
+                          </p>
                         </div>
                       </div>
                     ) : lms.phase === 'PART2_STAIRCASE_PREVIEW' ? (

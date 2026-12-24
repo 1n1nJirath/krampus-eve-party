@@ -7,6 +7,7 @@ import { GREED_TAX_AFTER_ROUND } from '../../logic/lastManLogic';
 import { getDeathDiceReadiness, getPart2QuestionByIndex, getPart2Statements, cleanPart2ClueText } from '../../logic/game4';
 import { LastManMinigameId } from '../../types/game';
 import { useDareShow } from '../../utils/useDareShow';
+import { useStairsShow } from '../../utils/useStairsShow';
 import { SafeActionButton } from '../SafeActionButton';
 import { RoundStepperBar } from './RoundStepperBar';
 import { ShowDirectorBar } from './ShowDirectorBar';
@@ -56,6 +57,7 @@ export const Game4LmsWorkspace: React.FC<Game4LmsWorkspaceProps> = ({ onGoToFina
     resetRoundSubmissions,
   } = useGame();
   const isDareShow = useDareShow(state.round);
+  const isStairsShow = Boolean(useStairsShow(state.round, state.teams)?.isRunning);
 
   const { round, teams } = state;
   const isOnAir = round.gameStage === 'TRIVIA_MURDER' && Boolean(round.lastMan);
@@ -764,6 +766,8 @@ export const Game4LmsWorkspace: React.FC<Game4LmsWorkspaceProps> = ({ onGoToFina
                       : `ลานประหารยังไม่จบ (รอบ ${lms.part1Round}/5)`
                     : (isQActive || isQLocked) && round.isTimerRunning !== false && missingP2 > 0
                       ? `เหลืออีก ${missingP2} แก๊งยังไม่ส่งคำตอบ`
+                      : isStairsShow
+                      ? 'บนจอยังวิ่งขึ้นบันไดไม่จบ'
                       : null;
 
                   return (

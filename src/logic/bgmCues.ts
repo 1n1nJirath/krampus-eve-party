@@ -60,7 +60,7 @@ function getMomentTrack(round: RoundConfig, isKnocking: boolean): BgmTrack | nul
   const isReading = round.status !== 'REVEALED' && shouldShowQuestionOnPlayerScreen(round);
   switch (round.gameStage) {
     case 'WORLD_MAP':
-      return 'map';
+      return round.introStep === 'MANSION' ? 'mansion' : 'map';
     case 'POLL_MINE': {
       if (isKnocking) return null;
       if (round.pollMineTurnPhase === 'AWAITING_NEXT_TURN') {
@@ -116,8 +116,6 @@ function getMomentTrack(round: RoundConfig, isKnocking: boolean): BgmTrack | nul
           return 'stairs-intro';
         case 'PART2_QUESTION':
           return isReading ? 'stairs-think' : null;
-        case 'PART2_REVEAL':
-          return 'stairs-climb';
         default:
           return null;
       }
@@ -138,7 +136,7 @@ function getTrackAfterClock(round: RoundConfig, calm: BgmTrack): BgmTrack {
       return round.toyFactory?.phase === 'ACTION' ? 'toys-judge' : calm;
     case 'TRIVIA_MURDER': {
       const lms = round.lastMan;
-      if (lms?.phase.startsWith('PART2_')) return 'stairs-climb';
+      if (lms?.phase.startsWith('PART2_')) return 'stairs-run';
       if (lms?.phase === 'PART1_MINIGAME' && lms.activeMinigame) {
         return `${MINIGAMES[lms.activeMinigame]}-show`;
       }
@@ -169,22 +167,36 @@ export interface BgmCue {
 
 /**
  * Picks the music for what the big screen is showing. `isKnocking` is on while the result of a door
- * in game 1 is still a secret.
+ * in game 1 is still a secret, and `stairsMusic` is set while the gangs climb after an answer.
  */
-export function getBgmCue(state: CueState, isBriefing: boolean, isKnocking = false): BgmCue {
+export function getBgmCue(
+  state: CueState,
+  isBriefing: boolean,
+  isKnocking = false,
+  stairsMusic: 'run' | 'hunt' | null = null
+): BgmCue {
   const { round } = state;
   if (round.gameStage === 'FINALE') {
     return { track: (round.finaleRevealStep ?? 0) >= 4 ? 'finale' : 'podium', next: 'finale', deadline: null };
   }
   if (round.isIntermission) return { track: 'break', deadline: null };
   if (state.showLeaderboardOverlay) return { track: 'money', deadline: null };
-  if (round.gameStage === 'TRIVIA_MURDER' && round.lastMan?.phase === 'CHAMPION') {
+  const isChampion = round.gameStage === 'TRIVIA_MURDER' && round.lastMan?.phase === 'CHAMPION';
+  if (stairsMusic) {
+    const next = isChampion ? 'finale' : stairsMusic === 'run' ? 'stairs-hunt' : 'stairs-calm';
+    return { track: `stairs-${stairsMusic}`, next, deadline: null };
+  }
+  if (isChampion) {
     return { track: 'finale', deadline: null };
   }
   if (round.gameStage === 'WORLD_MAP' && round.introStep === 'AUCTION' && state.elfAuction) {
     const { phase } = state.elfAuction;
     if (phase === 'DRAWING') return { track: 'elf-draw', next: 'auction', deadline: null };
     return { track: phase === 'BIDDING' ? 'auction' : 'elf', next: 'elf-draw', deadline: null };
+  }
+  // Once everybody has an elf, the gangs sign in
+  if (round.gameStage === 'LOBBY' && state.elfAuction) {
+    return { track: 'guests', next: 'mansion', deadline: null };
   }
   if (round.elfIntro) return { track: 'elf', deadline: null };
 

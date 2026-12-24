@@ -1,8 +1,9 @@
 import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { createInitialLastManState, INITIAL_GAME_STATE } from '../data/initialData';
+import { createInitialLastManState, INITIAL_GAME_STATE, TEAM_ORDER } from '../data/initialData';
 import { adjustChronoItemState } from '../logic/chronoLogic';
 import { getBgmCue } from '../logic/bgmCues';
+import { startElfAuction } from '../logic/elfAuction';
 import { getScreenSounds } from '../logic/screenSounds';
 import { WHEEL_CUES } from '../logic/spinMotion';
 import { getDoorKnockKey } from '../utils/useDoorKnock';
@@ -85,7 +86,6 @@ describe('Music of the big screen', () => {
     ['wine-show', change(gallows('PART1_MINIGAME_REVEAL'), (s) => { s.round.lastMan!.activeMinigame = 'POISONED_WINE'; })],
     ['stairs-intro', gallows('PART2_INTRO')],
     ['stairs-think', gallows('PART2_QUESTION', reading)],
-    ['stairs-climb', gallows('PART2_REVEAL')],
     ['podium', make({ gameStage: 'FINALE', finaleRevealStep: 1 })],
   ];
   it.each(moments)('plays %s at its moment', (name, state) => {
@@ -130,6 +130,36 @@ describe('Knocking on the doors of game 1', () => {
     // Each door has been knocked on already by the end of a normal question
     expect(doors({ pollMineTurnPhase: 'QUESTION_REVEAL' })).toBeNull();
     expect(doors({ pollMineTurnPhase: 'QUESTION_REVEAL', doorRevealMode: 'after_all' })).toBe('all-SUB1_SURVIVAL');
+  });
+});
+
+describe('Beginning of the game', () => {
+  it('hears a gang sign in, the last one with a fanfare, and changes to their sheets', () => {
+    const lobby = make({ gameStage: 'LOBBY' });
+    TEAM_ORDER.forEach((tid) => { lobby.teams[tid].isRegistered = false; });
+    const one = change(lobby, (s) => { s.teams.team2.isRegistered = true; });
+    expect(names(lobby, one)).toEqual(['gang-here']);
+    const renamed = change(one, (s) => { s.teams.team2.name = 'หิมะตกหนัก'; });
+    expect(names(one, renamed)).toEqual(['write']);
+    const three = change(one, (s) => { s.teams.team1.isRegistered = s.teams.team3.isRegistered = true; });
+    const all = change(three, (s) => { s.teams.team4.isRegistered = true; });
+    expect(names(three, all)).toEqual(['gang-here', 'gangs-all-here']);
+  });
+
+  it('opens every page on the way to the castle with its own sound and music', () => {
+    const lobby = make({ gameStage: 'LOBBY' });
+    const auction = change(make({ gameStage: 'WORLD_MAP', introStep: 'AUCTION' }), (s) => {
+      Object.assign(s, startElfAuction(s));
+    });
+    const signIn = change(lobby, (s) => { s.elfAuction = { ...auction.elfAuction!, phase: 'DONE' }; });
+    const mansion = make({ gameStage: 'WORLD_MAP', introStep: 'MANSION' });
+    const hall = make({ gameStage: 'WORLD_MAP', introStep: 'HALL' });
+    expect(names(lobby, auction)).toEqual(['elves-arrive']);
+    expect(names(signIn, mansion)).toEqual(['mansion-gate']);
+    expect(names(mansion, hall)).toEqual(['mansion-enter']);
+    expect([lobby, auction, signIn, mansion, hall].map((s) => getBgmCue(s, false).track)).toEqual([
+      'lobby', 'elf', 'guests', 'mansion', 'map',
+    ]);
   });
 });
 

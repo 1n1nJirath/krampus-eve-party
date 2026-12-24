@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   LastManPart2Question,
   LastManStandingState,
@@ -18,18 +18,19 @@ import {
 import { STAIRS_LABEL, getStairsQuestionLabel } from '../logic/stageNames';
 import { computeSecondsLeft } from '../logic/syncLogic';
 import { KRAMPUS_SPRITES } from '../utils/krampusSprites';
-import { soundFX } from '../utils/sound';
 import { getTeamCharSrc } from '../utils/teamCharacter';
+import { useStairsShow } from '../utils/useStairsShow';
+import type { StairsFrame } from '../logic/stairsShow';
 import { GallowsKicker } from './display/gallowsArt';
 import { StairsHouse, ThroneScene } from './display/stairsArt';
 import {
-  STAIR_DEPTH_WIDTH,
-  StairwellBack,
-  StoneStairs,
-  THRONE_SPOT,
-  stairSpot,
-} from './display/StoneStairs';
-import { ThroneArt } from './display/ThroneArt';
+  StairsCaption,
+  describeAnswer,
+  describeMove,
+  moveTone,
+  roundStep,
+} from './display/StairsCaption';
+import { StairsStage } from './display/StairsStage';
 
 interface Game4Part2StaircaseDisplayProps {
   round: RoundConfig;
@@ -41,7 +42,6 @@ interface Game4Part2StaircaseDisplayProps {
 }
 
 const LETTERS = ['A', 'B', 'C'] as const;
-const LAST_STEP = 25;
 
 const PART2_RULES: ReadonlyArray<{ primary: string; secondary: string }> = [
   {
@@ -70,43 +70,6 @@ const PART2_RULES: ReadonlyArray<{ primary: string; secondary: string }> = [
   },
 ];
 
-const TEAM_SPACING = 3.3;
-
-const at = ({ x, y }: { x: number; y: number }) => ({ '--x': x, '--y': y }) as React.CSSProperties;
-const roundStep = (step: number) => Math.round(step * 10) / 10;
-
-/** Teams close together are pushed apart just enough that nobody hides behind another. */
-function spreadApart(centers: number[]): number[] {
-  const order = centers.map((_, i) => i).sort((a, b) => centers[a] - centers[b] || a - b);
-  const groups: Array<{ members: number[]; middle: number }> = [];
-  order.forEach((i) => {
-    let group = { members: [i], middle: centers[i] };
-    let previous = groups[groups.length - 1];
-    while (
-      previous &&
-      group.middle - previous.middle <
-        ((group.members.length + previous.members.length) / 2) * TEAM_SPACING
-    ) {
-      const members = [...previous.members, ...group.members];
-      group = { members, middle: members.reduce((sum, m) => sum + centers[m], 0) / members.length };
-      groups.pop();
-      previous = groups[groups.length - 1];
-    }
-    groups.push(group);
-  });
-  const result = [...centers];
-  groups.forEach(({ members, middle }) =>
-    members.forEach((m, k) => {
-      result[m] = middle + (k - (members.length - 1) / 2) * TEAM_SPACING;
-    })
-  );
-  return result;
-}
-
-const describeMove = (steps: number) =>
-  steps > 0 ? `ขึ้น ${steps} ขั้น` : steps < 0 ? `ถอย ${-steps} ขั้น` : 'อยู่กับที่';
-const moveTone = (steps: number) => (steps > 0 ? 'is-good' : steps < 0 ? 'is-bad' : '');
-
 /**
  * Game 4 part 2 on the big screen: rules and starting steps, the 25-step staircase, the questions
  * and the climb after each answer.
@@ -125,43 +88,12 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
   const isRulesInterstitial = lms.phase === 'PART2_INTRO' || lms.phase === 'PART2_CLUE';
   const isStaircasePreview = lms.phase === 'PART2_STAIRCASE_PREVIEW';
   const isQuestionPhase = lms.phase === 'PART2_QUESTION';
-  const isReveal = lms.phase === 'PART2_REVEAL';
   const isChampion = lms.phase === 'CHAMPION';
   const questionIndex = lms.part2QuestionIndex ?? 0;
   const statements = useMemo(() => getPart2Statements(question), [question]);
   const labelOf = (tid: TeamId) => getDisplayTeamLabel(teams[tid]);
 
-  // -1: the answers are shown, 0..3: that team climbs, 4: Krampus climbs, 5: settled
-  const [actorStage, setActorStage] = useState<number>(-1);
-  const [actorHopCount, setActorHopCount] = useState<number>(0);
-
-  useEffect(() => {
-    setActorStage(-1);
-    setActorHopCount(0);
-    if (!isReveal) return;
-
-    const timers: number[] = [];
-    const schedule = (ms: number, fn: () => void) => {
-      timers.push(window.setTimeout(fn, ms));
-    };
-    let cursor = 900;
-    for (let team = 0; team < 4; team++) {
-      schedule(cursor, () => {
-        setActorStage(team);
-        setActorHopCount(1);
-      });
-      schedule(cursor + 480, () => setActorHopCount(2));
-      schedule(cursor + 960, () => setActorHopCount(3));
-      cursor += 1650;
-    }
-    schedule(cursor + 250, () => {
-      setActorStage(4);
-      setActorHopCount(0);
-    });
-    schedule(cursor + 1500, () => setActorStage(5));
-
-    return () => timers.forEach((id) => window.clearTimeout(id));
-  }, [isReveal, round.id, lms.part2QuestionIndex]);
+  const show = useStairsShow(round, teams);
 
   useEffect(() => {
     if (round.status !== 'ACTIVE' || (round.timerEndAt === null && round.timerStartedAt === null)) {
@@ -340,7 +272,7 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
     );
   }
 
-  if (isChampion && lms.winnerTeamId) {
+  if (isChampion && lms.winnerTeamId && !show?.isRunning) {
     return (
       <StairsHouse className="st-hall">
         <ThroneScene teamId={lms.winnerTeamId} team={teams[lms.winnerTeamId]}>
@@ -356,107 +288,66 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
   (lms.part2RevealBreakdown || []).forEach((b) => {
     breakdowns[b.teamId] = b;
   });
-  const hasKrampusMoved = !isReveal || actorStage >= 4;
-  const isFastChase = Object.values(breakdowns).some(
-    (b) => (!b.isGhostAfter || b.caughtByCollapse) && (b.targetStep ?? 0) > 12
+  const frame: StairsFrame = show?.frame ?? {
+    at: 0,
+    beat: 'settled',
+    steps: Object.fromEntries(active.map((tid) => [tid, lms.teamStates?.[tid]?.step ?? 0])),
+    ghosts: Object.fromEntries(active.map((tid) => [tid, Boolean(lms.teamStates?.[tid]?.isGhost)])),
+    krampusStep: lms.krampusStep,
+  };
+  const isRunning = Boolean(show?.isRunning);
+  const isCloseUp = isRunning && frame.beat !== 'answers';
+  const stage = (
+    <StairsStage
+      frame={frame}
+      frameIndex={show?.index ?? 0}
+      teams={teams}
+      activeTeams={active}
+    />
   );
-  const krampusAdvance = isFastChase
-    ? 2
-    : getDefaultPart2KrampusSpeed(questionIndex, lms.teamStates, active);
-  const krampusStep = hasKrampusMoved
-    ? lms.krampusStep
-    : Math.max(0, roundStep(lms.krampusStep - krampusAdvance));
+  const kicker = <GallowsKicker label={getStairsQuestionLabel(questionIndex + 1)} />;
 
-  const climbers = active.map((tid, idx) => {
-    const ts = lms.teamStates?.[tid];
-    const b = breakdowns[tid];
-    const settled = {
-      tid,
-      step: ts?.step ?? 0,
-      isGhost: Boolean(ts?.isGhost),
-      isClimbing: false,
-      move: b?.stepsClimbed ?? 0,
-      maxChoices: b?.wasGhostBefore ? 3 : 2,
-      hasMoved: true,
-    };
-    if (!b || hasKrampusMoved) return settled;
+  if (show && isCloseUp) {
+    const isHunt = ['hunt', 'stomp', 'caught'].includes(frame.beat);
+    return (
+      <StairsHouse>
+        {stage}
+        <div className={`st-dread ${isHunt ? 'is-hunt' : ''}`} />
+        {kicker}
+        <StairsCaption
+          frame={frame}
+          frameIndex={show.index}
+          teams={teams}
+          entry={frame.teamId && breakdowns[frame.teamId]}
+          krampusTarget={lms.krampusStep}
+        />
+      </StairsHouse>
+    );
+  }
 
-    const from = b.prevStep ?? settled.step;
-    const to = Math.max(0, Math.min(b.wasGhostBefore ? 24.5 : LAST_STEP, from + b.stepsClimbed));
-    const hops = actorStage < idx ? 0 : actorStage === idx ? actorHopCount : Infinity;
-    return {
-      ...settled,
-      step: to >= from ? Math.min(to, from + hops) : Math.max(to, from - hops),
-      isGhost: Boolean(b.wasGhostBefore),
-      isClimbing: actorStage === idx,
-      hasMoved: actorStage >= idx,
-    };
-  });
-  const middles = climbers.map((c) => stairSpot(c.step, 0.5));
-  const centers = spreadApart(middles.map((m) => m.x));
-  const spots = climbers.map((c, idx) => {
-    // Moving along the depth of the stairs keeps a team on its own step while it stands beside another.
-    const shift = centers[idx] - middles[idx].x;
-    const depth = Math.min(0.92, Math.max(0.08, 0.5 - shift / STAIR_DEPTH_WIDTH));
-    return { ...stairSpot(c.step, depth), x: centers[idx] };
-  });
-  const krampusSpot = stairSpot(krampusStep, 0.5);
-  // On the floor he waits behind the teams.
-  if (krampusStep < 1) krampusSpot.x -= (1 - krampusStep) * 9;
-
-  const closest = climbers
-    .filter((c) => !c.isGhost)
-    .sort((a, b) => a.step - b.step)[0];
+  const closest = active
+    .filter((tid) => !frame.ghosts[tid])
+    .sort((a, b) => (frame.steps[a] ?? 0) - (frame.steps[b] ?? 0))[0];
   const caught = lms.part2CollapsedCaughtTeams ?? [];
-  const news = !hasKrampusMoved
+  const news = isRunning
     ? 'ข้อไหนจริงบ้างน้า...'
     : caught.length > 0
     ? `ข้าจับได้แล้ว! ${caught.map(labelOf).join(' กับ ')} กลายเป็นวิญญาณ~`
     : closest
-    ? `${labelOf(closest.tid)} อีก ${roundStep(Math.max(0, closest.step - krampusStep))} ขั้น ข้าก็ถึงตัวแล้ว~`
-    : `ข้าพังบันไดถึงขั้น ${krampusStep} แล้วนะ~`;
-  const possessions = isReveal && hasKrampusMoved ? lms.part2PossessionPairs ?? [] : [];
+    ? `${labelOf(closest)} อีก ${roundStep(
+        Math.max(0, (frame.steps[closest] ?? 0) - lms.krampusStep)
+      )} ขั้น ข้าก็ถึงตัวแล้ว~`
+    : `ข้าพังบันไดถึงขั้น ${lms.krampusStep} แล้วนะ~`;
+  const possessions = isRunning ? [] : lms.part2PossessionPairs ?? [];
   const turn = isStaircasePreview
     ? 'พร้อมวิ่งหรือยัง~'
-    : actorStage >= 5
-    ? 'หายเหนื่อยหรือยัง? ข้อต่อไปมาแล้ว~'
-    : actorStage === 4
-    ? 'ตาข้าบ้างล่ะ~'
-    : actorStage >= 0 && active[actorStage]
-    ? `${labelOf(active[actorStage])} กำลังปีน...`
-    : '';
+    : isRunning
+    ? ''
+    : 'หายเหนื่อยหรือยัง? ข้อต่อไปมาแล้ว~';
 
   return (
     <StairsHouse>
-      <section aria-label="บันไดสู่บัลลังก์ 25 ขั้น" className="st-staircase">
-        <StairwellBack />
-        <StoneStairs krampusStep={krampusStep} />
-        <div className="st-top" style={at(THRONE_SPOT)}>
-          <ThroneArt />
-        </div>
-        <div
-          className={`st-climber is-krampus ${isReveal && actorStage === 4 ? 'is-climbing' : ''}`}
-          style={at(krampusSpot)}
-        >
-          <img src={KRAMPUS_SPRITES.chase} alt="" />
-        </div>
-        {climbers.map((c, idx) => (
-          <div
-            key={c.tid}
-            className={`st-climber ${c.isGhost ? 'is-ghost' : ''} ${c.isClimbing ? 'is-climbing' : ''}`}
-            style={{ ...at(spots[idx]), zIndex: c.isClimbing ? 40 : Math.round(30 - spots[idx].y / 3) }}
-          >
-            {c.isClimbing && (
-              <span className={`st-move ${moveTone(c.move)}`}>{describeMove(c.move)}</span>
-            )}
-            <img
-              className={c.isGhost ? 'is-ghost' : undefined}
-              src={getTeamCharSrc(teams[c.tid], c.tid)}
-              alt=""
-            />
-          </div>
-        ))}
-      </section>
+      {stage}
       {isStaircasePreview ? (
         <header className="gl-game-head">
           <GallowsKicker label={STAIRS_LABEL} />
@@ -465,7 +356,7 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
         </header>
       ) : (
         <>
-          <GallowsKicker label={getStairsQuestionLabel(questionIndex + 1)} />
+          {kicker}
           <ul className="st-truths">
             {statements.map((st, idx) => {
               const isTrue = Boolean(st.isMatch ?? st.isTrue);
@@ -496,34 +387,33 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
         className="st-tally"
         aria-label={isStaircasePreview ? 'จุดเริ่มของแต่ละแก๊ง' : 'สรุปผลรอบนี้'}
       >
-        {climbers.map((c) => (
-          <li
-            key={c.tid}
-            className={`${c.isClimbing ? 'is-climbing' : ''} ${c.isGhost ? 'is-ghost' : ''}`}
-          >
-            <img
-              className={c.isGhost ? 'is-ghost' : undefined}
-              src={getTeamCharSrc(teams[c.tid], c.tid)}
-              alt=""
-            />
-            <strong>{labelOf(c.tid)}</strong>
-            <span>
-              {isStaircasePreview
-                ? c.isGhost
-                  ? 'วิญญาณ'
-                  : 'พร้อมออกวิ่ง'
-                : !c.hasMoved
-                ? ''
-                : c.move < 0
-                ? 'ไม่ตอบ'
-                : `ถูก ${c.move} จาก ${c.maxChoices} ข้อ`}
-            </span>
-            {!isStaircasePreview && (
-              <em className={moveTone(c.move)}>{c.hasMoved ? describeMove(c.move) : ''}</em>
-            )}
-            <b>{`ขั้น ${c.step}`}</b>
-          </li>
-        ))}
+        {active.map((tid) => {
+          const isGhost = Boolean(frame.ghosts[tid]);
+          const entry = isRunning ? undefined : breakdowns[tid];
+          return (
+            <li key={tid} className={isGhost ? 'is-ghost' : undefined}>
+              <img
+                className={isGhost ? 'is-ghost' : undefined}
+                src={getTeamCharSrc(teams[tid], tid)}
+                alt=""
+              />
+              <strong>{labelOf(tid)}</strong>
+              <span>
+                {isStaircasePreview
+                  ? isGhost
+                    ? 'วิญญาณ'
+                    : 'พร้อมออกวิ่ง'
+                  : entry && describeAnswer(entry)}
+              </span>
+              {!isStaircasePreview && (
+                <em className={entry && moveTone(entry.stepsClimbed)}>
+                  {entry && describeMove(entry.stepsClimbed)}
+                </em>
+              )}
+              <b>{`ขั้น ${frame.steps[tid] ?? 0}`}</b>
+            </li>
+          );
+        })}
       </ul>
     </StairsHouse>
   );
