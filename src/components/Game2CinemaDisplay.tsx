@@ -211,7 +211,7 @@ export const Game2CinemaDisplay: React.FC<Game2CinemaDisplayProps> = ({
     return out;
   }, [teams, submissions, round, chronoSub, span]);
 
-  const questionText = round.questionText || round.title || 'ทายคำตอบให้ใกล้เคียงที่สุด';
+  const questionText = round.questionText || round.title || 'เดาให้ใกล้ที่สุดล่ะ~';
   const questionFontClass =
     questionText.length > 72
       ? 'text-[clamp(1.85rem,2.9vw,3.15rem)]'
@@ -220,12 +220,12 @@ export const Game2CinemaDisplay: React.FC<Game2CinemaDisplayProps> = ({
       : 'text-[clamp(2.55rem,3.9vw,4.25rem)]';
 
   const krampusSpeech = isRevealed
-    ? 'เฉลยแล้วน้า~'
+    ? 'เฉลยแล้ว! ใครมั่วบ้าง~'
     : isActive
     ? isUrgent
-      ? 'จะหมดเวลาแล้ว~!'
-      : 'รีบๆ หน่อย~'
-    : 'พร้อมทายหรือยัง~';
+      ? 'หมดเวลาแล้วนะ~!'
+      : 'เร็วเข้า ข้ารออยู่~'
+    : 'พร้อมเดาหรือยัง~';
 
   return (
     <div
@@ -285,14 +285,14 @@ export const Game2CinemaDisplay: React.FC<Game2CinemaDisplayProps> = ({
               lineHeight: 1.2,
             }}
           >
-            ห้อง 2 · โรงหนังย้อนเวลา · พาร์ทที่ {partNum} · ข้อที่ {questionNumber}
+            ห้อง 2 · โรงหนังย้อนเวลา · {partNum === 1 ? 'รอบแรก' : partNum === 2 ? 'รอบกับดัก' : 'รอบเก้าอี้'} ข้อ {questionNumber}
           </div>
           <div
             className="font-semibold text-[#F3E8D2]"
             style={{ fontSize: 'clamp(0.9rem, 1.25vw, 1.6rem)', lineHeight: 1.3 }}
           >
-            ตรงเป๊ะ <span className="text-[#F6C76A] font-extrabold">+600 ฿</span> · ห่าง 1 {shortUnit}{' '}
-            <span className="text-[#F6C76A] font-extrabold">+300 ฿</span> · ยิ่งห่างยิ่งโดนหัก
+            ตรงเป๊ะ <span className="text-[#F6C76A] font-extrabold">ได้ 600 ฿</span> · พลาด 1 {shortUnit}{' '}
+            <span className="text-[#F6C76A] font-extrabold">ได้ 300 ฿</span> · ยิ่งมั่วยิ่งเสียเยอะ
             {activeBrutalEvent && (
               <span className="ml-3 text-[#FCA5A5] font-bold">
                 · {activeBrutalEvent.icon} {activeBrutalEvent.title}
@@ -477,18 +477,18 @@ export const Game2CinemaDisplay: React.FC<Game2CinemaDisplayProps> = ({
                         {v.hasGuess ? (
                           formatChronoValue(v.guess, round)
                         ) : (
-                          <span className="text-rose-300">หมดเวลา</span>
+                          <span className="text-rose-300">ไม่ทัน</span>
                         )}
                       </div>
 
                       {/* 2. Clear Distance Pill */}
                       {v.isAutoTimeout ? (
                         <span className="px-3.5 py-1 rounded-full bg-rose-950/90 border border-rose-400/70 text-rose-200 font-bold text-sm xl:text-base whitespace-nowrap">
-                          ⏱️ หมดเวลา · ระบบสุ่มให้
+                          ⏱️ ไม่ทัน ข้าเดาให้เอง~
                         </span>
                       ) : !v.hasGuess ? (
                         <span className="px-3.5 py-1 rounded-full bg-slate-900/90 border border-slate-600 text-slate-300 font-bold text-sm xl:text-base whitespace-nowrap">
-                          ไม่ได้ส่งคำตอบ
+                          ไม่ยอมตอบ
                         </span>
                       ) : isExact ? (
                         <span className="px-4 py-1 rounded-full bg-[#F6C453] text-[#1A0F0A] font-black text-sm xl:text-lg shadow-[0_0_20px_rgba(246,196,83,0.75)] whitespace-nowrap">
@@ -496,11 +496,11 @@ export const Game2CinemaDisplay: React.FC<Game2CinemaDisplayProps> = ({
                         </span>
                       ) : isClose ? (
                         <span className="px-3.5 py-1 rounded-full bg-amber-500/25 border border-amber-300 text-amber-200 font-bold text-sm xl:text-base whitespace-nowrap">
-                          ห่าง 1 {shortUnit}
+                          พลาด 1 {shortUnit}
                         </span>
                       ) : (
                         <span className="px-3.5 py-1 rounded-full bg-rose-950/85 border border-rose-400/60 text-rose-200 font-bold text-sm xl:text-base whitespace-nowrap">
-                          ห่าง {v.diff} {shortUnit}
+                          พลาด {v.diff} {shortUnit}
                         </span>
                       )}
 

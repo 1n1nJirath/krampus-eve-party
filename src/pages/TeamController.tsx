@@ -1630,25 +1630,25 @@ export const TeamController: React.FC = () => {
 
                 <div className="text-xs font-mono uppercase tracking-widest text-emerald-300 font-bold">
                   {isRevealed
-                    ? 'ROUND RESULT • ผลคะแนนรอบนี้'
-                    : 'LOCKED IN • ส่งคำตอบสำเร็จ'}
+                    ? 'ผลของข้อนี้'
+                    : 'ข้าเก็บคำตอบไว้แล้ว'}
                 </div>
 
                 <h2 className="text-2xl font-black text-white mt-1">
                   {isZeroAllocationPray
-                    ? '🙏 พนมมือสวดมนต์เรียบร้อย... รอลุ้นชะตากรรมจากกับดักเพื่อน!'
-                    : `บันทึกคำตอบของ Team ${team.number} แล้ว!`}
+                    ? '🙏 สวดไปก็เท่านั้น... รอดูว่าใครจะปาใส่พวกเจ้า~'
+                    : `Team ${team.number} ตอบแล้ว!`}
                 </h2>
 
                 <div className="my-4 px-6 py-4 rounded-2xl bg-black/60 border border-white/10 w-full">
-                  <div className="text-xs text-slate-300 mb-1">ข้อมูลที่ส่ง:</div>
+                  <div className="text-xs text-slate-300 mb-1">พวกเจ้าตอบว่า</div>
                   <div className="text-2xl md:text-3xl font-mono font-black text-amber-300">
                     {isZeroAllocationPray
                       ? '🙏 0 💣 / 0 🛡️ (สวดมนต์ภาวนา)'
                       : (round.inputMode === 'MODE_D_SECRET' ||
                           (isEightDoorsGame && subRound === 'SUB2_AUCTION')) &&
                         !isRevealed
-                      ? '🔒 เก็บเป็นความลับ'
+                      ? '🔒 ข้าไม่บอกใครหรอก~'
                       : isEightDoorsGame && subRound === 'SUB3_POLARITY'
                       ? `เก้าอี้ [ ${mySubmission.value} ]${
                           mySubmission.secondaryValue ? ` & [ ${mySubmission.secondaryValue} ]` : ''
@@ -1669,15 +1669,14 @@ export const TeamController: React.FC = () => {
                       </div>
                     )}
                   <div className="text-xs font-mono text-slate-300 mt-2">
-                    ความเร็ว: {(mySubmission.elapsedMs / 1000).toFixed(3)} วินาที (
-                    {mySubmission.elapsedMs} ms)
+                    ใช้เวลาไป {(mySubmission.elapsedMs / 1000).toFixed(1)} วินาที
                   </div>
                 </div>
 
                 <p className="text-xs text-slate-300">
                   {isRevealed
-                    ? 'ผลคะแนนถูกอัปเดตเข้ายอดเหรียญศักดิ์สิทธิ์ (฿) เรียบร้อยแล้ว'
-                    : 'รอดูผลเฉลยพร้อมกันบนจอ Projector ใหญ่!'}
+                    ? 'เข้ากระเป๋าไปแล้ว ดูยอดเงินข้างบนสิ'
+                    : 'เงยหน้าดูจอใหญ่ เดี๋ยวข้าเฉลยพร้อมกัน~'}
                 </p>
               </div>
             );
@@ -1694,19 +1693,19 @@ export const TeamController: React.FC = () => {
             <div className="flex-1 flex flex-col items-center justify-center rounded-3xl bg-gradient-to-b from-amber-950/85 to-slate-950 border-2 border-amber-400 p-6 text-center shadow-[0_0_30px_rgba(245,158,11,0.25)] my-2">
               <Loader2 className="w-16 h-16 text-amber-400 mb-3 animate-spin" />
               <div className="text-xs font-mono uppercase tracking-widest text-amber-300 font-bold">
-                SYNCING WITH HOST • กำลังส่งคำตอบ
+                กำลังส่งให้ข้า
               </div>
               <h2 className="text-2xl font-black text-white mt-1">
-                กำลังส่งคำตอบ...
+                แป๊บนึงนะ...
               </h2>
               <div className="my-4 px-6 py-4 rounded-2xl bg-black/60 border border-amber-400/30 w-full">
-                <div className="text-xs text-slate-300 mb-1">คำตอบที่กำลังส่ง:</div>
+                <div className="text-xs text-slate-300 mb-1">พวกเจ้าตอบว่า</div>
                 <div className="text-2xl md:text-3xl font-mono font-black text-amber-300">
                   {round.inputMode === 'MODE_D_SECRET' ||
                   (isEightDoorsGame && subRound === 'SUB2_AUCTION')
-                    ? '🔒 กำลังผนึกข้อมูลลับ...'
+                    ? '🔒 กำลังซ่อนให้อยู่...'
                     : pendingSubmission?.type === 'PLACE_CHRONO_TRAPS'
-                    ? '💣 กำลังวางกับดักเวลา...'
+                    ? '💣 กำลังวางกับดัก...'
                     : String(
                         pendingSubmission?.payload?.value ??
                           pendingSubmission?.payload?.year ??
@@ -1715,12 +1714,12 @@ export const TeamController: React.FC = () => {
                 </div>
                 {pendingSubmission && pendingSubmission.attempts >= 2 && (
                   <div className="text-xs font-bold text-amber-200 mt-2 animate-pulse">
-                    🔄 กำลังเชื่อมต่อและส่งซ้ำอัตโนมัติ (ครั้งที่ {pendingSubmission.attempts})...
+                    🔄 เน็ตช้าจัง ข้าส่งให้ใหม่อยู่ (ครั้งที่ {pendingSubmission.attempts})...
                   </div>
                 )}
               </div>
               <p className="text-xs text-slate-300">
-                กรุณารอ Host ยืนยันการบันทึกสักครู่ (ปุ่มถูกล็อกป้องกันการส่งซ้ำ)
+                ไม่ต้องกดซ้ำ รอแป๊บเดียว
               </p>
             </div>
           )}
@@ -2568,13 +2567,13 @@ export const TeamController: React.FC = () => {
                   <div className="flex-1 flex flex-col items-center justify-center rounded-3xl bg-amber-950/35 border-2 border-amber-400/60 p-6 text-center gap-2">
                     <Clock className="w-12 h-12 text-amber-300 mb-1 animate-pulse" />
                     <h3 className="text-xl font-extrabold text-amber-100">
-                      👁️ กำลังดูโจทย์ — รอ Host กดเริ่มจับเวลา
+                      👁️ อ่านโจทย์ไปก่อน ข้ายังไม่จับเวลา~
                     </h3>
                   </div>
                 ) : (
                   <div className="flex-1 flex flex-col items-center justify-center rounded-3xl bg-red-950/40 border-2 border-red-600/60 p-6 text-center">
                     <Lock className="w-12 h-12 text-red-400 mb-2" />
-                    <h3 className="text-xl font-extrabold text-white">หมดเวลารอบนี้แล้ว!</h3>
+                    <h3 className="text-xl font-extrabold text-white">หมดเวลาแล้ว~!</h3>
                   </div>
                 )
               ) : chronoSub === 'CHRONO_SUB2_TRAP' &&
@@ -2790,7 +2789,7 @@ export const TeamController: React.FC = () => {
 
                   <div className="rounded-3xl bg-black/80 border-2 border-amber-500/60 p-5 text-center space-y-4 my-auto">
                     <div className="text-xs font-mono text-amber-400 uppercase">
-                      แถบเลื่อนเลือกคำตอบ • ช่วง {formatChronoValue(minY, round)} – {formatChronoValue(maxY, round)}
+                      เลื่อนไปที่คำตอบของเจ้า ตั้งแต่ {formatChronoValue(minY, round)} ถึง {formatChronoValue(maxY, round)}
                     </div>
                     <div className="text-4xl sm:text-5xl font-mono font-black text-white tracking-wide">
                       {formatChronoValue(clampedSliderYear, round)}
@@ -2837,11 +2836,11 @@ export const TeamController: React.FC = () => {
 
                   <SafeActionButton
                     type="button"
-                    loadingText="กำลังส่งคำตอบ..."
+                    loadingText="กำลังส่งให้ข้า..."
                     onClick={() => submitTeamAnswer(selectedTeamId, clampedSliderYear)}
                     className="w-full py-4 rounded-2xl bg-gradient-to-r from-amber-500 via-amber-400 to-amber-500 text-slate-950 font-black text-lg uppercase tracking-wider shadow-xl active:scale-95 flex items-center justify-center gap-2"
                   >
-                    ยืนยันคำตอบ {formatChronoValue(clampedSliderYear, round)}
+                    ตอบเลย! {formatChronoValue(clampedSliderYear, round)}
                   </SafeActionButton>
                 </>
               )}

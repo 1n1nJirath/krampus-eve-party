@@ -41,8 +41,8 @@ export const ExtraTimeBuyCard: React.FC<{ teamId: TeamId }> = ({ teamId }) => {
         }`}
       >
         {isMine
-          ? `⏱️ เวลาที่ทีมคุณซื้อ${secondsLeft === null ? '' : ` เหลือ ${secondsLeft} วิ`} ตอบได้เลย!`
-          : `🔒 ${getDisplayTeamLabel(teams[buyer])} ซื้อเวลาแล้ว ทีมคุณรอเฉลย`}
+          ? `⏱️ ซื้อเวลามาแล้ว${secondsLeft === null ? '' : ` เหลือ ${secondsLeft} วิ`} รีบตอบเร็ว!`
+          : `🔒 ${getDisplayTeamLabel(teams[buyer])} ซื้อเวลาไปแล้ว รอดูเฉลยเถอะ`}
       </div>
     );
   }
@@ -61,9 +61,9 @@ export const ExtraTimeBuyCard: React.FC<{ teamId: TeamId }> = ({ teamId }) => {
       <div className="max-w-lg mx-auto rounded-3xl bg-[#3B2430] border-2 border-[#F6C76A] p-4 shadow-2xl space-y-3">
         <div className="flex items-center justify-between gap-3">
           <div>
-            <div className="font-black text-[#F6C76A]">⏰ หมดเวลา! ซื้อเวลาเพิ่มไหม?</div>
+            <div className="font-black text-[#F6C76A]">⏰ หมดเวลา! ขอเวลาเพิ่มไหม?</div>
             <div className="text-xs font-bold text-[#FFF6EA]/85">
-              กลุ่มแรกที่กดได้คนเดียว และได้ใช้เวลาเฉพาะทีมตัวเอง
+              ข้าขายให้ทีมเดียว ใครกดก่อนได้ก่อน~
             </div>
           </div>
           <div
@@ -76,11 +76,11 @@ export const ExtraTimeBuyCard: React.FC<{ teamId: TeamId }> = ({ teamId }) => {
 
         {block ? (
           <div className="rounded-2xl bg-slate-800 text-slate-300 text-center font-black text-sm py-3">
-            เงินไม่พอ ต้องมี {EXTRA_TIME_PRICE} ฿ (ทีมคุณมี {teams[teamId].coins.toLocaleString()} ฿)
+            เงินไม่พอนี่ ต้องมี {EXTRA_TIME_PRICE} ฿ (พวกเจ้ามี {teams[teamId].coins.toLocaleString()} ฿)
           </div>
         ) : isPending ? (
           <div className="rounded-2xl bg-slate-800 text-amber-200 text-center font-black text-sm py-3">
-            กำลังส่งคำสั่งซื้อ...
+            กำลังจ่ายเงินให้ข้า...
           </div>
         ) : confirming ? (
           <div className="flex gap-2">
@@ -89,14 +89,14 @@ export const ExtraTimeBuyCard: React.FC<{ teamId: TeamId }> = ({ teamId }) => {
               onClick={() => setConfirming(false)}
               className="flex-1 min-h-[52px] rounded-2xl bg-slate-700 text-white font-black"
             >
-              ยกเลิก
+              เปลี่ยนใจ
             </button>
             <button
               type="button"
               onClick={() => buyExtraTime(teamId)}
               className="flex-[2] min-h-[52px] rounded-2xl bg-emerald-500 text-slate-950 font-black"
             >
-              ยืนยัน จ่าย {EXTRA_TIME_PRICE} ฿
+              เอาเลย! จ่าย {EXTRA_TIME_PRICE} ฿
             </button>
           </div>
         ) : (
