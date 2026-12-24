@@ -62,6 +62,7 @@ import {
   applyToyDatasetSelection,
   applyToyFactoryBlackout,
   applyToyFactorySaboteurSort,
+  isToyFactoryWildcard,
 } from './toyFactoryLogic';
 
 const ROUND_SCOPED_ACTIONS = new Set<PlayerActionEvent['type']>([
@@ -1566,11 +1567,17 @@ export function rehydrateStateFromLocal(
     : raw.toyFactoryDatasets && raw.toyFactoryDatasets.length > 0
     ? raw.toyFactoryDatasets
     : modeBank.toyFactoryDatasets;
+  // While the stage team sorts, the prank teams sort too and are shown each wildcard by its value
+  const sortingDatasetId =
+    restRound.toyFactory?.phase === 'ACTION' ? restRound.toyFactory.selectedDatasetId : null;
   const toyFactoryDatasets = isRevealed
     ? rawToyFactoryDatasets
     : rawToyFactoryDatasets.map((d) => ({
         ...d,
-        items: d.items.map((it) => ({ ...it, realValue: '' })),
+        items: d.items.map((it) => ({
+          ...it,
+          realValue: d.id === sortingDatasetId && isToyFactoryWildcard(it) ? it.realValue : '',
+        })),
       }));
 
   const rawLastManPart1Questions = raw.lastManPart1QuestionOverrides
@@ -1674,6 +1681,10 @@ export function rehydrateStateFromLocal(
             const tfIn = restRound.toyFactory;
             const ds = toyFactoryDatasets.find((d) => d.id === tfIn.selectedDatasetId);
             const itemMap = new Map((ds?.items || []).map((it) => [it.id, it]));
+            // `ds` has its values blanked until the round is scored; an opened box may show its own
+            const rawItems =
+              rawToyFactoryDatasets.find((d) => d.id === tfIn.selectedDatasetId)?.items || [];
+            const realValueById = new Map(rawItems.map((it) => [it.id, it.realValue]));
             return {
               toyFactory: {
                 ...tfIn,
@@ -1702,7 +1713,7 @@ export function rehydrateStateFromLocal(
                     label: s.label || ref?.label || '',
                     realValue:
                       s.realValue ||
-                      (isRevealed || s.revealed ? ref?.realValue || '' : ''),
+                      (isRevealed || s.revealed ? realValueById.get(s.itemId) || '' : ''),
                     mysteryClue: s.mysteryClue || ref?.mysteryClue,
                   };
                 }),

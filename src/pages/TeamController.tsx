@@ -41,7 +41,10 @@ import {
 } from '../logic/adminFlowLogic';
 import { STORY_SLIDES } from '../data/storySlides';
 import {
+  GAME3_BASE_REWARD,
   GAME3_BLACKOUT_LOCKOUT_SECONDS,
+  getToyFactoryPrepSeconds,
+  getToyFactoryRoundScore,
   getToyFactoryTimerStage,
   TOY_FACTORY_PREP_SECONDS,
   isToyFactoryBlackoutActive,
@@ -78,6 +81,7 @@ import { SafeActionButton, useSafeClick } from '../components/SafeActionButton';
 import { MobileMansionDoorButton } from '../components/MansionDoorCard';
 import { GiftBox, pickBoxColor } from '../components/manor/GiftBox';
 import { ExtraTimeBuyCard } from '../components/ExtraTimeBuyCard';
+import { Game3PayoutTable } from '../components/Game3PayoutTable';
 import { Game3SaboteurSortBoard } from '../components/Game3SaboteurSortBoard';
 import { Dice3DCube } from '../components/Dice3DCube';
 import { DarevoteTrollWheel } from '../components/DarevoteTrollWheel';
@@ -391,6 +395,12 @@ export const TeamController: React.FC = () => {
     round.lastMan?.activeMinigame,
   ]);
   const isToyFactoryActive = round.gameStage === 'QUIXORT' && Boolean(round.toyFactory);
+  /** Roles are out, but the Host has not let the sorting team pick a box yet */
+  const isToyFactoryRoleCall =
+    isToyFactoryActive &&
+    round.status === 'IDLE' &&
+    !round.briefingOpen &&
+    (round.toyFactory?.phase === 'ROLE_ANNOUNCE' || round.toyFactory?.phase === 'TOPIC_SELECT');
   useEffect(() => {
     if (!isToyFactoryActive) return;
     setToyNowMs(getAuthoritativeNow());
@@ -1376,7 +1386,7 @@ export const TeamController: React.FC = () => {
                     pose = 'cinema';
                   }
                 } else if (round.gameStage === 'QUIXORT') {
-                  if (shouldMaskPlayClockForBlackout(round, selectedTeamId, toyNowMs)) {
+                  if (shouldMaskPlayClockForBlackout(round, toyNowMs)) {
                     pose = 'lantern';
                   } else if (round.toyFactory?.phase === 'MEMORIZE' || round.toyFactory?.phase === 'SORTING') {
                     pose = 'hourglass';
@@ -1413,7 +1423,7 @@ export const TeamController: React.FC = () => {
                 <span className="px-2.5 py-0.5 rounded-full bg-[#2B2238] ring-1 ring-[#F6C76A]/60 text-[#F6C76A] font-manor-display text-[11px] font-bold truncate">
                   {round.title}
                 </span>
-                {shouldMaskPlayClockForBlackout(round, selectedTeamId, toyNowMs) ? (
+                {shouldMaskPlayClockForBlackout(round, toyNowMs) ? (
                   <span
                     className="px-3 py-1 rounded-xl bg-rose-950/95 border-2 border-rose-500/80 text-rose-200 font-mono font-black text-base animate-pulse"
                     title="นาฬิกาถูกดับไฟชั่วคราว"
@@ -1575,7 +1585,8 @@ export const TeamController: React.FC = () => {
               round.lastMan.phase === 'PART2_INTRO' ||
               round.lastMan.phase === 'PART2_STAIRCASE_PREVIEW' ||
               round.lastMan.phase === 'PART2_CLUE')
-          ) && (
+          ) &&
+          !isToyFactoryRoleCall && (
             <div className="flex-1 flex flex-col items-center justify-center rounded-3xl bg-[#EFE2D2] text-[#352D45] border-[3px] border-[#352D45] shadow-[0_7px_0_#352D45] p-8 text-center my-2 space-y-3">
               <TeamSouthParkAvatar slotNumber={team.number} className="w-20 h-20" />
               <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#352D45] text-[#E5B86C] font-manor-display text-xs font-bold">
@@ -2938,7 +2949,7 @@ export const TeamController: React.FC = () => {
         {/* ==========================================================
             GAME 3: THE TOY FACTORY CHAOS (สายพานคัดแยกของเล่นผีสิง)
         ========================================================== */}
-        {round.status !== 'IDLE' &&
+        {(round.status !== 'IDLE' || isToyFactoryRoleCall) &&
           round.gameStage === 'QUIXORT' &&
           round.toyFactory &&
           (() => {
@@ -2952,9 +2963,8 @@ export const TeamController: React.FC = () => {
             const isHolding = selectedTeamId === holdingTeamId;
             const isSpectator = !isSorting && !isHolding;
 
-            const prepRemainingSec = tf.prepEndsAt
-              ? Math.max(0, Math.ceil((tf.prepEndsAt - toyNowMs) / 1000))
-              : 0;
+            const prepRemainingSec = getToyFactoryPrepSeconds(round, toyNowMs);
+            const timerStage = getToyFactoryTimerStage(round);
             const actionRemainingSec =
               round.status === 'ACTIVE' &&
               round.timerEndAt !== null &&
@@ -2991,38 +3001,32 @@ export const TeamController: React.FC = () => {
                 <div className="rounded-2xl bg-[#2B1B24] border-2 border-[#C89D54] p-3">
                   <div className="flex items-center justify-between text-xs font-mono text-[#F6C76A] font-bold mb-2">
                     <span>
-                      ROUND {tf.roundIndex}/{tf.pairings.length}
+                      รอบ {tf.roundIndex}/{tf.pairings.length}
                     </span>
                     <span className="px-2 py-0.5 rounded bg-[#4A0E17] border border-[#C89D54]/70 text-[#FFF6EA]">
                       {isSorting
-                        ? '🎯 เลือกกล่อง & 🧩 เรียงหน้าเวที'
+                        ? '🧩 พวกเจ้าคือทีมเรียง'
                         : isHolding
-                        ? '🃏 ถือคำตอบ (จำ 60 วิ)'
-                        : '😈 ทีมแกล้ง (⚙️ ดับไฟ + เรียงลุ้นโบนัส)'}
+                        ? '🃏 พวกเจ้าคือทีมถือคำตอบ'
+                        : '😈 พวกเจ้าคือทีมแกล้ง'}
                     </span>
                   </div>
-                  <div className="grid grid-cols-2 gap-1.5 text-[11px]">
-                    <div className="rounded-xl bg-sky-950/70 border border-sky-400/50 px-2.5 py-1.5">
-                      <div className="text-sky-300 font-bold">🎯 กลุ่มเลือกหมวด</div>
-                      <div className="font-black text-[#FFF6EA] truncate">
-                        {getDisplayTeamLabel(teams[sortingTeamId], sortingTeamId)}
-                      </div>
-                    </div>
+                  <div className="grid grid-cols-3 gap-1.5 text-[11px]">
                     <div className="rounded-xl bg-[#2A1912] border border-[#C89D54]/50 px-2.5 py-1.5">
-                      <div className="text-amber-300 font-bold">🃏 กลุ่มถือคำตอบ</div>
+                      <div className="text-amber-300 font-bold">🃏 ถือคำตอบ</div>
                       <div className="font-black text-[#FFF6EA] truncate">
                         {getDisplayTeamLabel(teams[holdingTeamId], holdingTeamId)}
                       </div>
                     </div>
                     <div className="rounded-xl bg-[#16271C] border border-emerald-500/50 px-2.5 py-1.5">
-                      <div className="text-emerald-300 font-bold">🧩 กลุ่มต้องไปเรียงหน้าเวที</div>
+                      <div className="text-emerald-300 font-bold">🧩 เรียง</div>
                       <div className="font-black text-[#FFF6EA] truncate">
                         {getDisplayTeamLabel(teams[sortingTeamId], sortingTeamId)}
                       </div>
                     </div>
                     <div className="rounded-xl bg-rose-950/70 border border-rose-500/50 px-2.5 py-1.5">
-                      <div className="text-rose-300 font-bold">😈 กลุ่มแกล้ง</div>
-                      <div className="font-black text-[#FFF6EA] truncate">
+                      <div className="text-rose-300 font-bold">😈 แกล้ง</div>
+                      <div className="font-black text-[#FFF6EA] leading-snug">
                         {TEAM_ORDER.filter((t) => t !== sortingTeamId && t !== holdingTeamId)
                           .map((t) => getDisplayTeamLabel(teams[t], t))
                           .join(', ')}
@@ -3033,7 +3037,7 @@ export const TeamController: React.FC = () => {
                     <div className="mt-2 rounded-xl bg-[#1E1418] border border-[#C89D54]/60 px-3 py-2 text-center space-y-1.5">
                       <div className="text-xs font-black text-[#F6C76A]">{activeDataset.title}</div>
                       <div className="text-[11px] font-bold text-[#F3E8D2]">
-                        กติกา: {activeDataset.direction}
+                        {activeDataset.direction}
                       </div>
                       {activeDataset.imageUrl && (
                         <div className="flex items-center justify-center pt-0.5">
@@ -3078,30 +3082,31 @@ export const TeamController: React.FC = () => {
                 )}
 
                 {/* ROLE_ANNOUNCE: Pre-round role call before blind box selection */}
-                {tf.phase === 'ROLE_ANNOUNCE' && (
+                {(tf.phase === 'ROLE_ANNOUNCE' || isToyFactoryRoleCall) && (
                   <div className="flex-1 flex flex-col items-center justify-center rounded-3xl bg-[#1E1418] border-2 border-[#C89D54] p-6 text-center gap-3">
                     <div className="text-5xl">
                       {isSorting ? '🧩' : isHolding ? '🃏' : '😈'}
                     </div>
                     <h3 className="text-2xl font-black text-[#F6C76A]">
                       {isSorting
-                        ? 'รอบนี้คุณคือ: ทีมเล่น!'
+                        ? 'รอบนี้พวกเจ้าเป็นทีมเรียง!'
                         : isHolding
-                        ? 'รอบนี้คุณคือ: ทีมถือตัวเลือก!'
-                        : 'รอบนี้คุณคือ: ทีมแกล้ง!'}
+                        ? 'รอบนี้พวกเจ้าเป็นทีมถือคำตอบ!'
+                        : 'รอบนี้พวกเจ้าเป็นทีมแกล้ง!'}
                     </h3>
                     <p className="text-sm font-bold text-[#F3E8D2] max-w-xs leading-relaxed">
                       {isSorting
-                        ? 'เตรียมตัวขึ้นหน้าเวที และรอกดเลือกกล่องหมวดปริศนา 1–5!'
+                        ? 'เดี๋ยวข้าให้เลือกของขวัญหนึ่งกล่อง แล้วไปเรียงของข้างในหน้าเวที'
                         : isHolding
-                        ? 'เตรียมจำข้อมูลลับ 12 ชิ้นภายใน 60 วินาที เพื่อบอกใบ้เพื่อน!'
-                        : 'เตรียมป่วนเวลาและกดดับไฟ 20 วิ เมื่อถึงช่วงเรียงหน้าเวที!'}
+                        ? 'ข้าให้ดูคำตอบแค่ 60 วิ จำให้ดี ทีมเรียงต้องพึ่งพวกเจ้านะ~'
+                        : 'พอทีมเรียงเริ่มเรียงเมื่อไหร่ ดับไฟแกล้งพวกมันเลย~'}
                     </p>
+                    {!isSpectator && <Game3PayoutTable />}
                   </div>
                 )}
 
                 {/* TOPIC_SELECT: 6 Illustrated Colorful Gift Boxes (2-Step Select -> Confirm) */}
-                {tf.phase === 'TOPIC_SELECT' && (
+                {tf.phase === 'TOPIC_SELECT' && !isToyFactoryRoleCall && (
                   <div className="flex-1 flex flex-col">
                     {isSorting ? (
                       <>
@@ -3117,7 +3122,7 @@ export const TeamController: React.FC = () => {
                               เลือกกล่องของขวัญ 1 ใบ
                             </div>
                             <div className="text-xs text-[#CDBFB0]">
-                              ในกล่องคือหมวดที่ต้องเรียง
+                              ข้างในมีอะไรให้เรียง ข้าไม่บอก~
                             </div>
                           </div>
                         </div>
@@ -3198,12 +3203,12 @@ export const TeamController: React.FC = () => {
                           <GiftBox n="?" bg="#9B4DCA" ribbon="#7CF0C8" size="120px" showBow={false} />
                         </div>
                         <h3 className="text-xl font-bold text-[#FFF6EA]">
-                          รอ {getDisplayTeamLabel(teams[sortingTeamId], sortingTeamId)} เลือกกล่องปริศนา...
+                          รอ {getDisplayTeamLabel(teams[sortingTeamId], sortingTeamId)} เลือกกล่องอยู่...
                         </h3>
                         <p className="text-sm text-[#CDBFB0]">
                           {isHolding
-                            ? 'พอเปิดกล่อง ทุกคนในทีมจะได้คำตอบในมือถือ จำไว้ให้ดี'
-                            : 'รอดูหมวดบนจอใหญ่ แล้วเตรียมป่วนได้เลย'}
+                            ? 'เปิดกล่องเมื่อไหร่ คำตอบจะโผล่ในมือถือ เตรียมจำให้ดี'
+                            : 'ระหว่างนี้คิดแผนแกล้งไว้ได้เลย~'}
                         </p>
                       </div>
                     )}
@@ -3215,11 +3220,11 @@ export const TeamController: React.FC = () => {
                   <div className="flex-1 flex flex-col items-center justify-center rounded-3xl bg-[#2B1B24] border-2 border-[#C89D54] p-6 text-center gap-2">
                     <div className="text-4xl animate-bounce">🎁✨</div>
                     <div className="text-sm font-black text-[#F6C76A]">
-                      เปิดกล่องปริศนาที่ {tf.categoryBoxIndex || 1}!
+                      กล่องที่ {tf.categoryBoxIndex || 1} มีอะไรอยู่นะ?
                     </div>
                     <div className="text-lg font-black text-[#FFF6EA]">{activeDataset?.title}</div>
                     <div className="text-xs font-bold text-[#F3E8D2]">
-                      เตรียมตัวเข้าสู่ช่วงจำข้อมูล 60 วินาที...
+                      {isHolding ? 'เตรียมจำให้ดี ข้าให้ดูแค่ 60 วิ' : 'ทีมถือคำตอบกำลังจะได้ดูคำตอบแล้ว'}
                     </div>
                   </div>
                 )}
@@ -3233,7 +3238,8 @@ export const TeamController: React.FC = () => {
                       tf.prepEndsAt
                     );
                     const isHostUnlocked = Boolean(tf.game3CardsUnlocked);
-                    const showAssignedCards = isPeekWindowOpen || isHostUnlocked;
+                    const showAssignedCards =
+                      (isPeekWindowOpen && timerStage === 'RUNNING') || isHostUnlocked;
                     const activePeekSeconds = prepRemainingSec;
 
                     return (
@@ -3242,19 +3248,13 @@ export const TeamController: React.FC = () => {
                           <>
                             {isHostUnlocked ? (
                               <div className="rounded-2xl bg-emerald-500 text-slate-950 border-2 border-white p-3 text-center font-black shadow-lg">
-                                🔓 Host ปลดล็อกให้ดูการ์ดข้อมูลของทุกคนแล้ว!
+                                🔓 ข้าใจดี เปิดคำตอบให้ดูหมดเลย~
                               </div>
-                            ) : tf.phase === 'PREP_10S' ? (
+                            ) : showAssignedCards ? (
                               <div
-                                className={`rounded-2xl border-2 border-black p-3 text-center font-black transition-all ${
-                                  prepRemainingSec > 0
-                                    ? 'bg-amber-500 text-black'
-                                    : 'bg-red-950 text-red-200 border-red-500'
-                                }`}
+                                className="rounded-2xl border-2 border-black bg-amber-500 p-3 text-center font-black text-black"
                               >
-                                {prepRemainingSec > 0
-                                  ? `⏱️ เวลาจดจำข้อมูล 60 วินาที! เลื่อนดูการ์ดด้านล่างได้เลย (${prepRemainingSec} วิ)`
-                                  : '🔒 หมดเวลาดูข้อมูลแล้ว! คุยกับเพื่อนร่วมทีมเพื่อเรียงลำดับได้เลย'}
+                                จำให้ทันล่ะ เหลือ {prepRemainingSec} วิ เลื่อนลงไปดูให้ครบทุกใบ
                               </div>
                             ) : null}
 
@@ -3291,7 +3291,7 @@ export const TeamController: React.FC = () => {
                                         </span>
                                         {isWildcard && (
                                           <span className="px-2.5 py-0.5 rounded-full bg-rose-600/90 border border-fuchsia-300/70 text-[11px] font-black text-amber-100">
-                                            🎭 ? ตัวป่วน
+                                            🎭 ตัวป่วน
                                           </span>
                                         )}
                                       </div>
@@ -3326,15 +3326,31 @@ export const TeamController: React.FC = () => {
                                 })}
                               </div>
                             ) : (
+                              tf.phase === 'PREP_10S' && timerStage !== 'EXPIRED' && prepRemainingSec > 0 ? (
+                              <div className="flex-1 flex flex-col items-center justify-center rounded-3xl bg-[#1E1418] border-2 border-[#C89D54] p-6 text-center gap-3">
+                                <div className="text-5xl">🃏</div>
+                                <h3 className="text-xl font-black text-[#F6C76A]">
+                                  {timerStage === 'PAUSED'
+                                    ? 'ข้าหยุดเวลาไว้ก่อน ห้ามแอบดูนะ~'
+                                    : 'คำตอบกำลังจะมาแล้ว...'}
+                                </h3>
+                                <p className="text-sm font-bold text-[#F3E8D2] leading-relaxed">
+                                  {timerStage === 'PAUSED'
+                                    ? `เหลืออีก ${prepRemainingSec} วิ เดี๋ยวข้าเปิดให้ดูต่อ`
+                                    : `ข้าเริ่มจับเวลาเมื่อไหร่ มีเวลาจำแค่ ${prepRemainingSec} วิ ใบไหนเป็นตัวป่วน จะเห็นแค่ตัวเลข ชื่อต้องเดาเอาเอง`}
+                                </p>
+                              </div>
+                              ) : (
                               <div className="flex-1 flex flex-col items-center justify-center rounded-3xl bg-slate-950 border-4 border-rose-500/80 p-6 text-center gap-3 shadow-xl">
                                 <Lock className="w-14 h-14 text-rose-400 animate-pulse" />
                                 <h3 className="text-xl font-black text-white">
-                                  🔒 หมดเวลาดูข้อมูลแล้ว! คุยกับเพื่อนร่วมทีมเพื่อเรียงลำดับได้เลย
+                                  หมดเวลาดูแล้ว~
                                 </h3>
                                 <p className="text-sm font-bold text-amber-300 leading-relaxed">
-                                  ใช้ความจำของคุณในการตอบคำถามเพื่อนทีมจัดเรียง (Host สามารถกดปลดล็อกให้ดูการ์ดได้หลังจบเวลา)
+                                  จำได้แค่ไหน บอกทีมเรียงไปแค่นั้นแหละ พลาดเกิน 3 ช่อง ข้าสาปพวกเจ้าแน่
                                 </p>
                               </div>
+                              )
                             )}
                           </>
                         )}
@@ -3346,13 +3362,19 @@ export const TeamController: React.FC = () => {
                             </div>
                             <h3 className="text-xl font-black text-white">
                               {tf.phase === 'PREP_10S'
-                                ? `เตรียมพร้อม! เริ่มเรียงใน ${prepRemainingSec} วิ`
+                                ? timerStage === 'RUNNING'
+                                  ? `อีก ${prepRemainingSec} วิ ได้เรียงแน่ เตรียมตัว!`
+                                  : 'ทีมถือคำตอบเตรียมจำอยู่ รอก่อนนะ~'
+                                : timerStage === 'NOT_STARTED'
+                                ? 'ไปยืนรอหน้าเวทีได้เลย ข้ายังไม่จับเวลา~'
+                                : timerStage === 'EXPIRED'
+                                ? 'หมดเวลา! วางมือได้แล้ว~'
                                 : isBlackoutRunning
-                                ? '⚙️ ฟันเฟืองดับไฟทำงาน! นาฬิกาดับ 20 วิ รีบเรียงต่อ!'
-                                : 'ตะโกนถามเพื่อน แล้ววิ่งไปเรียงลำดับหน้าเวที!'}
+                                ? 'ไฟดับ! มองไม่เห็นเวลาก็เรียงต่อไปสิ~'
+                                : 'ถามทีมถือคำตอบ แล้วรีบไปเรียงหน้าเวที!'}
                             </h3>
                             <p className="text-xs text-emerald-200 font-semibold">
-                              ห้ามเดินไปแอบดูมือถือทีมถือตัวเลือก! ฟังคำตอบจากปากเพื่อนเท่านั้น
+                              ห้ามแอบดูมือถือทีมถือคำตอบนะ ข้าเห็นหมดแหละ~
                             </p>
                           </div>
                         )}
@@ -3363,9 +3385,9 @@ export const TeamController: React.FC = () => {
                             {tf.phase === 'PREP_10S' && (
                               <div className="rounded-2xl bg-slate-900 border border-slate-700 p-4 text-center">
                                 <div className="text-xs font-bold text-slate-300">
-                                  {round.isTimerRunning === false
-                                    ? '⏳ รอ Admin กดเริ่มจับเวลาจำข้อมูล...'
-                                    : `เตรียมพร้อม... (${prepRemainingSec} วิ)`}
+                                  {timerStage === 'RUNNING'
+                                    ? `ทีมถือคำตอบกำลังจำอยู่ เหลือ ${prepRemainingSec} วิ`
+                                    : 'ทีมถือคำตอบเตรียมจำอยู่ รอก่อนนะ~'}
                                 </div>
                               </div>
                             )}
@@ -3373,7 +3395,7 @@ export const TeamController: React.FC = () => {
                             <SafeActionButton
                               type="button"
                               disabled={!canClickBlackout}
-                              loadingText="กำลังดับไฟนาฬิกา..."
+                              loadingText="กำลังดับไฟ..."
                               onClick={() => triggerToyFactoryBlackout(selectedTeamId)}
                               className={`${
                                 tf.phase === 'ACTION' ? 'min-h-[56px] px-4 py-2' : 'min-h-[150px] p-6'
@@ -3386,16 +3408,16 @@ export const TeamController: React.FC = () => {
                               {tf.phase !== 'ACTION' && <span className="text-4xl">⚙️</span>}
                               <span className={tf.phase === 'ACTION' ? 'text-base' : 'text-2xl'}>
                                 {tf.phase === 'ACTION' && usedBlackoutCharge
-                                  ? '✓ ใช้ดับไฟแล้ว'
+                                  ? 'ดับไฟไปแล้ว รอบนี้หมดสิทธิ์~'
                                   : isBlackoutRunning
-                                  ? '⚙️ กำลังดับไฟอยู่...'
+                                  ? 'มืดอยู่เลย~'
                                   : isFinalMinuteLocked && tf.phase === 'ACTION'
-                                  ? '🔒 ล็อกช่วงนาทีสุดท้าย'
-                                  : '❄️ ดับไฟนาฬิกา (20 วิ)'}
+                                  ? '🔒 นาทีสุดท้าย ข้าไม่ให้ดับแล้ว'
+                                  : 'ดับไฟนาฬิกา'}
                               </span>
                               {tf.phase !== 'ACTION' && (
                                 <span className="text-xs font-bold">
-                                  กดได้เฉพาะช่วงเรียงหน้าเวทีเท่านั้น
+                                  รอทีมเรียงเริ่มเรียงก่อน ค่อยกด
                                 </span>
                               )}
                             </SafeActionButton>
@@ -3405,7 +3427,7 @@ export const TeamController: React.FC = () => {
                                 key={saboteurDraftKey}
                                 storageKey={saboteurDraftKey}
                                 items={activeDataset?.items || []}
-                                timerStage={getToyFactoryTimerStage(round)}
+                                timerStage={timerStage}
                                 hasSubmitted={Boolean(tf.saboteurSubmissions?.[selectedTeamId])}
                                 isPending={isAnyActionPending}
                                 onSubmit={(order) =>
@@ -3423,6 +3445,7 @@ export const TeamController: React.FC = () => {
                 {(tf.phase === 'REVEAL_JUDGE' || tf.phase === 'ROUND_SUMMARY') && (() => {
                   const tfDelta = isRevealed ? computeTeamRoundCoinDelta(state, selectedTeamId) : 0;
                   const tfOutcome = getAnswerOutcomeFeedbackStyle(tfDelta);
+                  const roundScore = getToyFactoryRoundScore(tf.revealSlots);
                   return (
                     <div className="flex-1 flex flex-col gap-3 overflow-y-auto">
                       <div
@@ -3442,26 +3465,43 @@ export const TeamController: React.FC = () => {
                           <div className="text-4xl">🔍</div>
                         )}
                         <h3 className="text-xl font-black text-amber-300">
-                          {isRevealed
-                            ? 'สรุปผลคะแนนรอบนี้เรียบร้อย!'
-                            : 'กำลังตรวจคำตอบทีละใบที่จอใหญ่!'}
+                          {isRevealed ? 'ข้าตรวจเสร็จแล้ว~' : 'ข้ากำลังตรวจทีละกล่อง...'}
                         </h3>
                         {isRevealed && isSpectator && (
                           <p className="text-sm font-bold text-[#FFF6EA]">
                             {mySaboteurSubmission
-                              ? `ทีมคุณเรียงในมือถือถูก ${mySaboteurSubmission.correctCount ?? 0}/12 ช่อง`
-                              : 'ทีมคุณไม่ได้ส่งลำดับในรอบนี้'}
+                              ? `พวกเจ้าเรียงในมือถือถูก ${mySaboteurSubmission.correctCount ?? 0} จาก 12 ช่อง`
+                              : 'พวกเจ้าไม่ได้ส่งลำดับมาให้ข้า'}
+                          </p>
+                        )}
+                        {isRevealed && isSorting && (
+                          <p className="text-sm font-bold text-[#FFF6EA]">
+                            {roundScore.isPerfect
+                              ? 'ถูกหมดเลยรึ... ชิ ข้าแถมให้อีก 200 ฿!'
+                              : `ผิด ${roundScore.wrongCount} ช่อง ข้าหักไป ${GAME3_BASE_REWARD - roundScore.sortingReward} ฿`}
+                          </p>
+                        )}
+                        {isRevealed && isHolding && (
+                          <p className="text-sm font-bold text-[#FFF6EA]">
+                            {roundScore.holdingReward > 0
+                              ? 'จำแม่นนี่ ข้าให้รางวัล~'
+                              : roundScore.isHoldingCursed
+                              ? '💀 ผิดเกิน 3 ช่อง โดนข้าสาป! ห้องสุดท้ายเริ่มด้วย 2 ❤️'
+                              : 'รอดคำสาปไปได้นะรอบนี้~'}
                           </p>
                         )}
                         <p className="text-xs text-slate-300">
-                          ดูผลเฉลยและคะแนน Holy Coins บนจอโปรเจกเตอร์
+                          ดูเฉลยบนจอใหญ่ได้เลย
                         </p>
+                        {isRevealed && !isSpectator && (
+                          <Game3PayoutTable wrongCount={roundScore.wrongCount} />
+                        )}
                       </div>
 
                       {Boolean(tf.game3CardsUnlocked) && tf.assignments.length > 0 && (
                         <div className="space-y-2.5">
                           <div className="text-xs font-black text-emerald-300 text-center">
-                            🔓 การ์ดข้อมูลจริงของสมาชิกในรอบนี้:
+                            🔓 คำตอบของรอบนี้
                           </div>
                           {tf.assignments.map((a, idx) => (
                             <div
@@ -5426,6 +5466,7 @@ export const TeamController: React.FC = () => {
                       🎯 ต้องทำอะไร
                     </div>
                     <p className="text-sm font-bold text-[#1E1610] leading-[1.6]">{goalLine}</p>
+                    {round.gameStage === 'QUIXORT' && <Game3PayoutTable tone="paper" />}
                   </div>
 
                   {/* 2. How to Play */}

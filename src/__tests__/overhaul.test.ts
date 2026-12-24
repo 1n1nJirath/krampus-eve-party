@@ -354,11 +354,9 @@ describe('Suite: Overhaul Mechanics, Anonymization, Profile Lock & Low-Egress', 
         lastBlackoutTeamId: 'team3' as const,
       },
     };
-    expect(shouldMaskPlayClockForBlackout(round, 'team1', 10000)).toBe(true);
-    expect(shouldMaskPlayClockForBlackout(round, 'team2', 10000)).toBe(true);
-    expect(shouldMaskPlayClockForBlackout(round, 'team4', 10000)).toBe(true);
-    expect(shouldMaskPlayClockForBlackout(round, 'team3', 10000)).toBe(false);
-    expect(shouldMaskPlayClockForBlackout(round, 'team1', 25000)).toBe(false);
+    // No exception for team3, which cut the lights: its clock would show the secret time cut
+    expect(shouldMaskPlayClockForBlackout(round, 10000)).toBe(true);
+    expect(shouldMaskPlayClockForBlackout(round, 25000)).toBe(false);
   });
 
   it('initializes Game 4 Part 2 safely for team1-team4 and keeps STATE_SYNC < 3KB', () => {

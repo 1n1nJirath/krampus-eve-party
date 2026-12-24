@@ -71,6 +71,7 @@ import { Game22TrapPlacementDisplay } from '../components/Game22TrapPlacementDis
 import { Game13AmphitheaterDisplay } from '../components/Game13AmphitheaterDisplay';
 import { Game23ChairsDisplay } from '../components/Game23ChairsDisplay';
 import { Game3ToyFactoryDisplay } from '../components/Game3ToyFactoryDisplay';
+import { getToyFactoryPrepSeconds } from '../logic/toyFactoryLogic';
 import { Game4Part2StaircaseDisplay } from '../components/Game4Part2StaircaseDisplay';
 import { Game4CastleBackdrop } from '../components/Game4CastleBackdrop';
 import { Game4MinigameRulesSlide } from '../components/Game4MinigameRulesSlide';
@@ -417,10 +418,8 @@ export const ProjectorDisplay: React.FC = () => {
     };
   }, []);
 
-  // Game 3 ("THE TOY FACTORY") live timer, urgent countdown warning SFX & Factory-Hacked Blackout audio
+  // Game 3 ("THE TOY FACTORY") live timer, Factory-Hacked Blackout audio
   const [toyNowMs, setToyNowMs] = useState<number>(() => getAuthoritativeNow());
-  const lastPrepSuspenseSecRef = useRef<number>(-1);
-  const lastActionUrgentSecRef = useRef<number>(-1);
   const wasBlackoutActiveRef = useRef<boolean>(false);
   const isToyFactoryDisplay = round.gameStage === 'QUIXORT' && Boolean(round.toyFactory);
   useEffect(() => {
@@ -430,60 +429,13 @@ export const ProjectorDisplay: React.FC = () => {
     return () => clearInterval(id);
   }, [isToyFactoryDisplay, getAuthoritativeNow]);
 
-  const toyPrepSec =
-    isToyFactoryDisplay && round.toyFactory?.prepEndsAt
-      ? Math.max(0, Math.ceil((round.toyFactory.prepEndsAt - toyNowMs) / 1000))
-      : 0;
+  const toyPrepSec = isToyFactoryDisplay ? getToyFactoryPrepSeconds(round, toyNowMs) : 0;
 
   const isToyBlackoutLive =
     isToyFactoryDisplay &&
     round.toyFactory?.phase === 'ACTION' &&
     typeof round.toyFactory?.blackoutEndAt === 'number' &&
     toyNowMs < round.toyFactory.blackoutEndAt;
-
-  // Game 3 MEMORIZE (60s) final-10s warning SFX (10..4 ticks, 3..1 chimes, 0 buzzer)
-  useEffect(() => {
-    if (
-      round.gameStage !== 'QUIXORT' ||
-      round.toyFactory?.phase !== 'PREP_10S' ||
-      round.isTimerRunning === false
-    ) {
-      lastPrepSuspenseSecRef.current = -1;
-      return;
-    }
-    if (toyPrepSec >= 0 && toyPrepSec <= 10 && toyPrepSec !== lastPrepSuspenseSecRef.current) {
-      lastPrepSuspenseSecRef.current = toyPrepSec;
-      soundFX.playGame3CountdownCue(toyPrepSec);
-    }
-  }, [round.gameStage, round.toyFactory?.phase, round.isTimerRunning, toyPrepSec]);
-
-  // Game 3 SORTING (120s) final-10s warning SFX
-  useEffect(() => {
-    if (
-      round.gameStage !== 'QUIXORT' ||
-      round.toyFactory?.phase !== 'ACTION' ||
-      round.status !== 'ACTIVE' ||
-      round.isTimerRunning === false ||
-      typeof round.timerEndAt !== 'number' ||
-      isToyBlackoutLive
-    ) {
-      lastActionUrgentSecRef.current = -1;
-      return;
-    }
-    const secLeft = Math.max(0, Math.ceil((round.timerEndAt - toyNowMs) / 1000));
-    if (secLeft >= 0 && secLeft <= 10 && secLeft !== lastActionUrgentSecRef.current) {
-      lastActionUrgentSecRef.current = secLeft;
-      soundFX.playGame3CountdownCue(secLeft);
-    }
-  }, [
-    round.gameStage,
-    round.toyFactory?.phase,
-    round.status,
-    round.isTimerRunning,
-    round.timerEndAt,
-    isToyBlackoutLive,
-    toyNowMs,
-  ]);
 
   // Game 3 Chaotic Factory-Hacked 12s Blackout audio + Power-Restore clunk + guaranteed cleanup
   useEffect(() => {

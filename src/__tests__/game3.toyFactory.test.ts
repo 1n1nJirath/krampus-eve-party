@@ -7,20 +7,26 @@ import {
 import {
   applyToyDatasetSelection,
   applyToyFactoryBlackout,
+  applyKrampusBlackout,
   applyToyFactoryFinalize,
+  getKrampusBlackoutAt,
   applyToyFactorySaboteurSort,
   BLACKOUT_DURATION_SEC,
+  createToyFactoryRound,
   enterToyFactorySortingPhase,
   formatToyFactoryDirection,
   GAME3_BLACKOUT_DURATION_MS,
   GAME3_BLACKOUT_LOCKOUT_SECONDS,
   GAME3_SECRET_TIME_CUT_MS,
+  getToyFactoryPrepSeconds,
+  getToyFactoryRoundScore,
   getToyFactoryTimerStage,
   gradeToyFactoryOrder,
   isToyFactoryBlackoutActive,
   isToyFactoryPeekWindowOpen,
   isToyFactoryWildcard,
   resolveToyFactoryTopicTimeout,
+  revealRemainingToyFactorySlots,
   shouldMountToyFactoryItems,
   SORTING_DURATION_SEC,
   startToyFactoryMemorizePhase,
@@ -28,7 +34,11 @@ import {
   startToyFactorySortingTimer,
   TOY_FACTORY_PREP_MS,
 } from '../logic/toyFactoryLogic';
-import { computeTeamRoundCoinDelta, pauseRoundTimerState } from '../logic/adminFlowLogic';
+import {
+  computeTeamRoundCoinDelta,
+  expireRoundTimerState,
+  pauseRoundTimerState,
+} from '../logic/adminFlowLogic';
 import { sanitizeGameState } from '../logic/sanitizeState';
 import { rehydrateStateFromLocal, stripStaticDataForSync } from '../logic/syncLogic';
 import { KrampusGameState } from '../types/game';
@@ -200,30 +210,142 @@ describe('Suite 4: Game 3 — THE TOY FACTORY (Blind Box + 60s Memorize + Clock 
     expect(new TextEncoder().encode(JSON.stringify(compact)).length).toBeLessThan(3072);
   });
 
-  it('applyToyFactoryFinalize grants +800/+300 on 0 errors and curses Holding team (-1 ❤️ Game 4) on >=1 error', () => {
-    const perfect = makeToyFactoryState();
-    perfect.round.toyFactory!.phase = 'REVEAL_JUDGE';
-    perfect.round.toyFactory!.revealSlots = [
-      { index: 0, itemId: '1', holderName: 'A', label: 'X', realValue: '10', isMystery: false, revealed: true, verdict: 'CORRECT' },
-      { index: 1, itemId: '2', holderName: 'B', label: 'Y', realValue: '20', isMystery: false, revealed: true, verdict: 'CORRECT' },
-    ];
-    applyToyFactoryFinalize(perfect);
-    expect(perfect.round.toyFactory!.phase).toBe('ROUND_SUMMARY');
-    expect(perfect.teams.team1.coins).toBe(1800);
-    expect(perfect.teams.team2.coins).toBe(1300);
-    expect(perfect.teams.team2.toyFactoryCurse).toBeFalsy();
+  function makeJudgedState(wrongCount: number, unjudgedCount = 0): KrampusGameState {
+    const state = makeToyFactoryState();
+    state.round.toyFactory!.phase = 'REVEAL_JUDGE';
+    state.round.toyFactory!.revealSlots = DEFAULT_TOY_FACTORY_DATASETS[0].items.map((it, idx) => ({
+      index: idx,
+      itemId: it.id,
+      holderName: 'M',
+      label: it.label,
+      realValue: it.realValue,
+      isMystery: false,
+      revealed: idx >= unjudgedCount,
+      verdict: idx < unjudgedCount ? undefined : idx < unjudgedCount + wrongCount ? 'WRONG' : 'CORRECT',
+    }));
+    return state;
+  }
 
-    const flawed = makeToyFactoryState();
-    flawed.round.toyFactory!.phase = 'REVEAL_JUDGE';
-    flawed.round.toyFactory!.revealSlots = [
-      { index: 0, itemId: '1', holderName: 'A', label: 'X', realValue: '10', isMystery: false, revealed: true, verdict: 'CORRECT' },
-      { index: 1, itemId: '2', holderName: 'B', label: 'Y', realValue: '20', isMystery: false, revealed: true, verdict: 'WRONG' },
-      { index: 2, itemId: '3', holderName: 'C', label: 'Z', realValue: '30', isMystery: false, revealed: true, verdict: 'WRONG' },
-    ];
-    applyToyFactoryFinalize(flawed);
-    expect(flawed.round.toyFactory!.phase).toBe('ROUND_SUMMARY');
-    expect(flawed.teams.team1.coins).toBe(800);
-    expect(flawed.teams.team2.toyFactoryCurse).toBe(true);
+  it.each([
+    { wrong: 0, sorting: 800, holding: 300, cursed: false },
+    { wrong: 1, sorting: 550, holding: 300, cursed: false },
+    { wrong: 2, sorting: 500, holding: 300, cursed: false },
+    { wrong: 3, sorting: 450, holding: 0, cursed: false },
+    { wrong: 4, sorting: 400, holding: 0, cursed: true },
+    { wrong: 12, sorting: 0, holding: 0, cursed: true },
+  ])('pays 600 less 50 per wrong slot, 200 more when nothing is wrong, and the holding team up to 2 wrong ($wrong wrong)', (c) => {
+    const state = makeJudgedState(c.wrong);
+    expect(applyToyFactoryFinalize(state)).toBe(true);
+    expect(state.round.toyFactory!.phase).toBe('ROUND_SUMMARY');
+    expect(state.teams.team1.coins).toBe(1000 + c.sorting);
+    expect(state.teams.team2.coins).toBe(1000 + c.holding);
+    expect(Boolean(state.teams.team2.toyFactoryCurse)).toBe(c.cursed);
+    expect(computeTeamRoundCoinDelta(state, 'team1')).toBe(c.sorting);
+    expect(computeTeamRoundCoinDelta(state, 'team2')).toBe(c.holding);
+    // A second tap never pays twice
+    expect(applyToyFactoryFinalize(state)).toBe(false);
+    expect(state.teams.team1.coins).toBe(1000 + c.sorting);
+  });
+
+  it('opening the remaining boxes does not mark them correct, and unmarked boxes block the pay-out', () => {
+    const state = makeJudgedState(2, 3);
+    const tf = state.round.toyFactory!;
+    tf.revealSlots = revealRemainingToyFactorySlots(tf.revealSlots);
+    expect(tf.revealSlots.every((s) => s.revealed)).toBe(true);
+    expect(getToyFactoryRoundScore(tf.revealSlots)).toMatchObject({ correctCount: 7, unjudgedCount: 3 });
+    expect(applyToyFactoryFinalize(state)).toBe(false);
+    expect(state.teams.team1.coins).toBe(1000);
+  });
+
+  it('sends the real value of an opened box to the other screens, and only of an opened one', () => {
+    const state = makeJudgedState(0, 1);
+    state.round.toyFactory!.selectedDatasetId = DEFAULT_TOY_FACTORY_DATASETS[0].id;
+    state.round.status = 'LOCKED';
+    const synced = rehydrateStateFromLocal(stripStaticDataForSync(state));
+    const [closed, opened] = synced.round.toyFactory!.revealSlots;
+    expect(closed.realValue).toBe('');
+    expect(opened.realValue).toBe(DEFAULT_TOY_FACTORY_DATASETS[0].items[1].realValue);
+  });
+
+  describe('Krampus cuts the lights when no prank team does', () => {
+    function makeSortingState() {
+      const state = makeToyFactoryState();
+      applyToyDatasetSelection(state, 'team1', DEFAULT_TOY_FACTORY_DATASETS[0].id, 1000, false, 1);
+      enterToyFactorySortingPhase(state, 2000, false);
+      startToyFactorySortingTimer(state, 10000); // ends at 130000
+      return state;
+    }
+
+    it('fires once at 75 s left, takes the same secret 10 s and uses no team charge', () => {
+      const state = makeSortingState();
+      expect(getKrampusBlackoutAt(state.round)).toBe(55000);
+      expect(applyKrampusBlackout(state, 54999)).toBe(false);
+      expect(applyKrampusBlackout(state, 55000)).toBe(true);
+      const tf = state.round.toyFactory!;
+      expect(tf).toMatchObject({
+        lastBlackoutTeamId: 'KRAMPUS',
+        blackoutEndAt: 55000 + GAME3_BLACKOUT_DURATION_MS,
+        blackoutUsedByTeams: [],
+      });
+      expect(state.round.timerEndAt).toBe(130000 - GAME3_SECRET_TIME_CUT_MS);
+      expect(applyKrampusBlackout(state, 56000)).toBe(false);
+    });
+
+    it('stays away after a team did it, while the clock is stopped, and in the last minute', () => {
+      const pranked = makeSortingState();
+      expect(applyToyFactoryBlackout(pranked, 'team3', 15000)).toBe(true);
+      expect(applyKrampusBlackout(pranked, 60000)).toBe(false);
+
+      const paused = makeSortingState();
+      paused.round = pauseRoundTimerState(paused.round, 30000);
+      expect(getKrampusBlackoutAt(paused.round)).toBeNull();
+
+      expect(applyKrampusBlackout(makeSortingState(), 70000)).toBe(false);
+    });
+  });
+
+  it('sends wildcard values to the phones only while sorting, and never the value of a named item', () => {
+    const state = makeToyFactoryState();
+    const dsId = DEFAULT_TOY_FACTORY_DATASETS[0].id;
+    applyToyDatasetSelection(state, 'team1', dsId, 1000, false, 1);
+    startToyFactoryMemorizePhase(state, 4200);
+    const syncedItems = () =>
+      rehydrateStateFromLocal(stripStaticDataForSync(state)).toyFactoryDatasets!.flatMap((d) =>
+        d.items.map((it) => ({ ...it, datasetId: d.id }))
+      );
+    expect(syncedItems().every((it) => it.realValue === '')).toBe(true);
+
+    enterToyFactorySortingPhase(state, 70000, false);
+    for (const it of syncedItems()) {
+      expect(it.realValue !== '').toBe(it.datasetId === dsId && isToyFactoryWildcard(it));
+    }
+  });
+
+  it('closes the cards and the picture the Host opened when the next round starts', () => {
+    const state = makeJudgedState(0);
+    const tf = state.round.toyFactory!;
+    Object.assign(tf, { game3CardsUnlocked: true, imageZoomOpen: true, sortingDurationSec: 150 });
+    const next = createToyFactoryRound(tf, 2);
+    expect(next).toMatchObject({
+      roundIndex: 2,
+      phase: 'ROLE_ANNOUNCE',
+      game3CardsUnlocked: false,
+      imageZoomOpen: false,
+      sortingDurationSec: 150,
+    });
+    expect(next.pairings).toEqual(tf.pairings);
+  });
+
+  it('shows the full 60 s before the memorize clock starts, and holds still while paused', () => {
+    const state = makeToyFactoryState();
+    applyToyDatasetSelection(state, 'team1', DEFAULT_TOY_FACTORY_DATASETS[0].id, 1000, false, 1);
+    startToyFactoryMemorizePhase(state, 2000, false);
+    expect(getToyFactoryPrepSeconds(state.round, 50000)).toBe(60);
+    startToyFactoryMemorizeTimer(state, 100000);
+    expect(getToyFactoryPrepSeconds(state.round, 110000)).toBe(50);
+    state.round = pauseRoundTimerState(state.round, 120000);
+    expect(getToyFactoryPrepSeconds(state.round, 150000)).toBe(40);
+    expect(getToyFactoryPrepSeconds(expireRoundTimerState(state.round), 150000)).toBe(0);
   });
 
   it('Chaos Disruptor (? ตัวป่วน) sync split: normal items keep name only, wildcards mask name as ? and keep secret numeric value', () => {
@@ -276,7 +398,7 @@ describe('Suite 4: Game 3 — THE TOY FACTORY (Blind Box + 60s Memorize + Clock 
     expect(nextTf.phase).toBe('TOPIC_REVEAL');
     expect(nextTf.selectedDatasetId).toBe(DEFAULT_TOY_FACTORY_DATASETS[2].id);
     expect(nextTf.categoryBoxIndex).toBe(3);
-    expect(nextTf.topicTimeoutMessage).toContain('สุ่มเปิดกล่อง 3');
+    expect(nextTf.topicTimeoutMessage).toContain('เปิดกล่อง 3');
 
     // Duplicate timeout trigger is ignored once in TOPIC_REVEAL
     const dupRes = resolveToyFactoryTopicTimeout(timeoutRes.nextState, 5100);

@@ -128,11 +128,16 @@ import {
 import {
   enterToyFactorySortingPhase,
   isToyFactoryWildcard,
+  applyKrampusBlackout,
+  getKrampusBlackoutAt,
   resolveToyFactoryTopicTimeout,
   startToyFactoryMemorizePhase,
   startToyFactoryMemorizeTimer,
   startToyFactorySortingTimer,
-  applySaboteurCoSortRewards,
+  applyToyFactoryFinalize,
+  createToyFactoryRound,
+  getToyFactoryRoundScore,
+  revealRemainingToyFactorySlots,
   TOY_FACTORY_SORTING_DEFAULT_SECONDS,
 } from '../logic/toyFactoryLogic';
 import {
@@ -3654,8 +3659,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
           inputMode: 'MODE_D_SECRET',
           modeDSubType: 'QUIXORT_BET',
           title: `ห้อง 3 โรงงานของเล่น · รอบ 1/${pairings.length}`,
-          subtitle: 'เลือกกล่องปริศนา (1–5) เพื่อสุ่มหมวดและเริ่มจำข้อมูล 60 วินาที!',
-          questionText: 'สายพานคัดแยกของเล่น — เลือกกล่องหมวดปริศนา!',
+          subtitle: 'มีของขวัญ 6 กล่อง เลือกมากล่องหนึ่งสิ~',
+          questionText: 'เลือกของขวัญมาหนึ่งกล่องสิ~',
           durationSeconds: durSec,
           timerStartedAt: null,
           timerEndAt: null,
@@ -3763,6 +3768,19 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     [dispatchPlayerAction]
   );
 
+  // Host cuts the lights as Krampus when no saboteur team has done it in time
+  const krampusBlackoutAt = isHost ? getKrampusBlackoutAt(state.round) : null;
+  useEffect(() => {
+    if (krampusBlackoutAt === null) return;
+    const timer = setTimeout(() => {
+      commitState((prev) => {
+        const next = structuredClone(prev);
+        return applyKrampusBlackout(next, getAuthoritativeNow()) ? next : prev;
+      });
+    }, Math.max(0, krampusBlackoutAt - getAuthoritativeNow()) + 50);
+    return () => clearTimeout(timer);
+  }, [krampusBlackoutAt, commitState, getAuthoritativeNow]);
+
   const submitToyFactorySaboteurSort = useCallback(
     (saboteurTeamId: TeamId, orderedItemIds: string[]) => {
       soundFX.playSubmit();
@@ -3851,18 +3869,13 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     commitState((prev) => {
       const tf = prev.round.toyFactory;
       if (!tf) return prev;
-      const nextSlots = tf.revealSlots.map((s) => ({
-        ...s,
-        revealed: true,
-        verdict: s.verdict ?? 'CORRECT',
-      }));
       return {
         ...prev,
         round: {
           ...prev.round,
           toyFactory: {
             ...tf,
-            revealSlots: nextSlots,
+            revealSlots: revealRemainingToyFactorySlots(tf.revealSlots),
           },
         },
       };
@@ -3903,28 +3916,28 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const pair = tf.pairings[tf.roundIndex - 1];
       if (!pair) return prev;
 
-      const wrongCount = tf.revealSlots.filter((s) => s.verdict === 'WRONG').length;
       const prevBalances: Record<TeamId, number> = {
         team1: prev.teams.team1.coins,
         team2: prev.teams.team2.coins,
         team3: prev.teams.team3.coins,
         team4: prev.teams.team4.coins,
       };
-      const nextTeams = structuredClone(prev.teams);
-      let reason = '';
+      const next = structuredClone(prev);
+      if (!applyToyFactoryFinalize(next)) return prev;
 
-      if (wrongCount === 0) {
-        nextTeams[pair.sortingTeamId].coins += 800;
-        nextTeams[pair.holdingTeamId].coins += 300;
-        reason = `Toy Factory รอบ ${tf.roundIndex}: เรียงถูก 100%! ${nextTeams[pair.sortingTeamId].name} +800 ฿ • ${nextTeams[pair.holdingTeamId].name} +300 ฿`;
-      } else {
-        const penalty = wrongCount * 100;
-        nextTeams[pair.sortingTeamId].coins -= penalty;
-        nextTeams[pair.holdingTeamId].toyFactoryCurse = true;
-        reason = `Toy Factory รอบ ${tf.roundIndex}: ผิด ${wrongCount} จุด! ${nextTeams[pair.sortingTeamId].name} -${penalty} ฿ • ${nextTeams[pair.holdingTeamId].name} ติดคำสาปโรงงานของเล่น (-1 ❤️ เกม 4)`;
+      const score = getToyFactoryRoundScore(tf.revealSlots);
+      const nameOf = (tid: TeamId) => next.teams[tid].name;
+      let reason = `เกม 3 รอบ ${tf.roundIndex}: ${nameOf(pair.sortingTeamId)} เรียงถูก ${score.correctCount}/${tf.revealSlots.length} ช่อง +${score.sortingReward} ฿`;
+      if (score.holdingReward > 0) {
+        reason += ` • ${nameOf(pair.holdingTeamId)} +${score.holdingReward} ฿`;
       }
-      for (const { teamId, reward } of applySaboteurCoSortRewards(nextTeams, tf)) {
-        reason += ` • ${nextTeams[teamId].name} (ทีมแกล้งเรียงถูกครบ) +${reward} ฿`;
+      if (score.isHoldingCursed) {
+        reason += ` • ${nameOf(pair.holdingTeamId)} ติดคำสาป (-1 ❤️ เกม 4)`;
+      }
+      for (const [tid, sub] of Object.entries(tf.saboteurSubmissions || {})) {
+        if (sub?.rewardCoins) {
+          reason += ` • ${nameOf(tid as TeamId)} (ทีมแกล้งเรียงถูกครบ) +${sub.rewardCoins} ฿`;
+        }
       }
 
       const tx: CoinTransaction = {
@@ -3936,20 +3949,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         prevBalances,
       };
 
-      return {
-        ...prev,
-        teams: nextTeams,
-        transactions: [tx, ...prev.transactions.slice(0, 49)],
-        round: {
-          ...prev.round,
-          status: 'REVEALED',
-          rewardsApplied: true,
-          toyFactory: {
-            ...tf,
-            phase: 'ROUND_SUMMARY',
-          },
-        },
-      };
+      return { ...next, transactions: [tx, ...prev.transactions.slice(0, 49)] };
     });
     soundFX.playCoinChange(true);
   }, [commitState]);
@@ -3971,31 +3971,16 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         round: {
           ...prev.round,
           id: `round-tf-${Date.now()}`,
-          title: `THE TOY FACTORY CHAOS • รอบที่ ${nextIndex}/${tf.pairings.length}`,
-          subtitle: 'เลือกชุดข้อมูลที่เหลือเพื่อเริ่มรอบถัดไป!',
-          questionText: 'สายพานคัดแยกของเล่นผีสิง — วิ่งล่าข้อมูล & ยืนเรียงหน้ากระดาน!',
+          title: `ห้อง 3 โรงงานของเล่น · รอบ ${nextIndex}/${tf.pairings.length}`,
+          subtitle: 'เลือกมาอีกกล่องสิ~',
+          questionText: 'เลือกของขวัญมาอีกกล่องสิ~',
           timerStartedAt: null,
           timerEndAt: null,
           timerRemainingMs: durSec * 1000,
           status: 'IDLE',
           rewardsApplied: false,
           briefingOpen: false,
-          toyFactory: {
-            ...tf,
-            roundIndex: nextIndex,
-            selectedDatasetId: null,
-            categoryBoxIndex: null,
-            categoryRevealEndsAt: null,
-            phase: 'ROLE_ANNOUNCE',
-            prepEndsAt: null,
-            assignments: [],
-            blackoutUsedByTeams: [],
-            blackoutEndAt: null,
-            lastBlackoutTeamId: null,
-            saboteurSubmissions: {},
-            revealSlots: [],
-            mysterySpotlightActive: false,
-          },
+          toyFactory: createToyFactoryRound(tf, nextIndex),
         },
       };
     });
