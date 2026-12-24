@@ -9,17 +9,27 @@ import {
 import { applyPlayerAction, getCanonicalRoundId } from '../logic/syncLogic';
 
 describe('Krampus Amidakuji Pure Logic', () => {
-  it('generates 15-18 valid non-adjacent rungs across 8 columns and 6 shuffled outcomes', () => {
-    const { rungs, outcomes } = generateAmidakujiState();
-    expect(rungs.length).toBeGreaterThanOrEqual(15);
-    expect(rungs.length).toBeLessThanOrEqual(18);
+  it('hangs 19-23 bridges, digs three pairs of holes that touch none of them, and shuffles 6 ends', () => {
+    const { rungs, holes, outcomes } = generateAmidakujiState();
+    expect(rungs.length).toBeGreaterThanOrEqual(19);
+    expect(rungs.length).toBeLessThanOrEqual(23);
+    for (const pair of [0, 1, 2]) {
+      const [a, b] = holes.filter((h) => h.pair === pair);
+      expect(Math.abs(a.lane - b.lane)).toBeGreaterThanOrEqual(2);
+    }
+    for (const hole of holes) {
+      const touches = rungs.some(
+        (r) => r.row === hole.row && (r.gap + 1 === hole.lane || r.gap + 2 === hole.lane)
+      );
+      expect(touches).toBe(false);
+    }
     expect(outcomes).toHaveLength(6);
     expect(outcomes.filter((o) => o === 'EXECUTE')).toHaveLength(3);
     expect(outcomes.filter((o) => o === 'SAFE_150')).toHaveLength(2);
     expect(outcomes.filter((o) => o === 'JACKPOT_300')).toHaveLength(1);
     // Every lane 1..6 must make >= 3 turns (waypoints >= 8)
     for (let lane = 1; lane <= AMIDAKUJI_LANES; lane++) {
-      expect(traceAmidakujiPath(lane, rungs, outcomes).waypoints.length).toBeGreaterThanOrEqual(8);
+      expect(traceAmidakujiPath(lane, rungs, outcomes, holes).waypoints.length).toBeGreaterThanOrEqual(8);
     }
   });
 
@@ -36,14 +46,35 @@ describe('Krampus Amidakuji Pure Logic', () => {
   });
 
   it('guarantees a deterministic 1-to-1 bijection across all 6 lanes', () => {
-    const { rungs, outcomes } = generateAmidakujiState();
-    const endLanes = new Set<number>();
-    for (let lane = 1; lane <= AMIDAKUJI_LANES; lane++) {
-      const res = traceAmidakujiPath(lane, rungs, outcomes);
-      endLanes.add(res.endLane);
-      expect(res.waypoints.length).toBeGreaterThanOrEqual(2);
+    for (let board = 0; board < 200; board++) {
+      const { rungs, holes, outcomes } = generateAmidakujiState();
+      const endLanes = new Set<number>();
+      for (let lane = 1; lane <= AMIDAKUJI_LANES; lane++) {
+        endLanes.add(traceAmidakujiPath(lane, rungs, outcomes, holes).endLane);
+      }
+      expect(endLanes.size).toBe(AMIDAKUJI_LANES);
     }
-    expect(endLanes.size).toBe(AMIDAKUJI_LANES);
+  });
+
+  it('falls into a hole, climbs out of the other one of its colour and runs on', () => {
+    const holes = [
+      { pair: 0, row: 3, lane: 2 },
+      { pair: 0, row: 5, lane: 6 },
+    ];
+    const outcomes = generateAmidakujiState().outcomes;
+    const path = traceAmidakujiPath(2, [{ row: 8, gap: 4 }], outcomes, holes);
+    expect(path.waypoints).toEqual([
+      { row: -1, lane: 2 },
+      { row: 3, lane: 2 },
+      { row: 5, lane: 6, isJump: true },
+      { row: 8, lane: 6 },
+      { row: 8, lane: 5 },
+      { row: 18, lane: 5 },
+    ]);
+    // The way back works too, and goes backwards on the board
+    expect(traceAmidakujiPath(6, [], outcomes, holes).endLane).toBe(2);
+    expect(canPlaceAmidakujiRung([], 3, 1, holes)).toBe(false);
+    expect(canPlaceAmidakujiRung([], 3, 2, holes)).toBe(true);
   });
 
   it('supports POISONED_WINE poison confirmation, KF chalice pick, and timeout lock', () => {

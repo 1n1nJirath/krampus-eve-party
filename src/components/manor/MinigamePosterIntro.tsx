@@ -51,7 +51,7 @@ export const MINIGAME_POSTER_SPECS: Record<LastManMinigameId, MinigamePosterSpec
   AMIDAKUJI: {
     title: 'บันไดผี 6 เส้น',
     subtitle: 'เลือกเส้นไว้ แล้วไปลุ้นว่าจะไปโผล่ตรงไหน~',
-    krampusQuote: 'หมอกหนาจัง~',
+    krampusQuote: 'ระวังตาลายนะ~',
     krampusPose: 'lantern',
     accentGlow: 'rgba(56,189,248,0.24)',
   },

@@ -67,21 +67,21 @@ describe('4-Layer Live-Event Crash-Immunity & Game 4 UX Overhaul', () => {
     }
   });
 
-  it('Amidakuji 10-column redesign guarantees 15 initial open + slots across [1, 4, 7] and strict 1-to-1 bijection', () => {
+  it('Amidakuji guarantees 15 initial open + slots across the spectator columns and strict 1-to-1 bijection', () => {
     for (let trial = 0; trial < 20; trial++) {
       const board = generateAmidakujiState();
 
-      // Zero Krampus bridges in spectator columns [1, 4, 7]
+      // Zero Krampus bridges in spectator columns
       for (const rung of board.rungs) {
         expect(AMIDAKUJI_KRAMPUS_COLS).toContain(rung.row);
         expect(AMIDAKUJI_SPECTATOR_COLS).not.toContain(rung.row);
       }
 
-      // Count open slots across dedicated spectator columns [1, 4, 7] x 5 gaps = exactly 15
+      // Count open slots across dedicated spectator columns x 5 gaps = exactly 15
       let openCount = 0;
       for (const col of AMIDAKUJI_SPECTATOR_COLS) {
         for (let gap = 0; gap < AMIDAKUJI_GAPS; gap++) {
-          if (canPlaceAmidakujiRung(board.rungs, col, gap)) {
+          if (canPlaceAmidakujiRung(board.rungs, col, gap, board.holes)) {
             openCount++;
           }
         }
@@ -93,7 +93,7 @@ describe('4-Layer Live-Event Crash-Immunity & Game 4 UX Overhaul', () => {
       let remainingOpen = 0;
       for (const col of AMIDAKUJI_SPECTATOR_COLS) {
         for (let gap = 0; gap < AMIDAKUJI_GAPS; gap++) {
-          if (canPlaceAmidakujiRung(withOneSpectator, col, gap)) {
+          if (canPlaceAmidakujiRung(withOneSpectator, col, gap, board.holes)) {
             remainingOpen++;
           }
         }
@@ -103,7 +103,7 @@ describe('4-Layer Live-Event Crash-Immunity & Game 4 UX Overhaul', () => {
       // Strict 1-to-1 bijection across all 6 lanes
       const endLanes = new Set<number>();
       for (let lane = 1; lane <= AMIDAKUJI_LANES; lane++) {
-        const traced = traceAmidakujiPath(lane, withOneSpectator, board.outcomes);
+        const traced = traceAmidakujiPath(lane, withOneSpectator, board.outcomes, board.holes);
         endLanes.add(traced.endLane);
       }
       expect(endLanes.size).toBe(AMIDAKUJI_LANES);

@@ -1,11 +1,13 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { TeamId } from '../types/game';
+import { DICE_ROLL_MS } from '../logic/gallowsShow';
 import { LockIcon, SkullIcon } from './display/gallowsIcons';
+import '../styles/dice.css';
 
 export type Dice3DVariant = 'default' | 'krampus' | 'blood' | 'illusion' | TeamId;
 
-/** How long a die tumbles before it shows its face. */
-export const DICE_ROLL_MS = 1900;
+/** A die thrown under its cover, as long as the throw in `dice-toss.mp3`. */
+const TOSS_MS = 1150;
 
 interface Dice3DCubeProps {
   value: number | null | undefined;
@@ -138,25 +140,33 @@ export const Dice3DCube: React.FC<Dice3DCubeProps> = ({
     ry: 26,
     rz: 0,
   });
-  const [bouncing, setBouncing] = useState(false);
+  const [motion, setMotion] = useState<'hop' | 'toss' | null>(null);
+  const isMountedRef = useRef(false);
 
   useEffect(() => {
     if (typeof value === 'number' && ((value >= 1 && value <= 6) || (isIllusion && value === 0))) {
       // On the Illusion die, value 0 is rendered on face 6 (back face)
       const faceSlot = value === 0 ? 6 : value;
       const target = FACE_TRANSFORMS[faceSlot] || FACE_TRANSFORMS[1];
-      setBouncing(true);
+      setMotion('hop');
       setRot((prev) => ({
         rx: prev.rx + 720 + ((target.rx - (prev.rx % 360) + 360) % 360),
         ry: prev.ry + 1080 + ((target.ry - (prev.ry % 360) + 360) % 360),
         rz: 360,
       }));
-      const timer = window.setTimeout(() => setBouncing(false), rollMs);
+      const timer = window.setTimeout(() => setMotion(null), rollMs);
       return () => window.clearTimeout(timer);
-    } else {
-      setRot({ rx: -22, ry: 28, rz: 0 });
     }
+    setRot({ rx: -22, ry: 28, rz: 0 });
+    if (!locked || !isMountedRef.current) return;
+    setMotion('toss');
+    const timer = window.setTimeout(() => setMotion(null), TOSS_MS);
+    return () => window.clearTimeout(timer);
   }, [value, isIllusion, rollKey]);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+  }, []);
 
   const half = size / 2;
   const pipSize = Math.max(8, size * 0.165);
@@ -272,6 +282,7 @@ export const Dice3DCube: React.FC<Dice3DCubeProps> = ({
           width: size,
           height: size,
           perspective: size * 5.2,
+          ['--dice-ms' as string]: `${motion === 'toss' ? TOSS_MS : rollMs}ms`,
           filter: victoryGlow
             ? 'drop-shadow(0 0 26px rgba(52,211,153,0.95))'
             : cracked
@@ -281,8 +292,8 @@ export const Dice3DCube: React.FC<Dice3DCubeProps> = ({
         className={`relative transition-transform duration-300 ${
           morphing
             ? 'scale-110 -translate-y-4 animate-pulse'
-            : bouncing
-            ? 'animate-bounce'
+            : motion
+            ? `dice-${motion}`
             : ''
         }`}
       >
@@ -292,7 +303,7 @@ export const Dice3DCube: React.FC<Dice3DCubeProps> = ({
             transformStyle: 'preserve-3d',
             transition: morphing
               ? 'transform 0.7s cubic-bezier(0.22, 1, 0.36, 1)'
-              : `transform ${rollMs}ms cubic-bezier(0.2, 0.6, 0.25, 1)`,
+              : `transform ${rollMs}ms cubic-bezier(0.25, 0.5, 0.45, 1)`,
             transform: `rotateX(${rot.rx}deg) rotateY(${rot.ry}deg) rotateZ(${rot.rz}deg)`,
           }}
         >

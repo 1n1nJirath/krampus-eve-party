@@ -92,7 +92,7 @@ import { CountdownTimer } from '../components/CountdownTimer';
 import { TimeAlarm } from '../components/TimeAlarm';
 import { TeamSouthParkAvatar } from '../components/SouthParkArt';
 import { SafeActionButton, useSafeClick } from '../components/SafeActionButton';
-import { useDareShow } from '../utils/useDareShow';
+import { useGallowsShow } from '../utils/useGallowsShow';
 import { useGiftShow } from '../utils/useGiftShow';
 import { usePhoneCues } from '../utils/usePhoneCues';
 import { useStairsShow } from '../utils/useStairsShow';
@@ -250,11 +250,11 @@ export const TeamController: React.FC = () => {
   // Money, torches and hearts must not give away a result before the big screen shows it
   const isDoorKnock = useDoorKnock(round);
   const journey = useJourney(state);
-  const isDareShow = useDareShow(round);
+  const isGallowsShow = useGallowsShow(round);
   const isStairsShow = Boolean(useStairsShow(round, teams)?.isRunning);
   const shownLms = useHeldValue(
     round.lastMan?.teamStates?.[selectedTeamId as TeamId],
-    isDareShow || isStairsShow
+    isGallowsShow || isStairsShow
   );
   const purse = useHeldValue(
     {
@@ -262,13 +262,13 @@ export const TeamController: React.FC = () => {
       torches: (selectedTeamId && teams?.[selectedTeamId]?.shields) || 0,
       isOut: Boolean(selectedTeamId && round.pollMineEliminatedTeams?.includes(selectedTeamId)),
     },
-    isDoorKnock || isDareShow
+    isDoorKnock || isGallowsShow
   );
   const giftShow = useGiftShow(round);
   usePhoneCues(
     state,
     (selectedTeamId as TeamId) || null,
-    isDoorKnock || isDareShow || isStairsShow
+    isDoorKnock || isGallowsShow || isStairsShow
   );
   const [confirmDoorKey, setConfirmDoorKey] = useState<string | null>(null);
   const [confirmedDatasetId, setConfirmedDatasetId] = useState<string | null>(null);
@@ -3137,7 +3137,7 @@ export const TeamController: React.FC = () => {
                 teams={teams}
                 activeTeams={active}
                 teamId={selectedTeamId}
-                isShowRunning={isDareShow}
+                isShowRunning={isGallowsShow}
                 isLocked={isAnyActionPending}
                 isTimeUp={isG4TimerExpired}
                 onVote={(vote) =>
@@ -3721,7 +3721,11 @@ export const TeamController: React.FC = () => {
                         isG4TimerExpired || (urgentSecLeft !== null && urgentSecLeft <= 15);
                       return (
                         <div className="lp-stage">
-                          <p className="text-sm font-bold kp-dim">เปลี่ยนใจได้จนกว่าจะเหลือ 15 วินาทีนะ</p>
+                          <p className="text-sm font-bold kp-dim">
+                            เจอสะพานต้องข้าม เจอหลุมไปโผล่หลุมสีเดียวกัน
+                            <br />
+                            เปลี่ยนใจได้จนกว่าจะเหลือ 15 วินาทีนะ
+                          </p>
 
                           {isAmidakujiLaneLocked && (
                             <div className="kp-inset kp-bad px-3 py-2 text-center text-xs font-black kp-no">
@@ -3730,7 +3734,7 @@ export const TeamController: React.FC = () => {
                           )}
 
                           <RopeBoard
-                            outcomes={lms.amidakuji.outcomes}
+                            board={lms.amidakuji}
                             lit={activeLane ? [activeLane] : []}
                             riders={activeLane ? [{ lane: activeLane, team, teamId: selectedTeamId }] : []}
                             isLocked={isAmidakujiLaneLocked || isAnyActionPending}
@@ -3800,13 +3804,13 @@ export const TeamController: React.FC = () => {
                         ? []
                         : AMIDAKUJI_SPECTATOR_COLS.flatMap((row) =>
                             [0, 1, 2, 3, 4].map((gap) => ({ row, gap }))
-                          ).filter(({ row, gap }) => canPlaceAmidakujiRung(existing, row, gap));
+                          ).filter(({ row, gap }) => canPlaceAmidakujiRung(existing, row, gap, lms.amidakuji?.holes));
 
                       return (
                         <div className="lp-stage">
                           <p className="text-sm font-bold kp-dim">วางได้อันเดียว จะช่วยหรือแกล้งก็แล้วแต่</p>
                           <RopeBoard
-                            outcomes={lms.amidakuji.outcomes}
+                            board={lms.amidakuji}
                             lit={activeRung ? [activeRung.gap + 1, activeRung.gap + 2] : []}
                             riders={Object.entries(lms.amidakuji.lanePicks || {}).flatMap(([tid, lane]) =>
                               typeof lane === 'number'
@@ -4004,7 +4008,12 @@ export const TeamController: React.FC = () => {
                     );
                     const traced =
                       typeof myLane === 'number'
-                        ? traceAmidakujiPath(myLane, allRungs, lms.amidakuji.outcomes)
+                        ? traceAmidakujiPath(
+                            myLane,
+                            allRungs,
+                            lms.amidakuji.outcomes,
+                            lms.amidakuji.holes
+                          )
                         : null;
                     return (
                       <div className="kp-board flex-1 flex flex-col items-center justify-center p-6 text-center gap-3">

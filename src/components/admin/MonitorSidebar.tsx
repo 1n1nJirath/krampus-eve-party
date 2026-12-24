@@ -27,7 +27,7 @@ import { getPollMinePickBlockReason } from '../../logic/pollMine';
 import {
   AMIDAKUJI_GAPS,
   AMIDAKUJI_LANES,
-  AMIDAKUJI_ROWS,
+  AMIDAKUJI_SPECTATOR_COLS,
   canPlaceAmidakujiRung,
   getCombinedAmidakujiRungs,
 } from '../../logic/amidakuji';
@@ -122,10 +122,10 @@ export const MonitorSidebar: React.FC = () => {
     team4: [false, false, false],
   });
   const [amidakujiRowDrafts, setAmidakujiRowDrafts] = useState<Record<TeamId, number>>({
-    team1: 0,
-    team2: 0,
-    team3: 0,
-    team4: 0,
+    team1: AMIDAKUJI_SPECTATOR_COLS[0],
+    team2: AMIDAKUJI_SPECTATOR_COLS[0],
+    team3: AMIDAKUJI_SPECTATOR_COLS[0],
+    team4: AMIDAKUJI_SPECTATOR_COLS[0],
   });
   const [selectedCoinTeam, setSelectedCoinTeam] = useState<TeamId | 'ALL'>('team1');
   const [customCoinInput, setCustomCoinInput] = useState('100');
@@ -1391,7 +1391,7 @@ export const MonitorSidebar: React.FC = () => {
                                       <span className="text-[10px] text-amber-300 font-bold">
                                         🪜 วางสะพาน (แถว):
                                       </span>
-                                      {Array.from({ length: AMIDAKUJI_ROWS }, (_, r) => (
+                                      {AMIDAKUJI_SPECTATOR_COLS.map((r, i) => (
                                         <button
                                           key={r}
                                           type="button"
@@ -1402,18 +1402,18 @@ export const MonitorSidebar: React.FC = () => {
                                             }))
                                           }
                                           className={`px-1.5 py-0.5 rounded font-mono text-[10px] font-bold border ${
-                                            (amidakujiRowDrafts[tid] ?? 0) === r
+                                            (amidakujiRowDrafts[tid] ?? AMIDAKUJI_SPECTATOR_COLS[0]) === r
                                               ? 'bg-sky-400 text-slate-950 border-white'
                                               : 'bg-slate-800 text-slate-300 border-slate-700'
                                           }`}
                                         >
-                                          C{r + 1}
+                                          {['ต้น', 'กลาง', 'ปลาย'][i]}
                                         </button>
                                       ))}
                                     </div>
                                     <div className="flex flex-wrap gap-1">
                                       {Array.from({ length: AMIDAKUJI_GAPS }, (_, g) => {
-                                        const row = amidakujiRowDrafts[tid] ?? 0;
+                                        const row = amidakujiRowDrafts[tid] ?? AMIDAKUJI_SPECTATOR_COLS[0];
                                         const placed = lms.amidakuji?.teamRungs?.[tid];
                                         const isMine = placed?.row === row && placed?.gap === g;
                                         const otherTeamRungs = { ...(lms.amidakuji?.teamRungs || {}) };
@@ -1422,7 +1422,12 @@ export const MonitorSidebar: React.FC = () => {
                                           lms.amidakuji?.rungs || [],
                                           otherTeamRungs
                                         );
-                                        const canPlace = canPlaceAmidakujiRung(combined, row, g);
+                                        const canPlace = canPlaceAmidakujiRung(
+                                          combined,
+                                          row,
+                                          g,
+                                          lms.amidakuji?.holes
+                                        );
                                         return (
                                           <button
                                             key={g}

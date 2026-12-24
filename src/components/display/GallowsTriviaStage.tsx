@@ -9,6 +9,15 @@ import type {
 } from '../../types/game';
 import { getRoom4Label } from '../../logic/stageNames';
 import { KRAMPUS_SPRITES } from '../../utils/krampusSprites';
+import { getAnswerShow } from '../../logic/gallowsShow';
+import { useBeats } from '../../utils/useBeats';
+import {
+  AnswerSpectator,
+  Choice,
+  getAnswerBeats,
+  getAnswerMoment,
+  useAnswerSounds,
+} from './AnswerTricks';
 import { GallowsKicker, Hearts, Prisoner } from './gallowsArt';
 
 export const GallowsIntro: React.FC<{ label: string }> = ({ label }) => (
@@ -43,13 +52,21 @@ export const GallowsTriviaStage: React.FC<{
   activeTeams: TeamId[];
   submissions: Partial<Record<TeamId, TeamSubmission>>;
 }> = ({ round, lms, question, teams, activeTeams, submissions }) => {
-  const isAnswerShown = lms.phase !== 'PART1_TRIVIA';
-  const areChoicesHidden = !isAnswerShown && round.status === 'IDLE';
+  const show = getAnswerShow(round);
+  const beats = show ? getAnswerBeats(show) : [];
+  const passed = useBeats(show?.key ?? null, beats);
+  const moment = show && getAnswerMoment(show, passed);
+  const isShowRunning = show !== null && passed < beats.length;
+  const isAnswerShown = lms.phase !== 'PART1_TRIVIA' && !isShowRunning;
+  const areChoicesHidden = lms.phase === 'PART1_TRIVIA' && round.status === 'IDLE';
+  const isSmashed =
+    show?.trick === 'mallet' && Boolean(moment?.target?.isHit && !moment.target.isFeint);
   const safeTeams = activeTeams.filter((tid) => {
     const ts = lms.teamStates?.[tid];
     return !ts?.isGhost && !ts?.inKillingFloor;
   });
   const reward = (safeTeams.length === 1 ? 500 : 250) + (lms.part1RoundBonusAll ?? 0);
+  useAnswerSounds(show, passed, safeTeams.length > 0);
   const longestChoice = Math.max(...question.choices.map((c) => c.label.length));
 
   return (
@@ -65,18 +82,24 @@ export const GallowsTriviaStage: React.FC<{
       {areChoicesHidden ? (
         <p className="gl-wait">คิดไว้ก่อนเลย เดี๋ยวข้าเปิดตัวเลือกให้~</p>
       ) : (
-        <ol className={`gl-choices ${longestChoice > 34 ? 'is-long' : ''}`}>
-          {question.choices.map((c) => (
-            <li
+        <ol
+          className={`gl-choices ${longestChoice > 34 ? 'is-long' : ''} ${isSmashed ? 'is-hit' : ''}`}
+        >
+          {question.choices.map((c, i) => (
+            <Choice
               key={c.key}
-              className={!isAnswerShown ? '' : c.key === question.correctKey ? 'is-right' : 'is-wrong'}
-            >
-              <b>{c.key}</b>
-              <span>{c.label}</span>
-            </li>
+              choiceKey={c.key}
+              label={c.label}
+              isInRightColumn={i % 2 === 1}
+              isRightWithoutShow={isAnswerShown && c.key === question.correctKey}
+              show={show}
+              moment={moment}
+            />
           ))}
         </ol>
       )}
+
+      {show && moment && isShowRunning && <AnswerSpectator show={show} moment={moment} />}
 
       <div className="gl-floor">
         {activeTeams.map((tid) => {
@@ -94,9 +117,11 @@ export const GallowsTriviaStage: React.FC<{
                     ? 'ลงมาหาข้าเลย~'
                     : isAnswerShown
                       ? `รอด ได้ ${reward} ฿`
-                      : submissions[tid]
-                        ? 'ตอบแล้ว'
-                        : 'คิดอยู่...'}
+                      : isShowRunning
+                        ? 'ลุ้นอยู่...'
+                        : submissions[tid]
+                          ? 'ตอบแล้ว'
+                          : 'คิดอยู่...'}
               </span>
             </Prisoner>
           );

@@ -82,7 +82,7 @@ export const MC_MINIGAMES: Record<LastManMinigameId, { name: string; play: strin
   },
   AMIDAKUJI: {
     name: 'บันไดผี 6 เส้น',
-    play: 'แก๊งบนลานเลือกเส้น แก๊งอื่นวางสะพานแก๊งละอัน',
+    play: 'แก๊งบนลานเลือกเส้น แก๊งอื่นแอบวางสะพานแก๊งละอัน เจอสะพานต้องข้าม เจอหลุมไปโผล่หลุมสีเดียวกัน',
   },
   SPLIT_OR_STEAL: {
     name: 'แบ่ง หรือ แย่ง',
@@ -532,7 +532,9 @@ function getGallowsStep(state: KrampusGameState): Step {
     case 'PART1_TRIVIA_REVEAL': {
       const right = round.choices?.find((c) => c.isCorrect || round.correctChoices?.includes(c.key));
       return {
-        now: onFloor.length ? `เรียก ${gangs(state, onFloor)} ลงลานประหาร` : 'ทุกแก๊งรอด ปรบมือหน่อย',
+        now: onFloor.length
+          ? `ลุ้นตัวเลือกที่หายไปทีละอัน แล้วเรียก ${gangs(state, onFloor)} ลงลานประหาร`
+          : 'ลุ้นตัวเลือกที่หายไปทีละอัน แล้วปรบมือ ทุกแก๊งรอด',
         stress: onFloor.length ? [] : ['ตอบถูกทุกแก๊ง ได้เพิ่มอีกแก๊งละ 100 ฿'],
         answer: right ? `${right.key} ${right.label}` : undefined,
         next: minigame ? 'เปิดตัวมินิเกม' : afterRound,

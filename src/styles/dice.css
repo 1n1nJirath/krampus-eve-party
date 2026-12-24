@@ -1,0 +1,28 @@
+/* A die hops across the table and settles. It touches the table when `dice-roll.mp3` knocks. */
+@keyframes kp-dice-hop {
+  0%, 8%, 18%, 30%, 43%, 56%, 68%, 79%, 88%, 95%, 100% { transform: none; }
+  4% { transform: translateY(-34%) scale(1.06); }
+  13% { transform: translateY(-46%) scale(1.08); }
+  24% { transform: translateY(-40%) scale(1.07); }
+  36.5% { transform: translateY(-31%) scale(1.05); }
+  49.5% { transform: translateY(-23%) scale(1.04); }
+  62% { transform: translateY(-16%); }
+  73.5% { transform: translateY(-10%); }
+  83.5% { transform: translateY(-6%); }
+  91.5% { transform: translateY(-3%); }
+}
+/* Thrown under its cover: `dice-toss.mp3` */
+@keyframes kp-dice-toss {
+  0%, 7%, 14%, 21% { transform: translate(-5%, -6%) rotate(-5deg); }
+  3.5%, 10.5%, 17.5% { transform: translate(5%, 2%) rotate(5deg); }
+  30% { transform: translateY(-46%); }
+  40%, 56%, 69%, 79%, 100% { transform: none; }
+  48% { transform: translateY(-22%); }
+  62% { transform: translateY(-11%); }
+  74% { transform: translateY(-5%); }
+}
+.dice-hop { animation: kp-dice-hop var(--dice-ms) linear; }
+.dice-toss { animation: kp-dice-toss var(--dice-ms) linear; }
+@media (prefers-reduced-motion: reduce) {
+  .dice-hop, .dice-toss { animation: none; }
+}

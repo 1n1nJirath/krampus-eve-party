@@ -26,6 +26,7 @@ import { getPart2QuestionByIndex } from '../logic/game4';
 import { soundFX } from '../utils/sound';
 import { bgmEngine } from '../utils/bgm';
 import { getBgmCue } from '../logic/bgmCues';
+import { getRoundLadderShow, getRoundSplitShow, getRoundWineShow } from '../logic/gallowsShow';
 import { useScreenSounds } from '../utils/useScreenSounds';
 import {
   BLACK_MARKET_ITEMS,
@@ -58,6 +59,7 @@ import { MansionIntroHubDisplay } from '../components/MansionIntroHubDisplay';
 import { SafeActionButton } from '../components/SafeActionButton';
 import { PollMineDoorRevealOverlay } from '../components/PollMineDoorRevealOverlay';
 import { useDoorKnock } from '../utils/useDoorKnock';
+import { useGallowsShow } from '../utils/useGallowsShow';
 import { useJourney } from '../utils/useJourney';
 import { JourneyRide } from '../components/display/JourneyRide';
 import { useStairsShow } from '../utils/useStairsShow';
@@ -167,12 +169,13 @@ export const ProjectorDisplay: React.FC = () => {
   useScreenSounds(state);
 
   const isDoorKnock = useDoorKnock(round);
+  const isGallowsShow = useGallowsShow(round);
   const journey = useJourney(state);
   const stairsShow = useStairsShow(round, teams);
   const bgmCue = getBgmCue(
     state,
     showPhaseBriefing,
-    isDoorKnock,
+    isDoorKnock || isGallowsShow,
     stairsShow?.isRunning ? getStairsMusic(stairsShow.frame) : null
   );
   useEffect(() => {
@@ -1055,6 +1058,7 @@ export const ProjectorDisplay: React.FC = () => {
                   )}
                   {isMinigame && lms.activeMinigame === 'POISONED_WINE' && (
                     <PoisonedWineTable
+                      show={getRoundWineShow(round)}
                       isRevealed={isMinigameRevealed}
                       poisonedChalices={lms.poisonedChalices || []}
                       chalicePicks={lms.chalicePicks || {}}
@@ -1070,6 +1074,7 @@ export const ProjectorDisplay: React.FC = () => {
                   )}
                   {isMinigame && lms.activeMinigame === 'AMIDAKUJI' && lms.amidakuji && (
                     <AmidakujiBoard
+                      show={getRoundLadderShow(round)}
                       amidakuji={lms.amidakuji}
                       isRevealed={isMinigameRevealed}
                       teams={teams}
@@ -1080,7 +1085,7 @@ export const ProjectorDisplay: React.FC = () => {
                     <DareVoteStage {...stageProps} round={round} />
                   )}
                   {isMinigame && lms.activeMinigame === 'SPLIT_OR_STEAL' && (
-                    <SplitOrStealStage {...stageProps} />
+                    <SplitOrStealStage {...stageProps} show={getRoundSplitShow(round)} />
                   )}
                   {lms.phase === 'PART1_GREED_TAX' && <GreedTaxStage lms={lms} teams={teams} />}
                 </GallowsHouse>

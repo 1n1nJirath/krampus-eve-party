@@ -56,13 +56,13 @@ function getActivityTracks(round: RoundConfig): { calm: BgmTrack; tense: BgmTrac
 }
 
 /** Music of its own for a moment in which no clock runs: a question to read, a draw, an answer. */
-function getMomentTrack(round: RoundConfig, isKnocking: boolean): BgmTrack | null {
+function getMomentTrack(round: RoundConfig, isSecret: boolean): BgmTrack | null {
   const isReading = round.status !== 'REVEALED' && shouldShowQuestionOnPlayerScreen(round);
   switch (round.gameStage) {
     case 'WORLD_MAP':
       return round.introStep === 'MANSION' ? 'mansion' : 'map';
     case 'POLL_MINE': {
-      if (isKnocking) return null;
+      if (isSecret) return null;
       if (round.pollMineTurnPhase === 'AWAITING_NEXT_TURN') {
         const outcome = round.pollMineLastTurnOutcome;
         return outcome ? (outcome.isCorrect ? 'doors-good' : 'doors-bad') : null;
@@ -106,7 +106,7 @@ function getMomentTrack(round: RoundConfig, isKnocking: boolean): BgmTrack | nul
         case 'PART1_TRIVIA':
           return isReading ? 'gallows-think' : null;
         case 'PART1_TRIVIA_REVEAL':
-          return 'gallows-result';
+          return isSecret ? 'gallows-think' : 'gallows-result';
         case 'PART1_MINIGAME_POSTER':
           return 'minigame-draw';
         case 'PART1_MINIGAME_REVEAL':
@@ -166,13 +166,13 @@ export interface BgmCue {
 }
 
 /**
- * Picks the music for what the big screen is showing. `isKnocking` is on while the result of a door
- * in game 1 is still a secret, and `stairsMusic` is set while the gangs climb after an answer.
+ * Picks the music for what the big screen is showing. `isSecret` is on while the big screen
+ * still keeps a result to itself (a door in game 1, an answer in the killing floor), and `stairsMusic` is set while the gangs climb after an answer.
  */
 export function getBgmCue(
   state: CueState,
   isBriefing: boolean,
-  isKnocking = false,
+  isSecret = false,
   stairsMusic: 'run' | 'hunt' | null = null
 ): BgmCue {
   const { round } = state;
@@ -203,7 +203,7 @@ export function getBgmCue(
   const { calm, tense } = getActivityTracks(round);
   const deadline = isBriefing ? null : getAlarmDeadline(state);
   if (deadline === null) {
-    const moment = isBriefing ? null : getMomentTrack(round, isKnocking);
+    const moment = isBriefing ? null : getMomentTrack(round, isSecret);
     return { track: moment ?? calm, next: tense, deadline };
   }
   const isClose = tense === 'stairs-tense' && isStairsClose(state);

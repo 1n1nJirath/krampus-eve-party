@@ -6,7 +6,7 @@ import { getQuestionsForMode } from '../../logic/questionModeLogic';
 import { GREED_TAX_AFTER_ROUND } from '../../logic/lastManLogic';
 import { getDeathDiceReadiness, getPart2QuestionByIndex, getPart2Statements, cleanPart2ClueText } from '../../logic/game4';
 import { LastManMinigameId } from '../../types/game';
-import { useDareShow } from '../../utils/useDareShow';
+import { useGallowsShow } from '../../utils/useGallowsShow';
 import { useStairsShow } from '../../utils/useStairsShow';
 import { SafeActionButton } from '../SafeActionButton';
 import { RoundStepperBar } from './RoundStepperBar';
@@ -56,7 +56,7 @@ export const Game4LmsWorkspace: React.FC<Game4LmsWorkspaceProps> = ({ onGoToFina
     revealRound,
     resetRoundSubmissions,
   } = useGame();
-  const isDareShow = useDareShow(state.round);
+  const isGallowsShow = useGallowsShow(state.round);
   const isStairsShow = Boolean(useStairsShow(state.round, state.teams)?.isRunning);
 
   const { round, teams } = state;
@@ -447,10 +447,7 @@ export const Game4LmsWorkspace: React.FC<Game4LmsWorkspaceProps> = ({ onGoToFina
                     lms.phase === 'PART1_GREED_TAX' ||
                     (lms.phase === 'PART1_TRIVIA_REVEAL' && !lms.activeMinigame)
                   ) {
-                    p1NextDisabled = isDareShow;
-                    p1NextLabel = isDareShow
-                      ? '⏳ รอผลโหวตบนจอใหญ่ก่อน'
-                      : isTaxNext
+                    p1NextLabel = isTaxNext
                       ? '💸 เก็บภาษีคนรวย (ครึ่งของส่วนที่เกิน 1,000 ฿)'
                       : lms.part1Round < 5
                         ? `▶ ไปรอบที่ ${lms.part1Round + 1}/5`
@@ -460,6 +457,11 @@ export const Game4LmsWorkspace: React.FC<Game4LmsWorkspaceProps> = ({ onGoToFina
                       : lms.part1Round < 5
                       ? advanceFromLastManMinigame
                       : startLastManPart2Escape;
+                  }
+
+                  if (isGallowsShow) {
+                    p1NextLabel = '⏳ รอดูผลบนจอใหญ่ก่อน';
+                    p1NextDisabled = true;
                   }
 
                   const livingTeams = active.filter((tid) => !lms.teamStates?.[tid]?.isGhost);

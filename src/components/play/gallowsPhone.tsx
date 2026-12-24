@@ -1,15 +1,14 @@
 import React from 'react';
-import type { AmidakujiOutcome, Team, TeamId } from '../../types/game';
-import { AMIDAKUJI_ROWS } from '../../logic/amidakuji';
+import type { AmidakujiOutcome, AmidakujiState, Team, TeamId } from '../../types/game';
+import { getAmidakujiX, getAmidakujiY } from '../../logic/amidakuji';
 import { KRAMPUS_SPRITES } from '../../utils/krampusSprites';
 import { getTeamCharSrc } from '../../utils/teamCharacter';
 import { CandleIcon, CrownIcon, SkullIcon } from '../display/gallowsIcons';
 import { GothicWineChalice } from '../GothicWineChalice';
+import { RopeField } from '../RopeField';
 
 const CUPS = [1, 2, 3, 4];
 const LANES = [1, 2, 3, 4, 5, 6];
-/** Middle of each rope, in % of the board's width, as on the big screen */
-const ropeX = (lane: number) => ((lane - 0.5) / LANES.length) * 100;
 
 /** Four goblets on Krampus's red table. */
 export const CupTable: React.FC<{
@@ -45,9 +44,12 @@ const OUTCOMES: Record<AmidakujiOutcome, { Icon: typeof SkullIcon; text: string;
   SAFE_150: { Icon: CandleIcon, text: '150 ฿', tone: '' },
 };
 
-/** The six ropes of the big screen, top to bottom. Krampus's own bridges stay hidden in the fog. */
+const FIELD_W = 254;
+const FIELD_H = 300;
+
+/** The six ropes of the big screen, left to right, with everything Krampus hung on them. */
 export const RopeBoard: React.FC<{
-  outcomes: AmidakujiOutcome[];
+  board: AmidakujiState;
   lit: number[];
   /** Who starts on each rope */
   riders: Array<{ lane: number; team: Team; teamId: TeamId }>;
@@ -58,83 +60,76 @@ export const RopeBoard: React.FC<{
   /** Free places for a bridge */
   spots?: Array<{ row: number; gap: number }>;
   onPickSpot?: (spot: { row: number; gap: number }) => void;
-}> = ({ outcomes, lit, riders, onPickLane, isLocked, bridge, spots = [], onPickSpot }) => {
-  const rowY = (row: number) => ((row + 0.5) / AMIDAKUJI_ROWS) * 100;
-  return (
-    <div className="lp-ropes">
-      <div className="lp-tops">
-        {LANES.map((lane) => {
-          const rider = riders.find((r) => r.lane === lane);
-          const top = (
-            <>
-              <span>{rider && <img src={getTeamCharSrc(rider.team, rider.teamId)} alt="" />}</span>
-              <b>{lane}</b>
-            </>
-          );
-          return onPickLane ? (
-            <button
-              key={lane}
-              type="button"
-              disabled={isLocked}
-              aria-pressed={lit.includes(lane)}
-              aria-label={`เส้น ${lane}`}
-              onClick={() => onPickLane(lane)}
-              className={lit.includes(lane) ? 'is-on' : ''}
-            >
-              {top}
-            </button>
-          ) : (
-            <div key={lane} className={lit.includes(lane) ? 'is-on' : ''}>
-              {top}
-            </div>
-          );
-        })}
-      </div>
-      <div className="lp-middle">
-        {LANES.map((lane) => (
-          <i key={lane} className={lit.includes(lane) ? 'is-on' : ''} style={{ left: `${ropeX(lane)}%` }} />
-        ))}
-        {onPickLane && <p>ข้าซ่อนสะพานไว้ในนี้~</p>}
-        {bridge && (
-          <em
-            style={{
-              left: `${ropeX(bridge.gap + 1)}%`,
-              width: `${100 / LANES.length}%`,
-              top: `${rowY(bridge.row)}%`,
-            }}
-          />
-        )}
-        {spots.map(({ row, gap }) => {
-          const isPicked = bridge?.row === row && bridge.gap === gap;
-          return (
-            <button
-              key={`${row}-${gap}`}
-              type="button"
-              disabled={isLocked}
-              onClick={() => onPickSpot?.({ row, gap })}
-              aria-label={`วางสะพานเชื่อมเส้น ${gap + 1} และ ${gap + 2}`}
-              aria-pressed={isPicked}
-              style={{ left: `${(ropeX(gap + 1) + ropeX(gap + 2)) / 2}%`, top: `${rowY(row)}%` }}
-            >
-              {!isPicked && <span>+</span>}
-            </button>
-          );
-        })}
-      </div>
-      <div className="lp-ends">
-        {outcomes.map((outcome, i) => {
-          const { Icon, text, tone } = OUTCOMES[outcome];
-          return (
-            <span key={i} className={tone}>
+}> = ({ board, lit, riders, onPickLane, isLocked, bridge, spots = [], onPickSpot }) => (
+  <div className="lp-ropes">
+    <div className="lp-rows">
+      {LANES.map((lane) => {
+        const rider = riders.find((r) => r.lane === lane);
+        const { Icon, text, tone } = OUTCOMES[board.outcomes[lane - 1] ?? 'EXECUTE'];
+        const isLit = lit.includes(lane);
+        const row = (
+          <>
+            <b>{lane}</b>
+            {rider && <img src={getTeamCharSrc(rider.team, rider.teamId)} alt="" />}
+            <span className={tone}>
               <Icon />
               {text}
             </span>
-          );
-        })}
-      </div>
+          </>
+        );
+        return onPickLane ? (
+          <button
+            key={lane}
+            type="button"
+            disabled={isLocked}
+            aria-pressed={isLit}
+            aria-label={`เส้น ${lane}`}
+            onClick={() => onPickLane(lane)}
+            className={isLit ? 'is-on' : ''}
+          >
+            {row}
+          </button>
+        ) : (
+          <div key={lane} className={isLit ? 'is-on' : ''}>
+            {row}
+          </div>
+        );
+      })}
     </div>
-  );
-};
+    <div className="lp-field">
+      <svg viewBox={`0 0 ${FIELD_W} ${FIELD_H}`} preserveAspectRatio="none" aria-hidden="true">
+        <RopeField
+          width={FIELD_W}
+          height={FIELD_H}
+          size={6.4}
+          rungs={board.rungs}
+          holes={board.holes ?? []}
+          lit={lit}
+          friends={bridge ? [bridge] : []}
+        />
+      </svg>
+      {spots.map(({ row, gap }) => {
+        const isPicked = bridge?.row === row && bridge.gap === gap;
+        return (
+          <button
+            key={`${row}-${gap}`}
+            type="button"
+            disabled={isLocked}
+            onClick={() => onPickSpot?.({ row, gap })}
+            aria-label={`วางสะพานเชื่อมเส้น ${gap + 1} และ ${gap + 2}`}
+            aria-pressed={isPicked}
+            style={{
+              left: `${getAmidakujiX(row) * 100}%`,
+              top: `${((getAmidakujiY(gap + 1) + getAmidakujiY(gap + 2)) / 2) * 100}%`,
+            }}
+          >
+            {!isPicked && <span>+</span>}
+          </button>
+        );
+      })}
+    </div>
+  </div>
+);
 
 /** A choice between two sides, each with its own picture. */
 export const TwoSides: React.FC<{
