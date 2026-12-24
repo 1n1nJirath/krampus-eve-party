@@ -38,6 +38,7 @@ import {
 } from '../logic/adminFlowLogic';
 import { STORY_SLIDES } from '../data/storySlides';
 import {
+  GAME3_BASE_REWARD,
   GAME3_BLACKOUT_LOCKOUT_SECONDS,
   getToyFactoryPrepSeconds,
   getToyFactoryRoundScore,
@@ -77,6 +78,7 @@ import { SafeActionButton, useSafeClick } from '../components/SafeActionButton';
 import { MobileMansionDoorButton } from '../components/MansionDoorCard';
 import { GiftBox, pickBoxColor } from '../components/manor/GiftBox';
 import { ExtraTimeBuyCard } from '../components/ExtraTimeBuyCard';
+import { Game3PayoutTable } from '../components/Game3PayoutTable';
 import { Game3SaboteurSortBoard } from '../components/Game3SaboteurSortBoard';
 import { Dice3DCube } from '../components/Dice3DCube';
 import { DarevoteTrollWheel } from '../components/DarevoteTrollWheel';
@@ -3051,6 +3053,7 @@ export const TeamController: React.FC = () => {
                         ? 'ข้าให้ดูคำตอบแค่ 60 วิ จำให้ดี ทีมเรียงต้องพึ่งพวกเจ้านะ~'
                         : 'พอทีมเรียงเริ่มเรียงเมื่อไหร่ ดับไฟแกล้งพวกมันเลย~'}
                     </p>
+                    {!isSpectator && <Game3PayoutTable />}
                   </div>
                 )}
 
@@ -3426,8 +3429,8 @@ export const TeamController: React.FC = () => {
                         {isRevealed && isSorting && (
                           <p className="text-sm font-bold text-[#FFF6EA]">
                             {roundScore.isPerfect
-                              ? 'ถูกหมดเลยรึ... ชิ เอาเงินไป!'
-                              : `ถูก ${roundScore.correctCount} ช่อง ผิด ${roundScore.wrongCount} ช่อง`}
+                              ? 'ถูกหมดเลยรึ... ชิ ข้าแถมให้อีก 200 ฿!'
+                              : `ผิด ${roundScore.wrongCount} ช่อง ข้าหักไป ${GAME3_BASE_REWARD - roundScore.sortingReward} ฿`}
                           </p>
                         )}
                         {isRevealed && isHolding && (
@@ -3442,6 +3445,9 @@ export const TeamController: React.FC = () => {
                         <p className="text-xs text-slate-300">
                           ดูเฉลยบนจอใหญ่ได้เลย
                         </p>
+                        {isRevealed && !isSpectator && (
+                          <Game3PayoutTable wrongCount={roundScore.wrongCount} />
+                        )}
                       </div>
 
                       {Boolean(tf.game3CardsUnlocked) && tf.assignments.length > 0 && (
@@ -5412,6 +5418,7 @@ export const TeamController: React.FC = () => {
                       🎯 เป้าหมาย (Goal)
                     </div>
                     <p className="text-sm font-bold text-[#1E1610] leading-[1.6]">{goalLine}</p>
+                    {round.gameStage === 'QUIXORT' && <Game3PayoutTable tone="paper" />}
                   </div>
 
                   {/* 2. How to Play */}

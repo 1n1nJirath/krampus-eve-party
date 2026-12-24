@@ -19,8 +19,9 @@ export const BLACKOUT_DURATION_SEC = 20;
 export const GAME3_BLACKOUT_DURATION_MS = BLACKOUT_DURATION_SEC * 1000;
 export const GAME3_SECRET_TIME_CUT_MS = 10000;
 export const GAME3_BLACKOUT_LOCKOUT_SECONDS = 60;
-export const GAME3_MAX_REWARD = 800;
-export const GAME3_REWARD_PER_CORRECT_SLOT = 50;
+export const GAME3_BASE_REWARD = 600;
+export const GAME3_PERFECT_BONUS = 200;
+export const GAME3_MAX_REWARD = GAME3_BASE_REWARD + GAME3_PERFECT_BONUS;
 export const GAME3_PENALTY_PER_WRONG_SLOT = 50;
 export const GAME3_HOLDING_REWARD = 300;
 export const GAME3_MAX_WRONG_FOR_HOLDING_REWARD = 2;
@@ -530,22 +531,36 @@ export function getToyFactoryPrepSeconds(round: KrampusGameState['round'], nowMs
   return Math.max(0, Math.ceil(ms / 1000));
 }
 
-export interface ToyFactoryRoundScore {
+export interface ToyFactoryPayout {
+  sortingReward: number;
+  holdingReward: number;
+  isHoldingCursed: boolean;
+}
+
+export interface ToyFactoryRoundScore extends ToyFactoryPayout {
   correctCount: number;
   wrongCount: number;
   /** Slots the Host has not marked yet; the round cannot be paid out until this is 0 */
   unjudgedCount: number;
   isPerfect: boolean;
-  /** Coins won or lost by the sorting team; negative when the wrong slots cost more than the correct ones earn */
-  sortingDelta: number;
-  holdingReward: number;
-  isHoldingCursed: boolean;
 }
 
 /**
- * Game 3 pay-out. The sorting team earns money for each correct slot and loses money for each
- * wrong one. The holding team is paid when at most 2 slots are wrong and never loses money.
+ * Game 3 pay-out for a number of wrong slots. The sorting team gets 600 less 50 per wrong slot,
+ * plus a 200 bonus when nothing is wrong. The holding team is paid up to 2 wrong and never loses money.
  */
+export function getToyFactoryPayout(wrongCount: number): ToyFactoryPayout {
+  return {
+    sortingReward:
+      wrongCount === 0
+        ? GAME3_MAX_REWARD
+        : Math.max(0, GAME3_BASE_REWARD - wrongCount * GAME3_PENALTY_PER_WRONG_SLOT),
+    holdingReward: wrongCount <= GAME3_MAX_WRONG_FOR_HOLDING_REWARD ? GAME3_HOLDING_REWARD : 0,
+    isHoldingCursed: wrongCount > GAME3_MAX_WRONG_WITHOUT_CURSE,
+  };
+}
+
+/** Counts the Host's marks. The pay-out is final only once `unjudgedCount` is 0. */
 export function getToyFactoryRoundScore(slots: ToyFactoryRevealSlot[]): ToyFactoryRoundScore {
   const correctCount = slots.filter((s) => s.verdict === 'CORRECT').length;
   const wrongCount = slots.filter((s) => s.verdict === 'WRONG').length;
@@ -555,14 +570,7 @@ export function getToyFactoryRoundScore(slots: ToyFactoryRevealSlot[]): ToyFacto
     wrongCount,
     unjudgedCount: slots.length - correctCount - wrongCount,
     isPerfect,
-    sortingDelta: isPerfect
-      ? GAME3_MAX_REWARD
-      : correctCount * GAME3_REWARD_PER_CORRECT_SLOT - wrongCount * GAME3_PENALTY_PER_WRONG_SLOT,
-    holdingReward:
-      slots.length > 0 && correctCount >= slots.length - GAME3_MAX_WRONG_FOR_HOLDING_REWARD
-        ? GAME3_HOLDING_REWARD
-        : 0,
-    isHoldingCursed: wrongCount > GAME3_MAX_WRONG_WITHOUT_CURSE,
+    ...getToyFactoryPayout(wrongCount),
   };
 }
 
@@ -602,9 +610,7 @@ export function applyToyFactoryFinalize(next: KrampusGameState): boolean {
   const score = getToyFactoryRoundScore(tf.revealSlots);
   if (tf.revealSlots.length === 0 || score.unjudgedCount > 0) return false;
 
-  // A penalty stops at 0 coins, and never lifts a team that is already in debt
-  const sortingTeam = next.teams[currentPair.sortingTeamId];
-  sortingTeam.coins = Math.max(Math.min(0, sortingTeam.coins), sortingTeam.coins + score.sortingDelta);
+  next.teams[currentPair.sortingTeamId].coins += score.sortingReward;
   next.teams[currentPair.holdingTeamId].coins += score.holdingReward;
   if (score.isHoldingCursed) next.teams[currentPair.holdingTeamId].toyFactoryCurse = true;
   applySaboteurCoSortRewards(next.teams, tf);

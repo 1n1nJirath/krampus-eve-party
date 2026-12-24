@@ -559,7 +559,7 @@ export const Game3ToyFactoryWorkspace: React.FC<Game3ToyFactoryWorkspaceProps> =
               <div className="rounded-2xl bg-slate-900 border border-amber-500/50 p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-sm font-black text-amber-300">
-                    📋 ตรวจคำตอบเรียงจากบนลงล่าง (#1 ➔ #{tf.revealSlots.length}) • ถูก {score.correctCount} ช่อง • ผิด {score.wrongCount} ช่อง • ทีมเรียง {score.sortingDelta >= 0 ? '+' : ''}{score.sortingDelta} ฿ • ทีมถือคำตอบ +{score.holdingReward} ฿{score.isHoldingCursed ? ' (ทีมถือคำตอบติดคำสาป)' : ''}
+                    📋 ตรวจคำตอบเรียงจากบนลงล่าง (#1 ➔ #{tf.revealSlots.length}) • ถูก {score.correctCount} ช่อง • ผิด {score.wrongCount} ช่อง{score.unjudgedCount === 0 ? ` • ทีมเรียง +${score.sortingReward} ฿ • ทีมถือคำตอบ +${score.holdingReward} ฿` : ''}{score.isHoldingCursed ? ' (ทีมถือคำตอบติดคำสาป)' : ''}
                   </span>
                   <div className="flex flex-wrap items-center gap-2">
                     {activeDs && (

@@ -226,13 +226,12 @@ describe('Suite 4: Game 3 — THE TOY FACTORY (Blind Box + 60s Memorize + Clock 
 
   it.each([
     { wrong: 0, sorting: 800, holding: 300, cursed: false },
-    { wrong: 1, sorting: 500, holding: 300, cursed: false },
-    { wrong: 2, sorting: 400, holding: 300, cursed: false },
-    { wrong: 3, sorting: 300, holding: 0, cursed: false },
-    { wrong: 4, sorting: 200, holding: 0, cursed: true },
-    { wrong: 6, sorting: 0, holding: 0, cursed: true },
-    { wrong: 8, sorting: -200, holding: 0, cursed: true },
-  ])('pays 50 per correct slot, takes 50 per wrong one, and pays the holding team up to 2 wrong ($wrong wrong)', (c) => {
+    { wrong: 1, sorting: 550, holding: 300, cursed: false },
+    { wrong: 2, sorting: 500, holding: 300, cursed: false },
+    { wrong: 3, sorting: 450, holding: 0, cursed: false },
+    { wrong: 4, sorting: 400, holding: 0, cursed: true },
+    { wrong: 12, sorting: 0, holding: 0, cursed: true },
+  ])('pays 600 less 50 per wrong slot, 200 more when nothing is wrong, and the holding team up to 2 wrong ($wrong wrong)', (c) => {
     const state = makeJudgedState(c.wrong);
     expect(applyToyFactoryFinalize(state)).toBe(true);
     expect(state.round.toyFactory!.phase).toBe('ROUND_SUMMARY');
@@ -244,17 +243,6 @@ describe('Suite 4: Game 3 — THE TOY FACTORY (Blind Box + 60s Memorize + Clock 
     // A second tap never pays twice
     expect(applyToyFactoryFinalize(state)).toBe(false);
     expect(state.teams.team1.coins).toBe(1000 + c.sorting);
-  });
-
-  it.each([
-    { before: 300, after: 0 },
-    { before: -200, after: -200 },
-  ])('a penalty stops at 0 coins and never lifts a team in debt ($before)', ({ before, after }) => {
-    const state = makeJudgedState(12);
-    state.teams.team1.coins = before;
-    expect(applyToyFactoryFinalize(state)).toBe(true);
-    expect(state.teams.team1.coins).toBe(after);
-    expect(state.teams.team2.coins).toBe(1000);
   });
 
   it('opening the remaining boxes does not mark them correct, and unmarked boxes block the pay-out', () => {

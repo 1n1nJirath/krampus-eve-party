@@ -3909,7 +3909,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
       const score = getToyFactoryRoundScore(tf.revealSlots);
       const nameOf = (tid: TeamId) => next.teams[tid].name;
-      let reason = `เกม 3 รอบ ${tf.roundIndex}: ${nameOf(pair.sortingTeamId)} เรียงถูก ${score.correctCount}/${tf.revealSlots.length} ช่อง ${score.sortingDelta >= 0 ? '+' : ''}${score.sortingDelta} ฿`;
+      let reason = `เกม 3 รอบ ${tf.roundIndex}: ${nameOf(pair.sortingTeamId)} เรียงถูก ${score.correctCount}/${tf.revealSlots.length} ช่อง +${score.sortingReward} ฿`;
       if (score.holdingReward > 0) {
         reason += ` • ${nameOf(pair.holdingTeamId)} +${score.holdingReward} ฿`;
       }

@@ -5,7 +5,6 @@ import { getDisplayTeamLabel } from '../logic/adminFlowLogic';
 import {
   formatToyFactoryDirection,
   GAME3_PENALTY_PER_WRONG_SLOT,
-  GAME3_REWARD_PER_CORRECT_SLOT,
   getToyFactoryPrepSeconds,
   getToyFactoryRoundScore,
   isToyFactoryBlackoutActive,
@@ -746,17 +745,17 @@ export const Game3ToyFactoryDisplay: React.FC<Game3ToyFactoryDisplayProps> = ({
                   src={getTeamCharSrc(sortingTeam, sortingTeamId)}
                   alt={getDisplayTeamLabel(sortingTeam, sortingTeamId)}
                   className={`h-36 md:h-44 w-auto object-contain ${
-                    score.sortingDelta > 0
+                    score.sortingReward > 0
                       ? 'mn-bob drop-shadow-[0_0_26px_rgba(110,231,183,0.85)]'
                       : 'g3-crimson-shake drop-shadow-[0_0_24px_rgba(239,68,68,0.8)]'
                   }`}
                 />
                 <div
                   className={`text-4xl md:text-6xl font-black tabular-nums ${
-                    score.sortingDelta > 0 ? 'text-[#6EE7B7]' : 'text-[#FF6B7B]'
+                    score.sortingReward > 0 ? 'text-[#6EE7B7]' : 'text-[#FF6B7B]'
                   }`}
                 >
-                  {score.sortingDelta > 0 ? '+' : ''}{score.sortingDelta} ฿
+                  {score.sortingReward > 0 ? '+' : ''}{score.sortingReward} ฿
                 </div>
               </div>
 
@@ -971,7 +970,7 @@ export const Game3ToyFactoryDisplay: React.FC<Game3ToyFactoryDisplayProps> = ({
                                     : 'bg-red-600 text-white'
                                 }`}
                               >
-                                {b.verdict === 'CORRECT' ? `✓ +${GAME3_REWARD_PER_CORRECT_SLOT} ฿` : `✗ -${GAME3_PENALTY_PER_WRONG_SLOT} ฿`}
+                                {b.verdict === 'CORRECT' ? '✓ ถูก' : `✗ -${GAME3_PENALTY_PER_WRONG_SLOT} ฿`}
                               </div>
                             )}
                           </div>
@@ -1009,12 +1008,12 @@ export const Game3ToyFactoryDisplay: React.FC<Game3ToyFactoryDisplayProps> = ({
               }`}
             >
               {score.isPerfect
-                ? `ถูกหมดเลยรึ... ${getDisplayTeamLabel(sortingTeam, sortingTeamId)} เอาไป ${score.sortingDelta} ฿ · ${getDisplayTeamLabel(holdingTeam, holdingTeamId)} เอาไป ${score.holdingReward} ฿`
-                : `ถูก ${score.correctCount} ผิด ${score.wrongCount} · ${getDisplayTeamLabel(sortingTeam, sortingTeamId)} ${score.sortingDelta < 0 ? `โดนข้าหัก ${-score.sortingDelta} ฿` : `เอาไป ${score.sortingDelta} ฿`}${score.holdingReward > 0 ? ` · ${getDisplayTeamLabel(holdingTeam, holdingTeamId)} เอาไป ${score.holdingReward} ฿` : ''}${score.isHoldingCursed ? ` · ผิดเกิน 3 ช่อง ข้าสาป ${getDisplayTeamLabel(holdingTeam, holdingTeamId)}!` : ''}`}
+                ? `ถูกหมดเลยรึ... ${getDisplayTeamLabel(sortingTeam, sortingTeamId)} เอาไป ${score.sortingReward} ฿ · ${getDisplayTeamLabel(holdingTeam, holdingTeamId)} เอาไป ${score.holdingReward} ฿`
+                : `ผิด ${score.wrongCount} ช่อง · ${getDisplayTeamLabel(sortingTeam, sortingTeamId)} เอาไป ${score.sortingReward} ฿${score.holdingReward > 0 ? ` · ${getDisplayTeamLabel(holdingTeam, holdingTeamId)} เอาไป ${score.holdingReward} ฿` : ''}${score.isHoldingCursed ? ` · ผิดเกิน 3 ช่อง ข้าสาป ${getDisplayTeamLabel(holdingTeam, holdingTeamId)}!` : ''}`}
             </div>
           ) : (
             <div className="text-sm md:text-lg font-bold text-[#F3E8D2]">
-              ถูกช่องละ 50 ฿ ผิดข้าก็หักช่องละ 50 ฿ · ผิดเกิน 3 ช่อง ข้าสาปทีมถือคำตอบ!
+              ข้ามีให้ 600 ฿ ผิดช่องหนึ่งข้าหัก 50 ฿ · ไม่ผิดเลย ข้าแถมอีก 200 ฿ · ผิดเกิน 3 ช่อง ข้าสาปทีมถือคำตอบ!
             </div>
           )}
         </footer>
