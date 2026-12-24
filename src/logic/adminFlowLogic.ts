@@ -1418,19 +1418,45 @@ export function pauseRoundTimerState(round: RoundConfig, now: number): RoundConf
   };
 }
 
+/** Game 3's card-memorising phase shows its own deadline, so it has to move with the round timer. */
+function withSyncedPrepDeadline(round: RoundConfig): RoundConfig {
+  const tf = round.toyFactory;
+  if (tf?.phase !== 'PREP_10S' || !tf.prepEndsAt) return round;
+  return { ...round, toyFactory: { ...tf, prepEndsAt: round.timerEndAt ?? null } };
+}
+
 export function resumeRoundTimerState(round: RoundConfig, now: number): RoundConfig {
   if (round.status !== 'ACTIVE' || round.isTimerRunning !== false) return round;
   const rem =
     typeof round.timerRemainingMs === 'number' && round.timerRemainingMs > 0
       ? round.timerRemainingMs
       : (round.durationSeconds || 30) * 1000;
-  return {
+  return withSyncedPrepDeadline({
     ...round,
     isTimerRunning: true,
     timerStartedAt: now,
     timerEndAt: now + rem,
     timerRemainingMs: rem,
-  };
+  });
+}
+
+export const MAX_EXTEND_SECONDS = 600;
+
+/** Whole seconds typed by the Host, or null when the value can't be added to a timer. */
+export function parseExtendSeconds(raw: string): number | null {
+  if (!/^\d+$/.test(raw.trim())) return null;
+  const seconds = Number(raw);
+  return seconds >= 1 && seconds <= MAX_EXTEND_SECONDS ? seconds : null;
+}
+
+/** The Host can only add time while the clock is counting down: not paused, and not after it hits 0. */
+export function canExtendRoundTimer(round: RoundConfig, now: number): boolean {
+  return (
+    round.status === 'ACTIVE' &&
+    round.isTimerRunning !== false &&
+    typeof round.timerEndAt === 'number' &&
+    round.timerEndAt > now
+  );
 }
 
 export function extendRoundTimerState(
@@ -1449,14 +1475,14 @@ export function extendRoundTimerState(
       ? now + Math.max(0, round.timerRemainingMs ?? 0)
       : now;
   const nextEndAt = baseEndAt + addMs;
-  return {
+  return withSyncedPrepDeadline({
     ...round,
     status: 'ACTIVE',
     isTimerRunning: true,
     timerStartedAt: round.timerStartedAt ?? now,
     timerEndAt: nextEndAt,
     timerRemainingMs: Math.max(0, nextEndAt - now),
-  };
+  });
 }
 
 export function expireRoundTimerState(round: RoundConfig): RoundConfig {

@@ -1,6 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { FastForward, Pause, Play, Plus, RotateCcw } from 'lucide-react';
 import { useGame } from '../../context/GameContext';
+import {
+  canExtendRoundTimer,
+  MAX_EXTEND_SECONDS,
+  parseExtendSeconds,
+} from '../../logic/adminFlowLogic';
 import { computeSecondsLeft } from '../../logic/syncLogic';
 import { SafeActionButton } from '../SafeActionButton';
 
@@ -45,6 +50,7 @@ export const ShowDirectorBar: React.FC<ShowDirectorBarProps> = ({
 
   const [nowMs, setNowMs] = useState<number>(() => getAuthoritativeNow());
   const [confirmUntil, setConfirmUntil] = useState<number>(0);
+  const [extendInput, setExtendInput] = useState<string>('15');
   const lastAdvanceClickAtRef = useRef<number>(0);
 
   useEffect(() => {
@@ -71,6 +77,9 @@ export const ShowDirectorBar: React.FC<ShowDirectorBarProps> = ({
       : typeof round.timerRemainingMs === 'number'
       ? Math.max(0, Math.ceil(round.timerRemainingMs / 1000))
       : round.durationSeconds || 0;
+
+  const canExtend = canExtendRoundTimer(round, nowMs);
+  const extendSeconds = parseExtendSeconds(extendInput);
 
   const isConfirmArmed = Boolean(confirmWarning) && Date.now() <= confirmUntil;
   const handlePrimaryClick = () => {
@@ -144,16 +153,38 @@ export const ShowDirectorBar: React.FC<ShowDirectorBarProps> = ({
             </button>
           )}
 
-          <button
-            type="button"
-            disabled={round.status !== 'ACTIVE' && round.status !== 'LOCKED'}
-            onClick={() => extendActiveTimer(15)}
-            title="เพิ่มเวลา +15 วินาที (กดได้แม้เวลาเป็น 0 แล้ว)"
-            className="min-h-[40px] px-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-amber-200 border border-slate-600 font-mono font-black text-xs flex items-center gap-0.5 cursor-pointer disabled:cursor-not-allowed"
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (canExtend && extendSeconds !== null) extendActiveTimer(extendSeconds);
+            }}
+            title={
+              canExtend
+                ? `เพิ่มเวลา 1–${MAX_EXTEND_SECONDS} วินาที`
+                : 'เพิ่มเวลาได้เฉพาะตอนที่เวลายังนับถอยหลังอยู่'
+            }
+            className="flex items-center gap-1"
           >
-            <Plus className="w-3 h-3" />
-            <span>15 วิ</span>
-          </button>
+            <input
+              type="text"
+              inputMode="numeric"
+              maxLength={3}
+              aria-label="จำนวนวินาทีที่จะเพิ่ม"
+              value={extendInput}
+              disabled={!canExtend}
+              onFocus={(e) => e.target.select()}
+              onChange={(e) => setExtendInput(e.target.value.replace(/\D/g, ''))}
+              className="w-14 min-h-[40px] rounded-xl bg-slate-950 border border-slate-600 text-center text-white font-mono font-black text-sm disabled:opacity-40 disabled:cursor-not-allowed"
+            />
+            <button
+              type="submit"
+              disabled={!canExtend || extendSeconds === null}
+              className="min-h-[40px] px-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-amber-200 border border-slate-600 font-black text-xs flex items-center gap-0.5 cursor-pointer disabled:cursor-not-allowed"
+            >
+              <Plus className="w-3 h-3" />
+              <span>เพิ่มวิ</span>
+            </button>
+          </form>
 
           <button
             type="button"

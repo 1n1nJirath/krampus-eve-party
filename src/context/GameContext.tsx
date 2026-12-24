@@ -102,6 +102,7 @@ import {
   clearSingleChair,
   closeLeaderboardOverlay,
   expireRoundTimerState,
+  canExtendRoundTimer,
   extendRoundTimerState,
   finishMainGameToLobby,
   getNormalizedChairAssignments,
@@ -1078,7 +1079,7 @@ interface GameContextValue {
   toggleIntermission: () => void;
   pauseActiveTimer: () => void;
   resumeActiveTimer: () => void;
-  extendActiveTimer: (seconds?: number) => void;
+  extendActiveTimer: (seconds: number) => void;
   expireActiveTimerNow: () => void;
   teamHeartbeats: Partial<Record<TeamId, number>>;
   sendPlayerHeartbeat: (teamId: TeamId) => void;
@@ -6371,9 +6372,10 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [commitState, getAuthoritativeNow]);
 
   const extendActiveTimer = useCallback(
-    (seconds: number = 15) => {
+    (seconds: number) => {
       const now = getAuthoritativeNow();
       commitState((prev) => {
+        if (!canExtendRoundTimer(prev.round, now)) return prev;
         const cleanedSubmissions: typeof prev.submissions = {};
         for (const [tid, sub] of Object.entries(prev.submissions || {})) {
           if (sub && !sub.isAutoTimeout) {
