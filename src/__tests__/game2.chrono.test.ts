@@ -925,7 +925,7 @@ describe('Suite 3: Game 2 — THE CHRONO CRUSH (12-Wedge Wheel + 11 Gacha Effect
 
     // Event penalty row (-300 ฿) is emitted
     const fineRow = result.feedRows.find((r) => r.kind === 'penalty' && r.from === 'team4');
-    expect(fineRow && 'text' in fineRow ? fineRow.text : '').toContain('-300');
+    expect(fineRow && 'text' in fineRow ? fineRow.text : '').toContain('เสีย 300 ฿');
 
     // Net Impact list ALWAYS preserves fixed team order: team1 -> team2 -> team3 -> team4
     expect(result.netImpacts.map((n) => [n.teamId, n.netTraps])).toEqual([
@@ -947,7 +947,7 @@ describe('Suite 3: Game 2 — THE CHRONO CRUSH (12-Wedge Wheel + 11 Gacha Effect
     expect(formatChronoHandicapText(yearRound, 'team2', 2)).toBe('ทายได้ทีละ 5 ปี');
     expect(formatChronoHandicapText(yearRound, 'team2', 3)).toBe('ทายได้ทีละ 10 ปี');
     expect(formatChronoHandicapText(yearRound, 'team4', 1)).toMatch(/^ทายได้แค่ปีเลข(คู่|คี่)$/);
-    expect(formatChronoHandicapText(yearRound, 'team1', 0)).toBe('รอด · ทายได้อิสระ');
+    expect(formatChronoHandicapText(yearRound, 'team1', 0)).toBe('รอด! ทายได้ตามใจ');
 
     // Quantity question NEVER hardcodes "ปี" in handicap
     const qtyRound = createRoundFromPreset(DEFAULT_PRESETS.find((p) => p.id === 'tj-3')!);

@@ -123,8 +123,8 @@ export function scoreChronoTeam(
       diff,
       delta: reward,
       label: hasTrapBonus
-        ? `🔥 TRAP BREAKER x2! ตรงเป๊ะ (+1,200 ฿)`
-        : '🎯 ตรงเป๊ะ! (+600 ฿)',
+        ? '🔥 โดนกับดักยังตรงเป๊ะ! ได้ 1,200 ฿'
+        : '🎯 ตรงเป๊ะ! ได้ 600 ฿',
       netTraps,
     };
   }
@@ -134,8 +134,8 @@ export function scoreChronoTeam(
       diff,
       delta: reward,
       label: hasTrapBonus
-        ? `⚡ TRAP BREAKER x2! ห่าง ±1 ปี (+600 ฿)`
-        : `✨ ห่าง ±1 ปี (+300 ฿)`,
+        ? '⚡ โดนกับดักยังพลาดแค่ 1! ได้ 600 ฿'
+        : '✨ พลาดไป 1 ได้ 300 ฿',
       netTraps,
     };
   }
@@ -143,7 +143,7 @@ export function scoreChronoTeam(
     return {
       diff,
       delta: 0,
-      label: `🛡️ ห่าง ±2 ปี (0 ฿)`,
+      label: 'พลาดไป 2 ไม่ได้ไม่เสีย',
       netTraps,
     };
   }
@@ -153,8 +153,8 @@ export function scoreChronoTeam(
     diff,
     delta: -penalty,
     label: isDoubleBlood
-      ? `🩸 DOUBLE BLOOD x2! ห่าง ${diff} ปี (-${penalty.toLocaleString()} ฿)`
-      : `💥 ห่าง ${diff} ปี (-${penalty.toLocaleString()} ฿)`,
+      ? `🩸 คืนเลือดเดือด! พลาดไป ${diff} เสีย ${penalty.toLocaleString()} ฿`
+      : `💥 พลาดไป ${diff} เสีย ${penalty.toLocaleString()} ฿`,
     netTraps,
   };
 }
@@ -406,8 +406,8 @@ export const DEFAULT_PRESETS: QuestionPreset[] = [
     unitLabel: '',
     yearMin: 2500,
     yearMax: 2569,
-    title: 'THE CHRONO CRUSH • ด่านย่อย 2.2 (ข้อ 1/3 • ทายปีเปิดตัว)',
-    subtitle: 'วางกับดักเวลา (1 ลูก=คู่/คี่, 2 ลูก=ทีละ 5, 3+ ลูก=ทีละ 10) • ฝ่ากับดักสำเร็จรับ x2!',
+    title: 'ห้อง 2 · รอบกับดัก ข้อ 1',
+    subtitle: 'เรื่องนี้เกิดปีไหนนะ? โดนกับดักแล้วยังแม่น ข้าจ่าย 2 เท่า',
     questionText: 'ห้าง "สยามพารากอน (Siam Paragon)" เปิดให้บริการอย่างเป็นทางการในปี พ.ศ. ใด?',
     targetYear: 2548,
     yearPenaltyPerDiff: 100,
@@ -426,8 +426,8 @@ export const DEFAULT_PRESETS: QuestionPreset[] = [
     unitLabel: 'ปี',
     yearMin: 0,
     yearMax: 60,
-    title: 'THE CHRONO CRUSH • ด่านย่อย 2.2 (ข้อ 2/3 • ความต่างจำนวนปี)',
-    subtitle: 'ทายความต่างจำนวนปี (0–60 ปี) • ฝ่ากับดักสำเร็จรับโบนัส Trap Breaker x2!',
+    title: 'ห้อง 2 · รอบกับดัก ข้อ 2',
+    subtitle: 'ห่างกันกี่ปีนะ? โดนกับดักแล้วยังแม่น ข้าจ่าย 2 เท่า',
     questionText: 'การเปิดให้บริการวันแรกของ "รถไฟฟ้า BTS สายแรก" กับ การเปิดห้าง "สยามพารากอน" ห่างกันกี่ปี?',
     targetYear: 6,
     yearPenaltyPerDiff: 100,
@@ -446,8 +446,8 @@ export const DEFAULT_PRESETS: QuestionPreset[] = [
     unitLabel: 'สถานี',
     yearMin: 20,
     yearMax: 100,
-    title: 'THE CHRONO CRUSH • ด่านย่อย 2.2 (ข้อ 3/3 • สถิติจำนวนสถานี)',
-    subtitle: 'ทายจำนวนสถานี (20–100 สถานี) • ฝ่ากับดักสำเร็จรับโบนัส Trap Breaker x2!',
+    title: 'ห้อง 2 · รอบกับดัก ข้อ 3',
+    subtitle: 'มีกี่สถานีนะ? โดนกับดักแล้วยังแม่น ข้าจ่าย 2 เท่า',
     questionText: 'รถไฟฟ้า BTS สายสีเขียวในปัจจุบัน (รวมสายสุขุมวิท + สายสีลม) มีสถานีที่เปิดให้บริการทั้งหมดกี่สถานี?',
     targetYear: 60,
     yearPenaltyPerDiff: 100,

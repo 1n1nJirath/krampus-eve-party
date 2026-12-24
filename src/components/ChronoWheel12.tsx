@@ -541,7 +541,7 @@ export const ChronoWheel12: React.FC<ChronoWheel12Props> = ({
               <span className="text-[#F6C76A]">
                 {getDisplayTeamLabel(turnTeam)}
               </span>{' '}
-              กำลังหมุนวงล้อ
+              หมุนวงล้อ
             </span>
           </div>
           {onTriggerSpin && (
@@ -555,9 +555,9 @@ export const ChronoWheel12: React.FC<ChronoWheel12Props> = ({
               className="px-5 py-2 rounded-xl border-2 bg-[#F2BC4D] hover:bg-[#F7CF73] text-[#1E1410] border-[#FFF3D6] font-black text-sm md:text-base transition active:scale-95 cursor-pointer disabled:opacity-40 shadow-lg"
             >
               {isDemoOpen
-                ? '📖 รอปิดหน้าอธิบายผลสล็อต...'
+                ? '📖 ปิดหน้ากติกาก่อน'
                 : isWheelBusy
-                ? '🎡 กำลังหมุน...'
+                ? '🎡 หมุนอยู่...'
                 : '🎡 หมุนวงล้อ (Space)'}
             </button>
           )}
@@ -571,7 +571,7 @@ export const ChronoWheel12: React.FC<ChronoWheel12Props> = ({
         <div className="flex flex-wrap items-end justify-between w-full gap-3 pl-1">
           <div>
             <div className="text-xs md:text-sm font-bold tracking-wide text-[#E7BE6A]">
-              ห้อง 2 · พาร์ทที่ 2
+              ห้อง 2 · รอบกับดัก
             </div>
             <h2 className="text-3xl md:text-4xl lg:text-[42px] font-black text-[#FFF8EE] leading-tight tracking-tight drop-shadow-[0_2px_10px_rgba(0,0,0,0.65)]">
               วงล้อกับดัก
@@ -809,45 +809,45 @@ export const ChronoWheel12: React.FC<ChronoWheel12Props> = ({
                     <span style={{ color: TEAM_MASCOT_MAP[turnTeam.id].color }}>
                       {getDisplayTeamLabel(turnTeam)}
                     </span>{' '}
-                    กำลังหมุนวงล้อ...
+                    หมุนอยู่...
                   </>
                 ) : settledTeam && settledWedge ? (
                   <>
                     <span style={{ color: TEAM_MASCOT_MAP[settledTeam.id].color }}>
                       {getDisplayTeamLabel(settledTeam)}
                     </span>{' '}
-                    หมุนได้ช่อง
-                    {droppedSecondary ? ' 💥 เปลี่ยนผล!' : ''}
+                    หมุนได้
+                    {droppedSecondary ? ' 💥 ข้าเปลี่ยนให้~' : ''}
                   </>
                 ) : turnTeam ? (
                   <>
-                    คิวหมุนของ{' '}
+                    ตาของ{' '}
                     <span style={{ color: TEAM_MASCOT_MAP[turnTeam.id].color }}>
                       {getDisplayTeamLabel(turnTeam)}
                     </span>
                   </>
                 ) : (
-                  <span className="text-emerald-300">หมุนครบทั้ง 4 ทีมแล้ว!</span>
+                  <span className="text-emerald-300">หมุนครบทุกทีมแล้ว!</span>
                 )}
               </div>
 
               <div className="text-2xl md:text-4xl font-black text-[#F6C76A] leading-tight truncate drop-shadow-[0_2px_6px_rgba(0,0,0,0.6)]">
                 {isWheelBusy
-                  ? 'ลุ้นผลวงล้อ...'
+                  ? 'จะได้อะไรน้า~'
                   : settledWedge
                   ? settledWedge.name.replace(/\s*\(.*?\)/g, '')
                   : turnTeam
-                  ? 'พร้อมหมุนวงล้อ'
-                  : 'เตรียมเข้าสู่ขั้นถัดไป'}
+                  ? 'ดวงดีไหมนะ~'
+                  : 'ได้ของครบแล้ว ใช้ให้คุ้มล่ะ'}
               </div>
 
               {settledWedge && !isWheelBusy ? (
                 <div className="text-sm md:text-base font-bold text-[#E5D5C5]">
-                  🔐 เสบียงถูกส่งเข้ามือถือทีมแบบส่วนตัวแล้ว (ดูได้เฉพาะบน /play)
+                  ของเข้ากระเป๋าแล้ว ใช้ได้ทั้ง 3 ข้อเลย
                 </div>
               ) : (
                 <div className="text-sm md:text-base text-[#CBB8A6]">
-                  กดปุ่มหมุนหรือกด Space เพื่อเสี่ยงโชคเสบียง
+                  หมุนได้ครั้งเดียว ใช้ให้พอทั้ง 3 ข้อนะ
                 </div>
               )}
             </div>
@@ -928,7 +928,7 @@ export const ChronoWheel12: React.FC<ChronoWheel12Props> = ({
               <ShieldSvgIcon className="w-6 h-6" />
               <div>
                 <span className="font-black text-[#60A5FA]">โล่</span>{' '}
-                <span className="text-[#E5D5C5]">กันกับดักที่โดนปา</span>
+                <span className="text-[#E5D5C5]">กันได้ใบละ 1 ลูก</span>
               </div>
             </div>
           </div>
@@ -941,7 +941,7 @@ export const ChronoWheel12: React.FC<ChronoWheel12Props> = ({
         <div
           onClick={() => setShowOverlayModal(false)}
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/78 backdrop-blur-sm p-4 md:p-8 cursor-pointer"
-          title="คลิกเพื่อปิดหน้าต่างผลลัพธ์"
+          title="แตะเพื่อปิด"
         >
           <div
             onClick={(e) => e.stopPropagation()}
@@ -958,8 +958,8 @@ export const ChronoWheel12: React.FC<ChronoWheel12Props> = ({
                 className="text-xl md:text-2xl font-black tracking-wide"
                 style={{ color: TEAM_MASCOT_MAP[settledTeam.id].color }}
               >
-                {getDisplayTeamLabel(settledTeam)} หมุนวงล้อได้
-                {droppedSecondary ? ' · 💥 เปลี่ยนผล!' : ''}
+                {getDisplayTeamLabel(settledTeam)} หมุนได้
+                {droppedSecondary ? ' 💥 ข้าเปลี่ยนให้~' : ''}
               </div>
             </div>
 
@@ -986,8 +986,10 @@ export const ChronoWheel12: React.FC<ChronoWheel12Props> = ({
             {/* 3. Single Clean Cream Parchment Description Card (#F3E8D2 / #1E1610) — Zero Duplicate Crimson Box */}
             <div className="rounded-2xl bg-[#F3E8D2] text-[#1E1610] border-2 border-[#C89D54] px-6 py-4 text-lg md:text-2xl font-extrabold leading-relaxed shadow-inner">
               {settledWedge.traps === 0 && settledWedge.shields === 0
-                ? 'รอบนี้ไม่ได้รับเสบียงเพิ่มเติม (0 ระเบิด · 0 โล่) — เตรียมลุ้นต่อในรอบหน้า!'
-                : `ได้รับระเบิด ${settledWedge.traps} ลูก และโล่ป้องกัน ${settledWedge.shields} ใบ — เติมเข้าคลังเสบียงของ ${getDisplayTeamLabel(settledTeam)} แล้ว!`}
+                ? 'มือเปล่า! กับดักก็ไม่มี โล่ก็ไม่ได้ น่าสงสารจัง~'
+                : settledWedge.shields === 0
+                ? `ได้กับดัก ${settledWedge.traps} ลูก แต่ไม่มีโล่สักใบ ระวังตัวด้วยล่ะ~`
+                : `ได้กับดัก ${settledWedge.traps} ลูก กับโล่ ${settledWedge.shields} ใบ ใช้ให้พอทั้ง 3 ข้อนะ`}
             </div>
           </div>
         </div>

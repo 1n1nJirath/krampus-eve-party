@@ -146,7 +146,7 @@ export const Game22TrapPlacementDisplay: React.FC<Game22TrapPlacementDisplayProp
         >
           <div className="flex flex-wrap items-center gap-3">
             <span className="text-sm md:text-lg font-extrabold tracking-wide text-[#F6C76A]">
-              ห้อง 2 · โรงหนังย้อนเวลา · รอบวางกับดัก (2.2)
+              ห้อง 2 · รอบกับดัก
             </span>
             {activeEvent && (
               <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-[#4A0E17]/90 border border-[#C89D54] text-xs md:text-sm font-black text-[#FFE28A]">
@@ -163,15 +163,15 @@ export const Game22TrapPlacementDisplay: React.FC<Game22TrapPlacementDisplayProp
               fontSize: 'clamp(1.8rem, 3.4vw, 3.9rem)',
             }}
           >
-            เลือกปาระเบิดใส่ทีมอื่น &amp; ยกโล่ป้องกันตัว!
+            ปาใส่ใครดี? อย่าลืมยกโล่ล่ะ~
           </h1>
 
           <p className="text-sm md:text-xl font-extrabold text-[#F3E8D2]/90">
-            💣 1 ลูก: คู่/คี่ · 💣💣 2 ลูก: ทีละ 5 · 💣💣💣 3 ลูก: ทีละ 10
+            โดน 1 ลูกทายได้แค่เลขคู่หรือเลขคี่ 2 ลูกทายได้ทีละ 5 โดน 3 ลูกขึ้นไปทายได้ทีละ 10
           </p>
           {allSubmitted && (
             <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-emerald-500/25 border-2 border-emerald-400 text-emerald-200 font-black text-base md:text-lg shadow-[0_0_24px_rgba(16,185,129,0.55)]">
-              ✅ ครบทุกทีมแล้ว! พร้อมสรุปผลโจมตี
+              ครบทุกทีมแล้ว มาดูกันว่าใครโดน~
             </div>
           )}
         </div>
@@ -216,7 +216,7 @@ export const Game22TrapPlacementDisplay: React.FC<Game22TrapPlacementDisplayProp
                     : 'bg-[#1A1214]/75 text-[#CDBFB0]/80 border border-[#C89D54]/30'
                 }`}
               >
-                {isLocked ? '✓ ล็อกแผนรบแล้ว' : 'กำลังวางแผน...'}
+                {isLocked ? '✓ เลือกแล้ว' : 'แอบวางแผนอยู่...'}
               </div>
 
               {/* Full-Body Mascot Cutout (No Circular Crop, No Box) */}

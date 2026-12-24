@@ -106,21 +106,21 @@ const SLIDE_SPECS: Record<
     ],
   },
   'TIMEJINX:CHRONO_SUB2_TRAP': {
-    breadcrumb: 'กติกา · ห้อง 2 · รอบกับดัก',
+    breadcrumb: 'ห้อง 2 · รอบกับดัก',
     title: 'โรงหนังย้อนเวลา',
-    subtitle: 'รอบนี้: ปากับดักใส่กันได้!',
-    krampusQuote: 'ปากับดักใส่ทีมอื่น ให้ทายยากขึ้น~',
+    subtitle: 'รอบนี้ปาใส่กันได้ ข้าไม่ห้าม~',
+    krampusQuote: 'ใครเคยแค้นใคร เชิญเลย~',
     bgArt: MANOR_ASSETS.backgrounds.game2Cinema,
     bullets: [
-      'หมุนวงล้อรับกับดักและโล่ · สุ่มอีเวนต์ ปาระเบิดใส่กัน รอดก็ดวงดี',
-      'ปากับดักใส่ทีมอื่น โล่กันได้ลูกละใบ',
-      'โดนกับดักแล้วยังทายแม่น ได้เงิน x2!',
+      'หมุนวงล้อทีมละครั้ง ได้กับดักกับโล่เท่าไหร่\nใช้ให้พอทั้ง 3 ข้อนะ',
+      'ก่อนเริ่มแต่ละข้อ ข้าจะจับฉลากกติกาพิเศษ 1 ใบ\nแล้วค่อยเลือกว่าจะปาใส่ใคร ยกโล่กี่ใบ',
+      'โดนกับดักแล้วยังทายตรงเป๊ะ หรือพลาดแค่ 1\nข้าจ่ายให้ 2 เท่าเลย',
     ],
     bottomStrip: [
-      { label: 'ตรงเป๊ะ', value: '+600', tone: 'gold' },
-      { label: 'ห่าง 1 ปี', value: '+300', tone: 'emerald' },
-      { label: 'ฝ่ากับดักได้', value: 'x2', tone: 'gold' },
-      { label: 'ห่าง 3 ปีขึ้นไป', value: '-100/ปี', tone: 'crimson' },
+      { label: 'ตรงเป๊ะ', value: 'ได้ 600 ฿', tone: 'gold' },
+      { label: 'พลาด 1', value: 'ได้ 300 ฿', tone: 'emerald' },
+      { label: 'โดนกับดักแล้วยังแม่น', value: 'ได้ 2 เท่า', tone: 'gold' },
+      { label: 'พลาด 3 ขึ้นไป', value: 'เสียหน่วยละ 100 ฿', tone: 'crimson' },
     ],
   },
   'TIMEJINX:CHRONO_SUB3_FAST_FINGER': {
@@ -328,9 +328,9 @@ const RoomVisualDiagram: React.FC<{
         </div>
 
         <div className="space-y-2.5 text-sm md:text-lg font-black" style={{ textShadow: SHADOW }}>
-          <div className="text-[#F6C76A]">💣 1 ลูก ➔ เลือกได้แค่ปีคู่/คี่</div>
-          <div className="text-[#FCA5A5]">💣💣 2 ลูก ➔ เลือกได้ทีละ 5 ปี</div>
-          <div className="text-[#FF6B7B]">💣💣💣 3 ลูก ➔ เลือกได้ทีละ 10 ปี</div>
+          <div className="text-[#F6C76A]">💣 โดน 1 ลูก ทายได้แค่เลขคู่หรือเลขคี่</div>
+          <div className="text-[#FCA5A5]">💣💣 โดน 2 ลูก ทายได้ทีละ 5</div>
+          <div className="text-[#FF6B7B]">💣💣💣 โดน 3 ลูก ทายได้ทีละ 10</div>
           <div className="pt-1 text-xs md:text-base font-bold text-[#7DD3FC]">
             🛡️ โล่ 1 ใบ กันกับดักได้ 1 ลูก
           </div>

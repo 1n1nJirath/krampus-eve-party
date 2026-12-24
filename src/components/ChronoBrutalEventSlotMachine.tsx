@@ -180,7 +180,7 @@ export const ChronoBrutalEventSlotMachine: React.FC<ChronoBrutalEventSlotMachine
     <div className="relative flex-1 min-h-0 w-full max-w-full h-full flex flex-col items-center justify-center px-4 sm:px-14 md:px-16 py-3 select-none overflow-hidden box-border">
       {/* Subtle Top-Left Stage Eyebrow */}
       <div className="absolute top-3 left-5 text-xs md:text-sm font-bold text-[#E7BE6A] tracking-wide">
-        ห้อง 2 · พาร์ทที่ 2
+        ห้อง 2 · รอบกับดัก
       </div>
 
       {/* FULLSCREEN CENTERPIECE SLOT MACHINE CABINET (Matching Reference Image 4, Bounded Inside Viewport) */}
@@ -285,10 +285,10 @@ export const ChronoBrutalEventSlotMachine: React.FC<ChronoBrutalEventSlotMachine
                 <div className="w-full h-full flex flex-col items-center justify-center gap-3 px-8 text-center">
                   <div className="text-5xl md:text-6xl opacity-85">🎰</div>
                   <div className="font-manor-display font-black text-3xl sm:text-4xl md:text-5xl text-[#241B36]">
-                    เตรียมสุ่มกติกาพิเศษ
+                    ใบไหนดีน้า~
                   </div>
                   <div className="text-base md:text-xl font-bold text-[#5C4B42]">
-                    รอแอดมินกดเริ่มสุ่ม...
+                    ใบไหนออก ข้อนี้ต้องเล่นตามนั้น
                   </div>
                 </div>
               ) : (
@@ -341,10 +341,10 @@ export const ChronoBrutalEventSlotMachine: React.FC<ChronoBrutalEventSlotMachine
             <div className="mt-5 flex flex-col items-center gap-2.5">
               <div className="text-xl sm:text-2xl md:text-3xl font-black text-[#FFF6EA] tracking-wide text-center">
                 {!activeEventId
-                  ? 'รอแอดมินกดเริ่มสุ่มกติกาพิเศษ...'
+                  ? 'ข้าจะจับฉลากละนะ~'
                   : isSettled && activeMeta
-                  ? `รอบนี้เจอ... ${cleanActiveTitle}!`
-                  : 'กำลังสุ่มกติกาพิเศษ...'}
+                  ? `ข้าจับได้... ${cleanActiveTitle}!`
+                  : 'จะออกใบไหนน้า...'}
               </div>
 
               <div className="w-64 sm:w-80 h-3.5 rounded-full bg-[#2A130A] border-2 border-[#C89D54]/80 overflow-hidden p-0.5">
