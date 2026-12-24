@@ -49,6 +49,14 @@ export function formatToyFactoryDirection(direction?: string, unitLabel?: string
   return `${cleanDir} (${unit})`;
 }
 
+/** "เรียงจาก น้อยสุด ➔ มากสุด (คน)" as it would be said aloud. */
+export function sayToyFactoryDirection(direction: string): string {
+  return direction
+    .replace(/(\d)\s*➔\s*(\d)/, '$1 ถึง $2')
+    .replace(/\s*➔\s*/, 'ไป')
+    .replace(/^เรียงจาก\s+(เรียง)?/, (_, repeated) => repeated ?? 'เรียงจาก');
+}
+
 /**
  * Pure check for whether the Toy Factory 60s Memorization timer window is currently open (> 0s left).
  * The exact moment the 60s prep timer reaches 0 (`nowMs >= prepEndsAt`), returns false.

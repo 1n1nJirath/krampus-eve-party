@@ -6,6 +6,7 @@ import { TEAM_ORDER } from '../data/initialData';
 import { getDisplayTeamLabel } from '../logic/adminFlowLogic';
 import {
   formatToyFactoryDirection,
+  sayToyFactoryDirection,
   GAME3_PENALTY_PER_WRONG_SLOT,
   getToyFactoryPrepSeconds,
   getToyFactoryRoundScore,
@@ -50,14 +51,6 @@ function getExplicitUnit(ds: ToyFactoryDataset | null): string {
   const m = dir.match(/\(([^)]+)\)/);
   if (m && m[1]) return m[1].trim();
   return 'หน่วย';
-}
-
-/** "เรียงจาก น้อยสุด ➔ มากสุด (คน)" as it would be said aloud. */
-function sayDirection(direction: string): string {
-  return direction
-    .replace(/(\d)\s*➔\s*(\d)/, '$1 ถึง $2')
-    .replace(/\s*➔\s*/, 'ไป')
-    .replace(/^เรียงจาก\s+(เรียง)?/, (_, repeated) => repeated ?? 'เรียงจาก');
 }
 
 /** Breaks a long value where it reads best: after a rank ("#4 ชื่อ") or before a bracket. */
@@ -186,7 +179,7 @@ export const Game3ToyFactoryDisplay: React.FC<Game3ToyFactoryDisplayProps> = ({
 
   const sortingLabel = getDisplayTeamLabel(sortingTeam);
   const holdingLabel = getDisplayTeamLabel(holdingTeam);
-  const direction = sayDirection(
+  const direction = sayToyFactoryDirection(
     formatToyFactoryDirection(
       activeDs?.direction,
       activeDs?.direction?.includes('(') ? undefined : unitLabel

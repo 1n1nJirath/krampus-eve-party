@@ -4,12 +4,15 @@ import { ProjectorDisplay } from './pages/ProjectorDisplay';
 import { AdminControl } from './pages/AdminControl';
 import { TeamController } from './pages/TeamController';
 import { PortalHome } from './pages/PortalHome';
+import { McPrompter } from './pages/McPrompter';
 import { StageErrorBoundary } from './components/StageErrorBoundary';
 import { preloadKrampusSprites } from './utils/krampusSprites';
 import { soundFX } from './utils/sound';
 import { bgmEngine } from './utils/bgm';
 
-function resolveRoute(): 'DISPLAY' | 'ADMIN' | 'PLAY' | 'HOME' {
+type Route = 'DISPLAY' | 'ADMIN' | 'PLAY' | 'MC' | 'HOME';
+
+function resolveRoute(): Route {
   const path = window.location.pathname.toLowerCase();
   const hash = window.location.hash.replace(/^#/, '').split('?')[0].toLowerCase();
   const activePath = hash || path;
@@ -23,11 +26,14 @@ function resolveRoute(): 'DISPLAY' | 'ADMIN' | 'PLAY' | 'HOME' {
   if (activePath.startsWith('/play') || activePath.startsWith('/controller')) {
     return 'PLAY';
   }
+  if (activePath.startsWith('/mc')) {
+    return 'MC';
+  }
   return 'HOME';
 }
 
 export const App: React.FC = () => {
-  const [route, setRoute] = useState<'DISPLAY' | 'ADMIN' | 'PLAY' | 'HOME'>(resolveRoute);
+  const [route, setRoute] = useState<Route>(resolveRoute);
 
   useEffect(() => {
     preloadKrampusSprites();
@@ -53,6 +59,7 @@ export const App: React.FC = () => {
         {route === 'DISPLAY' && <ProjectorDisplay />}
         {route === 'ADMIN' && <AdminControl />}
         {route === 'PLAY' && <TeamController />}
+        {route === 'MC' && <McPrompter />}
         {route === 'HOME' && <PortalHome />}
       </StageErrorBoundary>
     </GameProvider>
