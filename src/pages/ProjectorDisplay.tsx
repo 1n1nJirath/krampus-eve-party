@@ -47,6 +47,7 @@ import {
 } from '../logic/adminFlowLogic';
 import { formatMemberYearBadge, normalizeTeamMembers } from '../logic/rosterLogic';
 import { STORY_SLIDES } from '../data/storySlides';
+import { ExtraTimeBanner } from '../components/ExtraTimeBanner';
 import { CountdownTimer } from '../components/CountdownTimer';
 import {
   SnowPineForestFrame,
@@ -1003,6 +1004,8 @@ export const ProjectorDisplay: React.FC = () => {
           <CountdownTimer size="lg" showFullScreenWarning={true} />
         </div>
       )}
+
+      <ExtraTimeBanner />
 
       {/* ============================================================
           2. MAIN STAGE CONTENT

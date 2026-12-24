@@ -64,6 +64,7 @@ import {
   getCombinedAmidakujiRungs,
   traceAmidakujiPath,
 } from '../logic/amidakuji';
+import { getRoundForTeam } from '../logic/extraTime';
 import { cleanPart2ClueText, getPart2EligibleIndices, getPart2QuestionByIndex, getPart2Statements } from '../logic/game4';
 import { getQuestionsForMode } from '../logic/questionModeLogic';
 import { KRAMPUS_SPRITES, KrampusPose, resolveKrampusWithUrgency } from '../utils/krampusSprites';
@@ -73,6 +74,7 @@ import { TeamSouthParkAvatar } from '../components/SouthParkArt';
 import { SafeActionButton, useSafeClick } from '../components/SafeActionButton';
 import { MobileMansionDoorButton } from '../components/MansionDoorCard';
 import { GiftBox, pickBoxColor } from '../components/manor/GiftBox';
+import { ExtraTimeBuyCard } from '../components/ExtraTimeBuyCard';
 import { Game3SaboteurSortBoard } from '../components/Game3SaboteurSortBoard';
 import { Dice3DCube } from '../components/Dice3DCube';
 import { DarevoteTrollWheel } from '../components/DarevoteTrollWheel';
@@ -109,7 +111,60 @@ export const TeamController: React.FC = () => {
     lmsUseJetpack,
     sendPlayerHeartbeat,
   } = useGame();
-  const { round, teams, submissions = {}, buzzerQueue = [] } = state;
+  // Read ?team=1..4 & ?token=XXXXXX from URL query parameter or localStorage
+  // Strict team-lock: players cannot switch from Team A to Team B by editing ?team= in the URL.
+  const initialUrlAuth = useMemo(() => {
+    const params = new URLSearchParams(window.location.search);
+    const tParam = params.get('team');
+    const urlToken = params.get('token');
+    let resolvedTid: TeamId | null = null;
+    if (tParam === '1' || tParam === 'team1') resolvedTid = 'team1';
+    else if (tParam === '2' || tParam === 'team2') resolvedTid = 'team2';
+    else if (tParam === '3' || tParam === 'team3') resolvedTid = 'team3';
+    else if (tParam === '4' || tParam === 'team4') resolvedTid = 'team4';
+
+    let saved: TeamId | null = null;
+    try {
+      const raw = localStorage.getItem('krampus_selected_team') as TeamId | null;
+      if (raw && TEAM_ORDER.includes(raw)) saved = raw;
+    } catch {
+      // ignore
+    }
+
+    if (resolvedTid) {
+      const hasTokenForTarget = Boolean(urlToken?.trim()) || Boolean(getStoredTeamSessionToken(resolvedTid));
+      const lockedToOtherTeam = Boolean(saved && saved !== resolvedTid && getStoredTeamSessionToken(saved));
+      if (!hasTokenForTarget || (lockedToOtherTeam && !urlToken?.trim())) {
+        return { resolvedTeamId: saved, deniedTarget: resolvedTid };
+      }
+
+      try {
+        localStorage.setItem('krampus_selected_team', resolvedTid);
+      } catch {
+        // ignore
+      }
+      if (urlToken) {
+        storeTeamSessionToken(resolvedTid, urlToken);
+        params.delete('token');
+        const cleanQuery = params.toString();
+        const cleanUrl = `${window.location.pathname}${cleanQuery ? `?${cleanQuery}` : ''}${window.location.hash}`;
+        try {
+          window.history.replaceState({}, '', cleanUrl);
+        } catch {
+          // ignore
+        }
+      }
+      return { resolvedTeamId: resolvedTid, deniedTarget: null as TeamId | null };
+    }
+
+    return { resolvedTeamId: saved, deniedTarget: null as TeamId | null };
+  }, []);
+
+  const [accessDeniedTarget, setAccessDeniedTarget] = useState<TeamId | null>(initialUrlAuth.deniedTarget);
+  const [selectedTeamId, setSelectedTeamId] = useState<TeamId | null>(initialUrlAuth.resolvedTeamId);
+
+  const { teams, submissions = {}, buzzerQueue = [] } = state;
+  const round = getRoundForTeam(state.round, selectedTeamId);
 
   const [, setUrgentTick] = useState<number>(0);
   useEffect(() => {
@@ -162,58 +217,6 @@ export const TeamController: React.FC = () => {
         urgentSecLeft === 0));
 
   const [showGame3ImageModal, setShowGame3ImageModal] = useState(false);
-
-  // Read ?team=1..4 & ?token=XXXXXX from URL query parameter or localStorage
-  // Strict team-lock: players cannot switch from Team A to Team B by editing ?team= in the URL.
-  const initialUrlAuth = useMemo(() => {
-    const params = new URLSearchParams(window.location.search);
-    const tParam = params.get('team');
-    const urlToken = params.get('token');
-    let resolvedTid: TeamId | null = null;
-    if (tParam === '1' || tParam === 'team1') resolvedTid = 'team1';
-    else if (tParam === '2' || tParam === 'team2') resolvedTid = 'team2';
-    else if (tParam === '3' || tParam === 'team3') resolvedTid = 'team3';
-    else if (tParam === '4' || tParam === 'team4') resolvedTid = 'team4';
-
-    let saved: TeamId | null = null;
-    try {
-      const raw = localStorage.getItem('krampus_selected_team') as TeamId | null;
-      if (raw && TEAM_ORDER.includes(raw)) saved = raw;
-    } catch {
-      // ignore
-    }
-
-    if (resolvedTid) {
-      const hasTokenForTarget = Boolean(urlToken?.trim()) || Boolean(getStoredTeamSessionToken(resolvedTid));
-      const lockedToOtherTeam = Boolean(saved && saved !== resolvedTid && getStoredTeamSessionToken(saved));
-      if (!hasTokenForTarget || (lockedToOtherTeam && !urlToken?.trim())) {
-        return { resolvedTeamId: saved, deniedTarget: resolvedTid };
-      }
-
-      try {
-        localStorage.setItem('krampus_selected_team', resolvedTid);
-      } catch {
-        // ignore
-      }
-      if (urlToken) {
-        storeTeamSessionToken(resolvedTid, urlToken);
-        params.delete('token');
-        const cleanQuery = params.toString();
-        const cleanUrl = `${window.location.pathname}${cleanQuery ? `?${cleanQuery}` : ''}${window.location.hash}`;
-        try {
-          window.history.replaceState({}, '', cleanUrl);
-        } catch {
-          // ignore
-        }
-      }
-      return { resolvedTeamId: resolvedTid, deniedTarget: null as TeamId | null };
-    }
-
-    return { resolvedTeamId: saved, deniedTarget: null as TeamId | null };
-  }, []);
-
-  const [accessDeniedTarget, setAccessDeniedTarget] = useState<TeamId | null>(initialUrlAuth.deniedTarget);
-  const [selectedTeamId, setSelectedTeamId] = useState<TeamId | null>(initialUrlAuth.resolvedTeamId);
 
   // Realtime Presence Heartbeat (~5s + visibilitychange)
   useEffect(() => {
@@ -444,6 +447,8 @@ export const TeamController: React.FC = () => {
     }
   }, [round.gameStage, round.toyFactory?.blackoutEndAt, selectedTeamId]);
 
+  // A draft survives the clock running out, so a team that buys extra time carries on from it
+  const draftStage = round.status === 'LOCKED' ? 'ACTIVE' : round.status;
   // Reset local drafts whenever round ID, sub-round, or status changes
   useEffect(() => {
     setDraftChoice(null);
@@ -470,7 +475,7 @@ export const TeamController: React.FC = () => {
     round.auctionIteration,
     round.chronoSubRound,
     round.chronoPhase,
-    round.status,
+    draftStage,
     selectedTeamId,
   ]);
 
@@ -1238,6 +1243,7 @@ export const TeamController: React.FC = () => {
           MAIN CONTROLLER BODY
       ============================================================ */}
       <main className="relative z-10 flex-1 max-w-lg w-full mx-auto px-4 pt-3 pb-8 flex flex-col justify-between gap-4">
+        <ExtraTimeBuyCard teamId={selectedTeamId} />
         {/* Synced 3-Slide Story / Tutorial on Mobile */}
         {typeof state.storySlideIndex === 'number' &&
           STORY_SLIDES[state.storySlideIndex] && (() => {

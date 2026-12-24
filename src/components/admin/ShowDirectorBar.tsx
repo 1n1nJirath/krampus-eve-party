@@ -6,6 +6,14 @@ import {
   MAX_EXTEND_SECONDS,
   parseExtendSeconds,
 } from '../../logic/adminFlowLogic';
+import {
+  EXTRA_TIME_PRICE,
+  EXTRA_TIME_SECONDS,
+  getExtraTimeBlock,
+  getExtraTimeRunningTeam,
+  getExtraTimeWindowMs,
+} from '../../logic/extraTime';
+import { TEAM_ORDER } from '../../data/initialData';
 import { computeSecondsLeft } from '../../logic/syncLogic';
 import { SafeActionButton } from '../SafeActionButton';
 
@@ -32,7 +40,7 @@ export const ShowDirectorBar: React.FC<ShowDirectorBarProps> = ({
   nextLabel,
   onNext,
   nextDisabled = false,
-  confirmWarning = null,
+  confirmWarning: stageWarning = null,
   statusBadge,
   extraRight,
 }) => {
@@ -45,6 +53,7 @@ export const ShowDirectorBar: React.FC<ShowDirectorBarProps> = ({
     resumeActiveTimer,
     extendActiveTimer,
     expireActiveTimerNow,
+    buyExtraTime,
   } = useGame();
   const { round } = state;
 
@@ -52,6 +61,17 @@ export const ShowDirectorBar: React.FC<ShowDirectorBarProps> = ({
   const [confirmUntil, setConfirmUntil] = useState<number>(0);
   const [extendInput, setExtendInput] = useState<string>('15');
   const lastAdvanceClickAtRef = useRef<number>(0);
+
+  const extraTimeOpenedAt = round.extraTime?.openedAt;
+  const extraTimeWindowMs = getExtraTimeWindowMs(round, nowMs);
+  const extraTimeTeams =
+    extraTimeWindowMs > 0 ? TEAM_ORDER.filter((tid) => !getExtraTimeBlock(state, tid, nowMs)) : [];
+  const extraTimeBuyer = getExtraTimeRunningTeam(round);
+  const confirmWarning = extraTimeBuyer
+    ? `Team ${state.teams[extraTimeBuyer].number} ซื้อเวลาไว้และยังตอบอยู่`
+    : extraTimeTeams.length > 0
+    ? 'ยังมีกลุ่มที่ซื้อเวลาได้'
+    : stageWarning;
 
   useEffect(() => {
     if (!confirmUntil) return;
@@ -68,6 +88,13 @@ export const ShowDirectorBar: React.FC<ShowDirectorBarProps> = ({
     const id = setInterval(() => setNowMs(getAuthoritativeNow()), 200);
     return () => clearInterval(id);
   }, [round.status, round.isTimerRunning, round.timerEndAt, getAuthoritativeNow]);
+
+  useEffect(() => {
+    if (!extraTimeOpenedAt || round.status !== 'LOCKED') return;
+    setNowMs(getAuthoritativeNow());
+    const id = setInterval(() => setNowMs(getAuthoritativeNow()), 200);
+    return () => clearInterval(id);
+  }, [extraTimeOpenedAt, round.status, getAuthoritativeNow]);
 
   const isRunning = round.status === 'ACTIVE' && round.isTimerRunning !== false;
   const isPaused = round.status === 'ACTIVE' && round.isTimerRunning === false;
@@ -222,6 +249,35 @@ export const ShowDirectorBar: React.FC<ShowDirectorBarProps> = ({
         )}
         {extraRight}
       </div>
+
+      {(extraTimeBuyer || extraTimeWindowMs > 0) && (
+        <div className="flex flex-wrap items-center gap-2 rounded-xl bg-emerald-950/60 border border-emerald-500/50 px-3 py-2 text-xs font-black text-emerald-200">
+          {extraTimeBuyer ? (
+            <span>
+              💰 Team {state.teams[extraTimeBuyer].number} ซื้อเวลาแล้ว (-{EXTRA_TIME_PRICE} ฿)
+              ตอบได้ทีมเดียว
+            </span>
+          ) : (
+            <>
+              <span>
+                💰 ซื้อเวลา {EXTRA_TIME_SECONDS} วิ ราคา {EXTRA_TIME_PRICE} ฿ กดได้อีก{' '}
+                {Math.ceil(extraTimeWindowMs / 1000)} วิ
+              </span>
+              {extraTimeTeams.map((tid) => (
+                <button
+                  key={tid}
+                  type="button"
+                  onClick={() => buyExtraTime(tid)}
+                  className="min-h-[32px] px-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer"
+                >
+                  ซื้อแทน Team {state.teams[tid].number}
+                </button>
+              ))}
+              {extraTimeTeams.length === 0 && <span>ไม่มีกลุ่มที่ซื้อได้</span>}
+            </>
+          )}
+        </div>
+      )}
 
       {/* Bottom Row: Visual Phase Stepper */}
       <div className="flex flex-wrap items-center gap-1.5">

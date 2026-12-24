@@ -150,6 +150,7 @@ import {
   saveCustomGame1Preset,
   ensurePollMineTurnOrder,
 } from '../logic/pollMine';
+import { trackExtraTimeWindow } from '../logic/extraTime';
 import {
   applyGame4Part1TriviaReveal,
   buildBalancedPart2QuestionDeck,
@@ -992,6 +993,7 @@ interface GameContextValue {
   lmsSoulSacrifice: (teamId: TeamId) => void;
   lmsMiseryPull: (teamId: TeamId, targetTeamId: TeamId) => void;
   lmsBuyItem: (teamId: TeamId, itemId: LastManShopItemId, targetTeamId?: TeamId) => void;
+  buyExtraTime: (teamId: TeamId) => void;
   lmsMinigameAction: (
     teamId: TeamId,
     payload: {
@@ -1584,7 +1586,11 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const prev = stateRef.current;
       const rawNext = updater(prev);
       if (!rawNext || rawNext === prev) return;
-      const next = ensurePollMineTurnOrder(prev, sanitizeGameState(rawNext));
+      const next = trackExtraTimeWindow(
+        prev,
+        ensurePollMineTurnOrder(prev, sanitizeGameState(rawNext)),
+        getAuthoritativeNow()
+      );
       if (!options?.skipUndo && !(options?.debounceBroadcastMs && options.debounceBroadcastMs > 0)) {
         hostUndoStackRef.current = pushHostUndoSnapshot(hostUndoStackRef.current, prev, 8);
         setUndoCount(hostUndoStackRef.current.length);
@@ -1614,7 +1620,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         broadcastAuthoritativeState(stamped);
       }
     },
-    [broadcastAuthoritativeState]
+    [broadcastAuthoritativeState, getAuthoritativeNow]
   );
 
   const sendPlayerActionOverTransport = useCallback((event: PlayerActionEvent) => {
@@ -1923,6 +1929,12 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       } else if (payload.reason === 'STALE_ROUND_ID') {
         setActionSyncError('รอบคำถามถูกเปลี่ยนแล้ว กำลังซิงก์ข้อมูลรอบล่าสุดให้...');
         requestManualSyncRef.current?.();
+        triggerHaptic('ERROR');
+      } else if (payload.reason === 'EXTRA_TIME_TAKEN') {
+        setActionSyncError('กลุ่มอื่นซื้อเวลาไปก่อนแล้ว ทีมคุณไม่เสียเงิน');
+        triggerHaptic('ERROR');
+      } else if (payload.reason === 'EXTRA_TIME_CLOSED') {
+        setActionSyncError('หมดช่วงซื้อเวลาแล้ว ทีมคุณไม่เสียเงิน');
         triggerHaptic('ERROR');
       } else if (payload.reason) {
         setActionSyncError(`ไม่สามารถดำเนินการได้ (${payload.reason})`);
@@ -4410,6 +4422,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
             briefingOpen: false,
             questionPreviewOpen: true,
             doorZoomPaused: false,
+            extraTime: undefined,
           },
         };
       });
@@ -5687,6 +5700,11 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     [dispatchPlayerAction]
   );
 
+  const buyExtraTime = useCallback(
+    (teamId: TeamId) => dispatchPlayerAction('BUY_EXTRA_TIME', teamId, {}),
+    [dispatchPlayerAction]
+  );
+
   const lmsMinigameAction = useCallback(
     (
       teamId: TeamId,
@@ -6714,6 +6732,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         lmsSoulSacrifice,
         lmsMiseryPull,
         lmsBuyItem,
+        buyExtraTime,
         lmsMinigameAction,
         lmsUseJetpack,
         finishLastManStandingGame,

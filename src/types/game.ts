@@ -627,9 +627,19 @@ export interface RoundConfig {
   timerEndAt: number | null;
   timerRemainingMs: number | null; // Used when paused or locked
   isTimerRunning?: boolean;
+  /** Paid extra time: opened when a question's clock runs out, used by at most one team */
+  extraTime?: ExtraTimeState;
   status: RoundStatus;
   rewardsApplied: boolean;
   briefingOpen?: boolean; // Controls whether Rules & Demo modal is visible before round start
+}
+
+export interface ExtraTimeState {
+  /** The question this belongs to, so it never carries over to the next one */
+  questionKey: string;
+  openedAt: number;
+  /** The team that bought the time; null while it is still for sale */
+  teamId: TeamId | null;
 }
 
 export interface TeamSubmission {
@@ -832,6 +842,7 @@ export type PlayerActionType =
   | 'LMS_BUY_ITEM'
   | 'LMS_MINIGAME_ACTION'
   | 'LMS_USE_JETPACK'
+  | 'BUY_EXTRA_TIME'
   | 'PLAYER_HEARTBEAT';
 
 export interface PlayerActionEvent {

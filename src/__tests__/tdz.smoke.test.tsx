@@ -110,6 +110,7 @@ vi.mock('../context/GameContext', () => ({
     lmsSoulSacrifice: noop,
     lmsMiseryPull: noop,
     lmsBuyItem: noop,
+    buyExtraTime: noop,
     lmsMinigameAction: noop,
     lmsUseJetpack: noop,
     finishLastManStandingGame: noop,

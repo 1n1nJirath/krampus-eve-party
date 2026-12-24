@@ -42,6 +42,11 @@ import {
   applyBailoutToState,
   applySnakePickToState,
 } from './doorsLogic';
+import {
+  applyBuyExtraTime,
+  endExtraTimeAfterAnswer,
+  isAnswerBlockedByExtraTime,
+} from './extraTime';
 import { applyPollMinePick } from './pollMine';
 import { getPart2QuestionByIndex } from './game4';
 import { areAllActiveTeamsSubmitted } from './adminFlowLogic';
@@ -68,6 +73,7 @@ const ROUND_SCOPED_ACTIONS = new Set<PlayerActionEvent['type']>([
   'SELECT_TOY_DATASET',
   'TOY_BLACKOUT',
   'TOY_SABOTEUR_SORT',
+  'BUY_EXTRA_TIME',
 ]);
 
 /** Single canonical urgency threshold (seconds) shared by red urgency borders & countdown warning ticks. */
@@ -299,6 +305,10 @@ export function applyPlayerAction(
     !(type === 'SUBMIT_ANSWER' && Boolean(payload.force))
   ) {
     return { status: 'REJECTED', nextState: prev, reason: 'STALE_ROUND_ID' };
+  }
+
+  if (!payload.force && isAnswerBlockedByExtraTime(next.round, type, teamId)) {
+    return { status: 'REJECTED', nextState: prev, reason: 'EXTRA_TIME_TAKEN' };
   }
 
   let ok = false;
@@ -609,11 +619,19 @@ export function applyPlayerAction(
       ok = applyLmsUseJetpack(next, teamId, hostNow);
       break;
     }
+
+    case 'BUY_EXTRA_TIME': {
+      const block = applyBuyExtraTime(next, teamId, hostNow);
+      ok = !block;
+      if (block) rejectReason = block;
+      break;
+    }
   }
 
   if (!ok) {
     return { status: 'REJECTED', nextState: prev, reason: rejectReason };
   }
+  endExtraTimeAfterAnswer(next, type, teamId);
 
   if (event.actionId) {
     next.processedActionIds = [event.actionId, ...(next.processedActionIds || [])].slice(
