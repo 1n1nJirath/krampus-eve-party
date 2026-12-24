@@ -10,6 +10,7 @@ import {
   ELF_ORDER,
   ELF_START_PRICE,
   ELVES,
+  getElfLeftover,
   getUnsoldElves,
 } from '../logic/elfAuction';
 import { computeSecondsLeft } from '../logic/syncLogic';
@@ -277,13 +278,13 @@ export const ElfAuctionDisplay: React.FC = () => {
                       <h2>{label(tid)}</h2>
                       {elf && (
                         <p>
-                          {ELVES[elf].name}
-                          <br />
-                          {ELVES[elf].power}
+                          {ELVES[elf].name} {ELVES[elf].power}
                         </p>
                       )}
                       <small>
-                        เริ่มเกมด้วยเงิน {teams[tid].coins.toLocaleString()} ฿
+                        {getElfLeftover(state, tid)
+                          ? `เหลือเงินประมูล ${getElfLeftover(state, tid)} ฿ เก็บไว้เล่นต่อ`
+                          : 'ใช้เงินประมูลหมดเกลี้ยง~'}
                       </small>
                     </div>
                   </article>

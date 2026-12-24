@@ -83,7 +83,7 @@ import { SafeActionButton, useSafeClick } from '../components/SafeActionButton';
 import { MobileMansionDoorButton } from '../components/MansionDoorCard';
 import { GiftBox, pickBoxColor } from '../components/manor/GiftBox';
 import { ElfBidCard } from '../components/ElfBidCard';
-import { ELF_BLOCKED_HEART_TEXT } from '../logic/elfAuction';
+import { ELF_BLOCKED_HEART_TEXT, getShownMoney } from '../logic/elfAuction';
 import { ExtraTimeBuyCard } from '../components/ExtraTimeBuyCard';
 import { Game3PayoutTable } from '../components/Game3PayoutTable';
 import { Game3SaboteurSortBoard } from '../components/Game3SaboteurSortBoard';
@@ -1109,6 +1109,7 @@ export const TeamController: React.FC = () => {
   }
 
   const team = teams?.[selectedTeamId];
+  const shownMoney = getShownMoney(state, selectedTeamId);
   if (!team) return null;
   const mySubmission = submissions?.[selectedTeamId];
   const myBuzzerEntry = (buzzerQueue || []).find((b) => b.teamId === selectedTeamId);
@@ -1211,9 +1212,11 @@ export const TeamController: React.FC = () => {
           className="pt-1"
         >
           <div className="max-w-lg mx-auto flex flex-wrap items-center justify-between gap-x-2.5 gap-y-1 text-sm font-black tabular-nums">
-            <span className="kp-coins inline-flex items-center gap-1">
-              💰 {(team.coins ?? 0).toLocaleString()} ฿
-            </span>
+            {shownMoney !== null && (
+              <span className="kp-coins inline-flex items-center gap-1">
+                💰 {shownMoney.toLocaleString()} ฿
+              </span>
+            )}
 
             {round.gameStage === 'POLL_MINE' && (() => {
               const isElim13 = Boolean(round.pollMineEliminatedTeams?.includes(selectedTeamId));

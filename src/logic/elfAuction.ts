@@ -57,6 +57,22 @@ export function getElfLeftover(
   return sale ? ELF_BUDGET - sale.price : 0;
 }
 
+/**
+ * Money the team's phone shows. The starting 1,000 ฿ is only introduced once the mansion opens, so
+ * until then the phone shows the auction money alone, or nothing (null) when there is none.
+ */
+export function getShownMoney(state: KrampusGameState, teamId: TeamId): number | null {
+  const { round, elfAuction, teams, clearedStages } = state;
+  const isIntro =
+    !clearedStages?.length &&
+    (round.gameStage === 'LOBBY' ||
+      (round.gameStage === 'WORLD_MAP' &&
+        (round.introStep === 'AUCTION' || round.introStep === 'MANSION')));
+  if (!isIntro) return teams[teamId].coins ?? 0;
+  if (!elfAuction || round.gameStage === 'LOBBY') return null;
+  return teams[teamId].elf ? getElfLeftover(state, teamId) : ELF_BUDGET;
+}
+
 /** Entering Game 1 resets every team, so what the auction gave them is added back here. */
 export function withElfStart(
   state: Pick<KrampusGameState, 'elfAuction'>,
