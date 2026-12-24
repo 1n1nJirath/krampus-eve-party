@@ -61,6 +61,7 @@ import {
   applyToyDatasetSelection,
   applyToyFactoryBlackout,
   applyToyFactorySaboteurSort,
+  isToyFactoryWildcard,
 } from './toyFactoryLogic';
 
 const ROUND_SCOPED_ACTIONS = new Set<PlayerActionEvent['type']>([
@@ -1555,11 +1556,17 @@ export function rehydrateStateFromLocal(
     : raw.toyFactoryDatasets && raw.toyFactoryDatasets.length > 0
     ? raw.toyFactoryDatasets
     : modeBank.toyFactoryDatasets;
+  // While the stage team sorts, the prank teams sort too and are shown each wildcard by its value
+  const sortingDatasetId =
+    restRound.toyFactory?.phase === 'ACTION' ? restRound.toyFactory.selectedDatasetId : null;
   const toyFactoryDatasets = isRevealed
     ? rawToyFactoryDatasets
     : rawToyFactoryDatasets.map((d) => ({
         ...d,
-        items: d.items.map((it) => ({ ...it, realValue: '' })),
+        items: d.items.map((it) => ({
+          ...it,
+          realValue: d.id === sortingDatasetId && isToyFactoryWildcard(it) ? it.realValue : '',
+        })),
       }));
 
   const rawLastManPart1Questions = raw.lastManPart1QuestionOverrides

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import { ToyFactoryItem } from '../types/game';
-import { ToyFactoryTimerStage } from '../logic/toyFactoryLogic';
+import { isToyFactoryWildcard, ToyFactoryTimerStage } from '../logic/toyFactoryLogic';
 import { SafeActionButton } from './SafeActionButton';
 
 interface Game3SaboteurSortBoardProps {
@@ -48,7 +48,8 @@ const Notice: React.FC<{ title: string; detail: string }> = ({ title, detail }) 
 
 /**
  * Game 3 `/play` board for the two saboteur teams: they sort the same 12 items on their phone while
- * the playing team sorts on stage. Mount with `key={storageKey}` so every round starts fresh.
+ * the playing team sorts on stage. They see what the holding team sees: a wildcard shows its
+ * number and hides its name. Mount with `key={storageKey}` so every round starts fresh.
  */
 export const Game3SaboteurSortBoard: React.FC<Game3SaboteurSortBoardProps> = ({
   items,
@@ -129,11 +130,17 @@ export const Game3SaboteurSortBoard: React.FC<Game3SaboteurSortBoardProps> = ({
       <ol className="space-y-1.5">
         {draft.map((itemId, idx) => {
           const isSelected = selectedId === itemId;
+          const item = itemById.get(itemId);
+          const isWildcard = Boolean(item && isToyFactoryWildcard(item));
           return (
             <li
               key={itemId}
               className={`flex items-center gap-1 rounded-xl border pl-2.5 pr-1 transition ${
-                isSelected ? 'bg-amber-900/60 border-amber-300' : 'bg-[#1D1219] border-white/15'
+                isSelected
+                  ? 'bg-amber-900/60 border-amber-300'
+                  : isWildcard
+                  ? 'bg-[#3B0764]/70 border-rose-400/70'
+                  : 'bg-[#1D1219] border-white/15'
               }`}
             >
               <button
@@ -147,7 +154,13 @@ export const Game3SaboteurSortBoard: React.FC<Game3SaboteurSortBoardProps> = ({
                   {idx + 1}
                 </span>
                 <span className="min-w-0 text-sm font-bold text-[#FFF6EA] leading-snug break-words">
-                  {itemById.get(itemId)?.label}
+                  {isWildcard ? (
+                    <>
+                      <span className="text-fuchsia-300">🎭 ตัวป่วน ?</span> · {item?.realValue}
+                    </>
+                  ) : (
+                    item?.label
+                  )}
                 </span>
               </button>
               <button

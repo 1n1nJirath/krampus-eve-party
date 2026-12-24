@@ -265,6 +265,23 @@ describe('Suite 4: Game 3 — THE TOY FACTORY (Blind Box + 60s Memorize + Clock 
     expect(opened.realValue).toBe(DEFAULT_TOY_FACTORY_DATASETS[0].items[1].realValue);
   });
 
+  it('sends wildcard values to the phones only while sorting, and never the value of a named item', () => {
+    const state = makeToyFactoryState();
+    const dsId = DEFAULT_TOY_FACTORY_DATASETS[0].id;
+    applyToyDatasetSelection(state, 'team1', dsId, 1000, false, 1);
+    startToyFactoryMemorizePhase(state, 4200);
+    const syncedItems = () =>
+      rehydrateStateFromLocal(stripStaticDataForSync(state)).toyFactoryDatasets!.flatMap((d) =>
+        d.items.map((it) => ({ ...it, datasetId: d.id }))
+      );
+    expect(syncedItems().every((it) => it.realValue === '')).toBe(true);
+
+    enterToyFactorySortingPhase(state, 70000, false);
+    for (const it of syncedItems()) {
+      expect(it.realValue !== '').toBe(it.datasetId === dsId && isToyFactoryWildcard(it));
+    }
+  });
+
   it('closes the cards and the picture the Host opened when the next round starts', () => {
     const state = makeJudgedState(0);
     const tf = state.round.toyFactory!;
