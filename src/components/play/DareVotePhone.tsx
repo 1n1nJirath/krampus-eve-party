@@ -6,14 +6,28 @@ import { ELF_BLOCKED_HEART_TEXT } from '../../logic/elfAuction';
 import { getTeamCharSrc } from '../../utils/teamCharacter';
 import { SafeActionButton } from '../SafeActionButton';
 import { BallotEnvelope } from '../display/dareArt';
+import { WheelFace, WheelFrame, WheelFront, WHEEL } from '../display/dareWheelArt';
+import {
+  ExecutionHall,
+  Gallows,
+  getFallenDrop,
+  getGallowsHalf,
+  spot,
+  type Fate,
+} from '../display/ExecutionHall';
+import { BEAM_HALF, HallSvg, ScaleBeam, ScalePan } from '../display/executionArt';
 import { withoutLeadingEmoji } from '../display/DoorsRoomDisplay';
 import { AxeIcon, CandleIcon } from '../display/gallowsIcons';
-import { RoomIcon } from './RoomIcon';
 
 const CHOICES: Array<{ vote: DareVote; name: string; effect: string; className: string }> = [
   { vote: 'SPARE', name: 'ไว้ชีวิต', effect: 'เพื่อนได้ 150 ฿', className: 'kp-good' },
   { vote: 'EXECUTE', name: 'ประหาร', effect: 'เพื่อนเสียหัวใจ 1 ดวง', className: 'kp-bad' },
 ];
+
+const GALLOWS = { x: 50, top: 17 };
+/** Degrees the scales tip towards the choice, and how far that moves a pan. */
+const DRAFT_TILT = 7;
+const PAN_SINK = BEAM_HALF * Math.sin((DRAFT_TILT * Math.PI) / 180);
 
 const ChoiceIcon: React.FC<{ vote: DareVote }> = ({ vote }) =>
   vote === 'SPARE' ? <CandleIcon /> : <AxeIcon />;
@@ -48,17 +62,22 @@ export const DareVotePhone: React.FC<DareVotePhoneProps> = ({
   const names = accused.map((tid) => getDisplayTeamLabel(teams[tid])).join(' กับ ') || 'เพื่อน';
   const myVote = lms.dareVotes?.[teamId];
 
-  const cell = (className = '') => (
-    <div className={`kp-cell ${className}`}>
-      <span className="kp-cell-axe">
-        <AxeIcon />
-      </span>
-      {(isAccused ? [teamId] : accused).map((tid) => (
-        <img key={tid} src={getTeamCharSrc(teams[tid], tid)} alt="" />
-      ))}
-      <i aria-hidden="true" />
-    </div>
-  );
+  /** The same gallows as on the big screen, up close. */
+  const scene = (fate: Fate = null, tease = 0) => {
+    const shown = isAccused ? [teamId] : accused;
+    const drop = fate === 'dead' ? getFallenDrop(GALLOWS.top) : fate === 'saved' ? 3 : 9 + tease;
+    return (
+      <div className="kp-hall">
+        <ExecutionHall
+          shot={{ zoom: 90 / (getGallowsHalf(shown.length) * 2 + 24), x: GALLOWS.x, y: 33.4 }}
+          light={fate}
+          windows={[GALLOWS.x]}
+        >
+          <Gallows {...GALLOWS} accused={shown} teams={teams} drop={drop} fate={fate} />
+        </ExecutionHall>
+      </div>
+    );
+  };
 
   if (isRevealed && !isShowRunning) {
     const fate = accused.map((tid) => lms.dareTieBreakResults?.[tid]).find(Boolean);
@@ -67,7 +86,7 @@ export const DareVotePhone: React.FC<DareVotePhoneProps> = ({
     const isGood = !isExecuted || isSavedByElf;
     return (
       <div className="kp-board kp-trial text-center">
-        {cell(isGood ? 'is-free' : 'is-chopped')}
+        {scene(isGood ? 'saved' : 'dead')}
         <h3 className={isGood ? 'kp-ok' : 'kp-hl'}>
           {isAccused
             ? isGood
@@ -89,7 +108,19 @@ export const DareVotePhone: React.FC<DareVotePhoneProps> = ({
   if (lms.dareTieBreakerActive) {
     return (
       <div className="kp-board kp-trial text-center">
-        <RoomIcon name="wheel" className={isRevealed ? 'is-turning' : ''} />
+        <div className="kp-hall">
+          <ExecutionHall shot={{ zoom: 1.42, x: WHEEL.x, y: WHEEL.y - 2.4 }} windows={[21]}>
+            <HallSvg>
+              <WheelFrame gallowsX={21} gallowsTop={20} />
+              <g transform={`translate(${WHEEL.x} ${WHEEL.y})`}>
+                <g className={isRevealed ? 'kp-turning' : undefined}>
+                  <WheelFace />
+                </g>
+              </g>
+              <WheelFront isTurning={isRevealed} />
+            </HallSvg>
+          </ExecutionHall>
+        </div>
         <h3 className="kp-hl">{isRevealed ? 'จะรอดหรือไม่รอดน้า...' : 'เสียงเท่ากันเหรอ?'}</h3>
         <p>
           {isAccused
@@ -103,7 +134,7 @@ export const DareVotePhone: React.FC<DareVotePhoneProps> = ({
   if (isRevealed) {
     return (
       <div className="kp-board kp-trial text-center">
-        {cell()}
+        {scene()}
         <h3 className="kp-hl">ข้ากำลังเปิดซองทีละใบ</h3>
         <p>เงยหน้าดูจอใหญ่เร็ว~</p>
       </div>
@@ -115,7 +146,7 @@ export const DareVotePhone: React.FC<DareVotePhoneProps> = ({
     const voted = Object.values(lms.dareVotes ?? {}).filter(Boolean).length;
     return (
       <div className="kp-board kp-trial text-center">
-        {cell('is-large')}
+        {scene()}
         <h3 className="kp-hl">ชีวิตเจ้าอยู่ในมือเพื่อนแล้ว</h3>
         <p>ยิ้มหวาน ๆ อ้อนเพื่อนไว้สิ เผื่อเขาใจอ่อน~</p>
         <div className="kp-envelopes">
@@ -134,7 +165,10 @@ export const DareVotePhone: React.FC<DareVotePhoneProps> = ({
     const mine = CHOICES.find((c) => c.vote === myVote)!;
     return (
       <div className="kp-board kp-trial text-center">
-        <BallotEnvelope className="kp-sealed" />
+        <div className="kp-sealed-scene">
+          {scene()}
+          <BallotEnvelope className="kp-sealed" />
+        </div>
         <h3>ปิดผนึกซองแล้ว</h3>
         <p className={`kp-inset kp-myvote ${mine.className}`}>
           <ChoiceIcon vote={myVote} /> เจ้าเลือก{mine.name}
@@ -144,25 +178,41 @@ export const DareVotePhone: React.FC<DareVotePhoneProps> = ({
     );
   }
 
+  const lean = draft === 'EXECUTE' ? 1 : draft === 'SPARE' ? -1 : 0;
   return (
     <div className="kp-board kp-trial text-center">
-      {cell()}
+      {scene(null, draft === 'EXECUTE' ? 6 : draft === 'SPARE' ? -4 : 0)}
       <h3>จะเอายังไงกับ {names} ดี~</h3>
       <div className="kp-fates">
-        {CHOICES.map(({ vote, name, effect, className }) => (
-          <button
-            key={vote}
-            type="button"
-            aria-pressed={draft === vote}
-            disabled={isLocked || isTimeUp}
-            onClick={() => setDraft(vote)}
-            className={`kp-choice ${className} ${draft === vote ? 'is-on' : draft ? 'is-faded' : ''}`}
-          >
-            <ChoiceIcon vote={vote} />
-            <strong>{name}</strong>
-            <small>{effect}</small>
-          </button>
-        ))}
+        <div
+          className="ex-beam"
+          style={{ ...spot(0, 0), '--tilt': `${lean * DRAFT_TILT}deg` } as React.CSSProperties}
+        >
+          <ScaleBeam />
+        </div>
+        {CHOICES.map(({ vote, name, effect, className }) => {
+          const side = vote === 'EXECUTE' ? 1 : -1;
+          return (
+            <button
+              key={vote}
+              type="button"
+              aria-pressed={draft === vote}
+              disabled={isLocked || isTimeUp}
+              onClick={() => setDraft(vote)}
+              className={`${className} ${draft === vote ? 'is-on' : draft ? 'is-faded' : ''}`}
+            >
+              <span
+                className="kp-pan"
+                style={{ '--sink': side * lean * PAN_SINK } as React.CSSProperties}
+              >
+                <ScalePan kind={vote} />
+                <ChoiceIcon vote={vote} />
+                <strong>{name}</strong>
+                <small>{effect}</small>
+              </span>
+            </button>
+          );
+        })}
       </div>
       <SafeActionButton
         type="button"

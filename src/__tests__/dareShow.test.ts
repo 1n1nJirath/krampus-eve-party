@@ -52,7 +52,7 @@ describe('Execution vote of game 4', () => {
     const tied = reveal(vote({ team1: 'SPARE', team2: 'EXECUTE' }));
     expect(tied.round.lastMan!.dareTieBreakerActive).toBe(true);
     expect(getDareShow(tied.round)).toBeNull();
-    expect(getDareShow(reveal(tied).round)?.resultMs).toBe(DARE_SPIN_MS);
+    expect(getDareShow(reveal(tied).round)?.fallMs).toBeGreaterThan(DARE_SPIN_MS);
   });
 
   it('hears each ballot and the tie, and leaves the lost heart to the show', () => {

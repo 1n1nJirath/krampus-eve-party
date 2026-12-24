@@ -1,25 +1,5 @@
 import React from 'react';
 
-/** Steel of the execution frame, stretched to the width of its box. */
-export const Blade: React.FC = () => (
-  <svg viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true">
-    <path d="M0 0h100v40L0 27z" fill="#8d9391" />
-    <path d="M0 0h100v7H0z" fill="#3a3432" />
-    <path d="M0 21l100 13v6L0 27z" fill="#eef1ec" />
-    <path d="M12 7h9L12 22H6zM58 7h16L62 27l-13-2z" fill="#a9afac" />
-  </svg>
-);
-
-/** The same steel with its point in the middle, so nobody can argue about where the wheel stopped. */
-export const BladePointer: React.FC = () => (
-  <svg viewBox="0 0 40 68" aria-hidden="true">
-    <path d="M2 0h36v42L20 67 2 42z" fill="#8d9391" stroke="#17100e" strokeWidth="2" strokeLinejoin="round" />
-    <path d="M2 0h36v11H2z" fill="#3a3432" />
-    <path d="M3 36l17 23 17-23v6L20 66 3 42z" fill="#eef1ec" />
-    <path d="M9 11h7L10 36H6z" fill="#a9afac" />
-  </svg>
-);
-
 /** A folded ballot. The wax keeps it secret until it is opened. */
 export const BallotEnvelope: React.FC<{ className?: string }> = ({ className }) => (
   <svg viewBox="0 0 60 42" aria-hidden="true" className={className}>

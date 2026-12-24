@@ -4,14 +4,21 @@ import { glide, spinEase } from './spinMotion';
 export type DareVote = 'SPARE' | 'EXECUTE';
 
 /** Opening the ballots of the execution vote, in ms after the GM reveals them. */
-const FIRST_BALLOT_MS = 700;
-const BALLOT_MS = 1100;
-const LAST_BALLOT_PAUSE_MS = 1800;
+const FIRST_BALLOT_MS = 1300;
+const BALLOT_MS = 2100;
+export const LAST_BALLOT_PAUSE_MS = 2700;
+/** A gang lands on the scales this long after its ballot opens. */
+export const PAN_LANDING_MS = 520;
 /** The axe lands this long after `answer-gallows.mp3` starts. */
 export const AXE_FALL_MS = 420;
 
+/** The blade speaks for itself for a moment before the words come. */
+const SHOCK_MS = 700;
+
 /** One spin of the wheel for a tied vote. */
 export const DARE_SPIN_MS = 8800;
+/** Once it stops, the camera first finds the accused, then the blade moves. */
+export const WHEEL_TO_BLADE_MS = 1500;
 
 export interface Ballot {
   teamId: TeamId;
@@ -34,6 +41,8 @@ export interface DareShow {
   key: string;
   /** When each ballot opens. Empty for the wheel. */
   ballotsMs: number[];
+  /** When the blade starts to move. */
+  fallMs: number;
   /** When the gangs' fate shows, on the big screen and on the phones. */
   resultMs: number;
 }
@@ -53,7 +62,8 @@ export function getDareShow(round: RoundConfig): DareShow | null {
       ? {
           key: `wheel-${lms.part1Round}-${lms.activeDareWheelSliceId}`,
           ballotsMs: [],
-          resultMs: DARE_SPIN_MS,
+          fallMs: DARE_SPIN_MS + WHEEL_TO_BLADE_MS,
+          resultMs: DARE_SPIN_MS + WHEEL_TO_BLADE_MS + AXE_FALL_MS + SHOCK_MS,
         }
       : null;
   }
@@ -62,7 +72,8 @@ export function getDareShow(round: RoundConfig): DareShow | null {
   return {
     key: `vote-${lms.part1Round}`,
     ballotsMs,
-    resultMs: last + LAST_BALLOT_PAUSE_MS + AXE_FALL_MS,
+    fallMs: last + LAST_BALLOT_PAUSE_MS,
+    resultMs: last + LAST_BALLOT_PAUSE_MS + AXE_FALL_MS + SHOCK_MS,
   };
 }
 

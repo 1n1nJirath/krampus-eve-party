@@ -1,0 +1,76 @@
+/*
+ * The execution hall of game 4: one drawn room that a camera moves through, like the stairs.
+ * Everything in it is placed with --x and --y, stage units from the top left; --y is where feet stand.
+ */
+.ex { position: absolute; inset: 0; }
+/* The dripping blood of the other pages would hang in front of the room */
+.gl:has(.ex) .gl-drips { display: none; }
+.gl-stage > .gl-clock { z-index: 5; }
+.ex-shake, .ex-camera, .ex-layer { position: absolute; inset: 0; }
+.ex-camera { transform-origin: 0 0; transform: scale(var(--zoom)) translate(calc(var(--u) * var(--cx)), calc(var(--u) * var(--cy))); transition: transform 0.75s cubic-bezier(0.3, 0.1, 0.2, 1); }
+.ex-layer { width: 100%; height: 100%; overflow: visible; }
+.ex-gallows { position: absolute; inset: 0; }
+
+/* Darkness around the edges, tinted by what the room has decided */
+.ex-light { position: absolute; inset: calc(var(--u) * -20) calc(var(--u) * -40); pointer-events: none; background: radial-gradient(ellipse calc(var(--u) * 62) calc(var(--u) * 40) at 50% 48%, transparent 60%, rgba(8, 3, 2, 0.42)); }
+.ex-light::before, .ex-light::after { content: ''; position: absolute; inset: 0; opacity: 0; transition: opacity 0.35s; }
+.ex-light::before { background: radial-gradient(ellipse calc(var(--u) * 60) calc(var(--u) * 38) at 50% 46%, rgba(226, 24, 36, 0.08) 25%, rgba(110, 2, 12, 0.72)); }
+.ex-light::after { background: radial-gradient(ellipse calc(var(--u) * 60) calc(var(--u) * 38) at 50% 46%, rgba(255, 206, 110, 0.1) 15%, rgba(150, 84, 10, 0.32)); }
+.ex.is-dead .ex-light::before, .ex.is-saved .ex-light::after { opacity: 1; }
+.ex-shake.is-shaking { animation: ex-quake 0.55s 0.4s linear; }
+@keyframes ex-quake {
+  12% { transform: translate(0, calc(var(--u) * 1.6)); }
+  28% { transform: translate(calc(var(--u) * -0.9), calc(var(--u) * -1)); }
+  48% { transform: translate(calc(var(--u) * 0.7), calc(var(--u) * 0.6)); }
+  72% { transform: translate(calc(var(--u) * -0.3), calc(var(--u) * -0.3)); }
+}
+
+/* ---------- People ---------- */
+.ex-gang { position: absolute; left: 0; top: 0; width: 0; height: 0; display: flex; justify-content: center; align-items: flex-end; transform: translate(calc(var(--u) * var(--x)), calc(var(--u) * var(--y))); }
+.ex-gang::before { content: ''; position: absolute; bottom: calc(var(--u) * -0.7); width: calc(var(--u) * 6.4); height: calc(var(--u) * 1.5); border-radius: 50%; background: rgba(10, 4, 3, 0.55); }
+.ex-gang > img { position: relative; flex: none; max-width: none; height: calc(var(--u) * 10); margin-bottom: calc(var(--u) * -0.4); transform-origin: 50% 100%; }
+.ex-gang > span { position: absolute; top: calc(var(--u) * 0.2); color: #fff3d6; font-size: calc(var(--u) * 1.8); line-height: 1; white-space: nowrap; text-shadow: 0 0 calc(var(--u) * 0.4) #000, 0 0 calc(var(--u) * 0.8) #000; }
+.ex-gang.is-accused > img { height: calc(var(--u) * 11.6); animation: ex-shiver 0.16s linear infinite; }
+@keyframes ex-shiver { 50% { transform: translateX(calc(var(--u) * 0.13)); } }
+.is-dead > .is-accused > img { animation: none; transform: scale(1.3, 0.26); transition: transform 0.08s 0.4s; }
+.is-saved > .is-accused > img { animation: ex-hooray 0.62s 0.4s ease-in-out infinite; }
+@keyframes ex-hooray { 0%, 100% { transform: scale(1.06, 0.92); } 50% { transform: translateY(calc(var(--u) * -2.4)) scale(0.96, 1.05) rotate(4deg); } }
+.ex-gang.is-krampus > img { height: calc(var(--u) * 13); animation: ex-breathe 2.6s ease-in-out infinite; }
+.ex-gang.is-krampus::before { width: calc(var(--u) * 9); }
+@keyframes ex-breathe { 50% { transform: scale(1.02, 0.97); } }
+.ex-gang.is-cranking > img { animation: ex-crank-pull 0.42s ease-in-out infinite; }
+@keyframes ex-crank-pull { 50% { transform: rotate(-8deg) translateY(calc(var(--u) * -0.5)); } }
+.ex-crank { animation: ex-turn 0.42s linear infinite; }
+@keyframes ex-turn { to { transform: rotate(360deg); } }
+
+/* ---------- Blade and scales ---------- */
+/* The art is a rope with the steel at its lower end; --drop is how far that end is below the beam */
+.ex-blade { position: absolute; left: 0; top: 0; overflow: hidden; width: calc(var(--u) * (var(--half) * 2 - 0.2)); height: calc(var(--u) * 40); transform: translate(calc(var(--u) * var(--x)), calc(var(--u) * var(--y))); }
+.ex-blade-art { display: block; width: 100%; height: calc(var(--u) * 38); transform: translateY(calc(var(--u) * (var(--drop) - 37.4))); transition: transform 0.8s 0.5s cubic-bezier(0.3, 1.7, 0.5, 1); }
+.is-dead > .ex-blade > .ex-blade-art { transition: transform 0.42s cubic-bezier(0.75, 0, 1, 0.7); }
+.is-saved > .ex-blade > .ex-blade-art { transition: transform 0.7s 0.2s ease-out; }
+.ex-beam { position: absolute; left: 0; top: 0; width: 0; height: 0; transform: translate(calc(var(--u) * var(--x)), calc(var(--u) * var(--y))) rotate(var(--tilt)); transition: transform 0.9s 0.5s cubic-bezier(0.3, 1.8, 0.5, 1); }
+.ex-beam-art { position: absolute; left: calc(var(--u) * -34); top: calc(var(--u) * -5); width: calc(var(--u) * 68); height: calc(var(--u) * 10); overflow: visible; }
+.ex-pan { position: absolute; left: 0; top: 0; width: 0; height: 0; transform: translate(calc(var(--u) * var(--x)), calc(var(--u) * (var(--y) + var(--sink)))); transition: transform 0.9s 0.5s cubic-bezier(0.3, 1.8, 0.5, 1); }
+.ex-pan-art { position: absolute; left: calc(var(--u) * -14); top: calc(var(--u) * -1); width: calc(var(--u) * 28); height: calc(var(--u) * 30); overflow: visible; }
+.ex-pan > span { position: absolute; top: calc(var(--u) * 22.4); left: calc(var(--u) * -12); width: calc(var(--u) * 24); display: flex; justify-content: center; align-items: center; gap: calc(var(--u) * 0.5); font-size: calc(var(--u) * 2.9); line-height: 1.35; white-space: nowrap; color: #fff3d6; text-shadow: 0 calc(var(--u) * 0.2) 0 rgba(20, 8, 5, 0.7); }
+.ex-ride { position: absolute; left: 0; top: 0; width: 0; height: 0; transform: translateY(calc(var(--u) * var(--sink))); transition: transform 0.9s 0.5s cubic-bezier(0.3, 1.8, 0.5, 1); }
+.ex-gang.is-voter { transition: transform 0.52s linear; }
+.ex-gang.is-on-pan > img { height: calc(var(--u) * 9); animation: ex-leap 0.52s ease-in-out; }
+.ex-gang.is-on-pan::before { width: calc(var(--u) * 5); }
+@keyframes ex-leap { 0% { transform: scale(1.15, 0.8); } 45% { transform: translateY(calc(var(--u) * -9)) scale(0.92, 1.1) rotate(8deg); } 100% { transform: scale(1.15, 0.82); } }
+.ex-envelope { position: absolute; z-index: 1; bottom: calc(var(--u) * 1.5); width: calc(var(--u) * 4.4); height: calc(var(--u) * 3.1); animation: ex-seal 0.35s cubic-bezier(0.2, 1.6, 0.5, 1); }
+@keyframes ex-seal { from { transform: translateY(calc(var(--u) * -4)) scale(1.8) rotate(-40deg); } }
+
+/* ---------- Words ---------- */
+.ex-line { position: absolute; left: 50%; bottom: calc(var(--u) * 0.9); font-size: calc(var(--u) * 2.6); line-height: 1.3; white-space: nowrap; color: var(--gold); transform: translateX(-50%); text-shadow: 0 0 calc(var(--u) * 0.4) #000, 0 0 calc(var(--u) * 1) #000; }
+.ex .gl-game-head { text-shadow: 0 0 calc(var(--u) * 0.6) #000, 0 0 calc(var(--u) * 1.4) #000; }
+.ex-caption { position: absolute; left: 50%; bottom: calc(var(--u) * 2); width: calc(var(--u) * 76); height: calc(var(--u) * 11.4); transform: translateX(-50%); display: grid; grid-template-columns: calc(var(--u) * 11) minmax(0, 1fr) auto; align-items: center; gap: calc(var(--u) * 1.4); padding-right: calc(var(--u) * 2.4); background: linear-gradient(#a3141f calc(var(--u) * 0.4), #430b11 0); animation: ex-caption 0.3s ease-out; }
+.ex-caption.is-saved { background: linear-gradient(#5f9a55 calc(var(--u) * 0.4), #18301a 0); }
+@keyframes ex-caption { from { transform: translate(-50%, 40%); opacity: 0; } }
+.ex-caption > img { justify-self: center; align-self: end; height: calc(var(--u) * 13); max-width: 100%; object-fit: contain; object-position: bottom; }
+.ex-caption strong { display: block; font-size: calc(var(--u) * 4); line-height: 1.3; white-space: nowrap; }
+.ex-caption p { font-size: calc(var(--u) * 2.7); line-height: 1.35; white-space: nowrap; color: var(--gold); }
+.ex-caption > b { display: flex; align-items: center; gap: calc(var(--u) * 0.8); font-size: calc(var(--u) * 5.4); line-height: 1; white-space: nowrap; color: var(--gold); }
+.ex-caption small { font-size: calc(var(--u) * 2.6); }
+.ex-caption.is-vote > b svg:not(:first-child) { margin-left: calc(var(--u) * 1.4); }

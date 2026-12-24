@@ -1,75 +1,52 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AXE_FALL_MS, DARE_SPIN_MS, DARE_WHEEL_HANGS, getDareWheelRot } from '../logic/dareShow';
+import {
+  AXE_FALL_MS,
+  DARE_SPIN_MS,
+  DARE_WHEEL_HANGS,
+  getDareWheelRot,
+} from '../logic/dareShow';
 import { DARE_WHEEL_SLICES } from '../logic/game4';
+import type { Team, TeamId } from '../types/game';
+import { KRAMPUS_SPRITES } from '../utils/krampusSprites';
 import { soundFX } from '../utils/sound';
-import { KrampusHead } from './FilmReel';
-import { BladePointer } from './display/dareArt';
-import { CandleIcon, SkullIcon } from './display/gallowsIcons';
-import { withoutLeadingEmoji } from './display/DoorsRoomDisplay';
+import { VerdictCaption } from './display/DareVoteStage';
+import { WheelFace, WheelFrame, WheelFront, WHEEL } from './display/dareWheelArt';
+import { ExecutionHall, Gallows, WIDE, getFallenDrop, spot, type Shot } from './display/ExecutionHall';
+import { FrontCandles, HallSvg, PLATFORM } from './display/executionArt';
+import { MinigameHeader } from './display/gallowsArt';
 
 const WEDGE = 360 / DARE_WHEEL_SLICES.length;
 const TURNS = 5;
 /** Below this many degrees per ms the light of the room follows the wedge on top. Faster would flash. */
 const GLOW_MAX_SPEED = 0.09;
-
-const at = (deg: number, r: number) =>
-  `${(Math.sin((deg * Math.PI) / 180) * r).toFixed(2)} ${(-Math.cos((deg * Math.PI) / 180) * r).toFixed(2)}`;
-
-/** Drawn once: turning it is a transform of the whole picture. */
-const WheelPicture = React.memo(() => (
-  <>
-    <circle r="50" fill="#120d0c" />
-    <circle r="48.6" fill="#5b4632" />
-    <circle r="45" fill="#1d1513" />
-    {DARE_WHEEL_SLICES.map((slice, i) => {
-      const isSpared = slice.result === 'SURVIVE';
-      return (
-        <g key={slice.id} transform={`rotate(${(i + 0.5) * WEDGE})`}>
-          <path
-            d={`M0 0L${at(-WEDGE / 2, 44)}A44 44 0 0 1 ${at(WEDGE / 2, 44)}z`}
-            fill={isSpared ? '#e2d2a8' : '#8a111b'}
-            stroke="#1d1513"
-            strokeWidth="0.9"
-          />
-          <path
-            d={`M${at(-WEDGE / 2, 25)}A25 25 0 0 1 ${at(WEDGE / 2, 25)}`}
-            fill="none"
-            stroke={isSpared ? '#a98f5b' : '#5d0a11'}
-            strokeWidth="0.6"
-          />
-          <svg x="-6.5" y="-42" width="13" height="13" viewBox="0 0 13 13" fontSize="10.8">
-            {isSpared ? <CandleIcon /> : <SkullIcon />}
-          </svg>
-          <text y="-26.6" textAnchor="middle" fontSize="2.7" fill={isSpared ? '#2b1c12' : '#ffe9d2'}>
-            {withoutLeadingEmoji(slice.shortLabel)}
-          </text>
-          <circle
-            cx={Math.sin((WEDGE / 2) * (Math.PI / 180)) * 46.8}
-            cy={-Math.cos((WEDGE / 2) * (Math.PI / 180)) * 46.8}
-            r="1.3"
-            fill="#e9b64a"
-            stroke="#2a1a0e"
-            strokeWidth="0.5"
-          />
-        </g>
-      );
-    })}
-  </>
-));
-WheelPicture.displayName = 'WheelPicture';
+const GALLOWS = { x: 21, top: 20 };
+/** The camera pulls in on the pointer while the wheel is still fast. */
+const CLOSE_UP_MS = 2600;
 
 interface DarevoteTrollWheelProps {
   /** The slice the host drew, or null while the wheel waits for the GM. */
   sliceId: string | null;
-  /** False once the result may show, and on a page opened after the spin. */
+  /** False once the blade moves, and on a page opened after the spin. */
   isSpinning: boolean;
+  isResult: boolean;
+  accused: TeamId[];
+  teams: Record<TeamId, Team>;
+  elfTeam?: Team;
 }
 
 /** Krampus's wheel for a tied vote. Candle and skull take turns, so every edge is life or death. */
-export const DarevoteTrollWheel: React.FC<DarevoteTrollWheelProps> = ({ sliceId, isSpinning }) => {
-  const wheelRef = useRef<SVGSVGElement>(null);
-  const pointerRef = useRef<HTMLDivElement>(null);
+export const DarevoteTrollWheel: React.FC<DarevoteTrollWheelProps> = ({
+  sliceId,
+  isSpinning,
+  isResult,
+  accused,
+  teams,
+  elfTeam,
+}) => {
+  const wheelRef = useRef<SVGGElement>(null);
+  const pointerRef = useRef<SVGGElement>(null);
   const [glow, setGlow] = useState<'SURVIVE' | 'EXECUTE' | null>(null);
+  const [view, setView] = useState<'wide' | 'close' | 'landed'>('wide');
 
   const index = DARE_WHEEL_SLICES.findIndex((s) => s.id === sliceId);
   const slice = DARE_WHEEL_SLICES[index];
@@ -77,11 +54,12 @@ export const DarevoteTrollWheel: React.FC<DarevoteTrollWheelProps> = ({ sliceId,
 
   useEffect(() => {
     const turn = (rot: number, flick = 0) => {
-      if (wheelRef.current) wheelRef.current.style.transform = `rotate(${rot}deg)`;
-      if (pointerRef.current) pointerRef.current.style.transform = `rotate(${flick}deg)`;
+      wheelRef.current?.setAttribute('transform', `rotate(${rot})`);
+      pointerRef.current?.setAttribute('transform', `rotate(${flick})`);
     };
     if (!isSpinning || index < 0) {
       turn(restingRot);
+      setView('wide');
       return;
     }
 
@@ -106,14 +84,16 @@ export const DarevoteTrollWheel: React.FC<DarevoteTrollWheelProps> = ({ sliceId,
       hangs.forEach((hang, i) => {
         if (last.ms < hang && ms >= hang) soundFX.play(i === 0 ? 'wheel-tense' : 'wheel-stall');
       });
-      // The blade is pushed aside by a peg and swings back
-      turn(rot, -9 * Math.exp(-(ms - pegAt) / 90));
+      // The pointer is pushed aside by a peg and swings back
+      turn(rot, -14 * Math.exp(-(ms - pegAt) / 90));
       soundFX.setWheelSpeed(Math.min(1, speed * 1.4));
       const count = DARE_WHEEL_SLICES.length;
       const onTop = DARE_WHEEL_SLICES[(((-wedgesPassed - 1) % count) + count) % count];
       setGlow(speed < GLOW_MAX_SPEED && ms > hangs[0] / 2 ? onTop.result : null);
+      setView(ms >= DARE_SPIN_MS ? 'landed' : ms > CLOSE_UP_MS ? 'close' : 'wide');
       last = { ms, rot, pegAt };
       if (ms < DARE_SPIN_MS) frame = window.requestAnimationFrame(step);
+      else soundFX.stopWheel();
     };
     step();
     return () => {
@@ -122,38 +102,79 @@ export const DarevoteTrollWheel: React.FC<DarevoteTrollWheelProps> = ({ sliceId,
     };
   }, [isSpinning, index, restingRot]);
 
+  const isDecided = Boolean(slice) && !isSpinning;
+  const isExecuted = slice?.result === 'EXECUTE';
   const wasSpinning = useRef(false);
   useEffect(() => {
-    if (wasSpinning.current && !isSpinning && slice) {
-      if (slice.result === 'EXECUTE') {
+    if (wasSpinning.current && isDecided) {
+      if (isExecuted) {
         soundFX.play('answer-gallows');
         soundFX.play('lose-gallows', { delayMs: AXE_FALL_MS + 1100 });
       } else {
-        soundFX.play('win-gallows');
+        soundFX.play('win-gallows', { delayMs: AXE_FALL_MS - 100 });
       }
     }
     wasSpinning.current = isSpinning;
-  }, [isSpinning, slice]);
+  }, [isSpinning, isDecided, isExecuted]);
 
-  const light = isSpinning ? glow : slice?.result;
+  const accusedShot: Shot = { zoom: isResult ? 1.6 : 1.9, x: GALLOWS.x + (isResult ? 5 : 0), y: 34 };
+  const shot: Shot = isDecided
+    ? accusedShot
+    : view === 'wide'
+    ? WIDE
+    : { zoom: view === 'close' ? 2.15 : 2.4, x: WHEEL.x, y: WHEEL.y - WHEEL.r + 7.5 };
+  const lit = isSpinning ? (view === 'wide' ? null : glow) : slice?.result;
+  const fate = isDecided ? (isExecuted ? 'dead' : 'saved') : null;
+
   return (
-    <div
-      className={`gl-wheel ${light === 'SURVIVE' ? 'is-life' : light === 'EXECUTE' ? 'is-death' : ''} ${
-        slice && !isSpinning ? 'is-landed' : ''
-      }`}
+    <ExecutionHall
+      shot={shot}
+      light={lit === 'SURVIVE' ? 'saved' : lit === 'EXECUTE' ? 'dead' : null}
+      isShaking={fate === 'dead'}
+      windows={[GALLOWS.x, 104]}
+      caption={
+        isDecided && isResult ? (
+          <VerdictCaption
+            isExecuted={isExecuted}
+            line={slice.taunt}
+            accused={accused}
+            teams={teams}
+            elfTeam={elfTeam}
+          />
+        ) : view === 'wide' && !isDecided ? (
+          <>
+            <MinigameHeader title="เสียงเท่ากัน!" line="งั้นข้าตัดสินเอง~" />
+            <p className="ex-line">{isSpinning ? 'จะรอดหรือไม่รอดน้า...' : 'เดี๋ยวข้าหมุนให้ ใจเย็น ๆ~'}</p>
+          </>
+        ) : null
+      }
     >
-      <svg ref={wheelRef} viewBox="-50 -50 100 100" aria-hidden="true" className="gl-wheel-face">
-        <WheelPicture />
-      </svg>
-      <svg viewBox="-16 -16 32 32" aria-hidden="true" className="gl-wheel-hub">
-        <circle r="15.4" fill="#1d1716" stroke="#6a5c55" strokeWidth="1.2" />
-        <g transform="translate(0 -4.6) scale(0.27)">
-          <KrampusHead fill="#d8c9a6" cut={light === 'EXECUTE' ? '#d11a2a' : '#1d1716'} />
+      <Gallows
+        {...GALLOWS}
+        accused={accused}
+        teams={teams}
+        drop={isDecided ? (isExecuted ? getFallenDrop(GALLOWS.top) : 2.6) : 6}
+        fate={fate}
+      />
+      <HallSvg>
+        <WheelFrame gallowsX={GALLOWS.x} gallowsTop={GALLOWS.top} />
+        <g transform={`translate(${WHEEL.x} ${WHEEL.y})`}>
+          <g ref={wheelRef}>
+            <WheelFace />
+          </g>
         </g>
-      </svg>
-      <div ref={pointerRef} className="gl-wheel-pointer">
-        <BladePointer />
+        <WheelFront pointerRef={pointerRef} isTurning={isSpinning && view !== 'landed'} />
+      </HallSvg>
+      <div
+        className={`ex-gang is-krampus ${isSpinning && view !== 'landed' ? 'is-cranking' : ''}`}
+        style={spot(94, PLATFORM.stand + 2.6)}
+      >
+        <img src={KRAMPUS_SPRITES.gavel} alt="" />
       </div>
-    </div>
+      <HallSvg className="is-front">
+        <FrontCandles x={-6} />
+        <FrontCandles x={106} />
+      </HallSvg>
+    </ExecutionHall>
   );
 };
