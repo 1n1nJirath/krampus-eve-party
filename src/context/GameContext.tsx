@@ -163,6 +163,15 @@ import {
 } from '../logic/pollMine';
 import { trackExtraTimeWindow } from '../logic/extraTime';
 import {
+  applyPlannedMinigame,
+  getGmPlan,
+  getPlanMoment,
+  getPlannedEvent,
+  getPlannedRoundPatch,
+  withPlannedWheelStyle,
+} from '../logic/gmPlan';
+import { applyPresetEditToRound, normalizeEditedPreset } from '../logic/presetEdit';
+import {
   drawNextElf,
   finishElfAuction,
   openElfBidding,
@@ -364,7 +373,8 @@ function normalizeGameState(raw: KrampusGameState): KrampusGameState {
       ? raw.serverTimestamp
       : Date.now();
   const activeMode: GameMode = raw.gameMode === 'demo' ? 'demo' : 'live';
-  const modeBank = getQuestionsForMode(activeMode);
+  const modeBank =
+    activeMode === 'live' ? getEditedLiveQuestions() : getQuestionsForMode(activeMode);
   const customG1Map = activeMode === 'live' ? loadCustomGame1Presets() : {};
   const mergedPresets = mergeGame1CustomPresets(modeBank.presets, customG1Map);
   const isSameModeId = (id: string) =>
@@ -966,7 +976,7 @@ interface GameContextValue {
   startMansionGame: () => void;
   openMansionHall: () => void;
   loadPreset: (preset: QuestionPreset) => void;
-  saveCustomPreset: (preset: QuestionPreset) => void;
+  updatePreset: (id: string, patch: Partial<QuestionPreset>) => void;
   launchFreestyle: (params: {
     gameStage?: GameStage;
     inputMode: InputMode;
@@ -1814,15 +1824,18 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
       if (clientRoleRef.current === 'HOST') {
         const actionId = createActionId(teamId, type, now);
-        const event: PlayerActionEvent = {
-          type,
-          teamId,
-          payload,
-          clientTimestamp: now,
-          actionId,
-          roundId: getCanonicalRoundId(stateRef.current),
-          teamToken: stateRef.current.teamSessionTokens?.[teamId],
-        };
+        const event = withPlannedWheelStyle(
+          {
+            type,
+            teamId,
+            payload,
+            clientTimestamp: now,
+            actionId,
+            roundId: getCanonicalRoundId(stateRef.current),
+            teamToken: stateRef.current.teamSessionTokens?.[teamId],
+          },
+          getGmPlan()
+        );
         commitState((prev) => {
           const res = applyPlayerAction(prev, event, now);
           return res.status === 'APPLIED' ? res.nextState : prev;
@@ -1924,13 +1937,14 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (clientRoleRef.current !== 'HOST') return;
       const hostNow = getAuthoritativeNow();
       const prev = stateRef.current;
-      const event = sanitizeRemotePlayerEvent(incoming, prev);
-      if (!event) {
+      const sanitized = sanitizeRemotePlayerEvent(incoming, prev);
+      if (!sanitized) {
         if (incoming?.actionId) {
           emitActionRejected(incoming.actionId, incoming.teamId, 'ACTION_REJECTED');
         }
         return;
       }
+      const event = withPlannedWheelStyle(sanitized, getGmPlan());
       const res = applyPlayerAction(prev, event, hostNow);
 
       if (res.status === 'APPLIED') {
@@ -2934,19 +2948,23 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     [commitState]
   );
 
-  const saveCustomPreset = useCallback(
-    (preset: QuestionPreset) => {
+  /**
+   * Edits a question in the list. The big screen changes only if that question is on it and has not
+   * been started, so the GM can prepare later questions while a gang is playing.
+   */
+  const updatePreset = useCallback(
+    (id: string, patch: Partial<QuestionPreset>) => {
       commitState((prev) => {
-        const exists = prev.presets.some((p) => p.id === preset.id);
-        const nextPresets = exists
-          ? prev.presets.map((p) => (p.id === preset.id ? preset : p))
-          : [...prev.presets, preset];
+        const preset = prev.presets.find((p) => p.id === id);
+        if (!preset) return prev;
+        const edited = normalizeEditedPreset({ ...preset, ...patch });
+        if (edited.gameStage === 'POLL_MINE' && prev.gameMode !== 'demo') {
+          saveCustomGame1Preset(edited);
+        }
         return {
           ...prev,
-          presets: nextPresets,
-          round: createRoundFromPreset(preset),
-          submissions: {},
-          buzzerQueue: [],
+          presets: prev.presets.map((p) => (p.id === id ? edited : p)),
+          round: applyPresetEditToRound(prev.round, edited),
         };
       });
     },
@@ -3487,6 +3505,30 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     settleChronoWheelSpin,
   ]);
 
+  // What the GM set ahead goes onto each question as it comes up. The GM can still change it live.
+  const planMoment = getPlanMoment(state.round);
+  useEffect(() => {
+    if (!isHost) return;
+    commitState(
+      (prev) => {
+        const patch = getPlannedRoundPatch(prev.round, getGmPlan());
+        return patch ? { ...prev, round: { ...prev.round, ...patch } } : prev;
+      },
+      { skipUndo: true }
+    );
+  }, [isHost, planMoment, commitState]);
+
+  // Question edits outlive a reload and a reset
+  useEffect(() => {
+    if (isHost && stateRef.current.gameMode !== 'demo') saveLiveQuestionEdits(stateRef.current);
+  }, [
+    isHost,
+    state.presets,
+    state.toyFactoryDatasets,
+    state.lastManPart1Questions,
+    state.lastManPart2Questions,
+  ]);
+
   const setChronoForcedGachaEffect = useCallback(
     (effect: ChronoGachaEffectId | 'AUTO' | null) => {
       commitState((prev) => ({
@@ -3535,6 +3577,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         next.round.chronoPhase = 'GAME2_2_EVENT';
         const evId =
           forcedEventId ??
+          getPlannedEvent(next, getGmPlan()) ??
           drawUnusedBrutalEvent(next.round.chronoUsedEvents || [], Math.random(), next);
         applyBrutalPreTacticalEvent(next, evId);
         next.round.chronoEventDrawnAt = Date.now();
@@ -5341,7 +5384,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         prev.lastManPart1Questions ||
         getQuestionsForMode(prev.gameMode || 'live').lastManPart1Questions;
       const q = p1List[(lms.part1Round - 1) % p1List.length];
-      return applyGame4Part1TriviaReveal(prev, q, now);
+      return applyPlannedMinigame(applyGame4Part1TriviaReveal(prev, q, now), getGmPlan());
     });
   }, [commitState, getAuthoritativeNow]);
 
@@ -6538,7 +6581,9 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const resetAllGameData = useCallback(() => {
     const prev = stateRef.current;
     const activeMode: GameMode = prev.gameMode === 'demo' ? 'demo' : 'live';
-    const bank = getQuestionsForMode(activeMode);
+    // A reset clears what was played, not the questions the GM prepared
+    if (activeMode === 'live') saveLiveQuestionEdits(prev);
+    const bank = activeMode === 'live' ? getEditedLiveQuestions() : getQuestionsForMode('demo');
     const preservedTeams = structuredClone(INITIAL_TEAMS);
     for (const tid of TEAM_ORDER) {
       const prevTeam = prev.teams?.[tid];
@@ -6740,7 +6785,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         startMansionGame,
         openMansionHall,
         loadPreset,
-        saveCustomPreset,
+        updatePreset,
         launchFreestyle,
         updateRoundConfig,
         updateChoiceOption,

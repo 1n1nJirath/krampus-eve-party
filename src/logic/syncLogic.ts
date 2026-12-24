@@ -1,6 +1,7 @@
 import { getTeamSeals } from './deviceLock';
 import {
   ChoiceOption,
+  ChronoGachaEffectId,
   ClientRole,
   CoinTransaction,
   GameMode,
@@ -233,9 +234,11 @@ export function sanitizeRemotePlayerEvent(
     force: _force,
     fromDisplay,
     forcedWedgeIndex: _forcedWedgeIndex,
+    forcedEffect: _forcedEffect,
     ...payload
   } = event.payload || {};
   void _force;
+  void _forcedEffect;
   void _forcedWedgeIndex;
 
   if (event.type === 'LMS_MINIGAME_ACTION') {
@@ -525,6 +528,7 @@ export function applyPlayerAction(
         deferSettle: Boolean(payload.deferSettle),
         forcedWedgeIndex:
           typeof payload.forcedWedgeIndex === 'number' ? payload.forcedWedgeIndex : undefined,
+        forcedEffect: payload.forcedEffect as ChronoGachaEffectId | undefined,
       });
       ok = spinRes.ok;
       break;
