@@ -2,6 +2,7 @@ import {
   ChronoSubRound,
   EightDoorsSubRound,
   GameMode,
+  KrampusGameState,
   LastManPart1Question,
   LastManPart2Question,
   QuestionPreset,
@@ -50,16 +51,81 @@ export function getQuestionsForMode(mode: GameMode = 'live'): ModeQuestionBank {
       ? DEMO_LAST_MAN_PART2_QUESTIONS
       : DEFAULT_LAST_MAN_PART2_QUESTIONS;
 
-  return {
-    mode: normalizedMode,
+  return buildBank(normalizedMode, {
     presets,
-    game1Presets: presets.filter((p) => p.gameStage === 'POLL_MINE'),
-    game2Presets: presets.filter((p) => p.gameStage === 'TIMEJINX'),
     toyFactoryDatasets,
     lastManPart1Questions,
     lastManPart2Questions,
-    allGame4Questions: [...lastManPart1Questions, ...lastManPart2Questions],
+  });
+}
+
+type QuestionLists = Pick<
+  ModeQuestionBank,
+  'presets' | 'toyFactoryDatasets' | 'lastManPart1Questions' | 'lastManPart2Questions'
+>;
+
+function buildBank(mode: GameMode, lists: QuestionLists): ModeQuestionBank {
+  return {
+    mode,
+    ...lists,
+    game1Presets: lists.presets.filter((p) => p.gameStage === 'POLL_MINE'),
+    game2Presets: lists.presets.filter((p) => p.gameStage === 'TIMEJINX'),
+    allGame4Questions: [...lists.lastManPart1Questions, ...lists.lastManPart2Questions],
   };
+}
+
+const LIVE_EDITS_KEY = 'krampus_live_question_edits_v1';
+
+function pickEdited<T extends { id: string }>(current: T[] | undefined, defaults: T[]): T[] {
+  const defaultJson = new Map(defaults.map((d) => [d.id, JSON.stringify(d)]));
+  return (current ?? []).filter((q) => defaultJson.get(q.id) !== JSON.stringify(q));
+}
+
+export function mergeById<T extends { id: string }>(defaults: T[], overrides?: T[]): T[] {
+  if (!overrides || overrides.length === 0) {
+    return defaults;
+  }
+  const overrideMap = new Map(overrides.map((item) => [item.id, item]));
+  const merged = defaults.map((item) => overrideMap.get(item.id) || item);
+  for (const ov of overrides) {
+    if (!defaults.some((d) => d.id === ov.id)) {
+      merged.push(ov);
+    }
+  }
+  return merged;
+}
+
+/** Keeps the GM's own edits of the live questions on this computer while demo questions are in play. */
+export function saveLiveQuestionEdits(state: KrampusGameState): void {
+  const bank = getQuestionsForMode('live');
+  const edits: QuestionLists = {
+    presets: pickEdited(state.presets, bank.presets),
+    toyFactoryDatasets: pickEdited(state.toyFactoryDatasets, bank.toyFactoryDatasets),
+    lastManPart1Questions: pickEdited(state.lastManPart1Questions, bank.lastManPart1Questions),
+    lastManPart2Questions: pickEdited(state.lastManPart2Questions, bank.lastManPart2Questions),
+  };
+  try {
+    localStorage.setItem(LIVE_EDITS_KEY, JSON.stringify(edits));
+  } catch {
+    // Storage full or blocked: going back to live then loads the built-in questions
+  }
+}
+
+/** The live questions with the edits that `saveLiveQuestionEdits` kept. */
+export function getEditedLiveQuestions(): ModeQuestionBank {
+  const bank = getQuestionsForMode('live');
+  let edits: Partial<QuestionLists> = {};
+  try {
+    edits = JSON.parse(localStorage.getItem(LIVE_EDITS_KEY) || '{}') || {};
+  } catch {
+    // Unreadable edits: use the built-in questions
+  }
+  return buildBank('live', {
+    presets: mergeById(bank.presets, edits.presets),
+    toyFactoryDatasets: mergeById(bank.toyFactoryDatasets, edits.toyFactoryDatasets),
+    lastManPart1Questions: mergeById(bank.lastManPart1Questions, edits.lastManPart1Questions),
+    lastManPart2Questions: mergeById(bank.lastManPart2Questions, edits.lastManPart2Questions),
+  });
 }
 
 /**

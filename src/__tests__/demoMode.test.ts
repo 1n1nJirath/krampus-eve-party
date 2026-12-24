@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   createInitialLastManState,
   createRoundFromPreset,
@@ -8,7 +8,9 @@ import {
 import {
   findDefaultGame1PresetForSubRound,
   getChronoPresetsForSubRound,
+  getEditedLiveQuestions,
   getQuestionsForMode,
+  saveLiveQuestionEdits,
 } from '../logic/questionModeLogic';
 import { rehydrateStateFromLocal, stripStaticDataForSync } from '../logic/syncLogic';
 import { KrampusGameState } from '../types/game';
@@ -194,5 +196,31 @@ describe('Suite 9: Demo Rehearsal Mode (gameMode: "live" | "demo")', () => {
     expect(rehydratedG4.gameMode).toBe('demo');
     expect(rehydratedG4.round.choices.map((c) => c.key)).toEqual(['A', 'B', 'C']);
     expect(rehydratedG4.lastManPart2Questions?.[0].correctKey).toBe(''); // Sanitized while unrevealed
+  });
+});
+
+describe('live question edits survive a demo rehearsal', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('brings back only what the GM changed', () => {
+    const store = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, value: string) => store.set(key, value),
+    });
+    const live = getQuestionsForMode('live');
+    expect(getEditedLiveQuestions()).toEqual(live);
+
+    const state = structuredClone(INITIAL_GAME_STATE);
+    state.presets[0].questionText = 'แก้ข้อแรก';
+    state.lastManPart1Questions = structuredClone(live.lastManPart1Questions);
+    state.lastManPart1Questions[2].questionText = 'แก้ลานประหาร';
+    saveLiveQuestionEdits(state);
+
+    const back = getEditedLiveQuestions();
+    expect(back.game1Presets[0].questionText).toBe('แก้ข้อแรก');
+    expect(back.lastManPart1Questions[2].questionText).toBe('แก้ลานประหาร');
+    expect(back.presets.slice(1)).toEqual(live.presets.slice(1));
+    expect(back.toyFactoryDatasets).toEqual(live.toyFactoryDatasets);
   });
 });

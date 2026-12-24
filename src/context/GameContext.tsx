@@ -104,6 +104,7 @@ import {
   closeLeaderboardOverlay,
   expireRoundTimerState,
   canExtendRoundTimer,
+  cutRoundTimerState,
   extendRoundTimerState,
   finishMainGameToLobby,
   getNormalizedChairAssignments,
@@ -213,7 +214,9 @@ import {
 import {
   findDefaultGame1PresetForSubRound,
   getChronoPresetsForSubRound,
+  getEditedLiveQuestions,
   getQuestionsForMode,
+  saveLiveQuestionEdits,
 } from '../logic/questionModeLogic';
 import {
   applyPlayerAction,
@@ -1166,6 +1169,7 @@ interface GameContextValue {
   pauseActiveTimer: () => void;
   resumeActiveTimer: () => void;
   extendActiveTimer: (seconds: number) => void;
+  cutActiveTimer: (seconds: number) => void;
   expireActiveTimerNow: () => void;
   teamHeartbeats: Partial<Record<TeamId, number>>;
   sendPlayerHeartbeat: (teamId: TeamId) => void;
@@ -6264,7 +6268,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const targetMode: GameMode = mode === 'demo' ? 'demo' : 'live';
       commitState((prev) => {
         if ((prev.gameMode || 'live') === targetMode) return prev;
-        const bank = getQuestionsForMode(targetMode);
+        if (targetMode === 'demo') saveLiveQuestionEdits(prev);
+        const bank = targetMode === 'live' ? getEditedLiveQuestions() : getQuestionsForMode('demo');
         let nextRound: RoundConfig = {
           ...prev.round,
           status: 'IDLE',
@@ -6546,6 +6551,17 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
           submissions: cleanedSubmissions,
           round: extendRoundTimerState(prev.round, seconds, now),
         };
+      });
+    },
+    [commitState, getAuthoritativeNow]
+  );
+
+  const cutActiveTimer = useCallback(
+    (seconds: number) => {
+      const now = getAuthoritativeNow();
+      commitState((prev) => {
+        const round = cutRoundTimerState(prev.round, seconds, now);
+        return round === prev.round ? prev : { ...prev, round };
       });
     },
     [commitState, getAuthoritativeNow]
@@ -6938,6 +6954,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         pauseActiveTimer,
         resumeActiveTimer,
         extendActiveTimer,
+        cutActiveTimer,
         expireActiveTimerNow,
         teamHeartbeats,
         sendPlayerHeartbeat,
