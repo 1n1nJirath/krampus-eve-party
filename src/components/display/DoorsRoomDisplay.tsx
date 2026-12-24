@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import type { ChoiceOption, RoundConfig, Team, TeamId } from '../../types/game';
 import { TEAM_ORDER, getSuggestedSafeRange } from '../../data/initialData';
 import { getDisplayTeamLabel } from '../../logic/adminFlowLogic';
@@ -11,6 +11,8 @@ import {
 import { getRoom1Label } from '../../logic/stageNames';
 import { resolveKrampusWithUrgency } from '../../utils/krampusSprites';
 import { getTeamCharSrc } from '../../utils/teamCharacter';
+import { soundFX } from '../../utils/sound';
+import { useDoorKnock, useHeldValue } from '../../utils/useDoorKnock';
 import { CountdownTimer } from '../CountdownTimer';
 import { ChoiceEmblem } from './ChoiceEmblem';
 import {
@@ -180,7 +182,25 @@ interface DoorsRoomDisplayProps {
 }
 
 /** Big screen for all three rounds of the twelve-door hall. */
-export const DoorsRoomDisplay: React.FC<DoorsRoomDisplayProps> = ({ round, teams, isUrgent }) => {
+export const DoorsRoomDisplay: React.FC<DoorsRoomDisplayProps> = (props) => {
+  // While somebody knocks, the hall and everybody's torches stay as they were
+  const isKnocking = useDoorKnock(props.round);
+  const { round, teams, isUrgent } = useHeldValue(props, isKnocking);
+
+  // Single doors are knocked on in PollMineDoorRevealOverlay; here the whole hall opens at once
+  const isAllOpening = props.round.pollMineTurnPhase === 'QUESTION_REVEAL';
+  const isAllOpen = isAllOpening && !isKnocking;
+  const wasAllOpenRef = useRef(isAllOpen);
+  useEffect(() => {
+    if (isAllOpen && !wasAllOpenRef.current) soundFX.play('doors-open');
+    wasAllOpenRef.current = isAllOpen;
+  }, [isAllOpen]);
+  useEffect(() => {
+    if (!isAllOpening || !isKnocking) return;
+    soundFX.startKnock();
+    return () => soundFX.stopKnock();
+  }, [isAllOpening, isKnocking]);
+
   const subRound = round.eightDoorsSubRound || 'SUB1_SURVIVAL';
   if (round.pollMineTurnPhase === 'GAME1_SUMMARY') {
     return <DoorsSummary round={round} teams={teams} />;
@@ -215,7 +235,9 @@ export const DoorsRoomDisplay: React.FC<DoorsRoomDisplayProps> = ({ round, teams
     : `${getPollMineTargetText(subRound)} ข้าให้คิดตาละ ${round.durationSeconds} วิ`;
 
   const turnText = isWaitingForReveal
-    ? 'เลือกครบแล้ว รอข้าเปิด~'
+    ? isKnocking
+      ? 'มีอะไรอยู่หลังประตูน่ะ!'
+      : 'เลือกครบแล้ว รอข้าเปิด~'
     : activeTeamId
     ? `ตาของ ${getDisplayTeamLabel(teams[activeTeamId])}`
     : round.status === 'IDLE'
@@ -230,7 +252,7 @@ export const DoorsRoomDisplay: React.FC<DoorsRoomDisplayProps> = ({ round, teams
   const pose = isRevealed ? 'gold' : isLogoRound || hasLowTorch ? 'lantern' : 'key';
 
   return (
-    <div className="dr">
+    <div className={`dr ${isKnocking ? 'is-knocking' : ''}`}>
       <DoorDefs />
       <HallWall />
       <div className="dr-stage">

@@ -13,11 +13,20 @@ import {
   Team,
   TeamId,
 } from '../types/game';
-import { getHackFrame, getWheelPose, sampleMotion, type HackFrame } from '../logic/spinMotion';
+import {
+  getHackFrame,
+  getWheelPose,
+  sampleMotion,
+  WHEEL_CUES,
+  type HackFrame,
+} from '../logic/spinMotion';
 import { soundFX } from '../utils/sound';
 import { FilmRim, KrampusHead } from './FilmReel';
 import { getJunk, WheelHack } from './WheelHack';
 import '../styles/cinemaDraw.css';
+
+/** Degrees per ms at which the hum of the wheel is at its loudest. */
+const FULL_SPEED = 0.5;
 
 const LIGHT_SLICE = '#E9DFC9';
 const WHEEL_SLICE_PALETTE = [
@@ -188,6 +197,7 @@ export const ChronoWheel12: React.FC<ChronoWheel12Props> = ({
   const stopSpinMotion = () => {
     setHack(null);
     soundFX.stopHack();
+    soundFX.stopWheel();
     if (animFrameRef.current) {
       cancelAnimationFrame(animFrameRef.current);
       animFrameRef.current = null;
@@ -272,6 +282,9 @@ export const ChronoWheel12: React.FC<ChronoWheel12Props> = ({
 
     const startTime = performance.now();
     let lastHack: HackFrame | null = null;
+    const cues = [...WHEEL_CUES[gachaEffect]];
+    let lastPose = { ...from, elapsed: 0 };
+    soundFX.play('wheel-launch');
     const follow = (now: number) => {
       const elapsed = Number(wheelAnimation?.currentTime ?? now - startTime);
       const t = Math.max(0, Math.min(1, elapsed / totalDuration));
@@ -291,6 +304,15 @@ export const ChronoWheel12: React.FC<ChronoWheel12Props> = ({
         if (hackFrame.stage !== lastHack?.stage) soundFX.playHack(hackFrame.stage);
         lastHack = hackFrame;
         setHack(hackFrame);
+      }
+
+      if (cues.length > 0 && t >= cues[0][0]) soundFX.play(cues.shift()![1]);
+      if (hackFrame) {
+        soundFX.stopWheel();
+      } else if (elapsed > lastPose.elapsed) {
+        const turned = Math.abs(pose.rot - pose.arrow - (lastPose.rot - lastPose.arrow));
+        soundFX.setWheelSpeed(Math.min(1, turned / (elapsed - lastPose.elapsed) / FULL_SPEED));
+        lastPose = { rot: pose.rot, arrow: pose.arrow, elapsed };
       }
 
       // Peg clack every time a wedge boundary crosses the pointer

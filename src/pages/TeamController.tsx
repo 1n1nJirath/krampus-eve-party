@@ -81,6 +81,7 @@ import { CountdownTimer } from '../components/CountdownTimer';
 import { TimeAlarm } from '../components/TimeAlarm';
 import { TeamSouthParkAvatar } from '../components/SouthParkArt';
 import { SafeActionButton, useSafeClick } from '../components/SafeActionButton';
+import { useDoorKnock, useHeldValue } from '../utils/useDoorKnock';
 import { MobileMansionDoorButton } from '../components/MansionDoorCard';
 import { GiftBox, pickBoxColor } from '../components/manor/GiftBox';
 import { ElfPowerCard } from '../components/ElfPowerCard';
@@ -260,6 +261,16 @@ export const TeamController: React.FC = () => {
   const lastSyncedRosterVersionRef = useRef<number>(-1);
   const hasLocalMemberEditsRef = useRef<boolean>(false);
   const [rulesDrawerOpen, setRulesDrawerOpen] = useState<boolean>(false);
+  // Money and torches must not give away what is behind a door before the big screen opens it
+  const isDoorKnock = useDoorKnock(round);
+  const purse = useHeldValue(
+    {
+      money: selectedTeamId ? getShownMoney(state, selectedTeamId) : null,
+      torches: (selectedTeamId && teams?.[selectedTeamId]?.shields) || 0,
+      isOut: Boolean(selectedTeamId && round.pollMineEliminatedTeams?.includes(selectedTeamId)),
+    },
+    isDoorKnock
+  );
   const [confirmDoorKey, setConfirmDoorKey] = useState<string | null>(null);
   const [confirmedDatasetId, setConfirmedDatasetId] = useState<string | null>(null);
   const [dismissedBrutalEventKey, setDismissedBrutalEventKey] = useState<string | null>(null);
@@ -1111,7 +1122,7 @@ export const TeamController: React.FC = () => {
   }
 
   const team = teams?.[selectedTeamId];
-  const shownMoney = getShownMoney(state, selectedTeamId);
+  const shownMoney = purse.money;
   if (!team) return null;
   const mySubmission = submissions?.[selectedTeamId];
   const myBuzzerEntry = (buzzerQueue || []).find((b) => b.teamId === selectedTeamId);
@@ -1221,19 +1232,18 @@ export const TeamController: React.FC = () => {
             )}
 
             {round.gameStage === 'POLL_MINE' && (() => {
-              const isElim13 = Boolean(round.pollMineEliminatedTeams?.includes(selectedTeamId));
               return (
                 <div className="flex items-center gap-1.5">
                   <span
                     className={`kp-tag inline-flex items-center gap-1 px-2 py-0.5 ${
-                      team.shields <= 1
+                      purse.torches <= 1
                         ? 'kp-bad'
                         : 'kp-hl'
                     }`}
                   >
-                    🔥 {team.shields ?? 0} ดวง
+                    🔥 {purse.torches} ดวง
                   </span>
-                  {isElim13 && (
+                  {purse.isOut && (
                     <span className="kp-tag kp-bad inline-flex items-center px-2 py-0.5">
                       💀 ไม่รอด
                     </span>

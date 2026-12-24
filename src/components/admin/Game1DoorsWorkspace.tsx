@@ -10,6 +10,7 @@ import {
 import { EightDoorsSubRound, TeamId } from '../../types/game';
 import { SafeActionButton } from '../SafeActionButton';
 import { ShowDirectorBar } from './ShowDirectorBar';
+import { useDoorKnock } from '../../utils/useDoorKnock';
 import { appendQ3MissedDoorLog, getPollMinePickBlockReason, isPollMineWaitMode, Q3MissedDoorLogEntry } from '../../logic/pollMine';
 
 interface Game1DoorsWorkspaceProps {
@@ -102,6 +103,7 @@ export const Game1DoorsWorkspace: React.FC<Game1DoorsWorkspaceProps> = ({
     (c) => c.isOpened && ((c.rank ?? 0) < safeMin || (c.rank ?? 0) > safeMax)
   ).length;
   const isWaitMode = isPollMineWaitMode(round);
+  const isDoorKnock = useDoorKnock(round);
   const pickedDoorKeys = new Set((round.snakeDraftPicks || []).map((p) => p.doorKey));
   const isRevealModeLocked = pickedDoorKeys.size > 0;
   const questionNum = subRound === 'SUB3_POLARITY' ? 3 : subRound === 'SUB2_SNAKE_DRAFT' ? 2 : 1;
@@ -268,6 +270,7 @@ export const Game1DoorsWorkspace: React.FC<Game1DoorsWorkspaceProps> = ({
                 ? '▶ เฉลยอันดับทั้งหมด'
                 : '▶ คิวแก๊งถัดไป';
               g1NextAction = advanceGame1SnakeTurn;
+              if (isDoorKnock) g1ConfirmWarning = 'ประตูบนจอยังไม่เปิด';
             } else if (isSummary) {
               g1NextLabel = nextSub ? '▶ ไปข้อถัดไป' : '🗺️ จบห้อง 1 กลับแผนที่ 4 ห้อง';
               g1NextAction = handleNext;
@@ -572,10 +575,13 @@ export const Game1DoorsWorkspace: React.FC<Game1DoorsWorkspaceProps> = ({
               <SafeActionButton
                 type="button"
                 showSpinner={false}
+                disabled={isDoorKnock}
                 onClick={advanceGame1SnakeTurn}
-                className="px-5 py-2.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-black text-sm border-2 border-white shadow-lg transition shrink-0 animate-pulse"
+                className="px-5 py-2.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-black text-sm border-2 border-white shadow-lg transition shrink-0 animate-pulse disabled:opacity-60"
               >
-                {round.pollMinePendingQuestionEnd
+                {isDoorKnock
+                  ? '🚪 กำลังเคาะประตู...'
+                  : round.pollMinePendingQuestionEnd
                   ? '▶ เฉลยอันดับทั้งหมด'
                   : '▶ คิวแก๊งถัดไป (Next Team)'}
               </SafeActionButton>

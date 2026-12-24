@@ -1,4 +1,5 @@
 import type { ChronoGachaEffectId } from '../types/game';
+import type { SfxName } from '../utils/sound';
 
 export interface WheelPose {
   /** Wheel rotation in degrees. */
@@ -59,6 +60,19 @@ export function getHackFrame(t: number, durationMs: number): HackFrame | null {
     stageBeat: Math.floor(((t - HACK[stage]) * durationMs) / HACK_BEAT_MS),
   };
 }
+
+/** What each trick of the 2.2 wheel sounds like, at which progress of the spin (see getWheelPose). */
+export const WHEEL_CUES: Record<ChronoGachaEffectId, Array<[at: number, sound: SfxName]>> = {
+  FALSE_STOP_BOUNCE: [[0.54, 'wheel-stall'], [0.62, 'wheel-hop'], [0.76, 'wheel-hop'], [0.92, 'wheel-hop']],
+  BOUNCE: [[0.66, 'wheel-boing']],
+  SLIDE: [[0.58, 'wheel-stall'], [0.74, 'wheel-slip']],
+  TEASE: [[0.66, 'wheel-tense'], [0.94, 'wheel-hop']],
+  GLITCH: [],
+  FAKE_OUT: [[0.58, 'wheel-stall'], [0.8, 'sneak']],
+  ARROW_TROLL: [[0.6, 'wheel-stall'], [0.72, 'wheel-arrow']],
+  ARROW_CHASE: [[0.54, 'wheel-arrow'], [0.75, 'wheel-chase']],
+  WEDGE_EXPAND: [[0.54, 'wheel-stall'], [0.68, 'wheel-grow']],
+};
 
 /**
  * Wheel, pointer and wedge positions at progress `t` (0 to 1) of a 2.2 spin.

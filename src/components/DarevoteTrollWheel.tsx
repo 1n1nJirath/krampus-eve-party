@@ -75,11 +75,18 @@ export const DarevoteTrollWheel: React.FC<DarevoteTrollWheelProps> = ({
       });
     });
 
+    soundFX.play('wheel-launch');
+    [0, 300, 700, 1200, 1700, 2200].forEach((ms, i) => {
+      schedule(ms, () => soundFX.setWheelSpeed(1 - i * 0.17));
+    });
+    schedule(2560, () => soundFX.play('wheel-tense'));
+
     // False-stop tease then bounce cleanly onto authoritative target slice
     setAngle(baseTarget - 34);
     schedule(2600, () => setAngle(baseTarget + 12));
     schedule(3200, () => setAngle(baseTarget));
     schedule(3850, () => {
+      soundFX.stopWheel();
       setSpinning(false);
       setLandedSlice(slice);
       if (slice.result === 'EXECUTE') {
@@ -92,6 +99,7 @@ export const DarevoteTrollWheel: React.FC<DarevoteTrollWheelProps> = ({
 
     return () => {
       clearLocalTimers();
+      soundFX.stopWheel();
       animatedSliceIdRef.current = null;
     };
   }, [activeSliceId, sliceDeg]);

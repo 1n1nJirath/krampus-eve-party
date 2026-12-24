@@ -7,19 +7,23 @@ import { isDisplayAudioAllowed } from './audioGate';
 
 const SFX_NAMES = [
   'all-locked', 'bell', 'blackout-hit', 'blackout-loop', 'bomb', 'bomb-throw', 'buzzer',
-  'chains', 'champion', 'climb', 'coin-down', 'coin-up', 'door-doom', 'door-safe', 'drumroll',
-  'fail', 'fanfare', 'hack-cut', 'hack-dark', 'hack-loop', 'hack-reboot', 'heart-lost', 'laugh',
-  'lock', 'miracle', 'mist', 'page', 'power-on', 'question', 'reel-click', 'reel-stop',
+  'chains', 'champion', 'climb', 'coin-down', 'coin-up', 'door-doom', 'door-knock', 'door-safe',
+  'doors-open', 'drumroll', 'elf-draw', 'fail', 'fanfare', 'hack-cut', 'hack-dark', 'hack-loop', 'hack-reboot', 'heart-lost', 'laugh',
+  'lock', 'miracle', 'mist', 'page', 'power-on', 'question', 'reel-click', 'reel-loop', 'reel-stop',
   'reveal', 'riser', 'scene', 'shield', 'skull', 'slam', 'slam-light', 'sneak', 'spell-down',
-  'spell-even', 'spell-up', 'stamp', 'tick', 'tick-urgent', 'time-add', 'wheel-peg',
+  'spell-even', 'spell-up', 'stamp', 'tick', 'tick-urgent', 'time-add',
+  'wheel-arrow', 'wheel-boing', 'wheel-chase', 'wheel-grow', 'wheel-hop', 'wheel-launch',
+  'wheel-peg', 'wheel-slip', 'wheel-stall', 'wheel-tense', 'wheel-whir-loop',
 ] as const;
 export type SfxName = (typeof SFX_NAMES)[number];
 
 /** Sounds that need the music out of the way, and for how many ms. */
 const DUCK_MS: Partial<Record<SfxName, number>> = {
   reveal: 1500,
-  'door-safe': 1700,
-  'door-doom': 2000,
+  'door-safe': 3200,
+  'door-doom': 3700,
+  'doors-open': 2800,
+  'elf-draw': 4500,
   fanfare: 2200,
   drumroll: 2600,
   laugh: 2300,
@@ -62,6 +66,7 @@ class SoundManager {
   private voices = new Set<Voice>();
   private loops = new Map<SfxName, Voice>();
   private countdown: (Voice & { startedAt: number }) | null = null;
+  private knock: Voice | null = null;
   private lastTimeUpAt = 0;
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
@@ -182,6 +187,14 @@ class SoundManager {
     if (voice) this.loops.set(name, voice);
   }
 
+  /** Follows something that speeds up and slows down, such as a wheel. */
+  public adjustLoop(name: SfxName, { volume = 1, rate = 1 }: PlayOptions) {
+    const voice = this.loops.get(name);
+    if (!voice || !this.ctx) return;
+    voice.gain.gain.setTargetAtTime(volume, this.ctx.currentTime, 0.05);
+    voice.source.playbackRate.setTargetAtTime(rate, this.ctx.currentTime, 0.05);
+  }
+
   public stopLoop(name: SfxName) {
     const voice = this.loops.get(name);
     if (!voice) return;
@@ -191,6 +204,7 @@ class SoundManager {
 
   public stopAll() {
     this.countdown = null;
+    this.knock = null;
     this.loops.clear();
     this.voices.forEach((voice) => this.stopVoice(voice));
   }
@@ -229,6 +243,31 @@ class SoundManager {
     this.lastTimeUpAt = Date.now();
     this.stopCountdown();
     if (this.start('time-up', {})) bgmEngine.duck(3800, 0);
+  }
+
+  /** Somebody knocks on a door of game 1, and it creaks open. Has the stage to itself. */
+  public startKnock() {
+    if (this.knock || !(this.knock = this.start('door-knock', {}))) return;
+    bgmEngine.duck(4400, 0);
+  }
+
+  /** The door is open, or the GM moved on. */
+  public stopKnock() {
+    if (!this.knock) return;
+    this.stopVoice(this.knock);
+    this.knock = null;
+    bgmEngine.duck(120);
+  }
+
+  /** The hum of a turning wheel; `speed` goes from 0 (still) to 1 (fast). */
+  public setWheelSpeed(speed: number) {
+    const hum = { volume: Math.min(1, speed * 1.6), rate: 0.55 + speed * 0.95 };
+    if (this.loops.has('wheel-whir-loop')) this.adjustLoop('wheel-whir-loop', hum);
+    else this.startLoop('wheel-whir-loop', hum);
+  }
+
+  public stopWheel() {
+    this.stopLoop('wheel-whir-loop');
   }
 
   /** A button on the GM's soundboard. */

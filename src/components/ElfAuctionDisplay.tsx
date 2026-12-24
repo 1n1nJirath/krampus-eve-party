@@ -61,8 +61,12 @@ export const ElfAuctionDisplay: React.FC = () => {
 
   const lastPriceRef = useRef(0);
   const price = auction?.phase === 'BIDDING' ? auction.price : 0;
+  const isLanternMoving = Boolean(lit?.elf && !lit.landed);
   useEffect(() => {
-    if (lit?.elf && !lit.landed) soundFX.play('reel-click');
+    if (isLanternMoving) soundFX.play('elf-draw');
+  }, [isLanternMoving]);
+  useEffect(() => {
+    if (lit?.elf && !lit.landed) soundFX.play('reel-click', { volume: 0.5 });
     else if (lit?.landed) soundFX.play('reveal');
   }, [lit?.elf, lit?.landed]);
   useEffect(() => {

@@ -4,6 +4,8 @@ import { createInitialLastManState, INITIAL_GAME_STATE } from '../data/initialDa
 import { adjustChronoItemState } from '../logic/chronoLogic';
 import { getBgmCue } from '../logic/bgmCues';
 import { getScreenSounds } from '../logic/screenSounds';
+import { WHEEL_CUES } from '../logic/spinMotion';
+import { getDoorKnockKey } from '../utils/useDoorKnock';
 import type { KrampusGameState, LastManPhase, RoundConfig, TeamSubmission } from '../types/game';
 
 const make = (round: Partial<RoundConfig>): KrampusGameState => {
@@ -60,6 +62,31 @@ describe('Music of the big screen', () => {
     expect(getBgmCue(stairs, false).track).toBe('stairs-tense');
     stairs.round.lastMan!.teamStates.team2.step = 19;
     expect(getBgmCue(stairs, false).track).toBe('stairs-close-tense');
+  });
+});
+
+describe('Tricks of the wheel', () => {
+  it.each(Object.entries(WHEEL_CUES))('%s plays its sounds in order', (effect, cues) => {
+    // A glitch is a show of its own, played by soundFX.playHack
+    expect(cues.length > 0 || effect === 'GLITCH').toBe(true);
+    const times = cues.map(([at]) => at);
+    expect(times).toEqual([...times].sort());
+    cues.forEach(([, name]) => expect(existsSync(`public/audio/sfx/${name}.mp3`)).toBe(true));
+  });
+});
+
+describe('Knocking on the doors of game 1', () => {
+  const outcome = { teamId: 'team1', doorIndex: 0, doorKey: 'A', isCorrect: true, coinDelta: 200, torchDelta: 1, timestamp: 5 } as const;
+  const doors = (round: Partial<RoundConfig>) =>
+    getDoorKnockKey(make({ gameStage: 'POLL_MINE', eightDoorsSubRound: 'SUB1_SURVIVAL', ...round }).round);
+
+  it('knocks once for every opened door, and once for all of them in wait mode', () => {
+    expect(doors({ pollMineTurnPhase: 'PICKING' })).toBeNull();
+    expect(doors({ pollMineTurnPhase: 'AWAITING_NEXT_TURN', pollMineLastTurnOutcome: outcome })).toBe('5');
+    expect(doors({ pollMineTurnPhase: 'AWAITING_NEXT_TURN', pollMineLastTurnOutcome: null })).toBeNull();
+    // Each door has been knocked on already by the end of a normal question
+    expect(doors({ pollMineTurnPhase: 'QUESTION_REVEAL' })).toBeNull();
+    expect(doors({ pollMineTurnPhase: 'QUESTION_REVEAL', doorRevealMode: 'after_all' })).toBe('all-SUB1_SURVIVAL');
   });
 });
 
