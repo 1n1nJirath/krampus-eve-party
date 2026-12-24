@@ -80,6 +80,7 @@ interface StairsCaptionProps {
   frame: StairsFrame;
   frameIndex: number;
   teams: Record<TeamId, Team>;
+  question: string;
   statements: LastManPart2Statement[];
   /** Where Krampus ends up. */
   krampusTarget: number;
@@ -90,6 +91,7 @@ export const StairsCaption: React.FC<StairsCaptionProps> = ({
   frame,
   frameIndex,
   teams,
+  question,
   statements,
   krampusTarget,
 }) => {
@@ -106,6 +108,8 @@ export const StairsCaption: React.FC<StairsCaptionProps> = ({
 
   const nameOf = (tid: TeamId | undefined) => (tid ? getDisplayTeamLabel(teams[tid]) : '');
   if (beat === 'settled') return null;
+  // A statement alone says nothing, so the question sits right on top of it
+  const asked = <h1 className="st-asked">{question}</h1>;
   if (claim && (beat === 'claim' || beat === 'truth' || beat === 'stride')) {
     const isOut = beat !== 'claim';
     const namesOf = (move: 'hop' | 'slip') =>
@@ -131,6 +135,7 @@ export const StairsCaption: React.FC<StairsCaptionProps> = ({
         className={`st-caption is-claim ${isOut ? (isTrue ? 'is-true' : 'is-lie') : ''}`}
         role="status"
       >
+        {asked}
         <i>{STATEMENT_LETTERS[frame.statement ?? 0]}</i>
         <div>
           <strong>{claim.text}</strong>
@@ -187,6 +192,7 @@ export const StairsCaption: React.FC<StairsCaptionProps> = ({
       className={`st-caption ${isKrampusTurn ? 'is-krampus' : ''} ${isGhost ? 'is-ghost' : ''}`}
       role="status"
     >
+      {beat === 'ready' && asked}
       <img
         className={isGhost && !isKrampusTurn ? 'is-ghost' : undefined}
         src={isKrampusTurn || !teamId ? KRAMPUS_SPRITES.chase : getTeamCharSrc(teams[teamId], teamId)}
