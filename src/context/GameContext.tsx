@@ -123,6 +123,8 @@ import {
   getInitialContinuingSub2Phase,
   resolveChronoTacticalPhase,
   settleChronoWheelSpinToState,
+  CHRONO_EVENT_EXPLAIN_DELAY_MS,
+  CHRONO_EVENT_SPIN_MS,
   unlockChronoWheelTeamToState,
 } from '../logic/chronoLogic';
 import {
@@ -1928,6 +1930,9 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       } else if (payload.reason === 'PROFILE_LOCKED') {
         setActionSyncError('ชื่อทีมและรายชื่อสมาชิกถูกล็อกแล้วเนื่องจากเกมเริ่มแล้ว');
         triggerHaptic('ERROR');
+      } else if (payload.reason === 'TEAM_NAME_TAKEN') {
+        setActionSyncError('ชื่อนี้มีทีมอื่นชิงไปแล้ว~ คิดชื่อใหม่มา');
+        triggerHaptic('ERROR');
       } else if (payload.reason === 'ROUND_NOT_ACTIVE') {
         setActionSyncError('ยังไม่เปิดให้ส่งคำตอบในจังหวะนี้ กรุณารอ Host กดเริ่มจับเวลา');
         triggerHaptic('ERROR');
@@ -3177,24 +3182,24 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const undoTeamSnakePick = useCallback(
     (teamId: TeamId) => {
+      const now = getAuthoritativeNow();
       commitState((prev) => {
         const next = structuredClone(prev);
-        const ok = undoLastTeamSnakePick(next, teamId);
+        const ok = undoLastTeamSnakePick(next, teamId, now);
         return ok ? next : prev;
       });
     },
-    [commitState]
+    [commitState, getAuthoritativeNow]
   );
 
   const setGame1DoorRevealMode = useCallback(
     (mode: DoorRevealMode) => {
-      commitState((prev) => ({
-        ...prev,
-        round: {
-          ...prev.round,
-          doorRevealMode: mode,
-        },
-      }));
+      // The mode can't change once a door has been picked in this question
+      commitState((prev) =>
+        prev.round.snakeDraftPicks?.length
+          ? prev
+          : { ...prev, round: { ...prev.round, doorRevealMode: mode } }
+      );
     },
     [commitState]
   );
@@ -3407,7 +3412,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   useEffect(() => {
     if (!isHost) return;
     if (state.round.chronoSpinStatus !== 'SPINNING' || !state.round.chronoLastSpin) return;
-    const dur = (state.round.chronoLastSpin.durationMs || 3800) + 120;
+    const dur = (state.round.chronoLastSpin.durationMs || 10000) + 400;
     const timer = setTimeout(() => {
       settleChronoWheelSpin();
     }, dur);
@@ -3460,7 +3465,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     [commitState]
   );
 
-  // Zero-spoiler Event Reveal timer: unlock /play event info ONLY after /display finishes unveiling (~3.5s)
+  // Zero-spoiler Event Reveal timer: unlock /play event info ONLY after /display finishes unveiling
   useEffect(() => {
     if (!isHost) return;
     if (
@@ -3483,7 +3488,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
           },
         };
       });
-    }, 3500);
+    }, CHRONO_EVENT_SPIN_MS + CHRONO_EVENT_EXPLAIN_DELAY_MS);
     return () => clearTimeout(timer);
   }, [
     isHost,
@@ -4124,11 +4129,11 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
 
         const subtitles: Record<EightDoorsSubRound, string> = {
-          SUB1_SURVIVAL: `ข้อที่ 1 (Top 5): หาประตู #1–#5 (+200 ฿, +1 🔥) • พลาด -1 🔥 • เปิดครบ 7 กับดัก โดน -200 ฿ ทุกทีม!`,
-          SUB2_SNAKE_DRAFT: `ข้อที่ 2 (Middle 5): หาประตู #3–#7 (+200 ฿, +1 🔥) • #1–#2 และ #8–#12 คือกับดัก!`,
+          SUB1_SURVIVAL: `หา 5 อันดับแรกให้เจอ ได้บานละ 200 ฿ กับไฟ 1 ดวง เจอกับดักเสียไฟ 1 ดวง`,
+          SUB2_SNAKE_DRAFT: `หาอันดับ 3 ถึง 7 ให้เจอ ได้บานละ 200 ฿ กับไฟ 1 ดวง เจอกับดักเสียไฟ 1 ดวง`,
           SUB2_AUCTION: `ด่านย่อยที่ 2 (รอบ 2.${iter} ประมูลชิงสิทธิ์): บิดเพิ่มทีละ 50 ฿ เพื่อเปิดประตูอันดับ ${safeMin}-${safeMax} (+700 ฿)`,
           SUB2_DOOR_AND_BET: `ด่านย่อยที่ 2 (รอบ 2.${iter} เลือกประตู & แทงข้าง)`,
-          SUB3_POLARITY: `ข้อที่ 3 (Final): เปิดประตูเริ่มที่ #12 แล้วไล่ลงไปทีละอันดับบนมือถือ!`,
+          SUB3_POLARITY: `เปิดเรียงจากอันดับ 12 ห้ามข้าม เปิดถูกได้ 100 ฿ เปิดผิดเสียไฟ 1 ดวง`,
         };
 
         const duration =
@@ -4205,7 +4210,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
             offlineChairsAwardedDelta: {},
             doorZoomPaused: false,
             questionPreviewOpen: false,
-            doorRevealMode: prev.round.doorRevealMode || 'instant',
+            doorRevealMode:
+              subRound === 'SUB3_POLARITY' ? 'instant' : prev.round.doorRevealMode || 'instant',
             cowardFreePick: false,
             subRound2LockedTeamId:
               subRound === 'SUB1_SURVIVAL'

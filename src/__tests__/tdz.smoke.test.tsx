@@ -466,7 +466,7 @@ describe('TDZ & Render Smoke Test across /admin and /display', () => {
         };
         const html = renderToStaticMarkup(<TeamController />);
         expect(html).toBeTruthy();
-        expect(html).toContain('ทรัพยากรของทีม');
+        expect(html).toContain('ของที่ทีมเจ้ามี');
         expect(html).toContain('ดวง');
         expect(html).toContain('ขั้น ');
       }
@@ -492,7 +492,7 @@ describe('TDZ & Render Smoke Test across /admin and /display', () => {
     };
     const g1Html = renderToStaticMarkup(<TeamController />);
     expect(g1Html).toContain('1,400 ฿');
-    expect(g1Html).toContain('2 คบเพลิง');
-    expect(g1Html).toContain('ตกรอบแล้ว');
+    expect(g1Html).toContain('🔥 2 ดวง');
+    expect(g1Html).toContain('💀 ไม่รอด');
   });
 });

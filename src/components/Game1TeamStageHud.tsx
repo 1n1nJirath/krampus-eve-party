@@ -61,7 +61,7 @@ export const Game1BottomMascotHud: React.FC<Game1BottomMascotHudProps> = ({
               <div
                 className="absolute -top-6 left-1/2 -translate-x-1/2 px-2.5 py-0.5 rounded-full bg-[#F6C76A] text-[#120D0D] font-black text-[11px] xl:text-xs whitespace-nowrap shadow-[0_0_16px_rgba(246,199,106,0.9)] animate-bounce"
               >
-                👉 ตาของทีมนี้!
+                👉 ตาพวกเจ้าแล้ว!
               </div>
             )}
 
@@ -104,7 +104,7 @@ export const Game1BottomMascotHud: React.FC<Game1BottomMascotHudProps> = ({
                       : 'text-amber-300'
                   }`}
                 >
-                  {isElim ? '💀 คบเพลิงหมด · ตายทันที!' : `🔥 ${torches}`}
+                  {isElim ? '💀 ไฟหมดแล้ว' : `🔥 ${torches}`}
                 </span>
               </div>
             </div>
@@ -152,7 +152,7 @@ export const Game1SummaryStage: React.FC<Game1SummaryStageProps> = ({ round, tea
       {/* Top Header */}
       <div className="relative z-10 text-center space-y-1.5 pt-2">
         <div className="text-sm md:text-lg font-black text-[#F6C76A] tracking-widest uppercase">
-          ห้อง 1 · โถงประตู 12 บาน · สรุปคบเพลิง & เงินคงเหลือหลังจบข้อที่ {qNum}/3
+          ห้อง 1 · โถงประตู 12 บาน · จบข้อที่ {qNum}/3
         </div>
         <h2
           className="font-black text-3xl md:text-5xl text-[#FFF6EA]"
@@ -160,13 +160,13 @@ export const Game1SummaryStage: React.FC<Game1SummaryStageProps> = ({ round, tea
         >
           {qNum === 3
             ? round.pollMineWinnerTeamIds?.length
-              ? `👑 ผู้รอดชีวิตสูงสุด${round.pollMineWinnerTeamIds.length > 1 ? 'ร่วม' : ''}: ${round.pollMineWinnerTeamIds
+              ? `👑 รอดจากข้าไปได้${round.pollMineWinnerTeamIds.length > 1 ? 'ด้วยกัน' : ''}: ${round.pollMineWinnerTeamIds
                   .map((tid) => getDisplayTeamLabel(teams[tid], tid))
                   .join(' และ ')}`
-              : 'สรุปผลหลังจบห้อง 1 · โถงประตู 12 บาน'
+              : 'ใครรอดจากห้องแรกบ้าง?'
             : round.pollMineTrapExhausted
-            ? '💥 หลบกับดักหมดทั้ง 7 บาน (-200 ฿ ทุกทีม)'
-            : `สรุปทรัพยากรหลังจบข้อที่ ${qNum}`}
+            ? '💥 โดนกับดักครบ 7 บาน ข้าริบทีมละ 200 ฿'
+            : `ใครรวย ใครไฟใกล้หมด? จบข้อที่ ${qNum}`}
         </h2>
       </div>
 
@@ -191,7 +191,7 @@ export const Game1SummaryStage: React.FC<Game1SummaryStageProps> = ({ round, tea
             >
               {isWinner && (
                 <span className="px-4 py-1 rounded-full bg-[#F6C76A] text-[#120D0D] font-black text-sm md:text-base shadow-lg animate-bounce whitespace-nowrap">
-                  👑 แชมป์ห้อง 1
+                  👑 ชนะห้อง 1
                 </span>
               )}
               <img
@@ -213,7 +213,7 @@ export const Game1SummaryStage: React.FC<Game1SummaryStageProps> = ({ round, tea
                   isElim ? 'text-rose-400' : 'text-amber-300'
                 }`}
               >
-                {isElim ? '💀 ตกรอบ' : `🔥 ${torches} ดวง`}
+                {isElim ? '💀 ไม่รอด' : `🔥 ${torches} ดวง`}
               </div>
 
               <div className="text-3xl md:text-4xl font-mono font-black text-[#F6C76A] tabular-nums whitespace-nowrap">
@@ -231,7 +231,7 @@ export const Game1SummaryStage: React.FC<Game1SummaryStageProps> = ({ round, tea
                   }`}
                 >
                   {delta > 0 ? `+${delta.toLocaleString()} ฿` : `${delta.toLocaleString()} ฿`}
-                  {round.pollMineTrapExhausted ? ' (รวมหักหลบกับดัก)' : ''}
+                  {round.pollMineTrapExhausted ? ' (รวมที่โดนริบ 200 ฿)' : ''}
                 </span>
               )}
             </div>
@@ -241,8 +241,8 @@ export const Game1SummaryStage: React.FC<Game1SummaryStageProps> = ({ round, tea
 
       <div className="relative z-10 text-center text-sm md:text-base font-bold text-[#E6D8C6]/85 pb-2">
         {qNum < 3
-          ? `เตรียมเข้าสู่ข้อที่ ${qNum + 1}/3${qNum === 1 ? ' · เริ่มที่ Team 4' : ' · สุ่มลำดับทีมใหม่ทุกรอบ'}`
-          : 'จบห้อง 1 เรียบร้อย! รอ Admin พากลับแผนที่ 4 ห้อง'}
+          ? `ข้อต่อไป ${qNum + 1}/3${qNum === 1 ? ' · Team 4 เปิดก่อน' : ' · ข้าสลับคิวใหม่ทุกรอบ'}`
+          : 'ออกจากห้องแรกได้แล้วสินะ... ยังเหลืออีก 3 ห้องนะ~'}
       </div>
     </div>
   );

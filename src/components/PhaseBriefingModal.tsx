@@ -1,6 +1,7 @@
 import React from 'react';
 import { Play } from 'lucide-react';
 import { RoundConfig } from '../types/game';
+import { getPollMineRuleText } from '../logic/pollMine';
 import { MANOR_ASSETS } from '../config/manorAssets';
 import { KRAMPUS_SPRITES } from '../utils/krampusSprites';
 import { Game4RulesOverlay } from './Game4RulesOverlay';
@@ -31,112 +32,112 @@ const SLIDE_SPECS: Record<
   BoxlessRuleSlideSpec
 > = {
   'POLL_MINE:SUB1_SURVIVAL': {
-    breadcrumb: 'กติกา · ห้อง 1 · ข้อ 1.1 (#1–#5)',
+    breadcrumb: 'ห้อง 1 · ข้อแรก',
     title: 'โถงประตู 12 บาน',
-    subtitle: 'ทุกทีมเริ่มด้วย 1,000 ฿ และ 3 🔥 · ข้อ 1.1 เป้าหมายอันดับ #1–#5',
-    krampusQuote: 'หลังประตูมีคำตอบยอดนิยม หาเป้าหมายให้เจอ!',
+    subtitle: 'คนส่วนใหญ่ตอบอะไรกันนะ? หา 5 อันดับแรกให้เจอสิ~',
+    krampusQuote: 'หลังประตูบางบานมีเงิน บางบานมี... ลองเปิดดูสิ~',
     bgArt: MANOR_ASSETS.backgrounds.game1Doors,
     bullets: [
-      'ทุกทีมเริ่มด้วย 1,000 ฿ และ 3 🔥',
-      'เรียงคิว Team 1 ➔ 2 ➔ 3 ➔ 4 สองรอบ (เจอเป้าหมายครบ 5 บานจบทันที)',
-      'เปิดถูกประตูเป้าหมาย (#1–#5): รับ +200 ฿ และ +1 🔥\n(ยังไม่เฉลยเลขอันดับ #rank จนกว่าจะจบข้อ)',
-      'เปิดพลาดโดนกับดัก: -1 🔥 · หลบกับดักครบ 7 บาน หัก -200 ฿ ทุกทีม\nคบเพลิงหมด (0 🔥) บังคับจ่าย -500 ฿ แลก +2 🔥 ทันที',
+      'ข้าใจดี แจกทีมละ 1,000 ฿ กับคบเพลิง 3 ดวงไว้ก่อน',
+      'Team 1 เปิดก่อน แล้วไล่ไปถึง Team 4 วนสองรอบ\nเจอครบ 5 บานก็จบเลย',
+      'เจอ 5 อันดับแรก บานละ 200 ฿ แถมไฟอีก 1 ดวง\nเปิดปุ๊บรู้ปั๊บว่าอยู่อันดับไหน~',
+      'เจอกับดัก ข้าดับไฟ 1 ดวง โดนครบ 7 บาน ข้าริบทีมละ 200 ฿\nใครไฟหมด ต้องจ่ายข้า 500 ฿ แลกไฟ 2 ดวง',
     ],
     bottomStrip: [
-      { label: 'ถูกเป้าหมาย #1–#5', value: '+200 ฿ · +1 🔥', tone: 'gold' },
-      { label: 'เปิดพลาดโดนกับดัก', value: '-1 🔥', tone: 'crimson' },
-      { label: 'หลบกับดักหมด 7 บาน', value: '-200 ฿ ทุกทีม', tone: 'crimson' },
-      { label: 'คบเพลิงหมด (0 🔥)', value: '-500 ฿ ➔ +2 🔥', tone: 'crimson' },
+      { label: 'เจอ 5 อันดับแรก', value: 'ได้ 200 ฿ กับไฟ 1 ดวง', tone: 'gold' },
+      { label: 'เจอกับดัก', value: 'เสียไฟ 1 ดวง', tone: 'crimson' },
+      { label: 'กับดักครบ 7 บาน', value: 'เสียทีมละ 200 ฿', tone: 'crimson' },
+      { label: 'ไฟหมด', value: 'จ่าย 500 ฿ แลกไฟ 2 ดวง', tone: 'crimson' },
     ],
   },
   'POLL_MINE:SUB2_SNAKE_DRAFT': {
-    breadcrumb: 'กติกา · ห้อง 1 · ข้อ 1.2 (#3–#7)',
+    breadcrumb: 'ห้อง 1 · ข้อสอง',
     title: 'โถงประตู 12 บาน',
-    subtitle: 'ข้อ 1.2 เป้าหมายอันดับ #3–#7 (ระวัง #1–#2 และ #8–#12 คือกับดัก!)',
-    krampusQuote: 'อันดับ 1 กับ 2 รอบนี้เป็นกับดักนะ อย่าเปิดผิดล่ะ!',
+    subtitle: 'คราวนี้หาอันดับ 3 ถึง 7 นะ~',
+    krampusQuote: 'ที่หนึ่งก็เป็นกับดักได้นะ~',
     bgArt: MANOR_ASSETS.backgrounds.game1Doors,
     bullets: [
-      'เป้าหมายรอบนี้คืออันดับ #3–#7 (ระวัง #1–#2 และ #8–#12 คือกับดัก!)',
-      'เรียงคิว Team 4 ➔ 3 ➔ 2 ➔ 1 สองรอบ (เจอเป้าหมายครบ 5 บานจบทันที)',
-      'เปิดถูกประตูเป้าหมาย (#3–#7): รับ +200 ฿ และ +1 🔥\n(ยังไม่เฉลยเลขอันดับ #rank จนกว่าจะจบข้อ)',
-      'เปิดพลาดโดนกับดัก (#1–#2 / #8–#12): -1 🔥 · หลบกับดักครบ 7 บาน หัก -200 ฿ ทุกทีม\nคบเพลิงหมด (0 🔥) บังคับจ่าย -500 ฿ แลก +2 🔥 ทันที',
+      'อันดับ 1 กับ 2 ข้าวางกับดักไว้แล้ว\nตั้งแต่อันดับ 8 ลงไปก็ด้วย',
+      'Team 4 ได้เปิดก่อน แล้วไล่ลงมาถึง Team 1 วนสองรอบ\nเจอครบ 5 บานก็จบเลย',
+      'เจออันดับ 3 ถึง 7 บานละ 200 ฿ แถมไฟอีก 1 ดวง\nเปิดปุ๊บรู้ปั๊บว่าอยู่อันดับไหน~',
+      'เจอกับดัก ข้าดับไฟ 1 ดวง โดนครบ 7 บาน ข้าริบทีมละ 200 ฿\nใครไฟหมด ต้องจ่ายข้า 500 ฿ แลกไฟ 2 ดวง',
     ],
     bottomStrip: [
-      { label: 'ถูกเป้าหมาย #3–#7', value: '+200 ฿ · +1 🔥', tone: 'gold' },
-      { label: 'เปิดพลาดโดนกับดัก', value: '-1 🔥', tone: 'crimson' },
-      { label: 'หลบกับดักหมด 7 บาน', value: '-200 ฿ ทุกทีม', tone: 'crimson' },
-      { label: 'คบเพลิงหมด (0 🔥)', value: '-500 ฿ ➔ +2 🔥', tone: 'crimson' },
+      { label: 'เจออันดับ 3 ถึง 7', value: 'ได้ 200 ฿ กับไฟ 1 ดวง', tone: 'gold' },
+      { label: 'เจอกับดัก', value: 'เสียไฟ 1 ดวง', tone: 'crimson' },
+      { label: 'กับดักครบ 7 บาน', value: 'เสียทีมละ 200 ฿', tone: 'crimson' },
+      { label: 'ไฟหมด', value: 'จ่าย 500 ฿ แลกไฟ 2 ดวง', tone: 'crimson' },
     ],
   },
   'POLL_MINE:SUB3_POLARITY': {
-    breadcrumb: 'กติกา · ห้อง 1 · ข้อ 1.3 (Final)',
+    breadcrumb: 'ห้อง 1 · รอบตัดสิน',
     title: 'โถงประตู 12 บาน',
-    subtitle: 'เริ่มที่ #12 แล้วไล่ลงไปทีละอันดับ · คบเพลิงหมด (0 🔥) = ตายทันที!',
-    krampusQuote: 'เริ่มที่ #12 แล้วไล่ลงไป ไฟหมดรอบนี้ตายทันทีนะ~',
+    subtitle: 'รอบนี้ต้องเปิดเรียงจากอันดับ 12 ห้ามข้าม!',
+    krampusQuote: 'ไฟหมดรอบนี้ ข้าไม่รับเงินแล้วนะ~',
     bgArt: MANOR_ASSETS.backgrounds.game1Doors,
     bullets: [
-      'เปิดประตูบนมือถือ เริ่มที่ #12\nแล้วไล่ลงไปทีละอันดับ (#12 ➔ #11 ➔ #10 ➔ ...)',
-      'สุ่มลำดับทีมใหม่ทุกรอบ · เล่นครบ 3 รอบ หรือเหลือประตู 2 บาน',
-      'เปิดผิดลำดับ: ประตูจะปิดกลับโดยไม่บอกเลขอันดับ และเสีย -1 🔥',
-      'คบเพลิงหมด (0 🔥) = ตายทันที! (ไม่มีการจ่ายเงินกู้ชีพในรอบ 1.3)',
+      'เปิดอันดับ 12 ให้เจอก่อน\nแล้วค่อยหา 11, 10, 9 ต่อไปเรื่อย ๆ',
+      'ทุกรอบข้าสลับคิวใหม่\nเล่นครบ 3 รอบ หรือเหลือประตูแค่ 2 บาน ก็จบ',
+      'เปิดผิด ข้าดับไฟ 1 ดวงแล้วปิดประตูคืน\nบานนั้นอันดับไหน ข้าไม่บอก~',
+      'ไฟหมดเมื่อไหร่ ตายทันที มีเงินก็ช่วยไม่ได้',
     ],
     bottomStrip: [
-      { label: 'เปิดถูกลำดับ', value: '+100 ฿', tone: 'emerald' },
-      { label: 'เปิดผิดลำดับ', value: '-1 🔥 (ปิดกลับ)', tone: 'crimson' },
-      { label: 'เงื่อนไขจบรอบ', value: 'ครบ 3 รอบ / เหลือ 2 บาน', tone: 'gold' },
-      { label: 'คบเพลิงหมด (0 🔥)', value: 'ตายทันที!', tone: 'crimson' },
+      { label: 'เปิดถูก', value: 'ได้ 100 ฿', tone: 'emerald' },
+      { label: 'เปิดผิด', value: 'เสียไฟ 1 ดวง', tone: 'crimson' },
+      { label: 'จบเมื่อ', value: 'ครบ 3 รอบ หรือเหลือ 2 บาน', tone: 'gold' },
+      { label: 'ไฟหมด', value: 'ตายทันที!', tone: 'crimson' },
     ],
   },
   'TIMEJINX:CHRONO_SUB1_CLASSIC': {
-    breadcrumb: 'กติกา · ห้อง 2',
+    breadcrumb: 'ห้อง 2 · รอบแรก',
     title: 'โรงหนังย้อนเวลา',
-    krampusQuote: 'ทายว่าเรื่องบนจอเกิดปีไหน ยิ่งใกล้ ยิ่งได้เยอะ~',
+    krampusQuote: 'จำได้ไหมว่าเรื่องนี้เกิดปีไหน~',
     bgArt: MANOR_ASSETS.backgrounds.game2Cinema,
     bullets: [
-      'อ่านคำถามบนจอหนัง เลือกปีในมือถือ',
-      'ตัวอย่าง: ปีจริง 2007 ยิ่งใกล้ยิ่งได้เยอะ',
-      'ห่างตั้งแต่ 3 ปีขึ้นไป โดนหักปีละ 100 ฿',
+      'อ่านโจทย์บนจอหนัง แล้วเลือกคำตอบในมือถือ',
+      'สมมติเรื่องนี้เกิดปี 2007 ยิ่งเดาใกล้ ยิ่งได้เยอะ',
+      'พลาดตั้งแต่ 3 ปีขึ้นไป ข้าริบปีละ 100 ฿',
     ],
     bottomStrip: [
-      { label: 'ตรงเป๊ะ', value: '+600', tone: 'gold' },
-      { label: 'ห่าง 1 ปี', value: '+300', tone: 'emerald' },
-      { label: 'ห่าง 2 ปี', value: '0', tone: 'gold' },
-      { label: 'ห่าง 3 ปีขึ้นไป', value: '-100/ปี', tone: 'crimson' },
+      { label: 'ตรงเป๊ะ', value: 'ได้ 600 ฿', tone: 'gold' },
+      { label: 'พลาด 1 ปี', value: 'ได้ 300 ฿', tone: 'emerald' },
+      { label: 'พลาด 2 ปี', value: 'เสมอตัว', tone: 'gold' },
+      { label: 'พลาด 3 ปีขึ้นไป', value: 'เสียปีละ 100 ฿', tone: 'crimson' },
     ],
   },
   'TIMEJINX:CHRONO_SUB2_TRAP': {
-    breadcrumb: 'กติกา · ห้อง 2 · รอบกับดัก',
+    breadcrumb: 'ห้อง 2 · รอบกับดัก',
     title: 'โรงหนังย้อนเวลา',
-    subtitle: 'รอบนี้: ปากับดักใส่กันได้!',
-    krampusQuote: 'ปากับดักใส่ทีมอื่น ให้ทายยากขึ้น~',
+    subtitle: 'รอบนี้ปาใส่กันได้ ข้าไม่ห้าม~',
+    krampusQuote: 'ใครเคยแค้นใคร เชิญเลย~',
     bgArt: MANOR_ASSETS.backgrounds.game2Cinema,
     bullets: [
-      'หมุนวงล้อรับกับดักและโล่ · สุ่มอีเวนต์ ปาระเบิดใส่กัน รอดก็ดวงดี',
-      'ปากับดักใส่ทีมอื่น โล่กันได้ลูกละใบ',
-      'โดนกับดักแล้วยังทายแม่น ได้เงิน x2!',
+      'หมุนวงล้อทีมละครั้ง ได้กับดักกับโล่เท่าไหร่\nใช้ให้พอทั้ง 3 ข้อนะ',
+      'ก่อนเริ่มแต่ละข้อ ข้าจะจับฉลากกติกาพิเศษ 1 ใบ\nแล้วค่อยเลือกว่าจะปาใส่ใคร ยกโล่กี่ใบ',
+      'โดนกับดักแล้วยังทายตรงเป๊ะ หรือพลาดแค่ 1\nข้าจ่ายให้ 2 เท่าเลย',
     ],
     bottomStrip: [
-      { label: 'ตรงเป๊ะ', value: '+600', tone: 'gold' },
-      { label: 'ห่าง 1 ปี', value: '+300', tone: 'emerald' },
-      { label: 'ฝ่ากับดักได้', value: 'x2', tone: 'gold' },
-      { label: 'ห่าง 3 ปีขึ้นไป', value: '-100/ปี', tone: 'crimson' },
+      { label: 'ตรงเป๊ะ', value: 'ได้ 600 ฿', tone: 'gold' },
+      { label: 'พลาด 1', value: 'ได้ 300 ฿', tone: 'emerald' },
+      { label: 'โดนกับดักแล้วยังแม่น', value: 'ได้ 2 เท่า', tone: 'gold' },
+      { label: 'พลาด 3 ขึ้นไป', value: 'เสียหน่วยละ 100 ฿', tone: 'crimson' },
     ],
   },
   'TIMEJINX:CHRONO_SUB3_FAST_FINGER': {
-    breadcrumb: 'กติกา · ห้อง 2 · รอบเก้าอี้',
+    breadcrumb: 'ห้อง 2 · รอบเก้าอี้',
     title: 'โรงหนังย้อนเวลา',
-    subtitle: 'รอบนี้: ออฟไลน์ วิ่งไปนั่งเก้าอี้ปี!',
-    krampusQuote: 'วิ่งไปนั่งเก้าอี้ปี ที่คิดว่าถูก!',
+    subtitle: 'วางมือถือซะ รอบนี้ข้าจะให้วิ่ง~',
+    krampusQuote: 'ใครขาสั้น ข้าขอโทษล่วงหน้านะ~',
     bgArt: MANOR_ASSETS.backgrounds.game2Cinema,
     bullets: [
-      'อ่านคำถามบนจอก่อน รอเลขปีบนเก้าอี้ทั้ง 10 ตัวปรากฏ',
-      'วิ่งไปนั่งเก้าอี้หน้าห้อง ทีมละ 1 ตัว (ซ้าย ➔ ขวา)',
-      'ห่างเกิน 2 ปี โดนหักปีละ 100 ฿',
+      'อ่านคำถามบนจอก่อน เดี๋ยวข้าเปิดเลขบนเก้าอี้ทั้ง 10 ตัวให้',
+      'คิดว่าคำตอบคือเลขไหน ส่งคนไปนั่งตัวนั้น ทีมละ 1 ตัว\nเก้าอี้หน้าห้องเรียงจากซ้ายไปขวาเหมือนบนจอ',
+      'พลาดไม่เกิน 2 ข้ายังจ่ายให้\nพลาดตั้งแต่ 3 ขึ้นไป ข้าริบหน่วยละ 100 ฿ แต่ไม่เกิน 1,000 ฿',
     ],
     bottomStrip: [
-      { label: 'ตรงเป๊ะ', value: '+1,000', tone: 'gold' },
-      { label: 'ห่างไม่เกิน 2 ปี', value: '+400', tone: 'emerald' },
-      { label: 'ห่าง 3 ปีขึ้นไป', value: '-100/ปี', tone: 'crimson' },
+      { label: 'ตรงเป๊ะ', value: 'ได้ 1,000 ฿', tone: 'gold' },
+      { label: 'พลาดไม่เกิน 2', value: 'ได้ 400 ฿', tone: 'emerald' },
+      { label: 'พลาด 3 ขึ้นไป', value: 'เสียหน่วยละ 100 ฿', tone: 'crimson' },
     ],
   },
   'QUIXORT:MAIN': {
@@ -177,7 +178,7 @@ const RoomVisualDiagram: React.FC<{
                 className="w-14 h-24 xl:w-[4.25rem] xl:h-32 rounded-t-full border-[3px] border-[#F6C76A] bg-gradient-to-b from-[#78350F] to-[#291708] flex flex-col items-center justify-center gap-1"
                 style={{ boxShadow: '0 0 22px rgba(246,199,106,0.65)' }}
               >
-                <span className="text-lg xl:text-2xl font-black text-[#F6C76A]">#{n}</span>
+                <span className="text-lg xl:text-2xl font-black text-[#F6C76A]">ที่ {n}</span>
                 <span className="text-xl xl:text-2xl">🔥</span>
               </div>
               <span className="text-xs xl:text-sm font-black text-[#F6C76A]">+200</span>
@@ -191,7 +192,7 @@ const RoomVisualDiagram: React.FC<{
               <span className="text-sm xl:text-base font-black text-[#FCA5A5]">กับดัก</span>
               <span className="text-xs xl:text-sm font-black text-[#FCA5A5]">-1 🔥</span>
             </div>
-            <span className="text-xs xl:text-sm font-black text-[#FCA5A5]">พลาด</span>
+            <span className="text-xs xl:text-sm font-black text-[#FCA5A5]">เสียไฟ</span>
           </div>
           <div className="flex flex-col items-center gap-1.5">
             <div className="w-14 h-24 xl:w-[4.25rem] xl:h-32 rounded-t-full border-[3px] border-[#8B6B47] bg-gradient-to-b from-[#3E2723] to-[#1C110E] flex flex-col items-center justify-center opacity-90">
@@ -204,9 +205,9 @@ const RoomVisualDiagram: React.FC<{
           className="text-lg xl:text-2xl font-black text-[#F6C76A] text-center leading-snug"
           style={{ textShadow: SHADOW }}
         >
-          🎯 เป้าหมาย 5 บาน (+200 • +1 🔥)
+          มีของดี 5 บาน
           <br />
-          vs กับดัก 7 บาน (-1 🔥)
+          กับดักอีก 7 บาน ระวังล่ะ~
         </div>
       </div>
     );
@@ -216,7 +217,7 @@ const RoomVisualDiagram: React.FC<{
     return (
       <div className="flex flex-col items-center gap-5 w-full">
         <div className="flex items-center justify-center gap-2 xl:gap-3">
-          {['#12', '#11', '#10', '#9', '...'].map((lbl, idx) =>
+          {['ที่ 12', 'ที่ 11', 'ที่ 10', 'ที่ 9', '...'].map((lbl, idx) =>
             lbl === '...' ? (
               <span key={idx} className="text-2xl xl:text-3xl font-black text-[#F6C76A]">
                 ➔ ...
@@ -228,7 +229,7 @@ const RoomVisualDiagram: React.FC<{
                 style={{ boxShadow: '0 0 22px rgba(246,199,106,0.6)' }}
               >
                 <span className="text-lg xl:text-xl font-black text-[#F6C76A]">{lbl}</span>
-                <span className="text-[11px] xl:text-xs font-bold text-[#6EE7B7]">เปิดค้าง</span>
+                <span className="text-[11px] xl:text-xs font-bold text-[#6EE7B7]">เปิดค้างไว้</span>
               </div>
             )
           )}
@@ -238,18 +239,18 @@ const RoomVisualDiagram: React.FC<{
               style={{ boxShadow: '0 0 20px rgba(239,68,68,0.6)' }}
             >
               <span className="text-xl xl:text-2xl">❌</span>
-              <span className="text-[11px] xl:text-xs font-black text-[#FCA5A5]">ผิดลำดับ</span>
+              <span className="text-[11px] xl:text-xs font-black text-[#FCA5A5]">ผิดบาน</span>
             </div>
-            <span className="text-xs xl:text-sm font-bold text-[#FCA5A5]">ประตูปิดกลับ</span>
+            <span className="text-xs xl:text-sm font-bold text-[#FCA5A5]">ข้าปิดคืน~</span>
           </div>
         </div>
         <div
           className="text-lg xl:text-2xl font-black text-[#FCA5A5] text-center leading-snug"
           style={{ textShadow: SHADOW }}
         >
-          💀 เล่นครบ 3 รอบ หรือเหลือประตู 2 บาน
+          ครบ 3 รอบ หรือเหลือ 2 บาน ก็จบ
           <br />
-          คบเพลิงหมด (0 🔥) = ตายทันที!
+          ไฟหมด... ตายทันที!
         </div>
       </div>
     );
@@ -328,9 +329,9 @@ const RoomVisualDiagram: React.FC<{
         </div>
 
         <div className="space-y-2.5 text-sm md:text-lg font-black" style={{ textShadow: SHADOW }}>
-          <div className="text-[#F6C76A]">💣 1 ลูก ➔ เลือกได้แค่ปีคู่/คี่</div>
-          <div className="text-[#FCA5A5]">💣💣 2 ลูก ➔ เลือกได้ทีละ 5 ปี</div>
-          <div className="text-[#FF6B7B]">💣💣💣 3 ลูก ➔ เลือกได้ทีละ 10 ปี</div>
+          <div className="text-[#F6C76A]">💣 โดน 1 ลูก ทายได้แค่เลขคู่หรือเลขคี่</div>
+          <div className="text-[#FCA5A5]">💣💣 โดน 2 ลูก ทายได้ทีละ 5</div>
+          <div className="text-[#FF6B7B]">💣💣💣 โดน 3 ลูก ทายได้ทีละ 10</div>
           <div className="pt-1 text-xs md:text-base font-bold text-[#7DD3FC]">
             🛡️ โล่ 1 ใบ กันกับดักได้ 1 ลูก
           </div>
@@ -570,7 +571,7 @@ export const PhaseBriefingModal: React.FC<PhaseBriefingModalProps> = ({
               className="flex items-start gap-3.5 text-xl md:text-2xl xl:text-[1.68rem] font-bold text-[#FFF6EA] leading-snug whitespace-pre-line"
             >
               <span className="text-[#F6C76A] text-2xl xl:text-3xl shrink-0 mt-0.5">◆</span>
-              <span>{b}</span>
+              <span>{phaseKey.startsWith('POLL_MINE:') ? getPollMineRuleText(b, round) : b}</span>
             </div>
           ))}
         </div>

@@ -12,6 +12,7 @@ import {
   Team,
   TeamId,
 } from '../types/game';
+import { getWheelPose, sampleMotion } from '../logic/spinMotion';
 import { soundFX } from '../utils/sound';
 import { KRAMPUS_SPRITES } from '../utils/krampusSprites';
 
@@ -106,18 +107,6 @@ function buildPieSlicePath(
   ].join(' ');
 }
 
-function easeOutCubic(t: number): number {
-  return 1 - Math.pow(1 - t, 3);
-}
-
-function easeOutQuint(t: number): number {
-  return 1 - Math.pow(1 - t, 5);
-}
-
-function easeInOutCubic(t: number): number {
-  return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-}
-
 /**
  * Computes the base rotation angle (in degrees) that places the center of `wedgeIndex`
  * directly under the top pointer (`0°` at 12 o'clock).
@@ -144,9 +133,8 @@ export const ChronoWheel12: React.FC<ChronoWheel12Props> = ({
   compact = false,
   isDemoOpen = false,
 }) => {
-  const wheelGroupRef = useRef<SVGGElement | null>(null);
-  const arrowGroupRef = useRef<SVGGElement | null>(null);
-  const containerRef = useRef<HTMLDivElement | null>(null);
+  const wheelLayerRef = useRef<HTMLDivElement | null>(null);
+  const arrowLayerRef = useRef<HTMLDivElement | null>(null);
 
   const [expandedWedgeSpanDeg, setExpandedWedgeSpanDeg] = useState<number>(30);
   const [settledSpin, setSettledSpin] = useState<ChronoSpinResult | null>(null);
@@ -154,12 +142,11 @@ export const ChronoWheel12: React.FC<ChronoWheel12Props> = ({
   const [isAnimating, setIsAnimating] = useState<boolean>(false);
 
   const animFrameRef = useRef<number | null>(null);
+  const layerAnimationsRef = useRef<Animation[]>([]);
   const overlayTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastAnimatedSpinIdRef = useRef<string | null>(null);
   const lastTickStepRef = useRef<number | null>(null);
   const lastExpandTickStepRef = useRef<number>(0);
-  const dropTriggeredRef = useRef<boolean>(false);
-  const [droppedSecondary, setDroppedSecondary] = useState<boolean>(false);
   const currentRotRef = useRef<number>(0);
   const currentArrowRef = useRef<number>(0);
   const onSettleSpinRef = useRef(onSettleSpin);
@@ -185,8 +172,26 @@ export const ChronoWheel12: React.FC<ChronoWheel12Props> = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [onTriggerSpin, currentTurnTeamId, isAnimating, spinStatus, isDemoOpen]);
 
+  const stopSpinMotion = () => {
+    if (animFrameRef.current) {
+      cancelAnimationFrame(animFrameRef.current);
+      animFrameRef.current = null;
+    }
+    layerAnimationsRef.current.forEach((a) => a.cancel());
+    layerAnimationsRef.current = [];
+  };
+
+  const placeLayers = (rot: number, arrow: number) => {
+    currentRotRef.current = rot;
+    currentArrowRef.current = arrow;
+    if (wheelLayerRef.current) wheelLayerRef.current.style.transform = `rotate(${rot}deg)`;
+    if (arrowLayerRef.current) arrowLayerRef.current.style.transform = `rotate(${arrow}deg)`;
+  };
+
   useEffect(() => {
     return () => {
+      stopSpinMotion();
+      lastAnimatedSpinIdRef.current = null;
       if (overlayTimerRef.current) {
         clearTimeout(overlayTimerRef.current);
         overlayTimerRef.current = null;
@@ -194,25 +199,18 @@ export const ChronoWheel12: React.FC<ChronoWheel12Props> = ({
     };
   }, []);
 
+  // Keyed on the spin id: every state sync brings a new `lastSpin` object, and restarting this
+  // effect for the same spin would freeze the wheel halfway.
+  const spinId = lastSpin?.spinId ?? null;
   useEffect(() => {
     if (!lastSpin) {
+      stopSpinMotion();
+      lastAnimatedSpinIdRef.current = null;
       setSettledSpin(null);
       setShowOverlayModal(false);
       setIsAnimating(false);
-      setDroppedSecondary(false);
       setExpandedWedgeSpanDeg(30);
-      currentArrowRef.current = 0;
-      if (wheelGroupRef.current) {
-        wheelGroupRef.current.setAttribute('transform', 'rotate(0 200 200)');
-      }
-      if (arrowGroupRef.current) {
-        arrowGroupRef.current.setAttribute('transform', 'rotate(0 200 200)');
-      }
-      if (containerRef.current) {
-        containerRef.current.style.transform = 'translate(0px, 0px)';
-        containerRef.current.style.filter = '';
-        containerRef.current.style.opacity = '1';
-      }
+      placeLayers(0, 0);
       return;
     }
 
@@ -221,241 +219,89 @@ export const ChronoWheel12: React.FC<ChronoWheel12Props> = ({
     }
     lastAnimatedSpinIdRef.current = lastSpin.spinId;
 
-    if (animFrameRef.current) {
-      cancelAnimationFrame(animFrameRef.current);
-      animFrameRef.current = null;
-    }
+    stopSpinMotion();
     if (overlayTimerRef.current) {
       clearTimeout(overlayTimerRef.current);
       overlayTimerRef.current = null;
     }
 
-    const { targetWedgeIndex, secondaryWedgeIndex, gachaEffect, lockedArrowDeg } = lastSpin;
+    const { targetWedgeIndex, gachaEffect, lockedArrowDeg } = lastSpin;
     setSettledSpin(null);
     setShowOverlayModal(false);
     setIsAnimating(true);
-    setDroppedSecondary(false);
-    dropTriggeredRef.current = false;
     setExpandedWedgeSpanDeg(30);
     lastTickStepRef.current = null;
     lastExpandTickStepRef.current = 0;
 
-    // Reset arrow to 12 o'clock only when a NEW team starts spinning
-    currentArrowRef.current = 0;
-    if (arrowGroupRef.current) {
-      arrowGroupRef.current.setAttribute('transform', 'rotate(0 200 200)');
-    }
-    if (containerRef.current) {
-      containerRef.current.style.transform = 'translate(0px, 0px)';
-      containerRef.current.style.filter = '';
-      containerRef.current.style.opacity = '1';
-    }
+    const from = {
+      rot: ((currentRotRef.current % 360) + 360) % 360,
+      arrow: currentArrowRef.current,
+    };
+    const target = getTargetRotationForWedge(targetWedgeIndex);
+    const totalDuration = lastSpin.durationMs || getGachaSpinDurationMs(gachaEffect);
+    const poseAt = (t: number) => getWheelPose(gachaEffect, t, from, target, lockedArrowDeg);
+
+    // The browser plays these keyframes off the main thread, so a state sync or a sound
+    // cannot make the wheel stutter.
+    const poses = sampleMotion(totalDuration, poseAt);
+    const play = (el: HTMLDivElement | null, key: 'rot' | 'arrow') =>
+      el?.animate(
+        poses.map((pose) => ({ transform: `rotate(${pose[key].toFixed(3)}deg)` })),
+        { duration: totalDuration, fill: 'forwards' }
+      );
+    const wheelAnimation = play(wheelLayerRef.current, 'rot');
+    const arrowAnimation = play(arrowLayerRef.current, 'arrow');
+    layerAnimationsRef.current = [wheelAnimation, arrowAnimation].filter(
+      (a): a is Animation => Boolean(a)
+    );
 
     const startTime = performance.now();
-    const baseTargetRot = getTargetRotationForWedge(targetWedgeIndex, 6);
-    const totalDuration = lastSpin.durationMs || getGachaSpinDurationMs(gachaEffect);
-
-    const animate = (now: number) => {
-      const elapsed = now - startTime;
+    const follow = (now: number) => {
+      const elapsed = Number(wheelAnimation?.currentTime ?? now - startTime);
       const t = Math.max(0, Math.min(1, elapsed / totalDuration));
+      const pose = poseAt(t);
 
-      let currentRot = baseTargetRot * easeOutCubic(t);
-      let currentArrow = 0;
-      let currentExpandSpan = 30;
-      let gx = 0;
-      let gy = 0;
-      let gyDrop = 0;
-      let gRotTilt = 0;
-      let gOpacity = 1;
-      let ghue = 0;
-
-      if (gachaEffect === 'FALSE_STOP_BOUNCE') {
-        const nearStopRot = baseTargetRot - 90; // stops 3 wedges short
-        if (t < 0.48) {
-          currentRot = nearStopRot * easeOutCubic(t / 0.48);
-        } else if (t < 0.64) {
-          const p = (t - 0.48) / 0.16;
-          currentRot = nearStopRot + 30 * easeOutCubic(p) + Math.sin(p * Math.PI) * 8;
-        } else if (t < 0.80) {
-          const p = (t - 0.64) / 0.16;
-          currentRot = nearStopRot + 30 + 30 * easeOutCubic(p) + Math.sin(p * Math.PI) * 7;
-        } else {
-          const p = (t - 0.80) / 0.20;
-          currentRot = nearStopRot + 60 + 30 * easeOutCubic(p) + Math.sin(p * Math.PI * 1.5) * (1 - p) * 6;
-        }
-      } else if (gachaEffect === 'BOUNCE') {
-        const overshootRot = baseTargetRot + 60;
-        if (t < 0.72) {
-          const p = t / 0.72;
-          currentRot = overshootRot * easeOutCubic(p);
-        } else {
-          const p = (t - 0.72) / 0.28;
-          const spring = Math.cos(p * Math.PI * 2.5) * Math.pow(1 - p, 1.65) * 60;
-          currentRot = baseTargetRot + spring;
-        }
-      } else if (gachaEffect === 'SLIDE') {
-        const earlyStopRot = baseTargetRot - 90;
-        if (t < 0.64) {
-          currentRot = earlyStopRot * easeOutCubic(t / 0.64);
-        } else if (t < 0.76) {
-          currentRot = earlyStopRot;
-        } else {
-          const p = (t - 0.76) / 0.24;
-          currentRot = earlyStopRot + 90 * easeInOutCubic(p);
-        }
-      } else if (gachaEffect === 'TEASE') {
-        const borderRot = baseTargetRot - 14.3;
-        if (t < 0.68) {
-          currentRot = borderRot * easeOutCubic(t / 0.68);
-        } else if (t < 0.85) {
-          const wobble = Math.sin(((t - 0.68) / 0.17) * Math.PI * 6) * 1.3;
-          currentRot = borderRot + wobble;
-        } else {
-          const p = (t - 0.85) / 0.15;
-          currentRot = borderRot + 14.3 * easeOutCubic(p);
-        }
-      } else if (gachaEffect === 'GLITCH') {
-        if (t < 0.65) {
-          currentRot = (baseTargetRot - 60) * easeOutCubic(t / 0.65);
-        } else if (t < 0.9) {
-          const stepIdx = Math.floor(((t - 0.65) / 0.25) * 9);
-          const glitchWedges = [-60, 30, -30, 60, -45, 15, -30, 30, 0];
-          currentRot = baseTargetRot + (glitchWedges[stepIdx] ?? 0);
-          gx = (stepIdx % 2 === 0 ? 1 : -1) * 5;
-          gy = (stepIdx % 3 === 0 ? -1 : 1) * 3;
-          ghue = (stepIdx * 55) % 360;
-        } else {
-          currentRot = baseTargetRot;
-        }
-      } else if (gachaEffect === 'FAKE_OUT') {
-        const fakeRot = baseTargetRot - 30;
-        if (t < 0.56) {
-          currentRot = fakeRot * easeOutCubic(t / 0.56);
-        } else if (t < 0.8) {
-          currentRot = fakeRot;
-        } else {
-          const p = (t - 0.8) / 0.2;
-          currentRot = fakeRot + 30 * easeOutCubic(p);
-        }
-      } else if (gachaEffect === 'ARROW_TROLL') {
-        // Wheel stops at target + arrowOffset, then the arrow spins to target and LOCKS there (never snaps back!)
-        const arrowDeg = lockedArrowDeg ?? 60;
-        const offsetWheelRot = baseTargetRot + arrowDeg;
-        if (t < 0.62) {
-          currentRot = offsetWheelRot * easeOutCubic(t / 0.62);
-          currentArrow = 0;
-        } else {
-          const p = (t - 0.62) / 0.38;
-          currentRot = offsetWheelRot;
-          currentArrow = arrowDeg * easeInOutCubic(p);
-        }
-      } else if (gachaEffect === 'ARROW_CHASE') {
-        if (t < 0.52) {
-          currentRot = baseTargetRot * easeOutCubic(t / 0.52);
-          currentArrow = 0;
-        } else if (t < 0.74) {
-          const p = (t - 0.52) / 0.22;
-          currentRot = baseTargetRot;
-          currentArrow = 120 * easeInOutCubic(p);
-        } else {
-          const p = (t - 0.74) / 0.26;
-          const eased = easeOutCubic(p);
-          currentArrow = 120 * (1 - eased);
-          currentRot = baseTargetRot + 360 * eased;
-        }
-      } else if (gachaEffect === 'WEDGE_EXPAND') {
-        const farDecoyOffsetDeg = 150;
-        const farStopRot = baseTargetRot - farDecoyOffsetDeg;
-        if (t < 0.55) {
-          currentRot = farStopRot * easeOutCubic(t / 0.55);
-          currentExpandSpan = 30;
-        } else if (t < 0.64) {
-          currentRot = farStopRot;
-          currentExpandSpan = 30;
-        } else {
-          const p = (t - 0.64) / 0.36;
-          const eased = easeInOutCubic(p);
-          currentRot = farStopRot + 45 * eased;
-          currentExpandSpan = 30 + 288 * eased;
-        }
-      }
-
-      // Direct 60fps SVG DOM transform mutation
-      currentRotRef.current = currentRot;
-      currentArrowRef.current = currentArrow;
-      if (wheelGroupRef.current) {
-        wheelGroupRef.current.setAttribute(
-          'transform',
-          `rotate(${currentRot.toFixed(2)} 200 200)`
-        );
-      }
-      if (arrowGroupRef.current) {
-        arrowGroupRef.current.setAttribute(
-          'transform',
-          `rotate(${currentArrow.toFixed(2)} 200 200)`
-        );
-      }
-      if (containerRef.current) {
-        containerRef.current.style.transform =
-          gx !== 0 || gy !== 0 || gyDrop !== 0 || gRotTilt !== 0
-            ? `translate(${gx}px, ${(gy + gyDrop).toFixed(1)}px) rotate(${gRotTilt.toFixed(1)}deg)`
-            : 'translate(0px, 0px)';
-        containerRef.current.style.opacity = String(gOpacity);
-        containerRef.current.style.filter = ghue !== 0 ? `hue-rotate(${ghue}deg)` : '';
-      }
-
-      if (gachaEffect === 'WEDGE_EXPAND' && t >= 0.64) {
-        setExpandedWedgeSpanDeg(currentExpandSpan);
-        const expandStep = Math.floor((currentExpandSpan - 30) / 22);
+      if (gachaEffect === 'WEDGE_EXPAND' && pose.span > 30) {
+        setExpandedWedgeSpanDeg(pose.span);
+        const expandStep = Math.floor((pose.span - 30) / 22);
         if (expandStep > lastExpandTickStepRef.current) {
           lastExpandTickStepRef.current = expandStep;
           soundFX.playWheelClack(0.35);
         }
       }
 
-      // Mechanical peg clack ("แตกๆๆๆ") every time a 30° wedge boundary crosses the pointer
-      const continuousBoundaryStep = Math.floor((currentRot - currentArrow) / 30);
+      // Peg clack every time a wedge boundary crosses the pointer
+      const boundaryStep = Math.floor((pose.rot - pose.arrow) / 30);
       if (lastTickStepRef.current === null) {
-        lastTickStepRef.current = continuousBoundaryStep;
-      } else if (continuousBoundaryStep !== lastTickStepRef.current && t < 0.99) {
-        lastTickStepRef.current = continuousBoundaryStep;
-        const speedFactor = Math.max(0.15, 1 - t);
-        soundFX.playWheelClack(speedFactor);
+        lastTickStepRef.current = boundaryStep;
+      } else if (boundaryStep !== lastTickStepRef.current && t < 0.99) {
+        lastTickStepRef.current = boundaryStep;
+        soundFX.playWheelClack(Math.max(0.15, 1 - t));
       }
 
       if (t < 1) {
-        animFrameRef.current = requestAnimationFrame(animate);
-      } else {
-        animFrameRef.current = null;
-        if (containerRef.current) {
-          containerRef.current.style.transform = 'translate(0px, 0px)';
-          containerRef.current.style.filter = '';
-          containerRef.current.style.opacity = '1';
-        }
-        setIsAnimating(false);
-        setSettledSpin(lastSpin);
-        setShowOverlayModal(true);
-        soundFX.playFanfare();
-        if (onSettleSpinRef.current) {
-          onSettleSpinRef.current();
-        }
-        // Auto-hide the temporary floating Result Pop-Up after 4.8s (also dismissible on click)
-        overlayTimerRef.current = setTimeout(() => {
-          setShowOverlayModal(false);
-          overlayTimerRef.current = null;
-        }, 4800);
+        animFrameRef.current = requestAnimationFrame(follow);
+        return;
       }
+
+      animFrameRef.current = null;
+      placeLayers(pose.rot, pose.arrow);
+      stopSpinMotion();
+      setIsAnimating(false);
+      setSettledSpin(lastSpin);
+      setShowOverlayModal(true);
+      soundFX.playFanfare();
+      onSettleSpinRef.current?.();
+      // Auto-hide the temporary floating Result Pop-Up after 4.8s (also dismissible on click)
+      overlayTimerRef.current = setTimeout(() => {
+        setShowOverlayModal(false);
+        overlayTimerRef.current = null;
+      }, 4800);
     };
 
-    animFrameRef.current = requestAnimationFrame(animate);
-
-    return () => {
-      if (animFrameRef.current) {
-        cancelAnimationFrame(animFrameRef.current);
-        animFrameRef.current = null;
-      }
-    };
-  }, [lastSpin]);
+    animFrameRef.current = requestAnimationFrame(follow);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [spinId]);
 
   // Compute dynamic start/end angles for all 12 wedges (supports WEDGE_EXPAND inflating targetWedgeIndex)
   const sliceAngles = useMemo(() => {
@@ -512,12 +358,12 @@ export const ChronoWheel12: React.FC<ChronoWheel12Props> = ({
   const settledWedgeIndex =
     settledSpin !== null
       ? settledSpin.targetWedgeIndex
-      : lastSpin && spinStatus === 'SETTLED'
+      : lastSpin && spinStatus === 'SETTLED' && !isAnimating
       ? lastSpin.targetWedgeIndex
       : null;
   const settledWedge =
     settledWedgeIndex !== null ? CHRONO_WHEEL_WEDGES[settledWedgeIndex] : null;
-  const activeResultSpin = settledSpin ?? (spinStatus === 'SETTLED' ? lastSpin : null);
+  const activeResultSpin = settledSpin ?? (spinStatus === 'SETTLED' && !isAnimating ? lastSpin : null);
   const settledTeam = activeResultSpin ? teams[activeResultSpin.teamId] : null;
   const turnTeam = currentTurnTeamId ? teams[currentTurnTeamId] : null;
   const isWheelBusy = isAnimating || spinStatus === 'SPINNING' || isDemoOpen;
@@ -541,7 +387,7 @@ export const ChronoWheel12: React.FC<ChronoWheel12Props> = ({
               <span className="text-[#F6C76A]">
                 {getDisplayTeamLabel(turnTeam)}
               </span>{' '}
-              กำลังหมุนวงล้อ
+              หมุนวงล้อ
             </span>
           </div>
           {onTriggerSpin && (
@@ -555,9 +401,9 @@ export const ChronoWheel12: React.FC<ChronoWheel12Props> = ({
               className="px-5 py-2 rounded-xl border-2 bg-[#F2BC4D] hover:bg-[#F7CF73] text-[#1E1410] border-[#FFF3D6] font-black text-sm md:text-base transition active:scale-95 cursor-pointer disabled:opacity-40 shadow-lg"
             >
               {isDemoOpen
-                ? '📖 รอปิดหน้าอธิบายผลสล็อต...'
+                ? '📖 ปิดหน้ากติกาก่อน'
                 : isWheelBusy
-                ? '🎡 กำลังหมุน...'
+                ? '🎡 หมุนอยู่...'
                 : '🎡 หมุนวงล้อ (Space)'}
             </button>
           )}
@@ -571,7 +417,7 @@ export const ChronoWheel12: React.FC<ChronoWheel12Props> = ({
         <div className="flex flex-wrap items-end justify-between w-full gap-3 pl-1">
           <div>
             <div className="text-xs md:text-sm font-bold tracking-wide text-[#E7BE6A]">
-              ห้อง 2 · พาร์ทที่ 2
+              ห้อง 2 · รอบกับดัก
             </div>
             <h2 className="text-3xl md:text-4xl lg:text-[42px] font-black text-[#FFF8EE] leading-tight tracking-tight drop-shadow-[0_2px_10px_rgba(0,0,0,0.65)]">
               วงล้อกับดัก
@@ -582,7 +428,6 @@ export const ChronoWheel12: React.FC<ChronoWheel12Props> = ({
       {/* 12-Slice Dark Gothic Storybook Wheel SVG + Free-Standing Krampus Cutout Beside Wheel */}
         <div className="relative flex items-end justify-center gap-2 max-w-full">
         <div
-          ref={containerRef}
           className={`relative ${wheelViewportClass} shrink-0 flex items-center justify-center`}
         >
           <svg
@@ -614,12 +459,11 @@ export const ChronoWheel12: React.FC<ChronoWheel12Props> = ({
               stroke="#C89D54"
               strokeWidth="2"
             />
+          </svg>
 
-            {/* Rotating 12-Slice Pie Group (Driven directly by 60fps rAF ref) */}
-            <g
-              ref={wheelGroupRef}
-              transform={`rotate(${currentRotRef.current.toFixed(2)} 200 200)`}
-            >
+          {/* The wheel and the pointer each get their own layer, so a spin only moves finished pictures */}
+          <div ref={wheelLayerRef} className="absolute inset-0 will-change-transform">
+            <svg viewBox="0 0 400 400" className="w-full h-full overflow-visible">
               {sliceAngles.map(({ wedge, startDeg, endDeg, midDeg }) => {
                 const palette = WHEEL_SLICE_PALETTE[wedge.index % 3];
                 const isSettledWinner =
@@ -733,8 +577,10 @@ export const ChronoWheel12: React.FC<ChronoWheel12Props> = ({
                   />
                 );
               })}
-            </g>
+            </svg>
+          </div>
 
+          <svg viewBox="0 0 400 400" className="absolute inset-0 w-full h-full overflow-visible">
             {/* Center Hub Emblem (Ornate Antique Brass Medallion — Krampus stands free outside wheel) */}
             <circle
               cx="200"
@@ -763,12 +609,11 @@ export const ChronoWheel12: React.FC<ChronoWheel12Props> = ({
             >
               ✦
             </text>
+          </svg>
 
-            {/* Top Golden Pointer Triangle */}
-            <g
-              ref={arrowGroupRef}
-              transform={`rotate(${currentArrowRef.current.toFixed(2)} 200 200)`}
-            >
+          {/* Top Golden Pointer Triangle */}
+          <div ref={arrowLayerRef} className="absolute inset-0 will-change-transform">
+            <svg viewBox="0 0 400 400" className="w-full h-full overflow-visible">
               <polygon
                 points="200,32 184,-2 216,-2"
                 fill="#F4C353"
@@ -776,8 +621,8 @@ export const ChronoWheel12: React.FC<ChronoWheel12Props> = ({
                 strokeWidth="2.5"
                 strokeLinejoin="round"
               />
-            </g>
-          </svg>
+            </svg>
+          </div>
         </div>
 
         {/* Free-Standing Krampus Illustration Outside the Wheel (No Circular Border or Crop — Requirement #2) */}
@@ -809,45 +654,44 @@ export const ChronoWheel12: React.FC<ChronoWheel12Props> = ({
                     <span style={{ color: TEAM_MASCOT_MAP[turnTeam.id].color }}>
                       {getDisplayTeamLabel(turnTeam)}
                     </span>{' '}
-                    กำลังหมุนวงล้อ...
+                    หมุนอยู่...
                   </>
                 ) : settledTeam && settledWedge ? (
                   <>
                     <span style={{ color: TEAM_MASCOT_MAP[settledTeam.id].color }}>
                       {getDisplayTeamLabel(settledTeam)}
                     </span>{' '}
-                    หมุนได้ช่อง
-                    {droppedSecondary ? ' 💥 เปลี่ยนผล!' : ''}
+                    หมุนได้
                   </>
                 ) : turnTeam ? (
                   <>
-                    คิวหมุนของ{' '}
+                    ตาของ{' '}
                     <span style={{ color: TEAM_MASCOT_MAP[turnTeam.id].color }}>
                       {getDisplayTeamLabel(turnTeam)}
                     </span>
                   </>
                 ) : (
-                  <span className="text-emerald-300">หมุนครบทั้ง 4 ทีมแล้ว!</span>
+                  <span className="text-emerald-300">หมุนครบทุกทีมแล้ว!</span>
                 )}
               </div>
 
               <div className="text-2xl md:text-4xl font-black text-[#F6C76A] leading-tight truncate drop-shadow-[0_2px_6px_rgba(0,0,0,0.6)]">
                 {isWheelBusy
-                  ? 'ลุ้นผลวงล้อ...'
+                  ? 'จะได้อะไรน้า~'
                   : settledWedge
                   ? settledWedge.name.replace(/\s*\(.*?\)/g, '')
                   : turnTeam
-                  ? 'พร้อมหมุนวงล้อ'
-                  : 'เตรียมเข้าสู่ขั้นถัดไป'}
+                  ? 'ดวงดีไหมนะ~'
+                  : 'ได้ของครบแล้ว ใช้ให้คุ้มล่ะ'}
               </div>
 
               {settledWedge && !isWheelBusy ? (
                 <div className="text-sm md:text-base font-bold text-[#E5D5C5]">
-                  🔐 เสบียงถูกส่งเข้ามือถือทีมแบบส่วนตัวแล้ว (ดูได้เฉพาะบน /play)
+                  ของเข้ากระเป๋าแล้ว ใช้ได้ทั้ง 3 ข้อเลย
                 </div>
               ) : (
                 <div className="text-sm md:text-base text-[#CBB8A6]">
-                  กดปุ่มหมุนหรือกด Space เพื่อเสี่ยงโชคเสบียง
+                  หมุนได้ครั้งเดียว ใช้ให้พอทั้ง 3 ข้อนะ
                 </div>
               )}
             </div>
@@ -928,7 +772,7 @@ export const ChronoWheel12: React.FC<ChronoWheel12Props> = ({
               <ShieldSvgIcon className="w-6 h-6" />
               <div>
                 <span className="font-black text-[#60A5FA]">โล่</span>{' '}
-                <span className="text-[#E5D5C5]">กันกับดักที่โดนปา</span>
+                <span className="text-[#E5D5C5]">กันได้ใบละ 1 ลูก</span>
               </div>
             </div>
           </div>
@@ -941,7 +785,7 @@ export const ChronoWheel12: React.FC<ChronoWheel12Props> = ({
         <div
           onClick={() => setShowOverlayModal(false)}
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/78 backdrop-blur-sm p-4 md:p-8 cursor-pointer"
-          title="คลิกเพื่อปิดหน้าต่างผลลัพธ์"
+          title="แตะเพื่อปิด"
         >
           <div
             onClick={(e) => e.stopPropagation()}
@@ -958,8 +802,7 @@ export const ChronoWheel12: React.FC<ChronoWheel12Props> = ({
                 className="text-xl md:text-2xl font-black tracking-wide"
                 style={{ color: TEAM_MASCOT_MAP[settledTeam.id].color }}
               >
-                {getDisplayTeamLabel(settledTeam)} หมุนวงล้อได้
-                {droppedSecondary ? ' · 💥 เปลี่ยนผล!' : ''}
+                {getDisplayTeamLabel(settledTeam)} หมุนได้
               </div>
             </div>
 
@@ -986,8 +829,10 @@ export const ChronoWheel12: React.FC<ChronoWheel12Props> = ({
             {/* 3. Single Clean Cream Parchment Description Card (#F3E8D2 / #1E1610) — Zero Duplicate Crimson Box */}
             <div className="rounded-2xl bg-[#F3E8D2] text-[#1E1610] border-2 border-[#C89D54] px-6 py-4 text-lg md:text-2xl font-extrabold leading-relaxed shadow-inner">
               {settledWedge.traps === 0 && settledWedge.shields === 0
-                ? 'รอบนี้ไม่ได้รับเสบียงเพิ่มเติม (0 ระเบิด · 0 โล่) — เตรียมลุ้นต่อในรอบหน้า!'
-                : `ได้รับระเบิด ${settledWedge.traps} ลูก และโล่ป้องกัน ${settledWedge.shields} ใบ — เติมเข้าคลังเสบียงของ ${getDisplayTeamLabel(settledTeam)} แล้ว!`}
+                ? 'มือเปล่า! กับดักก็ไม่มี โล่ก็ไม่ได้ น่าสงสารจัง~'
+                : settledWedge.shields === 0
+                ? `ได้กับดัก ${settledWedge.traps} ลูก แต่ไม่มีโล่สักใบ ระวังตัวด้วยล่ะ~`
+                : `ได้กับดัก ${settledWedge.traps} ลูก กับโล่ ${settledWedge.shields} ใบ ใช้ให้พอทั้ง 3 ข้อนะ`}
             </div>
           </div>
         </div>

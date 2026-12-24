@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { getPollMineTargetText } from '../logic/pollMine';
 import confetti from 'canvas-confetti';
 import {
   Crown,
@@ -61,7 +62,7 @@ import { MansionDoorDisplayCard } from '../components/MansionDoorCard';
 import { PollMineDoorRevealOverlay } from '../components/PollMineDoorRevealOverlay';
 import { Game1BottomMascotHud, Game1SummaryStage } from '../components/Game1TeamStageHud';
 import { URGENT_THRESHOLD_SEC } from '../logic/syncLogic';
-import { getPollMineTargetRange } from '../logic/pollMine';
+import { getPollMineTargetRange, isPollMineWaitMode } from '../logic/pollMine';
 import { ChronoWheel12 } from '../components/ChronoWheel12';
 import { ChronoBrutalEventSlotMachine } from '../components/ChronoBrutalEventSlotMachine';
 import { Game2CinemaDisplay } from '../components/Game2CinemaDisplay';
@@ -1018,7 +1019,7 @@ export const ProjectorDisplay: React.FC = () => {
                   textShadow: '0 4px 0 rgba(13,11,22,0.95), 0 10px 28px rgba(0,0,0,0.9)',
                 }}
               >
-                THE KRAMPUS EVE · ลงทะเบียน 4 กลุ่ม
+                THE KRAMPUS EVE · ใครกล้าเข้ามาบ้าง?
               </h1>
             </div>
 
@@ -1075,7 +1076,7 @@ export const ProjectorDisplay: React.FC = () => {
                               : 'bg-amber-500/15 text-[#FDE68A] ring-1 ring-amber-400/40'
                           }`}
                         >
-                          {isRegistered ? '✅ ยืนยันแล้ว' : 'รอลงทะเบียน'}
+                          {isRegistered ? '✅ มาแล้ว' : 'ยังไม่มา'}
                         </span>
                       </div>
 
@@ -1086,7 +1087,7 @@ export const ProjectorDisplay: React.FC = () => {
                         />
                         <div className="min-w-0 flex-1">
                           <div className="font-manor-display text-lg font-bold leading-snug text-[#F8FAFC] break-words line-clamp-2">
-                            {isRegistered ? team.name : 'รอตั้งชื่อทีม...'}
+                            {isRegistered ? team.name : 'ชื่ออะไรล่ะ? บอกข้าสิ~'}
                           </div>
                         </div>
                       </div>
@@ -1095,7 +1096,7 @@ export const ProjectorDisplay: React.FC = () => {
                     {team.subGm?.name && (
                       <div className="shrink-0 mx-3 mt-2 px-3 py-1.5 rounded-xl bg-amber-500/12 border border-amber-400/35 flex items-center justify-between gap-2">
                         <span className="text-xs font-black text-[#F6C76A] shrink-0">
-                          🛡️ หัวหน้าทีม (Sub-GM)
+                          🛡️ หัวหน้าทีม
                         </span>
                         <span className="text-sm font-black text-[#FFF6EA] truncate">
                           {team.subGm.name}
@@ -1158,7 +1159,7 @@ export const ProjectorDisplay: React.FC = () => {
             {/* Compact Bottom Footer */}
             <div className="relative z-10 pt-1 text-center shrink-0">
               <span className="inline-block px-5 py-1.5 rounded-full bg-[#161322]/90 ring-1 ring-white/15 text-xs font-semibold text-[#CBD5E1]">
-                สแกน QR เข้าหน้า /play เพื่อตรวจสอบรายชื่อสมาชิกและกดยืนยันทีม • หลังเริ่มเกม 1 ชื่อทีมและสมาชิกจะถูกล็อก
+                สแกน QR แล้วบอกชื่อทีมของพวกเจ้ามา · เข้าประตูไปแล้ว ข้าไม่ให้เปลี่ยนชื่อนะ~
               </span>
             </div>
           </div>
@@ -1247,7 +1248,7 @@ export const ProjectorDisplay: React.FC = () => {
             >
               {round.status === 'IDLE' && round.questionPreviewOpen && (
                 <div className="inline-flex items-center gap-2 rounded-full bg-[#F6C76A] text-[#2B2238] font-mono font-black px-4 py-1 text-xs md:text-sm mb-2 mr-2">
-                  <span>👁️ เปิดคำถาม (ยังไม่เริ่มจับเวลา)</span>
+                  <span>👁️ อ่านโจทย์ไปก่อน ข้ายังไม่จับเวลา~</span>
                 </div>
               )}
               {round.subtitle && (
@@ -1291,6 +1292,9 @@ export const ProjectorDisplay: React.FC = () => {
             isSnakeSub && round.status === 'ACTIVE' && snakeIdx < snakeOrder.length
               ? snakeOrder[snakeIdx]
               : null;
+          // Wait mode: every team has picked and the doors are still closed
+          const isWaitingForReveal =
+            isPollMineWaitMode(round) && round.pollMineTurnPhase === 'AWAITING_NEXT_TURN';
 
           // Live Auction Leader
           let liveTopBid = 0;
@@ -1316,7 +1320,7 @@ export const ProjectorDisplay: React.FC = () => {
                   </span>
                   {round.status === 'IDLE' && round.questionPreviewOpen && (
                     <span className="px-3 py-0.5 rounded-full bg-[#F6C76A] text-[#2B2238] font-mono font-black text-xs">
-                      👁️ เปิดโจทย์แล้ว • รอ Admin กดเริ่มจับเวลา
+                      👁️ อ่านโจทย์ไปก่อน ข้ายังไม่จับเวลา~
                     </span>
                   )}
                 </div>
@@ -1329,8 +1333,8 @@ export const ProjectorDisplay: React.FC = () => {
                 )}
                 <p className="text-xs md:text-base font-bold text-[#E6D8C6]">
                   {round.pollMineTrapExhausted
-                    ? '💥 หลบคำตอบหมด! (เปิดครบ 7 กับดัก ➔ ทุกทีม -200 ฿)'
-                    : `หา 5 เป้าหมาย (#${safeMin}–#${safeMax}) +200 ฿, +1 🔥 · พลาด -1 🔥 · คิดตาละ ${round.durationSeconds} วิ`}
+                    ? '💥 โดนกับดักครบ 7 บาน! ข้าริบทีมละ 200 ฿'
+                    : `${getPollMineTargetText(subRound)} · ข้าให้คิดตาละ ${round.durationSeconds} วิ`}
                 </p>
               </div>
 
@@ -1340,17 +1344,21 @@ export const ProjectorDisplay: React.FC = () => {
                     <div className="text-[11px] font-bold text-[#CDBFB0]">
                       คิว {Math.min(snakeIdx + 1, snakeOrder.length)}/{snakeOrder.length}
                     </div>
-                    {currentTurnTid ? (
+                    {isWaitingForReveal ? (
+                      <div className="font-manor-display font-bold text-lg md:text-2xl text-[#F6C76A]">
+                        เลือกครบแล้ว รอข้าเปิด~
+                      </div>
+                    ) : currentTurnTid ? (
                       <div className="font-manor-display font-bold text-lg md:text-2xl text-[#6EE7B7]">
                         ตาของ {getDisplayTeamLabel(teams[currentTurnTid])}
                       </div>
                     ) : round.status === 'IDLE' ? (
                       <div className="font-manor-display font-bold text-base text-[#F6C76A]">
-                        รอเริ่มคิวแรก...
+                        ใครจะเปิดก่อนนะ~
                       </div>
                     ) : (
                       <div className="font-manor-display font-bold text-base text-[#F6C76A]">
-                        ✅ จบข้อนี้แล้ว
+                        ✅ จบข้อแล้ว
                       </div>
                     )}
                   </div>
@@ -1581,7 +1589,7 @@ export const ProjectorDisplay: React.FC = () => {
             {/* Persistent 4-Team Full-Body Mascot Foreground HUD */}
             <Game1BottomMascotHud
               teams={teams}
-              activeTeamId={currentTurnTid}
+              activeTeamId={isWaitingForReveal ? null : currentTurnTid}
               eliminatedTeams={round.pollMineEliminatedTeams}
               compact
             />
@@ -2430,18 +2438,18 @@ export const ProjectorDisplay: React.FC = () => {
                     <div className="pointer-events-none absolute inset-y-0 left-0 w-[4vw] max-w-[72px] bg-[#4B0C16] border-r-2 border-[#C89D54]/45" />
                     <div className="pointer-events-none absolute inset-y-0 right-0 w-[4vw] max-w-[72px] bg-[#4B0C16] border-l-2 border-[#C89D54]/45" />
                     <span className="px-6 py-1.5 rounded-full bg-rose-950/90 border-2 border-rose-400/75 text-rose-200 font-black text-lg md:text-xl tracking-wide shadow-lg">
-                      ⚠️ เตรียมเข้าสู่เฟส 2.2.3 · ปากับดัก &amp; ยกโล่
+                      เดี๋ยวได้ปากันแล้ว~
                     </span>
                     <h2
                       className="font-manor-display font-black text-4xl md:text-6xl xl:text-7xl text-[#FFE28A] leading-tight max-w-5xl"
                       style={{ textShadow: '0 4px 24px rgba(246,199,106,0.5)' }}
                     >
-                      💣 ระวังระเบิดลงหัว! เตรียมเลือกเป้าหมายบนมือถือ
+                      เล็งไว้หรือยัง ว่าจะปาใส่ใคร?
                     </h2>
                     {activeEv && (
                       <div className="inline-flex items-center gap-2.5 px-5 py-2 rounded-2xl bg-amber-950/75 border border-amber-400/60 text-amber-200 text-lg md:text-xl font-black">
                         <span>{activeEv.icon}</span>
-                        <span>อีเวนต์รอบนี้: {activeEv.title.replace(/^\d+\.\s*/, '')} — {activeEv.ruleSummary}</span>
+                        <span>{activeEv.title}: {activeEv.ruleSummary}</span>
                       </div>
                     )}
                     <div className="flex items-center justify-center gap-4 pt-2">
@@ -2452,10 +2460,10 @@ export const ProjectorDisplay: React.FC = () => {
                       />
                       <div className="text-left space-y-1">
                         <p className="text-xl md:text-2xl font-bold text-[#F3E8D2]">
-                          เตรียมเล็งเป้าหมายปาระเบิด 💣 และกดยกโล่ 🛡️ (25 วินาที)
+                          จะปาหรือจะยกโล่ ตกลงกันให้ดี เวลามีไม่มากนะ
                         </p>
                         <div className="text-base md:text-lg font-semibold text-[#CBD5E1]">
-                          ⏳ รอ Admin กดเข้าสู่เฟสปาระเบิด 2.2.3...
+                          เดี๋ยวข้าให้สัญญาณ แล้วกดบนมือถือได้เลย
                         </div>
                       </div>
                     </div>
@@ -2487,19 +2495,19 @@ export const ProjectorDisplay: React.FC = () => {
                 {/* Crimson Velvet Marquee Top Trim */}
                 <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 rounded-2xl bg-gradient-to-r from-[#4A0E17] via-[#661420] to-[#4A0E17] border-2 border-[#C89D54]/80">
                   <span className="font-manor-display font-black text-sm md:text-base text-[#F6C76A]">
-                    🎬 ห้อง 2 · โรงหนังย้อนเวลา —{' '}
+                    🎬 ห้อง 2 ·{' '}
                     {chronoSub === 'CHRONO_SUB1_CLASSIC'
-                      ? 'พาร์ทที่ 1 · คลาสสิก'
+                      ? 'รอบแรก'
                       : chronoSub === 'CHRONO_SUB2_TRAP'
                       ? chronoPhase === 'TRAP_PLACEMENT' ||
                         chronoPhase === 'GAME2_2_TACTICAL_ALLOCATE'
-                        ? 'พาร์ทที่ 2 · วางระเบิด & ยกโล่'
-                        : 'พาร์ทที่ 2 · ทายปีฝ่ากับดัก'
-                      : 'พาร์ทที่ 3 · เก้าอี้ดนตรีทายปี'}
+                        ? 'รอบกับดัก · ปาใส่กันเลย!'
+                        : 'รอบกับดัก · ทายให้แม่นล่ะ~'
+                      : 'รอบเก้าอี้'}
                   </span>
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="px-3 py-0.5 rounded-full bg-[#120D0D] text-[#F6C76A] font-mono font-bold text-xs border border-[#C89D54]/70">
-                      ช่วงปี: {unitLabel} {minY} – {maxY}
+                      {unitLabel} {minY} ถึง {maxY}
                     </span>
                     {chronoSub === 'CHRONO_SUB2_TRAP' && activeBrutalEvent && (
                       <span className="px-3 py-0.5 rounded-full bg-[#F3E8D2] text-[#4A0E17] font-black text-xs border border-[#C89D54]">
@@ -2530,17 +2538,17 @@ export const ProjectorDisplay: React.FC = () => {
                 chronoPhase === 'GAME2_2_TACTICAL_ALLOCATE') ? (
                 <div className="text-center py-2">
                   <div className="text-3xl md:text-5xl font-black text-amber-300">
-                    💣 เลือกปาระเบิดใส่คู่แข่ง & 🛡️ ยกโล่ป้องกันตัว!
+                    จะปาใส่ใคร จะยกโล่กี่ใบ?
                   </div>
                   <div className="text-sm md:text-base text-slate-200 mt-1">
-                    1 ลูก = 🔒 ล็อกเฉพาะเลขคู่หรือเลขคี่ • 2 ลูก = ทีละ 5 ปี (หาร 5 ลงตัว) • 3+ ลูก = ทีละ 10 ปี (หาร 10 ลงตัว)
+                    โดน 1 ลูกทายได้แค่เลขคู่หรือเลขคี่ 2 ลูกทายได้ทีละ 5 โดน 3 ลูกขึ้นไปทายได้ทีละ 10
                   </div>
                 </div>
               ) : chronoSub === 'CHRONO_SUB2_TRAP' &&
                 chronoPhase === 'GAME2_2_TACTICAL_REVEAL' ? (
                 <div className="text-center py-3 space-y-2 w-full max-w-4xl">
                   <div className="text-3xl md:text-5xl font-black text-amber-300">
-                    💥 สรุปผลระเบิดเวลา & โล่ป้องกัน!
+                    ใครโดนบ้างน้า~
                   </div>
                   {round.chronoEventLogs && round.chronoEventLogs.length > 0 && (
                     <div className="rounded-2xl bg-red-950/80 border-2 border-red-400 p-3 text-base md:text-xl font-black text-amber-200 space-y-1">
@@ -2738,16 +2746,16 @@ export const ProjectorDisplay: React.FC = () => {
               <aside className="hidden xl:flex w-72 shrink-0 flex-col gap-3 rounded-[2rem] bg-[#1A1112] border-2 border-[#C89D54] p-4 text-[#F3E8D2] shadow-xl">
                 <div className="rounded-xl bg-[#4A0E17] border border-[#C89D54] px-3.5 py-2.5">
                   <div className="text-[11px] font-black uppercase tracking-wider text-[#E7BE6A]">
-                    ตำแหน่งปัจจุบัน
+                    ตอนนี้อยู่ที่
                   </div>
                   <div className="font-manor-display text-lg font-black text-[#F3E8D2] mt-0.5">
-                    เกมที่ 2 · พาร์ทที่{' '}
+                    ห้อง 2 ·{' '}
                     {chronoSub === 'CHRONO_SUB1_CLASSIC'
-                      ? 1
+                      ? 'รอบแรก'
                       : chronoSub === 'CHRONO_SUB2_TRAP'
-                      ? 2
-                      : 3}{' '}
-                    · ข้อที่ {(() => {
+                      ? 'รอบกับดัก'
+                      : 'รอบเก้าอี้'}{' '}
+                    ข้อ {(() => {
                       const m = String(round.presetId || round.id || '').match(/(\d+)/);
                       const num = m ? parseInt(m[1], 10) : 1;
                       return ((num - 1) % 3) + 1;
@@ -2757,7 +2765,7 @@ export const ProjectorDisplay: React.FC = () => {
 
                 <div className="rounded-xl bg-[#120D0D]/80 border border-[#C89D54]/40 p-3 space-y-2">
                   <div className="text-xs font-black text-[#E7BE6A] uppercase tracking-wider">
-                    สถานะทีม (Team 1–4)
+                    ใครตอบแล้วบ้าง
                   </div>
                   <div className="space-y-1.5">
                     {TEAM_ORDER.map((tid) => {
@@ -2776,7 +2784,7 @@ export const ProjectorDisplay: React.FC = () => {
                             {t.icon} {getDisplayTeamLabel(t, tid)}
                           </span>
                           <span className="shrink-0 font-mono">
-                            {hasSub ? '✅ ส่งแล้ว' : '⏳ รอตอบ'}
+                            {hasSub ? '✅ ตอบแล้ว' : '⏳ ยังคิดอยู่'}
                           </span>
                         </div>
                       );
@@ -2786,16 +2794,16 @@ export const ProjectorDisplay: React.FC = () => {
 
                 <div className="mt-auto rounded-xl bg-[#F3E8D2] text-[#1E1610] border-2 border-[#C89D54] p-3 space-y-1">
                   <div className="text-[11px] font-black uppercase text-[#4A0E17]">
-                    เฟส &amp; กติกาพิเศษ
+                    ตอนนี้
                   </div>
                   <div className="text-xs font-black">
                     {round.status === 'ACTIVE'
-                      ? '🟢 กำลังเปิดรับคำตอบ'
+                      ? '🟢 ตอบได้เลย!'
                       : round.status === 'REVEALED'
-                      ? '✨ เฉลยแล้ว'
+                      ? '✨ เฉลยแล้ว~'
                       : round.questionPreviewOpen
-                      ? '👁️ เปิดโจทย์ (ยังไม่จับเวลา)'
-                      : '🟡 เตรียมความพร้อม'}
+                      ? '👁️ อ่านโจทย์ไปก่อน'
+                      : '🟡 เดี๋ยวเริ่มแล้วนะ'}
                   </div>
                   {activeBrutalEvent && (
                     <div className="pt-1 border-t border-[#C89D54]/50 text-xs font-extrabold text-[#7A1422]">
@@ -2870,12 +2878,12 @@ export const ProjectorDisplay: React.FC = () => {
                           <div>
                             <div className="text-xs font-bold text-amber-300">{spunWedge.name}</div>
                             <div className="text-xs font-bold text-emerald-300 mt-0.5">
-                              ✅ รับเสบียงส่วนตัวแล้ว
+                              ✅ ของเข้ากระเป๋าแล้ว
                             </div>
                           </div>
                         ) : (
                           <div className="text-sm font-bold text-slate-300 py-2">
-                            {currentSpinTid === tid ? '🎡 กำลังหมุนกงล้อ...' : '⏳ รอคิวหมุนกงล้อ'}
+                            {currentSpinTid === tid ? '🎡 หมุนอยู่...' : '⏳ รอหมุน'}
                           </div>
                         )}
                       </div>
@@ -2887,17 +2895,16 @@ export const ProjectorDisplay: React.FC = () => {
                       <div className="my-2 p-3 rounded-2xl bg-black/60 border border-white/10 text-center space-y-1.5">
                         {chronoPhase === 'GAME2_2_TACTICAL_REVEAL' ? (
                           <div className="text-sm font-black text-red-300">
-                            โดนปา {trapsRecv} 💣 − โล่ {shield} 🛡️ = สุทธิ {netTraps} ลูก (
+                            โดนปา {trapsRecv} ลูก ยกโล่ {shield} ใบ{' '}
                             {netTraps === 0
-                              ? 'Step 1 ปี'
+                              ? 'รอด!'
                               : netTraps === 1
-                              ? 'บังคับคู่/คี่'
-                              : `Step ${step} ปี`}
-                            )
+                              ? 'ทายได้แค่เลขคู่หรือเลขคี่'
+                              : `ทายได้ทีละ ${step}`}
                           </div>
                         ) : (
                           <div className="text-xs font-bold text-emerald-300">
-                            {sub ? '✓ ล็อกแผนรบแล้ว' : '⏳ กำลังจัดสรรระเบิด & โล่ (ข้อมูลลับบน /play)'}
+                            {sub ? '✓ เลือกแล้ว' : '⏳ แอบวางแผนอยู่...'}
                           </div>
                         )}
                       </div>
@@ -3773,7 +3780,7 @@ export const ProjectorDisplay: React.FC = () => {
           <div className="relative z-10 flex items-start justify-between gap-6">
             <div style={{ textShadow: '0 4px 18px rgba(0,0,0,0.95)' }}>
               <div className="text-lg md:text-2xl font-extrabold text-[#C89D54]">
-                ☕ INTERMISSION · คืนคริสต์มาสอีฟ
+                ☕ คืนคริสต์มาสอีฟ
               </div>
               <h1
                 className="mt-2 font-black text-[#FFF6EA]"
@@ -3782,15 +3789,15 @@ export const ProjectorDisplay: React.FC = () => {
                   fontSize: 'clamp(2.8rem, 5.2vw, 6rem)',
                 }}
               >
-                พักเบรกสักครู่
+                ข้าขอพักแป๊บ~
               </h1>
               <p className="mt-2 text-xl md:text-2xl font-bold text-[#F3E8D2]/90">
-                รอแอดมินกลับมาเริ่มเกมต่อ · คะแนนและทรัพยากรของทุกทีมถูกพักไว้ปลอดภัยแล้ว
+                เงินของพวกเจ้ายังอยู่ครบ ข้าไม่แตะหรอก... มั้งนะ
               </p>
             </div>
             <div className="flex flex-col items-end gap-2 shrink-0">
               <div className="text-base md:text-xl font-black text-[#F6C76A] -rotate-2">
-                &ldquo;ไปเข้าห้องน้ำให้เรียบร้อย เดี๋ยวกลับมาลุยต่อ~&rdquo;
+                &ldquo;ไปเข้าห้องน้ำซะ เดี๋ยวกลับมาวิ่งหนีข้าต่อ~&rdquo;
               </div>
               <img
                 src={KRAMPUS_SPRITES.lantern}

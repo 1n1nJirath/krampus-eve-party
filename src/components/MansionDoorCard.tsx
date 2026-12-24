@@ -214,7 +214,7 @@ export const MansionDoorDisplayCard: React.FC<MansionDoorDisplayProps> = ({
                     textShadow: '0 3px 12px rgba(0,0,0,0.75)',
                   }}
                 >
-                  #{rank}
+                  ที่ {rank}
                 </span>
               </div>
             ) : (
@@ -244,7 +244,7 @@ export const MansionDoorDisplayCard: React.FC<MansionDoorDisplayProps> = ({
                   color: rankColor,
                 }}
               >
-                ❌ กับดัก · -1 🔥
+                กับดัก
               </span>
             )}
 
@@ -270,7 +270,7 @@ export const MansionDoorDisplayCard: React.FC<MansionDoorDisplayProps> = ({
               </div>
             ) : isFullReveal ? (
               <span className="relative z-10 mt-auto text-[10px] font-bold text-[#CDBFB0]/60 whitespace-nowrap">
-                ไม่มีทีมเปิด
+                ไม่มีใครกล้าเปิด
               </span>
             ) : null}
 
@@ -412,7 +412,7 @@ export const MobileMansionDoorButton: React.FC<MobileMansionDoorButtonProps> = (
               : 'bg-red-500/25 text-[#FF8A92]'
           }`}
         >
-          {typeof rank === 'number' ? `#${rank}` : 'เปิดแล้ว'}
+          {typeof rank === 'number' ? `ที่ ${rank}` : 'เปิดแล้ว'}
         </span>
       ) : isPickedLocked ? (
         <span className="px-2.5 py-1 rounded-lg bg-[#F6C76A] text-[#2B2238] font-black text-[11px] flex items-center gap-1 shrink-0">

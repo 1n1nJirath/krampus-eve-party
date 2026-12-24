@@ -79,7 +79,7 @@ export const PollMineDoorRevealOverlay: React.FC<PollMineDoorRevealOverlayProps>
       : typeof doorObj?.rank === 'number' && doorObj.rank > 0
       ? doorObj.rank
       : null;
-  const doorTitle = outcome.doorKey ? `เปิดประตู ${outcome.doorKey}` : 'หมดเวลา!';
+  const doorTitle = outcome.doorKey ? `เปิดประตู ${outcome.doorKey}` : 'ช้าไปแล้ว!';
   const isCorrect = outcome.isCorrect;
 
   return (
@@ -114,7 +114,7 @@ export const PollMineDoorRevealOverlay: React.FC<PollMineDoorRevealOverlayProps>
         </div>
         {outcome.isTimeout && (
           <div className="px-4 py-1 rounded-full bg-amber-500/20 border border-amber-400/60 text-amber-200 font-bold text-sm whitespace-nowrap">
-            ⏰ หมดเวลา — สุ่มเปิดให้อัตโนมัติ
+            ⏰ มัวแต่คิด ข้าเปิดให้เองเลยละกัน~
           </div>
         )}
 
@@ -150,7 +150,7 @@ export const PollMineDoorRevealOverlay: React.FC<PollMineDoorRevealOverlayProps>
                           : 'bg-rose-950/90 text-rose-200 border-2 border-rose-400/70'
                       }`}
                     >
-                      {displayRank === 1 ? '👑 #1' : `#${displayRank}`}
+                      {`${displayRank === 1 ? '👑 ' : ''}ที่ ${displayRank}`}
                     </div>
                   )}
                 </div>
@@ -235,26 +235,26 @@ export const PollMineDoorRevealOverlay: React.FC<PollMineDoorRevealOverlayProps>
             >
               {isQ3
                 ? isCorrect
-                  ? `✅ ถูกลำดับ! · #${displayRank ?? ''} · +${outcome.coinDelta} ฿`
-                  : '❌ ผิดลำดับ! · -1 🔥 (ประตูปิดกลับ)'
+                  ? `✅ ถูกบาน! เอาไป ${outcome.coinDelta} ฿`
+                  : '❌ ผิดบาน! ข้าดับไฟ 1 ดวง แล้วปิดคืน~'
                 : isCorrect
-                ? '✅ ถูกเป้าหมาย · +200 ฿ · +1 🔥'
-                : '❌ กับดัก · -1 🔥'}
+                ? '✅ ชิ เจอจนได้! เอาไป 200 ฿ กับไฟ 1 ดวง'
+                : '❌ ติดกับข้าแล้ว~ เสียไฟ 1 ดวง'}
             </div>
 
             {outcome.eliminated && (
               <div className="px-5 py-1.5 rounded-full bg-rose-700 text-white font-black text-base md:text-lg whitespace-nowrap shadow-lg">
-                💀 คบเพลิงหมด · {teamLabel} ตายทันที!
+                💀 ไฟหมดแล้ว... {teamLabel} ตายทันที!
               </div>
             )}
             {outcome.revived && (
               <div className="px-5 py-1.5 rounded-full bg-amber-500 text-[#120D0D] font-black text-base md:text-lg whitespace-nowrap shadow-lg">
-                🔥 คบเพลิงหมด! บังคับกู้ชีพ -500 ฿ ➔ +2 🔥
+                🔥 ไฟหมดแล้ว! จ่ายข้า 500 ฿ แลกไฟ 2 ดวง
               </div>
             )}
             {outcome.allTrapsTriggered && (
               <div className="px-5 py-1.5 rounded-full bg-rose-600 text-white font-black text-base md:text-lg whitespace-nowrap shadow-lg">
-                💥 หลบกับดักหมดทั้ง 7 บาน! หัก -200 ฿ ทุกทีม!
+                💥 โดนกับดักครบ 7 บาน! ข้าริบทีมละ 200 ฿
               </div>
             )}
           </div>

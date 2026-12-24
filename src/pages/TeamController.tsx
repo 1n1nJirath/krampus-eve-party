@@ -1,8 +1,12 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { getPollMineTargetText, isPollMineWaitMode } from '../logic/pollMine';
+import { FUNNY_TEAM_NAMES } from '../data/teamNames';
+import { findTeamUsingName, rollTeamName } from '../logic/teamName';
 import { createPortal } from 'react-dom';
 import { GothicWineChalice } from '../components/GothicWineChalice';
 import {
   CheckCircle2,
+  Clock,
   Delete,
   Lock,
   RefreshCw,
@@ -55,6 +59,8 @@ import {
   computeChronoSliderBounds,
   formatChronoValue,
   getChronoBrutalEventMeta,
+  CHRONO_EVENT_EXPLAIN_DELAY_MS,
+  CHRONO_EVENT_SPIN_MS,
   isTeamRichestRank1,
   resolveChronoUnitMeta,
   snapChronoYearToGrid,
@@ -275,7 +281,10 @@ export const TeamController: React.FC = () => {
       return;
     }
     const elapsed = Date.now() - round.chronoEventDrawnAt;
-    const waitMs = Math.max(0, 2850 - elapsed);
+    const waitMs = Math.max(
+      0,
+      CHRONO_EVENT_SPIN_MS + CHRONO_EVENT_EXPLAIN_DELAY_MS - elapsed
+    );
     if (waitMs === 0) {
       setRevealedBrutalEventKey(brutalEventPopupKey);
       return;
@@ -547,6 +556,7 @@ export const TeamController: React.FC = () => {
   );
   const isAnyActionPending = teamPendingActions.length > 0;
   const pendingEditConfirmRef = useRef<boolean>(false);
+  const rolledNamesRef = useRef<string[]>([]);
 
   useEffect(() => {
     if (pendingEditConfirmRef.current && !pendingRegistration) {
@@ -563,6 +573,16 @@ export const TeamController: React.FC = () => {
       e.preventDefault();
       if (pendingRegistration) return;
       const activeSlotTeam = teams[regSlotId];
+      if (state.isProfileLocked) {
+        // Late join: names are locked, so send the team's current profile unchanged
+        if (!activeSlotTeam.isRegistered) {
+          registerTeam(regSlotId, activeSlotTeam.name, activeSlotTeam.icon, activeSlotTeam.motto);
+        }
+        handleSelectTeam(regSlotId);
+        setIsEditingRegistration(false);
+        return;
+      }
+      if (findTeamUsingName(teams, regTeamName, regSlotId)) return;
       const finalName =
         regTeamName.trim() || `Team ${activeSlotTeam.number} (${activeSlotTeam.name.split(' ')[0]})`;
       const trimmedMembers = regTeamMembers
@@ -574,7 +594,7 @@ export const TeamController: React.FC = () => {
         regSlotId,
         finalName,
         regTeamIcon,
-        regTeamMotto.trim() || 'พร้อมลุย!',
+        regTeamMotto.trim() || 'ข้าไม่กลัวหรอก!',
         parsedRoster,
         trimmedMembers
       );
@@ -599,10 +619,10 @@ export const TeamController: React.FC = () => {
         <div className="max-w-md w-full rounded-3xl bg-[#1E1418] border-[3px] border-[#C89D54] p-7 shadow-2xl space-y-4">
           <div className="text-5xl">🔒</div>
           <h1 className="font-manor-display text-2xl font-black text-[#F6C76A]">
-            ไม่มีสิทธิ์เข้าถึงหน้าจอ Team {targetNum}
+            นี่ไม่ใช่ทีมของเจ้า! ห้ามเข้า Team {targetNum}
           </h1>
           <p className="text-sm font-bold text-[#F3E8D2]/90 leading-relaxed">
-            ระบบล็อกสิทธิ์การเข้าเล่นไว้เฉพาะทีมของคุณเท่านั้น ไม่สามารถเปลี่ยนลิงก์ข้ามทีมได้ กรุณาเข้าผ่าน QR Code หรือลิงก์ที่มี Token ของทีมตัวเอง
+            จะแอบเข้าทีมอื่นเหรอ? ข้าเห็นนะ~ สแกน QR ของทีมตัวเองแล้วค่อยเข้ามาใหม่
           </p>
           {selectedTeamId && ownTeamLabel && (
             <button
@@ -615,7 +635,7 @@ export const TeamController: React.FC = () => {
               }}
               className="w-full min-h-[48px] py-3 rounded-2xl bg-[#C89D54] hover:bg-[#F6C76A] text-[#120D0D] font-black text-base cursor-pointer transition"
             >
-              ↩️ กลับไปหน้าจอ {ownTeamLabel} ของคุณ
+              ↩️ กลับไป {ownTeamLabel} ของเจ้า
             </button>
           )}
         </div>
@@ -642,10 +662,10 @@ export const TeamController: React.FC = () => {
         <div className="max-w-md w-full rounded-3xl bg-[#1E1418] border-[3px] border-[#C89D54] p-7 shadow-2xl space-y-4">
           <div className="text-5xl">🔓</div>
           <h1 className="font-manor-display text-2xl font-black text-[#F6C76A]">
-            เครื่องนี้ถูกปลดล็อกโดยแอดมิน
+            เครื่องนี้หมดสิทธิ์เข้าแล้ว
           </h1>
           <p className="text-sm font-bold text-[#F3E8D2]/90 leading-relaxed">
-            เครื่องนี้ถูกปลดล็อกโดยแอดมิน สามารถให้เครื่องอื่นเข้าแทนได้ (สแกน QR ใหม่จากหน้า Admin)
+            แอดมินให้เครื่องอื่นเข้าแทนแล้ว ถ้าอยากกลับมา ขอสแกน QR ใหม่จากแอดมินนะ
           </p>
         </div>
       </div>
@@ -658,10 +678,10 @@ export const TeamController: React.FC = () => {
         <div className="max-w-md w-full rounded-3xl bg-[#1E1418] border-[3px] border-[#C89D54] p-7 shadow-2xl space-y-4">
           <div className="text-5xl animate-bounce">☕</div>
           <h1 className="font-manor-display text-2xl font-black text-[#F6C76A]">
-            พักเบรกสักครู่
+            ข้าขอพักแป๊บ~
           </h1>
           <p className="text-sm font-bold text-[#F3E8D2]/90 leading-relaxed">
-            ☕ พักเบรกสักครู่ — รอแอดมินกลับมาเริ่มต่อ ข้อมูลและคะแนนทั้งหมดของทีมถูกบันทึกไว้แล้ว
+            เงินของพวกเจ้ายังอยู่ครบ รอแอดมินเรียกแล้วค่อยกลับมาวิ่งหนีข้าต่อ
           </p>
         </div>
       </div>
@@ -676,15 +696,9 @@ export const TeamController: React.FC = () => {
 
   if (needsRegistration) {
     const activeSlotTeam = teams[regSlotId];
+    const isRegNameTaken =
+      !state.isProfileLocked && Boolean(findTeamUsingName(teams, regTeamName, regSlotId));
     const iconOptions = ['🛡️', '🎄', '🪙', '❄️', '🦌', '⛄', '🎅', '🐐', '🔔', '🍪'];
-    const funnySampleNames = [
-      'แก๊งเด็กดื้อไม่กลัวแพะ',
-      'ซานต้าส่งมาป่วน',
-      'กวางเรนเดียร์สายดริฟต์',
-      'ผู้รอดชีวิตหอใน',
-      'ภาคีคุกกี้กล่องแดง',
-      'อัศวินโต้รุ่งส่งงาน',
-    ];
 
     const handlePickSlot = (tid: TeamId) => {
       setRegSlotId(tid);
@@ -737,14 +751,14 @@ export const TeamController: React.FC = () => {
                 className="inline-flex items-center gap-1 min-h-[40px] pr-2.5 text-sm font-semibold text-[#CBD5E1] hover:text-white touch-manipulation"
               >
                 <span>&lt;</span>
-                <span>กลับหน้าควบคุม</span>
+                <span>กลับไปหน้าทีม</span>
               </button>
             ) : !selectedTeamId ? (
               <span className="inline-flex items-center gap-1 min-h-[40px] text-sm font-semibold text-[#94A3B8]">
                 &lt; เปลี่ยนทีม
               </span>
             ) : (
-              <span className="text-xs font-semibold text-[#94A3B8]">ลงทะเบียนทีม</span>
+              <span className="text-xs font-semibold text-[#94A3B8]">หน้าประตูคฤหาสน์</span>
             )}
             <div className="flex items-center gap-2">
               <span
@@ -755,10 +769,10 @@ export const TeamController: React.FC = () => {
                 }`}
               >
                 <span>{syncStalled ? '🟡' : '🟢'}</span>
-                <span>{syncStalled ? 'กำลังซิงก์...' : 'เชื่อมต่อ Host แล้ว'}</span>
+                <span>{syncStalled ? 'กำลังตามหาแอดมิน...' : 'เชื่อมต่อแล้ว'}</span>
               </span>
               <span className="px-2.5 py-1 rounded-full bg-[#F6C76A]/15 text-[#F6C76A] ring-1 ring-[#F6C76A]/40 text-[11px] font-bold">
-                ลงทะเบียน
+                ลงชื่อ
               </span>
             </div>
           </div>
@@ -767,14 +781,14 @@ export const TeamController: React.FC = () => {
             <div className="rounded-2xl bg-amber-950/90 border border-amber-400/60 p-3 text-xs text-amber-100 flex items-center justify-between gap-2 shadow-lg">
               <div className="flex items-center gap-2 font-bold">
                 <AlertTriangle className="w-4 h-4 text-amber-300 shrink-0" />
-                <span>ยังไม่ได้รับข้อมูลจาก Host</span>
+                <span>ยังติดต่อแอดมินไม่ได้</span>
               </div>
               <button
                 type="button"
                 onClick={requestManualSync}
                 className="min-h-[40px] px-3 py-1.5 rounded-xl bg-amber-400 text-black font-black shrink-0 touch-manipulation"
               >
-                ซิงก์ใหม่
+                ลองใหม่
               </button>
             </div>
           )}
@@ -798,7 +812,7 @@ export const TeamController: React.FC = () => {
           {!selectedTeamId && (
             <div className="rounded-2xl bg-[#241D33]/90 ring-1 ring-white/15 p-3 space-y-2.5">
               <div className="text-xs font-bold text-[#F6C76A] uppercase tracking-wider">
-                เลือกทีมของคุณ (Team 1 – 4)
+                เจ้าอยู่ทีมไหน?
               </div>
               <div className="grid grid-cols-2 gap-2">
                 {TEAM_ORDER.map((tid) => {
@@ -819,7 +833,7 @@ export const TeamController: React.FC = () => {
                       <div className="flex items-center justify-between w-full">
                         <span className="text-xs font-bold text-[#F6C76A]">TEAM {t.number}</span>
                         <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white/10 text-[#E2E8F0]">
-                          {isTaken ? 'ลงทะเบียนแล้ว' : 'ว่าง'}
+                          {isTaken ? 'มีเจ้าของแล้ว' : 'ว่าง'}
                         </span>
                       </div>
                       <div className="text-sm font-bold text-[#FFF6EA] truncate mt-1">
@@ -864,61 +878,76 @@ export const TeamController: React.FC = () => {
             onSubmit={safeSubmitRegistration}
             className="rounded-[24px] bg-[#241D33]/92 backdrop-blur-md ring-1 ring-white/15 p-4 space-y-4 shadow-[0_18px_40px_rgba(0,0,0,0.45)]"
           >
-            {/* 1. Team Name Field */}
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between gap-2">
-                <label htmlFor="reg-team-name" className="text-xs font-bold text-[#CBD5E1]">
-                  ชื่อทีม · ขึ้นจอใหญ่ทันที
-                </label>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const randomName =
-                      funnySampleNames[Math.floor(Math.random() * funnySampleNames.length)];
-                    setRegTeamName(randomName);
-                  }}
-                  className="px-3 py-1.5 rounded-full bg-[#F6C76A]/15 hover:bg-[#F6C76A]/25 text-[#F6C76A] ring-1 ring-[#F6C76A]/35 text-xs font-bold shrink-0 touch-manipulation"
-                >
-                  🎲 สุ่มชื่อกวนๆ
-                </button>
-              </div>
-              <input
-                id="reg-team-name"
-                type="text"
-                maxLength={32}
-                value={regTeamName}
-                onFocus={scrollFieldIntoViewOnMobile}
-                onChange={(e) => setRegTeamName(e.target.value)}
-                placeholder={`พิมพ์ชื่อทีมกลุ่มที่ ${activeSlotTeam.number}...`}
-                className="w-full min-h-[48px] px-4 py-3 rounded-2xl bg-[#181324] ring-1 ring-white/15 focus:ring-2 focus:ring-[#F6C76A] text-[#FFF6EA] placeholder:text-[#7A728A] font-bold text-base focus:outline-none touch-manipulation"
-              />
-            </div>
+            {!state.isProfileLocked && (
+              <>
+                {/* 1. Team Name Field */}
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <label htmlFor="reg-team-name" className="text-xs font-bold text-[#CBD5E1]">
+                      ทีมเจ้าชื่ออะไร?
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const rolled = rolledNamesRef.current;
+                        const name = rollTeamName(FUNNY_TEAM_NAMES, teams, regSlotId, rolled);
+                        if (!name) return;
+                        rolledNamesRef.current = rolled.includes(name) ? [name] : [...rolled, name];
+                        setRegTeamName(name);
+                      }}
+                      className="px-3 py-1.5 rounded-full bg-[#F6C76A]/15 hover:bg-[#F6C76A]/25 text-[#F6C76A] ring-1 ring-[#F6C76A]/35 text-xs font-bold shrink-0 touch-manipulation"
+                    >
+                      🎲 สุ่มชื่อกวนๆ
+                    </button>
+                  </div>
+                  <input
+                    id="reg-team-name"
+                    type="text"
+                    maxLength={32}
+                    aria-invalid={isRegNameTaken}
+                    aria-describedby={isRegNameTaken ? 'reg-team-name-taken' : undefined}
+                    value={regTeamName}
+                    onFocus={scrollFieldIntoViewOnMobile}
+                    onChange={(e) => setRegTeamName(e.target.value)}
+                    placeholder={`ชื่อของ Team ${activeSlotTeam.number}...`}
+                    className="w-full min-h-[48px] px-4 py-3 rounded-2xl bg-[#181324] ring-1 ring-white/15 focus:ring-2 focus:ring-[#F6C76A] text-[#FFF6EA] placeholder:text-[#7A728A] font-bold text-base focus:outline-none touch-manipulation"
+                  />
+                  {isRegNameTaken && (
+                    <p id="reg-team-name-taken" role="alert" className="text-xs font-bold text-[#FCA5A5]">
+                      ชื่อนี้มีทีมอื่นชิงไปแล้ว~ คิดชื่อใหม่มา
+                    </p>
+                  )}
+                </div>
 
-            {/* 2. Optional Slogan Field */}
-            <div className="space-y-1.5">
-              <label htmlFor="reg-team-motto" className="block text-xs font-bold text-[#CBD5E1]">
-                สโลแกนข่มขวัญ · ไม่บังคับ
-              </label>
-              <input
-                id="reg-team-motto"
-                type="text"
-                maxLength={45}
-                value={regTeamMotto}
-                onFocus={scrollFieldIntoViewOnMobile}
-                onChange={(e) => setRegTeamMotto(e.target.value)}
-                placeholder="เช่น เด็กดื้อพร้อมบวกครามปุส!"
-                className="w-full min-h-[46px] px-4 py-2.5 rounded-2xl bg-[#181324] ring-1 ring-white/15 focus:ring-2 focus:ring-[#F6C76A] text-[#FFF6EA] placeholder:text-[#7A728A] font-semibold text-sm focus:outline-none touch-manipulation"
-              />
-            </div>
+                {/* 2. Optional Slogan Field */}
+                <div className="space-y-1.5">
+                  <label htmlFor="reg-team-motto" className="block text-xs font-bold text-[#CBD5E1]">
+                    คำขู่ประจำทีม (ไม่ใส่ก็ได้)
+                  </label>
+                  <input
+                    id="reg-team-motto"
+                    type="text"
+                    maxLength={45}
+                    value={regTeamMotto}
+                    onFocus={scrollFieldIntoViewOnMobile}
+                    onChange={(e) => setRegTeamMotto(e.target.value)}
+                    placeholder="เช่น แพะอย่างแกน่ะเหรอ จะจับพวกข้าได้!"
+                    className="w-full min-h-[46px] px-4 py-2.5 rounded-2xl bg-[#181324] ring-1 ring-white/15 focus:ring-2 focus:ring-[#F6C76A] text-[#FFF6EA] placeholder:text-[#7A728A] font-semibold text-sm focus:outline-none touch-manipulation"
+                  />
+                </div>
+              </>
+            )}
 
             {/* 3. Synced Team Members Pill Cloud */}
             {state.isProfileLocked ? (
               <div className="rounded-2xl bg-[#3A1624] ring-1 ring-[#F6C76A]/50 p-4 text-center space-y-2">
                 <div className="text-sm font-black text-[#FFF6EA]">
-                  🔒 เกมเริ่มแล้ว! ชื่อทีมและรายชื่อสมาชิกถูกล็อกถาวร
+                  🔒 ประตูปิดแล้ว ข้าไม่ให้เปลี่ยนชื่อ
                 </div>
                 <p className="text-xs text-[#CBD5E1]">
-                  ไม่สามารถแก้ไขชื่อทีมหรือรายชื่อสมาชิกได้ในระหว่างเกม
+                  {activeSlotTeam.isRegistered
+                    ? 'ชื่อทีมกับรายชื่อเพื่อน แก้ไม่ได้จนกว่าจะจบคืนนี้'
+                    : `มาช้านะ แต่ข้ายังให้เข้า ใช้ชื่อ “${activeSlotTeam.name}” กับรายชื่อเดิมไปก่อน`}
                 </p>
                 {activeSlotTeam.isRegistered && (
                   <button
@@ -929,7 +958,7 @@ export const TeamController: React.FC = () => {
                     }}
                     className="w-full min-h-[48px] py-3 rounded-xl bg-[#F6C76A] text-[#1D1528] font-black text-sm"
                   >
-                    กลับเข้าสู่หน้าควบคุม {getDisplayTeamLabel(activeSlotTeam)} ➔
+                    เข้าไปหน้า {getDisplayTeamLabel(activeSlotTeam)} ➔
                   </button>
                 )}
               </div>
@@ -937,7 +966,7 @@ export const TeamController: React.FC = () => {
               <div className="space-y-2">
                 {activeSlotTeam?.subGm?.name && (
                   <div className="px-3 py-2 rounded-xl bg-[#2B1F36] border border-[#F6C76A]/30 flex items-center justify-between gap-2 text-xs">
-                    <span className="font-bold text-[#F6C76A]">🛡️ หัวหน้าทีม (Sub-GM · ไม่ลงเล่น)</span>
+                    <span className="font-bold text-[#F6C76A]">🛡️ หัวหน้าทีม (ไม่ลงเล่น)</span>
                     <span className="font-black text-[#FFF6EA]">
                       {activeSlotTeam.subGm.name}
                       {activeSlotTeam.subGm.dept ? ` (${activeSlotTeam.subGm.dept})` : ''}
@@ -946,7 +975,7 @@ export const TeamController: React.FC = () => {
                 )}
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-bold text-[#CBD5E1]">
-                    สมาชิกในทีม · {regTeamMembers.length} คน
+                    เหยื่อของข้าในทีมนี้ · {regTeamMembers.length} คน
                   </span>
                 </div>
                 {(() => {
@@ -974,7 +1003,7 @@ export const TeamController: React.FC = () => {
                       <div className="flex flex-wrap gap-1.5 p-2.5 rounded-2xl bg-[#181324] ring-1 ring-white/10 min-h-[52px]">
                         {regTeamMembers.length === 0 ? (
                           <span className="text-xs text-[#7A728A] font-medium py-1 px-1">
-                            ยังไม่มีสมาชิก — พิมพ์ชื่อด้านล่างแล้วกด + เพิ่มชื่อ
+                            ยังไม่มีใครเลยเหรอ? ใส่ชื่อเพื่อนข้างล่าง แล้วกด + เพิ่มเพื่อน
                           </span>
                         ) : (
                           regTeamMembers.map((member, idx) => (
@@ -1044,7 +1073,7 @@ export const TeamController: React.FC = () => {
                         onClick={addMember}
                         className="w-full min-h-[44px] px-4 py-2 rounded-full bg-transparent text-[#F6C76A] ring-1 ring-[#F6C76A]/55 hover:bg-[#F6C76A]/10 font-bold text-xs touch-manipulation"
                       >
-                        + เพิ่มชื่อ
+                        + เพิ่มเพื่อน
                       </button>
                     </div>
                   );
@@ -1053,25 +1082,29 @@ export const TeamController: React.FC = () => {
             )}
 
             {/* Sticky Bottom Primary CTA */}
-            <button
-              type="submit"
-              disabled={isSubmittingReg || Boolean(pendingRegistration)}
-              onClick={(e) => e.stopPropagation()}
-              className="w-full min-h-[54px] py-3.5 rounded-2xl bg-[#F6C76A] hover:brightness-105 active:scale-[0.99] disabled:opacity-60 disabled:cursor-not-allowed text-[#1E1629] font-manor-display font-bold text-lg shadow-[0_8px_24px_rgba(246,199,106,0.28)] flex items-center justify-center gap-2 transition touch-manipulation select-none"
-            >
-              {isSubmittingReg || pendingRegistration ? (
-                <Loader2 className="w-5 h-5 animate-spin" />
-              ) : null}
-              <span>
-                {pendingRegistration
-                  ? pendingRegistration.attempts >= 2
-                    ? `กำลังส่งชื่อทีม (ลองซ้ำครั้งที่ ${pendingRegistration.attempts})...`
-                    : 'กำลังส่งชื่อทีม...'
-                  : isSubmittingReg
-                  ? 'กำลังส่งชื่อทีม...'
-                  : 'ส่งชื่อทีมขึ้นจอใหญ่'}
-              </span>
-            </button>
+            {!(state.isProfileLocked && activeSlotTeam.isRegistered) && (
+              <button
+                type="submit"
+                disabled={isSubmittingReg || Boolean(pendingRegistration) || isRegNameTaken}
+                onClick={(e) => e.stopPropagation()}
+                className="w-full min-h-[54px] py-3.5 rounded-2xl bg-[#F6C76A] hover:brightness-105 active:scale-[0.99] disabled:opacity-60 disabled:cursor-not-allowed text-[#1E1629] font-manor-display font-bold text-lg shadow-[0_8px_24px_rgba(246,199,106,0.28)] flex items-center justify-center gap-2 transition touch-manipulation select-none"
+              >
+                {isSubmittingReg || pendingRegistration ? (
+                  <Loader2 className="w-5 h-5 animate-spin" />
+                ) : null}
+                <span>
+                  {pendingRegistration
+                    ? pendingRegistration.attempts >= 2
+                      ? `กำลังส่งชื่อให้ข้า... (ลองครั้งที่ ${pendingRegistration.attempts})...`
+                      : 'กำลังส่งชื่อให้ข้า...'
+                    : isSubmittingReg
+                    ? 'กำลังส่งชื่อให้ข้า...'
+                    : state.isProfileLocked
+                    ? `ขอเข้าไปกับ Team ${activeSlotTeam.number}`
+                    : 'พวกข้าพร้อมแล้ว!'}
+                </span>
+              </button>
+            )}
           </form>
         </div>
       </div>
@@ -1134,7 +1167,7 @@ export const TeamController: React.FC = () => {
               title={
                 state.isProfileLocked
                   ? 'ถูกล็อกระหว่างเกม'
-                  : 'แตะเพื่อแก้ไขชื่อทีมหรือเปลี่ยนทีม'
+                  : 'แตะเพื่อแก้ชื่อทีม'
               }
             >
               <TeamSouthParkAvatar slotNumber={team.number} className="w-9 h-9" />
@@ -1163,7 +1196,7 @@ export const TeamController: React.FC = () => {
                       : 'bg-amber-950/90 text-amber-300 border border-amber-500/40 animate-pulse'
                   }`}
                 >
-                  {isConnected ? '🟢 เชื่อมต่อ Host แล้ว' : '🟡 กำลังเชื่อมต่อใหม่...'}
+                  {isConnected ? '🟢 เชื่อมต่อแล้ว' : '🟡 กำลังต่อใหม่...'}
                 </span>
               </div>
             </div>
@@ -1185,7 +1218,7 @@ export const TeamController: React.FC = () => {
 
         {/* PERSISTENT LIVE TEAM RESOURCE BAR (`ทรัพยากรของทีม`) */}
         <div
-          aria-label="ทรัพยากรของทีม"
+          aria-label="ของที่ทีมเจ้ามี"
           className="border-t border-[#C89D54]/30 bg-[#120A10]/92 px-3 py-1.5"
         >
           <div className="max-w-lg mx-auto flex flex-wrap items-center justify-between gap-x-2.5 gap-y-1 text-xs font-black tabular-nums">
@@ -1204,11 +1237,11 @@ export const TeamController: React.FC = () => {
                         : 'bg-amber-950/80 border-amber-400/50 text-amber-200'
                     }`}
                   >
-                    🔥 {team.shields ?? 0} คบเพลิง
+                    🔥 {team.shields ?? 0} ดวง
                   </span>
                   {isElim13 && (
                     <span className="inline-flex items-center px-2 py-0.5 rounded-lg bg-rose-700 text-white border border-rose-300">
-                      💀 ตกรอบแล้ว
+                      💀 ไม่รอด
                     </span>
                   )}
                 </div>
@@ -1285,7 +1318,7 @@ export const TeamController: React.FC = () => {
           <div className="rounded-2xl bg-amber-950/95 border-2 border-amber-400 p-3 text-xs text-amber-100 flex items-center justify-between gap-2 shadow-lg">
             <div className="flex items-center gap-2 font-bold">
               <AlertTriangle className="w-4 h-4 text-amber-300 shrink-0" />
-              <span>ยังไม่ได้รับข้อมูลจาก Host</span>
+              <span>ยังติดต่อแอดมินไม่ได้</span>
             </div>
             <button
               type="button"
@@ -1317,7 +1350,7 @@ export const TeamController: React.FC = () => {
             <div className="flex items-center gap-2 font-bold">
               <Loader2 className="w-4 h-4 animate-spin text-amber-300 shrink-0" />
               <span>
-                กำลังส่งคำสั่งถึง Host...
+                กำลังส่งไป รอแป๊บ...
                 {activeOtherPending.attempts >= 2
                   ? ` (ลองซ้ำครั้งที่ ${activeOtherPending.attempts})`
                   : ''}
@@ -1475,22 +1508,22 @@ export const TeamController: React.FC = () => {
               round.chronoPhase !== 'YEAR_GUESS' ? (
                 <p className="font-manor-display text-sm md:text-base font-bold text-[#FFF6EA] leading-snug">
                   {round.chronoPhase === 'SPIN_WHEEL'
-                    ? '🎡 เฟสที่ 1: หมุนกงล้อเสบียงนรก 12 ช่อง'
+                    ? 'หมุนวงล้อก่อน แล้วค่อยแค้นกัน~'
                     : round.chronoPhase === 'GAME2_2_EVENT'
-                    ? '⚠️ เฟสที่ 2: กฎพิเศษประจำรอบนี้'
+                    ? 'ข้อนี้มีกติกาพิเศษ ข้าจับฉลากให้'
                     : round.chronoPhase === 'GAME2_2_TACTICAL_REVEAL'
-                    ? '💥 เฟสที่ 4: สรุปผลระเบิด & โล่ป้องกัน (รอเปิดโจทย์คำถาม...)'
-                    : '💣 เฟสที่ 3: ปาระเบิดใส่คู่แข่ง & 🛡️ ยกโล่ป้องกันตัว'}
+                    ? 'ใครโดนบ้างน้า~'
+                    : 'ปาใส่ใครดี? อย่าลืมยกโล่ล่ะ~'}
                 </p>
               ) : !shouldShowQuestionOnPlayerScreen(round) ? (
                 <p className="font-manor-display text-sm md:text-base font-bold text-[#CDBFB0] leading-snug">
-                  ⏸️ เตรียมพร้อมรอสัญญาณเริ่มเกมจาก Host...
+                  ใจเย็น เดี๋ยวข้าเปิดโจทย์ให้...
                 </p>
               ) : (
                 <>
                   {round.status === 'IDLE' && round.questionPreviewOpen && (
                     <div className="mb-1.5 px-2.5 py-1 rounded-lg bg-[#F6C76A] text-[#2B2238] text-[11px] font-black inline-block">
-                      👁️ เปิดคำถาม — รอ Host กดเริ่มจับเวลา
+                      👁️ อ่านไปก่อน ข้ายังไม่จับเวลา~
                     </div>
                   )}
                   <p className="font-manor-display text-sm md:text-base font-bold text-[#FFF6EA] leading-snug">
@@ -1511,11 +1544,11 @@ export const TeamController: React.FC = () => {
             </div>
             <div className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-[#536B59] text-[#EFE2D2] border-2 border-[#352D45] font-manor-display font-bold text-sm shadow-[0_3px_0_#352D45]">
               <CheckCircle2 className="w-4 h-4 stroke-[3] text-[#E5B86C]" />
-              <span>พร้อมลุย! (แสดงบนจอ /display แล้ว)</span>
+              <span>ข้าเห็นชื่อพวกเจ้าแล้ว~</span>
             </div>
             <div>
               <div className="font-manor-display text-xs text-[#B94B50] font-bold uppercase">
-                TEAM {team.number} REGISTERED
+                TEAM {team.number}
               </div>
               <h2 className="font-manor-display text-2xl font-bold text-[#352D45] mt-0.5">
                 {team.icon} {team.name}
@@ -1524,8 +1557,8 @@ export const TeamController: React.FC = () => {
             </div>
             <p className="text-sm text-[#352D45] font-bold bg-white/70 px-4 py-2 rounded-xl border border-[#352D45]/20">
               {round.gameStage === 'LOBBY'
-                ? 'รอ GM ใหญ่กด “เริ่มเข้าสู่คฤหาสน์ (Start Game)”...'
-                : 'เข้าสู่แผนที่คฤหาสน์แล้ว! รอ GM ใหญ่เลือกห้องบททดสอบ...'}
+                ? 'รออยู่หน้าประตูก่อน เดี๋ยวข้าเปิดให้...'
+                : 'เข้ามาแล้วสินะ เงยหน้าดูจอใหญ่ ข้ากำลังเลือกห้องให้~'}
             </p>
             {!state.isProfileLocked && (
               <button
@@ -1533,7 +1566,7 @@ export const TeamController: React.FC = () => {
                 onClick={() => setIsEditingRegistration(true)}
                 className="px-4 py-2 rounded-xl bg-[#352D45] hover:bg-[#493e5e] text-[#EFE2D2] border-2 border-[#352D45] text-xs font-bold"
               >
-                ✏️ แก้ไขชื่อทีม / เปลี่ยน Slot ทีม
+                ✏️ แก้ชื่อทีม
               </button>
             )}
           </div>
@@ -1547,7 +1580,9 @@ export const TeamController: React.FC = () => {
           !(
             round.gameStage === 'TIMEJINX' &&
             round.chronoSubRound === 'CHRONO_SUB2_TRAP' &&
-            (round.chronoPhase === 'SPIN_WHEEL' || round.chronoPhase === 'GAME2_2_EVENT')
+            (round.chronoPhase === 'SPIN_WHEEL' ||
+              round.chronoPhase === 'GAME2_2_EVENT' ||
+              round.chronoPhase === 'PRE_TRAP_WARNING')
           ) &&
           !(
             round.gameStage === 'TRIVIA_MURDER' &&
@@ -1562,13 +1597,13 @@ export const TeamController: React.FC = () => {
               <TeamSouthParkAvatar slotNumber={team.number} className="w-20 h-20" />
               <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#352D45] text-[#E5B86C] font-manor-display text-xs font-bold">
                 <Sparkles className="w-4 h-4 animate-spin" />
-                <span>STANDBY MODE</span>
+                <span>รอข้าแป๊บ~</span>
               </div>
               <h2 className="font-manor-display text-xl md:text-2xl font-bold text-[#352D45]">
-                รอ Host อธิบายกติกาและกดเริ่ม...
+                ฟังกติกาบนจอใหญ่ก่อนนะ
               </h2>
               <p className="text-sm font-semibold text-[#77718B]">
-                เมื่อ Host กดเปิดโจทย์และเริ่มจับเวลา ปุ่มส่งคำตอบจะปรากฏขึ้นบนหน้าจอนี้ทันที!
+                ข้าเริ่มเมื่อไหร่ ปุ่มตอบจะโผล่ตรงนี้เอง~
               </p>
             </div>
           )}
@@ -1587,6 +1622,8 @@ export const TeamController: React.FC = () => {
               round.chronoSubRound === 'CHRONO_SUB2_TRAP' &&
               (round.chronoPhase === 'TRAP_PLACEMENT' ||
                 round.chronoPhase === 'GAME2_2_TACTICAL_ALLOCATE');
+            const isChairResult =
+              round.gameStage === 'TIMEJINX' && round.chronoSubRound === 'CHRONO_SUB3_FAST_FINGER';
             const isZeroAllocationPray =
               isTacticalAllocateLock &&
               Number(mySubmission.value) === 0 &&
@@ -1614,25 +1651,43 @@ export const TeamController: React.FC = () => {
 
                 <div className="text-xs font-mono uppercase tracking-widest text-emerald-300 font-bold">
                   {isRevealed
-                    ? 'ROUND RESULT • ผลคะแนนรอบนี้'
-                    : 'LOCKED IN • ส่งคำตอบสำเร็จ'}
+                    ? 'ผลของข้อนี้'
+                    : isTacticalAllocateLock
+                    ? 'ข้าจดไว้แล้ว'
+                    : 'ข้าเก็บคำตอบไว้แล้ว'}
                 </div>
 
                 <h2 className="text-2xl font-black text-white mt-1">
                   {isZeroAllocationPray
-                    ? '🙏 พนมมือสวดมนต์เรียบร้อย... รอลุ้นชะตากรรมจากกับดักเพื่อน!'
-                    : `บันทึกคำตอบของ Team ${team.number} แล้ว!`}
+                    ? '🙏 สวดไปก็เท่านั้น... รอดูว่าใครจะปาใส่พวกเจ้า~'
+                    : isTacticalAllocateLock
+                    ? 'ลงมือแล้วสินะ~'
+                    : isChairResult
+                    ? roundDelta > 0
+                      ? 'นั่งแม่นนี่นา~'
+                      : 'วิ่งเร็วไป ลืมคิดสินะ~'
+                    : `Team ${team.number} ตอบแล้ว!`}
                 </h2>
 
                 <div className="my-4 px-6 py-4 rounded-2xl bg-black/60 border border-white/10 w-full">
-                  <div className="text-xs text-slate-300 mb-1">ข้อมูลที่ส่ง:</div>
+                  <div className="text-xs text-slate-300 mb-1">
+                    {isTacticalAllocateLock
+                      ? 'พวกเจ้าเลือก'
+                      : isChairResult
+                      ? 'พวกเจ้านั่งเลข'
+                      : 'พวกเจ้าตอบว่า'}
+                  </div>
                   <div className="text-2xl md:text-3xl font-mono font-black text-amber-300">
                     {isZeroAllocationPray
-                      ? '🙏 0 💣 / 0 🛡️ (สวดมนต์ภาวนา)'
+                      ? '🙏 สาธุ!'
+                      : isTacticalAllocateLock
+                      ? `ปา ${mySubmission.value} ลูก ยกโล่ ${
+                          Number(String(mySubmission.secondaryValue ?? '').replace(/\D/g, '')) || 0
+                        } ใบ`
                       : (round.inputMode === 'MODE_D_SECRET' ||
                           (isEightDoorsGame && subRound === 'SUB2_AUCTION')) &&
                         !isRevealed
-                      ? '🔒 เก็บเป็นความลับ'
+                      ? '🔒 ข้าไม่บอกใครหรอก~'
                       : isEightDoorsGame && subRound === 'SUB3_POLARITY'
                       ? `เก้าอี้ [ ${mySubmission.value} ]${
                           mySubmission.secondaryValue ? ` & [ ${mySubmission.secondaryValue} ]` : ''
@@ -1652,16 +1707,19 @@ export const TeamController: React.FC = () => {
                         ({mySubmission.secondaryValue})
                       </div>
                     )}
-                  <div className="text-xs font-mono text-slate-300 mt-2">
-                    ความเร็ว: {(mySubmission.elapsedMs / 1000).toFixed(3)} วินาที (
-                    {mySubmission.elapsedMs} ms)
-                  </div>
+                  {!isChairResult && (
+                    <div className="text-xs font-mono text-slate-300 mt-2">
+                      ใช้เวลาไป {(mySubmission.elapsedMs / 1000).toFixed(1)} วินาที
+                    </div>
+                  )}
                 </div>
 
                 <p className="text-xs text-slate-300">
                   {isRevealed
-                    ? 'ผลคะแนนถูกอัปเดตเข้ายอดเหรียญศักดิ์สิทธิ์ (฿) เรียบร้อยแล้ว'
-                    : 'รอดูผลเฉลยพร้อมกันบนจอ Projector ใหญ่!'}
+                    ? 'เข้ากระเป๋าไปแล้ว ดูยอดเงินข้างบนสิ'
+                    : isTacticalAllocateLock
+                    ? 'เงยหน้าดูจอใหญ่ เดี๋ยวรู้กันว่าใครโดน~'
+                    : 'เงยหน้าดูจอใหญ่ เดี๋ยวข้าเฉลยพร้อมกัน~'}
                 </p>
               </div>
             );
@@ -1678,19 +1736,21 @@ export const TeamController: React.FC = () => {
             <div className="flex-1 flex flex-col items-center justify-center rounded-3xl bg-gradient-to-b from-amber-950/85 to-slate-950 border-2 border-amber-400 p-6 text-center shadow-[0_0_30px_rgba(245,158,11,0.25)] my-2">
               <Loader2 className="w-16 h-16 text-amber-400 mb-3 animate-spin" />
               <div className="text-xs font-mono uppercase tracking-widest text-amber-300 font-bold">
-                SYNCING WITH HOST • กำลังส่งคำตอบ
+                กำลังส่งให้ข้า
               </div>
               <h2 className="text-2xl font-black text-white mt-1">
-                กำลังส่งคำตอบ...
+                แป๊บนึงนะ...
               </h2>
               <div className="my-4 px-6 py-4 rounded-2xl bg-black/60 border border-amber-400/30 w-full">
-                <div className="text-xs text-slate-300 mb-1">คำตอบที่กำลังส่ง:</div>
+                <div className="text-xs text-slate-300 mb-1">
+                    พวกเจ้าตอบว่า
+                  </div>
                 <div className="text-2xl md:text-3xl font-mono font-black text-amber-300">
                   {round.inputMode === 'MODE_D_SECRET' ||
                   (isEightDoorsGame && subRound === 'SUB2_AUCTION')
-                    ? '🔒 กำลังผนึกข้อมูลลับ...'
+                    ? '🔒 กำลังซ่อนให้อยู่...'
                     : pendingSubmission?.type === 'PLACE_CHRONO_TRAPS'
-                    ? '💣 กำลังวางกับดักเวลา...'
+                    ? '💣 กำลังวางกับดัก...'
                     : String(
                         pendingSubmission?.payload?.value ??
                           pendingSubmission?.payload?.year ??
@@ -1699,12 +1759,12 @@ export const TeamController: React.FC = () => {
                 </div>
                 {pendingSubmission && pendingSubmission.attempts >= 2 && (
                   <div className="text-xs font-bold text-amber-200 mt-2 animate-pulse">
-                    🔄 กำลังเชื่อมต่อและส่งซ้ำอัตโนมัติ (ครั้งที่ {pendingSubmission.attempts})...
+                    🔄 เน็ตช้าจัง ข้าส่งให้ใหม่อยู่ (ครั้งที่ {pendingSubmission.attempts})...
                   </div>
                 )}
               </div>
               <p className="text-xs text-slate-300">
-                กรุณารอ Host ยืนยันการบันทึกสักครู่ (ปุ่มถูกล็อกป้องกันการส่งซ้ำ)
+                ไม่ต้องกดซ้ำ รอแป๊บเดียว
               </p>
             </div>
           )}
@@ -1722,26 +1782,26 @@ export const TeamController: React.FC = () => {
             </div>
             <div>
               <span className="px-3 py-1 rounded-full bg-red-600 text-white text-xs font-black uppercase tracking-widest">
-                FIREBALL OUT • ลูกไฟมอดดับ!
+                ไฟดับแล้ว~
               </span>
               <h3 className="text-2xl font-black text-white mt-2">
-                ลูกไฟประจำทีมหมดเกลี้ยง (0 🔥)
+                มืดเชียว... เหลือ 0 🔥
               </h3>
               <p className="text-sm text-red-200 mt-1">
-                ปุ่มเล่นเกมถูกล็อกชั่วคราว! ต้องจุดไฟคืนชีพ +2 ดวง (สามารถติดลบได้) เพื่อกลับเข้าเล่นต่อ
+                ไม่มีไฟก็เปิดประตูไม่ได้นะ จ่ายข้ามา แล้วเอาไป +2 ดวง เงินไม่พอก็ติดหนี้ข้าไว้ได้~
               </p>
             </div>
             <div className="px-4 py-2 rounded-xl bg-black/60 border border-red-500/40 text-xs font-mono text-amber-300">
-              ยอดเงินปัจจุบัน: {team.coins.toLocaleString()} ฿ → หลังแลก: {(team.coins - 500).toLocaleString()} ฿
+              ตอนนี้มี {team.coins.toLocaleString()} ฿ → จ่ายแล้วเหลือ {(team.coins - 500).toLocaleString()} ฿
             </div>
             <SafeActionButton
               type="button"
               disabled={isAnyActionPending}
-              loadingText="กำลังจุดไฟคืนชีพ..."
+              loadingText="กำลังจุดไฟ..."
               onClick={() => bailoutNiceShield(selectedTeamId)}
               className="w-full py-4 rounded-2xl bg-gradient-to-r from-amber-500 via-amber-400 to-amber-500 text-slate-950 font-black text-lg shadow-xl active:scale-95 transition flex items-center justify-center gap-2 disabled:opacity-60"
             >
-              🔥 จุดไฟคืนชีพ: แลก 500 ฿ รับ 2 🔥
+              🔥 จ่าย 500 ฿ แลก 2 🔥
             </SafeActionButton>
           </div>
         )}
@@ -1777,14 +1837,14 @@ export const TeamController: React.FC = () => {
                 <div className="flex-1 flex flex-col items-center justify-center rounded-3xl bg-amber-950/35 border-2 border-amber-400/60 p-6 text-center gap-2">
                   <Clock className="w-12 h-12 text-amber-300 mb-1 animate-pulse" />
                   <h3 className="text-xl font-extrabold text-amber-100">
-                    👁️ กำลังดูโจทย์ — รอ Host กดเริ่มจับเวลา
+                    👁️ อ่านโจทย์ไปก่อน ข้ายังไม่จับเวลา~
                   </h3>
                 </div>
               ) : (
                 <div className="flex-1 flex flex-col items-center justify-center rounded-3xl bg-red-950/40 border-2 border-red-600/60 p-6 text-center gap-2">
                   <Lock className="w-12 h-12 text-red-400 mb-1" />
                   <h3 className="text-xl font-extrabold text-white">
-                    {isRevealed ? 'เฉลยประตูครบแล้ว!' : 'ปิดรับคำตอบแล้ว!'}
+                    {isRevealed ? 'เปิดครบทุกบานแล้ว ดูจอใหญ่สิ!' : 'หมดเวลาตอบแล้ว!'}
                   </h3>
                   {isRevealed && Boolean(round.pollMineWinnerTeamIds?.length) && (
                     <div className="mt-2 px-4 py-1.5 rounded-full bg-[#F6C76A] text-[#120D0D] font-black text-sm">
@@ -1802,30 +1862,32 @@ export const TeamController: React.FC = () => {
                 <div className="flex-1 flex flex-col items-center justify-center rounded-3xl bg-[#3B2430]/95 border-2 border-[#F6C76A] p-6 text-center gap-3">
                   <div className="text-4xl">🔥💰</div>
                   <h3 className="text-xl font-black text-[#F6C76A]">
-                    กำลังสรุปไฟและเงินบนจอใหญ่
+                    ข้ากำลังนับเงินกับไฟของพวกเจ้าอยู่
                   </h3>
                   <p className="text-xs text-[#E6D8C6] font-bold">
-                    รอ Admin พาไปข้อถัดไปหรือกลับแผนที่ห้อง...
+                    ดูที่จอใหญ่ เดี๋ยวแอดมินพาไปต่อ~
                   </p>
                 </div>
               ) : round.pollMineTurnPhase === 'AWAITING_NEXT_TURN' || round.doorZoomPaused ? (
                 <div className="flex-1 flex flex-col items-center justify-center rounded-3xl bg-[#3B2430]/95 border-2 border-[#F6C76A] p-6 text-center gap-3">
                   <div className="text-4xl animate-pulse">⏳</div>
                   <h3 className="text-xl font-black text-[#F6C76A]">
-                    กำลังเฉลยประตู [{round.pollMineActiveRevealDoorKey || round.lastOpenedDoorKey || '-'}] บนจอใหญ่
+                    {isPollMineWaitMode(round)
+                      ? 'เลือกครบแล้วสินะ... ข้าจะเปิดละนะ~'
+                      : `หลังประตู [${round.pollMineActiveRevealDoorKey || round.lastOpenedDoorKey || '-'}] มีอะไรนะ? ดูจอใหญ่!`}
                   </h3>
                   <p className="text-sm text-[#FFF6EA] font-bold">
-                    ⏳ รอ Admin กดให้ทีมถัดไป...
+                    {isPollMineWaitMode(round) ? 'ลุ้นพร้อมกันบนจอใหญ่เลย' : '⏳ เดี๋ยวถึงตาทีมต่อไป...'}
                   </p>
                 </div>
               ) : isPollMineEliminated ? (
                 <div className="flex-1 flex flex-col items-center justify-center rounded-3xl bg-[#4A0E17]/90 border-2 border-rose-400 p-6 text-center gap-3">
                   <div className="text-5xl">💀</div>
                   <h3 className="text-2xl font-black text-rose-200">
-                    💀 คบเพลิงหมด · ตายทันที!
+                    💀 ไฟหมดแล้ว ตายทันที!
                   </h3>
                   <p className="text-sm font-bold text-[#F3E8D2]">
-                    คบเพลิงหมด (0 🔥) ในรอบ 1.3 — ข้ามคิวทีมคุณและรอชมการตัดสินบนจอใหญ่
+                    ดูเพื่อนวิ่งหนีข้าต่อบนจอใหญ่ก็แล้วกัน~
                   </p>
                 </div>
               ) : !isMySnakeTurn ? (
@@ -1833,30 +1895,30 @@ export const TeamController: React.FC = () => {
                   <div className="text-4xl animate-pulse">⏳</div>
                   <h3 className="text-xl font-black text-amber-300">
                     {currentTurnTid
-                      ? `รอคิวของ ${teams[currentTurnTid].icon} ${getDisplayTeamLabel(teams[currentTurnTid], currentTurnTid)}`
-                      : 'จบรอบนี้แล้ว!'}
+                      ? `ตอนนี้ตาของ ${teams[currentTurnTid].icon} ${getDisplayTeamLabel(teams[currentTurnTid], currentTurnTid)}`
+                      : 'จบข้อนี้แล้ว!'}
                   </h3>
                   <p className="text-xs text-slate-300 font-bold">
                     {subRound === 'SUB3_POLARITY'
-                      ? `รอบตัดสิน ไล่จาก #12 ลงไป • เป้าหมายถัดไป: #${expectedQ3Rank}`
-                      : `คิวที่ ${Math.min(snakeIdx + 1, snakeOrder.length)}/${snakeOrder.length} • เป้าหมาย: #${safeMin}–#${safeMax} (+200 ฿, +1 🔥)`}
+                      ? `ตอนนี้หาอันดับ ${expectedQ3Rank} กันอยู่`
+                      : `คิวที่ ${Math.min(snakeIdx + 1, snakeOrder.length)} จาก ${snakeOrder.length} · ${getPollMineTargetText(subRound)}`}
                   </p>
                 </div>
               ) : (
               <>
                 <div className="rounded-xl bg-emerald-950/70 border-2 border-emerald-400 px-3 py-2 text-center text-xs font-black text-emerald-200">
                   {subRound === 'SUB3_POLARITY'
-                    ? `🎯 ตาคุณเลือกแล้ว! — เปิดประตู #${expectedQ3Rank} (+100 ฿ / ผิด -1 🔥 และปิดประตูกลับ)`
-                    : `🎯 ตาคุณเลือกแล้ว! (คิว ${snakeIdx + 1}/${snakeOrder.length}) — หา #${safeMin}–#${safeMax} (+200 ฿, +1 🔥 / พลาด -1 🔥)`}
+                    ? `🎯 ตาพวกเจ้าแล้ว! หาอันดับ ${expectedQ3Rank} ให้เจอ`
+                    : `🎯 ตาพวกเจ้าแล้ว! ${getPollMineTargetText(subRound)}`}
                 </div>
                 {round.doorZoomPaused ? (
                   <div className="rounded-2xl bg-[#3B2430] ring-2 ring-[#F6C76A] p-6 text-center space-y-2 my-auto">
                     <div className="text-3xl">🔍</div>
                     <div className="font-manor-display text-lg font-bold text-[#F6C76A]">
-                      กำลังซูมดูเฉลยประตู [{round.lastOpenedDoorKey}] บนจอใหญ่
+                      หลังประตู [{round.lastOpenedDoorKey}] มีอะไรนะ? ดูจอใหญ่!
                     </div>
                     <p className="text-xs text-[#CDBFB0] font-bold">
-                      รอ Admin กด "กลุ่มถัดไป" เพื่อเปิดให้ทีมถัดไปเลือกตอบ...
+                      เดี๋ยวถึงตาทีมต่อไป...
                     </p>
                   </div>
                 ) : (
@@ -1883,10 +1945,10 @@ export const TeamController: React.FC = () => {
                         isPickedLocked={Boolean(pickedInBatch)}
                         pickedByLabel={
                           pickedInBatch
-                            ? `เลือกแล้ว (Team ${teams[pickedInBatch.teamId]?.number || ''})`
+                            ? `โดนเลือกแล้ว (Team ${teams[pickedInBatch.teamId]?.number || ''})`
                             : undefined
                         }
-                        selectedBadgeText={isSelected ? '🚪 เลือกบานนี้' : undefined}
+                        selectedBadgeText={isSelected ? '🚪 บานนี้แหละ' : undefined}
                         selectedVariant="GOLD"
                         hideDoorKey={subRound === 'SUB3_POLARITY'}
                         onClick={() => {
@@ -1905,14 +1967,14 @@ export const TeamController: React.FC = () => {
                     <div className="max-w-sm w-full rounded-3xl bg-[#3B2430] text-[#FFF6EA] ring-2 ring-[#F6C76A] p-6 text-center space-y-4 shadow-2xl">
                       <div className="text-4xl">🚪</div>
                       <h3 className="font-manor-display text-2xl font-bold text-[#F6C76A]">
-                        ยืนยันเปิดประตูไหม?
+                        แน่ใจนะ?
                       </h3>
                       <p className="text-sm font-bold text-[#FFF6EA]">
-                        คุณต้องการเปิดประตู{' '}
+                        หลังประตู{' '}
                         <span className="px-2.5 py-0.5 rounded-lg bg-[#2B2238] text-[#F6C76A] font-mono font-black ring-1 ring-[#F6C76A]/60">
                           {confirmDoorKey}
                         </span>{' '}
-                        ใช่หรือไม่?
+                        อาจเป็นกับดักของข้าก็ได้~
                       </p>
                       <div className="grid grid-cols-2 gap-3 pt-1">
                         <button
@@ -1923,7 +1985,7 @@ export const TeamController: React.FC = () => {
                           }}
                           className="min-h-[48px] py-3 rounded-xl bg-[#2B2238] ring-1 ring-[#4A3D5E] font-black text-sm text-[#CDBFB0]"
                         >
-                          เลือกใหม่ (ไม่)
+                          เปลี่ยนใจ
                         </button>
                         <button
                           type="button"
@@ -1937,7 +1999,7 @@ export const TeamController: React.FC = () => {
                           }}
                           className="min-h-[48px] py-3 rounded-xl bg-[#F6C76A] font-black text-sm text-[#2B2238]"
                         >
-                          ยืนยันเปิดประตู (ใช่)
+                          เปิดเลย!
                         </button>
                       </div>
                     </div>
@@ -2270,6 +2332,7 @@ export const TeamController: React.FC = () => {
             round.chronoSubRound === 'CHRONO_SUB2_TRAP' &&
             (round.chronoPhase === 'SPIN_WHEEL' ||
               round.chronoPhase === 'GAME2_2_EVENT' ||
+              round.chronoPhase === 'PRE_TRAP_WARNING' ||
               round.chronoPhase === 'GAME2_2_TACTICAL_REVEAL'))) &&
           round.inputMode === 'MODE_B_YEAR' &&
           !mySubmission &&
@@ -2333,7 +2396,7 @@ export const TeamController: React.FC = () => {
                 <div className="flex-1 flex flex-col items-center justify-center rounded-3xl bg-[#1A1112] border-2 border-[#C89D54] p-6 text-center gap-4 my-auto shadow-xl">
                   <div className="text-5xl">🎡</div>
                   <div className="inline-block px-3.5 py-1 rounded-full bg-[#C89D54] text-[#120D0D] font-mono font-black text-xs uppercase">
-                    ห้อง 2 · พาร์ทที่ 2 • วงล้อกับดัก
+                    ห้อง 2 · รอบกับดัก
                   </div>
                   {currentSpinTid && teams[currentSpinTid] && (
                     <div className="w-full rounded-2xl bg-[#4A0E17] border-2 border-[#C89D54] px-4 py-2.5 text-base font-black text-[#F3E8D2] shadow">
@@ -2341,52 +2404,52 @@ export const TeamController: React.FC = () => {
                       <span className="text-[#F6C76A]">
                         {getDisplayTeamLabel(teams[currentSpinTid], currentSpinTid)}
                       </span>{' '}
-                      กำลังหมุนวงล้อ
+                      หมุนวงล้อ
                     </div>
                   )}
                   {round.isDemoOpen || round.briefingOpen ? (
                     <>
                       <h3 className="text-xl font-black text-amber-300">
-                        📖 รอ Admin ปิดหน้ากติกา ก่อนเริ่มหมุนวงล้อ...
+                        📖 อ่านกติกาบนจอใหญ่ให้จบก่อน
                       </h3>
                       <p className="text-xs text-slate-300">
-                        ปุ่มหมุนวงล้อจะปลดล็อกเมื่อ Admin ปิดสไลด์กติกาและเปิดคิวให้ทีมคุณ
+                        อย่าใจร้อน เดี๋ยวข้าให้หมุนทุกทีม~
                       </p>
                     </>
                   ) : round.chronoSpinStatus === 'SPINNING' &&
                   round.chronoLastSpin?.teamId === selectedTeamId ? (
                     <>
                       <h3 className="text-2xl font-black text-amber-300 animate-pulse">
-                        🎡 กำลังหมุนวงล้อลุ้นชะตา...
+                        🎡 จะได้อะไรน้า~
                       </h3>
                       <p className="text-xs text-slate-300">
-                        จับตาดูผลบนจอใหญ่ (/display) — ระบบจะส่งเสบียงเข้ากระเป๋าทันทีเมื่อวงล้อหยุด!
+                        ดูจอใหญ่ไว้ วงล้อหยุดเมื่อไหร่ ของเข้ากระเป๋าพวกเจ้าเลย
                       </p>
                     </>
                   ) : mySpunWedge ? (
                     privateSpinRevealedRoundId === `${round.id}-dismissed` ? (
                       <>
                         <div className="text-sm font-black text-emerald-300">
-                          🔒 ซ่อนเสบียงส่วนตัวแล้ว (ดูได้ครั้งเดียวเพื่อป้องกันคนแอบดู)
+                          🔒 ซ่อนให้แล้ว จำได้ใช่ไหม?
                         </div>
                         <p className="text-xs text-slate-300">
-                          รอทีมที่เหลือหมุนกงล้อจนครบ แล้วเตรียมตัวเข้าสู่เฟสวางกับดัก!
+                          รอทีมอื่นหมุนให้ครบก่อน แล้วค่อยปาใส่กัน
                         </p>
                       </>
                     ) : (
                       <>
                         <div className="text-xs font-mono text-amber-300 uppercase">
-                          🔐 ข้อมูลลับเฉพาะ {getDisplayTeamLabel(team, selectedTeamId)} (ดูได้ 1 ครั้ง)
+                          จำไว้ให้ดีล่ะ ข้าให้ดูครั้งเดียวนะ~
                         </div>
                         <h3 className="text-2xl font-black text-emerald-300">
                           “{mySpunWedge.name.replace(/\s*\(.*?\)/g, '')}”
                         </h3>
                         <div className="flex flex-wrap items-center justify-center gap-3 w-full">
                           <span className="px-4 py-2.5 rounded-2xl bg-red-950/90 border-2 border-red-400 text-lg md:text-xl font-mono font-black text-amber-300 whitespace-nowrap shadow">
-                            💣 กับดัก: {mySpunWedge.traps} อัน
+                            💣 กับดัก {mySpunWedge.traps} ลูก
                           </span>
                           <span className="px-4 py-2.5 rounded-2xl bg-sky-950/90 border-2 border-sky-400 text-lg md:text-xl font-mono font-black text-sky-200 whitespace-nowrap shadow">
-                            🛡️ โล่: {mySpunWedge.shields} อัน
+                            🛡️ โล่ {mySpunWedge.shields} ใบ
                           </span>
                         </div>
                         <button
@@ -2394,7 +2457,7 @@ export const TeamController: React.FC = () => {
                           onClick={() => setPrivateSpinRevealedRoundId(`${round.id}-dismissed`)}
                           className="mt-1 px-4 py-2 rounded-xl bg-[#4A0E17] border border-[#C89D54] text-xs font-black text-[#F3E8D2]"
                         >
-                          ✅ จำได้แล้ว (ซ่อนหน้าจอนี้)
+                          จำได้แล้ว ซ่อนเลย!
                         </button>
                       </>
                     )
@@ -2403,34 +2466,34 @@ export const TeamController: React.FC = () => {
                     round.chronoSpinStatus !== 'SPINNING' ? (
                     <>
                       <h3 className="text-2xl font-black text-white">
-                        ถึงคิวทีมคุณหมุนกงล้อเสบียงนรก!
+                        ตาพวกเจ้าหมุนแล้ว!
                       </h3>
                       <p className="text-xs text-slate-300">
-                        สุ่มรับเสบียงระเบิดเวลา 💣 และโล่ป้องกัน 🛡️ สำหรับใช้ตลอด 3 รอบ
+                        ได้กับดักกับโล่เท่าไหร่ ต้องใช้ให้พอทั้ง 3 ข้อนะ
                       </p>
                       <SafeActionButton
                         type="button"
                         disabled={isAnyActionPending || Boolean(round.isDemoOpen) || Boolean(round.briefingOpen)}
-                        loadingText="🎡 กำลังหมุนวงล้อลุ้นชะตา..."
+                        loadingText="🎡 หมุนแล้ว..."
                         onClick={() => spinChronoWheel(selectedTeamId)}
                         className="w-full py-5 rounded-2xl bg-gradient-to-r from-amber-500 via-yellow-400 to-amber-500 text-slate-950 font-black text-xl uppercase shadow-[0_0_30px_rgba(245,158,11,0.6)] active:scale-95 disabled:opacity-50"
                       >
-                        🎡 กดหมุนวงล้อ!
+                        🎡 หมุนเลย!
                       </SafeActionButton>
                     </>
                   ) : (
                     <>
                       <h3 className="text-xl font-black text-amber-300">
                         {round.chronoSpinStatus === 'SPINNING' && round.chronoLastSpin
-                          ? `🎡 ${getDisplayTeamLabel(teams[round.chronoLastSpin.teamId], round.chronoLastSpin.teamId)} กำลังหมุนวงล้อลุ้นชะตา...`
+                          ? `🎡 ${getDisplayTeamLabel(teams[round.chronoLastSpin.teamId], round.chronoLastSpin.teamId)} กำลังหมุน จะได้อะไรน้า~`
                           : round.wheelSpinUnlocked && (round.wheelActiveTeamId || currentSpinTid)
-                          ? `⏳ รอคิว ${getDisplayTeamLabel(teams[(round.wheelActiveTeamId || currentSpinTid)!], (round.wheelActiveTeamId || currentSpinTid)!)} หมุนวงล้อ...`
+                          ? `⏳ ตาของ ${getDisplayTeamLabel(teams[(round.wheelActiveTeamId || currentSpinTid)!], (round.wheelActiveTeamId || currentSpinTid)!)} หมุน`
                           : currentSpinTid
-                          ? '⏳ รอ Admin กดเปิดคิวหมุนวงล้อ...'
-                          : 'หมุนกงล้อครบทุกทีมแล้ว!'}
+                          ? '⏳ เดี๋ยวข้าให้หมุน รอแป๊บ~'
+                          : 'หมุนครบทุกทีมแล้ว!'}
                       </h3>
                       <p className="text-xs text-slate-300">
-                        จับตาดูผลกงล้อ 12 ช่องบนหน้าจอใหญ่ (/display)
+                        ดูบนจอใหญ่สิ ใครจะได้ของดี ใครจะได้มือเปล่า~
                       </p>
                     </>
                   )}
@@ -2442,12 +2505,12 @@ export const TeamController: React.FC = () => {
                     <>
                       <div className="text-5xl animate-pulse">🔮</div>
                       <h3 className="text-2xl font-black text-[#F6C76A]">
-                        {activeBrutalEvent ? '🔮 กำลังสุ่มอีเวนต์... จับตาดูที่จอใหญ่!' : 'ครามปุสจับฉลาก'}
+                        {activeBrutalEvent ? 'ข้าจับได้อะไรนะ? ดูจอใหญ่!' : 'ข้าจะจับฉลากละนะ~'}
                       </h3>
                       <p className="text-sm font-bold text-[#F3E8D2] bg-black/50 border border-[#C89D54]/50 rounded-2xl p-4">
                         {activeBrutalEvent
-                          ? 'รอจอใหญ่เปิดผลอีเวนต์ก่อน ข้อมูลจะแสดงบนมือถือหลังเฉลยบนจอ!'
-                          : 'รอแอดมินกดเริ่มสุ่มกติกาพิเศษบนหน้าจอใหญ่...'}
+                          ? 'จอใหญ่เฉลยเมื่อไหร่ ค่อยมาอ่านบนมือถือ'
+                          : 'ใบไหนออก ข้อนี้ต้องเล่นตามนั้น'}
                       </p>
                     </>
                   ) : (
@@ -2463,10 +2526,10 @@ export const TeamController: React.FC = () => {
                   )}
                   <div className="flex flex-wrap items-center justify-center gap-2 text-xs font-mono">
                     <span className="px-3 py-1 rounded-xl bg-red-950/90 border border-red-400 text-amber-200 whitespace-nowrap font-bold">
-                      💣 กับดัก: {myQuota} อัน
+                      💣 กับดัก {myQuota} ลูก
                     </span>
                     <span className="px-3 py-1 rounded-xl bg-sky-950/90 border border-sky-400 text-sky-200 whitespace-nowrap font-bold">
-                      🛡️ โล่: {myShieldInv} อัน
+                      🛡️ โล่ {myShieldInv} ใบ
                     </span>
                   </div>
                 </div>
@@ -2475,22 +2538,22 @@ export const TeamController: React.FC = () => {
                 /* Sub2 Phase 2.2.3 Pre-Trap Warning Interstitial on Mobile */
                 <div className="flex-1 flex flex-col items-center justify-center rounded-3xl bg-gradient-to-b from-[#3A0C16] via-[#1E0A10] to-[#12090D] border-2 border-amber-400 p-6 text-center gap-4 my-auto shadow-2xl">
                   <div className="px-4 py-1 rounded-full bg-rose-950/90 border border-rose-400/70 text-rose-200 text-xs font-black tracking-wide">
-                    ⚠️ เตรียมเข้าสู่เฟส 2.2.3 · ปากับดัก &amp; ยกโล่
+                    เดี๋ยวได้ปากันแล้ว~
                   </div>
                   <div className="text-5xl animate-pulse">💣</div>
                   <h3 className="text-xl font-black text-[#FFE28A] leading-snug">
-                    ⚠️ เตรียมตัว! รอบต่อไปคือเฟสปาระเบิด &amp; ยกโล่ — เตรียมเล็งเป้าหมาย!
+                    เล็งไว้หรือยัง ว่าจะปาใส่ใคร?
                   </h3>
                   <div className="flex flex-wrap items-center justify-center gap-2 text-xs font-mono">
                     <span className="px-3.5 py-1.5 rounded-xl bg-red-950/90 border border-red-400 text-amber-200 font-bold">
-                      💣 ระเบิดของคุณ: {myQuota} ลูก
+                      💣 กับดัก {myQuota} ลูก
                     </span>
                     <span className="px-3.5 py-1.5 rounded-xl bg-sky-950/90 border border-sky-400 text-sky-200 font-bold">
-                      🛡️ โล่ของคุณ: {myShieldInv} อัน
+                      🛡️ โล่ {myShieldInv} ใบ
                     </span>
                   </div>
                   <p className="text-xs font-bold text-slate-300">
-                    รอ Admin กดเริ่มจับเวลา 25 วินาที...
+                    เวลามีไม่มากนะ คุยกันไว้ก่อนเลย
                   </p>
                 </div>
               ) : chronoSub === 'CHRONO_SUB2_TRAP' &&
@@ -2499,52 +2562,54 @@ export const TeamController: React.FC = () => {
                 <div className="flex-1 flex flex-col items-center justify-center rounded-3xl bg-slate-900 border-2 border-amber-400 p-6 text-center gap-3 my-auto">
                   <div className="text-4xl">💥</div>
                   <h3 className="text-xl font-black text-amber-300">
-                    สรุปผลระเบิดเวลา & โล่ป้องกันของคุณ
+                    {netTraps > 0 ? 'โดนเข้าแล้วสินะ~' : 'รอดไปได้... น่าเสียดาย~'}
                   </h3>
                   <div className="p-4 rounded-2xl bg-black/70 border border-white/15 w-full space-y-1">
                     <div className="text-sm font-bold text-slate-200">
-                      โดนปาทั้งหมด: {getChronoTrapsReceived(round, selectedTeamId)} 💣 | โล่ที่กันได้:{' '}
-                      {round.chronoShields?.[selectedTeamId] ?? 0} 🛡️
+                      โดนปา {getChronoTrapsReceived(round, selectedTeamId)} ลูก ยกโล่{' '}
+                      {round.chronoShields?.[selectedTeamId] ?? 0} ใบ
                     </div>
                     <div className="text-xl font-black text-rose-300">
-                      โดนกับดักสุทธิ: {netTraps} ลูก (
+                      {netTraps > 0 && <div>โดนจริง {netTraps} ลูก</div>}
                       {netTraps === 0
-                        ? 'เลื่อนได้ปกติทีละ 1'
+                        ? 'ทายได้ตามใจเลย'
                         : netTraps === 1
-                        ? `🔒 ล็อกเฉพาะ${lockedParityText}เท่านั้น!`
-                        : `🔒 บังคับทีละ ${step} (หาร ${step} ลงตัว)`}
-                      )
+                        ? `🔒 ทายได้แค่${lockedParityText}`
+                        : `🔒 ทายได้ทีละ ${step}`}
                     </div>
                   </div>
                   <p className="text-xs text-slate-300">
-                    เตรียมพร้อม! รอ Host กดเปิดแถบเลื่อนคำตอบ...
+                    เดี๋ยวได้ทายแล้ว เตรียมตัวไว้
                   </p>
                 </div>
               ) : chronoSub === 'CHRONO_SUB3_FAST_FINGER' ? (
                 /* Sub3 (Game 2.3): โหมดออฟไลน์เก้าอี้ดนตรี 10 ตัว (Read-Only Offline Screen across ACTIVE/LOCKED/REVEALED) */
                 <div className="flex-1 flex flex-col items-center justify-center rounded-3xl bg-gradient-to-b from-emerald-950/95 via-slate-900 to-slate-950 border-4 border-amber-400 p-6 text-center shadow-[0_0_40px_rgba(245,158,11,0.3)] gap-5 my-2">
                   <div className="text-6xl animate-bounce">🪑</div>
-                  <div className="px-4 py-1.5 rounded-full bg-amber-400 text-slate-950 font-mono font-black text-xs uppercase tracking-wider">
-                    GAME 2.3 • OFFLINE MUSICAL CHAIRS (10 CHAIRS)
+                  <div className="px-4 py-1.5 rounded-full bg-amber-400 text-slate-950 font-black text-xs">
+                    ห้อง 2 · รอบเก้าอี้
                   </div>
                   <div className="w-full rounded-2xl bg-black/70 border-2 border-white/20 p-5 space-y-2">
-                    <div className="text-xs font-bold text-amber-300 uppercase">
-                      คำถามประจำรอบนี้
-                    </div>
                     <h2 className="text-xl md:text-2xl font-black text-white leading-snug">
                       {round.questionText}
                     </h2>
                     <div className="pt-2">
-                      <span className="inline-block px-4 py-1.5 rounded-xl bg-amber-400/20 border-2 border-amber-400 font-mono font-black text-xl text-amber-300">
-                        {minY} — {maxY}
+                      <span className="inline-block px-4 py-1.5 rounded-xl bg-amber-400/20 border-2 border-amber-400 font-black text-xl text-amber-300">
+                        {minY} ถึง {maxY}
                       </span>
                     </div>
                   </div>
                   <div className="w-full rounded-2xl bg-emerald-500 text-slate-950 border-4 border-white px-5 py-4 font-black text-lg md:text-xl shadow-[0_0_30px_rgba(16,185,129,0.5)] leading-snug">
-                    🏃‍♂️ รอบออฟไลน์! ดูโจทย์แล้ววิ่งไปนั่งเก้าอี้หน้าห้องได้เลย
+                    {isRevealed
+                      ? '🪑 ใครนั่งถูกตัวบ้างน้า~'
+                      : round.status === 'LOCKED'
+                      ? '🪑 หมดเวลา! ห้ามลุกหนีนะ~'
+                      : '🏃‍♂️ วางมือถือ แล้ววิ่งเลย!'}
                   </div>
                   <p className="text-xs font-bold text-slate-300">
-                    ดูลำดับเก้าอี้ที่ 1 ถึง 10 เรียงซ้ายไปขวาบนหน้าจอใหญ่ (/display)
+                    {isRevealed
+                      ? 'เงยหน้าดูจอใหญ่ ข้าเฉลยแล้ว'
+                      : 'เก้าอี้หน้าห้องเรียงจากซ้ายไปขวาเหมือนบนจอใหญ่'}
                   </p>
                 </div>
               ) : !isRoundActive ? (
@@ -2552,13 +2617,13 @@ export const TeamController: React.FC = () => {
                   <div className="flex-1 flex flex-col items-center justify-center rounded-3xl bg-amber-950/35 border-2 border-amber-400/60 p-6 text-center gap-2">
                     <Clock className="w-12 h-12 text-amber-300 mb-1 animate-pulse" />
                     <h3 className="text-xl font-extrabold text-amber-100">
-                      👁️ กำลังดูโจทย์ — รอ Host กดเริ่มจับเวลา
+                      👁️ อ่านโจทย์ไปก่อน ข้ายังไม่จับเวลา~
                     </h3>
                   </div>
                 ) : (
                   <div className="flex-1 flex flex-col items-center justify-center rounded-3xl bg-red-950/40 border-2 border-red-600/60 p-6 text-center">
                     <Lock className="w-12 h-12 text-red-400 mb-2" />
-                    <h3 className="text-xl font-extrabold text-white">หมดเวลารอบนี้แล้ว!</h3>
+                    <h3 className="text-xl font-extrabold text-white">หมดเวลาแล้ว~!</h3>
                   </div>
                 )
               ) : chronoSub === 'CHRONO_SUB2_TRAP' &&
@@ -2575,22 +2640,24 @@ export const TeamController: React.FC = () => {
                     <div className="text-6xl animate-pulse">🙏</div>
                     <div className="w-full rounded-2xl bg-black/70 border-2 border-amber-400/50 p-5 space-y-2">
                       <div className="text-base md:text-lg font-black text-amber-300">
-                        🎒 ทรัพยากรหมดเกลี้ยง! ไม่เหลือกับดักหรือโล่ให้ใช้แล้ว
+                        {isShieldBlockedByRichestEvent && myShieldInv > 0
+                          ? 'มีโล่แต่ยกไม่ได้ น่าสงสารจัง~'
+                          : 'กับดักก็ไม่มี โล่ก็ไม่เหลือ~'}
                       </div>
                       <p className="text-xs text-slate-300">
                         {isShieldBlockedByRichestEvent && myShieldInv > 0
-                          ? `คุณมีโล่ ${myShieldInv} ใบ แต่ติดกฎ "หมายหัวคนรวย" ห้ามยกโล่ในรอบนี้!`
-                          : 'กดปุ่มสวดมนต์ภาวนาด้านล่างเพื่อยืนยันความพร้อมในรอบนี้'}
+                          ? `ข้อนี้ข้าหมายหัวคนรวย พวกเจ้ามีโล่ ${myShieldInv} ใบ แต่ข้าไม่ให้ยก`
+                          : 'เหลือทางเดียว สวดมนต์ขอให้ไม่มีใครปาใส่'}
                       </p>
                     </div>
                     <SafeActionButton
                       type="button"
                       disabled={isAnyActionPending}
-                      loadingText="กำลังส่งคำภาวนา..."
+                      loadingText="กำลังสวด..."
                       onClick={() => placeChronoTraps(selectedTeamId, {}, 0)}
                       className="w-full py-5 rounded-2xl bg-amber-600 hover:bg-amber-500 text-white font-black text-xl shadow-[0_0_30px_rgba(245,158,11,0.55)] border-2 border-amber-300 active:scale-95 flex items-center justify-center gap-2 disabled:opacity-60"
                     >
-                      🙏 สวดมนต์ภาวนา
+                      🙏 สาธุ!
                     </SafeActionButton>
                   </div>
                 ) : (
@@ -2598,7 +2665,7 @@ export const TeamController: React.FC = () => {
                   {activeBrutalEvent && (
                     <div className="rounded-xl bg-[#3B2430] border-2 border-[#F6C76A]/80 px-3 py-2 text-center shadow-lg space-y-0.5">
                       <div className="text-[11px] font-black text-[#F6C76A]">
-                        📢 อีเวนต์รอบนี้: {activeBrutalEvent.icon} {activeBrutalEvent.title}
+                        ข้อนี้ข้าจับได้ {activeBrutalEvent.icon} {activeBrutalEvent.title}
                       </div>
                       <div className="text-[11px] font-bold text-[#FFF6EA]">
                         {activeBrutalEvent.ruleSummary}
@@ -2609,10 +2676,10 @@ export const TeamController: React.FC = () => {
                   <div className="rounded-2xl bg-amber-950/70 border-2 border-amber-400 p-3 text-center space-y-2">
                     <div className="flex flex-wrap items-center justify-center gap-2 text-xs font-black">
                       <span className="px-3 py-1 rounded-xl bg-red-950/90 border border-red-400 text-amber-300 whitespace-nowrap">
-                        💣 กับดักคงเหลือ: {remainingQuota} / {myQuota} อัน
+                        💣 กับดักเหลือ {remainingQuota} จาก {myQuota} ลูก
                       </span>
                       <span className="px-3 py-1 rounded-xl bg-sky-950/90 border border-sky-400 text-sky-200 whitespace-nowrap">
-                        🛡️ โล่ในคลัง: {myShieldInv} อัน
+                        🛡️ มีโล่ {myShieldInv} ใบ
                       </span>
                     </div>
 
@@ -2620,14 +2687,14 @@ export const TeamController: React.FC = () => {
                     <div className="flex items-center justify-between gap-2 bg-black/50 rounded-xl px-3 py-2 border border-sky-500/40">
                       <div className="text-left">
                         <div className="text-xs font-black text-sky-300">
-                          🛡️ ยกโล่ป้องกันตัวในข้อนี้:
+                          🛡️ จะยกโล่กี่ใบ?
                         </div>
                         <div className="text-[10px] text-slate-300">
                           {isShieldBlockedByRichestEvent
-                            ? '👑 หมายหัวคนรวย: ทีมอันดับ #1 ห้ามยกโล่ในรอบนี้!'
+                            ? 'รวยนักใช่ไหม ข้อนี้ห้ามยกโล่~'
                             : round.chronoActiveEvent === 'SHIELD_SHATTER'
-                            ? '⚠️ โล่เปราะบาง: หากยกเกิน 1 ใบ โล่จะแตกทั้งหมด!'
-                            : 'โล่ 1 ใบ หักล้างระเบิดที่โดนปาใส่ได้ 1 ลูก'}
+                            ? 'ยกได้ใบเดียวนะ เกินนั้นแตกหมด~'
+                            : 'โล่ 1 ใบ กันกับดักได้ 1 ลูก'}
                         </div>
                       </div>
                       <div className="flex items-center gap-2 shrink-0">
@@ -2676,7 +2743,7 @@ export const TeamController: React.FC = () => {
                               {targetTeam.icon} {getDisplayTeamLabel(targetTeam, targetTid)}
                             </div>
                             <div className="text-[11px] text-[#CDBFB0]">
-                              แตะ + / - เพื่อปาระเบิดใส่ทีมนี้
+                              จะปาใส่กี่ลูก?
                             </div>
                           </div>
                           <div className="flex items-center gap-2 shrink-0">
@@ -2718,7 +2785,7 @@ export const TeamController: React.FC = () => {
                   <SafeActionButton
                     type="button"
                     disabled={isAnyActionPending}
-                    loadingText="กำลังส่งแผนรบ..."
+                    loadingText="ปาไปแล้ว..."
                     onClick={() =>
                       placeChronoTraps(
                         selectedTeamId,
@@ -2728,7 +2795,9 @@ export const TeamController: React.FC = () => {
                     }
                     className="w-full py-4 rounded-2xl bg-gradient-to-r from-amber-500 via-amber-400 to-amber-500 text-slate-950 font-black text-lg shadow-xl active:scale-95 flex items-center justify-center gap-2 disabled:opacity-60"
                   >
-                    {`✅ ยืนยัน (💣 ปาระเบิด ${usedQuota} อัน • 🛡️ ยกโล่ ${draftShieldsToActivate} อัน)`}
+                    {usedQuota > 0 || draftShieldsToActivate > 0
+                      ? `เอาเลย! ปา ${usedQuota} ลูก ยกโล่ ${draftShieldsToActivate} ใบ`
+                      : 'ข้อนี้พวกข้าขออยู่เฉย ๆ'}
                   </SafeActionButton>
                 </>
                 )
@@ -2740,7 +2809,7 @@ export const TeamController: React.FC = () => {
                       {activeBrutalEvent && (
                         <div className="rounded-2xl bg-[#3B2430] ring-2 ring-[#F6C76A] px-3.5 py-2.5 text-xs text-[#FFF6EA] space-y-1">
                           <div className="font-black text-[#F6C76A]">
-                            {activeBrutalEvent.icon} อีเวนต์รอบนี้: {activeBrutalEvent.title}
+                            ข้อนี้ข้าจับได้ {activeBrutalEvent.icon} {activeBrutalEvent.title}
                           </div>
                           <div className="font-bold text-[#E6D8C6]">
                             {activeBrutalEvent.ruleSummary}
@@ -2749,7 +2818,7 @@ export const TeamController: React.FC = () => {
                             .filter((ef) => ef.teamId === selectedTeamId)
                             .map((ef, idx) => (
                               <div key={idx} className="font-black text-[#FF8A92]">
-                                ⚡ ผลกระทบกับทีมคุณ: {ef.label}
+                                {ef.label}
                               </div>
                             ))}
                         </div>
@@ -2762,19 +2831,19 @@ export const TeamController: React.FC = () => {
                         }`}
                       >
                         {netTraps === 1
-                          ? `💣 ติดกับดัก 1 ลูก! ล็อกให้ตอบได้เฉพาะ [${lockedParityText}] (ปุ่มขยับทีละ ±2)`
+                          ? `💣 โดน 1 ลูก ทายได้แค่${lockedParityText}นะ~`
                           : netTraps === 2
-                          ? `💣 ติดกับดัก 2 ลูก! ล็อกให้ตอบได้เฉพาะค่าที่หาร 5 ลงตัว`
+                          ? `💣 โดน 2 ลูก ทายได้ทีละ 5 นะ~`
                           : netTraps >= 3
-                          ? `💣 ติดกับดัก ${netTraps} ลูก! ล็อกให้ตอบได้เฉพาะค่าที่หาร 10 ลงตัว`
-                          : '🛡️ ปลอดภัยจากกับดัก! เลื่อนเลือกตัวเลขได้อิสระ'}
+                          ? `💣 โดนไป ${netTraps} ลูก ทายได้ทีละ 10 เท่านั้น สมน้ำหน้า~`
+                          : '🛡️ รอดมาได้ อยากทายเลขไหนก็เอาเลย'}
                       </div>
                     </div>
                   )}
 
                   <div className="rounded-3xl bg-black/80 border-2 border-amber-500/60 p-5 text-center space-y-4 my-auto">
                     <div className="text-xs font-mono text-amber-400 uppercase">
-                      แถบเลื่อนเลือกคำตอบ • ช่วง {formatChronoValue(minY, round)} – {formatChronoValue(maxY, round)}
+                      เลื่อนไปที่คำตอบของเจ้า ตั้งแต่ {formatChronoValue(minY, round)} ถึง {formatChronoValue(maxY, round)}
                     </div>
                     <div className="text-4xl sm:text-5xl font-mono font-black text-white tracking-wide">
                       {formatChronoValue(clampedSliderYear, round)}
@@ -2821,11 +2890,11 @@ export const TeamController: React.FC = () => {
 
                   <SafeActionButton
                     type="button"
-                    loadingText="กำลังส่งคำตอบ..."
+                    loadingText="กำลังส่งให้ข้า..."
                     onClick={() => submitTeamAnswer(selectedTeamId, clampedSliderYear)}
                     className="w-full py-4 rounded-2xl bg-gradient-to-r from-amber-500 via-amber-400 to-amber-500 text-slate-950 font-black text-lg uppercase tracking-wider shadow-xl active:scale-95 flex items-center justify-center gap-2"
                   >
-                    ยืนยันคำตอบ {formatChronoValue(clampedSliderYear, round)}
+                    ตอบเลย! {formatChronoValue(clampedSliderYear, round)}
                   </SafeActionButton>
                 </>
               )}
@@ -5415,7 +5484,7 @@ export const TeamController: React.FC = () => {
                   {/* 1. Goal */}
                   <div className="rounded-2xl bg-white/90 border-2 border-[#C89D54] p-3.5 space-y-1">
                     <div className="text-xs font-black uppercase tracking-wide text-[#4A0E17]">
-                      🎯 เป้าหมาย (Goal)
+                      🎯 ต้องทำอะไร
                     </div>
                     <p className="text-sm font-bold text-[#1E1610] leading-[1.6]">{goalLine}</p>
                     {round.gameStage === 'QUIXORT' && <Game3PayoutTable tone="paper" />}
@@ -5424,7 +5493,7 @@ export const TeamController: React.FC = () => {
                   {/* 2. How to Play */}
                   <div className="rounded-2xl bg-white/90 border-2 border-[#C89D54] p-3.5 space-y-2">
                     <div className="text-xs font-black uppercase tracking-wide text-[#4A0E17]">
-                      📜 กติกาการเล่น (How to Play)
+                      📜 เล่นยังไง
                     </div>
                     <ul className="space-y-1.5 text-sm font-bold text-[#1E1610] leading-[1.6]">
                       {howToPlayLines.map((b, i) => (
@@ -5439,7 +5508,7 @@ export const TeamController: React.FC = () => {
                   {/* 3. Penalty */}
                   <div className="rounded-2xl bg-[#4A0E17]/10 border-2 border-[#4A0E17]/60 p-3.5 space-y-1">
                     <div className="text-xs font-black uppercase tracking-wide text-[#4A0E17]">
-                      💀 บทลงโทษ (Penalty)
+                      💀 ถ้าพลาดล่ะ
                     </div>
                     <p className="text-sm font-bold text-[#1E1610] leading-[1.6]">{penaltyLine}</p>
                   </div>
@@ -5469,7 +5538,7 @@ export const TeamController: React.FC = () => {
             className="w-full max-w-md rounded-3xl bg-[#1E1415] border-4 border-[#C89D54] p-6 text-center shadow-[0_24px_65px_rgba(0,0,0,0.85)] space-y-4"
           >
             <div className="inline-flex items-center gap-1.5 px-4 py-1 rounded-full bg-[#C89D54] text-[#1A100C] font-black text-xs uppercase tracking-wider">
-              ⚡ ผลสุ่มครามปุสจับฉลาก!
+              ข้าจับได้ใบนี้~
             </div>
 
             <div className="text-6xl leading-none">{popupBrutalEvent.icon}</div>
@@ -5487,7 +5556,7 @@ export const TeamController: React.FC = () => {
               onClick={() => setDismissedBrutalEventKey(brutalEventPopupKey)}
               className="w-full py-3.5 rounded-2xl bg-[#C89D54] hover:bg-[#DFB56A] text-[#1A100C] font-black text-base shadow-lg active:scale-95 transition cursor-pointer"
             >
-              รับทราบ
+              โอเค!
             </button>
           </div>
         </div>

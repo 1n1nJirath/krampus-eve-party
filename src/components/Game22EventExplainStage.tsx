@@ -34,60 +34,60 @@ interface EventVisualSpec {
 
 const EVENT_VISUAL_SPECS: Record<ChronoBrutalEventId, EventVisualSpec> = {
   MIRROR_CURSE: {
-    timingLabel: 'ครามปุสจับได้ · มีผลตอนปากับดัก',
+    timingLabel: 'ข้าจับได้ใบนี้ ใช้ตอนปากับดัก',
     cleanTitle: 'คำสาปสะท้อนกลับ',
-    leadText: 'ปาใส่ทีมเดียวกันเกิน 2 ลูก ➔ ',
-    penaltyHighlight: 'เด้งกลับมาโดนตัวเอง 1 ลูก ทะลุโล่!',
-    krampusSpeech: 'ปาเยอะ ระวังโดนเองนะ~',
+    leadText: 'ปาใส่ทีมเดียวกันตั้งแต่ 3 ลูก ',
+    penaltyHighlight: 'เด้งกลับมาหาคนปา 1 ลูก โล่ก็กันไม่อยู่!',
+    krampusSpeech: 'แค้นมากระวังเข้าตัวนะ~',
   },
   MANDATORY_MAYHEM: {
-    timingLabel: 'ครามปุสจับได้ · มีผลตอนปากับดัก',
+    timingLabel: 'ข้าจับได้ใบนี้ ใช้ตอนปากับดัก',
     cleanTitle: 'กฎบังคับสาด',
-    leadText: 'มีระเบิด 3 ลูกขึ้นไปแต่ไม่ยอมปาเลย ➔ ',
-    penaltyHighlight: 'โดนหักทันที -300 ฿!',
-    krampusSpeech: 'มีของแล้วไม่ปา โดนปรับนะ~',
+    leadText: 'มีกับดัก 3 ลูกขึ้นไปแล้วไม่ยอมปาเลย ',
+    penaltyHighlight: 'ข้าริบ 300 ฿!',
+    krampusSpeech: 'จะเก็บไว้ทำไม ปาสิ~',
   },
   HOARDER_TAX: {
-    timingLabel: 'ครามปุสจับได้ · มีผลทันที!',
+    timingLabel: 'ข้าจับได้ใบนี้ โดนเดี๋ยวนี้เลย!',
     cleanTitle: 'ภาษีคนตุนของ',
-    leadText: 'ทีมที่ถือไอเทมรวมเกิน 8 ชิ้น ➔ ',
-    penaltyHighlight: 'ถูกครามปุสริบของทันที 2 ชิ้น!',
-    krampusSpeech: 'ตุนของเยอะเกินไปแล้วนะ~',
+    leadText: 'ทีมไหนมีกับดักกับโล่รวมกันเกิน 8 ชิ้น ',
+    penaltyHighlight: 'ข้าริบ 2 ชิ้น!',
+    krampusSpeech: 'หวงของนักใช่ไหม~',
   },
   SHIELD_SHATTER: {
-    timingLabel: 'ครามปุสจับได้ · มีผลตอนปากับดัก',
+    timingLabel: 'ข้าจับได้ใบนี้ ใช้ตอนปากับดัก',
     cleanTitle: 'โล่เปราะบาง',
-    leadText: 'รอบนี้ยกโล่ได้สูงสุด 1 ใบ ถ้าโลภยกเกิน ➔ ',
-    penaltyHighlight: 'โล่ที่ยกแตกสลายทั้งหมด!',
-    krampusSpeech: 'ยกเกินใบเดียว โล่แตกหมดนะ~',
+    leadText: 'ข้อนี้ยกโล่ได้ใบเดียว ถ้ายกเกิน ',
+    penaltyHighlight: 'โล่แตกหมดทุกใบ!',
+    krampusSpeech: 'โลภเมื่อไหร่ แตกเมื่อนั้น~',
   },
   RICHEST_TARGET: {
-    timingLabel: 'ครามปุสจับได้ · มีผลตอนปากับดัก',
+    timingLabel: 'ข้าจับได้ใบนี้ ใช้ตอนปากับดัก',
     cleanTitle: 'หมายหัวคนรวย',
-    leadText: 'ทีมที่รวยอันดับ 1 (รวมอันดับ 1 ร่วม) ➔ ',
-    penaltyHighlight: 'ห้ามยกโล่ป้องกันตัวรอบนี้เด็ดขาด!',
-    krampusSpeech: 'คนรวยห้ามหลบหลังโล่นะ~',
+    leadText: 'ทีมที่รวยที่สุด ถ้ารวยเท่ากันก็โดนหมด ',
+    penaltyHighlight: 'ข้อนี้ห้ามยกโล่!',
+    krampusSpeech: 'รวยแล้วต้องใจกล้าสิ~',
   },
   KRAMPUS_REDISTRIBUTION: {
-    timingLabel: 'ครามปุสจับได้ · มีผลทันที!',
+    timingLabel: 'ข้าจับได้ใบนี้ โดนเดี๋ยวนี้เลย!',
     cleanTitle: 'ปล้นคนรวยแจกคนจน',
-    leadText: 'ถ้าทีมของเยอะสุดห่างจากน้อยสุด ≥ 5 ชิ้น ➔ ',
-    penaltyHighlight: 'โอนของ 2 ชิ้นให้ทีมน้อยสุดทันที!',
-    krampusSpeech: 'แบ่งๆ กันใช้หน่อยสิ~',
+    leadText: 'ถ้าทีมของเยอะสุดมีมากกว่าทีมของน้อยสุดตั้งแต่ 5 ชิ้น ',
+    penaltyHighlight: 'ต้องแบ่งให้ 2 ชิ้น!',
+    krampusSpeech: 'ข้าใจดี แบ่งให้คนจนบ้าง~',
   },
   DOUBLE_BLOOD: {
-    timingLabel: 'ครามปุสจับได้ · มีผลตอนทายปี',
+    timingLabel: 'ข้าจับได้ใบนี้ ใช้ตอนทาย',
     cleanTitle: 'คืนเลือดเดือด',
-    leadText: 'ทีมที่โดนระเบิดทะลุโล่แล้วทายพลาด ➔ ',
-    penaltyHighlight: 'โดนหักเหรียญเป็น 2 เท่า!',
-    krampusSpeech: 'พลาดข้อนี้เจ็บสองเท่านะ~',
+    leadText: 'โดนกับดักแล้วยังทายพลาดจนเสียเงิน ',
+    penaltyHighlight: 'ข้าริบ 2 เท่า!',
+    krampusSpeech: 'ข้อนี้พลาดแล้วเจ็บจริงนะ~',
   },
   TRAP_SWAP: {
-    timingLabel: 'ครามปุสจับได้ · มีผลทันที!',
+    timingLabel: 'ข้าจับได้ใบนี้ โดนเดี๋ยวนี้เลย!',
     cleanTitle: 'สลับกระเป๋ากับดัก',
-    leadText: 'ทีมที่ถือระเบิดเยอะสุด กับ น้อยสุด ➔ ',
-    penaltyHighlight: 'สลับจำนวนระเบิดกันเดี๋ยวนี้!',
-    krampusSpeech: 'สลับกระเป๋ากันเลย~!',
+    leadText: 'ทีมที่มีกับดักเยอะสุดกับน้อยสุด ',
+    penaltyHighlight: 'ต้องสลับกับดักกันเดี๋ยวนี้!',
+    krampusSpeech: 'อุตส่าห์เก็บมาตั้งนาน~',
   },
 };
 
@@ -225,7 +225,7 @@ export const Game22EventExplainStage: React.FC<Game22EventExplainStageProps> = (
                   fontWeight="900"
                   style={{ fontFamily: "'IBM Plex Sans Thai Looped', sans-serif" }}
                 >
-                  ลูกที่ 3 เด้งกลับ ทะลุโล่!
+                  ลูกที่ 3 เด้งกลับ!
                 </text>
               </svg>
             </div>
@@ -255,7 +255,7 @@ export const Game22EventExplainStage: React.FC<Game22EventExplainStageProps> = (
             <div className="flex flex-col items-center gap-2">
               <div className="flex items-center gap-2 text-xl md:text-2xl font-black text-[#F6C76A]">
                 <BombToken size={32} />
-                <span>ถืออยู่ 3+ ลูก</span>
+                <span>มีตั้ง 3 ลูก</span>
               </div>
               <DropInImg
                 primarySrc="/assets/game2/char-team1.png"
@@ -267,7 +267,7 @@ export const Game22EventExplainStage: React.FC<Game22EventExplainStageProps> = (
 
             <div className="flex flex-col items-center gap-3 pb-16">
               <div className="relative flex items-center justify-center w-24 h-24 rounded-full border-4 border-[#FF6B7B] bg-[#4A0E17]/70 shadow-[0_0_24px_rgba(255,107,123,0.45)]">
-                <span className="text-3xl font-black text-[#FFF6EA]">0 ปา</span>
+                <span className="text-3xl font-black text-[#FFF6EA]">ปา</span>
                 <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
                   <div className="w-24 h-1.5 bg-[#FF6B7B] rotate-45 rounded-full" />
                 </div>
@@ -287,10 +287,10 @@ export const Game22EventExplainStage: React.FC<Game22EventExplainStageProps> = (
                 className="text-5xl md:text-7xl font-black tabular-nums text-[#FF7B89]"
                 style={{ textShadow: '0 0 28px rgba(255,107,123,0.75), 0 4px 12px rgba(0,0,0,0.95)' }}
               >
-                -300 ฿
+                เสีย 300 ฿
               </div>
               <div className="text-lg md:text-2xl font-black text-[#F3E8D2]">
-                โดนหักเหรียญทันที!
+                ไม่ปาเอง ช่วยไม่ได้~
               </div>
             </div>
           </div>
@@ -301,7 +301,7 @@ export const Game22EventExplainStage: React.FC<Game22EventExplainStageProps> = (
           <div className="relative w-full max-w-4xl flex items-end justify-center gap-8 md:gap-12 px-4">
             <div className="flex flex-col items-center gap-2">
               <div className="text-xl md:text-2xl font-black text-[#F6C76A]">
-                ไอเทมรวม &gt; 8 ชิ้น
+                มีเกิน 8 ชิ้น
               </div>
               <div className="flex items-center gap-1">
                 <BombToken size={28} />
@@ -318,7 +318,7 @@ export const Game22EventExplainStage: React.FC<Game22EventExplainStageProps> = (
             </div>
 
             <div className="flex flex-col items-center gap-2 pb-16">
-              <span className="text-xl md:text-2xl font-black text-[#FF8A95]">ริบทันที -2 ชิ้น!</span>
+              <span className="text-xl md:text-2xl font-black text-[#FF8A95]">ริบ 2 ชิ้น!</span>
               <svg viewBox="0 0 220 44" className="w-48 h-10">
                 <defs>
                   <marker id="ht-arr" markerWidth="10" markerHeight="10" refX="7" refY="5" orient="auto">
@@ -328,7 +328,7 @@ export const Game22EventExplainStage: React.FC<Game22EventExplainStageProps> = (
                 <line x1="12" y1="22" x2="202" y2="22" stroke="#FF6B7B" strokeWidth="6" strokeDasharray="10 7" markerEnd="url(#ht-arr)" />
               </svg>
               <span className="text-sm md:text-base font-bold text-[#F3E8D2]/90">
-                (ริบระเบิดก่อน ถ้าไม่พอจึงริบโล่)
+                กับดักก่อน ไม่พอค่อยเอาโล่
               </span>
             </div>
 
@@ -337,7 +337,7 @@ export const Game22EventExplainStage: React.FC<Game22EventExplainStageProps> = (
                 <BombToken size={34} />
                 <BombToken size={34} />
               </div>
-              <div className="text-3xl md:text-4xl font-black text-[#FF7B89]">💸 ครามปุสยึด!</div>
+              <div className="text-3xl md:text-4xl font-black text-[#FF7B89]">ของข้าแล้ว~</div>
             </div>
           </div>
         );
@@ -349,7 +349,7 @@ export const Game22EventExplainStage: React.FC<Game22EventExplainStageProps> = (
               <div className="flex items-center gap-2 text-xl md:text-2xl font-black text-[#7DD3FC]">
                 <ShieldToken size={32} />
                 <ShieldToken size={32} />
-                <span>ยกเกิน 1 ใบ!</span>
+                <span>ยก 2 ใบ!</span>
               </div>
               <DropInImg
                 primarySrc="/assets/game2/char-team4.png"
@@ -369,7 +369,7 @@ export const Game22EventExplainStage: React.FC<Game22EventExplainStageProps> = (
                 <line x1="12" y1="20" x2="162" y2="20" stroke="#FF6B7B" strokeWidth="6" markerEnd="url(#ss-arr)" />
               </svg>
               <span className="text-base md:text-lg font-bold text-emerald-300">
-                (ยกแค่ 1 ใบ = ปลอดภัย ✓)
+                ยกใบเดียวไม่เป็นไร
               </span>
             </div>
 
@@ -379,7 +379,7 @@ export const Game22EventExplainStage: React.FC<Game22EventExplainStageProps> = (
                 <ShieldToken size={46} broken />
               </div>
               <div className="text-2xl md:text-4xl font-black text-[#FF7B89]">
-                💥 โล่แตกทั้งหมด!
+                แตกหมดเลย!
               </div>
             </div>
           </div>
@@ -389,7 +389,7 @@ export const Game22EventExplainStage: React.FC<Game22EventExplainStageProps> = (
         return (
           <div className="relative w-full max-w-5xl flex items-end justify-between gap-4 px-4 md:px-10">
             <div className="flex flex-col items-center gap-2 shrink-0">
-              <div className="text-2xl md:text-3xl font-black text-[#F6C76A]">👑 อันดับ 1 (Team 1)</div>
+              <div className="text-2xl md:text-3xl font-black text-[#F6C76A]">👑 รวยที่สุด</div>
               <div className="relative flex items-center justify-center">
                 <ShieldToken size={44} />
                 <div className="absolute w-14 h-1.5 bg-[#FF6B7B] rotate-45 rounded-full" />
@@ -404,7 +404,7 @@ export const Game22EventExplainStage: React.FC<Game22EventExplainStageProps> = (
 
             <div className="flex-1 flex flex-col items-center gap-2 pb-16">
               <div className="text-2xl md:text-4xl font-black text-[#FF8A95]">
-                ห้ามยกโล่ป้องกันตัว!
+                ห้ามยกโล่!
               </div>
               <svg viewBox="0 0 320 46" className="w-64 md:w-80 h-11">
                 <defs>
@@ -415,7 +415,7 @@ export const Game22EventExplainStage: React.FC<Game22EventExplainStageProps> = (
                 <line x1="304" y1="23" x2="18" y2="23" stroke="#F6C76A" strokeWidth="6" strokeDasharray="10 7" markerEnd="url(#rt-arr)" />
               </svg>
               <div className="text-base md:text-xl font-bold text-[#F3E8D2]">
-                ทีมอื่นเล็งปาใส่ได้เต็มที่!
+                ปาใส่ได้เต็มที่เลย!
               </div>
             </div>
 
@@ -449,7 +449,7 @@ export const Game22EventExplainStage: React.FC<Game22EventExplainStageProps> = (
 
             <div className="flex-1 flex flex-col items-center gap-2 pb-16">
               <div className="text-xl md:text-3xl font-black text-[#F6C76A]">
-                ห่างกัน ≥ 5 ชิ้น ➔ โอน 2 ชิ้นทันที!
+                มีมากกว่าตั้งแต่ 5 ชิ้น ต้องแบ่ง 2 ชิ้น!
               </div>
               <svg viewBox="0 0 360 54" className="w-full max-w-[360px] h-12">
                 <defs>
@@ -483,7 +483,7 @@ export const Game22EventExplainStage: React.FC<Game22EventExplainStageProps> = (
             <div className="flex flex-col items-center gap-2">
               <div className="flex items-center gap-2 text-xl md:text-2xl font-black text-[#FF8A95]">
                 <BombToken size={32} />
-                <span>โดนทะลุโล่ + ทายพลาด ✗</span>
+                <span>ทายพลาด</span>
               </div>
               <DropInImg
                 primarySrc="/assets/game2/char-team1.png"
@@ -509,10 +509,10 @@ export const Game22EventExplainStage: React.FC<Game22EventExplainStageProps> = (
                 className="text-5xl md:text-7xl font-black text-[#FF6B7B]"
                 style={{ textShadow: '0 0 32px rgba(255,80,100,0.85), 0 4px 12px rgba(0,0,0,0.95)' }}
               >
-                หัก ×2!
+                2 เท่า!
               </div>
               <div className="text-lg md:text-2xl font-black text-[#F3E8D2]">
-                เสียเหรียญเพิ่มเป็นสองเท่า
+                ข้อนี้ข้าไม่ปรานีแล้ว~
               </div>
             </div>
           </div>
@@ -523,7 +523,7 @@ export const Game22EventExplainStage: React.FC<Game22EventExplainStageProps> = (
         return (
           <div className="relative w-full max-w-5xl flex items-end justify-between gap-4 px-4 md:px-10">
             <div className="flex flex-col items-center gap-2 shrink-0">
-              <div className="text-xl md:text-2xl font-black text-[#FCA5A5]">ระเบิดเยอะสุด</div>
+              <div className="text-xl md:text-2xl font-black text-[#FCA5A5]">กับดักเยอะสุด</div>
               <div className="flex items-center gap-1">
                 <BombToken size={30} />
                 <BombToken size={30} />
@@ -558,13 +558,13 @@ export const Game22EventExplainStage: React.FC<Game22EventExplainStageProps> = (
                   fontWeight="900"
                   style={{ fontFamily: "'IBM Plex Sans Thai Looped', sans-serif" }}
                 >
-                  สลับระเบิดทั้งหมด!
+                  สลับกันหมดเลย!
                 </text>
               </svg>
             </div>
 
             <div className="flex flex-col items-center gap-2 shrink-0">
-              <div className="text-xl md:text-2xl font-black text-[#7DD3FC]">ระเบิดน้อยสุด</div>
+              <div className="text-xl md:text-2xl font-black text-[#7DD3FC]">กับดักน้อยสุด</div>
               <div className="flex items-center gap-1">
                 <BombToken size={30} />
               </div>
@@ -609,7 +609,7 @@ export const Game22EventExplainStage: React.FC<Game22EventExplainStageProps> = (
           className="fixed top-4 right-5 z-50 px-4 py-2 rounded-full bg-[#1E1415]/85 hover:bg-[#4A0E17] text-[#F3E8D2] border border-[#C89D54] font-bold text-sm flex items-center gap-1.5 cursor-pointer shadow-lg"
         >
           <X className="w-4 h-4" />
-          <span>ปิดหน้าอธิบาย</span>
+          <span>ปิด</span>
         </button>
       )}
 
@@ -650,7 +650,7 @@ export const Game22EventExplainStage: React.FC<Game22EventExplainStageProps> = (
           </div>
 
           {/* Top-Right Free-Standing Krampus Cutout (NO Circular Border) + Comic Speech Bubble */}
-          <div className="hidden md:flex flex-col items-center shrink-0 pr-2">
+          <div className="hidden md:flex flex-col items-center shrink-0 pr-2 mt-9">
             <div
               className="mb-1 font-bold text-[#F6C76A] -rotate-2 whitespace-nowrap"
               style={{
@@ -721,7 +721,7 @@ export const Game22EventExplainStage: React.FC<Game22EventExplainStageProps> = (
                       {getDisplayTeamLabel(teams[rich.tid])} ({rich.total} ชิ้น)
                     </span>
                   </div>
-                  <span className="text-2xl font-black text-[#F6C76A]">➔ (+2 ชิ้น) ➔</span>
+                  <span className="text-2xl font-black text-[#F6C76A]">แบ่งให้ 2 ชิ้น</span>
                   <div className="flex items-center gap-2">
                     <img src={getChar(poor.tid)} alt="" className="h-14 w-auto object-contain" />
                     <span className="text-sm md:text-base font-black text-[#6EE7B7]">
@@ -740,7 +740,7 @@ export const Game22EventExplainStage: React.FC<Game22EventExplainStageProps> = (
                     <div key={tid} className="flex items-center gap-2">
                       <img src={getChar(tid)} alt="" className="h-14 w-auto object-contain" />
                       <span className="text-sm md:text-base font-black text-[#FB7185]">
-                        🎯 {getDisplayTeamLabel(teams[tid])} (ห้ามยกโล่!)
+                        🎯 {getDisplayTeamLabel(teams[tid])} ห้ามยกโล่!
                       </span>
                     </div>
                   ))}
@@ -756,12 +756,12 @@ export const Game22EventExplainStage: React.FC<Game22EventExplainStageProps> = (
                       ? `💣 ${quotas[tid] ?? 0}`
                       : activeId === 'SHIELD_SHATTER'
                       ? `🛡️ ${shields[tid] ?? 0}`
-                      : `${getDisplayTeamLabel(teams[tid])}`;
+                      : '';
                   return (
                     <div key={tid} className="flex items-center gap-2">
                       <img src={getChar(tid)} alt="" className="h-12 w-auto object-contain" />
                       <span className="text-xs md:text-sm font-black text-[#F3E8D2]">
-                        {getDisplayTeamLabel(teams[tid])} · {badge}
+                        {getDisplayTeamLabel(teams[tid])} {badge}
                       </span>
                     </div>
                   );
@@ -795,7 +795,7 @@ export const Game22EventExplainStage: React.FC<Game22EventExplainStageProps> = (
           </div>
         ) : (
           <div className="text-center text-sm md:text-base font-bold text-[#F6C76A]/85 drop-shadow">
-            ห้อง 2.2 · กติกาพิเศษจากสล็อตครามปุส
+            ห้อง 2 · รอบกับดัก
           </div>
         )}
       </div>

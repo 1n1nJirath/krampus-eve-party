@@ -121,7 +121,7 @@ export function getChronoShortUnit(
 export const CHRONO_WHEEL_WEDGES: readonly ChronoWheelWedge[] = [
   {
     index: 0,
-    name: 'เกลือบริสุทธิ์ (มือเปล่า!)',
+    name: 'มือเปล่า เกลือล้วน ๆ',
     label: '0 / 0',
     traps: 0,
     shields: 0,
@@ -141,7 +141,7 @@ export const CHRONO_WHEEL_WEDGES: readonly ChronoWheelWedge[] = [
   },
   {
     index: 2,
-    name: 'โล่กันภัยฉุกเฉิน',
+    name: 'หลบหลังโล่',
     label: '💣1 🛡️4',
     traps: 1,
     shields: 4,
@@ -151,7 +151,7 @@ export const CHRONO_WHEEL_WEDGES: readonly ChronoWheelWedge[] = [
   },
   {
     index: 3,
-    name: 'มือระเบิดพลีชีพ',
+    name: 'ปาอย่างเดียว ไม่มีโล่',
     label: '💣7 🛡️0',
     traps: 7,
     shields: 0,
@@ -171,7 +171,7 @@ export const CHRONO_WHEEL_WEDGES: readonly ChronoWheelWedge[] = [
   },
   {
     index: 5,
-    name: 'สายแทงก์เน้นรอด',
+    name: 'ขอรอดไว้ก่อน',
     label: '💣2 🛡️3',
     traps: 2,
     shields: 3,
@@ -181,7 +181,7 @@ export const CHRONO_WHEEL_WEDGES: readonly ChronoWheelWedge[] = [
   },
   {
     index: 6,
-    name: 'สมดุลสายลุย',
+    name: 'พอตัว ลุยได้',
     label: '💣4 🛡️2',
     traps: 4,
     shields: 2,
@@ -201,7 +201,7 @@ export const CHRONO_WHEEL_WEDGES: readonly ChronoWheelWedge[] = [
   },
   {
     index: 8,
-    name: 'ป้อมปราการสายป่วน',
+    name: 'ป่วนไปหลบไป',
     label: '💣3 🛡️3',
     traps: 3,
     shields: 3,
@@ -260,7 +260,7 @@ export const CHRONO_GACHA_EFFECTS: readonly GachaEffectMeta[] = [
     title: '1. False Stop Bounce',
     subtitle: 'เหมือนจะหยุดแล้วแต่เด้งต่อเรื่อยๆ ชวนลุ้นสุดขีด!',
     badge: '20%',
-    durationMs: 7600,
+    durationMs: 11000,
   },
   {
     id: 'ARROW_TROLL',
@@ -268,7 +268,7 @@ export const CHRONO_GACHA_EFFECTS: readonly GachaEffectMeta[] = [
     title: '2. Arrow Troll',
     subtitle: 'ลูกศรหมุนหนีไปหยุดที่ช่องใหม่ — ล็อกผลตรงจุดที่ลูกศรหยุดทันที!',
     badge: '16%',
-    durationMs: 7200,
+    durationMs: 10500,
   },
   {
     id: 'BOUNCE',
@@ -276,7 +276,7 @@ export const CHRONO_GACHA_EFFECTS: readonly GachaEffectMeta[] = [
     title: '3. Bounce',
     subtitle: 'เลยเป้า 2 ช่อง แล้วเด้งสปริงกลับ',
     badge: '13%',
-    durationMs: 6800,
+    durationMs: 9500,
   },
   {
     id: 'SLIDE',
@@ -284,7 +284,7 @@ export const CHRONO_GACHA_EFFECTS: readonly GachaEffectMeta[] = [
     title: '4. Slide',
     subtitle: 'หยุดก่อน 3 ช่อง แล้วสไลด์ไหลเข้าเป้า',
     badge: '13%',
-    durationMs: 7000,
+    durationMs: 10000,
   },
   {
     id: 'TEASE',
@@ -292,15 +292,15 @@ export const CHRONO_GACHA_EFFECTS: readonly GachaEffectMeta[] = [
     title: '5. Tease',
     subtitle: 'ค้างหมิ่นเหม่ตรงเส้นแบ่ง แล้วดีดเข้าเป้า',
     badge: '10%',
-    durationMs: 7200,
+    durationMs: 10500,
   },
   {
     id: 'GLITCH',
     weight: 8,
     title: '6. Glitch',
-    subtitle: 'กระตุก RGB Warp 3 ช่องแล้ววาร์ปเข้าเป้า',
+    subtitle: 'ล้อเฮี้ยน แกว่งไปแกว่งมาแล้วเข้าเป้า',
     badge: '8%',
-    durationMs: 6600,
+    durationMs: 10500,
   },
   {
     id: 'FAKE_OUT',
@@ -308,7 +308,7 @@ export const CHRONO_GACHA_EFFECTS: readonly GachaEffectMeta[] = [
     title: '7. Fake Out',
     subtitle: 'หยุดหลอก 1 วิ (ครามปุสขำ) แล้วดีดเข้าเป้าจริง',
     badge: '8%',
-    durationMs: 7400,
+    durationMs: 10500,
   },
   {
     id: 'ARROW_CHASE',
@@ -316,7 +316,7 @@ export const CHRONO_GACHA_EFFECTS: readonly GachaEffectMeta[] = [
     title: '8. Arrow Chase',
     subtitle: 'เข็มวิ่งหนีรอบขอบล้อ จนวงล้อต้องหมุนไล่จับ!',
     badge: '6%',
-    durationMs: 7800,
+    durationMs: 11500,
   },
   {
     id: 'WEDGE_EXPAND',
@@ -324,9 +324,13 @@ export const CHRONO_GACHA_EFFECTS: readonly GachaEffectMeta[] = [
     title: '9. Wedge Expand',
     subtitle: 'ช่องเป้าหมายอยู่ไกลลิบ พองขยายเบียดช่องอื่นจนเข้าใต้เข็ม!',
     badge: '6%',
-    durationMs: 7600,
+    durationMs: 11000,
   },
 ] as const;
+
+/** How long the event reel spins on the big screen, and the pause before its rule page opens. */
+export const CHRONO_EVENT_SPIN_MS = 6000;
+export const CHRONO_EVENT_EXPLAIN_DELAY_MS = 900;
 
 export function getSpinSpeedMultiplier(speed?: ChronoSpinSpeed): number {
   if (speed === 'fast') return 0.68;
@@ -642,65 +646,65 @@ export const CHRONO_BRUTAL_EVENTS: readonly ChronoBrutalEventMeta[] = [
   {
     id: 'HOARDER_TAX',
     icon: '💸',
-    title: 'ภาษีคนตุนของ (Hoarder’s Tax)',
+    title: 'ภาษีคนตุนของ',
     ruleSummary:
-      'ทีมที่มีไอเทมรวมในกระเป๋าเกิน 8 ชิ้น ถูกครามปุสริบของทันที 2 ชิ้น (ริบกับดักก่อน ถ้าไม่พอจะริบโล่แทน)!',
+      'ทีมไหนมีกับดักกับโล่รวมกันเกิน 8 ชิ้น ข้าริบ 2 ชิ้น เอากับดักก่อน ไม่พอค่อยเอาโล่',
     timing: 'IMMEDIATE',
   },
   {
     id: 'MANDATORY_MAYHEM',
     icon: '🧨',
-    title: 'กฎบังคับสาด (Mandatory Mayhem)',
+    title: 'กฎบังคับสาด',
     ruleSummary:
-      'ทีมที่มีกับดักตั้งแต่ 3 ลูกขึ้นไป หากไม่ปาเลยในรอบนี้ ถูกหักเงิน 300 เหรียญทันที!',
+      'มีกับดัก 3 ลูกขึ้นไปแล้วไม่ยอมปาเลย ข้าริบ 300 ฿',
     timing: 'TACTICAL_RULE',
   },
   {
     id: 'MIRROR_CURSE',
     icon: '🪞',
-    title: 'คำสาปสะท้อนกลับ (Mirror Curse)',
+    title: 'คำสาปสะท้อนกลับ',
     ruleSummary:
-      'หากทีมใดปาระเบิดใส่เป้าหมายเดียวกันเกิน 2 ลูกในรอบนี้ จะมีระเบิดจริง 1 ลูกสะท้อนกลับมาโดนตัวเองแบบทะลุโล่!',
+      'ใครปาใส่ทีมเดียวกันตั้งแต่ 3 ลูก จะเด้งกลับมาหาตัวเอง 1 ลูก โล่ก็กันไม่อยู่',
     timing: 'TACTICAL_RULE',
   },
   {
     id: 'SHIELD_SHATTER',
     icon: '🔨',
-    title: 'โล่เปราะบาง (Shield Shatter)',
+    title: 'โล่เปราะบาง',
     ruleSummary:
-      'ในรอบนี้ยกโล่ได้สูงสุดแค่ 1 ใบ! หากทีมใดโลภเปิดโล่เกิน 1 ใบ โล่ที่ยกจะแตกสลายทั้งหมด!',
+      'ข้อนี้ยกโล่ได้ใบเดียว ใครโลภยกเกิน โล่แตกหมดทุกใบ',
     timing: 'TACTICAL_RULE',
   },
   {
     id: 'RICHEST_TARGET',
     icon: '👑',
-    title: 'หมายหัวคนรวย (Richest Target)',
+    title: 'หมายหัวคนรวย',
     ruleSummary:
-      'ทีมที่รวยเป็นอันดับ 1 ในปัจจุบัน (รวมถึงอันดับ 1 ร่วม) ห้ามยกโล่ป้องกันตัวในรอบนี้เด็ดขาด!',
+      'ทีมที่รวยที่สุด ข้อนี้ห้ามยกโล่ ถ้ารวยเท่ากันก็โดนหมด',
     timing: 'TACTICAL_RULE',
   },
   {
     id: 'KRAMPUS_REDISTRIBUTION',
     icon: '⚖️',
-    title: 'ปล้นคนรวยแจกคนจน (Krampus Redistribution)',
+    title: 'ปล้นคนรวยแจกคนจน',
     ruleSummary:
-      'หากทีมที่ถือของเยอะสุดกับน้อยสุดห่างกันตั้งแต่ 5 ชิ้นขึ้นไป ทีมของเยอะสุดต้องโอนของ 2 ชิ้นให้ทีมของน้อยสุดทันที!',
+      'ถ้าทีมของเยอะสุดมีมากกว่าทีมของน้อยสุดตั้งแต่ 5 ชิ้น ต้องแบ่งให้ 2 ชิ้น',
     timing: 'IMMEDIATE',
   },
   {
     id: 'DOUBLE_BLOOD',
     icon: '🩸',
-    title: 'คืนเลือดเดือด (Double Blood)',
+    title: 'คืนเลือดเดือด',
     ruleSummary:
-      'ทีมที่โดนกับดักทะลุโล่แล้วทายพลาดในข้อนี้ จะโดนหักเหรียญเป็น 2 เท่า!',
+      'ข้อนี้ใครโดนกับดักแล้วยังทายพลาดจนเสียเงิน ข้าริบ 2 เท่า',
     timing: 'QUESTION_MODIFIER',
   },
   {
     id: 'TRAP_SWAP',
     icon: '🔄',
-    title: 'สลับกระเป๋ากับดัก (Trap Swap)',
+    title: 'สลับกระเป๋ากับดัก',
     ruleSummary:
-      'ทีมที่ถือกับดักเหลือเยอะที่สุด กับ ทีมที่ถือกับดักเหลือน้อยที่สุด ต้องสลับจำนวนกับดักกันเดี๋ยวนี้!',
+      'ทีมที่มีกับดักเยอะสุดกับน้อยสุด ต้องสลับกับดักกันเดี๋ยวนี้',
     timing: 'IMMEDIATE',
   },
 ] as const;
@@ -1052,14 +1056,14 @@ export function applyBrutalPreTacticalEvent(
         const removedShields = Math.min(sCount, toRemove);
         shields[tid] = sCount - removedShields;
         logs.push(
-          `💸 ${next.teams[tid].name} ถือของรวม ${total} ชิ้น (เกิน 8 ชิ้น) ถูกริบ${
-            removedTraps > 0 ? ` 💣 ${removedTraps} ลูก` : ''
-          }${removedShields > 0 ? ` 🛡️ ${removedShields} ใบ` : ''}!`
+          `💸 ${next.teams[tid].name} มีของตั้ง ${total} ชิ้น ข้าริบ${
+            removedTraps > 0 ? `กับดัก ${removedTraps} ลูก` : ''
+          }${removedShields > 0 ? `โล่ ${removedShields} ใบ` : ''}`
         );
       }
     }
     if (logs.length === 0) {
-      logs.push('💸 ไม่มีทีมใดถือไอเทมรวมเกิน 8 ชิ้น — รอดภาษีคนตุนของทุกทีม!');
+      logs.push('💸 ไม่มีใครมีของเกิน 8 ชิ้น รอดกันไปหมด~');
     }
   } else if (eventId === 'KRAMPUS_REDISTRIBUTION') {
     const entries = activeTeams.map((tid) => ({
@@ -1100,14 +1104,14 @@ export function applyBrutalPreTacticalEvent(
       shields[poorest.tid] = (shields[poorest.tid] ?? 0) + movedShields;
 
       logs.push(
-        `⚖️ ${next.teams[richest.tid].name} (รวม ${richest.total} ชิ้น) ถูกปล้นโอน${
-          movedTraps > 0 ? ` 💣 ${movedTraps} ลูก` : ''
-        }${movedShields > 0 ? ` 🛡️ ${movedShields} ใบ` : ''} ให้ ${next.teams[poorest.tid].name} (รวม ${
+        `⚖️ ${next.teams[richest.tid].name} มีของตั้ง ${richest.total} ชิ้น ต้องแบ่ง${
+          movedTraps > 0 ? `กับดัก ${movedTraps} ลูก` : ''
+        }${movedShields > 0 ? `โล่ ${movedShields} ใบ` : ''} ให้ ${next.teams[poorest.tid].name} ที่มีแค่ ${
           poorest.total
-        } ชิ้น)!`
+        } ชิ้น`
       );
     } else {
-      logs.push('⚖️ ความต่างไอเทมรวมไม่ถึง 5 ชิ้น — ไม่มีการปล้นโอนของในรอบนี้!');
+      logs.push('⚖️ มีของพอ ๆ กันทุกทีม ข้อนี้ไม่ต้องแบ่ง');
     }
   } else if (eventId === 'TRAP_SWAP') {
     const entries = activeTeams.map((tid) => ({
@@ -1137,12 +1141,10 @@ export function applyBrutalPreTacticalEvent(
       quotas[most.tid] = least.traps;
       quotas[least.tid] = most.traps;
       logs.push(
-        `🔄 สลับกระเป๋ากับดัก! ${next.teams[most.tid].name} (💣 ${most.traps} ➔ ${least.traps}) สลับกับ ${
-          next.teams[least.tid].name
-        } (💣 ${least.traps} ➔ ${most.traps})!`
+        `🔄 ${next.teams[most.tid].name} สลับกับดักกับ ${next.teams[least.tid].name} ตอนนี้เหลือ ${least.traps} ลูก กับ ${most.traps} ลูก`
       );
     } else {
-      logs.push('🔄 จำนวนกับดักของทุกทีมเท่ากัน — ไม่มีการสลับกระเป๋า!');
+      logs.push('🔄 กับดักเท่ากันหมดทุกทีม ไม่มีอะไรให้สลับ');
     }
   } else {
     const meta = getChronoBrutalEventMeta(eventId);
@@ -1240,13 +1242,13 @@ export function resolveChronoTacticalPhase(next: KrampusGameState): {
     // 2. Event 2: MANDATORY_MAYHEM (had >= 3 traps before allocation and threw 0 traps -> -300 coins)
     if (activeEvent === 'MANDATORY_MAYHEM' && trapsBefore >= 3 && thrownSum === 0) {
       next.teams[tid].coins -= 300;
-      const msg = `🧨 กฎบังคับสาด! ${next.teams[tid].name} มีกับดัก ${trapsBefore} ลูกแต่ไม่ปาเลย โดนหัก -300 ฿!`;
+      const msg = `🧨 ${next.teams[tid].name} มีกับดักตั้ง ${trapsBefore} ลูกแต่ไม่ยอมปาเลย ข้าริบ 300 ฿`;
       logs.push(msg);
       eventEffects.push({
         type: 'FINE',
         teamId: tid,
         value: 300,
-        label: `🧨 กฎบังคับสาด: ${next.teams[tid].name} ไม่ปากับดักเลย โดนปรับ -300 ฿`,
+        label: `🧨 ไม่ยอมปาเลย ข้าริบ 300 ฿`,
       });
       killFeed.push({
         id: `kf-mayhem-${tid}`,
@@ -1254,7 +1256,7 @@ export function resolveChronoTacticalPhase(next: KrampusGameState): {
         toTeamId: tid,
         count: 300,
         eventTitle: 'กฎบังคับสาด',
-        text: `${next.teams[tid].name} ไม่ยอมปาระเบิด โดนหัก -300 ฿!`,
+        text: `${next.teams[tid].name} ไม่ยอมปาเลย เสีย 300 ฿`,
       });
     }
 
@@ -1266,13 +1268,13 @@ export function resolveChronoTacticalPhase(next: KrampusGameState): {
         if (countOnTarget > 2) {
           teamAllocs[targetTid] = countOnTarget - 1;
           trueTraps[tid] = (trueTraps[tid] ?? 0) + 1;
-          const msg = `🪞 คำสาปสะท้อนกลับ! ${next.teams[tid].name} ปาใส่ ${next.teams[targetTid].name} ${countOnTarget} ลูก เด้งกลับเป็นระเบิดจริงทะลุโล่ 1 ลูก!`;
+          const msg = `🪞 ${next.teams[tid].name} ปาใส่ ${next.teams[targetTid].name} ${countOnTarget} ลูก เด้งกลับมาหาตัวเอง 1 ลูก`;
           logs.push(msg);
           eventEffects.push({
             type: 'REFLECT',
             teamId: tid,
             value: 1,
-            label: `🪞 คำสาปสะท้อนกลับ: ${next.teams[tid].name} โดนเด้งใส่ตัวเอง 💣 x1`,
+            label: `🪞 ปาหนักไป เด้งกลับมาหาตัวเอง 1 ลูก`,
           });
           killFeed.push({
             id: `kf-mirror-${tid}-${targetTid}`,
@@ -1281,7 +1283,7 @@ export function resolveChronoTacticalPhase(next: KrampusGameState): {
             toTeamId: tid,
             count: 1,
             eventTitle: 'คำสาปสะท้อนกลับ',
-            text: `ระเบิดจริงทะลุโล่ 1 ลูก สะท้อนใส่ ${next.teams[tid].name}!`,
+            text: `เด้งกลับไปหา ${next.teams[tid].name} 1 ลูก`,
           });
         }
       }
@@ -1299,7 +1301,7 @@ export function resolveChronoTacticalPhase(next: KrampusGameState): {
           fromTeamId: tid,
           toTeamId: targetTid,
           count: finalCount,
-          text: `${next.teams[tid].name} ปาระเบิด ${finalCount} ลูก ใส่ ${next.teams[targetTid].name}`,
+          text: `${next.teams[tid].name} ปา ${finalCount} ลูกใส่ ${next.teams[targetTid].name}`,
         });
       }
     }
@@ -1309,14 +1311,14 @@ export function resolveChronoTacticalPhase(next: KrampusGameState): {
     if (activeEvent === 'RICHEST_TARGET' && isTeamRichestRank1(next.teams, tid)) {
       if (reqShields > 0) {
         logs.push(
-          `👑 หมายหัวคนรวย! ${next.teams[tid].name} (อันดับ 1) ถูกห้ามใช้โล่ในรอบนี้!`
+          `👑 ${next.teams[tid].name} รวยที่สุด ข้อนี้ห้ามยกโล่`
         );
         killFeed.push({
           id: `kf-richest-${tid}`,
           kind: 'EVENT_PENALTY',
           toTeamId: tid,
           eventTitle: 'หมายหัวคนรวย',
-          text: `${next.teams[tid].name} ถูกสาปห้ามยกโล่ป้องกัน!`,
+          text: `${next.teams[tid].name} รวยที่สุด เลยห้ามยกโล่`,
         });
       }
       reqShields = 0;
@@ -1328,13 +1330,13 @@ export function resolveChronoTacticalPhase(next: KrampusGameState): {
     if (activeEvent === 'SHIELD_SHATTER' && reqShields > 1) {
       effectiveShields[tid] = 0;
       logs.push(
-        `🔨 โล่เปราะบาง! ${next.teams[tid].name} ยกโล่ ${reqShields} ใบ โล่แตกสลายทั้งหมด!`
+        `🔨 ${next.teams[tid].name} โลภยกโล่ ${reqShields} ใบ แตกหมดเลย`
       );
       eventEffects.push({
         type: 'SHATTER',
         teamId: tid,
         value: reqShields,
-        label: `🔨 โล่เปราะบาง: ${next.teams[tid].name} กางโล่ ${reqShields} อัน โล่แตกสลาย!`,
+        label: `🔨 ยกโล่ ${reqShields} ใบ แตกหมดเลย`,
       });
       killFeed.push({
         id: `kf-shatter-${tid}`,
@@ -1343,7 +1345,7 @@ export function resolveChronoTacticalPhase(next: KrampusGameState): {
         toTeamId: tid,
         count: reqShields,
         eventTitle: 'โล่เปราะบาง',
-        text: `${next.teams[tid].name} ยกโล่ ${reqShields} ใบ โล่แตกสลายทั้งหมด!`,
+        text: `${next.teams[tid].name} ยกโล่ ${reqShields} ใบ แตกหมดเลย`,
       });
     } else {
       effectiveShields[tid] = reqShields;
@@ -1354,7 +1356,7 @@ export function resolveChronoTacticalPhase(next: KrampusGameState): {
           fromTeamId: tid,
           toTeamId: tid,
           count: reqShields,
-          text: `${next.teams[tid].name} ยกโล่ป้องกัน ${reqShields} ใบ`,
+          text: `${next.teams[tid].name} ยกโล่ ${reqShields} ใบ`,
         });
       }
     }
@@ -1710,16 +1712,16 @@ export function calculateSingleChronoChairDelta(
 ): { diff: number; delta: number; label: string } {
   const diff = Math.abs(year - correctYear);
   if (diff === 0) {
-    return { diff, delta: 1000, label: '🎯 ตรงเป๊ะ! (+1,000 ฿)' };
+    return { diff, delta: 1000, label: '🎯 ตรงเป๊ะ! ได้ 1,000 ฿' };
   }
   if (diff <= 2) {
-    return { diff, delta: 400, label: `✨ ห่าง ${diff} ปี (+400 ฿)` };
+    return { diff, delta: 400, label: `✨ พลาดไป ${diff} ได้ 400 ฿` };
   }
   const penalty = Math.min(1000, diff * 100);
   return {
     diff,
     delta: -penalty,
-    label: `💥 ห่าง ${diff} ปี (-${penalty.toLocaleString()} ฿)`,
+    label: `💥 พลาดไป ${diff} เสีย ${penalty.toLocaleString()} ฿`,
   };
 }
 
@@ -1792,7 +1794,7 @@ export function formatChronoHandicapText(
   netTraps: number
 ): string {
   if (netTraps <= 0) {
-    return 'รอด · ทายได้อิสระ';
+    return 'รอด! ทายได้ตามใจ';
   }
   const { answerType, unitLabel } = resolveChronoUnitMeta(round);
   if (netTraps === 1) {
@@ -1861,12 +1863,12 @@ export function buildChronoKillFeedData(
       fx.some((e) => e.type === 'SHATTER');
 
     if (round.chronoActiveEvent === 'RICHEST_TARGET' && isTeamRichestRank1(teams, tid)) {
-      feedRows.push({ kind: 'shatter', from: tid, text: 'อันดับ 1 ห้ามยกโล่' });
+      feedRows.push({ kind: 'shatter', from: tid, text: 'รวยที่สุด เลยห้ามยกโล่' });
     } else if (shattered) {
       feedRows.push({
         kind: 'shatter',
         from: tid,
-        text: `ยกโล่ ${Math.max(2, shieldsUsed)} ใบ โล่แตกหมด`,
+        text: `ยกโล่ ${Math.max(2, shieldsUsed)} ใบ แตกหมดเลย`,
       });
     } else if (shieldsUsed > 0) {
       const blocked = Math.min(rawReceived, shieldsUsed);
@@ -1876,7 +1878,7 @@ export function buildChronoKillFeedData(
         text:
           blocked > 0
             ? `ยกโล่ ${shieldsUsed} ใบ กันได้ ${blocked} ลูก`
-            : `ยกโล่ ${shieldsUsed} ใบ (ไม่มีใครปาใส่)`,
+            : `ยกโล่ ${shieldsUsed} ใบ แต่ไม่มีใครปาใส่`,
       });
     }
 
@@ -1886,14 +1888,14 @@ export function buildChronoKillFeedData(
         feedRows.push({
           kind: 'penalty',
           from: tid,
-          text: `ไม่ยอมปาเลย โดนหัก -${fineAmt} ฿`,
+          text: `ไม่ยอมปาเลย เสีย ${fineAmt} ฿`,
         });
       } else if (e.type === 'REFLECT') {
         const reflected = Math.abs(e.value || 1);
         feedRows.push({
           kind: 'defense',
           from: tid,
-          text: `สะท้อนกลับ ${reflected} ลูก`,
+          text: `ปาหนักไป เด้งกลับมา ${reflected} ลูก`,
         });
       }
     }

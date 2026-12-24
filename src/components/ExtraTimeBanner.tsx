@@ -27,7 +27,7 @@ export const ExtraTimeBanner: React.FC = () => {
   return (
     <div className="fixed top-36 right-6 z-40 pointer-events-none">
       <div className="rounded-full bg-emerald-500 border-4 border-white px-6 py-2 text-xl md:text-3xl font-black text-slate-950 shadow-2xl">
-        💰 {getDisplayTeamLabel(teams[buyer])} ซื้อเวลาเพิ่ม! เหลือ{' '}
+        💰 {getDisplayTeamLabel(teams[buyer])} ซื้อเวลาจากข้าไปแล้ว! เหลือ{' '}
         <span className="tabular-nums">{secondsLeft}</span> วิ
       </div>
     </div>

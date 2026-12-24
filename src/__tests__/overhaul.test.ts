@@ -36,9 +36,29 @@ import {
 } from '../logic/syncLogic';
 
 describe('Suite: Overhaul Mechanics, Anonymization, Profile Lock & Low-Egress', () => {
-  it('blocks REGISTER_TEAM once isProfileLocked is true', () => {
+  it('lets an unregistered team join after the lock without changing its locked profile', () => {
     const state = structuredClone(INITIAL_GAME_STATE);
     state.isProfileLocked = true;
+    const before = structuredClone(state.teams.team2);
+    const res = applyPlayerAction(
+      state,
+      {
+        actionId: 'late-join-1',
+        type: 'REGISTER_TEAM',
+        teamId: 'team2',
+        clientTimestamp: 1000,
+        payload: { name: 'Renamed', icon: '🔥', motto: 'No', roster: ['A'], members: [] },
+      },
+      1000
+    );
+    expect(res.status).toBe('APPLIED');
+    expect(res.nextState.teams.team2).toEqual({ ...before, isRegistered: true });
+  });
+
+  it('blocks a registered team from changing its profile once isProfileLocked is true', () => {
+    const state = structuredClone(INITIAL_GAME_STATE);
+    state.isProfileLocked = true;
+    state.teams.team1.isRegistered = true;
     const res = applyPlayerAction(
       state,
       {

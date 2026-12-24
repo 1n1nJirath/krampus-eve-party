@@ -72,6 +72,11 @@ export function buildPollMineTurnOrder(
   return Array.from({ length: POLL_MINE_Q1_Q2_ROUNDS }, () => oneRound).flat();
 }
 
+/** What a team has to find in rooms 1.1 and 1.2, in words. */
+export function getPollMineTargetText(subRound: EightDoorsSubRound): string {
+  return subRound === 'SUB2_SNAKE_DRAFT' ? 'หาอันดับ 3 ถึง 7 ให้เจอ' : 'หา 5 อันดับแรกให้เจอ';
+}
+
 /** Splits a question's turns into rounds in which every team plays once. */
 export function getPollMineTurnRounds(order: TeamId[]): TeamId[][] {
   const perRound = new Set(order).size;
@@ -121,6 +126,22 @@ export function ensurePollMineTurnOrder(next: KrampusGameState): KrampusGameStat
       },
     },
   };
+}
+
+/** 1.1 and 1.2 can keep every picked door closed until the Host reveals them together. */
+export function isPollMineWaitMode(round: RoundConfig): boolean {
+  return round.doorRevealMode === 'after_all' && round.eightDoorsSubRound !== 'SUB3_POLARITY';
+}
+
+const INSTANT_REVEAL_TEXT = 'เปิดปุ๊บรู้ปั๊บว่าอยู่อันดับไหน~';
+const FIVE_FOUND_TEXT = 'เจอครบ 5 บานก็จบเลย';
+
+/** Rule text for 1.1 and 1.2 is written for instant reveal; this rewords the parts wait mode changes. */
+export function getPollMineRuleText(text: string, round?: RoundConfig): string {
+  if (!round || !isPollMineWaitMode(round)) return text;
+  return text
+    .replace(INSTANT_REVEAL_TEXT, 'แต่ข้าจะรอให้เลือกครบก่อน แล้วเปิดพร้อมกันทีเดียว~')
+    .replace(FIVE_FOUND_TEXT, 'เลือกครบเมื่อไหร่ ข้าถึงจะเปิด');
 }
 
 /** Why no door can be opened right now, for the Host's proxy pickers. Null when picking is open. */
@@ -202,14 +223,14 @@ export function startPollMineQuestion(
     title:
       meta?.title ||
       (questionNumber === 1
-        ? 'เกม 1 · ข้อที่ 1 (Top 5)'
+        ? 'ห้อง 1 · ข้อแรก'
         : questionNumber === 2
-        ? 'เกม 1 · ข้อที่ 2 (Middle 5)'
-        : 'เกม 1 · ข้อที่ 3 (Final ไล่จาก #12)'),
+        ? 'ห้อง 1 · ข้อสอง'
+        : 'ห้อง 1 · รอบตัดสิน'),
     subtitle:
       questionNumber === 3
-        ? 'เปิดประตูเริ่มที่ #12 แล้วไล่ลงไปทีละอันดับ!'
-        : `ตามหา 5 อันดับเป้าหมาย (#${min}–#${max})`,
+        ? 'เปิดอันดับ 12 ให้เจอก่อน แล้วค่อยหา 11, 10, 9 ต่อไปเรื่อย ๆ'
+        : getPollMineTargetText(subRound),
     questionText: meta?.questionText ?? next.round.questionText,
     choiceCount: cleanChoices.length,
     choices: cleanChoices,
@@ -218,7 +239,7 @@ export function startPollMineQuestion(
     snakeDraftOrder: order,
     snakeDraftIndex: 0,
     snakeDraftPicks: [],
-    doorRevealMode: 'instant',
+    doorRevealMode: questionNumber === 3 ? 'instant' : next.round.doorRevealMode ?? 'instant',
     lastOpenedDoorKey: null,
     pollMineExpectedRank: questionNumber === 3 ? 12 : undefined,
     pollMineEliminatedTeams: questionNumber === 3 ? [] : undefined,
@@ -274,6 +295,69 @@ function findNextQ3TurnIndex(
 /** The question's turn queue. States always carry one; an empty queue means nobody can pick. */
 function getTurnOrder(round: RoundConfig): TeamId[] {
   return round.snakeDraftOrder ?? [];
+}
+
+/** Pays a team for one opened door in 1.1 or 1.2, or takes its torch and sells it two when it runs out. */
+function scorePollMineDoor(
+  team: { coins: number; shields: number; candles?: number },
+  isSafe: boolean
+) {
+  if (isSafe) {
+    team.coins += POLL_MINE_TARGET_REWARD;
+    team.shields += 1;
+    team.candles = team.shields;
+    return { deltaCoins: POLL_MINE_TARGET_REWARD, deltaTorches: 1, revived: false };
+  }
+  team.shields = Math.max(0, team.shields - 1);
+  const revived = team.shields === 0;
+  if (revived) {
+    team.coins -= POLL_MINE_REVIVAL_COST;
+    team.shields = POLL_MINE_REVIVAL_TORCHES;
+  }
+  team.candles = team.shields;
+  return { deltaCoins: 0, deltaTorches: -1, revived };
+}
+
+/** All 7 traps of 1.1 or 1.2 are open: every team pays. Changes `state` in place. */
+function applyTrapExhaustion(state: KrampusGameState, subRound: EightDoorsSubRound): boolean {
+  const trapCount = state.round.choices.filter(
+    (c) => c.isOpened && !isPollMineTargetRank(c.rank ?? 0, subRound)
+  ).length;
+  if (trapCount < 7) return false;
+  state.round.pollMineTrapExhausted = true;
+  TEAM_ORDER.forEach((tid) => {
+    if (state.teams[tid]) state.teams[tid].coins += POLL_MINE_ALL_TRAPS_PENALTY;
+  });
+  return true;
+}
+
+/**
+ * Opens and scores, in turn order, every door that wait mode kept closed. Changes `next` in place.
+ * Picks that were already scored are left alone, so calling it twice is safe.
+ */
+export function revealPollMineDeferredPicks(next: KrampusGameState): string[] {
+  const r = next.round;
+  const subRound = r.eightDoorsSubRound || 'SUB1_SURVIVAL';
+  const picks = r.snakeDraftPicks || [];
+  if (!picks.some((p) => p.applied === false)) return [];
+  const summary: string[] = [];
+  r.snakeDraftPicks = picks.map((pick) => {
+    if (pick.applied !== false) return pick;
+    r.choices = r.choices.map((c) =>
+      c.key === pick.doorKey ? { ...c, isOpened: true, openedByTeamId: pick.teamId } : c
+    );
+    r.lastOpenedDoorKey = pick.doorKey;
+    const team = next.teams[pick.teamId];
+    const { revived } = scorePollMineDoor(team, pick.isSafe);
+    summary.push(
+      pick.isSafe
+        ? `${team.name} เปิดประตู ${pick.doorKey} (#${pick.rank}) +200 ฿ +1 🔥`
+        : `${team.name} เปิดประตู ${pick.doorKey} (#${pick.rank}) กับดัก -1 🔥${revived ? ' ไฟหมด -500 ฿ แลก 2 🔥' : ''}`
+    );
+    return { ...pick, applied: true };
+  });
+  if (applyTrapExhaustion(next, subRound)) summary.push('เปิดโดนกับดักครบ 7 บาน ทุกทีม -200 ฿');
+  return summary;
 }
 
 /**
@@ -376,7 +460,7 @@ export function applyPollMinePick(
         rank: door.rank,
         deltaCoins: POLL_MINE_Q3_CORRECT_REWARD,
         deltaTorches: 0,
-        message: `✅ ถูกต้อง! #${door.rank} (+${POLL_MINE_Q3_CORRECT_REWARD} ฿)`,
+        message: `✅ ถูกบาน! อันดับ ${door.rank} ได้ ${POLL_MINE_Q3_CORRECT_REWARD} ฿`,
       };
 
       const remainingDoors = nr.choices.filter((c) => !c.isOpened).length;
@@ -436,10 +520,10 @@ export function applyPollMinePick(
       revived,
       eliminated: wasEliminated,
       message: wasEliminated
-        ? `💀 คบเพลิงหมด · ตายทันที!`
+        ? `💀 ไฟหมดแล้ว ตายทันที!`
         : doorKey === null
-        ? `⏰ หมดเวลา — สุ่มเปิดให้อัตโนมัติ! -1 🔥`
-        : `❌ ผิดลำดับ! -1 🔥`,
+        ? `⏰ มัวแต่คิด ข้าเปิดให้เอง เสียไฟ 1 ดวง`
+        : `❌ ผิดบาน! เสียไฟ 1 ดวง`,
     };
 
     const survivors = [...new Set(order)].filter((tid) => !eliminated.has(tid));
@@ -465,9 +549,9 @@ export function applyPollMinePick(
     return { applied: false, nextState: state };
   }
 
-  let doorIdx = doorKey
-    ? nr.choices.findIndex((c) => c.key === doorKey && !c.isOpened)
-    : -1;
+  const pickedKeys = new Set((nr.snakeDraftPicks || []).map((p) => p.doorKey));
+  const isFree = (c: ChoiceOption) => !c.isOpened && !pickedKeys.has(c.key);
+  let doorIdx = doorKey ? nr.choices.findIndex((c) => c.key === doorKey && isFree(c)) : -1;
   if (doorKey !== null && doorIdx === -1) {
     return { applied: false, nextState: state };
   }
@@ -476,10 +560,10 @@ export function applyPollMinePick(
   if (doorKey === null) {
     const trapPool = nr.choices
       .map((c, i) => ({ c, i }))
-      .filter(({ c }) => !c.isOpened && !isPollMineTargetRank(c.rank ?? 0, subRound));
+      .filter(({ c }) => isFree(c) && !isPollMineTargetRank(c.rank ?? 0, subRound));
     const anyUnopened = nr.choices
       .map((c, i) => ({ c, i }))
-      .filter(({ c }) => !c.isOpened);
+      .filter(({ c }) => isFree(c));
     const pool = trapPool.length > 0 ? trapPool : anyUnopened;
     if (pool.length > 0) {
       doorIdx = pool[Math.floor(Math.random() * pool.length)].i;
@@ -489,6 +573,26 @@ export function applyPollMinePick(
   const door = doorIdx >= 0 ? nr.choices[doorIdx] : null;
   const rank = door?.rank ?? 0;
   const isSafe = Boolean(door && isPollMineTargetRank(rank, subRound));
+
+  // Wait mode: note the pick, show nothing, and go to the next team. The Host reveals after the last one.
+  if (isPollMineWaitMode(nr)) {
+    nr.snakeDraftPicks = [
+      ...(nr.snakeDraftPicks || []),
+      { teamId, doorKey: door?.key || 'TIMEOUT', rank, isSafe, applied: false },
+    ];
+    nr.pollMineLastFeedback = null;
+    nr.pollMineLastTurnOutcome = null;
+    nr.pollMineActiveRevealDoorKey = null;
+    const allPicked = idx + 1 >= order.length;
+    nr.pollMineTurnPhase = allPicked ? 'AWAITING_NEXT_TURN' : 'PICKING';
+    nr.pollMinePendingQuestionEnd = allPicked;
+    if (!allPicked) nr.snakeDraftIndex = idx + 1;
+    nr.isTimerRunning = !allPicked;
+    nr.timerStartedAt = allPicked ? null : now;
+    nr.timerEndAt = allPicked ? null : now + turnSec * 1000;
+    nr.timerRemainingMs = allPicked ? 0 : turnSec * 1000;
+    return { applied: true, nextState: next };
+  }
 
   if (door) {
     nr.choices[doorIdx] = { ...door, isOpened: true, openedByTeamId: teamId };
@@ -505,27 +609,7 @@ export function applyPollMinePick(
   });
   nr.snakeDraftPicks = picks;
 
-  let deltaCoins = 0;
-  let deltaTorches = 0;
-  let revived = false;
-
-  if (isSafe) {
-    deltaCoins = POLL_MINE_TARGET_REWARD;
-    deltaTorches = 1;
-    team.coins += POLL_MINE_TARGET_REWARD;
-    team.shields += 1;
-    team.candles = team.shields;
-  } else {
-    deltaTorches = -1;
-    team.shields = Math.max(0, team.shields - 1);
-    team.candles = team.shields;
-    if (team.shields === 0) {
-      team.coins -= POLL_MINE_REVIVAL_COST;
-      team.shields = POLL_MINE_REVIVAL_TORCHES;
-      team.candles = team.shields;
-      revived = true;
-    }
-  }
+  const { deltaCoins, deltaTorches, revived } = scorePollMineDoor(team, isSafe);
 
   nr.pollMineLastFeedback = {
     teamId,
@@ -535,32 +619,17 @@ export function applyPollMinePick(
     deltaTorches,
     revived,
     message: isSafe
-      ? `✅ ถูกเป้าหมาย (+200 ฿, +1 🔥)`
+      ? `✅ ชิ เจอจนได้! ได้ 200 ฿ กับไฟ 1 ดวง`
       : revived
-      ? `❌ พลาด/กับดัก (-1 🔥) ➔ กู้ชีพ -500 ฿ (+2 🔥)`
-      : `❌ พลาด/กับดัก (-1 🔥)`,
+      ? `❌ ติดกับข้าแล้ว~ เสียไฟ 1 ดวง ไฟหมดเลยต้องจ่าย 500 ฿ แลกไฟ 2 ดวง`
+      : `❌ ติดกับข้าแล้ว~ เสียไฟ 1 ดวง`,
   };
 
-  // Count opened targets & traps
   const targetCount = nr.choices.filter(
     (c) => c.isOpened && isPollMineTargetRank(c.rank ?? 0, subRound)
   ).length;
-  const trapCount = nr.choices.filter(
-    (c) => c.isOpened && !isPollMineTargetRank(c.rank ?? 0, subRound)
-  ).length;
-
   const nextIdx = idx + 1;
-  const trapExhausted = trapCount >= 7;
-
-  // "หลบคำตอบหมด!" — All 7 trap doors opened: -200 to ALL 4 teams immediately
-  if (trapExhausted) {
-    nr.pollMineTrapExhausted = true;
-    TEAM_ORDER.forEach((tid) => {
-      if (next.teams[tid]) {
-        next.teams[tid].coins += POLL_MINE_ALL_TRAPS_PENALTY;
-      }
-    });
-  }
+  const trapExhausted = applyTrapExhaustion(next, subRound);
 
   nr.pollMineLastTurnOutcome = {
     teamId,
@@ -648,6 +717,7 @@ export function advancePollMineNextTurn(
   nr.pollMineActiveRevealDoorKey = null;
 
   if (nr.pollMinePendingQuestionEnd) {
+    revealPollMineDeferredPicks(next);
     nr.pollMinePendingQuestionEnd = false;
     nr.pollMineTurnPhase = 'QUESTION_REVEAL';
     nr.choices = nr.choices.map((c) => ({ ...c, isOpened: true }));

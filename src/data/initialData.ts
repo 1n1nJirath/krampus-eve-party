@@ -94,16 +94,16 @@ export function scoreChronoTeam(
 
   if (subRound === 'CHRONO_SUB3_FAST_FINGER') {
     if (diff === 0) {
-      return { diff, delta: 1000, label: '🎯 ตรงเป๊ะ! แจ็กพอต +1,000 ฿', netTraps: 0 };
+      return { diff, delta: 1000, label: '🎯 ตรงเป๊ะ! ได้ 1,000 ฿', netTraps: 0 };
     }
     if (diff <= 2) {
-      return { diff, delta: 400, label: `✨ ห่าง ${diff} ปี (+400 ฿)`, netTraps: 0 };
+      return { diff, delta: 400, label: `✨ พลาดไป ${diff} ได้ 400 ฿`, netTraps: 0 };
     }
     const penalty = Math.min(1000, diff * 100);
     return {
       diff,
       delta: -penalty,
-      label: `💥 ห่าง ${diff} ปี (-${penalty.toLocaleString()} ฿)`,
+      label: `💥 พลาดไป ${diff} เสีย ${penalty.toLocaleString()} ฿`,
       netTraps: 0,
     };
   }
@@ -123,8 +123,8 @@ export function scoreChronoTeam(
       diff,
       delta: reward,
       label: hasTrapBonus
-        ? `🔥 TRAP BREAKER x2! ตรงเป๊ะ (+1,200 ฿)`
-        : '🎯 ตรงเป๊ะ! (+600 ฿)',
+        ? '🔥 โดนกับดักยังตรงเป๊ะ! ได้ 1,200 ฿'
+        : '🎯 ตรงเป๊ะ! ได้ 600 ฿',
       netTraps,
     };
   }
@@ -134,8 +134,8 @@ export function scoreChronoTeam(
       diff,
       delta: reward,
       label: hasTrapBonus
-        ? `⚡ TRAP BREAKER x2! ห่าง ±1 ปี (+600 ฿)`
-        : `✨ ห่าง ±1 ปี (+300 ฿)`,
+        ? '⚡ โดนกับดักยังพลาดแค่ 1! ได้ 600 ฿'
+        : '✨ พลาดไป 1 ได้ 300 ฿',
       netTraps,
     };
   }
@@ -143,7 +143,7 @@ export function scoreChronoTeam(
     return {
       diff,
       delta: 0,
-      label: `🛡️ ห่าง ±2 ปี (0 ฿)`,
+      label: 'พลาดไป 2 ไม่ได้ไม่เสีย',
       netTraps,
     };
   }
@@ -153,8 +153,8 @@ export function scoreChronoTeam(
     diff,
     delta: -penalty,
     label: isDoubleBlood
-      ? `🩸 DOUBLE BLOOD x2! ห่าง ${diff} ปี (-${penalty.toLocaleString()} ฿)`
-      : `💥 ห่าง ${diff} ปี (-${penalty.toLocaleString()} ฿)`,
+      ? `🩸 คืนเลือดเดือด! พลาดไป ${diff} เสีย ${penalty.toLocaleString()} ฿`
+      : `💥 พลาดไป ${diff} เสีย ${penalty.toLocaleString()} ฿`,
     netTraps,
   };
 }
@@ -250,8 +250,8 @@ export const DEFAULT_PRESETS: QuestionPreset[] = [
     gameStage: 'POLL_MINE',
     inputMode: 'MODE_A_CHOICE',
     eightDoorsSubRound: 'SUB1_SURVIVAL',
-    title: 'ห้อง 1 · โถงประตู 12 บาน · ข้อที่ 1 (เป้าหมาย #1–#5)',
-    subtitle: 'เรียงคิว Team 1 ➔ 2 ➔ 3 ➔ 4 สองรอบ — หาประตูเป้าหมาย #1–#5 (+200 ฿, +1 🔥) · พลาด -1 🔥',
+    title: 'ห้อง 1 · ข้อแรก',
+    subtitle: 'หา 5 อันดับแรกให้เจอ ได้บานละ 200 ฿ กับไฟ 1 ดวง เจอกับดักเสียไฟ 1 ดวง',
     questionText: 'สาเหตุยอดฮิตที่ทำให้มาเรียน / มานัดสายที่สุด',
     choiceCount: 12,
     choices: [
@@ -279,8 +279,8 @@ export const DEFAULT_PRESETS: QuestionPreset[] = [
     gameStage: 'POLL_MINE',
     inputMode: 'MODE_A_CHOICE',
     eightDoorsSubRound: 'SUB2_SNAKE_DRAFT',
-    title: 'ห้อง 1 · โถงประตู 12 บาน · ข้อที่ 2 (เป้าหมาย #3–#7)',
-    subtitle: 'เรียงคิว Team 4 ➔ 3 ➔ 2 ➔ 1 สองรอบ — หาประตูเป้าหมาย #3–#7 (+200 ฿, +1 🔥) · ระวัง #1–#2 และ #8–#12 คือกับดัก!',
+    title: 'ห้อง 1 · ข้อสอง',
+    subtitle: 'หาอันดับ 3 ถึง 7 ให้เจอ ได้บานละ 200 ฿ กับไฟ 1 ดวง เจอกับดักเสียไฟ 1 ดวง',
     questionText: 'พฤติกรรมที่เกิดขึ้นบ่อยที่สุดเวลาไปกินบุฟเฟ่ต์กับเพื่อน',
     choiceCount: 12,
     choices: [
@@ -308,8 +308,8 @@ export const DEFAULT_PRESETS: QuestionPreset[] = [
     gameStage: 'POLL_MINE',
     inputMode: 'MODE_A_CHOICE',
     eightDoorsSubRound: 'SUB3_POLARITY',
-    title: 'ห้อง 1 · โถงประตู 12 บาน · ข้อที่ 3 (Final ไล่จาก #12)',
-    subtitle: 'สุ่มลำดับทีมใหม่ทุกรอบ — เปิดประตูเริ่มที่ #12 แล้วไล่ลงไปทีละอันดับ · ผิดลำดับประตูปิดกลับและเสีย -1 🔥',
+    title: 'ห้อง 1 · รอบตัดสิน',
+    subtitle: 'เปิดเรียงจากอันดับ 12 ห้ามข้าม เปิดถูกได้ 100 ฿ เปิดผิดเสียไฟ 1 ดวง',
     questionText: 'แอปพลิเคชันที่เปิดใช้งานบ่อยที่สุดในชีวิตประจำวัน',
     choiceCount: 12,
     choices: [
@@ -346,8 +346,8 @@ export const DEFAULT_PRESETS: QuestionPreset[] = [
     unitLabel: '',
     yearMin: 1960,
     yearMax: 2026,
-    title: 'THE CHRONO CRUSH • ด่านย่อย 2.1 (ข้อ 1/3 • ทายปีเปิดตัว)',
-    subtitle: 'ตรงเป๊ะ +600 ฿ | ห่าง ±1 ปี +300 ฿ | ห่าง ±2 ปี 0 ฿ | อื่นๆ -100 ฿/ปี (สูงสุด 1,000 ฿)',
+    title: 'ห้อง 2 · รอบแรก ข้อ 1',
+    subtitle: 'ตรงเป๊ะได้ 600 ฿ พลาด 1 ปีได้ 300 ฿ พลาด 3 ปีขึ้นไปเสียปีละ 100 ฿',
     questionText: 'iPhone รุ่นแรกของโลก ถูกเปิดตัวโดย Steve Jobs บนเวที Macworld ในปี ค.ศ. ใด?',
     targetYear: 2007,
     yearPenaltyPerDiff: 100,
@@ -366,8 +366,8 @@ export const DEFAULT_PRESETS: QuestionPreset[] = [
     unitLabel: 'ปี',
     yearMin: 0,
     yearMax: 60,
-    title: 'THE CHRONO CRUSH • ด่านย่อย 2.1 (ข้อ 2/3 • ความต่างจำนวนปี)',
-    subtitle: 'ทายความต่างจำนวนปี (0–60 ปี) • ตรงเป๊ะ +600 ฿ | ห่าง ±1 ปี +300 ฿ | ห่าง ±2 ปี 0 ฿ | อื่นๆ -100 ฿/ปี',
+    title: 'ห้อง 2 · รอบแรก ข้อ 2',
+    subtitle: 'เดาว่าห่างกันกี่ปี ตรงเป๊ะได้ 600 ฿ พลาด 1 ปีได้ 300 ฿ พลาด 3 ปีขึ้นไปเสียปีละ 100 ฿',
     questionText: 'การเปิดตัว "iPhone รุ่นแรกของโลก" กับ "iPad รุ่นแรกของโลก" เปิดตัวห่างกันกี่ปี?',
     targetYear: 3,
     yearPenaltyPerDiff: 100,
@@ -386,8 +386,8 @@ export const DEFAULT_PRESETS: QuestionPreset[] = [
     unitLabel: 'ร้อยล้านเครื่อง',
     yearMin: 0,
     yearMax: 80,
-    title: 'THE CHRONO CRUSH • ด่านย่อย 2.1 (ข้อ 3/3 • สถิติยอดขาย)',
-    subtitle: 'ตอบเป็นหลักร้อยล้านเครื่อง (0–80 ร้อยล้านเครื่อง) • ตรงเป๊ะ +600 ฿ | ห่าง ±1 +300 ฿ | ห่าง ±2 0 ฿',
+    title: 'ห้อง 2 · รอบแรก ข้อ 3',
+    subtitle: 'ตอบเป็นหลักร้อยล้านเครื่อง ตรงเป๊ะได้ 600 ฿ พลาดไป 1 ได้ 300 ฿ พลาด 3 ขึ้นไปเสียเลขละ 100 ฿',
     questionText: 'นับตั้งแต่รุ่นแรกจนถึงเดือน ธ.ค. 2569 (2026) iPhone ทำยอดขายสะสมทั่วโลกรวมกันประมาณ "กี่ร้อยล้านเครื่อง"?',
     targetYear: 30,
     yearPenaltyPerDiff: 100,
@@ -406,8 +406,8 @@ export const DEFAULT_PRESETS: QuestionPreset[] = [
     unitLabel: '',
     yearMin: 2500,
     yearMax: 2569,
-    title: 'THE CHRONO CRUSH • ด่านย่อย 2.2 (ข้อ 1/3 • ทายปีเปิดตัว)',
-    subtitle: 'วางกับดักเวลา (1 ลูก=คู่/คี่, 2 ลูก=ทีละ 5, 3+ ลูก=ทีละ 10) • ฝ่ากับดักสำเร็จรับ x2!',
+    title: 'ห้อง 2 · รอบกับดัก ข้อ 1',
+    subtitle: 'เรื่องนี้เกิดปีไหนนะ? โดนกับดักแล้วยังแม่น ข้าจ่าย 2 เท่า',
     questionText: 'ห้าง "สยามพารากอน (Siam Paragon)" เปิดให้บริการอย่างเป็นทางการในปี พ.ศ. ใด?',
     targetYear: 2548,
     yearPenaltyPerDiff: 100,
@@ -426,8 +426,8 @@ export const DEFAULT_PRESETS: QuestionPreset[] = [
     unitLabel: 'ปี',
     yearMin: 0,
     yearMax: 60,
-    title: 'THE CHRONO CRUSH • ด่านย่อย 2.2 (ข้อ 2/3 • ความต่างจำนวนปี)',
-    subtitle: 'ทายความต่างจำนวนปี (0–60 ปี) • ฝ่ากับดักสำเร็จรับโบนัส Trap Breaker x2!',
+    title: 'ห้อง 2 · รอบกับดัก ข้อ 2',
+    subtitle: 'ห่างกันกี่ปีนะ? โดนกับดักแล้วยังแม่น ข้าจ่าย 2 เท่า',
     questionText: 'การเปิดให้บริการวันแรกของ "รถไฟฟ้า BTS สายแรก" กับ การเปิดห้าง "สยามพารากอน" ห่างกันกี่ปี?',
     targetYear: 6,
     yearPenaltyPerDiff: 100,
@@ -446,8 +446,8 @@ export const DEFAULT_PRESETS: QuestionPreset[] = [
     unitLabel: 'สถานี',
     yearMin: 20,
     yearMax: 100,
-    title: 'THE CHRONO CRUSH • ด่านย่อย 2.2 (ข้อ 3/3 • สถิติจำนวนสถานี)',
-    subtitle: 'ทายจำนวนสถานี (20–100 สถานี) • ฝ่ากับดักสำเร็จรับโบนัส Trap Breaker x2!',
+    title: 'ห้อง 2 · รอบกับดัก ข้อ 3',
+    subtitle: 'มีกี่สถานีนะ? โดนกับดักแล้วยังแม่น ข้าจ่าย 2 เท่า',
     questionText: 'รถไฟฟ้า BTS สายสีเขียวในปัจจุบัน (รวมสายสุขุมวิท + สายสีลม) มีสถานีที่เปิดให้บริการทั้งหมดกี่สถานี?',
     targetYear: 60,
     yearPenaltyPerDiff: 100,
@@ -466,8 +466,8 @@ export const DEFAULT_PRESETS: QuestionPreset[] = [
     unitLabel: '',
     yearMin: 1990,
     yearMax: 1999,
-    title: 'THE CHRONO CRUSH • ด่านย่อย 2.3 (ข้อ 1/3 • ทายปีเปิดตัว)',
-    subtitle: 'เก้าอี้หน้ากระดาน + แย่งกดปี Realtime (ตรงเป๊ะ +1,000 ฿ / ห่าง ≤2 ปี +400 ฿)',
+    title: 'ห้อง 2 · รอบเก้าอี้ ข้อ 1',
+    subtitle: 'ตรงเป๊ะได้ 1,000 ฿ พลาดไม่เกิน 2 ปีได้ 400 ฿ พลาดกว่านั้นเสียปีละ 100 ฿',
     questionText: 'เพลง "All I Want for Christmas Is You" ของ Mariah Carey เปิดตัวครั้งแรกในปี ค.ศ. ใด?',
     targetYear: 1994,
     yearPenaltyPerDiff: 100,
@@ -486,8 +486,8 @@ export const DEFAULT_PRESETS: QuestionPreset[] = [
     unitLabel: 'ปี',
     yearMin: 0,
     yearMax: 9,
-    title: 'THE CHRONO CRUSH • ด่านย่อย 2.3 (ข้อ 2/3 • ความต่างจำนวนปี)',
-    subtitle: 'เก้าอี้หน้ากระดาน + แย่งกดตัวเลข Realtime ช่วง 0–9 ปี (ตรงเป๊ะ +1,000 ฿ / ห่าง ≤2 ปี +400 ฿)',
+    title: 'ห้อง 2 · รอบเก้าอี้ ข้อ 2',
+    subtitle: 'ตรงเป๊ะได้ 1,000 ฿ พลาดไม่เกิน 2 ปีได้ 400 ฿ พลาดกว่านั้นเสียปีละ 100 ฿',
     questionText: 'ปีที่ปล่อยเพลงไวรัล "Gangnam Style - PSY" กับ ปีที่ก่อตั้ง "กังนัมคลินิก (Gangnam Clinic)" ในไทย ห่างกันกี่ปี?',
     targetYear: 2,
     yearPenaltyPerDiff: 100,
@@ -506,8 +506,8 @@ export const DEFAULT_PRESETS: QuestionPreset[] = [
     unitLabel: 'สาขา',
     yearMin: 38,
     yearMax: 47,
-    title: 'THE CHRONO CRUSH • ด่านย่อย 2.3 (ข้อ 3/3 • สถิติจำนวนสาขา)',
-    subtitle: 'เก้าอี้หน้ากระดาน + แย่งกดจำนวนสาขา Realtime ช่วง 38–47 สาขา (ตรงเป๊ะ +1,000 ฿ / ห่าง ≤2 สาขา +400 ฿)',
+    title: 'ห้อง 2 · รอบเก้าอี้ ข้อ 3',
+    subtitle: 'ตรงเป๊ะได้ 1,000 ฿ พลาดไม่เกิน 2 สาขาได้ 400 ฿ พลาดกว่านั้นเสียสาขาละ 100 ฿',
     questionText: 'ปัจจุบัน "กังนัมคลินิก (Gangnam Clinic)" มีสาขาเปิดให้บริการทั่วประเทศไทยทั้งหมดกี่สาขา?',
     targetYear: 44,
     yearPenaltyPerDiff: 100,

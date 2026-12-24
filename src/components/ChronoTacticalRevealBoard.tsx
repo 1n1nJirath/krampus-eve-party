@@ -71,7 +71,8 @@ function resolveQuestionNumber(round: RoundConfig): number {
   const m = String(round.presetId || round.title || '').match(/(\d+)\s*$/);
   if (m) {
     const parsed = Number(m[1]);
-    if (parsed >= 1 && parsed <= 10) return parsed;
+    // Preset ids run tj-1..tj-9, three questions per part
+    if (parsed >= 1) return ((parsed - 1) % 3) + 1;
   }
   return 1;
 }
@@ -79,7 +80,7 @@ function resolveQuestionNumber(round: RoundConfig): number {
 /**
  * Room 2.2 Boxless 2-Column Kill Feed & Net Impact Stage (strict 1920x1080):
  * - Left (~52%): Staggered live Kill Feed ("ไล่ดูทีละจังหวะ") with dynamic density for > 6 rows.
- * - Right (~44%): Final Net Impact sorted descending ("โดนจริง หลังหักโล่") with unit-aware handicaps.
+ * - Right (~44%): Final Net Impact sorted descending ("หักโล่แล้ว โดนจริงกี่ลูก") with unit-aware handicaps.
  */
 export const ChronoTacticalRevealBoard: React.FC<ChronoTacticalRevealBoardProps> = ({
   round,
@@ -170,11 +171,11 @@ export const ChronoTacticalRevealBoard: React.FC<ChronoTacticalRevealBoardProps>
             color: '#FFF6EA',
           }}
         >
-          ผลการปากับดัก
+          ใครโดนบ้างน้า~
         </span>
         {activeEventDef && (
           <span style={{ fontSize: 32, fontWeight: 700, lineHeight: 1.3, color: '#E6D8C6' }}>
-            อีเวนต์รอบนี้ ·{' '}
+            ข้อนี้ข้าจับได้{' '}
             <b style={{ fontWeight: 900, color: '#FFE3A8' }}>
               {activeEventDef.icon} {activeEventDef.title}
             </b>
@@ -206,7 +207,7 @@ export const ChronoTacticalRevealBoard: React.FC<ChronoTacticalRevealBoardProps>
             marginBottom: 88,
           }}
         >
-          &ldquo;ใครโดนบ้างน้า~&rdquo;
+          &ldquo;แค้นกันมานานสินะ~&rdquo;
         </span>
         <img
           className="kf-float"
@@ -234,7 +235,7 @@ export const ChronoTacticalRevealBoard: React.FC<ChronoTacticalRevealBoardProps>
           textShadow: TEXT_ON_ART,
         }}
       >
-        ไล่ดูทีละจังหวะ
+        ใครปาใส่ใคร
       </span>
       <div
         style={{
@@ -252,7 +253,7 @@ export const ChronoTacticalRevealBoard: React.FC<ChronoTacticalRevealBoardProps>
       >
         {feedRows.length === 0 && (
           <span style={{ fontSize: 38, fontWeight: 700, lineHeight: 1.35, color: '#CDBFB0', textShadow: TEXT_ON_ART }}>
-            รอบนี้ไม่มีใครปากับดักเลย
+            ไม่มีใครปาเลย? รักกันดีจัง น่าเบื่อ~
           </span>
         )}
         {feedRows.map((r, i) => (
@@ -343,7 +344,7 @@ export const ChronoTacticalRevealBoard: React.FC<ChronoTacticalRevealBoardProps>
         ))}
       </div>
 
-      {/* RIGHT COLUMN (~44%): โดนจริง หลังหักโล่ (Final Net Impact Sorted Descending) */}
+      {/* RIGHT COLUMN (~44%): หักโล่แล้ว โดนจริงกี่ลูก (Final Net Impact Sorted Descending) */}
       <span
         style={{
           position: 'absolute',
@@ -356,7 +357,7 @@ export const ChronoTacticalRevealBoard: React.FC<ChronoTacticalRevealBoardProps>
           textShadow: TEXT_ON_ART,
         }}
       >
-        โดนจริง หลังหักโล่
+        หักโล่แล้ว โดนจริงกี่ลูก
       </span>
       <div
         style={{
@@ -460,7 +461,7 @@ export const ChronoTacticalRevealBoard: React.FC<ChronoTacticalRevealBoardProps>
           textShadow: TEXT_ON_ART,
         }}
       >
-        โดนกับดักแล้วยังทายตรงเป๊ะ หรือห่าง 1 {shortUnit} ได้เงิน x2
+        โดนแล้วยังทายตรงเป๊ะ หรือพลาดแค่ 1 {shortUnit} ข้าจ่าย 2 เท่า!
       </span>
     </Stage1920>
   );

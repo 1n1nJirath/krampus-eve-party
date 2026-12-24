@@ -15,6 +15,7 @@ import {
   TeamMember,
   ToyFactoryDataset,
 } from '../types/game';
+import { findTeamUsingName } from './teamName';
 import {
   compactMembersForWire,
   hydrateMembersFromWire,
@@ -409,16 +410,26 @@ export function applyPlayerAction(
     }
 
     case 'REGISTER_TEAM': {
-      if (next.isProfileLocked) {
-        rejectReason = 'PROFILE_LOCKED';
-        break;
-      }
       const currentTeam = next.teams?.[teamId];
       if (!currentTeam) {
         rejectReason = 'TEAM_NOT_FOUND';
         break;
       }
+      if (next.isProfileLocked) {
+        if (currentTeam.isRegistered) {
+          rejectReason = 'PROFILE_LOCKED';
+          break;
+        }
+        // A team that missed the lock may still join, but only with the profile the Host locked in
+        next.teams[teamId] = { ...currentTeam, isRegistered: true };
+        ok = true;
+        break;
+      }
       const incomingName = typeof payload.name === 'string' ? payload.name.trim() : '';
+      if (findTeamUsingName(next.teams, incomingName || currentTeam.name, teamId)) {
+        rejectReason = 'TEAM_NAME_TAKEN';
+        break;
+      }
       const incomingIcon = typeof payload.icon === 'string' ? payload.icon : '';
       const incomingMembers = Array.isArray(payload.members)
         ? (payload.members as TeamMember[]).map((m, idx) => ({
