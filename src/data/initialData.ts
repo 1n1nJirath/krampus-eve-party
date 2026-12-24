@@ -147,7 +147,9 @@ export function scoreChronoTeam(
       netTraps,
     };
   }
-  const basePenalty = Math.min(600, diff * 100);
+  // 2.1 can cost up to 1,000; 2.2 stops at 600 before Double Blood doubles it.
+  const maxPenalty = subRound === 'CHRONO_SUB1_CLASSIC' ? 1000 : 600;
+  const basePenalty = Math.min(maxPenalty, diff * 100);
   const penalty = basePenalty * penaltyMult;
   return {
     diff,
@@ -347,7 +349,7 @@ export const DEFAULT_PRESETS: QuestionPreset[] = [
     yearMin: 1960,
     yearMax: 2026,
     title: 'THE CHRONO CRUSH • ด่านย่อย 2.1 (ข้อ 1/3 • ทายปีเปิดตัว)',
-    subtitle: 'ตรงเป๊ะ +600 ฿ | ห่าง ±1 ปี +300 ฿ | ห่าง ±2 ปี 0 ฿ | อื่นๆ -100 ฿/ปี (สูงสุด 600 ฿)',
+    subtitle: 'ตรงเป๊ะ +600 ฿ | ห่าง ±1 ปี +300 ฿ | ห่าง ±2 ปี 0 ฿ | อื่นๆ -100 ฿/ปี (สูงสุด 1,000 ฿)',
     questionText: 'iPhone รุ่นแรกของโลก ถูกเปิดตัวโดย Steve Jobs บนเวที Macworld ในปี ค.ศ. ใด?',
     targetYear: 2007,
     yearPenaltyPerDiff: 100,
