@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { KRAMPUS_SPRITES } from '../utils/krampusSprites';
 import { LastManStandingState, Team, TeamId } from '../types/game';
+import { DICE_SCRIPT } from '../logic/gallowsShow';
 import { soundFX } from '../utils/sound';
 import { Dice3DCube } from './Dice3DCube';
 import { ELF_SAVED_HEART, MinigameHeader, Prisoner, useStageUnit } from './display/gallowsArt';
@@ -27,8 +28,8 @@ const BEAT = {
 } as const;
 
 /**
- * Stage of the death dice. Teams roll sealed dice while the others pick a side. The reveal takes
- * 12 seconds: the teams' dice, Krampus's blood die, his illusion die (which may change to 0 or 4
+ * Stage of the death dice. Teams roll sealed dice while the others pick a side. The reveal follows
+ * DICE_SCRIPT: the teams' dice, Krampus's blood die, his illusion die (which may change to 0 or 4
  * after it lands), the votes, then who survives.
  */
 export const DeathDiceRitualStage: React.FC<DeathDiceRitualStageProps> = ({
@@ -82,28 +83,46 @@ export const DeathDiceRitualStage: React.FC<DeathDiceRitualStageProps> = ({
       else if (die2 === 0) soundFX.play('miracle');
       else soundFX.play('slam-light');
     };
+    const at = DICE_SCRIPT;
+    const hasLoser = Object.values(lms.teamDiceRolls ?? {}).some(
+      (roll) => typeof roll === 'number' && typeof finalTotal === 'number' && roll < finalTotal
+    );
     const script: Array<[at: number, beat: number, playSound?: () => void]> = [
-      [0, BEAT.teamsRoll, () => soundFX.play('riser')],
-      [1900, BEAT.teamsLanded, () => soundFX.play('slam-light')],
-      [3000, BEAT.bloodRolls, () => soundFX.play('chains')],
-      [4900, BEAT.bloodLanded, () => soundFX.play('slam')],
-      [5500, BEAT.illusionRolls],
+      [at.teamsRoll, BEAT.teamsRoll, () => soundFX.play('dice-roll')],
+      [at.teamsLanded, BEAT.teamsLanded, () => soundFX.play('dice-land')],
       [
-        7400,
+        at.bloodRolls,
+        BEAT.bloodRolls,
+        () => {
+          soundFX.play('chains');
+          soundFX.play('dice-roll', { rate: 0.98 });
+        },
+      ],
+      [at.bloodLanded, BEAT.bloodLanded, () => soundFX.play('slam')],
+      [at.illusionRolls, BEAT.illusionRolls, () => soundFX.play('dice-roll', { rate: 1.03 })],
+      [
+        at.illusionLanded,
         BEAT.illusionLanded,
         () => {
-          soundFX.play('slam');
+          soundFX.play('dice-land', { rate: 0.85 });
           soundFX.play('mist');
         },
       ],
-      [8700, BEAT.illusionResolves, resolveIllusion],
-      [9600, BEAT.total],
+      [at.illusionResolves, BEAT.illusionResolves, resolveIllusion],
+      [at.total, BEAT.total],
       [
-        10400,
+        at.votes,
         BEAT.votes,
         () => soundFX.play(modifier > 0 ? 'spell-up' : modifier < 0 ? 'spell-down' : 'spell-even'),
       ],
-      [12000, BEAT.verdict, () => soundFX.play('reveal')],
+      [
+        at.verdict,
+        BEAT.verdict,
+        () => {
+          soundFX.play('reveal');
+          soundFX.play(hasLoser ? 'heart-lost' : 'coin-up', { delayMs: 900 });
+        },
+      ],
     ];
     const timers = script.map(([at, nextBeat, playSound]) =>
       window.setTimeout(() => {
@@ -142,7 +161,11 @@ export const DeathDiceRitualStage: React.FC<DeathDiceRitualStageProps> = ({
     <>
       <MinigameHeader title="ลูกเต๋ามรณะ" line={callout || '\u00a0'} />
       <div className="gl-altar">
-        <img src={KRAMPUS_SPRITES.dice} alt="" />
+        <img
+          className={beat === BEAT.bloodRolls || beat === BEAT.illusionRolls ? 'is-throwing' : ''}
+          src={KRAMPUS_SPRITES.dice}
+          alt=""
+        />
         <figure>
           <Dice3DCube
             value={beat >= BEAT.bloodRolls ? die1 : null}
@@ -237,7 +260,7 @@ export const DeathDiceRitualStage: React.FC<DeathDiceRitualStageProps> = ({
                 locked={!isUnsealed && roll != null}
                 victoryGlow={won}
                 cracked={lost}
-                rollKey={`p-${tid}-${isUnsealed ? roll ?? 'none' : 'sealed'}`}
+                rollKey={`p-${tid}-${isUnsealed || roll == null ? roll ?? 'none' : 'sealed'}`}
               />
             </div>
           );

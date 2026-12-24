@@ -184,13 +184,21 @@ export type LastManCurseId =
 export type AmidakujiOutcome = 'EXECUTE' | 'SAFE_150' | 'JACKPOT_300';
 
 export interface AmidakujiRung {
-  row: number; // 0..4
+  row: number; // 0..17, from the start to the end of the ropes
   gap: number; // 0..4 (between lane gap+1 and gap+2)
   placedBy?: TeamId;
 }
 
+/** One of two holes of the same colour: whoever falls into one climbs out of the other. */
+export interface AmidakujiHole {
+  pair: number; // 0..2
+  row: number;
+  lane: number; // 1..6
+}
+
 export interface AmidakujiState {
   rungs: AmidakujiRung[];
+  holes?: AmidakujiHole[];
   outcomes: AmidakujiOutcome[];
   lanePicks: Partial<Record<TeamId, number>>;
   teamRungs: Partial<Record<TeamId, AmidakujiRung>>;

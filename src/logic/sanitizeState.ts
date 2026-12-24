@@ -80,6 +80,7 @@ function sanitizeLastManState(
     const srcAm = rawLms.amidakuji && typeof rawLms.amidakuji === 'object' ? rawLms.amidakuji : undefined;
     normalizedAmidakuji = {
       rungs: Array.isArray(srcAm?.rungs) ? srcAm.rungs : [],
+      holes: Array.isArray(srcAm?.holes) ? srcAm.holes : [],
       outcomes:
         Array.isArray(srcAm?.outcomes) && srcAm.outcomes.length > 0
           ? srcAm.outcomes

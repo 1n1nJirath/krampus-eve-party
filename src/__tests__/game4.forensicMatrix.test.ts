@@ -1,4 +1,5 @@
 import React from 'react';
+import { getRoundLadderShow } from '../logic/gallowsShow';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import {
@@ -125,6 +126,7 @@ describe('Game 4 Forensic Matrix (RTDB Round-Trip, Spoilers, Poisoned Wine, Race
     const amidakujiHtml = renderToStaticMarkup(
       React.createElement(AmidakujiBoard, {
         amidakuji: rtdbAmidakuji.round.lastMan!.amidakuji!,
+        show: getRoundLadderShow(rtdbAmidakuji.round),
         isRevealed: false,
         teams: rtdbAmidakuji.teams,
       })
@@ -622,6 +624,7 @@ describe('Game 4 Forensic Matrix (RTDB Round-Trip, Spoilers, Poisoned Wine, Race
     const boardHtml = renderToStaticMarkup(
       React.createElement(AmidakujiBoard, {
         amidakuji: revealed.round.lastMan!.amidakuji!,
+        show: getRoundLadderShow(revealed.round),
         isRevealed: true,
         teams: revealed.teams,
       })
@@ -641,6 +644,7 @@ describe('Game 4 Forensic Matrix (RTDB Round-Trip, Spoilers, Poisoned Wine, Race
     const summaryHtml = renderToStaticMarkup(
       React.createElement(AmidakujiBoard, {
         amidakuji: syncedSummary.round.lastMan!.amidakuji!,
+        show: getRoundLadderShow(syncedSummary.round),
         isRevealed: true,
         teams: syncedSummary.teams,
       })
