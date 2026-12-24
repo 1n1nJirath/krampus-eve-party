@@ -72,8 +72,8 @@ export const SaboteurPopUpOverlay: React.FC<{ state: KrampusGameState }> = ({ st
           ? '😈 ข้าดับไฟเองก็ได้!'
           : `😈 ${getDisplayTeamLabel(teams[tid], tid)} ดับไฟนาฬิกา!`,
         subline: isKrampus
-          ? 'มัวแต่เรียงกันหมด ไม่มีใครดับไฟเลยรึ มืดไป 20 วิเลย~'
-          : 'มืดไป 20 วิ ฮ่าๆ เวลาเหลือเท่าไหร่ ข้าไม่บอกหรอก~',
+          ? 'มัวแต่เรียงกันหมด ไม่มีใครดับไฟเลยรึ งั้นก็มืดไปเลย~'
+          : 'มืดแล้ว ฮ่าๆ เวลาเหลือเท่าไหร่ ข้าไม่บอกหรอก~',
         accentColor: isKrampus ? '#F6C76A' : TEAM_COLORS[tid],
       });
     }

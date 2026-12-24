@@ -436,7 +436,7 @@ const RoomVisualDiagram: React.FC<{
           />
         </div>
         <div className="text-sm md:text-base font-black text-[#FCA5A5]">
-          ทีมแกล้งดับไฟเมื่อไหร่ นาฬิกามืด 20 วิ เวลาเหลือเท่าไหร่ ข้าไม่บอก~
+          ทีมแกล้งดับไฟเมื่อไหร่ นาฬิกาก็มืด เวลาเหลือเท่าไหร่ ข้าไม่บอก~
         </div>
       </div>
     </div>

@@ -3365,7 +3365,7 @@ export const TeamController: React.FC = () => {
                                   ? 'มืดอยู่เลย~'
                                   : isFinalMinuteLocked && tf.phase === 'ACTION'
                                   ? '🔒 นาทีสุดท้าย ข้าไม่ให้ดับแล้ว'
-                                  : 'ดับไฟนาฬิกา 20 วิ'}
+                                  : 'ดับไฟนาฬิกา'}
                               </span>
                               {tf.phase !== 'ACTION' && (
                                 <span className="text-xs font-bold">
