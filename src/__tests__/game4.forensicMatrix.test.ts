@@ -216,11 +216,19 @@ describe('Game 4 Forensic Matrix (RTDB Round-Trip, Spoilers, Poisoned Wine, Race
     const poisonOk = applyLmsMinigameAction(
       state,
       'team2',
-      { subType: 'POISON_SET', chalices: [1, 3] },
+      { subType: 'POISON_SET', chalices: [4] },
       11_000
     );
     expect(poisonOk).toBe(true);
-    expect(state.round.lastMan!.poisonedChalices).toEqual([1, 3]);
+    expect(state.round.lastMan!.poisonedChalices).toEqual([4]);
+
+    // One chalice per team, overlaps allowed, and every chalice counts
+    const poison = (teamId: 'team3' | 'team4', chalices: number[]) =>
+      applyLmsMinigameAction(state, teamId, { subType: 'POISON_SET', chalices }, 11_000);
+    expect(poison('team3', [4])).toBe(true);
+    expect(state.round.lastMan!.poisonedChalices).toEqual([4]);
+    expect(poison('team4', [1, 2])).toBe(true);
+    expect(state.round.lastMan!.poisonedChalices).toEqual([1, 4]);
     expect(state.round.lastMan!.killFeed).toEqual([]);
 
     // Drinker CHALICE_PICK is write-once locked and rejects invalid numbers
@@ -816,7 +824,7 @@ describe('Game 4 Forensic Matrix (RTDB Round-Trip, Spoilers, Poisoned Wine, Race
         getAuthoritativeNow: () => 26_000,
       })
     );
-    expect(previewHtml).toContain('ตำแหน่งเริ่มต้นบนบันไดจริง');
+    expect(previewHtml).toContain('ใครยืนตรงไหนกันบ้าง?');
     expect(previewHtml).toContain('พร้อมออกวิ่ง');
     expect(previewHtml).toContain('ขั้น 5');
     expect(previewHtml).toContain('ขั้น 4');

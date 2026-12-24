@@ -92,6 +92,9 @@ import { DarevoteTrollWheel } from '../components/DarevoteTrollWheel';
 import { GAME4_ASSETS } from '../config/game4Assets';
 import { useScreenWakeLock } from '../utils/useScreenWakeLock';
 
+/** Matches the A/B/C labels that the projector shows on staircase questions. */
+const toPart2Letter = (num: number): string => ['A', 'B', 'C'][num - 1] ?? String(num);
+
 export const TeamController: React.FC = () => {
   useScreenWakeLock(true);
   const {
@@ -4105,13 +4108,13 @@ export const TeamController: React.FC = () => {
                           : (lms.poisonedChalices || []);
                       return (
                         <div className="rounded-3xl bg-gradient-to-b from-[#2B121C] to-[#170A10] border-2 border-[#C89D54] p-4 text-center space-y-3 shadow-2xl">
-                          <div className="flex items-center justify-between gap-2">
+                          <div className="space-y-0.5">
                             <h3 className="text-base font-black text-[#F6C76A]">
                               ☠️ แอบวางยาแก้วไหนดี?
                             </h3>
-                            <span className="px-2.5 py-0.5 rounded-full bg-[#120D0D] border border-emerald-400/60 text-emerald-300 text-xs font-black tabular-nums">
-                              {isPoisonConfirmed ? confirmedList.length : lmsPoisonPicks.length} จาก 2 แก้ว
-                            </span>
+                            <div className="text-xs font-bold text-[#F3E8D2]/85">
+                              วางได้แก้วเดียว จะไปซ้ำกับใครไหม ข้าไม่บอกหรอก~
+                            </div>
                           </div>
 
                           <div className="grid grid-cols-2 gap-3 p-3 rounded-2xl bg-[#380B15]/80 border border-[#C89D54]/40">
@@ -4124,14 +4127,7 @@ export const TeamController: React.FC = () => {
                                   key={num}
                                   type="button"
                                   disabled={isPoisonConfirmed || isG4TimerExpired || isAnyActionPending}
-                                  onClick={() => {
-                                    const next = picked
-                                      ? lmsPoisonPicks.filter((x) => x !== num)
-                                      : lmsPoisonPicks.length < 2
-                                      ? [...lmsPoisonPicks, num]
-                                      : [lmsPoisonPicks[1], num];
-                                    setLmsPoisonPicks(next);
-                                  }}
+                                  onClick={() => setLmsPoisonPicks(picked ? [] : [num])}
                                   aria-label={`แก้วหมายเลข ${num}`}
                                   className={`relative flex flex-col items-center justify-center rounded-2xl p-1.5 min-h-[120px] transition-all duration-300 cursor-pointer disabled:cursor-not-allowed ${
                                     picked
@@ -4920,7 +4916,7 @@ export const TeamController: React.FC = () => {
                     </div>
                     <h3 className="text-xl font-black text-amber-300">
                       {lms.phase === 'PART1_GREED_TAX'
-                        ? 'Krampus เก็บภาษีคนงก (>1,000 ฿ หัก 50%)!'
+                        ? 'ใครมีเกิน 1,000 ฿ ข้าขอครึ่งนึงนะ~'
                         : 'ใครรอด ใครเจ็บ ดูบนจอใหญ่~'}
                     </h3>
                   </div>
@@ -5011,18 +5007,18 @@ export const TeamController: React.FC = () => {
                           }`}
                         >
                           {isGhostRole
-                            ? '👻 วิญญาณ · สูงสุด +3 ขั้น'
-                            : '🕯️ ร่างมีชีวิต · สูงสุด +2 ขั้น'}
+                            ? '👻 วิญญาณ ขึ้นได้ถึง 3 ขั้น'
+                            : '🕯️ ยังรอด ขึ้นได้ถึง 2 ขั้น'}
                         </span>
                         <span className="text-[11px] font-bold text-stone-300/90 tabular-nums whitespace-nowrap">
-                          ขั้น {myState.step}/25
+                          อยู่ขั้น {myState.step}
                         </span>
                         <span
                           className={`text-[11px] font-black tabular-nums whitespace-nowrap ${
                             isKrampusClose ? 'text-rose-400 animate-pulse' : 'text-stone-400'
                           }`}
                         >
-                          · 😈 ห่าง {krampusGap} ขั้น
+                          · 😈 ข้าตามอยู่ {krampusGap} ขั้น
                         </span>
                       </div>
 
@@ -5039,18 +5035,18 @@ export const TeamController: React.FC = () => {
                             {STAIRS_LABEL}
                           </div>
                           <h3 className="font-manor-display text-2xl font-black text-[#FFF6EA]">
-                            🏁 จุดเริ่มต้นของคุณ: ขั้น {lms.startingStepBreakdown?.[selectedTeamId]?.bonusSteps ?? myState.step}
+                            🏁 พวกเจ้าเริ่มที่ขั้น {lms.startingStepBreakdown?.[selectedTeamId]?.bonusSteps ?? myState.step}
                           </h3>
                           <div className="rounded-2xl bg-black/45 border border-white/10 p-3.5 text-left space-y-2 text-xs sm:text-sm font-bold text-[#F3E8D2]">
-                            <div><span className="text-amber-400 font-black">1.</span> เงินทุก 500 ฿ = เริ่มสูงขึ้น 1 ขั้น (สูงสุด 5 ขั้น · วิญญาณเริ่มขั้น 0)</div>
-                            <div><span className="text-amber-400 font-black">2.</span> มี 3 ข้อความ เลือกเฉพาะข้อที่ใช่ (รอดเลือกได้ 2 ข้อ · วิญญาณเลือกได้ 3 ข้อ)</div>
-                            <div><span className="text-amber-400 font-black">3.</span> ตัดสินใจถูกข้อละ +1 ขั้น (ไม่เลือกเลยก็กดยืนยันได้ · ไม่กดยืนยันถอย -1)</div>
-                            <div><span className="text-amber-400 font-black">4.</span> ครามปุสไล่ขึ้นมาทุกรอบ (+1.5 ถึง +2 ขั้น) โดนตามทัน = วิญญาณ</div>
-                            <div><span className="text-amber-400 font-black">5.</span> วิญญาณปีนแซงทีมที่รอด = สิงร่างกลับมามีชีวิต!</div>
-                            <div><span className="text-amber-400 font-black">6.</span> ถึงขั้น 25 ก่อน (หรือรอดเป็นทีมสุดท้าย) = ชนะ!</div>
+                            <div><span className="text-amber-400 font-black">1.</span> เงินทุก 500 ฿ แลกได้ 1 ขั้น ไม่เกิน 5 ขั้น วิญญาณเริ่มที่พื้น</div>
+                            <div><span className="text-amber-400 font-black">2.</span> ข้อไหนจริง แตะเลือก ทีมที่รอดได้ตอบ 2 ข้อ วิญญาณได้ 3 ข้อ</div>
+                            <div><span className="text-amber-400 font-black">3.</span> ตัดสินถูกข้อละ 1 ขั้น ไม่กดตอบ ถอย 1 ขั้น</div>
+                            <div><span className="text-amber-400 font-black">4.</span> ข้าไล่ขึ้นไปทุกข้อ ข้อละ 1.5 ถึง 2 ขั้น โดนข้าไล่ทัน กลายเป็นวิญญาณ</div>
+                            <div><span className="text-amber-400 font-black">5.</span> วิญญาณปีนทันทีมที่รอด ได้สิงร่างกลับมามีชีวิต</div>
+                            <div><span className="text-amber-400 font-black">6.</span> ถึงขั้น 25 ก่อนใคร ชนะ!</div>
                           </div>
                           <div className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-full bg-amber-950/75 border border-amber-400/60 text-xs font-black text-amber-200">
-                            ⏳ รอ GM พาไปดูตำแหน่งเริ่มต้นบนบันไดจริง...
+                            เตรียมขาไว้ให้ดีล่ะ~
                           </div>
                         </div>
                       </div>
@@ -5062,10 +5058,10 @@ export const TeamController: React.FC = () => {
                             {STAIRS_LABEL}
                           </div>
                           <h3 className="font-manor-display text-xl sm:text-2xl font-black text-[#FFF6EA] leading-snug">
-                            👀 ดูตำแหน่งเริ่มต้นของทีมคุณบนจอใหญ่! เตรียมรับคำถามข้อที่ 1...
+                            👀 ดูบนจอใหญ่สิ ยืนตรงไหนกัน~
                           </h3>
                           <div className="inline-flex items-center justify-center gap-2 px-5 py-2 rounded-full bg-amber-950/80 border border-[#F6C76A]/70 text-sm font-black text-[#F6C76A]">
-                            🏁 {myState.isGhost ? '👻 วิญญาณ · เริ่มที่ขั้น 0' : `ประจำจุดสตาร์ต: ขั้น ${myState.step} / 25`}
+                            🏁 {myState.isGhost ? '👻 วิญญาณ เริ่มที่พื้นนะ' : `เริ่มวิ่งจากขั้น ${myState.step}`}
                           </div>
                         </div>
                       </div>
@@ -5083,13 +5079,13 @@ export const TeamController: React.FC = () => {
                               isGhostRole ? 'text-sky-200/85' : 'text-amber-300/85'
                             }`}
                           >
-                            💡 คำใบ้: {cleanClue}
+                            💡 ข้าใบ้ให้: {cleanClue}
                           </p>
                         )}
                         <p className="text-[11px] font-bold text-stone-300/80">
                           {isGhostRole
-                            ? '👻 สิทธิ์วิญญาณ 3 ข้อ · แตะเลือกเฉพาะข้อที่ใช่ (ตัดสินใจถูกข้อละ +1 ขั้น)'
-                            : 'แตะเลือกเฉพาะข้อที่ใช่ (ไม่เลือกก็ได้) · ตัดสินใจถูกข้อละ +1 ขั้น'}
+                            ? '👻 ข้อไหนจริง แตะเลย วิญญาณได้ตอบ 3 ข้อ ถูกข้อละ 1 ขั้น'
+                            : 'ข้อไหนจริง แตะเลย ถ้าข้าโกหกหมด ก็ไม่ต้องเลือก ถูกข้อละ 1 ขั้น'}
                         </p>
                         <div
                           className={`h-px w-full ${
@@ -5106,14 +5102,14 @@ export const TeamController: React.FC = () => {
                       <div className="relative z-10 flex-1 flex flex-col items-center justify-center py-10 text-center space-y-3">
                         <div className="text-6xl drop-shadow-[0_0_24px_rgba(246,199,106,0.85)]">🏆</div>
                         <h3 className="text-2xl font-black text-amber-300">
-                          แชมป์คือ {teams[lms.winnerTeamId || 'team1']?.icon}{' '}
+                          บัลลังก์เป็นของ {teams[lms.winnerTeamId || 'team1']?.icon}{' '}
                           {teams[lms.winnerTeamId || 'team1']?.name}!
                         </h3>
                       </div>
                     ) : pendingSubmission && lms.phase === 'PART2_QUESTION' ? (
                       <div className="relative z-10 flex-1 flex flex-col items-center justify-center py-10 text-center gap-2">
                         <Loader2 className="w-10 h-10 text-amber-400 animate-spin" />
-                        <div className="text-lg font-black text-white">กำลังส่งคำตอบ...</div>
+                        <div className="text-lg font-black text-white">⏳ กำลังส่งให้ข้า...</div>
                       </div>
                     ) : (
                       <div className="relative z-10 flex-1 flex flex-col justify-start gap-3 pt-1">
@@ -5122,8 +5118,8 @@ export const TeamController: React.FC = () => {
                             <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0" />
                             <div className="text-xs sm:text-sm font-black text-emerald-200 leading-snug">
                               {confirmed1BasedNums.length > 0
-                                ? `✅ ล็อกคำตอบแล้ว: เลือกข้อ ${confirmed1BasedNums.join(', ')}`
-                                : '✅ ล็อกคำตอบแล้ว: ไม่เลือกข้อไหนเลย · รอเฉลยบนจอใหญ่'}
+                                ? `✅ ตอบว่าข้อ ${confirmed1BasedNums.map(toPart2Letter).join(' กับ ')} จริง`
+                                : '✅ ตอบว่าไม่จริงสักข้อ'}
                             </div>
                           </div>
                         )}
@@ -5162,7 +5158,7 @@ export const TeamController: React.FC = () => {
                                     : 'bg-white/[0.06] text-stone-300 border-white/15'
                                 }`}
                               >
-                                {st.index + 1}
+                                {toPart2Letter(st.index + 1)}
                               </span>
 
                               {/* Center: Crisp Bold Option Text */}
@@ -5184,7 +5180,7 @@ export const TeamController: React.FC = () => {
                                     : 'bg-black/45 text-stone-400 border border-white/10'
                                 }`}
                               >
-                                {isSelected ? '✓ เลือก' : '○ ไม่เลือก'}
+                                {isSelected ? '✓ จริง' : 'ไม่จริง'}
                               </span>
                             </button>
                           );
@@ -5197,14 +5193,14 @@ export const TeamController: React.FC = () => {
                       lms.phase !== 'PART2_INTRO' &&
                       lms.phase !== 'PART2_STAIRCASE_PREVIEW' &&
                       lms.phase !== 'PART2_CLUE' &&
-                      !(confirmedSub && lms.phase === 'PART2_QUESTION') &&
+                      !confirmedSub &&
                       !(pendingSubmission && lms.phase === 'PART2_QUESTION') && (
                       <div className="fixed inset-x-0 bottom-0 z-30 px-4 pt-2.5 pb-3.5 bg-[#0D0A10]/92 backdrop-blur-md border-t border-white/10">
                         <div className="max-w-lg mx-auto">
                           <SafeActionButton
                             type="button"
                             disabled={!unlocked || isAnyActionPending}
-                            loadingText="กำลังส่งคำตอบ..."
+                            loadingText="⏳ กำลังส่งให้ข้า..."
                             onClick={() => {
                               if (!unlocked) return;
                               submitTeamAnswer(
@@ -5223,12 +5219,12 @@ export const TeamController: React.FC = () => {
                             }`}
                           >
                             {isG4TimerExpired
-                              ? '⏱️ หมดเวลา (-1 ขั้น)'
+                              ? 'หมดเวลา ถอยลง 1 ขั้นนะ~'
                               : !unlocked
-                              ? '⏳ รอ Admin เปิดเวลา...'
+                              ? 'ใจเย็น ข้ายังไม่ให้ตอบ~'
                               : sorted1BasedNums.length === 0
-                              ? '🔒 ยืนยัน (ไม่เลือกข้อไหนเลย)'
-                              : `🔒 ยืนยัน (เลือกข้อ ${sorted1BasedNums.join(', ')})`}
+                              ? 'ไม่จริงสักข้อ!'
+                              : `ข้อ ${sorted1BasedNums.map(toPart2Letter).join(' กับ ')} จริง!`}
                           </SafeActionButton>
                         </div>
                       </div>
