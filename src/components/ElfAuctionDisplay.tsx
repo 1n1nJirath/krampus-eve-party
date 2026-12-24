@@ -153,7 +153,7 @@ export const ElfAuctionDisplay: React.FC = () => {
                       ) : (
                         <>
                           <p>{ELVES[id].power}</p>
-                          <small>{ELVES[id].when}</small>
+                          <p className="ea-when">{ELVES[id].when}</p>
                         </>
                       )}
                     </div>
@@ -176,6 +176,7 @@ export const ElfAuctionDisplay: React.FC = () => {
                 <div className="ea-crate">
                   <h2>{ELVES[current].name}</h2>
                   <p>{ELVES[current].power}</p>
+                  <p className="ea-when">{ELVES[current].when}</p>
                 </div>
               </div>
 

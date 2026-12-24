@@ -48,7 +48,7 @@ export const ElfBidCard: React.FC<{ teamId: TeamId }> = ({ teamId }) => {
           <div>
             <h2 className="kp-h text-2xl kp-hl">{ELVES[current].name}</h2>
             <p className="text-sm font-bold kp-ink">{ELVES[current].power}</p>
-            <p className="text-xs font-semibold kp-dim">{ELVES[current].when}</p>
+            <p className="kp-tag inline-block mt-1 px-2 py-0.5 text-sm font-black">{ELVES[current].when}</p>
           </div>
         </div>
 
@@ -110,7 +110,7 @@ export const ElfBidCard: React.FC<{ teamId: TeamId }> = ({ teamId }) => {
           มาอยู่กับพวกเจ้าแล้ว
         </h2>
         <p className="text-base font-bold kp-ink">{ELVES[myElf].power}</p>
-        <p className="text-sm font-semibold kp-dim">{ELVES[myElf].when}</p>
+        <p className="kp-tag px-3 py-1 text-base font-black">{ELVES[myElf].when}</p>
         {sale && (
           <div className="kp-inset px-4 py-2 text-sm font-bold kp-ink">
             จ่ายไป {sale.price} ฿{' '}
@@ -152,6 +152,7 @@ export const ElfBidCard: React.FC<{ teamId: TeamId }> = ({ teamId }) => {
                 <div className="text-sm font-semibold kp-dim">
                   {sold ? `ไปอยู่กับ ${label(sold.teamId)} แล้ว` : ELVES[id].power}
                 </div>
+                {!sold && <div className="text-sm font-black kp-hl">{ELVES[id].when}</div>}
               </div>
             </li>
           );

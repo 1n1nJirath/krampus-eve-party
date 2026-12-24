@@ -13,10 +13,10 @@ export const ELF_DRAW_MS = 4_500;
 export const ELF_ORDER: ElfId[] = ['AI', 'OMSIN', 'RAIN', 'TO'];
 
 export const ELVES: Record<ElfId, { name: string; power: string; when: string }> = {
-  AI: { name: 'เอลฟ์ไอ๊', power: 'แถมไฟให้อีก 1\u00a0ดวง', when: 'ใช้ในโถงประตู' },
-  OMSIN: { name: 'เอลฟ์ออมสิน', power: 'ทายพลาดครั้งแรก เสียแค่ครึ่งเดียว', when: 'ใช้ในโรงหนัง' },
-  RAIN: { name: 'เอลฟ์เรน', power: 'ซื้อเวลาเพิ่มฟรี 1\u00a0ครั้ง', when: 'ใช้ได้ทุกห้องที่ขายเวลา' },
-  TO: { name: 'เอลฟ์โต้', power: 'รับเจ็บแทน 1\u00a0ครั้ง ไม่เสียหัวใจ', when: 'ใช้ในลานประหาร' },
+  AI: { name: 'เอลฟ์ไอ๊', power: 'แถมไฟให้อีก 1\u00a0ดวง', when: 'ใช้ในเกม 1 โถงประตู' },
+  OMSIN: { name: 'เอลฟ์ออมสิน', power: 'ทายพลาดครั้งแรก เสียแค่ครึ่งเดียว', when: 'ใช้ในเกม 2 โรงหนัง' },
+  RAIN: { name: 'เอลฟ์เรน', power: 'ซื้อเวลาเพิ่มฟรี 1\u00a0ครั้ง', when: 'ใช้ในเกม 2, 3 หรือ 4' },
+  TO: { name: 'เอลฟ์โต้', power: 'รับเจ็บแทน 1\u00a0ครั้ง ไม่เสียหัวใจ', when: 'ใช้ในเกม 4 ลานประหาร' },
 };
 
 export const ELF_BLOCKED_HEART_TEXT = '🛡️ เอลฟ์โต้รับแทน! หัวใจอยู่ครบ';
