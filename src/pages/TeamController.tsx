@@ -65,7 +65,6 @@ import {
   resolveChronoUnitMeta,
   snapChronoYearToGrid,
 } from '../logic/chronoLogic';
-import { getKnocks, isAtMansionDoor } from '../logic/mansionDoor';
 import { formatMemberTag, normalizeTeamMembers } from '../logic/rosterLogic';
 import {
   AMIDAKUJI_ROWS,
@@ -101,6 +100,7 @@ import { Game3SaboteurSortBoard } from '../components/Game3SaboteurSortBoard';
 import { KnockDoorPhone } from '../components/play/KnockDoorPhone';
 import { CHRONO_EVENT_ICONS, RoomIcon } from '../components/play/RoomIcon';
 import { getPlayRoom } from '../components/play/playRoom';
+import { getKnocks, isAtMansionDoor } from '../logic/mansionDoor';
 import { Dice3DCube } from '../components/Dice3DCube';
 import { GAME4_ASSETS } from '../config/game4Assets';
 import { useScreenWakeLock } from '../utils/useScreenWakeLock';
