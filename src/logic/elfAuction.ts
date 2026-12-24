@@ -33,6 +33,15 @@ export function getNextElfBid(auction: ElfAuctionState): number {
   return auction.price ? auction.price + ELF_BID_STEP : ELF_START_PRICE;
 }
 
+/**
+ * What the last team pays for the last elf: as much as the dearest one so far, the bid on the table
+ * included. Waiting for the others to finish is then never the cheap way to get an elf.
+ */
+export function getLastElfPrice(auction: ElfAuctionState): number {
+  const sold = Object.values(auction.sales).map((sale) => sale?.price ?? 0);
+  return Math.max(ELF_START_PRICE, auction.price, ...sold);
+}
+
 function getSaleOf(
   state: Pick<KrampusGameState, 'elfAuction'>,
   teamId: TeamId
@@ -169,13 +178,13 @@ function sell(prev: KrampusGameState, sale: ElfSale, now: number): KrampusGameSt
   return next;
 }
 
-/** Opens bidding for the drawn elf. The last team has no rival, so it pays the opening price. */
+/** Opens bidding for the drawn elf. The last team has no rival, so its price is set. */
 export function openElfBidding(prev: KrampusGameState, now: number): KrampusGameState {
   const auction = prev.elfAuction;
   if (auction?.phase !== 'DRAWING') return prev;
   const buyers = getTeamsWithoutElf(prev);
   if (buyers.length === 1) {
-    return sell(prev, { teamId: buyers[0], price: ELF_START_PRICE, how: 'LAST' }, now);
+    return sell(prev, { teamId: buyers[0], price: getLastElfPrice(auction), how: 'LAST' }, now);
   }
   return { ...prev, elfAuction: { ...auction, phase: 'BIDDING' } };
 }

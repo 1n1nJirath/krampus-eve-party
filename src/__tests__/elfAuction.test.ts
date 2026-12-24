@@ -12,6 +12,7 @@ import {
   drawNextElf,
   ELF_COUNTDOWN_MS,
   finishElfAuction,
+  getLastElfPrice,
   getNextElfBid,
   getShownMoney,
   openElfBidding,
@@ -111,24 +112,33 @@ describe('elf auction', () => {
     expect(state.elfAuction!.sales.OMSIN).toEqual({ teamId: 'team2', price: 100, how: 'ELF_PICK' });
   });
 
-  it('gives the last elf to the last team, and every team ends with one elf', () => {
+  it('gives the last team the last elf for the dearest price, and every team ends with one elf', () => {
     let state = sellAt(opened(), 'team1', 100);
     state = sellAt(openElfBidding(drawNextElf(state, 0, first), 0), 'team2', 120);
     const third = openElfBidding(drawNextElf(state, 0, first), 0);
     expect(bid(third, 'team1', 100, 1_000)).toBe(third);
     state = sellAt(openElfBidding(drawNextElf(state, 0, first), 0), 'team3', 150);
     state = openElfBidding(drawNextElf(state, 0, first), 0);
-    expect(state.elfAuction!.sales.TO).toEqual({ teamId: 'team4', price: 100, how: 'LAST' });
+    expect(state.elfAuction!.sales.TO).toEqual({ teamId: 'team4', price: 150, how: 'LAST' });
     expect(new Set(TEAM_ORDER.map((t) => state.teams[t].elf)).size).toBe(4);
-    expect(TEAM_ORDER.map((t) => state.teams[t].coins)).toEqual([1_200, 1_180, 1_150, 1_200]);
+    expect(TEAM_ORDER.map((t) => state.teams[t].coins)).toEqual([1_200, 1_180, 1_150, 1_150]);
 
     const game1 = initPollMineGame(finishElfAuction(state));
-    expect(TEAM_ORDER.map((t) => game1.teams[t].coins)).toEqual([1_200, 1_180, 1_150, 1_200]);
+    expect(TEAM_ORDER.map((t) => game1.teams[t].coins)).toEqual([1_200, 1_180, 1_150, 1_150]);
     expect(TEAM_ORDER.map((t) => game1.teams[t].shields)).toEqual([4, 3, 3, 3]);
 
     const cleared = clearElfAuction(state);
     expect(TEAM_ORDER.map((t) => cleared.teams[t].coins)).toEqual([1_000, 1_000, 1_000, 1_000]);
     expect(TEAM_ORDER.some((t) => cleared.teams[t].elf)).toBe(false);
+  });
+
+  it('raises the price of the last elf with the bid on the table', () => {
+    let state = opened();
+    expect(getLastElfPrice(state.elfAuction!)).toBe(100);
+    state = bid(state, 'team1', 180, 1_000);
+    expect(getLastElfPrice(state.elfAuction!)).toBe(180);
+    state = openElfBidding(drawNextElf(sellAt(opened(), 'team1', 220), 0, first), 0);
+    expect(getLastElfPrice(bid(state, 'team2', 110, 0).elfAuction!)).toBe(220);
   });
 
   it('takes back a wrong bid, and stops the call it was made in', () => {
