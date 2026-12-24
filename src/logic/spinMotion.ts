@@ -30,7 +30,35 @@ export function glide(t: number): number {
   return c * c * (3 - 2 * c);
 }
 
-const HAUNTED_SWINGS = [-60, 30, -40, 25, -12, 0];
+/** When the 'GLITCH' wheel is cut off mid-spin, taken over, switched off and given back. */
+const HACK = { cut: 0.46, hacked: 0.5, dark: 0.86, reboot: 0.92 };
+/** Where the hacked wheel jumps to, in degrees from the winner, and how many beats it stays there. */
+const HACK_JUMPS = [
+  [-75, 3], [120, 1], [-30, 4], [195, 1], [60, 2], [-150, 1], [15, 3], [90, 1],
+  [-105, 2], [-15, 5], [165, 1], [30, 2], [-60, 1], [240, 1], [-45, 4], [75, 2],
+];
+const HACK_JUMP_BEATS = HACK_JUMPS.reduce((sum, [, beats]) => sum + beats, 0);
+const HACK_BEAT_MS = 100;
+
+export interface HackFrame {
+  stage: keyof typeof HACK;
+  /** Changes about ten times a second; every beat looks different. */
+  beat: number;
+  /** Beats since this stage began. */
+  stageBeat: number;
+}
+
+/** What the hack looks like at progress `t` of a 'GLITCH' spin, or null while the wheel is itself. */
+export function getHackFrame(t: number, durationMs: number): HackFrame | null {
+  if (t < HACK.cut || t >= 1) return null;
+  const stage =
+    t < HACK.hacked ? 'cut' : t < HACK.dark ? 'hacked' : t < HACK.reboot ? 'dark' : 'reboot';
+  return {
+    stage,
+    beat: Math.floor((t * durationMs) / HACK_BEAT_MS),
+    stageBeat: Math.floor(((t - HACK[stage]) * durationMs) / HACK_BEAT_MS),
+  };
+}
 
 /**
  * Wheel, pointer and wedge positions at progress `t` (0 to 1) of a 2.2 spin.
@@ -77,13 +105,18 @@ export function getWheelPose(
       break;
     }
     case 'GLITCH': {
-      if (t < 0.58) {
-        rot = spinTo(target + HAUNTED_SWINGS[0], part(0, 0.58));
+      // Cut off while still turning fast, then jumps about; it is put right while the screen is dark
+      const spinning = (p: number) => spinTo(target + 45, p / 0.8);
+      if (t < HACK.cut) {
+        rot = spinning(t);
+      } else if (t < HACK.hacked) {
+        rot = spinning(HACK.cut);
+      } else if (t < HACK.dark) {
+        let beats = part(HACK.hacked, HACK.dark) * HACK_JUMP_BEATS;
+        const jump = HACK_JUMPS.find(([, length]) => (beats -= length) < 0) ?? HACK_JUMPS[0];
+        rot = target + jump[0];
       } else {
-        const pos = part(0.58, 1) * (HAUNTED_SWINGS.length - 1);
-        const i = Math.min(HAUNTED_SWINGS.length - 2, Math.floor(pos));
-        rot =
-          target + HAUNTED_SWINGS[i] + (HAUNTED_SWINGS[i + 1] - HAUNTED_SWINGS[i]) * glide(pos - i);
+        rot = target;
       }
       break;
     }

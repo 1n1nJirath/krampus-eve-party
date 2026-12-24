@@ -44,7 +44,6 @@
   transform: translate(-50%, -50%);
 }
 [data-display-mode='tv'] .tf-stage { transform: translate(-50%, -50%) scale(0.94); }
-.tf.is-urgent::after { content: ''; position: absolute; inset: 0; pointer-events: none; border: calc(var(--u) * 0.6) solid #e0313a; }
 
 /* ---------- Sign and clock ---------- */
 .tf-sign {

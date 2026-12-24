@@ -1,0 +1,91 @@
+/* The trap wheel gets hacked: torn strips, split colours, a hacker's terminal, a dead screen. */
+.wh-defs { position: absolute; width: 0; height: 0; }
+.cd.is-hacked { filter: url(#wheel-hack); }
+.cd.is-hacked.is-dark { visibility: hidden; }
+
+.wh {
+  --phosphor: #39ff6a;
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  overflow: hidden;
+  pointer-events: none;
+  font-family: 'IBM Plex Mono', 'Courier New', 'IBM Plex Sans Thai Looped', monospace;
+}
+.wh.is-dark { background: #020403; }
+.wh-lines {
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(rgba(0, 0, 0, 0.34) 0 2px, transparent 2px 5px);
+}
+
+/* Strips where the picture itself goes wrong */
+.wh-tear { position: absolute; }
+.wh-tear.is-0 { backdrop-filter: hue-rotate(140deg) saturate(4); }
+.wh-tear.is-1 { backdrop-filter: invert(1) hue-rotate(60deg); }
+.wh-tear.is-2 { background: repeating-linear-gradient(90deg, #39ff6a 0 3px, transparent 3px 11px, #ff2bd1 11px 13px, transparent 13px 29px); }
+.wh-tear.is-3 { background: #020403; }
+
+.wh-log {
+  position: absolute;
+  right: 3%;
+  bottom: 6%;
+  width: min(46%, 860px);
+  min-height: 12.4em;
+  padding: 0.8em 1.1em;
+  font-size: clamp(16px, 1.55vw, 34px);
+  line-height: 1.7;
+  font-weight: 700;
+  color: var(--phosphor);
+  background: rgba(1, 12, 5, 0.93);
+  border: 2px solid var(--phosphor);
+}
+.wh-log p { white-space: pre; }
+.wh-log b { display: inline-block; width: 0.65em; height: 1.1em; background: currentColor; animation: wh-cursor 0.5s steps(2, jump-none) infinite; }
+@keyframes wh-cursor { from { opacity: 1; } to { opacity: 0; } }
+
+.wh-taken {
+  position: absolute;
+  inset: 26% 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25em;
+  padding: 0.12em 0;
+  font-size: clamp(56px, 9.4vw, 210px);
+  line-height: 1.35;
+  color: var(--phosphor);
+  background: rgba(1, 12, 5, 0.86);
+}
+.wh-taken svg { width: 1.25em; height: 1.25em; }
+.wh-taken strong { position: relative; font-family: var(--font-heading); font-weight: 400; }
+.wh-taken strong::before,
+.wh-taken strong::after { content: attr(data-text); position: absolute; inset: 0; mix-blend-mode: screen; }
+.wh-taken strong::before { color: #ff2bd1; transform: translateX(-0.06em); clip-path: inset(0 0 52% 0); }
+.wh-taken strong::after { color: #22d9ff; transform: translateX(0.06em); clip-path: inset(46% 0 0 0); }
+
+.wh-lost {
+  position: absolute;
+  inset: 44% 0 auto;
+  text-align: center;
+  font-size: clamp(26px, 3vw, 64px);
+  color: var(--phosphor);
+}
+.wh.is-reboot .wh-lost { inset: auto auto 7% 50%; transform: translateX(-50%); padding: 0.1em 0.8em; background: rgba(1, 12, 5, 0.93); }
+/* An old tube switching off: the picture shrinks to a line, then to nothing */
+.wh.is-dark::before {
+  content: '';
+  position: absolute;
+  inset: 50% 0 auto;
+  height: 4px;
+  background: #d8ffe3;
+  box-shadow: 0 0 26px 6px var(--phosphor);
+  animation: wh-off 0.4s ease-in both;
+}
+@keyframes wh-off { to { transform: scaleX(0); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .cd.is-hacked { filter: none; }
+  .wh-tear { display: none; }
+  .wh-taken { transform: none !important; }
+}

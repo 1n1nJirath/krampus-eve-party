@@ -30,8 +30,6 @@ export const Game22TrapPlacementDisplay: React.FC<Game22TrapPlacementDisplayProp
   getAuthoritativeNow,
 }) => {
   const [secondsLeft, setSecondsLeft] = useState<number>(round.durationSeconds || 25);
-  const lastSecRef = useRef(-1);
-  const timeUpKeyRef = useRef<string | null>(null);
   const allSubmittedPlayedRef = useRef<string | null>(null);
 
   const activeTids = getActiveTeamIds(teams);
@@ -43,13 +41,11 @@ export const Game22TrapPlacementDisplay: React.FC<Game22TrapPlacementDisplayProp
     const key = `${round.id}:traps-all-done`;
     if (allSubmittedPlayedRef.current !== key) {
       allSubmittedPlayedRef.current = key;
-      soundFX.playAllTeamsLocked();
+      soundFX.play('all-locked', { delayMs: 200 });
     }
   }, [allSubmitted, round.id]);
 
   useEffect(() => {
-    lastSecRef.current = -1;
-    soundFX.cancelScheduledCountdown();
     if (
       round.status !== 'ACTIVE' ||
       round.isTimerRunning === false ||
@@ -70,19 +66,7 @@ export const Game22TrapPlacementDisplay: React.FC<Game22TrapPlacementDisplayProp
         ? round.timerEndAt
         : (round.timerStartedAt as number) + (round.durationSeconds || 25) * 1000;
     const tick = () => {
-      const left = computeSecondsLeft(endAt, getAuthoritativeNow());
-      setSecondsLeft(left);
-      if (left !== lastSecRef.current) {
-        lastSecRef.current = left;
-        if (left > 0 && left <= 10) soundFX.playCountdownTick(left);
-      }
-      if (left === 0) {
-        const key = `${round.id}:${endAt}`;
-        if (timeUpKeyRef.current !== key) {
-          timeUpKeyRef.current = key;
-          soundFX.playTimeUp();
-        }
-      }
+      setSecondsLeft(computeSecondsLeft(endAt, getAuthoritativeNow()));
     };
     tick();
     const id = setInterval(tick, 120);

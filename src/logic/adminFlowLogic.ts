@@ -1506,6 +1506,34 @@ export function extendRoundTimerState(
   });
 }
 
+/** Cutting time never lands on 0: the players still get to see the last "3, 2, 1". */
+export const MIN_SECONDS_AFTER_CUT = 3;
+export const CUT_SECONDS = 15;
+
+export function canCutRoundTimer(round: RoundConfig, now: number): boolean {
+  return (
+    canExtendRoundTimer(round, now) &&
+    (round.timerEndAt as number) - now > MIN_SECONDS_AFTER_CUT * 1000
+  );
+}
+
+export function cutRoundTimerState(
+  round: RoundConfig,
+  cutSeconds: number,
+  now: number
+): RoundConfig {
+  if (!canCutRoundTimer(round, now)) return round;
+  const nextEndAt = Math.max(
+    now + MIN_SECONDS_AFTER_CUT * 1000,
+    (round.timerEndAt as number) - cutSeconds * 1000
+  );
+  return withSyncedPrepDeadline({
+    ...round,
+    timerEndAt: nextEndAt,
+    timerRemainingMs: nextEndAt - now,
+  });
+}
+
 export function expireRoundTimerState(round: RoundConfig): RoundConfig {
   return {
     ...round,

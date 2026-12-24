@@ -3,6 +3,7 @@ import { DEFAULT_PRESETS, INITIAL_GAME_STATE, scoreChronoTeam } from '../data/in
 import {
   areAllActiveTeamsSubmitted,
   canExtendRoundTimer,
+  cutRoundTimerState,
   extendRoundTimerState,
   parseExtendSeconds,
   finishMainGameToLobby,
@@ -257,6 +258,22 @@ describe('Suite: Overhaul Mechanics, Anonymization, Profile Lock & Low-Egress', 
     expect(extended.isTimerRunning).toBe(true);
     expect(extended.timerEndAt).toBe(65000);
     expect(extended.timerRemainingMs).toBe(15000);
+  });
+
+  it('cuts 15 s from a running clock but leaves the last 3 s', () => {
+    const running = {
+      ...INITIAL_GAME_STATE.round,
+      status: 'ACTIVE' as const,
+      isTimerRunning: true,
+      timerStartedAt: 0,
+      timerEndAt: 60_000,
+    };
+    expect(cutRoundTimerState(running, 15, 10_000).timerEndAt).toBe(45_000);
+    expect(cutRoundTimerState(running, 15, 50_000).timerEndAt).toBe(53_000);
+    // Never adds time back when under 3 s are left, and leaves a stopped clock alone
+    expect(cutRoundTimerState(running, 15, 58_000)).toBe(running);
+    const paused = { ...running, isTimerRunning: false };
+    expect(cutRoundTimerState(paused, 15, 10_000)).toBe(paused);
   });
 
   it('lets the Host add a typed number of seconds only while the clock is counting down', () => {

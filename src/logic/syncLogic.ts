@@ -29,7 +29,7 @@ import {
   TEAM_ORDER,
   getActiveTeamIds,
 } from '../data/initialData';
-import { getQuestionsForMode } from './questionModeLogic';
+import { getQuestionsForMode, mergeById } from './questionModeLogic';
 import { sanitizeGameState } from './sanitizeState';
 import {
   applyChronoClaimToState,
@@ -1449,20 +1449,6 @@ export function stripStaticDataForSync(state: KrampusGameState): CompactSyncStat
   };
 
   return compact;
-}
-
-function mergeById<T extends { id: string }>(defaults: T[], overrides?: T[]): T[] {
-  if (!overrides || overrides.length === 0) {
-    return defaults;
-  }
-  const overrideMap = new Map(overrides.map((item) => [item.id, item]));
-  const merged = defaults.map((item) => overrideMap.get(item.id) || item);
-  for (const ov of overrides) {
-    if (!defaults.some((d) => d.id === ov.id)) {
-      merged.push(ov);
-    }
-  }
-  return merged;
 }
 
 /**

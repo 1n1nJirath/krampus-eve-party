@@ -20,6 +20,7 @@ import {
 import { useGame } from '../../context/GameContext';
 import { AdminTabId, getOnAirMirrorLabel, stageToAdminTab } from '../../logic/adminFlowLogic';
 import { SafeActionButton } from '../SafeActionButton';
+import { GangControlModal } from './GangControlModal';
 
 export type AdminConsoleTab = AdminTabId | 'TEAMS';
 
@@ -63,6 +64,7 @@ export const AdminTopBar: React.FC<AdminTopBarProps> = ({
     toggleBgm,
   } = useGame();
 
+  const [gangControlOpen, setGangControlOpen] = useState(false);
   const [utilMenuOpen, setUtilMenuOpen] = useState(false);
   const [confirmMapUntil, setConfirmMapUntil] = useState<number>(0);
   const [confirmTabTarget, setConfirmTabTarget] = useState<AdminTabId | null>(null);
@@ -260,6 +262,30 @@ export const AdminTopBar: React.FC<AdminTopBarProps> = ({
             {state.soundEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
           </button>
 
+          <button
+            type="button"
+            onClick={() => setGangControlOpen(true)}
+            title="ปรับเงิน ลูกไฟ ระเบิด โล่ หัวใจ และขั้นบันไดของแต่ละแก๊ง"
+            className="min-h-[38px] px-2.5 rounded-xl border text-xs font-black cursor-pointer whitespace-nowrap bg-slate-800 hover:bg-slate-700 text-amber-200 border-amber-400/60"
+          >
+            🎛️ คุมแก๊ง
+          </button>
+          {gangControlOpen && <GangControlModal onClose={() => setGangControlOpen(false)} />}
+
+          {/* Which question set is in play; the switch itself is in the settings popover */}
+          <button
+            type="button"
+            onClick={() => setUtilMenuOpen((v) => !v)}
+            title="กดเพื่อสลับชุดคำถาม LIVE / DEMO"
+            className={`min-h-[38px] px-2.5 rounded-xl border text-xs font-black cursor-pointer whitespace-nowrap ${
+              currentGameMode === 'demo'
+                ? 'bg-amber-400 text-slate-950 border-white'
+                : 'bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-700'
+            }`}
+          >
+            {currentGameMode === 'demo' ? '🧪 คำถาม DEMO' : '🔴 คำถาม LIVE'}
+          </button>
+
           {/* Compact System & Display Utilities Popover */}
           <button
             type="button"
@@ -290,7 +316,7 @@ export const AdminTopBar: React.FC<AdminTopBarProps> = ({
                       onClick={() => {
                         if (currentGameMode !== 'live') setConfirmModeSwitch('live');
                       }}
-                      className={`px-2.5 py-1 rounded-lg text-xs font-black ${
+                      className={`px-2.5 py-1 rounded-lg text-xs font-black disabled:opacity-50 disabled:cursor-not-allowed ${
                         currentGameMode === 'live'
                           ? 'bg-red-600 text-white'
                           : 'text-slate-400 hover:text-white'
@@ -304,7 +330,7 @@ export const AdminTopBar: React.FC<AdminTopBarProps> = ({
                       onClick={() => {
                         if (currentGameMode !== 'demo') setConfirmModeSwitch('demo');
                       }}
-                      className={`px-2.5 py-1 rounded-lg text-xs font-black ${
+                      className={`px-2.5 py-1 rounded-lg text-xs font-black disabled:opacity-50 disabled:cursor-not-allowed ${
                         currentGameMode === 'demo'
                           ? 'bg-amber-400 text-slate-950'
                           : 'text-slate-400 hover:text-white'
@@ -314,7 +340,12 @@ export const AdminTopBar: React.FC<AdminTopBarProps> = ({
                     </button>
                   </div>
                 </div>
-                {confirmModeSwitch && (
+                {isRoundTimerRunning && (
+                  <p className="text-[11px] font-bold text-amber-200">
+                    ข้อนี้ยังเล่นอยู่ จบเวลาก่อนแล้วค่อยสลับ
+                  </p>
+                )}
+                {confirmModeSwitch && !isRoundTimerRunning && (
                   <div className="rounded-lg bg-rose-950 border border-rose-400 p-2 text-[11px] text-rose-100 space-y-1.5">
                     <div className="font-black">
                       ⚠️ ยืนยันสลับเป็นโหมด {confirmModeSwitch.toUpperCase()}? (ชุดคำถามจะเปลี่ยนทันที)

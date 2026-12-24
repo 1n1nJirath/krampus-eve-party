@@ -1,9 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { FastForward, Pause, Play, Plus, RotateCcw } from 'lucide-react';
+import { FastForward, Minus, Pause, Play, Plus, RotateCcw } from 'lucide-react';
 import { useGame } from '../../context/GameContext';
 import {
+  canCutRoundTimer,
   canExtendRoundTimer,
+  CUT_SECONDS,
   MAX_EXTEND_SECONDS,
+  MIN_SECONDS_AFTER_CUT,
   parseExtendSeconds,
 } from '../../logic/adminFlowLogic';
 import {
@@ -53,6 +56,7 @@ export const ShowDirectorBar: React.FC<ShowDirectorBarProps> = ({
     pauseActiveTimer,
     resumeActiveTimer,
     extendActiveTimer,
+    cutActiveTimer,
     expireActiveTimerNow,
     buyExtraTime,
     closeElfIntro,
@@ -115,6 +119,7 @@ export const ShowDirectorBar: React.FC<ShowDirectorBarProps> = ({
       : round.durationSeconds || 0;
 
   const canExtend = canExtendRoundTimer(round, nowMs);
+  const canCut = canCutRoundTimer(round, nowMs);
   const extendSeconds = parseExtendSeconds(extendInput);
 
   const isConfirmArmed = Boolean(confirmWarning) && Date.now() <= confirmUntil;
@@ -221,6 +226,17 @@ export const ShowDirectorBar: React.FC<ShowDirectorBarProps> = ({
               <span>เพิ่มวิ</span>
             </button>
           </form>
+
+          <button
+            type="button"
+            disabled={!canCut}
+            onClick={() => cutActiveTimer(CUT_SECONDS)}
+            title={`ลดเวลา ${CUT_SECONDS} วินาที ถ้าเหลือไม่ถึง จะเหลือ ${MIN_SECONDS_AFTER_CUT} วินาทีให้นับถอยหลัง`}
+            className="min-h-[40px] px-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-rose-200 border border-slate-600 font-black text-xs flex items-center gap-0.5 cursor-pointer disabled:cursor-not-allowed"
+          >
+            <Minus className="w-3 h-3" />
+            <span>ลด {CUT_SECONDS} วิ</span>
+          </button>
 
           <button
             type="button"

@@ -71,7 +71,7 @@ export const DarevoteTrollWheel: React.FC<DarevoteTrollWheelProps> = ({
     const tickDelays = [120, 260, 420, 620, 860, 1140, 1460, 1840, 2280, 2760];
     tickDelays.forEach((ms, i) => {
       schedule(ms, () => {
-        soundFX.playTick(i >= 7);
+        soundFX.play('wheel-peg', { rate: 1.2 - i * 0.04 });
       });
     });
 
@@ -83,9 +83,9 @@ export const DarevoteTrollWheel: React.FC<DarevoteTrollWheelProps> = ({
       setSpinning(false);
       setLandedSlice(slice);
       if (slice.result === 'EXECUTE') {
-        soundFX.playWastedStamp();
+        soundFX.play('stamp');
       } else {
-        soundFX.playReveal();
+        soundFX.play('miracle');
       }
       onSpinCompleteRef.current(slice.result);
     });

@@ -78,6 +78,7 @@ import { getQuestionsForMode } from '../logic/questionModeLogic';
 import { KRAMPUS_SPRITES, KrampusPose, resolveKrampusWithUrgency } from '../utils/krampusSprites';
 import { LastManShopItemId, TeamId, TeamMember } from '../types/game';
 import { CountdownTimer } from '../components/CountdownTimer';
+import { TimeAlarm } from '../components/TimeAlarm';
 import { TeamSouthParkAvatar } from '../components/SouthParkArt';
 import { SafeActionButton, useSafeClick } from '../components/SafeActionButton';
 import { MobileMansionDoorButton } from '../components/MansionDoorCard';
@@ -210,21 +211,6 @@ export const TeamController: React.FC = () => {
     round.timerEndAt > 0
       ? Math.max(0, Math.ceil((round.timerEndAt - getAuthoritativeNow()) / 1000))
       : null;
-  const isTrapPlacementPhase =
-    round.gameStage === 'TIMEJINX' &&
-    round.chronoSubRound === 'CHRONO_SUB2_TRAP' &&
-    (round.chronoPhase === 'GAME2_2_TACTICAL_ALLOCATE' || round.chronoPhase === 'TRAP_PLACEMENT');
-  const mobileDur = round.durationSeconds || 30;
-  const mobileUrgentThreshold =
-    round.gameStage === 'TRIVIA_MURDER' || isTrapPlacementPhase
-      ? 10
-      : mobileDur <= 20
-      ? 5
-      : mobileDur <= 30
-      ? 8
-      : 10;
-  const showMobileUrgentBorder =
-    urgentSecLeft !== null && urgentSecLeft > 0 && urgentSecLeft <= mobileUrgentThreshold;
   const isPlayUrgent = Boolean(
     round.status === 'ACTIVE' &&
       round.isTimerRunning !== false &&
@@ -5552,20 +5538,7 @@ export const TeamController: React.FC = () => {
         </div>
       )}
 
-      {/* Mobile Urgent Pulsing Red Countdown Border (<= 10s, <= 8s for 21-30s, <= 5s for <= 20s) */}
-      {(showMobileUrgentBorder ||
-        (round.gameStage === 'QUIXORT' &&
-          round.toyFactory?.phase === 'PREP_10S' &&
-          round.isTimerRunning !== false &&
-          typeof round.toyFactory?.prepEndsAt === 'number' &&
-          Math.ceil((round.toyFactory.prepEndsAt - toyNowMs) / 1000) > 0 &&
-          Math.ceil((round.toyFactory.prepEndsAt - toyNowMs) / 1000) <= 10)) && (
-        <div
-          aria-hidden="true"
-          className="pointer-events-none fixed inset-0 z-50 border-[6px] border-rose-600/95 animate-pulse"
-          style={{ boxShadow: 'inset 0 0 68px 16px rgba(225, 29, 72, 0.78)' }}
-        />
-      )}
+      <TimeAlarm on="phone" />
     </div>
   );
 };

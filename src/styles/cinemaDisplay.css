@@ -90,7 +90,6 @@
 .cn-clock svg { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0.35; }
 .cn-clock b { position: relative; font-size: calc(var(--u) * 5.4); line-height: 1; font-variant-numeric: tabular-nums; }
 .cn-clock.is-urgent { color: #fff3dc; background: radial-gradient(circle, #dc2a35, #8f0d17); animation: kp-tick 1s steps(2, jump-none) infinite; }
-.cn.is-urgent::after { content: ''; position: absolute; inset: 0; pointer-events: none; border: calc(var(--u) * 0.6) solid #e0313a; }
 
 /* ---------- The screen ---------- */
 .cn-screen {

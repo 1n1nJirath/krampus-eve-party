@@ -4,22 +4,19 @@ import { computeSecondsLeft, URGENT_THRESHOLD_SEC } from '../logic/syncLogic';
 import { soundFX } from './sound';
 
 /**
- * Seconds left in a round, read from the shared clock. Plays the last ticks and the
- * time-up buzzer, also when the admin locks answers early.
+ * Seconds left in a round, read from the shared clock. Plays the time-up sound when the admin
+ * locks answers early; `TimeAlarm` plays the countdown and its natural end.
  */
 export function useRoundCountdown(
   round: RoundConfig,
   getAuthoritativeNow: () => number
 ): { secondsLeft: number; isUrgent: boolean } {
   const [secondsLeft, setSecondsLeft] = useState<number>(round.durationSeconds);
-  const lastSecRef = useRef(-1);
   const prevSecRef = useRef<number | null>(null);
   const prevStatusRef = useRef<string>(round.status);
   const timeUpKeyRef = useRef<string | null>(null);
 
   useEffect(() => {
-    lastSecRef.current = -1;
-    soundFX.cancelScheduledCountdown();
     const prevStatus = prevStatusRef.current;
     prevStatusRef.current = round.status;
 
@@ -58,14 +55,8 @@ export function useRoundCountdown(
 
     const tick = () => {
       const left = computeSecondsLeft(endAt, getAuthoritativeNow());
-      const prevSec = prevSecRef.current;
       prevSecRef.current = left;
       setSecondsLeft(left);
-      if (left !== lastSecRef.current) {
-        lastSecRef.current = left;
-        if (left > 0 && left <= URGENT_THRESHOLD_SEC) soundFX.playCountdownTick(left);
-      }
-      if (left === 0 && (prevSec === null || prevSec > 0)) playTimeUpOnce(`${round.id}:${endAt}`);
     };
     tick();
     const id = setInterval(tick, 120);

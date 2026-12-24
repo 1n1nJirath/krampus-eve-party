@@ -299,7 +299,7 @@ export const CHRONO_GACHA_EFFECTS: readonly GachaEffectMeta[] = [
     id: 'GLITCH',
     weight: 8,
     title: '6. Glitch',
-    subtitle: 'ล้อเฮี้ยน แกว่งไปแกว่งมาแล้วเข้าเป้า',
+    subtitle: 'วงล้อโดนแฮ็ก กระตุกมั่ว จอดับ แล้วกลับมาเข้าเป้า',
     badge: '8%',
     durationMs: 10500,
   },
@@ -1934,4 +1934,24 @@ export function buildChronoKillFeedData(
   });
 
   return { feedRows, netImpacts };
+}
+
+export const MAX_CHRONO_ITEMS = 20;
+
+export function isTrapPartOfRoom2(round: RoundConfig): boolean {
+  return round.gameStage === 'TIMEJINX' && round.chronoSubRound === 'CHRONO_SUB2_TRAP';
+}
+
+/** The GM hands a team traps or shields for 2.2, or takes them away. */
+export function adjustChronoItemState(
+  state: KrampusGameState,
+  teamId: TeamId,
+  item: 'TRAP' | 'SHIELD',
+  delta: number
+): KrampusGameState {
+  if (!isTrapPartOfRoom2(state.round)) return state;
+  const key = item === 'TRAP' ? 'chronoQuotas' : 'chronoShieldInventory';
+  const owned = state.round[key] ?? {};
+  const next = Math.max(0, Math.min(MAX_CHRONO_ITEMS, (owned[teamId] ?? 0) + delta));
+  return { ...state, round: { ...state.round, [key]: { ...owned, [teamId]: next } } };
 }

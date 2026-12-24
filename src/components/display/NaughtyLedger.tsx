@@ -1,9 +1,6 @@
 import React from 'react';
 import type { KrampusGameState } from '../../types/game';
-import {
-  computeFinaleSharedRanking,
-  type computeSharedTeamsRanking,
-} from '../../logic/adminFlowLogic';
+import { computeFinaleSharedRanking } from '../../logic/adminFlowLogic';
 import { ELVES } from '../../logic/elfAuction';
 import { FINALE } from '../../logic/stageNames';
 import { KRAMPUS_SPRITES } from '../../utils/krampusSprites';
@@ -89,33 +86,3 @@ export const FinaleStage: React.FC<{ state: KrampusGameState }> = ({ state }) =>
     </StairsHouse>
   );
 };
-
-/** Money of every team, shown between the rooms. */
-export const MoneyLedger: React.FC<{
-  rankedTeams: ReturnType<typeof computeSharedTeamsRanking>;
-  isEndOfGame: boolean;
-}> = ({ rankedTeams, isEndOfGame }) => (
-  <StairsHouse isOver className="is-money-page">
-    <header className="gl-game-head">
-      <GallowsKicker label="บัญชีเงินของพวกเจ้า" />
-      <h1>
-        {isEndOfGame ? 'รอดมาได้อีกห้อง ไหนดูซิ เหลือเงินกันเท่าไหร่~' : 'ตอนนี้ใครรวยสุดน้า~'}
-      </h1>
-    </header>
-    <img className="st-keeper" src={KRAMPUS_SPRITES.gold} alt="" />
-    <ol className="st-book is-money">
-      {rankedTeams.map(({ team, rankLabel, isNiceLeader, isNaughty }) => (
-        <li key={team.id}>
-          <em>{rankLabel}</em>
-          <img src={getTeamCharSrc(team, team.id)} alt="" />
-          <div>
-            <strong>{team.name}</strong>
-            {isNiceLeader && <span className="is-nice">เด็กดี</span>}
-            {isNaughty && <span className="is-naughty">เด็กดื้อ</span>}
-          </div>
-          <b>{team.coins.toLocaleString()} ฿</b>
-        </li>
-      ))}
-    </ol>
-  </StairsHouse>
-);

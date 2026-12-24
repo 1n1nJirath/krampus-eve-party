@@ -24,7 +24,9 @@ import {
 import { useGame } from '../context/GameContext';
 import { getPart2QuestionByIndex } from '../logic/game4';
 import { soundFX } from '../utils/sound';
-import { bgmEngine, BgmTrack } from '../utils/bgm';
+import { bgmEngine } from '../utils/bgm';
+import { getBgmCue } from '../logic/bgmCues';
+import { useScreenSounds } from '../utils/useScreenSounds';
 import {
   BLACK_MARKET_ITEMS,
   CURSE_CATALOG,
@@ -44,6 +46,8 @@ import { ExtraTimeBanner } from '../components/ExtraTimeBanner';
 import { ElfAuctionDisplay } from '../components/ElfAuctionDisplay';
 import { ElfPowersDisplay } from '../components/ElfPowersDisplay';
 import { CountdownTimer } from '../components/CountdownTimer';
+import { TimeAlarm } from '../components/TimeAlarm';
+import { SoundUnlock } from '../components/display/SoundUnlock';
 import {
   SnowPineForestFrame,
   StageCardIllustration,
@@ -77,7 +81,8 @@ import {
   GreedTaxStage,
   SplitOrStealStage,
 } from '../components/display/GallowsVerdicts';
-import { FinaleStage, MoneyLedger } from '../components/display/NaughtyLedger';
+import { FinaleStage } from '../components/display/NaughtyLedger';
+import { MoneyRace } from '../components/display/MoneyRace';
 import { PoisonedWineTable } from '../components/PoisonedWineTable';
 import { AmidakujiBoard } from '../components/AmidakujiBoard';
 import { KRAMPUS_SPRITES, KrampusPose, resolveKrampusWithUrgency } from '../utils/krampusSprites';
@@ -140,21 +145,6 @@ export const ProjectorDisplay: React.FC = () => {
   const [dismissedPhases, setDismissedPhases] = useState<Record<string, boolean>>({});
   const [forceBriefing, setForceBriefing] = useState(false);
 
-  // BGM Engine UI state & Synchronization
-  const [showBgmMenu, setShowBgmMenu] = useState(false);
-  const [bgmInfo, setBgmInfo] = useState(() => ({
-    currentTrack: bgmEngine.getCurrentTrack(),
-    isPlaying: bgmEngine.getCurrentTrack() !== 'OFF' && !bgmEngine.isMuted(),
-    volume: bgmEngine.getVolume(),
-    autoMode: bgmEngine.getAutoMode(),
-    isUsingFallback: false,
-    muted: bgmEngine.isMuted(),
-  }));
-
-  useEffect(() => {
-    return bgmEngine.subscribe(setBgmInfo);
-  }, []);
-
   useEffect(() => {
     setForceBriefing(false);
   }, [activePhaseKey]);
@@ -169,13 +159,15 @@ export const ProjectorDisplay: React.FC = () => {
     !round.elfIntro && activePhaseKey && (forceBriefing || (round.briefingOpen && !dismissedPhases[activePhaseKey]))
   );
 
+  useScreenSounds(state);
+
+  const bgmCue = getBgmCue(state, showPhaseBriefing);
   useEffect(() => {
-    if (!effectiveBgmEnabled || bgmInfo.muted) {
-      bgmEngine.stop();
-      return;
-    }
-    bgmEngine.syncWithGameState(round.gameStage, round.status, null, showPhaseBriefing);
-  }, [effectiveBgmEnabled, bgmInfo.muted, round.gameStage, round.status, showPhaseBriefing]);
+    const peakAt =
+      bgmCue.deadline === null ? null : Date.now() + bgmCue.deadline - getAuthoritativeNow();
+    bgmEngine.playTrack(bgmCue.track, { peakAt });
+    if (bgmCue.next) bgmEngine.preload(bgmCue.next);
+  }, [bgmCue.track, bgmCue.next, bgmCue.deadline, getAuthoritativeNow]);
 
   const isGame22SpinWheel =
     round.gameStage === 'TIMEJINX' &&
@@ -286,14 +278,14 @@ export const ProjectorDisplay: React.FC = () => {
     prevFinaleStepRef.current = step;
 
     if (step === 1 || step === 2 || step === 3) {
-      if (step >= 2) soundFX.playFinaleDrumroll();
+      if (step >= 2) soundFX.play('riser');
       const stampTimer = window.setTimeout(() => {
-        soundFX.playWastedStamp();
-      }, step >= 2 ? 480 : 120);
+        soundFX.play('stamp');
+      }, step >= 2 ? 720 : 120);
       return () => window.clearTimeout(stampTimer);
     }
     if (step === 4) {
-      soundFX.playChampionFanfare();
+      soundFX.play('champion');
       confetti({
         particleCount: 140,
         spread: 110,
@@ -317,62 +309,6 @@ export const ProjectorDisplay: React.FC = () => {
       return () => window.clearTimeout(burst2);
     }
   }, [round.gameStage, round.finaleRevealStep]);
-
-  // Trigger confetti & Dynamic Tension BGM for Game 4 & Finale
-  useEffect(() => {
-    if (showLeaderboardOverlay) {
-      confetti({
-        particleCount: 90,
-        spread: 75,
-        origin: { y: 0.6 },
-        colors: ['#eab308', '#facc15', '#dc2626', '#15803d'],
-      });
-    }
-  }, [showLeaderboardOverlay, round.gameStage]);
-
-  useEffect(() => {
-    if (round.gameStage === 'FINALE') {
-      bgmEngine.setGame4BgmMode('FINALE');
-      const dropTimer = window.setTimeout(() => {
-        bgmEngine.playWastedBassDrop();
-      }, 900);
-      return () => {
-        window.clearTimeout(dropTimer);
-        bgmEngine.setGame4BgmMode('OFF');
-      };
-    }
-
-    if (round.gameStage === 'TRIVIA_MURDER' && round.lastMan) {
-      const lms = round.lastMan;
-      if (lms.phase === 'CHAMPION') {
-        bgmEngine.setGame4BgmMode('FINALE');
-      } else if (lms.phase === 'PART1_MINIGAME' || lms.phase === 'PART1_MINIGAME_REVEAL') {
-        bgmEngine.setGame4BgmMode('MINIGAME');
-      } else if (lms.phase.startsWith('PART2_')) {
-        const activeTids = getActiveTeamIds(teams);
-        const anyCloseToWin = activeTids.some(
-          (tid) => !lms.teamStates[tid]?.isGhost && (lms.teamStates[tid]?.step ?? 0) >= 18
-        );
-        const krampusClose = activeTids.some(
-          (tid) =>
-            !lms.teamStates[tid]?.isGhost &&
-            (lms.teamStates[tid]?.step ?? 0) - lms.krampusStep <= 2
-        );
-        bgmEngine.setGame4BgmMode(anyCloseToWin || krampusClose ? 'PART2_CLIMAX' : 'PART2_NORMAL');
-      } else {
-        bgmEngine.setGame4BgmMode('PART1_TRIVIA');
-      }
-      return;
-    }
-
-    bgmEngine.setGame4BgmMode('OFF');
-  }, [round.gameStage, round.lastMan, teams]);
-
-  useEffect(() => {
-    return () => {
-      bgmEngine.setGame4BgmMode('OFF');
-    };
-  }, []);
 
   // Game 3 ("THE TOY FACTORY") live timer, Factory-Hacked Blackout audio
   const [toyNowMs, setToyNowMs] = useState<number>(() => getAuthoritativeNow());
@@ -407,7 +343,7 @@ export const ProjectorDisplay: React.FC = () => {
         1000,
         (round.toyFactory?.blackoutEndAt || toyNowMs + 12000) - toyNowMs
       );
-      soundFX.startFactoryHackedBlackoutAudio(remMs);
+      soundFX.startBlackout(remMs);
     } else if (!canPlayBlackoutAudio && wasBlackoutActiveRef.current) {
       const naturalExpiry =
         round.gameStage === 'QUIXORT' &&
@@ -416,10 +352,9 @@ export const ProjectorDisplay: React.FC = () => {
         typeof round.toyFactory?.blackoutEndAt === 'number' &&
         toyNowMs >= round.toyFactory.blackoutEndAt;
       wasBlackoutActiveRef.current = false;
+      soundFX.stopBlackout();
       if (naturalExpiry) {
-        soundFX.playPowerRestoreClunk();
-      } else {
-        soundFX.stopFactoryHackedBlackoutAudio();
+        soundFX.play('power-on');
       }
     }
   }, [
@@ -433,7 +368,7 @@ export const ProjectorDisplay: React.FC = () => {
 
   useEffect(() => {
     return () => {
-      soundFX.stopFactoryHackedBlackoutAudio();
+      soundFX.stopBlackout();
     };
   }, []);
 
@@ -520,10 +455,6 @@ export const ProjectorDisplay: React.FC = () => {
     Boolean(round.lastMan) &&
     !round.lastMan!.phase.startsWith('PART2_') &&
     round.lastMan!.phase !== 'CHAMPION';
-  const toyAlertSeconds =
-    round.gameStage === 'QUIXORT' && round.toyFactory?.phase === 'PREP_10S'
-      ? toyPrepSec
-      : 0;
   const showFloatingTimer =
     round.gameStage !== 'LOBBY' &&
     round.gameStage !== 'WORLD_MAP' &&
@@ -621,7 +552,7 @@ export const ProjectorDisplay: React.FC = () => {
       }`;
       if (allLockedChimeKeyRef.current !== key) {
         allLockedChimeKeyRef.current = key;
-        soundFX.playAllTeamsLocked();
+        soundFX.play('all-locked', { delayMs: 200 });
       }
     }
   }, [
@@ -691,15 +622,6 @@ export const ProjectorDisplay: React.FC = () => {
           />
         ))}
       </div>
-      {/* Game 3 (20s Prep / 20s Shuffle) Full-Screen Red Countdown Warning */}
-      {toyAlertSeconds > 0 && toyAlertSeconds <= 10 && (
-        <div
-          aria-hidden="true"
-          className={`pointer-events-none fixed inset-0 z-40 ${
-            toyAlertSeconds <= 5 ? 'animate-final-5s-vignette' : 'animate-red-alert-10s'
-          }`}
-        />
-      )}
       {/* Manual Reconnect / Sync Banner when bounded backoff stops without Host state */}
       {syncStalled && (
         <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 px-5 py-3 rounded-2xl bg-amber-950/95 border-2 border-amber-400 text-amber-100 shadow-2xl">
@@ -1882,7 +1804,7 @@ export const ProjectorDisplay: React.FC = () => {
 
       {/* Opens by itself when game 1, 2 or 3 ends */}
       {showLeaderboardOverlay && round.gameStage !== 'FINALE' && (
-        <MoneyLedger
+        <MoneyRace
           rankedTeams={rankedTeams}
           isEndOfGame={Boolean(state.isEndOfGameLeaderboard)}
         />
@@ -1908,14 +1830,8 @@ export const ProjectorDisplay: React.FC = () => {
         <PollMineDoorRevealOverlay round={round} teams={teams} />
       )}
 
-      {/* Global Urgent Pulsing Red Countdown Border (<= 10s, <= 8s for 21-30s, <= 5s for <= 20s) */}
-      {showUrgentRedBorder && (
-        <div
-          aria-hidden="true"
-          className="pointer-events-none fixed inset-0 z-50 border-[6px] border-rose-600/95 animate-pulse"
-          style={{ boxShadow: 'inset 0 0 68px 16px rgba(225, 29, 72, 0.78)' }}
-        />
-      )}
+      <TimeAlarm on="screen" />
+      {effectiveSound && <SoundUnlock />}
     </div>
     </div>
   );

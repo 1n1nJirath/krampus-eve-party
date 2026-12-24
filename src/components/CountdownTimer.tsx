@@ -1,7 +1,6 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { useGame } from '../context/GameContext';
 import { computeSecondsLeft } from '../logic/syncLogic';
-import { soundFX } from '../utils/sound';
 import { triggerHaptic } from '../utils/haptics';
 
 interface CountdownTimerProps {
@@ -27,7 +26,6 @@ export const CountdownTimer: React.FC<CountdownTimerProps> = ({
 
   useEffect(() => {
     lastSecRef.current = -1;
-    soundFX.cancelScheduledCountdown();
   }, [round.id, round.status, round.timerEndAt, round.timerStartedAt]);
 
   const isTimerRunning =
@@ -38,7 +36,6 @@ export const CountdownTimer: React.FC<CountdownTimerProps> = ({
 
   useEffect(() => {
     if (!isTimerRunning || (round.timerEndAt === null && round.timerStartedAt === null)) {
-      soundFX.cancelScheduledCountdown();
       if (round.timerRemainingMs !== null) {
         setDisplaySeconds(Math.max(0, Math.ceil(round.timerRemainingMs / 1000)));
       } else {
@@ -59,24 +56,14 @@ export const CountdownTimer: React.FC<CountdownTimerProps> = ({
 
       if (secsLeft !== lastSecRef.current) {
         lastSecRef.current = secsLeft;
-        if (secsLeft > 0 && secsLeft <= 10) {
-          if (round.gameStage === 'TRIVIA_MURDER') {
-            soundFX.playGame3CountdownCue(secsLeft);
-          } else {
-            soundFX.playCountdownTick(secsLeft);
-          }
-          // Mobile haptic pulse on final 5 seconds
-          if (secsLeft <= 5) {
-            triggerHaptic('TIMER_URGENT');
-          }
-        }
+        // Mobile haptic pulse on final 5 seconds
+        if (secsLeft > 0 && secsLeft <= 5) triggerHaptic('PANIC');
       }
 
       if (secsLeft === 0 && round.status === 'ACTIVE') {
         const lockKey = `${round.id}:${effectiveEndAt}`;
         if (timeUpFiredKeyRef.current !== lockKey) {
           timeUpFiredKeyRef.current = lockKey;
-          soundFX.playTimeUp();
           triggerHaptic('ERROR');
         }
         if (autoLockOnZero && isHost && autoLockedRoundKeyRef.current !== lockKey) {
@@ -99,7 +86,6 @@ export const CountdownTimer: React.FC<CountdownTimerProps> = ({
     round.timerStartedAt,
     round.timerRemainingMs,
     round.durationSeconds,
-    round.gameStage,
     autoLockOnZero,
     isHost,
     getAuthoritativeNow,
@@ -134,14 +120,6 @@ export const CountdownTimer: React.FC<CountdownTimerProps> = ({
   if (showFullScreenWarning) {
     return (
       <>
-        {isUrgent && (
-          <div
-            aria-hidden="true"
-            className={`pointer-events-none fixed inset-0 z-40 ${
-              isCriticalFinal5 ? 'animate-final-5s-vignette' : 'animate-red-alert-10s'
-            }`}
-          />
-        )}
         <div
           aria-label={`เหลือเวลา ${displaySeconds} วินาที`}
           className={`select-none flex items-center gap-2 font-black tabular-nums leading-none transition-all duration-300 ${
@@ -186,15 +164,6 @@ export const CountdownTimer: React.FC<CountdownTimerProps> = ({
 
   return (
     <>
-      {/* Full-Screen Pulsing Crimson Alert on /display during final 10 seconds */}
-      {(size === 'lg' || showFullScreenWarning) && isUrgent && (
-        <div
-          aria-hidden="true"
-          className={`pointer-events-none fixed inset-0 z-40 ${
-            isCriticalFinal5 ? 'animate-final-5s-vignette' : 'animate-red-alert-10s'
-          }`}
-        />
-      )}
       <div
         className={`font-mono font-black tracking-wider border-2 transition-all duration-300 select-none flex items-center justify-center gap-2 ${sizeClasses} ${
           isEnded
