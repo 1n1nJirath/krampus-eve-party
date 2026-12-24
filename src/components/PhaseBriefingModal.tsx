@@ -5,6 +5,7 @@ import { RoundConfig } from '../types/game';
 import { getPollMineRuleText } from '../logic/pollMine';
 import { MANOR_ASSETS } from '../config/manorAssets';
 import { KRAMPUS_SPRITES } from '../utils/krampusSprites';
+import { DoorsRulesSlide } from './display/DoorsRulesSlide';
 import { Game4RulesOverlay } from './Game4RulesOverlay';
 
 export type PhaseBriefingKey =
@@ -162,101 +163,17 @@ const SLIDE_SPECS: Record<
   },
 };
 
+const DOORS_QUESTION_NUMBERS: Partial<Record<PhaseBriefingKey, 1 | 2 | 3>> = {
+  'POLL_MINE:SUB1_SURVIVAL': 1,
+  'POLL_MINE:SUB2_SNAKE_DRAFT': 2,
+  'POLL_MINE:SUB3_POLARITY': 3,
+};
+
 const SHADOW = '0 4px 16px rgba(0,0,0,0.88)';
 
 const RoomVisualDiagram: React.FC<{
   phaseKey: Exclude<PhaseBriefingKey, 'TRIVIA_MURDER:PART1' | 'TRIVIA_MURDER:PART2'>;
 }> = ({ phaseKey }) => {
-  if (phaseKey === 'POLL_MINE:SUB1_SURVIVAL' || phaseKey === 'POLL_MINE:SUB2_SNAKE_DRAFT') {
-    const targetRanks =
-      phaseKey === 'POLL_MINE:SUB2_SNAKE_DRAFT' ? [3, 4, 5, 6, 7] : [1, 2, 3, 4, 5];
-    return (
-      <div className="flex flex-col items-center gap-5 w-full">
-        <div className="flex items-end justify-center gap-2 xl:gap-3">
-          {targetRanks.map((n) => (
-            <div key={n} className="flex flex-col items-center gap-1.5">
-              <div
-                className="w-14 h-24 xl:w-[4.25rem] xl:h-32 rounded-t-full border-[3px] border-[#F6C76A] bg-gradient-to-b from-[#78350F] to-[#291708] flex flex-col items-center justify-center gap-1"
-                style={{ boxShadow: '0 0 22px rgba(246,199,106,0.65)' }}
-              >
-                <span className="text-lg xl:text-2xl font-black text-[#F6C76A]">ที่ {n}</span>
-                <span className="text-xl xl:text-2xl">🔥</span>
-              </div>
-              <span className="text-xs xl:text-sm font-black text-[#F6C76A]">+200</span>
-            </div>
-          ))}
-          <div className="flex flex-col items-center gap-1.5">
-            <div
-              className="w-14 h-24 xl:w-[4.25rem] xl:h-32 rounded-t-full border-[3px] border-[#EF4444] bg-gradient-to-b from-[#450A0A] to-[#1A0505] flex flex-col items-center justify-center gap-1"
-              style={{ boxShadow: '0 0 20px rgba(239,68,68,0.6)' }}
-            >
-              <span className="text-sm xl:text-base font-black text-[#FCA5A5]">กับดัก</span>
-              <span className="text-xs xl:text-sm font-black text-[#FCA5A5]">-1 🔥</span>
-            </div>
-            <span className="text-xs xl:text-sm font-black text-[#FCA5A5]">เสียไฟ</span>
-          </div>
-          <div className="flex flex-col items-center gap-1.5">
-            <div className="w-14 h-24 xl:w-[4.25rem] xl:h-32 rounded-t-full border-[3px] border-[#8B6B47] bg-gradient-to-b from-[#3E2723] to-[#1C110E] flex flex-col items-center justify-center opacity-90">
-              <span className="text-2xl xl:text-3xl font-black text-[#F3E8D2]">?</span>
-            </div>
-            <span className="text-xs xl:text-sm font-bold text-[#E6D8C6]">ยังไม่เปิด</span>
-          </div>
-        </div>
-        <div
-          className="text-lg xl:text-2xl font-black text-[#F6C76A] text-center leading-snug"
-          style={{ textShadow: SHADOW }}
-        >
-          มีของดี 5 บาน
-          <br />
-          กับดักอีก 7 บาน ระวังล่ะ~
-        </div>
-      </div>
-    );
-  }
-
-  if (phaseKey === 'POLL_MINE:SUB3_POLARITY') {
-    return (
-      <div className="flex flex-col items-center gap-5 w-full">
-        <div className="flex items-center justify-center gap-2 xl:gap-3">
-          {['ที่ 12', 'ที่ 11', 'ที่ 10', 'ที่ 9', '...'].map((lbl, idx) =>
-            lbl === '...' ? (
-              <span key={idx} className="text-2xl xl:text-3xl font-black text-[#F6C76A]">
-                ➔ ...
-              </span>
-            ) : (
-              <div
-                key={lbl}
-                className="w-14 h-24 xl:w-[4.25rem] xl:h-32 rounded-t-full border-[3px] border-[#F6C76A] bg-gradient-to-b from-[#78350F] to-[#1E1410] flex flex-col items-center justify-center gap-1"
-                style={{ boxShadow: '0 0 22px rgba(246,199,106,0.6)' }}
-              >
-                <span className="text-lg xl:text-xl font-black text-[#F6C76A]">{lbl}</span>
-                <span className="text-[11px] xl:text-xs font-bold text-[#6EE7B7]">เปิดค้างไว้</span>
-              </div>
-            )
-          )}
-          <div className="ml-2 flex flex-col items-center gap-1.5">
-            <div
-              className="w-14 h-24 xl:w-[4.25rem] xl:h-32 rounded-t-full border-[3px] border-[#EF4444] bg-[#450A0A]/90 flex flex-col items-center justify-center gap-1"
-              style={{ boxShadow: '0 0 20px rgba(239,68,68,0.6)' }}
-            >
-              <span className="text-xl xl:text-2xl">❌</span>
-              <span className="text-[11px] xl:text-xs font-black text-[#FCA5A5]">ผิดบาน</span>
-            </div>
-            <span className="text-xs xl:text-sm font-bold text-[#FCA5A5]">ข้าปิดคืน~</span>
-          </div>
-        </div>
-        <div
-          className="text-lg xl:text-2xl font-black text-[#FCA5A5] text-center leading-snug"
-          style={{ textShadow: SHADOW }}
-        >
-          ครบ 3 รอบ หรือเหลือ 2 บาน ก็จบ
-          <br />
-          ไฟหมด... ตายทันที!
-        </div>
-      </div>
-    );
-  }
-
   if (phaseKey === 'TIMEJINX:CHRONO_SUB1_CLASSIC') {
     const bars = [
       { yr: 2003, val: '-400', h: 52, tone: 'crimson' },
@@ -486,6 +403,17 @@ export const PhaseBriefingModal: React.FC<PhaseBriefingModalProps> = ({
 
   const spec = SLIDE_SPECS[phaseKey];
 
+  const doorsQuestion = DOORS_QUESTION_NUMBERS[phaseKey];
+  if (doorsQuestion) {
+    return (
+      <DoorsRulesSlide
+        questionNumber={doorsQuestion}
+        rules={{ ...spec, bullets: spec.bullets.map((b) => getPollMineRuleText(b, round)) }}
+        onStartGame={onStartGame}
+      />
+    );
+  }
+
   return (
     <div
       className="fixed inset-0 z-50 w-full h-screen overflow-hidden flex flex-col justify-between px-[4vw] py-[3.2vh] text-[#FFF6EA] select-none bg-[#120D0D]"
@@ -539,11 +467,7 @@ export const PhaseBriefingModal: React.FC<PhaseBriefingModalProps> = ({
           </div>
           <img
             src={
-              phaseKey === 'POLL_MINE:SUB3_POLARITY'
-                ? KRAMPUS_SPRITES.lantern
-                : phaseKey.startsWith('POLL_MINE:')
-                ? KRAMPUS_SPRITES.key
-                : phaseKey === 'TIMEJINX:CHRONO_SUB2_TRAP'
+              phaseKey === 'TIMEJINX:CHRONO_SUB2_TRAP'
                 ? KRAMPUS_SPRITES.dice
                 : phaseKey.startsWith('TIMEJINX:')
                 ? KRAMPUS_SPRITES.cinema
@@ -572,7 +496,7 @@ export const PhaseBriefingModal: React.FC<PhaseBriefingModalProps> = ({
               className="flex items-start gap-3.5 text-xl md:text-2xl xl:text-[1.68rem] font-bold text-[#FFF6EA] leading-snug whitespace-pre-line"
             >
               <span className="text-[#F6C76A] text-2xl xl:text-3xl shrink-0 mt-0.5">◆</span>
-              <span>{phaseKey.startsWith('POLL_MINE:') ? getPollMineRuleText(b, round) : b}</span>
+              <span>{b}</span>
             </div>
           ))}
         </div>
