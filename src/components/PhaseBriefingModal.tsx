@@ -140,21 +140,22 @@ const SLIDE_SPECS: Record<
     ],
   },
   'QUIXORT:MAIN': {
-    breadcrumb: 'กติกา · ห้อง 3',
+    breadcrumb: 'ห้อง 3',
     title: 'โรงงานของเล่น',
-    subtitle: 'สุ่มเปิดกล่องหมวดปริศนา · ระวังตัวป่วน (?) 2–3 คน ที่ไม่รู้ชื่อตัวเอง!',
-    krampusQuote: 'เรียงให้ถูกหมดนะ ก่อนข้าห่อทิ้ง!',
+    subtitle: 'ของเล่นข้าปนกันหมดแล้ว เรียงให้ข้าทีสิ~',
+    krampusQuote: 'พลาดเยอะ ระวังโดนสาปนะ~',
     bgArt: MANOR_ASSETS.backgrounds.game3ToyFactory,
     bullets: [
-      'สุ่มเปิดกล่องหมวดปริศนา ➔ ทีมถือตัวเลือกจำข้อมูล 60 วิ\n(ช่องปกติเห็นแค่ชื่อ · ตัวป่วน ? เห็นแค่ตัวเลขลับ)',
-      'ทีมเล่นสั่งจัดลำดับ 12 ตำแหน่งหน้าเวทีภายใน 120 วิ',
-      'ทีมแกล้งดับไฟปิดตานาฬิกา 20 วิ ได้ทีมละ 1 ครั้ง (ก่อน 60 วิสุดท้าย)\nและเรียง 12 ช่องในมือถือไปพร้อมกันได้ ถูกครบรับ +400 ฿',
+      'ทีมถือคำตอบ มีเวลาจำแค่ 60 วิ\nใบไหนเป็นตัวป่วน ข้าให้เห็นแค่ตัวเลข ชื่อเดาเอาเอง~',
+      'ทีมเรียง ถามเพื่อนแล้วไปเรียง 12 ช่องหน้าเวที\nถูกช่องไหน ข้าให้ช่องละ 50 ฿',
+      'ทีมแกล้ง ดับไฟนาฬิกาได้ทีมละครั้ง นาทีสุดท้ายห้ามกด\nแอบเรียงในมือถือไปด้วยก็ได้ ถูกครบข้าให้ 400 ฿',
+      'ผิดเกิน 3 ช่อง ข้าสาปทีมถือคำตอบ!\nห้องสุดท้ายจะเหลือหัวใจแค่ 2 ดวง',
     ],
     bottomStrip: [
-      { label: 'ถูกครบ ทีมเล่น', value: '+800', tone: 'emerald' },
-      { label: 'ถูกครบ ทีมถือตัวเลือก', value: '+300', tone: 'gold' },
-      { label: 'ทีมแกล้งเรียงถูก 12/12', value: '+400', tone: 'gold' },
-      { label: 'ผิดจุดละ / ทีมถือตัวเลือก', value: '-100 / -1 ❤️ เกม 4', tone: 'crimson' },
+      { label: 'ทีมเรียง', value: 'ช่องละ 50 ฿ ครบ 12 ได้ 800 ฿', tone: 'emerald' },
+      { label: 'ทีมถือคำตอบ', value: 'ถูกครบได้ 300 ฿', tone: 'gold' },
+      { label: 'ทีมแกล้ง', value: 'ถูกครบได้ 400 ฿', tone: 'gold' },
+      { label: 'ผิดเกิน 3 ช่อง', value: 'ทีมถือคำตอบโดนสาป', tone: 'crimson' },
     ],
   },
 };
@@ -384,18 +385,18 @@ const RoomVisualDiagram: React.FC<{
         <div className="flex flex-col items-center gap-1 shrink-0">
           <img
             src={KRAMPUS_SPRITES.gift}
-            alt="ตัวอย่างทีมเล่น"
+            alt="ตัวอย่างทีมเรียง"
             className="h-20 md:h-24 w-auto object-contain"
           />
-          <span className="text-xs font-black text-[#6EE7B7]">ทีมเล่น</span>
+          <span className="text-xs font-black text-[#6EE7B7]">ทีมเรียง</span>
         </div>
         <span className="text-2xl font-black text-[#F6C76A] pb-8">➔</span>
         <div className="flex items-end gap-2 pb-2">
           {[
-            { top: 'เชียงใหม่', sub: 'ชื่อล้วน', wildcard: false },
-            { top: '🎭 ? ตัวป่วน', sub: '? · 6 คน', wildcard: true },
-            { top: 'ชลบุรี', sub: 'ชื่อล้วน', wildcard: false },
-            { top: '🎭 ? ตัวป่วน', sub: '? · 10 คน', wildcard: true },
+            { top: 'เชียงใหม่', sub: 'เห็นแค่ชื่อ', wildcard: false },
+            { top: '🎭 ตัวป่วน', sub: 'เห็นแค่ 6 คน', wildcard: true },
+            { top: 'ชลบุรี', sub: 'เห็นแค่ชื่อ', wildcard: false },
+            { top: '🎭 ตัวป่วน', sub: 'เห็นแค่ 10 คน', wildcard: true },
           ].map((slot, idx) => (
             <div
               key={idx}
@@ -413,10 +414,10 @@ const RoomVisualDiagram: React.FC<{
         <div className="flex flex-col items-center gap-1 shrink-0">
           <img
             src={KRAMPUS_SPRITES.gavel}
-            alt="ตัวอย่างทีมถือตัวเลือก"
+            alt="ตัวอย่างทีมถือคำตอบ"
             className="h-20 md:h-24 w-auto object-contain"
           />
-          <span className="text-xs font-black text-[#F6C76A]">ทีมถือตัวเลือก (12 คน)</span>
+          <span className="text-xs font-black text-[#F6C76A]">ทีมถือคำตอบ</span>
         </div>
       </div>
 
@@ -435,7 +436,7 @@ const RoomVisualDiagram: React.FC<{
           />
         </div>
         <div className="text-sm md:text-base font-black text-[#FCA5A5]">
-          ⚙️ ฟันเฟืองดับไฟ: ทีมแกล้งกดแฮกดับไฟปิดตานาฬิกา (??) 20 วิ ได้ทีมละ 1 ครั้ง (ก่อน 60 วิสุดท้าย)
+          ทีมแกล้งดับไฟเมื่อไหร่ นาฬิกามืด 20 วิ เวลาเหลือเท่าไหร่ ข้าไม่บอก~
         </div>
       </div>
     </div>

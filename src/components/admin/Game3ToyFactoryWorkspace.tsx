@@ -3,6 +3,7 @@ import { Cog, EyeOff, Map, Users } from 'lucide-react';
 import { useGame } from '../../context/GameContext';
 import { TEAM_ORDER } from '../../data/initialData';
 import {
+  getToyFactoryRoundScore,
   getToyFactoryTimerStage,
   isToyFactoryBlackoutActive,
   isToyFactoryWildcard,
@@ -87,7 +88,7 @@ export const Game3ToyFactoryWorkspace: React.FC<Game3ToyFactoryWorkspaceProps> =
   const datasets = state.toyFactoryDatasets || [];
   const pair = tf?.pairings?.[tf.roundIndex - 1];
   const activeDs = datasets.find((d) => d.id === tf?.selectedDatasetId);
-  const wrongCount = tf?.revealSlots?.filter((s) => s.verdict === 'WRONG').length ?? 0;
+  const score = getToyFactoryRoundScore(tf?.revealSlots || []);
 
   const isStandbyTopicSelect =
     isOnAir && tf?.phase === 'TOPIC_SELECT' && round.status === 'IDLE';
@@ -162,7 +163,7 @@ export const Game3ToyFactoryWorkspace: React.FC<Game3ToyFactoryWorkspaceProps> =
                   : 'text-slate-300 hover:text-white'
               }`}
             >
-              📝 Edit Datasets (5 ชุด)
+              📝 Edit Datasets ({datasets.length} ชุด)
             </button>
           </div>
         </div>
@@ -230,18 +231,18 @@ export const Game3ToyFactoryWorkspace: React.FC<Game3ToyFactoryWorkspaceProps> =
               <div className="flex flex-wrap items-center gap-2 text-xs">
                 <span className="px-2.5 py-1.5 rounded-xl bg-sky-950 border border-sky-400/50 text-sky-200 font-black inline-flex items-center gap-1.5">
                   <img src={`/art/char-${((teams[pair.sortingTeamId].number - 1) % 4) + 1}.png`} alt="" className="w-5 h-5 object-contain" />
-                  🎯 กลุ่มเลือกหมวด: Team {teams[pair.sortingTeamId].number}
+                  🎯 ทีมเลือกกล่อง: Team {teams[pair.sortingTeamId].number}
                 </span>
                 <span className="px-2.5 py-1.5 rounded-xl bg-amber-950 border border-amber-500/50 text-amber-200 font-black inline-flex items-center gap-1.5">
                   <img src={`/art/char-${((teams[pair.holdingTeamId].number - 1) % 4) + 1}.png`} alt="" className="w-5 h-5 object-contain" />
-                  🃏 ทีมถือตัวเลือก: Team {teams[pair.holdingTeamId].number}
+                  🃏 ทีมถือคำตอบ: Team {teams[pair.holdingTeamId].number}
                 </span>
                 <span className="px-2.5 py-1.5 rounded-xl bg-emerald-950 border border-emerald-500/50 text-emerald-200 font-black inline-flex items-center gap-1.5">
                   <img src={`/art/char-${((teams[pair.sortingTeamId].number - 1) % 4) + 1}.png`} alt="" className="w-5 h-5 object-contain" />
-                  🧩 ทีมเล่น: Team {teams[pair.sortingTeamId].number}
+                  🧩 ทีมเรียง: Team {teams[pair.sortingTeamId].number}
                 </span>
                 <span className="px-2.5 py-1.5 rounded-xl bg-rose-950 border border-rose-500/50 text-rose-200 font-black inline-flex items-center gap-1.5">
-                  😈 กลุ่มแกล้ง (⚙️ ดับไฟ):{' '}
+                  😈 ทีมแกล้ง (⚙️ ดับไฟ):{' '}
                   {TEAM_ORDER.filter(
                     (tid) => tid !== pair.sortingTeamId && tid !== pair.holdingTeamId
                   )
@@ -333,7 +334,7 @@ export const Game3ToyFactoryWorkspace: React.FC<Game3ToyFactoryWorkspaceProps> =
                   g3NextLabel = '▶ ปลดล็อกให้เลือกกล่องปริศนา';
                   g3NextAction = startTimer;
                 } else {
-                  g3NextLabel = '⏳ รอทีมเล่นเลือกกล่อง 1–5...';
+                  g3NextLabel = '⏳ รอทีมเรียงเลือกกล่อง 1–6...';
                   g3NextAction = () => {};
                 }
               } else if (tf.phase === 'TOPIC_REVEAL') {
@@ -356,7 +357,10 @@ export const Game3ToyFactoryWorkspace: React.FC<Game3ToyFactoryWorkspaceProps> =
                   g3NextAction = enterToyFactoryRevealPhase;
                 }
               } else if (tf.phase === 'REVEAL_JUDGE') {
-                g3NextLabel = '▶ สรุปคะแนนรอบนี้';
+                g3NextLabel =
+                  score.unjudgedCount > 0
+                    ? `⏳ ตรวจ ✓/✗ อีก ${score.unjudgedCount} ช่องก่อนสรุปคะแนน`
+                    : '▶ สรุปคะแนนรอบนี้';
                 g3NextAction = finalizeToyFactoryRound;
               } else if (tf.phase === 'ROUND_SUMMARY') {
                 g3NextLabel =
@@ -367,12 +371,7 @@ export const Game3ToyFactoryWorkspace: React.FC<Game3ToyFactoryWorkspaceProps> =
               }
 
               let g3ConfirmWarning: string | null = null;
-              if (tf.phase === 'REVEAL_JUDGE') {
-                const unjudged = tf.revealSlots.filter((s) => !s.verdict).length;
-                if (unjudged > 0) {
-                  g3ConfirmWarning = `ยังมี ${unjudged} กล่องที่ยังไม่ได้ตรวจ (✓/✗)`;
-                }
-              } else if (
+              if (
                 (tf.phase === 'PREP_10S' || tf.phase === 'ACTION') &&
                 timerStage === 'RUNNING'
               ) {
@@ -388,7 +387,11 @@ export const Game3ToyFactoryWorkspace: React.FC<Game3ToyFactoryWorkspaceProps> =
                   }))}
                   nextLabel={g3NextLabel}
                   onNext={g3NextAction}
-                  nextDisabled={!round.briefingOpen && tf.phase === 'TOPIC_SELECT' && round.status === 'ACTIVE'}
+                  nextDisabled={
+                    !round.briefingOpen &&
+                    ((tf.phase === 'TOPIC_SELECT' && round.status === 'ACTIVE') ||
+                      (tf.phase === 'REVEAL_JUDGE' && score.unjudgedCount > 0))
+                  }
                   confirmWarning={g3ConfirmWarning}
                   statusBadge={isBlackoutActive ? '⚙️ Blackout Active — ซ่อนหัก -10 วิ' : undefined}
                 />
@@ -556,7 +559,7 @@ export const Game3ToyFactoryWorkspace: React.FC<Game3ToyFactoryWorkspaceProps> =
               <div className="rounded-2xl bg-slate-900 border border-amber-500/50 p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-sm font-black text-amber-300">
-                    📋 ตรวจคำตอบเรียงจากบนลงล่าง (#1 ➔ #{tf.revealSlots.length}) • ผิดสะสม: {wrongCount} จุด (-{wrongCount * 100} ฿)
+                    📋 ตรวจคำตอบเรียงจากบนลงล่าง (#1 ➔ #{tf.revealSlots.length}) • ถูก {score.correctCount} ช่อง (+{score.sortingReward} ฿) • ผิด {score.wrongCount} ช่อง{score.isHoldingCursed ? ' (ทีมถือคำตอบติดคำสาป)' : ''}
                   </span>
                   <div className="flex flex-wrap items-center gap-2">
                     {activeDs && (
@@ -568,7 +571,7 @@ export const Game3ToyFactoryWorkspace: React.FC<Game3ToyFactoryWorkspaceProps> =
                       onClick={revealAllToyFactorySlots}
                       className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs"
                     >
-                      ✨ เฉลยที่เหลือทั้งหมด
+                      ✨ เปิดกล่องที่เหลือทั้งหมด (ยังต้องกด ✓/✗)
                     </SafeActionButton>
                   </div>
                 </div>
@@ -680,7 +683,7 @@ export const Game3ToyFactoryWorkspace: React.FC<Game3ToyFactoryWorkspaceProps> =
         /* EDIT DATASETS SUB-TAB */
         <div className="rounded-2xl bg-slate-900 border border-slate-800 p-4 space-y-3">
           <div className="text-xs font-black text-purple-300">
-            📚 แก้ไขคลังชุดข้อมูลเกมที่ 3 (5 ชุด — ติ๊ก 🎭 ? ตัวป่วน ได้อิสระ แนะนำ 2–3 ช่องต่อหมวด)
+            📚 แก้ไขคลังชุดข้อมูลเกมที่ 3 ({datasets.length} ชุด — ติ๊ก 🎭 ? ตัวป่วน ได้อิสระ แนะนำ 2–3 ช่องต่อหมวด)
           </div>
           <div className="space-y-3 max-h-[60vh] overflow-y-auto pr-1">
             {datasets.map((ds, dIdx) => {

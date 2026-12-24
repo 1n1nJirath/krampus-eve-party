@@ -1663,6 +1663,10 @@ export function rehydrateStateFromLocal(
             const tfIn = restRound.toyFactory;
             const ds = toyFactoryDatasets.find((d) => d.id === tfIn.selectedDatasetId);
             const itemMap = new Map((ds?.items || []).map((it) => [it.id, it]));
+            // `ds` has its values blanked until the round is scored; an opened box may show its own
+            const rawItems =
+              rawToyFactoryDatasets.find((d) => d.id === tfIn.selectedDatasetId)?.items || [];
+            const realValueById = new Map(rawItems.map((it) => [it.id, it.realValue]));
             return {
               toyFactory: {
                 ...tfIn,
@@ -1691,7 +1695,7 @@ export function rehydrateStateFromLocal(
                     label: s.label || ref?.label || '',
                     realValue:
                       s.realValue ||
-                      (isRevealed || s.revealed ? ref?.realValue || '' : ''),
+                      (isRevealed || s.revealed ? realValueById.get(s.itemId) || '' : ''),
                     mysteryClue: s.mysteryClue || ref?.mysteryClue,
                   };
                 }),

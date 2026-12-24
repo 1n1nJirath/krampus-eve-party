@@ -4,6 +4,9 @@ import { TEAM_ORDER } from '../data/initialData';
 import { getDisplayTeamLabel } from '../logic/adminFlowLogic';
 import {
   formatToyFactoryDirection,
+  GAME3_REWARD_PER_CORRECT_SLOT,
+  getToyFactoryPrepSeconds,
+  getToyFactoryRoundScore,
   isToyFactoryBlackoutActive,
   isToyFactoryWildcard,
   TOY_FACTORY_PREP_SECONDS,
@@ -62,9 +65,7 @@ export const Game3ToyFactoryDisplay: React.FC<Game3ToyFactoryDisplayProps> = ({
   const holdingTeam = teams[holdingTeamId];
   const unitLabel = getExplicitUnit(activeDs);
 
-  const prepSec = tf.prepEndsAt
-    ? Math.max(0, Math.ceil((tf.prepEndsAt - toyNowMs) / 1000))
-    : 0;
+  const prepSec = getToyFactoryPrepSeconds(round, toyNowMs);
 
   // Main Action / Topic timer seconds
   const mainSec = (() => {
@@ -96,10 +97,7 @@ export const Game3ToyFactoryDisplay: React.FC<Game3ToyFactoryDisplayProps> = ({
   }, [isBlackout]);
 
   const activeTimerSec = tf.phase === 'PREP_10S' ? prepSec : mainSec;
-  const isTimerCurrentlyRunning =
-    tf.phase === 'PREP_10S'
-      ? Boolean(tf.prepEndsAt)
-      : round.status === 'ACTIVE' && round.isTimerRunning !== false;
+  const isTimerCurrentlyRunning = round.status === 'ACTIVE' && round.isTimerRunning !== false;
   const phaseTotalSec =
     tf.phase === 'PREP_10S' ? TOY_FACTORY_PREP_SECONDS : round.durationSeconds || 30;
   const urgentLimit = phaseTotalSec <= 15 ? 5 : URGENT_THRESHOLD_SEC;
@@ -156,17 +154,16 @@ export const Game3ToyFactoryDisplay: React.FC<Game3ToyFactoryDisplayProps> = ({
 
   const isReveal = tf.phase === 'REVEAL_JUDGE';
   const isRoundSummary = tf.phase === 'ROUND_SUMMARY';
-  const errorsCount = (tf.revealSlots || []).filter((s) => s.verdict === 'WRONG').length;
-  const allJudged =
-    (tf.revealSlots || []).length > 0 &&
-    (tf.revealSlots || []).every((s) => Boolean(s.verdict));
+  const slotCount = (tf.revealSlots || []).length;
+  const score = getToyFactoryRoundScore(tf.revealSlots || []);
+  const allJudged = slotCount > 0 && score.unjudgedCount === 0;
 
   const isBlindTopicPhase = tf.phase === 'TOPIC_SELECT';
   const isRoleAnnounce = tf.phase === 'ROLE_ANNOUNCE';
   const categoryTitle = isRoleAnnounce
-    ? `ประกาศบทบาทรอบที่ ${tf.roundIndex}/${tf.pairings.length}`
+    ? 'รอบนี้ใครได้ทำอะไร?'
     : isBlindTopicPhase
-    ? 'เลือกกล่องหมวดปริศนา (1–5)'
+    ? 'ของขวัญ 6 กล่อง เลือกมาหนึ่งสิ~'
     : activeDs?.title || 'โรงงานของเล่น';
 
   // Build 12 gift box slots for conveyor belts (1-6 top belt, 7-12 bottom belt)
@@ -407,7 +404,7 @@ export const Game3ToyFactoryDisplay: React.FC<Game3ToyFactoryDisplayProps> = ({
               className="mn-float hidden md:block h-16 xl:h-24 w-auto object-contain drop-shadow-[0_8px_16px_rgba(0,0,0,0.9)]"
             />
 
-            {!isReveal && !isRoundSummary && !isRoleAnnounce && (
+            {!isReveal && !isRoundSummary && !isRoleAnnounce && tf.phase !== 'TOPIC_REVEAL' && (
               <div className="relative flex flex-col items-end justify-start min-w-[9rem] xl:min-w-[12rem]">
                 {isBlackout ? (
                   <div
@@ -451,7 +448,7 @@ export const Game3ToyFactoryDisplay: React.FC<Game3ToyFactoryDisplayProps> = ({
                       className="mt-1 text-xs xl:text-sm font-black tracking-wider text-[#F43F5E] uppercase whitespace-nowrap"
                       style={{ textShadow: '0 0 14px rgba(244,63,94,0.9), 0 2px 6px rgba(0,0,0,0.98)' }}
                     >
-                      ⚠️ SYSTEM HACKED · ดับไฟนาฬิกา!
+                      มืดแล้ว~
                     </div>
                   </div>
                 ) : (
@@ -501,7 +498,7 @@ export const Game3ToyFactoryDisplay: React.FC<Game3ToyFactoryDisplayProps> = ({
               {/* Sorting Team */}
               <div className="flex flex-col items-center gap-3">
                 <span className="px-4 py-1.5 rounded-full bg-sky-500/20 border border-sky-400/70 text-sky-200 font-black text-lg md:text-xl">
-                  🧩 ทีมเล่น
+                  🧩 ทีมเรียง
                 </span>
                 <img
                   src={getTeamCharSrc(sortingTeam, sortingTeamId)}
@@ -512,14 +509,14 @@ export const Game3ToyFactoryDisplay: React.FC<Game3ToyFactoryDisplayProps> = ({
                   {getDisplayTeamLabel(sortingTeam, sortingTeamId)}
                 </div>
                 <div className="text-sm md:text-base font-bold text-[#E6D8C6]/85">
-                  เตรียมตัวขึ้นเวที + เลือกกล่องปริศนา
+                  เลือกของขวัญ แล้วไปเรียงหน้าเวที
                 </div>
               </div>
 
               {/* Holding Team */}
               <div className="flex flex-col items-center gap-3">
                 <span className="px-4 py-1.5 rounded-full bg-amber-500/20 border border-amber-400/70 text-amber-200 font-black text-lg md:text-xl">
-                  🃏 ทีมถือตัวเลือก
+                  🃏 ทีมถือคำตอบ
                 </span>
                 <img
                   src={getTeamCharSrc(holdingTeam, holdingTeamId)}
@@ -530,7 +527,7 @@ export const Game3ToyFactoryDisplay: React.FC<Game3ToyFactoryDisplayProps> = ({
                   {getDisplayTeamLabel(holdingTeam, holdingTeamId)}
                 </div>
                 <div className="text-sm md:text-base font-bold text-[#E6D8C6]/85">
-                  เตรียมจำข้อมูลลับ 60 วินาที
+                  ข้าให้ดูคำตอบแค่ 60 วิ
                 </div>
               </div>
 
@@ -554,7 +551,7 @@ export const Game3ToyFactoryDisplay: React.FC<Game3ToyFactoryDisplayProps> = ({
                   ))}
                 </div>
                 <div className="text-sm md:text-base font-bold text-[#E6D8C6]/85">
-                  กดดับไฟป่วน & เรียงในมือถือลุ้น +400 ฿
+                  ดับไฟแกล้ง แล้วแอบเรียงชิง 400 ฿
                 </div>
               </div>
             </div>
@@ -572,7 +569,7 @@ export const Game3ToyFactoryDisplay: React.FC<Game3ToyFactoryDisplayProps> = ({
                 className="text-xl md:text-3xl font-black text-[#F6C76A]"
                 style={{ textShadow: '0 2px 10px rgba(0,0,0,0.95)' }}
               >
-                🎁 {getDisplayTeamLabel(sortingTeam, sortingTeamId)} กำลังเลือกกล่องหมวดปริศนา...
+                🎁 {getDisplayTeamLabel(sortingTeam, sortingTeamId)} จะเลือกกล่องไหนนะ...
               </div>
             </div>
 
@@ -609,15 +606,15 @@ export const Game3ToyFactoryDisplay: React.FC<Game3ToyFactoryDisplayProps> = ({
                       </div>
                       <div>
                         <div className="text-lg md:text-2xl font-black">
-                          กล่องปริศนาที่ {dIdx + 1}
+                          กล่องที่ {dIdx + 1}
                         </div>
                         <div className="text-xs md:text-sm font-bold text-[#F6C76A]/85">
-                          {used ? 'เปิดเล่นในรอบก่อนหน้าแล้ว' : 'ซ่อนหมวดคำถามลับไว้ด้านใน...'}
+                          {used ? 'กล่องนี้ว่างแล้ว' : 'ข้างในมีอะไร ข้าไม่บอก~'}
                         </div>
                       </div>
                     </div>
                     <span className="text-sm font-black text-[#F6C76A] shrink-0">
-                      {used ? 'เปิดแล้ว' : '❓ รอเปิด'}
+                      {used ? 'เปิดแล้ว' : '❓'}
                     </span>
                   </div>
                 );
@@ -666,7 +663,7 @@ export const Game3ToyFactoryDisplay: React.FC<Game3ToyFactoryDisplayProps> = ({
                       </div>
                     )}
                     <div className="text-sm md:text-lg font-black text-[#F6C76A] tracking-widest uppercase">
-                      ✨ เปิดกล่องปริศนาที่ {boxNum} ✨
+                      กล่องที่ {boxNum} มีอะไรอยู่นะ?
                     </div>
                     <div
                       className="text-3xl md:text-5xl font-black text-[#FFF6EA] leading-tight"
@@ -705,10 +702,11 @@ export const Game3ToyFactoryDisplay: React.FC<Game3ToyFactoryDisplayProps> = ({
               className="text-3xl md:text-5xl font-black text-[#F6C76A]"
               style={{ textShadow: '0 4px 16px rgba(0,0,0,0.95)' }}
             >
-              🃏 {getDisplayTeamLabel(holdingTeam, holdingTeamId)} กำลังจำข้อมูลลับ!
+              🃏 {getDisplayTeamLabel(holdingTeam, holdingTeamId)}{' '}
+              {isTimerCurrentlyRunning ? 'กำลังจำอยู่ อย่ากวนนะ~' : 'เตรียมจำให้ดี~'}
             </div>
             <div className="text-lg md:text-2xl font-bold text-[#F3E8D2]">
-              เช็กการ์ดคำตอบในมือถือให้แม่นภายใน 60 วินาที ก่อนเริ่มเรียงหน้าเวที!
+              คำตอบอยู่ในมือถือ หมดเวลาเมื่อไหร่ ข้าเก็บคืนทันที!
             </div>
           </section>
         ) : isRoundSummary ? (
@@ -719,17 +717,17 @@ export const Game3ToyFactoryDisplay: React.FC<Game3ToyFactoryDisplayProps> = ({
               style={{ textShadow: '0 4px 16px rgba(0,0,0,0.95)' }}
             >
               <div className="text-sm xl:text-lg font-black text-[#F6C76A] tracking-widest uppercase">
-                ห้อง 3 โรงงานของเล่น · สรุปผลรอบที่ {tf.roundIndex}/{tf.pairings.length}
+                ห้อง 3 โรงงานของเล่น · จบรอบ {tf.roundIndex}/{tf.pairings.length}
               </div>
               <div
                 className={`text-3xl md:text-5xl font-black ${
-                  errorsCount === 0 ? 'text-[#6EE7B7]' : 'text-[#FCA5A5]'
+                  score.isPerfect ? 'text-[#6EE7B7]' : 'text-[#FCA5A5]'
                 }`}
                 style={{ fontFamily: "'Noto Serif Thai', 'IBM Plex Sans Thai Looped', serif" }}
               >
-                {errorsCount === 0
-                  ? '✨ เรียงถูกครบทั้ง 12 ช่อง! ✨'
-                  : `ถูก ${12 - errorsCount} / 12 ช่อง · ผิด ${errorsCount} จุด`}
+                {score.isPerfect
+                  ? 'ถูกหมดเลยรึ... ชิ!'
+                  : `ถูก ${score.correctCount} จาก ${slotCount} ช่อง`}
               </div>
             </div>
 
@@ -741,44 +739,42 @@ export const Game3ToyFactoryDisplay: React.FC<Game3ToyFactoryDisplayProps> = ({
               {/* Left: Sorting Team */}
               <div className="flex flex-col items-center gap-2">
                 <div className="text-sm xl:text-base font-black text-sky-300">
-                  🧩 ทีมเล่น — {getDisplayTeamLabel(sortingTeam, sortingTeamId)}
+                  🧩 ทีมเรียง — {getDisplayTeamLabel(sortingTeam, sortingTeamId)}
                 </div>
                 <img
                   src={getTeamCharSrc(sortingTeam, sortingTeamId)}
                   alt={getDisplayTeamLabel(sortingTeam, sortingTeamId)}
                   className={`h-36 md:h-44 w-auto object-contain ${
-                    errorsCount === 0
+                    score.isPerfect
                       ? 'mn-bob drop-shadow-[0_0_26px_rgba(110,231,183,0.85)]'
                       : 'g3-crimson-shake drop-shadow-[0_0_24px_rgba(239,68,68,0.8)]'
                   }`}
                 />
                 <div
                   className={`text-4xl md:text-6xl font-black tabular-nums ${
-                    errorsCount === 0 ? 'text-[#6EE7B7]' : 'text-[#FF6B7B]'
+                    score.sortingReward > 0 ? 'text-[#6EE7B7]' : 'text-[#FF6B7B]'
                   }`}
                 >
-                  {errorsCount === 0
-                    ? '+800 ฿'
-                    : `-${(errorsCount * 100).toLocaleString()} ฿`}
+                  {score.sortingReward > 0 ? `+${score.sortingReward} ฿` : '0 ฿'}
                 </div>
               </div>
 
               {/* Right: Answer Holder Team */}
               <div className="relative flex flex-col items-center gap-2">
                 <div className="text-sm xl:text-base font-black text-amber-300">
-                  🃏 ทีมถือตัวเลือก — {getDisplayTeamLabel(holdingTeam, holdingTeamId)}
+                  🃏 ทีมถือคำตอบ — {getDisplayTeamLabel(holdingTeam, holdingTeamId)}
                 </div>
                 <div className="relative flex items-end justify-center">
                   <img
                     src={getTeamCharSrc(holdingTeam, holdingTeamId)}
                     alt={getDisplayTeamLabel(holdingTeam, holdingTeamId)}
                     className={`h-36 md:h-44 w-auto object-contain ${
-                      errorsCount === 0
+                      score.isPerfect
                         ? 'mn-bob drop-shadow-[0_0_26px_rgba(246,199,106,0.85)]'
                         : 'drop-shadow-[0_0_28px_rgba(168,85,247,0.85)]'
                     }`}
                   />
-                  {errorsCount > 0 && (
+                  {score.isHoldingCursed && (
                     <img
                       src={KRAMPUS_SPRITES.gavel}
                       alt="ครามปุส"
@@ -788,12 +784,14 @@ export const Game3ToyFactoryDisplay: React.FC<Game3ToyFactoryDisplayProps> = ({
                 </div>
                 <div
                   className={`text-2xl md:text-4xl font-black ${
-                    errorsCount === 0 ? 'text-[#F6C76A]' : 'text-[#E879F9]'
+                    score.isHoldingCursed ? 'text-[#E879F9]' : 'text-[#F6C76A]'
                   }`}
                 >
-                  {errorsCount === 0
-                    ? '+300 ฿ · รอดพ้นคำสาป!'
-                    : '💀 ติดคำสาป! เริ่มเกม 4 ที่ 2 ❤️ (-1 ❤️)'}
+                  {score.isPerfect
+                    ? `+${score.holdingReward} ฿`
+                    : score.isHoldingCursed
+                    ? '💀 โดนข้าสาป! ห้องสุดท้ายเหลือ 2 ❤️'
+                    : 'รอดคำสาปไปได้นะ~'}
                 </div>
               </div>
             </div>
@@ -802,14 +800,14 @@ export const Game3ToyFactoryDisplay: React.FC<Game3ToyFactoryDisplayProps> = ({
               className="text-base md:text-xl font-black text-rose-300"
               style={{ textShadow: '0 2px 10px rgba(0,0,0,0.95)' }}
             >
-              😈 โบนัสทีมแกล้ง:{' '}
+              😈 ทีมแกล้งแอบเรียง:{' '}
               {spectatorTeamIds
                 .map((tid) => {
                   const label = getDisplayTeamLabel(teams[tid], tid);
                   const sub = tf.saboteurSubmissions?.[tid];
                   if (!sub) return `${label} ไม่ได้ส่ง`;
                   const reward = sub.rewardCoins ?? 0;
-                  return `${label} ถูก ${sub.correctCount ?? 0}/12 (${reward > 0 ? `+${reward}` : 0} ฿)`;
+                  return `${label} ถูก ${sub.correctCount ?? 0} ช่อง ${reward > 0 ? `ได้ ${reward} ฿` : 'อดเงิน~'}`;
                 })
                 .join(' · ')}
             </div>
@@ -870,7 +868,7 @@ export const Game3ToyFactoryDisplay: React.FC<Game3ToyFactoryDisplayProps> = ({
                             <div className="h-[24px] mb-1 flex items-center justify-center shrink-0">
                               {b.open && b.mystery && (
                                 <span className="px-2 py-0.5 rounded-full bg-[#581C87] border border-fuchsia-300/60 text-[#FDE68A] text-[11px] font-black whitespace-nowrap shadow">
-                                  ? ตัวป่วน
+                                  ตัวป่วน
                                 </span>
                               )}
                             </div>
@@ -972,7 +970,7 @@ export const Game3ToyFactoryDisplay: React.FC<Game3ToyFactoryDisplayProps> = ({
                                     : 'bg-red-600 text-white'
                                 }`}
                               >
-                                {b.verdict === 'CORRECT' ? '✓ ถูก' : '✗ ผิด -100 ฿'}
+                                {b.verdict === 'CORRECT' ? `✓ +${GAME3_REWARD_PER_CORRECT_SLOT} ฿` : '✗ ผิด'}
                               </div>
                             )}
                           </div>
@@ -1006,17 +1004,16 @@ export const Game3ToyFactoryDisplay: React.FC<Game3ToyFactoryDisplayProps> = ({
           {isReveal && allJudged ? (
             <div
               className={`text-lg md:text-2xl font-black ${
-                errorsCount === 0 ? 'text-[#6EE7B7]' : 'text-[#FF9A9A]'
+                score.isPerfect ? 'text-[#6EE7B7]' : 'text-[#FF9A9A]'
               }`}
             >
-              {errorsCount === 0
-                ? `🎉 เรียงถูกครบ! ${getDisplayTeamLabel(sortingTeam, sortingTeamId)} +800 ฿ · ${getDisplayTeamLabel(holdingTeam, holdingTeamId)} +300 ฿`
-                : `💥 ผิด ${errorsCount} จุด · ${getDisplayTeamLabel(sortingTeam, sortingTeamId)} -${(errorsCount * 100).toLocaleString()} ฿ · ${getDisplayTeamLabel(holdingTeam, holdingTeamId)} ติดคำสาป (-1 ❤️ เกม 4)`}
+              {score.isPerfect
+                ? `ถูกหมดเลยรึ... ${getDisplayTeamLabel(sortingTeam, sortingTeamId)} เอาไป ${score.sortingReward} ฿ · ${getDisplayTeamLabel(holdingTeam, holdingTeamId)} เอาไป ${score.holdingReward} ฿`
+                : `ถูก ${score.correctCount} ช่อง ${getDisplayTeamLabel(sortingTeam, sortingTeamId)} เอาไป ${score.sortingReward} ฿${score.isHoldingCursed ? ` · ผิดเกิน 3 ช่อง ข้าสาป ${getDisplayTeamLabel(holdingTeam, holdingTeamId)}!` : ''}`}
             </div>
           ) : (
             <div className="text-sm md:text-lg font-bold text-[#F3E8D2]">
-              <span className="text-[#F6C76A] font-black mr-2">กติกา</span>
-              เรียงถูกหมด +800 ฿ · ทีมแกล้งกด ⚙️ ดับไฟนาฬิกาได้ทีมละ 1 ครั้ง · เรียงในมือถือถูกครบ 12 ช่อง +400 ฿
+              ถูกช่องละ 50 ฿ ครบ 12 ช่อง ข้าให้ 800 ฿ · ผิดเกิน 3 ช่อง ข้าสาปทีมถือคำตอบ!
             </div>
           )}
         </footer>

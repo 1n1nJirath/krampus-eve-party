@@ -81,21 +81,21 @@ export const Game3SaboteurSortBoard: React.FC<Game3SaboteurSortBoardProps> = ({
   if (hasSubmitted) {
     return (
       <Notice
-        title="ส่งลำดับแล้ว"
-        detail="ถ้าถูกครบ 12/12 ทีมคุณได้ +400 ฿ รอดูผลบนจอใหญ่ตอนสรุปรอบ"
+        title="ข้ารับไว้แล้ว~"
+        detail="ถูกครบ 12 ช่องไหม เดี๋ยวจบรอบก็รู้ รอดูบนจอใหญ่ล่ะ"
       />
     );
   }
   if (timerStage === 'NOT_STARTED') {
     return (
       <Notice
-        title="รอ Host เริ่มจับเวลา"
-        detail="พอเวลาเริ่ม ทีมคุณเรียง 12 ช่องในมือถือได้เลย ถูกครบทุกช่องรับ +400 ฿"
+        title="ใจเย็น ข้ายังไม่จับเวลา~"
+        detail="เวลาเดินเมื่อไหร่ แอบเรียงในนี้ได้เลย ถูกครบ 12 ช่อง ข้าให้ 400 ฿"
       />
     );
   }
   if (timerStage === 'EXPIRED') {
-    return <Notice title="หมดเวลาเรียงแล้ว" detail="ทีมคุณไม่ได้ส่งลำดับในรอบนี้" />;
+    return <Notice title="ช้าไปแล้ว!" detail="พวกเจ้ายังไม่ได้ส่งให้ข้าเลย รอบนี้อดเงินนะ~" />;
   }
   if (!isDraftValid || items.length === 0) return null;
 
@@ -123,8 +123,8 @@ export const Game3SaboteurSortBoard: React.FC<Game3SaboteurSortBoardProps> = ({
     <div className="flex flex-col gap-2">
       <div className="px-1 text-sm font-bold text-amber-200 leading-snug">
         {timerStage === 'PAUSED'
-          ? 'Host พักเวลาอยู่ เดี๋ยวเรียงต่อได้'
-          : 'แตะ 2 ช่องเพื่อสลับที่ หรือกดลูกศรเลื่อนทีละช่อง'}
+          ? 'ข้าหยุดเวลาไว้ก่อน เดี๋ยวค่อยเรียงต่อ'
+          : 'แตะ 2 ช่องให้สลับที่กัน หรือกดลูกศรเลื่อนก็ได้'}
       </div>
       <ol className="space-y-1.5">
         {draft.map((itemId, idx) => {
@@ -175,7 +175,7 @@ export const Game3SaboteurSortBoard: React.FC<Game3SaboteurSortBoardProps> = ({
       <SafeActionButton
         type="button"
         disabled={!canEdit}
-        loadingText="กำลังส่งลำดับ..."
+        loadingText="กำลังส่งให้ข้า..."
         onClick={() => {
           if (confirming) onSubmit(draft);
           setConfirming(!confirming);
@@ -188,7 +188,7 @@ export const Game3SaboteurSortBoard: React.FC<Game3SaboteurSortBoardProps> = ({
             : 'bg-slate-800 text-slate-400'
         }`}
       >
-        {confirming ? 'แตะอีกครั้งเพื่อยืนยัน (แก้ไม่ได้แล้ว)' : 'ส่งลำดับของทีม'}
+        {confirming ? 'แน่ใจนะ? แตะอีกที ส่งแล้วแก้ไม่ได้' : 'ส่งให้ข้าตรวจ'}
       </SafeActionButton>
     </div>
   );
