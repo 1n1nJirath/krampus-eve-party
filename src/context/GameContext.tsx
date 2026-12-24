@@ -1827,6 +1827,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
             roundId: getCanonicalRoundId(stateRef.current),
             teamToken: stateRef.current.teamSessionTokens?.[teamId],
           },
+          stateRef.current.round.presetId,
           getGmPlan()
         );
         commitState((prev) => {
@@ -1937,7 +1938,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
         return;
       }
-      const event = withPlannedWheelStyle(sanitized, getGmPlan());
+      const event = withPlannedWheelStyle(sanitized, prev.round.presetId, getGmPlan());
       const res = applyPlayerAction(prev, event, hostNow);
 
       if (res.status === 'APPLIED') {
@@ -5852,12 +5853,17 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const elfCountdownEndsAt = state.elfAuction?.countdownEndsAt ?? null;
   useEffect(() => {
     if (!isHost || elfCountdownEndsAt === null) return;
-    const wait = elfCountdownEndsAt - getAuthoritativeNow();
-    const timer = setTimeout(
-      () =>
-        commitState((prev) => settleElfCountdown(prev, getAuthoritativeNow()), { skipUndo: true }),
-      Math.max(0, wait)
-    );
+    let timer: ReturnType<typeof setTimeout>;
+    const settleWhenOver = () => {
+      const left = elfCountdownEndsAt - getAuthoritativeNow();
+      // A timer can fire early, or the shared clock can shift; settling then would do nothing, for good
+      if (left > 0) {
+        timer = setTimeout(settleWhenOver, left + 20);
+        return;
+      }
+      commitState((prev) => settleElfCountdown(prev, getAuthoritativeNow()), { skipUndo: true });
+    };
+    settleWhenOver();
     return () => clearTimeout(timer);
   }, [isHost, elfCountdownEndsAt, commitState, getAuthoritativeNow]);
 

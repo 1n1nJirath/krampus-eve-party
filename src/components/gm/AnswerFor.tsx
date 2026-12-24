@@ -4,7 +4,7 @@ import { TEAM_ORDER } from '../../data/initialData';
 import {
   AMIDAKUJI_GAPS,
   AMIDAKUJI_LANES,
-  AMIDAKUJI_ROWS,
+  AMIDAKUJI_SPECTATOR_COLS,
   canPlaceAmidakujiRung,
   getCombinedAmidakujiRungs,
 } from '../../logic/amidakuji';
@@ -235,7 +235,7 @@ const Toys: React.FC<Props> = ({ tid }) => {
 
 const Minigame: React.FC<Props> = ({ tid }) => {
   const { state, lmsMinigameAction } = useGame();
-  const [row, setRow] = useState(0);
+  const [row, setRow] = useState<number>(AMIDAKUJI_SPECTATOR_COLS[0]);
   const lms = state.round.lastMan!;
   const me = lms.teamStates[tid];
   const isOnFloor = Boolean(me?.inKillingFloor && !me.isGhost);
@@ -327,9 +327,11 @@ const Minigame: React.FC<Props> = ({ tid }) => {
       return (
         <div className="gm-stack">
           <Seg
-            label="แถวที่จะวางสะพาน"
+            label="ช่วงที่จะวางสะพาน"
             value={row}
-            options={Array.from({ length: AMIDAKUJI_ROWS }, (_, r) => [r, `แถว ${r + 1}`] as const)}
+            options={AMIDAKUJI_SPECTATOR_COLS.map(
+              (r, i) => [r, ['ต้นทาง', 'กลางทาง', 'ปลายทาง'][i]] as const
+            )}
             onChange={setRow}
           />
           <div className="gm-row">
@@ -340,7 +342,7 @@ const Minigame: React.FC<Props> = ({ tid }) => {
                 <Btn
                   key={gap}
                   on={isMine}
-                  disabled={!isMine && !canPlaceAmidakujiRung(rungs, row, gap)}
+                  disabled={!isMine && !canPlaceAmidakujiRung(rungs, row, gap, lms.amidakuji?.holes)}
                   onClick={() =>
                     lmsMinigameAction(tid, { subType: 'AMIDAKUJI_PLACE_RUNG', row, gap })
                   }

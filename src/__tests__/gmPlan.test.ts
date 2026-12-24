@@ -47,12 +47,13 @@ const spin = (payload: Record<string, unknown> = {}): PlayerActionEvent => ({
 
 describe('what the GM set ahead', () => {
   it('gives a gang the wheel style chosen for it, and leaves other gangs alone', () => {
-    const p = plan({ wheelStyle: { team2: 'GLITCH' } });
+    const p = plan({ wheelStyle: { 'tj-4:team2': 'GLITCH' } });
     const state = wheelState();
-    const event = withPlannedWheelStyle(spin(), p);
+    const event = withPlannedWheelStyle(spin(), 'demo-tj-4', p);
     const res = applyPlayerAction(state, event, 1000);
     expect(res.nextState.round.chronoLastSpin?.gachaEffect).toBe('GLITCH');
-    expect(withPlannedWheelStyle({ ...spin(), teamId: 'team1' }, p).payload).toEqual({});
+    expect(withPlannedWheelStyle({ ...spin(), teamId: 'team1' }, 'tj-4', p).payload).toEqual({});
+    expect(withPlannedWheelStyle(spin(), 'tj-5', p).payload).toEqual({});
   });
 
   it('never lets a phone or the projector pick the style', () => {

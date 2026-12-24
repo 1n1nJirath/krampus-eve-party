@@ -1,0 +1,316 @@
+import React, { useEffect, useState } from 'react';
+import { useGame } from '../../../context/GameContext';
+import { getActiveTeamIds, TEAM_ORDER } from '../../../data/initialData';
+import { getUnconfirmedChairTeams } from '../../../logic/adminFlowLogic';
+import { getChairMoney, getShownChairs } from '../../../logic/chairShow';
+import {
+  CHRONO_BRUTAL_EVENTS,
+  CHRONO_WHEEL_WEDGES,
+  getChronoBrutalEventMeta,
+  isBrutalEventEligible,
+} from '../../../logic/chronoLogic';
+import { resolveCurrentGame2Phase } from '../../../logic/game2Phases';
+import { getWheelKey } from '../../../logic/gmPlan';
+import { ChronoBrutalEventId } from '../../../types/game';
+import { Btn, Seg } from '../kit';
+import { useGmPlan } from '../useGmPlan';
+import { useOpenEventPage } from '../useNextStep';
+
+/** Room 2: the wheel, the event, the traps or the chairs, whichever is up. */
+export const CinemaPanel: React.FC<{ report: (lines: string[]) => void }> = ({ report }) => {
+  const { round } = useGame().state;
+  if (round.chronoSubRound === 'CHRONO_SUB3_FAST_FINGER') return <Chairs report={report} />;
+  if (round.chronoSubRound !== 'CHRONO_SUB2_TRAP') return null;
+  switch (resolveCurrentGame2Phase(round)) {
+    case 'WHEEL_SPIN':
+      return <Wheel />;
+    case 'EVENT_SPIN':
+    case 'EVENT_REVEAL':
+      return <Event />;
+    default:
+      return <Traps />;
+  }
+};
+
+const Wheel: React.FC = () => {
+  const { state, spinChronoWheel, setChronoDemoOpen } = useGame();
+  const { round, teams } = state;
+  const [plan] = useGmPlan();
+  if (round.isDemoOpen) {
+    return (
+      <div className="gm-sub gm-row">
+        <span>หน้าอธิบายวงล้อเปิดอยู่ วงล้อหมุนไม่ได้จนกว่าจะปิด</span>
+        <Btn onClick={() => setChronoDemoOpen(false)}>ปิดหน้าอธิบาย</Btn>
+      </div>
+    );
+  }
+  return (
+    <section className="gm-sub gm-stack">
+      <h2 className="gm-eyebrow">วงล้อของแต่ละแก๊ง</h2>
+      <div className="gm-four">
+        {getActiveTeamIds(teams).map((tid) => {
+          const wedge = round.chronoSpunWedges?.[tid];
+          return (
+            <div key={tid} className="gm-card gm-stack" style={{ padding: 14, gap: 6 }}>
+              <strong>แก๊ง {teams[tid].number}</strong>
+              <span className="gm-small gm-muted">
+                {wedge !== undefined
+                  ? `ได้ ${CHRONO_WHEEL_WEDGES[wedge]?.label}`
+                  : plan.wheelStyle[getWheelKey(round.presetId, tid)]
+                  ? 'ตั้งแบบหมุนไว้แล้ว'
+                  : 'สุ่มแบบหมุน'}
+              </span>
+              {wedge === undefined && (
+                <Btn
+                  disabled={round.chronoSpinStatus === 'SPINNING'}
+                  onClick={() => spinChronoWheel(tid)}
+                >
+                  หมุนให้
+                </Btn>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+};
+
+const Event: React.FC = () => {
+  const { state, drawChronoBrutalEvent } = useGame();
+  const { round } = state;
+  const [picked, setPicked] = useState<ChronoBrutalEventId | ''>('');
+  const event = getChronoBrutalEventMeta(round.chronoActiveEvent);
+  return (
+    <section className="gm-sub gm-stack">
+      {event && (
+        <div>
+          <p className="gm-say">{event.title}</p>
+          <p className="gm-muted">{event.ruleSummary}</p>
+          {round.chronoEventLogs?.map((log) => (
+            <p key={log} className="gm-small">
+              {log}
+            </p>
+          ))}
+        </div>
+      )}
+      <div className="gm-row">
+        <select
+          className="gm-input"
+          style={{ width: 'auto' }}
+          aria-label="เหตุการณ์ที่จะเลือกเอง"
+          value={picked}
+          onChange={(e) => setPicked(e.target.value as ChronoBrutalEventId | '')}
+        >
+          <option value="">เลือกเหตุการณ์เอง</option>
+          {CHRONO_BRUTAL_EVENTS.map((ev) => (
+            <option key={ev.id} value={ev.id}>
+              {ev.title}
+              {!isBrutalEventEligible(state, ev.id) && ' (ไม่มีแก๊งไหนโดน)'}
+            </option>
+          ))}
+        </select>
+        <Btn
+          disabled={!picked}
+          confirm={event ? 'เหตุการณ์เดิมจะถูกแทน กดอีกครั้ง' : null}
+          onClick={() => picked && drawChronoBrutalEvent(picked)}
+        >
+          ใช้เหตุการณ์นี้
+        </Btn>
+      </div>
+    </section>
+  );
+};
+
+const Traps: React.FC = () => {
+  const { state } = useGame();
+  const { round, teams } = state;
+  const active = getActiveTeamIds(teams);
+  if (!round.chronoQuotas) return null;
+  return (
+    <section className="gm-sub">
+      <h2 className="gm-eyebrow">ระเบิดและโล่</h2>
+      <table className="gm-table">
+        <thead>
+          <tr>
+            <th>แก๊ง</th>
+            <th>ปาใส่ใคร</th>
+            <th>โดนปา</th>
+            <th>ยกโล่</th>
+          </tr>
+        </thead>
+        <tbody>
+          {active.map((tid) => {
+            const thrown = TEAM_ORDER.filter((to) => round.chronoTrapsPlaced?.[tid]?.[to]);
+            const got = TEAM_ORDER.reduce(
+              (sum, from) => sum + (round.chronoTrapsPlaced?.[from]?.[tid] || 0),
+              0
+            );
+            return (
+              <tr key={tid}>
+                <td>แก๊ง {teams[tid].number}</td>
+                <td>
+                  {thrown.length
+                    ? thrown
+                        .map((to) => `แก๊ง ${teams[to].number} ${round.chronoTrapsPlaced![tid]![to]} ลูก`)
+                        .join(', ')
+                    : 'ยังไม่ปา'}
+                </td>
+                <td className="gm-num">{got}</td>
+                <td className="gm-num">{round.chronoShields?.[tid] ?? 0}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </section>
+  );
+};
+
+/** 2.3: which real chair each gang sits on. Paid chairs change only through a recount. */
+const Chairs: React.FC<{ report: (lines: string[]) => void }> = ({ report }) => {
+  const game = useGame();
+  const { state } = game;
+  const { round, teams } = state;
+  const [isFixing, setIsFixing] = useState(false);
+  const isPaid = Boolean(round.offlineChairsAwarded);
+  useEffect(() => {
+    if (!isPaid) setIsFixing(false);
+  }, [isPaid]);
+  if (round.status === 'IDLE') {
+    return (
+      <div className="gm-sub gm-between">
+        <span>ป้ายเลขบนเก้าอี้ที่จอใหญ่</span>
+        <Seg
+          label="ป้ายเลขบนเก้าอี้"
+          value={round.offlineChairMode ?? 'full_row'}
+          options={
+            [
+              ['full_row', 'ครบทุกตัว'],
+              ['anchors_only', 'แค่ตัวแรกกับตัวสุดท้าย'],
+            ] as const
+          }
+          onChange={(offlineChairMode) => game.updateRoundConfig({ offlineChairMode })}
+        />
+      </div>
+    );
+  }
+  const isLocked = isPaid && !isFixing;
+  const chairs = getShownChairs(round);
+  const unconfirmed = getUnconfirmedChairTeams(state);
+  return (
+    <section className="gm-sub gm-stack">
+      <div className="gm-between">
+        <h2 className="gm-eyebrow">แต่ละแก๊งนั่งตัวไหน</h2>
+        <div className="gm-row">
+          {round.status === 'REVEALED' && !isPaid && (
+            <Btn
+              kind="primary"
+              disabled={unconfirmed.length > 0}
+              onClick={() => report(game.calculateAndAwardOfflineChairs().summary)}
+            >
+              แจกเงินตามเก้าอี้
+            </Btn>
+          )}
+          {isPaid && !isFixing && <Btn onClick={() => setIsFixing(true)}>แก้เก้าอี้</Btn>}
+          {isFixing && (
+            <Btn
+              kind="primary"
+              onClick={() => {
+                setIsFixing(false);
+                report(game.calculateAndAwardOfflineChairs({ allowReaward: true }).summary);
+              }}
+            >
+              คิดเงินใหม่
+            </Btn>
+          )}
+          {!isLocked && (
+            <Btn kind="plain" confirm="กดอีกครั้งเพื่อล้าง" onClick={game.clearAllOfflineChairs}>
+              ล้างทั้งหมด
+            </Btn>
+          )}
+        </div>
+      </div>
+      {getActiveTeamIds(teams).map((tid) => {
+        const seat = chairs.find((c) => c.seated.includes(tid));
+        const isAbsent = Boolean(round.chairAbsent?.includes(tid));
+        const money = seat && getChairMoney(round, seat, tid);
+        return (
+          <div key={tid} className="gm-seatrow">
+            <span>
+              <strong>แก๊ง {teams[tid].number}</strong>
+              <small className={unconfirmed.includes(tid) ? 'gm-warn' : 'gm-muted'}>
+                {isAbsent
+                  ? 'ไม่ได้นั่ง'
+                  : money === undefined
+                  ? 'ยังไม่ยืนยัน'
+                  : `${money > 0 ? '+' : ''}${money.toLocaleString()} ฿`}
+              </small>
+            </span>
+            <div className="gm-seats">
+              {chairs.map((c, i) => {
+                const other = c.seated.find((id) => id !== tid);
+                return (
+                  <Btn
+                    key={c.number}
+                    on={c.seated.includes(tid)}
+                    disabled={isLocked || Boolean(other)}
+                    aria-label={`แก๊ง ${teams[tid].number} นั่งตัวที่ ${c.number} เลข ${c.year}`}
+                    onClick={() => game.confirmGangChair(tid, i)}
+                  >
+                    {c.year}
+                  </Btn>
+                );
+              })}
+            </div>
+            <Btn on={isAbsent} disabled={isLocked} onClick={() => game.confirmGangChair(tid, 'ABSENT')}>
+              ไม่ได้นั่ง
+            </Btn>
+          </div>
+        );
+      })}
+    </section>
+  );
+};
+
+/** Jumps inside 2.2, for when something went wrong. Used on the tools sheet. */
+export const TrapJumps: React.FC = () => {
+  const game = useGame();
+  const openEventPage = useOpenEventPage();
+  const { round } = game.state;
+  if (round.gameStage !== 'TIMEJINX' || round.chronoSubRound !== 'CHRONO_SUB2_TRAP') return null;
+  const confirm = 'กดอีกครั้งเพื่อข้ามไป';
+  return (
+    <>
+      <div className="gm-row">
+        <Btn
+          confirm={confirm}
+          onClick={() => game.updateRoundConfig({ chronoPhase: 'SPIN_WHEEL', status: 'IDLE' })}
+        >
+          วงล้อ
+        </Btn>
+        <Btn confirm={confirm} onClick={openEventPage}>
+          สุ่มเหตุการณ์
+        </Btn>
+        <Btn confirm={confirm} onClick={game.startChronoTacticalAllocatePhase}>
+          วางกับดัก
+        </Btn>
+        <Btn confirm={confirm} onClick={game.revealChronoTacticalPhase}>
+          ใครโดนใคร
+        </Btn>
+        <Btn confirm={confirm} onClick={game.launchChronoTrapGuessPhase}>
+          คำถาม
+        </Btn>
+      </div>
+      <div className="gm-between">
+        <span>หน้าใครโดนใครบนจอใหญ่</span>
+        <Btn
+          on={round.chronoShowTacticalReveal !== false}
+          onClick={game.toggleChronoShowTacticalReveal}
+        >
+          {round.chronoShowTacticalReveal !== false ? 'แสดง' : 'ไม่แสดง'}
+        </Btn>
+      </div>
+    </>
+  );
+};

@@ -17,8 +17,8 @@ import {
  * the game state, so neither the projector nor a phone can receive it.
  */
 export interface GmPlan {
-  /** How the 2.2 wheel misbehaves for each gang. The prize itself is always random. */
-  wheelStyle: Partial<Record<TeamId, ChronoGachaEffectId>>;
+  /** How the 2.2 wheel misbehaves, see `getWheelKey`. The prize itself is always random. */
+  wheelStyle: Partial<Record<string, ChronoGachaEffectId>>;
   spinSpeed?: ChronoSpinSpeed;
   /** By question, see `getPlanKey` */
   events: Partial<Record<string, ChronoBrutalEventId>>;
@@ -44,6 +44,11 @@ const STORAGE_KEY = 'krampus_gm_plan_v1';
 /** Rehearsal questions share the plan of the real question in the same place. */
 export function getPlanKey(presetId: string | undefined): string {
   return (presetId ?? '').replace(/^demo-/, '');
+}
+
+/** One gang's turn at the wheel of one question. */
+export function getWheelKey(presetId: string | undefined, tid: TeamId): string {
+  return `${getPlanKey(presetId)}:${tid}`;
 }
 
 let cached: GmPlan | null = null;
@@ -98,8 +103,13 @@ export function countPlanned(plan: GmPlan): number {
 }
 
 /** Adds the planned wheel style to a spin, whoever pressed it: GM, projector or the gang's phone. */
-export function withPlannedWheelStyle(event: PlayerActionEvent, plan: GmPlan): PlayerActionEvent {
-  const style = event.type === 'SPIN_WHEEL' ? plan.wheelStyle[event.teamId] : undefined;
+export function withPlannedWheelStyle(
+  event: PlayerActionEvent,
+  presetId: string | undefined,
+  plan: GmPlan
+): PlayerActionEvent {
+  const style =
+    event.type === 'SPIN_WHEEL' ? plan.wheelStyle[getWheelKey(presetId, event.teamId)] : undefined;
   if (!style || !CHRONO_GACHA_EFFECTS.some((e) => e.id === style)) return event;
   return { ...event, payload: { ...event.payload, forcedEffect: style } };
 }

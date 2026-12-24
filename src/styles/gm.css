@@ -33,7 +33,7 @@
 .gm-card { background: var(--gm-surface); border-radius: 12px; padding: 18px 20px; }
 .gm-muted { color: var(--gm-muted); }
 .gm-small { font-size: 13.5px; }
-.gm-num { font-variant-numeric: tabular-nums; }
+.gm-num { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .gm-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .gm-between { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .gm-stack { display: grid; gap: 12px; align-content: start; }
@@ -115,7 +115,7 @@ select.gm-input { cursor: pointer; }
 /* Gang rail */
 .gm-gang { padding: 12px 0; }
 .gm-gang:first-child { padding-top: 0; }
-.gm-gang-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gm-gang-name { min-width: 0; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .gm-bar { height: 6px; border-radius: 3px; background: var(--gm-bg); overflow: hidden; }
 .gm-bar i { display: block; height: 100%; background: var(--gm-primary); }
 
@@ -147,12 +147,12 @@ select.gm-input { cursor: pointer; }
 
 /* Home and PIN */
 .gm-page { min-height: 100vh; display: flex; flex-direction: column; align-items: center; padding: 48px 20px; }
-.gm-page > * { width: 100%; max-width: 680px; }
+.gm-page > :not(.gm-shade) { width: 100%; max-width: 680px; }
 .gm-link { display: flex; align-items: center; gap: 16px; padding: 16px 4px; }
 .gm-link:hover h2 { text-decoration: underline; text-underline-offset: 4px; }
 .gm-link > svg:first-child { color: var(--gm-muted); flex: none; }
 
-.gm-toast { position: fixed; left: 50%; bottom: 112px; translate: -50% 0; z-index: 60; background: var(--gm-primary); color: var(--gm-ink); border-radius: 10px; padding: 12px 18px; max-width: min(640px, 92vw); box-shadow: 0 8px 28px rgb(0 0 0 / 0.45); }
+.gm-toast { display: flex; gap: 14px; align-items: flex-start; position: fixed; left: 50%; bottom: 112px; translate: -50% 0; z-index: 60; background: var(--gm-primary); color: var(--gm-ink); border-radius: 10px; padding: 12px 18px; max-width: min(640px, 92vw); box-shadow: 0 8px 28px rgb(0 0 0 / 0.45); }
 
 @media (max-width: 1180px) {
   .gm-deck { grid-template-columns: auto minmax(0, 1fr); }
@@ -170,3 +170,27 @@ select.gm-input { cursor: pointer; }
   .gm-item > :first-child { grid-column: 1 / -1; }
   .gm-path li:not([aria-current]) { font-size: 0; }
 }
+button.gm-gang { display: grid; grid-template-columns: minmax(0, 1fr); gap: 3px; width: 100%; text-align: left; }
+button.gm-gang:hover .gm-gang-name { min-width: 0; text-decoration: underline; text-underline-offset: 4px; }
+.gm-notes { margin: 10px 0 0; padding-left: 20px; list-style: disc; color: var(--gm-muted); }
+.gm-notes li + li { margin-top: 3px; }
+.gm-main > .gm-sub { border-top: 0; margin-top: 20px; padding-top: 0; }
+.gm-next .gm-sub { margin-bottom: 0; }
+.gm-next .gm-q { margin-top: 6px; }
+.gm-four { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; }
+.gm-seatrow { display: grid; grid-template-columns: 84px minmax(0, 1fr) auto; gap: 10px; align-items: center; }
+.gm-seatrow small { display: block; }
+.gm-seats { display: grid; grid-template-columns: repeat(auto-fit, minmax(54px, 1fr)); gap: 4px; }
+.gm-seats .gm-btn { padding: 4px; font-variant-numeric: tabular-nums; }
+.gm-climb { display: grid; grid-template-columns: 72px minmax(0, 1fr) 30px; gap: 12px; align-items: center; }
+div.gm-door { cursor: default; }
+button.gm-item { width: 100%; text-align: left; }
+button.gm-item:hover .gm-item-title { text-decoration: underline; text-underline-offset: 4px; }
+.gm-item span > span { display: block; }
+.gm-editor summary { cursor: pointer; font-weight: 500; padding: 4px 0; }
+.gm-toyrow { display: grid; grid-template-columns: 28px minmax(0, 1.3fr) minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+.gm-check { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+.gm-check input { width: 18px; height: 18px; margin-top: 3px; flex: none; accent-color: var(--gm-primary); }
+.gm-gangs { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.gm-gangs h2 { font-size: 17px; }
+.gm-qr { background: #fff; color: #333; border-radius: 10px; padding: 14px; display: grid; place-items: center; min-height: 160px; width: 100%; }

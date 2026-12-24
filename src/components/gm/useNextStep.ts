@@ -4,10 +4,16 @@ import { getActiveTeamIds, TEAM_ORDER } from '../../data/initialData';
 import {
   getNextChronoPreset,
   getNextGame1SubRound,
-  getNormalizedChairAssignments,
+  getUnconfirmedChairTeams,
 } from '../../logic/adminFlowLogic';
 import { shouldSpinChronoEventBeforeQuestion } from '../../logic/chronoLogic';
-import { ELF_DRAW_MS, ELVES, getTeamsWithoutElf, getUnsoldElves } from '../../logic/elfAuction';
+import {
+  ELF_DRAW_MS,
+  ELVES,
+  getLastElfPrice,
+  getTeamsWithoutElf,
+  getUnsoldElves,
+} from '../../logic/elfAuction';
 import {
   Game2CanonicalPhase,
   getGame2SubRoundPhases,
@@ -16,10 +22,11 @@ import {
 import { getDeathDiceReadiness } from '../../logic/game4';
 import { GREED_TAX_AFTER_ROUND } from '../../logic/lastManLogic';
 import { MC_MINIGAMES } from '../../logic/mcCues';
+import { getKnocks } from '../../logic/mansionDoor';
 import { getToyFactoryTimerStage } from '../../logic/toyFactoryLogic';
 import { GameStage } from '../../types/game';
-import { useDareShow } from '../../utils/useDareShow';
 import { useDoorKnock } from '../../utils/useDoorKnock';
+import { useGallowsShow } from '../../utils/useGallowsShow';
 import { useStairsShow } from '../../utils/useStairsShow';
 
 export interface NextStep {
@@ -93,7 +100,7 @@ export function useNextStep(report: (lines: string[]) => void): NextStep {
   const openRoom = useOpenRoom();
   const openEventPage = useOpenEventPage();
   const isDoorKnock = useDoorKnock(round);
-  const isDareShow = useDareShow(round);
+  const isGallowsShow = useGallowsShow(round);
   const isStairsShow = Boolean(useStairsShow(round, teams)?.isRunning);
   const isElfShuffle = useElfShuffle();
 
@@ -158,7 +165,7 @@ export function useNextStep(report: (lines: string[]) => void): NextStep {
             label: isElfShuffle
               ? 'กำลังสุ่มบนจอ'
               : getTeamsWithoutElf(state).length === 1
-              ? `ยก${elf}ให้แก๊งสุดท้าย`
+              ? `ยก${elf}ให้แก๊งสุดท้าย ${getLastElfPrice(auction)} ฿`
               : `เปิดประมูล${elf}`,
             disabled: isElfShuffle,
             run: () => game.runElfAuction('OPEN'),
@@ -193,7 +200,16 @@ export function useNextStep(report: (lines: string[]) => void): NextStep {
       }
     }
     if (round.introStep === 'MANSION') {
-      return { path, at: 2, label: 'เปิดประตูคฤหาสน์ ไปแผนที่', run: game.openMansionHall };
+      const quiet = active.filter((tid) => !getKnocks(round, tid));
+      return {
+        path,
+        at: 2,
+        label: 'เปิดประตูคฤหาสน์ ไปแผนที่',
+        run: game.openMansionHall,
+        warning: quiet.length
+          ? `${quiet.map(gang).join(' ')} ยังไม่เคาะประตู กดอีกครั้งเพื่อเปิดเลย`
+          : null,
+      };
     }
     const room = ROOMS.find((r) => !state.clearedStages?.includes(r.stage));
     if (!room) return { path, at: 3, label: 'ไปหน้าประกาศผล', run: openFinale };
@@ -269,7 +285,7 @@ export function useNextStep(report: (lines: string[]) => void): NextStep {
         if (!round.wheelSpinUnlocked) {
           return {
             ...base,
-            label: `เปิดให้${gang(nextTid)}หมุน`,
+            label: `เปิดให้${gang(nextTid)} หมุน`,
             run: () => game.unlockChronoWheelTeam(nextTid),
           };
         }
@@ -316,30 +332,36 @@ export function useNextStep(report: (lines: string[]) => void): NextStep {
           run: () => startTimer(),
         };
       case 'ANSWERING': {
-        let warning: string | null = null;
-        if (sub === 'CHRONO_SUB3_FAST_FINGER') {
-          const chairs = Object.values(getNormalizedChairAssignments(round));
-          const missing = active.filter((tid) => !chairs.some((list) => list.includes(tid)));
-          if (missing.length) {
-            warning = `ยังไม่ได้ใส่เก้าอี้ของ${missing.map(gang).join(' ')} กดอีกครั้งเพื่อเฉลย`;
-          }
-        } else if (isTicking) {
-          warning = missingWarning(active);
+        const unconfirmed = getUnconfirmedChairTeams(state);
+        if (sub === 'CHRONO_SUB3_FAST_FINGER' && unconfirmed.length) {
+          return {
+            ...base,
+            label: `ยืนยันเก้าอี้ของ${unconfirmed.map(gang).join(' ')} ก่อน`,
+            disabled: true,
+            run: () => {},
+          };
         }
+        const warning =
+          sub !== 'CHRONO_SUB3_FAST_FINGER' && isTicking ? missingWarning(active) : null;
         return { ...base, label: 'เฉลย', run: reveal, warning };
       }
       case 'REVEAL': {
         const next = getNextChronoPreset(state.presets, round.presetId);
+        const warning =
+          sub === 'CHRONO_SUB3_FAST_FINGER' && !round.offlineChairsAwarded
+            ? 'ข้อนี้ยังไม่ได้แจกเงิน กดอีกครั้งเพื่อข้าม'
+            : null;
         return next
           ? {
               ...base,
               label: 'ไปข้อถัดไป',
+              warning,
               run: () =>
                 game.switchChronoSubRound(next.chronoSubRound || 'CHRONO_SUB1_CLASSIC', {
                   presetId: next.id,
                 }),
             }
-          : { ...base, label: 'จบด่าน 2 ดูตารางเงิน', run: game.finishChronoGame };
+          : { ...base, label: 'จบด่าน 2 ดูตารางเงิน', run: game.finishChronoGame, warning };
       }
     }
   };
@@ -407,8 +429,12 @@ export function useNextStep(report: (lines: string[]) => void): NextStep {
     const name = game4 ? MC_MINIGAMES[game4].name : '';
     if (round.briefingOpen) return { path, at: 0, ...closeRules };
 
+    if (isGallowsShow) {
+      const at = lms.phase === 'PART1_TRIVIA_REVEAL' ? 1 : 5;
+      return { path, at, label: 'รอดูผลบนจอใหญ่ก่อน', disabled: true, run: () => {} };
+    }
+
     const goOn = (at: number): NextStep => {
-      if (isDareShow) return { path, at, label: 'รอผลโหวตบนจอก่อน', disabled: true, run: () => {} };
       if (lms.part1Round === GREED_TAX_AFTER_ROUND && lms.phase !== 'PART1_GREED_TAX') {
         return { path, at, label: 'เก็บภาษีคนรวย', run: game.collectLastManGreedTax };
       }
@@ -558,6 +584,7 @@ export function useNextStep(report: (lines: string[]) => void): NextStep {
   if (state.showLeaderboardOverlay && round.gameStage !== 'FINALE') {
     return {
       ...step,
+      ...(state.isEndOfGameLeaderboard && { path: ['สรุปเงิน', 'แผนที่'], at: 0 }),
       label: state.isEndOfGameLeaderboard ? 'ปิดตารางเงิน กลับแผนที่' : 'ปิดตารางเงิน',
       run: game.closeLeaderboardAndReturnToMap,
       disabled: false,
