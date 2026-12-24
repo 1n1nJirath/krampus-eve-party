@@ -718,3 +718,7 @@
 @media (prefers-reduced-motion: reduce) {
   .kp .kp-clock.is-urgent { animation: none; }
 }
+
+/* The rolled number in words waits until the die has stopped (DICE_ROLL_MS). */
+.kp .kp-after-roll { animation: kp-after-roll 0.3s 1.9s both; }
+@keyframes kp-after-roll { from { opacity: 0; } }

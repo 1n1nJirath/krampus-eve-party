@@ -11,15 +11,25 @@ interface DeathDiceRitualStageProps {
   activeTeams: TeamId[];
 }
 
+/** Steps of the reveal, in order. Each die is only talked about once it has stopped. */
+const BEAT = {
+  waiting: 0,
+  teamsRoll: 1,
+  teamsLanded: 2,
+  bloodRolls: 3,
+  bloodLanded: 4,
+  illusionRolls: 5,
+  illusionLanded: 6,
+  illusionResolves: 7,
+  total: 8,
+  votes: 9,
+  verdict: 10,
+} as const;
+
 /**
- * Stage of the death dice.
- * - Before Krampus rolls: Krampus's 2 Cursed Dice sit chained & locked while Killing Floor teams
- *   roll their team-colored 3D dice and Safe/Ghost teams secretly cast 🔥/❄️ spells.
- * - After Krampus rolls: Choreographed 4-Beat Reveal (~5.8s) with synchronized Web Audio SFX:
- *   Beat 1 (0.0s): Chains shatter + Die 1 (Blood Die 1-3) slams
- *   Beat 2 (1.5s): Die 2 (Illusion Die) slams showing decoy + 1.2s violet mist -> morphs 💀4 or shatters 0 at 2.7s
- *   Beat 3 (3.6s): Spectator Spell-Vote Twist (🔥 +1 / ❄️ -1 / ⚖️ tie) + KRAMPUS CRITICAL banner if >= 7
- *   Beat 4 (4.9s+): Survival (+150 ฿ emerald glow) vs Defeat (-1 ❤️ / 👻 Ghost crimson cracks)
+ * Stage of the death dice. Teams roll sealed dice while the others pick a side. The reveal takes
+ * 12 seconds: the teams' dice, Krampus's blood die, his illusion die (which may change to 0 or 4
+ * after it lands), the votes, then who survives.
  */
 export const DeathDiceRitualStage: React.FC<DeathDiceRitualStageProps> = ({
   lms,
@@ -29,11 +39,7 @@ export const DeathDiceRitualStage: React.FC<DeathDiceRitualStageProps> = ({
   const unit = useStageUnit();
   const isRevealed = lms.phase === 'PART1_MINIGAME_REVEAL' || Boolean(lms.krampusRolled);
 
-  // Beat progression:
-  // 0 = locked/waiting (player dice sealed), 0.5 = Beat 0 Unseal Player Dice,
-  // 1 = Die 1 slammed, 2 = Die 2 decoy + mist, 2.5 = Die 2 morphed/resolved,
-  // 3 = Spectator spell twist, 4 = Final survival verdict
-  const [beat, setBeat] = useState<number>(0);
+  const [beat, setBeat] = useState<number>(BEAT.waiting);
   const playedRollIdRef = useRef<number | null>(null);
 
   const kfList = activeTeams.filter((tid) => {
@@ -62,7 +68,7 @@ export const DeathDiceRitualStage: React.FC<DeathDiceRitualStageProps> = ({
 
   useEffect(() => {
     if (!isRevealed) {
-      setBeat(0);
+      setBeat(BEAT.waiting);
       playedRollIdRef.current = null;
       return;
     }
@@ -71,68 +77,39 @@ export const DeathDiceRitualStage: React.FC<DeathDiceRitualStageProps> = ({
     if (playedRollIdRef.current === rollStamp) return;
     playedRollIdRef.current = rollStamp;
 
-    const timers: number[] = [];
-
-    // Beat 0 (0.0s): Unseal ALL Killing Floor teams' colored dice simultaneously (no screen shake!)
-    setBeat(0.5);
-    soundFX.playReveal();
-
-    // Beat 1 (0.9s): Chains shatter + Die 1 slams
-    timers.push(
+    const resolveIllusion = () => {
+      if (die2 === 4) soundFX.playDeathDiceSkullMorph();
+      else if (die2 === 0) soundFX.playDeathDiceMiracleShatter();
+      else soundFX.playDeathDiceSlam(false);
+    };
+    const script: Array<[at: number, beat: number, playSound?: () => void]> = [
+      [0, BEAT.teamsRoll, () => soundFX.playReveal()],
+      [1900, BEAT.teamsLanded, () => soundFX.playDeathDiceSlam(false)],
+      [3000, BEAT.bloodRolls, () => soundFX.playDeathDiceChainsShatter()],
+      [4900, BEAT.bloodLanded, () => soundFX.playDeathDiceSlam(true)],
+      [5500, BEAT.illusionRolls],
+      [
+        7400,
+        BEAT.illusionLanded,
+        () => {
+          soundFX.playDeathDiceSlam(true);
+          soundFX.playDeathDiceIllusionMist();
+        },
+      ],
+      [8700, BEAT.illusionResolves, resolveIllusion],
+      [9600, BEAT.total],
+      [
+        10400,
+        BEAT.votes,
+        () => soundFX.playDeathDiceSpellBeam(modifier > 0 ? 'BUFF' : modifier < 0 ? 'NERF' : 'TIE'),
+      ],
+      [12000, BEAT.verdict, () => soundFX.playReveal()],
+    ];
+    const timers = script.map(([at, nextBeat, playSound]) =>
       window.setTimeout(() => {
-        setBeat(1);
-        soundFX.playDeathDiceChainsShatter();
-      }, 900)
-    );
-    timers.push(
-      window.setTimeout(() => {
-        soundFX.playDeathDiceSlam(true);
-      }, 1220)
-    );
-
-    // Beat 2A (2.3s): Die 2 slams showing decoy + swirling violet arcane mist
-    timers.push(
-      window.setTimeout(() => {
-        setBeat(2);
-        soundFX.playDeathDiceSlam(true);
-        soundFX.playDeathDiceIllusionMist();
-      }, 2300)
-    );
-
-    // Beat 2B (3.5s): Illusion resolves (💀4 morph / 0 shatter / hold)
-    timers.push(
-      window.setTimeout(() => {
-        setBeat(2.5);
-        if (die2 === 4) {
-          soundFX.playDeathDiceSkullMorph();
-        } else if (die2 === 0) {
-          soundFX.playDeathDiceMiracleShatter();
-        } else {
-          soundFX.playDeathDiceSlam(false);
-        }
-      }, 3500)
-    );
-
-    // Beat 3 (4.4s): Spectator Spell-Vote Twist
-    timers.push(
-      window.setTimeout(() => {
-        setBeat(3);
-        if (modifier > 0) {
-          soundFX.playDeathDiceSpellBeam('BUFF');
-        } else if (modifier < 0) {
-          soundFX.playDeathDiceSpellBeam('NERF');
-        } else {
-          soundFX.playDeathDiceSpellBeam('TIE');
-        }
-      }, 4400)
-    );
-
-    // Beat 4 (5.6s): Final Survival & Execution Verdict
-    timers.push(
-      window.setTimeout(() => {
-        setBeat(4);
-        soundFX.playReveal();
-      }, 5600)
+        setBeat(nextBeat);
+        playSound?.();
+      }, at)
     );
 
     return () => {
@@ -141,19 +118,21 @@ export const DeathDiceRitualStage: React.FC<DeathDiceRitualStageProps> = ({
     };
   }, [isRevealed, lms.krampusRollStartedAt, die2, modifier]);
 
-  const die2DisplayedValue = beat < 2 ? null : beat < 2.5 ? (die2Fake ?? die2) : die2;
-  const displayedTotal = beat >= 3 ? finalTotal : beat >= 2.5 ? baseTotal : null;
-  const isKrampusCritical = beat >= 3 && typeof finalTotal === 'number' && finalTotal >= 7;
+  const die2DisplayedValue = 
+    beat < BEAT.illusionRolls ? null : beat < BEAT.illusionResolves ? (die2Fake ?? die2) : die2;
+  const displayedTotal = beat >= BEAT.votes ? finalTotal : beat >= BEAT.total ? baseTotal : null;
+  const isKrampusCritical = beat >= BEAT.votes && typeof finalTotal === 'number' && finalTotal >= 7;
 
+  const isIllusionShown = beat === BEAT.illusionResolves || beat === BEAT.total;
   const callout = !isRevealed
     ? 'พวกเจ้าทอยกันก่อนเลย เดี๋ยวข้าทอยทีหลัง~'
-    : beat === 0.5
+    : beat === BEAT.teamsLanded
       ? 'ได้แค่นี้เองเหรอ? ตาข้าบ้างล่ะ~'
-      : beat === 2
+      : beat === BEAT.illusionLanded
         ? 'แน่ใจนะว่าเห็นแต้มนั้นจริง ๆ...'
-        : beat === 2.5 && die2 === 4
+        : isIllusionShown && die2 === 4
           ? 'หลอกเล่นน่ะ จริง ๆ แล้วได้ 4 ต่างหาก~'
-          : beat === 2.5 && die2 === 0
+          : isIllusionShown && die2 === 0
             ? 'อ้าว... เหลือ 0 ซะงั้น!'
             : isKrampusCritical
               ? `ข้าได้ตั้ง ${finalTotal} แต้ม ไม่มีใครรอดหรอก~`
@@ -166,7 +145,7 @@ export const DeathDiceRitualStage: React.FC<DeathDiceRitualStageProps> = ({
         <img src={KRAMPUS_SPRITES.dice} alt="" />
         <figure>
           <Dice3DCube
-            value={beat >= 1 ? die1 : null}
+            value={beat >= BEAT.bloodRolls ? die1 : null}
             size={unit * 7.6}
             variant="blood"
             locked={!isRevealed}
@@ -181,10 +160,11 @@ export const DeathDiceRitualStage: React.FC<DeathDiceRitualStageProps> = ({
             size={unit * 7.6}
             variant="illusion"
             locked={!isRevealed}
-            arcaneMist={beat === 2}
-            morphing={beat === 2.5 && die2 === 4}
-            shattering={beat === 2.5 && die2 === 0}
-            rollKey={`d2-${lms.krampusRollStartedAt ?? 0}-${beat >= 2.5 ? 'real' : 'decoy'}`}
+            arcaneMist={beat === BEAT.illusionLanded}
+            morphing={beat === BEAT.illusionResolves && die2 === 4}
+            shattering={beat === BEAT.illusionResolves && die2 === 0}
+            rollKey={`d2-${lms.krampusRollStartedAt ?? 0}`}
+            rollMs={beat >= BEAT.illusionResolves ? 800 : undefined}
           />
           <figcaption>เต๋าลวงตา</figcaption>
         </figure>
@@ -195,7 +175,7 @@ export const DeathDiceRitualStage: React.FC<DeathDiceRitualStageProps> = ({
       </div>
 
       <div className="gl-sides">
-        {beat < 3 ? (
+        {beat < BEAT.votes ? (
           <p>
             เลือกข้างแล้ว {votedCount} จาก {spectatorList.length} ทีม
           </p>
@@ -217,9 +197,9 @@ export const DeathDiceRitualStage: React.FC<DeathDiceRitualStageProps> = ({
       <div className={`gl-throwers ${kfList.length >= 4 ? 'is-crowded' : ''}`}>
         {kfList.map((tid) => {
           const roll = lms.teamDiceRolls?.[tid];
-          const isUnsealed = isRevealed && beat >= 0.5;
+          const isUnsealed = isRevealed && beat >= BEAT.teamsRoll;
           const showVerdict =
-            beat >= 4 && typeof roll === 'number' && typeof finalTotal === 'number';
+            beat >= BEAT.verdict && typeof roll === 'number' && typeof finalTotal === 'number';
           const won = showVerdict && roll >= finalTotal;
           const lost = showVerdict && roll < finalTotal;
 
@@ -245,7 +225,9 @@ export const DeathDiceRitualStage: React.FC<DeathDiceRitualStageProps> = ({
                         ? 'ยังไม่ทอย...'
                         : !isUnsealed
                           ? 'ทอยแล้ว!'
-                          : `ได้ ${roll} แต้ม`}
+                          : beat === BEAT.teamsRoll
+                            ? 'ลุ้นอยู่...'
+                            : `ได้ ${roll} แต้ม`}
                 </span>
               </Prisoner>
               <Dice3DCube

@@ -4,6 +4,9 @@ import { LockIcon, SkullIcon } from './display/gallowsIcons';
 
 export type Dice3DVariant = 'default' | 'krampus' | 'blood' | 'illusion' | TeamId;
 
+/** How long a die tumbles before it shows its face. */
+export const DICE_ROLL_MS = 1900;
+
 interface Dice3DCubeProps {
   value: number | null | undefined;
   size?: number;
@@ -17,6 +20,7 @@ interface Dice3DCubeProps {
   cracked?: boolean;
   victoryGlow?: boolean;
   rollKey?: number | string;
+  rollMs?: number;
 }
 
 const FACE_TRANSFORMS: Record<number, { rx: number; ry: number }> = {
@@ -123,6 +127,7 @@ export const Dice3DCube: React.FC<Dice3DCubeProps> = ({
   cracked = false,
   victoryGlow = false,
   rollKey,
+  rollMs = DICE_ROLL_MS,
 }) => {
   const resolvedVariant: Dice3DVariant = variant ?? (isKrampus ? 'krampus' : 'default');
   const palette = VARIANT_PALETTES[resolvedVariant] || VARIANT_PALETTES.default;
@@ -146,7 +151,7 @@ export const Dice3DCube: React.FC<Dice3DCubeProps> = ({
         ry: prev.ry + 1080 + ((target.ry - (prev.ry % 360) + 360) % 360),
         rz: 360,
       }));
-      const timer = window.setTimeout(() => setBouncing(false), 1150);
+      const timer = window.setTimeout(() => setBouncing(false), rollMs);
       return () => window.clearTimeout(timer);
     } else {
       setRot({ rx: -22, ry: 28, rz: 0 });
@@ -287,7 +292,7 @@ export const Dice3DCube: React.FC<Dice3DCubeProps> = ({
             transformStyle: 'preserve-3d',
             transition: morphing
               ? 'transform 0.7s cubic-bezier(0.22, 1, 0.36, 1)'
-              : 'transform 1.1s cubic-bezier(0.18, 0.89, 0.32, 1.15)',
+              : `transform ${rollMs}ms cubic-bezier(0.2, 0.6, 0.25, 1)`,
             transform: `rotateX(${rot.rx}deg) rotateY(${rot.ry}deg) rotateZ(${rot.rz}deg)`,
           }}
         >
