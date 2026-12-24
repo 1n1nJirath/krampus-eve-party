@@ -154,7 +154,7 @@
 /* Heading and members share one set of columns: number, name, department, year */
 .gt-sheet-row {
   display: grid;
-  grid-template-columns: calc(var(--u) * 1.7) minmax(0, 1fr) calc(var(--u) * 6.1) calc(var(--u) * 3.6);
+  grid-template-columns: calc(var(--u) * 1.7) minmax(0, 1fr) calc(var(--u) * 6) calc(var(--u) * 3.6);
   column-gap: calc(var(--u) * 0.35);
   align-items: center;
 }
@@ -178,8 +178,9 @@
 }
 .gt-sheet-no { color: var(--red-ink); font-variant-numeric: tabular-nums; }
 .gt-sheet-member { font-size: calc(var(--u) * 1.6); overflow: hidden; text-overflow: ellipsis; }
-.gt-sheet-dept { overflow: hidden; text-overflow: ellipsis; }
-.gt-sheet-year.is-grad { color: var(--red-ink); }
+.gt-sheet-member.is-long { font-size: calc(var(--u) * 1.05); }
+.gt-sheet-dept { font-size: calc(var(--u) * 1.22); overflow: hidden; text-overflow: ellipsis; }
+.gt-sheet-year.is-grad { font-size: calc(var(--u) * 1.18); color: var(--red-ink); }
 .gt-lobby-note {
   flex: none;
   padding: calc(var(--u) * 0.7) 0 calc(var(--u) * 0.8);
