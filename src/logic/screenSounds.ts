@@ -1,4 +1,4 @@
-import type { KrampusGameState } from '../types/game';
+import type { KrampusGameState, RoundConfig } from '../types/game';
 import type { PlayOptions, SfxName } from '../utils/sound';
 import { TEAM_ORDER } from '../data/initialData';
 import { shouldShowQuestionOnPlayerScreen } from './adminFlowLogic';
@@ -8,7 +8,17 @@ export interface ScreenSound extends PlayOptions {
 }
 
 /** Money and hearts change while the answer is still being announced, so their sounds wait for it. */
-const AFTER_REVEAL_MS = 1300;
+const AFTER_REVEAL_MS = 1700;
+/** Steps are climbed after everybody has heard who was right. */
+const AFTER_RESULT_MS = AFTER_REVEAL_MS + 1900;
+
+/** Which room's own sound a question opens with, and its answer lands with. */
+function getRoomFlavour({ gameStage, lastMan }: RoundConfig) {
+  if (gameStage === 'POLL_MINE') return 'doors';
+  if (gameStage === 'TIMEJINX') return 'cinema';
+  if (gameStage === 'QUIXORT') return 'toys';
+  return lastMan?.phase.startsWith('PART2_') ? 'stairs' : 'gallows';
+}
 
 /**
  * Sounds for what changed on the big screen between two states. Screens with a show of their own
@@ -32,7 +42,7 @@ export function getScreenSounds(prev: KrampusGameState, next: KrampusGameState):
   if (isNewPhase && phaseB === 'MINIGAME_RULES') sounds.push({ name: 'page' });
   if (isNewPhase && phaseB === 'PART2_INTRO') sounds.push({ name: 'scene' });
   if (!shouldShowQuestionOnPlayerScreen(a) && shouldShowQuestionOnPlayerScreen(b) && !b.briefingOpen) {
-    sounds.push({ name: 'question' });
+    sounds.push({ name: `question-${getRoomFlavour(b)}` });
   }
   if (a.chronoPhase !== b.chronoPhase && b.chronoPhase === 'PRE_TRAP_WARNING') {
     sounds.push({ name: 'sneak' });
@@ -55,7 +65,10 @@ export function getScreenSounds(prev: KrampusGameState, next: KrampusGameState):
   const isAnswerRevealed = a.status !== 'REVEALED' && b.status === 'REVEALED';
   const isMinigameRevealed = isNewPhase && phaseB === 'PART1_MINIGAME_REVEAL';
   const isReveal = (isAnswerRevealed || isMinigameRevealed) && !hasOwnReveal;
-  if (isReveal) sounds.push({ name: 'reveal' });
+  const flavour = getRoomFlavour(b);
+  const isQuestionAnswered = isReveal && !isMinigameRevealed;
+  if (isQuestionAnswered && flavour !== 'doors') sounds.push({ name: `answer-${flavour}` });
+  else if (isReveal) sounds.push({ name: 'reveal' });
 
   if (a.chronoPhase !== b.chronoPhase && b.chronoPhase === 'GAME2_2_TACTICAL_REVEAL') {
     const kinds = new Set((b.chronoKillFeed ?? []).map((entry) => entry.kind));
@@ -69,10 +82,10 @@ export function getScreenSounds(prev: KrampusGameState, next: KrampusGameState):
   const judged = (b.toyFactory?.revealSlots ?? []).find(
     (slot, i) => slot.verdict && slot.verdict !== slotsA[i]?.verdict
   );
-  if (judged) sounds.push({ name: judged.verdict === 'CORRECT' ? 'coin-up' : 'heart-lost' });
+  if (judged) sounds.push({ name: judged.verdict === 'CORRECT' ? 'toy-good' : 'toy-bad' });
 
   // What the gangs own
-  const delayMs = isReveal ? AFTER_REVEAL_MS : 0;
+  const delayMs = isQuestionAnswered ? AFTER_RESULT_MS : isReveal ? AFTER_REVEAL_MS : 0;
   const teamsA = a.lastMan?.teamStates;
   const teamsB = b.lastMan?.teamStates;
   const some = (test: (tid: (typeof TEAM_ORDER)[number]) => boolean) => TEAM_ORDER.some(test);
@@ -84,8 +97,13 @@ export function getScreenSounds(prev: KrampusGameState, next: KrampusGameState):
     sounds.push({ name: 'heart-lost', delayMs });
   }
   if (climbed) sounds.push({ name: 'climb', delayMs });
-  if (!judged && !next.showLeaderboardOverlay && !hasOwnReveal) {
-    if (some((tid) => next.teams[tid].coins > prev.teams[tid].coins)) {
+  const earned = some((tid) => next.teams[tid].coins > prev.teams[tid].coins);
+  if (isQuestionAnswered && flavour !== 'doors') {
+    // Somebody was right, or Krampus laughs at everybody
+    const result = earned || climbed ? 'win' : 'lose';
+    sounds.push({ name: `${result}-${flavour}`, delayMs: AFTER_REVEAL_MS });
+  } else if (!judged && !next.showLeaderboardOverlay && !hasOwnReveal) {
+    if (earned) {
       sounds.push({ name: 'coin-up', delayMs });
     } else if (some((tid) => next.teams[tid].coins < prev.teams[tid].coins)) {
       sounds.push({ name: 'coin-down', delayMs });

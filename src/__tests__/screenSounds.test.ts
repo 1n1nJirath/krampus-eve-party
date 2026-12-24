@@ -43,16 +43,59 @@ describe('Music of the big screen', () => {
   ];
 
   it.each(activities)('%s has its own calm and tense track', (name, state) => {
-    expect(getBgmCue(state, false).track).toBe(`${name}-calm`);
+    const waiting = change(state, (s) => {
+      Object.assign(s.round, { status: 'IDLE', questionPreviewOpen: false });
+    });
+    expect(getBgmCue(waiting, false).track).toBe(`${name}-calm`);
     const timed = change(state, (s) => Object.assign(s.round, clock));
     expect(getBgmCue(timed, false)).toMatchObject({ track: `${name}-tense`, deadline: 31_000 });
     // The rules may be opened again while the clock runs
     expect(getBgmCue(timed, true).track).toBe(`${name}-calm`);
-    const paused = change(timed, (s) => { s.round.isTimerRunning = false; });
-    expect(getBgmCue(paused, false).track).toBe(`${name}-calm`);
     for (const mood of ['calm', 'tense']) {
       expect(existsSync(`public/audio/music/${name}-${mood}.mp3`)).toBe(true);
     }
+  });
+
+  const doorResult = (isCorrect: boolean) =>
+    make({
+      gameStage: 'POLL_MINE',
+      status: 'ACTIVE',
+      isTimerRunning: false,
+      pollMineTurnPhase: 'AWAITING_NEXT_TURN',
+      pollMineLastTurnOutcome: { teamId: 'team1', doorIndex: 0, doorKey: 'A', isCorrect, coinDelta: 0, torchDelta: 0, timestamp: 5 },
+    });
+  const trap = (round: Partial<RoundConfig>) =>
+    make({ gameStage: 'TIMEJINX', chronoSubRound: 'CHRONO_SUB2_TRAP', status: 'IDLE', ...round });
+  const reading = { status: 'IDLE', questionPreviewOpen: true, isTimerRunning: false, timerEndAt: null, timerStartedAt: null } as const;
+  const moments: Array<[string, KrampusGameState]> = [
+    ['map', make({ gameStage: 'WORLD_MAP' })],
+    ['break', make({ gameStage: 'TIMEJINX', isIntermission: true })],
+    ['doors-think', make({ gameStage: 'POLL_MINE', ...reading })],
+    ['doors-good', doorResult(true)],
+    ['doors-bad', doorResult(false)],
+    ['doors-result', make({ gameStage: 'POLL_MINE', status: 'REVEALED' })],
+    ['cinema-think', make({ gameStage: 'TIMEJINX', ...reading })],
+    ['wheel', trap({ chronoPhase: 'SPIN_WHEEL', chronoSpinStatus: 'SPINNING' })],
+    ['slots', trap({ chronoPhase: 'GAME2_2_EVENT' })],
+    ['attack', trap({ chronoPhase: 'GAME2_2_TACTICAL_REVEAL' })],
+    ['cinema-result', make({ gameStage: 'TIMEJINX', status: 'REVEALED' })],
+    ['gallows-think', gallows('PART1_TRIVIA', reading)],
+    ['gallows-result', gallows('PART1_TRIVIA_REVEAL')],
+    ['minigame-draw', gallows('PART1_MINIGAME_POSTER')],
+    ['wine-show', change(gallows('PART1_MINIGAME_REVEAL'), (s) => { s.round.lastMan!.activeMinigame = 'POISONED_WINE'; })],
+    ['stairs-intro', gallows('PART2_INTRO')],
+    ['stairs-think', gallows('PART2_QUESTION', reading)],
+    ['stairs-climb', gallows('PART2_REVEAL')],
+    ['podium', make({ gameStage: 'FINALE', finaleRevealStep: 1 })],
+  ];
+  it.each(moments)('plays %s at its moment', (name, state) => {
+    expect(getBgmCue(state, false)).toMatchObject({ track: name, deadline: null });
+    expect(existsSync(`public/audio/music/${name}.mp3`)).toBe(true);
+  });
+
+  it('keeps the result of a door secret while somebody knocks', () => {
+    expect(getBgmCue(doorResult(true), false, true).track).toBe('doors1-calm');
+    expect(getBgmCue(doorResult(false), false, true).track).toBe('doors1-calm');
   });
 
   it('gets faster on the stairs when somebody is close to the throne', () => {
@@ -117,7 +160,7 @@ describe('Sounds of the big screen', () => {
       s.teams.team1.coins += 300;
       s.teams.team2.coins -= 100;
     }));
-    expect(sounds.map((s) => s.name)).toEqual(['reveal', 'coin-up']);
+    expect(sounds.map((s) => s.name)).toEqual(['answer-cinema', 'win-cinema']);
     expect(sounds[1].delayMs).toBeGreaterThan(1000);
   });
 

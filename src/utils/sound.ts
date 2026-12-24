@@ -6,20 +6,41 @@ import { bgmEngine } from './bgm';
 import { isDisplayAudioAllowed } from './audioGate';
 
 const SFX_NAMES = [
-  'all-locked', 'bell', 'blackout-hit', 'blackout-loop', 'bomb', 'bomb-throw', 'buzzer',
+  'all-locked', 'answer-cinema', 'answer-gallows', 'answer-stairs', 'answer-toys',
+  'bell', 'blackout-hit', 'blackout-loop', 'bomb', 'bomb-throw', 'buzzer',
   'chains', 'champion', 'climb', 'coin-down', 'coin-up', 'door-doom', 'door-knock', 'door-safe',
   'doors-open', 'drumroll', 'elf-draw', 'fail', 'fanfare', 'hack-cut', 'hack-dark', 'hack-loop', 'hack-reboot', 'heart-lost', 'laugh',
-  'lock', 'miracle', 'mist', 'page', 'power-on', 'question', 'reel-click', 'reel-loop', 'reel-stop',
+  'lock', 'lose-cinema',
+  'lose-gallows', 'lose-stairs', 'lose-toys', 'miracle', 'mist', 'page', 'power-on', 'question-cinema',
+  'question-doors', 'question-gallows', 'question-stairs', 'question-toys', 'reel-click', 'reel-loop', 'reel-stop',
   'reveal', 'riser', 'scene', 'shield', 'skull', 'slam', 'slam-light', 'sneak', 'spell-down',
-  'spell-even', 'spell-up', 'stamp', 'tick', 'tick-urgent', 'time-add',
+  'spell-even', 'spell-up', 'stamp', 'tick', 'tick-urgent', 'time-add', 'toy-bad', 'toy-good',
   'wheel-arrow', 'wheel-boing', 'wheel-chase', 'wheel-grow', 'wheel-hop', 'wheel-launch',
   'wheel-peg', 'wheel-slip', 'wheel-stall', 'wheel-tense', 'wheel-whir-loop',
+  'win-cinema', 'win-gallows', 'win-stairs', 'win-toys',
 ] as const;
 export type SfxName = (typeof SFX_NAMES)[number];
 
 /** Sounds that need the music out of the way, and for how many ms. */
 const DUCK_MS: Partial<Record<SfxName, number>> = {
   reveal: 1500,
+  'question-cinema': 2200,
+  'question-doors': 2200,
+  'question-gallows': 2400,
+  'question-stairs': 2000,
+  'question-toys': 2200,
+  'answer-cinema': 1800,
+  'answer-gallows': 1800,
+  'answer-stairs': 1800,
+  'answer-toys': 1800,
+  'win-cinema': 2300,
+  'win-gallows': 2300,
+  'win-stairs': 2300,
+  'win-toys': 2300,
+  'lose-cinema': 2700,
+  'lose-gallows': 2700,
+  'lose-stairs': 2700,
+  'lose-toys': 2700,
   'door-safe': 3200,
   'door-doom': 3700,
   'doors-open': 2800,

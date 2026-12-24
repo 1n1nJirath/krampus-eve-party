@@ -5,11 +5,11 @@ Everything here was arranged or synthesized for this game. Instruments are rende
 - `countdown.mp3`: the last 10 seconds of every clock, one bar per second. "Carol of the Bells" (Mykola Leontovych, 1916).
 - `time-up.mp3`: time runs out. The blast comes 0.44 s in, matching `--hit` in `src/styles/timeAlarm.css`.
 - `sfx/`: sound effects, listed in `src/utils/sound.ts`.
-- `music/`: loops, picked by `src/logic/bgmCues.ts`. `-calm` plays during rules, waiting and answers, `-tense` while a clock runs. Tense loops are in G minor, like the countdown, and build up to its first bar. To replace one, keep its name and update its length in `src/utils/bgm.ts`.
+- `music/`: loops, picked by `src/logic/bgmCues.ts`. `-calm` plays during rules and waiting, `-think` while a question is read, `-tense` while a clock runs, `-result` and `-show` after the answer. Tense loops are in G minor, like the countdown, and build up to its first bar. To replace one, keep its name and update its length in `src/utils/bgm.ts`.
 
 | Music | Where | Melody |
 | :--- | :--- | :--- |
-| `lobby` | Opening, breaks | Greensleeves (traditional) |
+| `lobby` | Opening | Greensleeves (traditional) |
 | `doors1`–`doors3` | Game 1 | God Rest Ye Merry, Gentlemen (traditional) |
 | `cinema1`–`cinema3` | Game 2 | Original |
 | `toys` | Game 3 | Dance of the Sugar Plum Fairy (Tchaikovsky, 1892) |
@@ -18,5 +18,13 @@ Everything here was arranged or synthesized for this game. Instruments are rende
 | `ladder` | Game 4 minigame | Jingle Bells in a minor key (Pierpont, 1857) |
 | `dare` | Game 4 minigame | Habanera from Carmen (Bizet, 1875) |
 | `stairs`, `stairs-close` | The stairs | In the Hall of the Mountain King (Grieg, 1875) |
-| `money` | Money page, auction | Jingle Bells (Pierpont, 1857) |
+| `money` | Money page | Jingle Bells (Pierpont, 1857) |
 | `finale` | Champion | Joy to the World (Mason, 1848) |
+| `map` | Castle map | Good King Wenceslas (traditional) in a minor key |
+| `break` | Breaks | Silent Night (Gruber, 1818) |
+| `elf`, `elf-draw` | Elves | Deck the Halls (traditional) |
+| `auction` | Elf auction | We Wish You a Merry Christmas (traditional) in a minor key |
+| `slots` | Event reel in 2.2 | Galop infernal, the can-can (Offenbach, 1858) |
+| `podium` | Before the champion | Dies irae |
+
+Every other track uses the melody of its room.
