@@ -244,7 +244,7 @@ describe('Suite 3: Game 2 — THE CHRONO CRUSH (12-Wedge Wheel + 11 Gacha Effect
     expect(applyChronoClaimToState(state, 'team2', 2025, 2200)).toBe(false);
   });
 
-  it('scoreChronoTeam applies +600 / +-1 (+300) / +-2 (0) / -100 per yr (max 1,000 in 2.1, 600 in 2.2) and x2 when trapped', () => {
+  it('scoreChronoTeam applies +600 / +-1 (+300) / +-2 (0) / -100 per yr (max 1,000) and x2 when trapped', () => {
     const state = makeChronoState();
     state.round.chronoSubRound = 'CHRONO_SUB1_CLASSIC';
     state.round.targetYear = 2005;
@@ -258,7 +258,7 @@ describe('Suite 3: Game 2 — THE CHRONO CRUSH (12-Wedge Wheel + 11 Gacha Effect
 
     // Sub 2 Trap Breaker x2
     state.round.chronoSubRound = 'CHRONO_SUB2_TRAP';
-    expect(scoreChronoTeam(state.round, 'team1', 1980, 25).delta).toBe(-600);
+    expect(scoreChronoTeam(state.round, 'team1', 1980, 25).delta).toBe(-1000);
     state.round.chronoTrapsPlaced = { team2: { team1: 1 } };
     expect(scoreChronoTeam(state.round, 'team1', 2005, 5).delta).toBe(1200);
     expect(scoreChronoTeam(state.round, 'team1', 2006, 5).delta).toBe(600);

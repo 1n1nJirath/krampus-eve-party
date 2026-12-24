@@ -440,7 +440,7 @@ export function getPlayerRulesForRound(round: RoundConfig): PlayerRulesSpec {
           'ปาระเบิดใส่คู่แข่ง & ยกโล่ป้องกัน (โดน 1 ลูก=คู่/คี่, 2 ลูก=หาร 5, 3+ ลูก=หาร 10)',
           'หากโดนกับดักแล้วยังทายถูก (0 หรือ ±1 ปี) รับคะแนน Trap Breaker x2!',
         ],
-        penalty: 'ห่าง ≥3 ปี หัก -100 ฿/ปี (หากติดอีเวนต์ Double Blood หัก x2!)',
+        penalty: 'ห่าง ≥3 ปี หัก -100 ฿/ปี สูงสุด -1,000 ฿ (หากติดอีเวนต์ Double Blood หัก x2!)',
       };
     }
     return {

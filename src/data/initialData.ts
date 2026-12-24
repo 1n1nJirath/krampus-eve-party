@@ -147,9 +147,7 @@ export function scoreChronoTeam(
       netTraps,
     };
   }
-  // 2.1 can cost up to 1,000; 2.2 stops at 600 before Double Blood doubles it.
-  const maxPenalty = subRound === 'CHRONO_SUB1_CLASSIC' ? 1000 : 600;
-  const basePenalty = Math.min(maxPenalty, diff * 100);
+  const basePenalty = Math.min(1000, diff * 100);
   const penalty = basePenalty * penaltyMult;
   return {
     diff,
