@@ -1,6 +1,7 @@
 import { getActiveTeamIds, getSuggestedSafeRange, TEAM_ORDER } from '../data/initialData';
 import { GameState, KrampusGameState, Team, TeamId } from '../types/game';
 import { cloneGameState } from './lobbyLogic';
+import { revealPollMineDeferredPicks } from './pollMine';
 
 export const BAILOUT_COST = 500;
 export const BAILOUT_SHIELDS_RESTORED = 2;
@@ -348,56 +349,13 @@ export function revealAllGame1Doors(
     team4: next.teams.team4.shields,
   };
 
-  const picks = (r.snakeDraftPicks || []).map((p) => ({ ...p }));
-  let revealedCount = 0;
-
-  for (const pick of picks) {
-    const doorIdx = r.choices.findIndex((c) => c.key === pick.doorKey);
-    if (doorIdx !== -1 && !r.choices[doorIdx].isOpened) {
-      r.choices[doorIdx] = { ...r.choices[doorIdx], isOpened: true };
-      r.lastOpenedDoorKey = pick.doorKey;
-      revealedCount += 1;
-    }
-
-    if (pick.applied === false) {
-      pick.applied = true;
-      const team = next.teams[pick.teamId];
-      if (team) {
-        if (pick.isSafe) {
-          team.coins += 300;
-          summary.push(`${team.name} เปิดประตู ${pick.doorKey} (#${pick.rank}) โซนปลอดภัย +300 ฿`);
-        } else {
-          team.shields = Math.max(0, team.shields - 1);
-          team.candles = team.shields;
-          summary.push(`${team.name} เปิดประตู ${pick.doorKey} (#${pick.rank}) พลาด! เสียลูกไฟ -1 🔥`);
-        }
-      }
-    }
-  }
-
-  r.snakeDraftPicks = picks;
-
-  const suggested = getSuggestedSafeRange(r.choiceCount, r.eightDoorsSubRound);
-  const safeMin = r.safeRankMin ?? suggested.min;
-  const safeMax = r.safeRankMax ?? suggested.max;
-  const activeDoors = r.choices.slice(0, r.choiceCount);
-  const safeDoors = activeDoors.filter((c) => {
-    const cr = c.rank ?? 0;
-    return cr >= 1 && cr >= safeMin && cr <= safeMax;
-  });
-  const allSafeOpened = safeDoors.length > 0 && safeDoors.every((c) => c.isOpened);
-  const orderLen = r.snakeDraftOrder?.length || 0;
-  const allTurnsUsed = orderLen > 0 && (r.snakeDraftIndex ?? 0) >= orderLen;
-
-  if (!r.rewardsApplied && allTurnsUsed && !allSafeOpened) {
-    const activeTeams = getActiveTeamIds(next.teams);
-    for (const activeTid of activeTeams) {
-      const hasFoundAny = picks.some((p) => p.teamId === activeTid && p.isSafe);
-      if (!hasFoundAny) {
-        next.teams[activeTid].coins -= 200;
-      }
-    }
-  }
+  const revealedCount = (r.snakeDraftPicks || []).filter((p) => p.applied === false).length;
+  summary.push(...revealPollMineDeferredPicks(next));
+  r.choices = r.choices.map((c) => ({ ...c, isOpened: true }));
+  r.pollMineTurnPhase = 'QUESTION_REVEAL';
+  r.pollMinePendingQuestionEnd = false;
+  r.pollMineActiveRevealDoorKey = null;
+  r.isTimerRunning = false;
 
   if (summary.length > 0) {
     next.transactions.unshift({
@@ -526,7 +484,11 @@ export function applyAdminSnakePickOverride(
   return true;
 }
 
-export function undoLastTeamSnakePick(next: KrampusGameState, tid: TeamId): boolean {
+export function undoLastTeamSnakePick(
+  next: KrampusGameState,
+  tid: TeamId,
+  now: number = Date.now()
+): boolean {
   const r = next.round;
   const picks = [...(r.snakeDraftPicks || [])];
   let lastPickIdx = -1;
@@ -542,19 +504,35 @@ export function undoLastTeamSnakePick(next: KrampusGameState, tid: TeamId): bool
   picks.splice(lastPickIdx, 1);
   r.snakeDraftPicks = picks;
 
+  // Wait mode: nothing was opened or paid, so the team just gets the next turn back
+  if (removed.applied === false) {
+    const waiting = r.pollMinePendingQuestionEnd
+      ? []
+      : (r.snakeDraftOrder || []).slice(r.snakeDraftIndex ?? 0);
+    r.snakeDraftOrder = [...picks.map((p) => p.teamId), tid, ...waiting];
+    r.snakeDraftIndex = picks.length;
+    r.pollMineTurnPhase = 'PICKING';
+    r.pollMinePendingQuestionEnd = false;
+    const turnMs = (r.durationSeconds || SNAKE_DRAFT_TURN_SECONDS) * 1000;
+    r.status = 'ACTIVE';
+    r.isTimerRunning = true;
+    r.timerStartedAt = now;
+    r.timerEndAt = now + turnMs;
+    r.timerRemainingMs = turnMs;
+    return true;
+  }
+
   const doorIdx = r.choices.findIndex((c) => c.key === removed.doorKey);
   if (doorIdx !== -1) {
     r.choices[doorIdx] = { ...r.choices[doorIdx], isOpened: false };
   }
 
-  if (removed.applied !== false) {
-    const team = next.teams[tid];
-    if (removed.isSafe) {
-      team.coins -= 300;
-    } else {
-      team.shields = Math.min(5, team.shields + 1);
-      team.candles = team.shields;
-    }
+  const team = next.teams[tid];
+  if (removed.isSafe) {
+    team.coins -= 300;
+  } else {
+    team.shields = Math.min(5, team.shields + 1);
+    team.candles = team.shields;
   }
 
   const reverseStart = r.eightDoorsSubRound === 'SUB2_SNAKE_DRAFT';

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { getPollMineTargetText } from '../logic/pollMine';
+import { getPollMineTargetText, isPollMineWaitMode } from '../logic/pollMine';
 import { FUNNY_TEAM_NAMES } from '../data/teamNames';
 import { findTeamUsingName, rollTeamName } from '../logic/teamName';
 import { createPortal } from 'react-dom';
@@ -1827,10 +1827,12 @@ export const TeamController: React.FC = () => {
                 <div className="flex-1 flex flex-col items-center justify-center rounded-3xl bg-[#3B2430]/95 border-2 border-[#F6C76A] p-6 text-center gap-3">
                   <div className="text-4xl animate-pulse">⏳</div>
                   <h3 className="text-xl font-black text-[#F6C76A]">
-                    หลังประตู [{round.pollMineActiveRevealDoorKey || round.lastOpenedDoorKey || '-'}] มีอะไรนะ? ดูจอใหญ่!
+                    {isPollMineWaitMode(round)
+                      ? 'เลือกครบแล้วสินะ... ข้าจะเปิดละนะ~'
+                      : `หลังประตู [${round.pollMineActiveRevealDoorKey || round.lastOpenedDoorKey || '-'}] มีอะไรนะ? ดูจอใหญ่!`}
                   </h3>
                   <p className="text-sm text-[#FFF6EA] font-bold">
-                    ⏳ เดี๋ยวถึงตาทีมต่อไป...
+                    {isPollMineWaitMode(round) ? 'ลุ้นพร้อมกันบนจอใหญ่เลย' : '⏳ เดี๋ยวถึงตาทีมต่อไป...'}
                   </p>
                 </div>
               ) : isPollMineEliminated ? (

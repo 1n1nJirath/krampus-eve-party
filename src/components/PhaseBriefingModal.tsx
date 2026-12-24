@@ -1,6 +1,7 @@
 import React from 'react';
 import { Play } from 'lucide-react';
 import { RoundConfig } from '../types/game';
+import { getPollMineRuleText } from '../logic/pollMine';
 import { MANOR_ASSETS } from '../config/manorAssets';
 import { KRAMPUS_SPRITES } from '../utils/krampusSprites';
 import { Game4RulesOverlay } from './Game4RulesOverlay';
@@ -569,7 +570,7 @@ export const PhaseBriefingModal: React.FC<PhaseBriefingModalProps> = ({
               className="flex items-start gap-3.5 text-xl md:text-2xl xl:text-[1.68rem] font-bold text-[#FFF6EA] leading-snug whitespace-pre-line"
             >
               <span className="text-[#F6C76A] text-2xl xl:text-3xl shrink-0 mt-0.5">◆</span>
-              <span>{b}</span>
+              <span>{phaseKey.startsWith('POLL_MINE:') ? getPollMineRuleText(b, round) : b}</span>
             </div>
           ))}
         </div>

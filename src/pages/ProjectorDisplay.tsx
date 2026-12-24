@@ -62,7 +62,7 @@ import { MansionDoorDisplayCard } from '../components/MansionDoorCard';
 import { PollMineDoorRevealOverlay } from '../components/PollMineDoorRevealOverlay';
 import { Game1BottomMascotHud, Game1SummaryStage } from '../components/Game1TeamStageHud';
 import { URGENT_THRESHOLD_SEC } from '../logic/syncLogic';
-import { getPollMineTargetRange } from '../logic/pollMine';
+import { getPollMineTargetRange, isPollMineWaitMode } from '../logic/pollMine';
 import { ChronoWheel12 } from '../components/ChronoWheel12';
 import { ChronoBrutalEventSlotMachine } from '../components/ChronoBrutalEventSlotMachine';
 import { Game2CinemaDisplay } from '../components/Game2CinemaDisplay';
@@ -1340,6 +1340,9 @@ export const ProjectorDisplay: React.FC = () => {
             isSnakeSub && round.status === 'ACTIVE' && snakeIdx < snakeOrder.length
               ? snakeOrder[snakeIdx]
               : null;
+          // Wait mode: every team has picked and the doors are still closed
+          const isWaitingForReveal =
+            isPollMineWaitMode(round) && round.pollMineTurnPhase === 'AWAITING_NEXT_TURN';
 
           // Live Auction Leader
           let liveTopBid = 0;
@@ -1389,7 +1392,11 @@ export const ProjectorDisplay: React.FC = () => {
                     <div className="text-[11px] font-bold text-[#CDBFB0]">
                       คิว {Math.min(snakeIdx + 1, snakeOrder.length)}/{snakeOrder.length}
                     </div>
-                    {currentTurnTid ? (
+                    {isWaitingForReveal ? (
+                      <div className="font-manor-display font-bold text-lg md:text-2xl text-[#F6C76A]">
+                        เลือกครบแล้ว รอข้าเปิด~
+                      </div>
+                    ) : currentTurnTid ? (
                       <div className="font-manor-display font-bold text-lg md:text-2xl text-[#6EE7B7]">
                         ตาของ {getDisplayTeamLabel(teams[currentTurnTid])}
                       </div>
@@ -1630,7 +1637,7 @@ export const ProjectorDisplay: React.FC = () => {
             {/* Persistent 4-Team Full-Body Mascot Foreground HUD */}
             <Game1BottomMascotHud
               teams={teams}
-              activeTeamId={currentTurnTid}
+              activeTeamId={isWaitingForReveal ? null : currentTurnTid}
               eliminatedTeams={round.pollMineEliminatedTeams}
               compact
             />

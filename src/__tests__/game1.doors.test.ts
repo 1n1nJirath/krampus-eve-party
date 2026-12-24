@@ -213,13 +213,13 @@ describe('Suite 2: Game 1 — THE DOORS OF DOOM (Updated Rules)', () => {
     expect(batch.revealedCount).toBe(2);
     expect(state.round.choices[0].isOpened).toBe(true);
     expect(state.round.choices[11].isOpened).toBe(true);
-    expect(state.teams.team1.coins).toBe(1300); // +300 safe
+    expect(state.teams.team1.coins).toBe(1200); // +200 target
     expect(state.teams.team2.shields).toBe(2);  // -1 fireball
     expect(state.round.status).toBe('REVEALED');
 
     // Idempotency: calling revealAllGame1Doors again does not double-apply rewards
     revealAllGame1Doors(state, 3000);
-    expect(state.teams.team1.coins).toBe(1300);
+    expect(state.teams.team1.coins).toBe(1200);
     expect(state.teams.team2.shields).toBe(2);
   });
 });

@@ -6,6 +6,7 @@ import {
   TEAM_ORDER,
 } from '../data/initialData';
 import { calculateOfflineChronoScores } from './chronoLogic';
+import { getPollMineRuleText } from './pollMine';
 import {
   EightDoorsSubRound,
   GameStage,
@@ -394,7 +395,7 @@ export function getPlayerRulesForRound(round: RoundConfig): PlayerRulesSpec {
         title: 'ที่หนึ่งก็เป็นกับดักได้นะ~',
         goal: 'คราวนี้หาอันดับ 3 ถึง 7 ให้เจอ เจอบานไหน ข้าให้ 200 ฿ แถมไฟอีก 1 ดวง',
         howToPlay: [
-          'Team 4 ได้เปิดก่อน แล้วไล่ลงมาถึง Team 1 วนสองรอบ เจอครบ 5 บานก็จบเลย',
+          getPollMineRuleText('Team 4 ได้เปิดก่อน แล้วไล่ลงมาถึง Team 1 วนสองรอบ เจอครบ 5 บานก็จบเลย', round),
           'อันดับ 1 กับ 2 ข้าวางกับดักไว้แล้ว ตั้งแต่อันดับ 8 ลงไปก็ด้วย',
           'เงินกับคบเพลิงที่เหลือจากข้อแรก ใช้ต่อได้เลย',
         ],
@@ -408,8 +409,8 @@ export function getPlayerRulesForRound(round: RoundConfig): PlayerRulesSpec {
       goal: 'หา 5 คำตอบที่คนตอบเยอะที่สุดให้เจอ เจอบานไหน ข้าให้ 200 ฿ แถมไฟอีก 1 ดวง',
       howToPlay: [
         'ข้าใจดี แจกทีมละ 1,000 ฿ กับคบเพลิง 3 ดวงไว้ก่อน',
-        'Team 1 เปิดก่อน แล้วไล่ไปถึง Team 4 วนสองรอบ เจอครบ 5 บานก็จบเลย',
-        'เปิดปุ๊บ ข้าบอกเลยว่าอยู่อันดับไหน ลุ้นกันตรงนั้นแหละ~',
+        getPollMineRuleText('Team 1 เปิดก่อน แล้วไล่ไปถึง Team 4 วนสองรอบ เจอครบ 5 บานก็จบเลย', round),
+        getPollMineRuleText('เปิดปุ๊บรู้ปั๊บว่าอยู่อันดับไหน~', round),
       ],
       penalty:
         'เจอกับดัก ข้าดับไฟ 1 ดวง ถ้าเปิดโดนกับดักครบ 7 บาน ข้าริบทุกทีม ทีมละ 200 ฿ ส่วนใครไฟหมด ต้องจ่ายข้า 500 ฿ แลกไฟ 2 ดวง',

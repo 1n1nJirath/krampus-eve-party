@@ -10,7 +10,7 @@ import {
 import { EightDoorsSubRound, TeamId } from '../../types/game';
 import { SafeActionButton } from '../SafeActionButton';
 import { ShowDirectorBar } from './ShowDirectorBar';
-import { appendQ3MissedDoorLog, getPollMinePickBlockReason, Q3MissedDoorLogEntry } from '../../logic/pollMine';
+import { appendQ3MissedDoorLog, getPollMinePickBlockReason, isPollMineWaitMode, Q3MissedDoorLogEntry } from '../../logic/pollMine';
 
 interface Game1DoorsWorkspaceProps {
   onShowFeedback: (lines: string[]) => void;
@@ -43,8 +43,10 @@ export const Game1DoorsWorkspace: React.FC<Game1DoorsWorkspaceProps> = ({
     adjustCoins,
     adjustShields,
     bailoutNiceShield,
+    setGame1DoorRevealMode,
     saveGame1PresetEdits,
     resetGame1PresetsToDefault,
+    revealAllDoors,
     submitPollMinePick,
     setGame1TurnDuration,
   } = useGame();
@@ -99,6 +101,9 @@ export const Game1DoorsWorkspace: React.FC<Game1DoorsWorkspaceProps> = ({
   const openedTrapsCount = activeChoices.filter(
     (c) => c.isOpened && ((c.rank ?? 0) < safeMin || (c.rank ?? 0) > safeMax)
   ).length;
+  const isWaitMode = isPollMineWaitMode(round);
+  const pickedDoorKeys = new Set((round.snakeDraftPicks || []).map((p) => p.doorKey));
+  const isRevealModeLocked = pickedDoorKeys.size > 0;
   const questionNum = subRound === 'SUB3_POLARITY' ? 3 : subRound === 'SUB2_SNAKE_DRAFT' ? 2 : 1;
 
   const game1Presets = presets.filter((p) => p.gameStage === 'POLL_MINE');
@@ -478,7 +483,7 @@ export const Game1DoorsWorkspace: React.FC<Game1DoorsWorkspaceProps> = ({
                           key={c.key}
                           type="button"
                           showSpinner={false}
-                          disabled={Boolean(c.isOpened) || isLockedAwaiting}
+                          disabled={Boolean(c.isOpened) || isLockedAwaiting || (isWaitMode && pickedDoorKeys.has(c.key))}
                           onClick={() => submitPollMinePick(activeTurnTeamId, c.key)}
                           className={`relative py-1.5 rounded-lg font-mono font-black text-xs border transition ${
                             c.isOpened || isLockedAwaiting
@@ -554,7 +559,9 @@ export const Game1DoorsWorkspace: React.FC<Game1DoorsWorkspaceProps> = ({
             <div className="rounded-2xl bg-emerald-950/85 border-2 border-emerald-400 p-4 flex flex-wrap items-center justify-between gap-3 shadow-lg">
               <div>
                 <div className="text-sm font-black text-emerald-300">
-                  🚪 กำลังเฉลยประตู {round.pollMineActiveRevealDoorKey || round.lastOpenedDoorKey || ''} บนจอหลัก (หยุดเวลาชั่วคราว)
+                  {isWaitMode
+                    ? '🚪 เลือกครบทุกทีมแล้ว รอเปิดเฉลยพร้อมกัน'
+                    : `🚪 กำลังเฉลยประตู ${round.pollMineActiveRevealDoorKey || round.lastOpenedDoorKey || ''} บนจอหลัก (หยุดเวลาชั่วคราว)`}
                 </div>
                 <p className="text-xs text-slate-200 mt-0.5">
                   {round.pollMinePendingQuestionEnd
@@ -715,6 +722,69 @@ export const Game1DoorsWorkspace: React.FC<Game1DoorsWorkspaceProps> = ({
                   </span>
                 )}
               </div>
+
+              {/* Host-Selectable Reveal Mode ('instant' vs 'after_all') + Reveal All Button */}
+              {(subRound === 'SUB1_SURVIVAL' || subRound === 'SUB2_SNAKE_DRAFT') && (
+                <div className="rounded-xl bg-slate-950 border border-indigo-500/40 p-3 flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-xs font-black text-indigo-300">
+                      🎛️ โหมดการเฉลยประตู:
+                    </span>
+                    <div className="inline-flex rounded-xl bg-slate-900 border border-slate-700 p-0.5">
+                      <button
+                        type="button"
+                        disabled={isRevealModeLocked}
+                        onClick={() => setGame1DoorRevealMode('instant')}
+                        className={`disabled:cursor-not-allowed px-3 py-1 rounded-lg text-xs font-black flex items-center gap-1 transition cursor-pointer ${
+                          (round.doorRevealMode || 'instant') === 'instant'
+                            ? 'bg-amber-400 text-slate-950 shadow'
+                            : 'text-slate-300 hover:text-white'
+                        }`}
+                      >
+                        <Zap className="w-3.5 h-3.5" />
+                        <span>เฉลยทันทีที่เลือก (Instant)</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={isRevealModeLocked}
+                        onClick={() => setGame1DoorRevealMode('after_all')}
+                        className={`disabled:cursor-not-allowed px-3 py-1 rounded-lg text-xs font-black flex items-center gap-1 transition cursor-pointer ${
+                          round.doorRevealMode === 'after_all'
+                            ? 'bg-indigo-500 text-white shadow'
+                            : 'text-slate-300 hover:text-white'
+                        }`}
+                      >
+                        <Lock className="w-3.5 h-3.5" />
+                        <span>รอเลือกครบแล้วค่อยกดเฉลย (After All)</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {round.doorRevealMode === 'after_all' && (
+                    <SafeActionButton
+                      type="button"
+                      loadingText="กำลังเปิดเฉลยทั้งหมด..."
+                      disabled={
+                        round.status === 'REVEALED' ||
+                        !(round.snakeDraftPicks && round.snakeDraftPicks.length > 0)
+                      }
+                      onClick={() => {
+                        const res = revealAllDoors();
+                        if (res?.summary && res.summary.length > 0) {
+                          onShowFeedback(res.summary);
+                        }
+                      }}
+                      className="px-4 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-40 text-slate-950 font-black text-xs border-2 border-white shadow-lg flex items-center gap-1.5 cursor-pointer transition"
+                    >
+                      <Unlock className="w-3.5 h-3.5" />
+                      <span>
+                        เปิดเฉลยทั้งหมด (Reveal All •{' '}
+                        {(round.snakeDraftPicks || []).filter((p) => p.applied === false).length} บาน)
+                      </span>
+                    </SafeActionButton>
+                  )}
+                </div>
+              )}
 
               {/* Game 1 Fireballs (🔥 ลูกไฟ) & Offline Musical Chairs Spatial Seat-Assignment Matrix */}
               <div className="rounded-xl bg-slate-950 border border-amber-500/40 p-3 space-y-3">
@@ -1264,7 +1334,7 @@ export const Game1DoorsWorkspace: React.FC<Game1DoorsWorkspaceProps> = ({
                         key={c.key}
                         type="button"
                         showSpinner={false}
-                        disabled={Boolean(c.isOpened) || Boolean(getPollMinePickBlockReason(round))}
+                        disabled={Boolean(c.isOpened) || (isWaitMode && pickedDoorKeys.has(c.key)) || Boolean(getPollMinePickBlockReason(round))}
                         onClick={() => submitPollMinePick(activeTurnTeamId, c.key)}
                         className={`py-1.5 rounded-lg font-mono font-black text-xs border transition ${
                           c.isOpened

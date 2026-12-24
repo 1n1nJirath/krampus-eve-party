@@ -3175,24 +3175,24 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const undoTeamSnakePick = useCallback(
     (teamId: TeamId) => {
+      const now = getAuthoritativeNow();
       commitState((prev) => {
         const next = structuredClone(prev);
-        const ok = undoLastTeamSnakePick(next, teamId);
+        const ok = undoLastTeamSnakePick(next, teamId, now);
         return ok ? next : prev;
       });
     },
-    [commitState]
+    [commitState, getAuthoritativeNow]
   );
 
   const setGame1DoorRevealMode = useCallback(
     (mode: DoorRevealMode) => {
-      commitState((prev) => ({
-        ...prev,
-        round: {
-          ...prev.round,
-          doorRevealMode: mode,
-        },
-      }));
+      // The mode can't change once a door has been picked in this question
+      commitState((prev) =>
+        prev.round.snakeDraftPicks?.length
+          ? prev
+          : { ...prev, round: { ...prev.round, doorRevealMode: mode } }
+      );
     },
     [commitState]
   );
@@ -4223,7 +4223,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
             offlineChairsAwardedDelta: {},
             doorZoomPaused: false,
             questionPreviewOpen: false,
-            doorRevealMode: prev.round.doorRevealMode || 'instant',
+            doorRevealMode:
+              subRound === 'SUB3_POLARITY' ? 'instant' : prev.round.doorRevealMode || 'instant',
             cowardFreePick: false,
             subRound2LockedTeamId:
               subRound === 'SUB1_SURVIVAL'
