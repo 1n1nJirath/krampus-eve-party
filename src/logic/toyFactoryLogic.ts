@@ -6,6 +6,7 @@ import {
   ToyFactoryAssignment,
   ToyFactoryItem,
   ToyFactoryPhase,
+  ToyFactoryRevealSlot,
   ToyFactoryState,
 } from '../types/game';
 
@@ -18,7 +19,14 @@ export const BLACKOUT_DURATION_SEC = 20;
 export const GAME3_BLACKOUT_DURATION_MS = BLACKOUT_DURATION_SEC * 1000;
 export const GAME3_SECRET_TIME_CUT_MS = 10000;
 export const GAME3_BLACKOUT_LOCKOUT_SECONDS = 60;
-export const GAME3_MAX_REWARD = 800;
+export const GAME3_KRAMPUS_BLACKOUT_AT_SECONDS = 75;
+export const GAME3_BASE_REWARD = 600;
+export const GAME3_PERFECT_BONUS = 200;
+export const GAME3_MAX_REWARD = GAME3_BASE_REWARD + GAME3_PERFECT_BONUS;
+export const GAME3_PENALTY_PER_WRONG_SLOT = 50;
+export const GAME3_HOLDING_REWARD = 300;
+export const GAME3_MAX_WRONG_FOR_HOLDING_REWARD = 2;
+export const GAME3_MAX_WRONG_WITHOUT_CURSE = 3;
 export const GAME3_SABOTEUR_CO_SORT_REWARD = Math.floor(GAME3_MAX_REWARD * 0.5); // +400 ฿ (all-or-nothing 12/12)
 
 /**
@@ -179,8 +187,8 @@ export function applyToyDatasetSelection(
   next.round.timerRemainingMs = null;
   next.round.briefingOpen = false;
   next.round.title = `ห้อง 3 โรงงานของเล่น · รอบ ${tf.roundIndex}/${tf.pairings.length}`;
-  next.round.subtitle = `${ds.title} (${ds.direction})`;
-  next.round.questionText = `${ds.title} — ${ds.direction}`;
+  next.round.subtitle = ds.direction;
+  next.round.questionText = ds.title;
   return true;
 }
 
@@ -225,7 +233,7 @@ export function resolveToyFactoryTopicTimeout(
   if (!ok || !next.round.toyFactory) {
     return { applied: false, nextState: state };
   }
-  next.round.toyFactory.topicTimeoutMessage = `⏰ หมดเวลา — สุ่มเปิดกล่อง ${picked.boxIndex} ให้อัตโนมัติ`;
+  next.round.toyFactory.topicTimeoutMessage = `⏰ มัวแต่เลือก ข้าเปิดกล่อง ${picked.boxIndex} ให้เองเลยละกัน~`;
   return { applied: true, nextState: next };
 }
 
@@ -443,7 +451,21 @@ export function applyToyFactoryBlackout(
     return false;
   }
 
-  // Secret -10s cut, clamped so remaining time never drops below 60s
+  cutToyFactoryLights(next.round, tf, remainingMs, now);
+  tf.blackoutUsedByTeams = usedBy.includes(saboteurTeamId)
+    ? usedBy
+    : [...usedBy, saboteurTeamId];
+  tf.lastBlackoutTeamId = saboteurTeamId;
+  return true;
+}
+
+/** Hides the clock for 20s and secretly takes 10s, never leaving less than 60s. */
+function cutToyFactoryLights(
+  round: KrampusGameState['round'],
+  tf: ToyFactoryState,
+  remainingMs: number,
+  now: number
+): void {
   const minRemainingMs = GAME3_BLACKOUT_LOCKOUT_SECONDS * 1000;
   const newRemainingMs =
     remainingMs > minRemainingMs
@@ -451,33 +473,46 @@ export function applyToyFactoryBlackout(
       : remainingMs;
   const deductedMs = Math.max(0, remainingMs - newRemainingMs);
 
-  next.round.timerEndAt = now + newRemainingMs;
-  next.round.timerRemainingMs = newRemainingMs;
-  if (typeof next.round.timerStartedAt === 'number' && deductedMs > 0) {
-    next.round.timerStartedAt -= deductedMs;
+  round.timerEndAt = now + newRemainingMs;
+  round.timerRemainingMs = newRemainingMs;
+  if (typeof round.timerStartedAt === 'number' && deductedMs > 0) {
+    round.timerStartedAt -= deductedMs;
   }
-  next.round.isTimerRunning = true;
-
-  tf.blackoutUsedByTeams = usedBy.includes(saboteurTeamId)
-    ? usedBy
-    : [...usedBy, saboteurTeamId];
+  round.isTimerRunning = true;
   tf.blackoutEndAt = now + GAME3_BLACKOUT_DURATION_MS;
-  tf.lastBlackoutTeamId = saboteurTeamId;
+}
+
+/** When Krampus cuts the lights himself (epoch ms), or null when a team has or the clock is stopped. */
+export function getKrampusBlackoutAt(round: KrampusGameState['round']): number | null {
+  const tf = round.toyFactory;
+  if (round.gameStage !== 'QUIXORT' || !tf || tf.phase !== 'ACTION') return null;
+  if (round.status !== 'ACTIVE' || !round.isTimerRunning || !round.timerEndAt) return null;
+  if (tf.lastBlackoutTeamId || (tf.blackoutUsedByTeams || []).length > 0) return null;
+  return round.timerEndAt - GAME3_KRAMPUS_BLACKOUT_AT_SECONDS * 1000;
+}
+
+/** Krampus cuts the lights once when both saboteur teams were too busy sorting to do it. */
+export function applyKrampusBlackout(next: KrampusGameState, now: number): boolean {
+  const tf = next.round.toyFactory;
+  const dueAt = getKrampusBlackoutAt(next.round);
+  if (!tf || dueAt === null || now < dueAt) return false;
+  const remainingMs = (next.round.timerEndAt as number) - now;
+  if (remainingMs <= GAME3_BLACKOUT_LOCKOUT_SECONDS * 1000) return false;
+  cutToyFactoryLights(next.round, tf, remainingMs, now);
+  tf.lastBlackoutTeamId = 'KRAMPUS';
   return true;
 }
 
 /**
- * During the 12s Clock Blackout, mask the countdown timer as `??` on `/play`
- * for ALL teams except the triggering Saboteur team (`lastBlackoutTeamId`).
+ * During the Clock Blackout every phone shows `??`, including the team that triggered it:
+ * a visible clock would give away the secret time cut.
  */
 export function shouldMaskPlayClockForBlackout(
   round: KrampusGameState['round'],
-  teamId: TeamId | null | undefined,
   now: number
 ): boolean {
   if (round.gameStage !== 'QUIXORT' || !round.toyFactory) return false;
-  if (!isToyFactoryBlackoutActive(round.toyFactory, now)) return false;
-  return round.toyFactory.lastBlackoutTeamId !== teamId;
+  return isToyFactoryBlackoutActive(round.toyFactory, now);
 }
 
 /**
@@ -516,22 +551,98 @@ export function getToyFactoryTimerStage(
   return round.timerStartedAt ? 'PAUSED' : 'NOT_STARTED';
 }
 
+/** Seconds left to memorize; before the Host starts the clock, or while paused, what is left on it. */
+export function getToyFactoryPrepSeconds(round: KrampusGameState['round'], nowMs: number): number {
+  const prepEndsAt = round.toyFactory?.prepEndsAt;
+  const ms =
+    round.isTimerRunning && typeof prepEndsAt === 'number'
+      ? prepEndsAt - nowMs
+      : round.timerRemainingMs ?? 0;
+  return Math.max(0, Math.ceil(ms / 1000));
+}
+
+export interface ToyFactoryPayout {
+  sortingReward: number;
+  holdingReward: number;
+  isHoldingCursed: boolean;
+}
+
+export interface ToyFactoryRoundScore extends ToyFactoryPayout {
+  correctCount: number;
+  wrongCount: number;
+  /** Slots the Host has not marked yet; the round cannot be paid out until this is 0 */
+  unjudgedCount: number;
+  isPerfect: boolean;
+}
+
+/**
+ * Game 3 pay-out for a number of wrong slots. The sorting team gets 600 less 50 per wrong slot,
+ * plus a 200 bonus when nothing is wrong. The holding team is paid up to 2 wrong and never loses money.
+ */
+export function getToyFactoryPayout(wrongCount: number): ToyFactoryPayout {
+  return {
+    sortingReward:
+      wrongCount === 0
+        ? GAME3_MAX_REWARD
+        : Math.max(0, GAME3_BASE_REWARD - wrongCount * GAME3_PENALTY_PER_WRONG_SLOT),
+    holdingReward: wrongCount <= GAME3_MAX_WRONG_FOR_HOLDING_REWARD ? GAME3_HOLDING_REWARD : 0,
+    isHoldingCursed: wrongCount > GAME3_MAX_WRONG_WITHOUT_CURSE,
+  };
+}
+
+/** Counts the Host's marks. The pay-out is final only once `unjudgedCount` is 0. */
+export function getToyFactoryRoundScore(slots: ToyFactoryRevealSlot[]): ToyFactoryRoundScore {
+  const correctCount = slots.filter((s) => s.verdict === 'CORRECT').length;
+  const wrongCount = slots.filter((s) => s.verdict === 'WRONG').length;
+  const isPerfect = slots.length > 0 && correctCount === slots.length;
+  return {
+    correctCount,
+    wrongCount,
+    unjudgedCount: slots.length - correctCount - wrongCount,
+    isPerfect,
+    ...getToyFactoryPayout(wrongCount),
+  };
+}
+
+/** Opens every slot that is still closed. The Host still has to mark each one right or wrong. */
+export function revealRemainingToyFactorySlots(slots: ToyFactoryRevealSlot[]): ToyFactoryRevealSlot[] {
+  return slots.map((s) => ({ ...s, revealed: true }));
+}
+
+/** Clean state for a round; whatever the Host opened in the previous round is closed again. */
+export function createToyFactoryRound(tf: ToyFactoryState, roundIndex: number): ToyFactoryState {
+  return {
+    ...tf,
+    roundIndex,
+    selectedDatasetId: null,
+    categoryBoxIndex: null,
+    categoryRevealEndsAt: null,
+    phase: 'ROLE_ANNOUNCE',
+    prepEndsAt: null,
+    assignments: [],
+    blackoutUsedByTeams: [],
+    blackoutEndAt: null,
+    lastBlackoutTeamId: null,
+    saboteurSubmissions: {},
+    revealSlots: [],
+    mysterySpotlightActive: false,
+    game3CardsUnlocked: false,
+    imageZoomOpen: false,
+  };
+}
+
+/** Pays out the round once. Refuses while any slot is still unmarked. */
 export function applyToyFactoryFinalize(next: KrampusGameState): boolean {
   const tf = next.round.toyFactory;
-  if (!tf) return false;
+  if (!tf || next.round.rewardsApplied) return false;
   const currentPair = tf.pairings[tf.roundIndex - 1];
   if (!currentPair) return false;
-  const wrongCount = tf.revealSlots.filter((s) => s.verdict === 'WRONG').length;
-  const sortingTeam = next.teams[currentPair.sortingTeamId];
-  const holdingTeam = next.teams[currentPair.holdingTeamId];
+  const score = getToyFactoryRoundScore(tf.revealSlots);
+  if (tf.revealSlots.length === 0 || score.unjudgedCount > 0) return false;
 
-  if (wrongCount === 0) {
-    sortingTeam.coins += GAME3_MAX_REWARD;
-    holdingTeam.coins += 300;
-  } else {
-    sortingTeam.coins = Math.max(0, sortingTeam.coins - wrongCount * 100);
-    holdingTeam.toyFactoryCurse = true;
-  }
+  next.teams[currentPair.sortingTeamId].coins += score.sortingReward;
+  next.teams[currentPair.holdingTeamId].coins += score.holdingReward;
+  if (score.isHoldingCursed) next.teams[currentPair.holdingTeamId].toyFactoryCurse = true;
   applySaboteurCoSortRewards(next.teams, tf);
 
   tf.phase = 'ROUND_SUMMARY';

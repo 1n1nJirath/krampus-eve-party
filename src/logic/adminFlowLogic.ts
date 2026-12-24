@@ -6,6 +6,7 @@ import {
   TEAM_ORDER,
 } from '../data/initialData';
 import { calculateOfflineChronoScores } from './chronoLogic';
+import { getToyFactoryRoundScore } from './toyFactoryLogic';
 import {
   EightDoorsSubRound,
   GameStage,
@@ -457,16 +458,16 @@ export function getPlayerRulesForRound(round: RoundConfig): PlayerRulesSpec {
 
   if (round.gameStage === 'QUIXORT') {
     return {
-      badge: 'เกม 3 • โรงงานของเล่น',
-      title: 'The Toy Factory',
-      goal: 'เรียงลำดับข้อมูล 12 ชิ้นให้ถูกต้อง 0 ผิดพลาด!',
+      badge: 'ห้อง 3 · โรงงานของเล่น',
+      title: 'ของเล่นข้าปนกันหมดแล้ว~',
+      goal: 'เรียงของ 12 ชิ้นให้ถูกลำดับ ข้ามีให้ 600 ฿ ผิดช่องหนึ่งข้าหัก 50 ฿ ไม่ผิดเลย ข้าแถมให้อีก 200 ฿',
       howToPlay: [
-        '🎯 ทีมเล่นเลือกกล่องหมวด ➔ 🃏 ทีมถือตัวเลือกจำข้อมูล 60 วิ (มีตัวป่วน ? 2–3 ช่องที่เห็นแค่ตัวเลขลับ)',
-        '😈 ทีมแกล้งกด ⚙️ ดับไฟปิดตานาฬิกา (??) 20 วิ ได้ทีมละ 1 ครั้ง (ล็อกช่วง 60 วิสุดท้าย)',
-        '📱 ทีมแกล้งเรียง 12 ช่องในมือถือไปพร้อมกันได้ ถูกครบ 12/12 รับ +400 ฿ (ไม่ครบไม่ได้แต้ม ไม่โดนหัก)',
-        'เรียงถูกหมด: ทีมเล่น +800 ฿ / ทีมถือตัวเลือก +300 ฿',
+        '🧩 ทีมเรียง เลือกของขวัญมาหนึ่งกล่อง แล้วไปเรียงหน้าเวทีให้เสร็จก่อนหมดเวลา',
+        '🃏 ทีมถือคำตอบ มีเวลาจำ 60 วิ แล้วคอยบอกทีมเรียง ใบไหนเป็นตัวป่วน ข้าให้เห็นแค่ตัวเลข ชื่อต้องเดาเอาเอง~',
+        '😈 ทีมแกล้ง ดับไฟนาฬิกาได้ทีมละครั้ง แต่นาทีสุดท้ายข้าไม่ให้กดแล้ว ถ้าไม่มีใครดับ ข้าดับเอง~',
+        '📱 ทีมแกล้งแอบเรียงในมือถือไปด้วยได้ เห็นตัวเลือกเหมือนทีมถือคำตอบเลย ถูกครบ 12 ช่อง ข้าให้ 400 ฿ ผิดแม้แต่ช่องเดียวก็อด~',
       ],
-      penalty: 'เรียงผิดหัก -100 ฿/จุด + ทีมถือติดคำสาปโรงงาน (-1 ❤️ ในเกม 4)',
+      penalty: 'ทีมถือคำตอบไม่โดนหักเงิน ถ้าทีมเรียงผิดไม่เกิน 2 ช่อง ข้าให้ 300 ฿ แต่ถ้าผิดเกิน 3 ช่อง โดนข้าสาป เริ่มห้องสุดท้ายด้วยหัวใจแค่ 2 ดวง!',
     };
   }
 
@@ -657,13 +658,9 @@ export function computeTeamRoundCoinDelta(
     const tf = r.toyFactory;
     const pair = tf.pairings[tf.roundIndex - 1];
     if (!pair) return 0;
-    const wrongCount = tf.revealSlots.filter((s) => s.verdict === 'WRONG').length;
-    if (teamId === pair.sortingTeamId) {
-      return wrongCount === 0 ? 800 : -(wrongCount * 100);
-    }
-    if (teamId === pair.holdingTeamId) {
-      return wrongCount === 0 ? 300 : 0;
-    }
+    const score = getToyFactoryRoundScore(tf.revealSlots);
+    if (teamId === pair.sortingTeamId) return score.sortingReward;
+    if (teamId === pair.holdingTeamId) return score.holdingReward;
     return tf.saboteurSubmissions?.[teamId]?.rewardCoins ?? 0;
   }
 
