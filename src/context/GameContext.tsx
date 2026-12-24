@@ -186,6 +186,7 @@ import {
   enterGame4Part2StaircasePreview,
   generateHiddenStatementsMap,
   getDeathDiceReadiness,
+  getCoinsTradedForSteps,
   getPart2QuestionByIndex,
   MINIGAME_DURATION_SEC,
   openAmidakujiSummary,
@@ -1177,6 +1178,7 @@ interface GameContextValue {
 const GameContext = createContext<GameContextValue | null>(null);
 
 const PLAYER_ACTION_RETRY_MS = 2000;
+const ECONOMY_UNDO_BURST_MS = 3000;
 const SEND_FAILED_MESSAGE = 'คำตอบยังมาไม่ถึงข้า เช็กเน็ตแล้วลองกดใหม่อีกที';
 const STALE_ROUND_MESSAGE = 'ข้าไปข้ออื่นแล้ว รอแป๊บ เดี๋ยวข้าพาไปให้ทัน~';
 const PLAYER_ACTION_MAX_ATTEMPTS = 6;
@@ -1656,6 +1658,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       : []
   );
   const [undoCount, setUndoCount] = useState(() => hostUndoStackRef.current.length);
+  const lastEconomyEditAtRef = useRef(0);
   const [teamHeartbeats, setTeamHeartbeats] = useState<Partial<Record<TeamId, number>>>({});
 
   // Authoritative state commit (HOST only)
@@ -1677,7 +1680,13 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
           getAuthoritativeNow()
         )
       );
-      if (!options?.skipUndo && !(options?.debounceBroadcastMs && options.debounceBroadcastMs > 0)) {
+      // A burst of +/- clicks on money, torches, hearts or steps is one undo step of its own
+      const isEconomyEdit = Boolean(options?.debounceBroadcastMs);
+      const clickedAt = Date.now();
+      const isSameEditBurst =
+        isEconomyEdit && clickedAt - lastEconomyEditAtRef.current < ECONOMY_UNDO_BURST_MS;
+      lastEconomyEditAtRef.current = isEconomyEdit ? clickedAt : 0;
+      if (!options?.skipUndo && !isSameEditBurst) {
         hostUndoStackRef.current = pushHostUndoSnapshot(hostUndoStackRef.current, prev, 8);
         setUndoCount(hostUndoStackRef.current.length);
         savePersistedUndoSnapshot(prev, 5);
@@ -5184,7 +5193,11 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const lms = createInitialLastManState(prev.teams);
       const nextTeams = { ...prev.teams };
       TEAM_ORDER.forEach((tid) => {
-        nextTeams[tid] = { ...nextTeams[tid], isInKillingFloor: false };
+        nextTeams[tid] = {
+          ...nextTeams[tid],
+          isInKillingFloor: false,
+          coins: nextTeams[tid].coins + getCoinsTradedForSteps(prev, tid),
+        };
         restoreElfPower(nextTeams[tid], 4);
       });
       const modeBank = getQuestionsForMode(prev.gameMode || 'live');

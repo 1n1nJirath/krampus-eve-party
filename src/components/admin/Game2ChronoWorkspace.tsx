@@ -97,6 +97,7 @@ export const Game2ChronoWorkspace: React.FC<Game2ChronoWorkspaceProps> = ({
   const { round, presets, teams } = state;
   const [subTab, setSubTab] = useState<'LIVE' | 'EDIT'>('LIVE');
   const [manualOpen, setManualOpen] = useState(false);
+  const [isFixingChairs, setIsFixingChairs] = useState(false);
   const [nowMs, setNowMs] = useState(() => getAuthoritativeNow());
 
   useEffect(() => {
@@ -105,6 +106,12 @@ export const Game2ChronoWorkspace: React.FC<Game2ChronoWorkspaceProps> = ({
     const id = setInterval(() => setNowMs(getAuthoritativeNow()), 500);
     return () => clearInterval(id);
   }, [round.status, getAuthoritativeNow]);
+
+  // Phones show money from the chairs, so once it is paid the chairs only change through a recount
+  const isChairsLocked = Boolean(round.offlineChairsAwarded) && !isFixingChairs;
+  useEffect(() => {
+    if (!round.offlineChairsAwarded) setIsFixingChairs(false);
+  }, [round.offlineChairsAwarded]);
 
   const isOnAir = round.gameStage === 'TIMEJINX';
   const chronoSub = round.chronoSubRound || 'CHRONO_SUB1_CLASSIC';
@@ -873,7 +880,7 @@ export const Game2ChronoWorkspace: React.FC<Game2ChronoWorkspaceProps> = ({
                             <button
                               type="button"
                               onClick={clearAllOfflineChairs}
-                              disabled={totalChairPicks === 0}
+                              disabled={totalChairPicks === 0 || isChairsLocked}
                               className="px-3 py-1.5 rounded-xl bg-red-950/75 hover:bg-red-900 disabled:opacity-40 text-red-200 border border-red-500/60 text-xs font-black flex items-center gap-1 cursor-pointer transition"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
@@ -931,8 +938,9 @@ export const Game2ChronoWorkspace: React.FC<Game2ChronoWorkspaceProps> = ({
                                         <button
                                           key={tid}
                                           type="button"
+                                          disabled={isChairsLocked}
                                           onClick={() => toggleOfflineChairTeam(idx, tid)}
-                                          className={`py-1 rounded-lg font-mono font-black text-[11px] border cursor-pointer transition ${
+                                          className={`py-1 rounded-lg font-mono font-black text-[11px] border cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 transition ${
                                             active
                                               ? activeTeamPillCls[tid]
                                               : 'bg-slate-950 text-slate-300 border-slate-700 hover:border-amber-400/70 hover:text-white'
@@ -1002,6 +1010,11 @@ export const Game2ChronoWorkspace: React.FC<Game2ChronoWorkspaceProps> = ({
                                   type="button"
                                   loadingText="กำลังคำนวณใหม่..."
                                   onClick={() => {
+                                    if (!isFixingChairs) {
+                                      setIsFixingChairs(true);
+                                      return;
+                                    }
+                                    setIsFixingChairs(false);
                                     const res = calculateAndAwardOfflineChairs({ allowReaward: true });
                                     if (res?.summary && res.summary.length > 0) {
                                       onShowFeedback(res.summary);
@@ -1009,7 +1022,7 @@ export const Game2ChronoWorkspace: React.FC<Game2ChronoWorkspaceProps> = ({
                                   }}
                                   className="px-3 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs border border-white shadow cursor-pointer transition"
                                 >
-                                  ✏️ แก้ไขและคำนวณใหม่
+                                  {isFixingChairs ? '💰 คำนวณเงินใหม่ตามเก้าอี้นี้' : '✏️ แก้เก้าอี้'}
                                 </SafeActionButton>
                               )}
                             </div>

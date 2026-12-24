@@ -92,12 +92,15 @@ export const ChronoTacticalRevealBoard: React.FC<ChronoTacticalRevealBoardProps>
         ticket={(tid, i) => {
           const impact = netImpacts.find((entry) => entry.teamId === tid);
           const hits = impact?.netTraps ?? 0;
+          const isElfHelped = round.chronoEventEffects?.some(
+            (effect) => effect.type === 'ELF' && effect.teamId === tid
+          );
           return (
             <div
               className={`cn-ticket is-late ${hits > 0 ? 'is-hit' : ''}`}
               style={{ animationDelay: `${(resultsDelaySec + i * 0.14).toFixed(2)}s` }}
             >
-              <span>หักโล่แล้ว</span>
+              <span>{isElfHelped ? 'เอลฟ์โต้รับแทน 1 ลูก' : 'หักโล่แล้ว'}</span>
               <strong>{hits > 0 ? `โดน ${hits} ลูก` : 'ไม่โดนเลย'}</strong>
               <em>{impact?.handicapText}</em>
             </div>

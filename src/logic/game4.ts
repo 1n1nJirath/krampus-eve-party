@@ -665,6 +665,7 @@ export function enterGame4AutoMinigame(
   lms.elfBlockedTeamId = null;
   lms.poisonedChalices = [];
   lms.poisonConfirmedTeams = {};
+  lms.poisonSources = {};
   lms.chalicePicks = {};
   lms.splitStealPicks = {};
   lms.splitStealPredictions = {};
@@ -1186,6 +1187,12 @@ export function startGame4Part2Escape(
     lastMan: lms,
   };
   return next;
+}
+
+/** Coins each team traded for starting steps, so restarting game 4 can give them back. */
+export function getCoinsTradedForSteps(state: KrampusGameState, tid: TeamId): number {
+  const lms = state.round.lastMan;
+  return lms?.part2Initialized ? lms.startingStepBreakdown?.[tid]?.moneyBefore ?? 0 : 0;
 }
 
 /**

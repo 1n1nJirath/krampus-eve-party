@@ -625,7 +625,7 @@ export interface RoundConfig {
   chairAssignments?: Record<number, TeamId[]>;
   /** Tracks whether offline chair scores have been awarded for the current question */
   offlineChairsAwarded?: boolean;
-  /** Host-only snapshot of last awarded offline chair deltas per team so "แก้ไขและคำนวณใหม่" recalculates without double-awarding */
+  /** Host-only snapshot of last awarded offline chair deltas per team so "แก้เก้าอี้" recalculates without double-awarding */
   offlineChairsAwardedDelta?: Partial<Record<TeamId, number>>;
   /** Game 2.2: Non-repeating gacha animations already used in the current Game 2.2 round */
   chronoUsedAnimations?: ChronoGachaEffectId[];

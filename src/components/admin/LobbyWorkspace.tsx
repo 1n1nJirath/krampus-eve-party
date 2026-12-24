@@ -139,7 +139,13 @@ export const LobbyWorkspace: React.FC<LobbyWorkspaceProps> = ({
   let nextDisabled = false;
   let confirmWarning: string | null = null;
 
-  if (round.gameStage === 'LOBBY') {
+  if (state.showLeaderboardOverlay) {
+    // The money page covers the big screen, so closing it is always the next step
+    nextLabel = state.isEndOfGameLeaderboard
+      ? '🗺️ ปิดตารางคะแนน แล้วกลับแผนที่'
+      : '✖️ ปิดตารางคะแนน';
+    nextAction = closeLeaderboardAndReturnToMap;
+  } else if (round.gameStage === 'LOBBY') {
     if (isAuctionOver && !state.isProfileLocked) {
       nextLabel = '🔒 2. ล็อกรายชื่อแก๊ง';
       nextAction = () => setProfileLocked(true);

@@ -14,6 +14,7 @@ import {
   getPart2Statements,
   resolveGame4Part2Round,
   startGame4Part2Escape,
+  getCoinsTradedForSteps,
 } from '../logic/game4';
 import { sanitizeGameState } from '../logic/sanitizeState';
 import { MINIGAME_POSTER_SPECS } from '../components/manor/MinigamePosterIntro';
@@ -341,6 +342,32 @@ describe('Game 4 Part 2 Select / Don\'t Select (เลือกเฉพาะ�
     expect(evaluatePart2Selection(stMixed, false, [0, 1]).stepsClimbed).toBe(1);
     // Ghost selects [0, 2] => matches #0, skips #1, matches #2 => +3
     expect(evaluatePart2Selection(stMixed, true, [0, 2]).stepsClimbed).toBe(3);
+  });
+
+  it('remembers the coins traded for steps, so restarting game 4 can give them back', () => {
+    const base = makeGame4BaseState();
+    expect(getCoinsTradedForSteps(base, 'team1')).toBe(0);
+
+    const stairs = startGame4Part2Escape(base, DEFAULT_LAST_MAN_PART2_QUESTIONS[0], Date.now());
+    expect(stairs.teams.team1.coins).toBe(0);
+    expect(getCoinsTradedForSteps(sanitizeGameState(stairs), 'team1')).toBe(1450);
+    expect(getCoinsTradedForSteps(sanitizeGameState(stairs), 'team2')).toBe(900);
+  });
+
+  it('forgets old poisoned cups when the minigame is started again', () => {
+    const base = makeGame4BaseState();
+    const lms = base.round.lastMan!;
+    lms.activeMinigame = 'POISONED_WINE';
+    lms.teamStates.team3.inKillingFloor = true;
+    const poison = (state: KrampusGameState, chalice: number) => {
+      applyLmsMinigameAction(state, 'team1', { subType: 'POISON_SET', chalices: [chalice] });
+      return state;
+    };
+
+    const first = poison(enterGame4AutoMinigame(base), 1);
+    expect(first.round.lastMan!.poisonedChalices).toEqual([1]);
+    const again = poison(enterGame4AutoMinigame(first), 4);
+    expect(again.round.lastMan!.poisonedChalices).toEqual([4]);
   });
 
   it('resolves Part 2 round cleanly with NONE submission, timeout penalty, and Host write-once lock', () => {

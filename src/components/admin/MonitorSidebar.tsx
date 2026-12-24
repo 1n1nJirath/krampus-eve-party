@@ -31,7 +31,12 @@ import {
   getCombinedAmidakujiRungs,
 } from '../../logic/amidakuji';
 import { getDeterministicLockedParity } from '../../logic/chronoLogic';
-import { getPart2Statements, isTeamTwoChoiceRestricted } from '../../logic/game4';
+import {
+  getPart2EligibleIndices,
+  getPart2QuestionByIndex,
+  getPart2Statements,
+  isTeamTwoChoiceRestricted,
+} from '../../logic/game4';
 import { TeamId } from '../../types/game';
 import { CountdownTimer } from '../CountdownTimer';
 import { SafeActionButton } from '../SafeActionButton';
@@ -187,7 +192,9 @@ export const MonitorSidebar: React.FC = () => {
   const currentLmsP1Q = lms
     ? lmsP1List[(Math.max(1, lms.part1Round) - 1) % lmsP1List.length]
     : null;
-  const currentLmsP2Q = lms ? lmsP2List[lms.part2QuestionIndex % lmsP2List.length] : null;
+  const currentLmsP2Q = lms
+    ? getPart2QuestionByIndex(lmsP2List, lms.part2QuestionIndex, lms.part2QuestionOrder)
+    : null;
 
   // Game 3 Helpers
   const tf = round.toyFactory;
@@ -322,12 +329,17 @@ export const MonitorSidebar: React.FC = () => {
           lms.phase === 'PART2_REVEAL') &&
         currentLmsP2Q
       ) {
-        const correct = currentLmsP2Q.correctKey;
-        const wrong = correct === 'A' ? 'B' : 'A';
-        submitTeamAnswer('team1', correct, undefined, { force: true });
-        submitTeamAnswer('team2', correct, undefined, { force: true });
-        submitTeamAnswer('team3', correct, undefined, { force: true });
-        submitTeamAnswer('team4', wrong, undefined, { force: true });
+        // 3 correct, 1 all wrong
+        TEAM_ORDER.forEach((tid) => {
+          const eligible = getPart2EligibleIndices(!isTeamTwoChoiceRestricted(lms, tid));
+          const picks = getPart2Statements(currentLmsP2Q)
+            .filter((st) => eligible.includes(st.index))
+            .filter((st) => (st.isMatch ?? st.isTrue) === (tid !== 'team4'))
+            .map((st) => st.index);
+          submitTeamAnswer(tid, picks.length > 0 ? picks.join(',') : 'NONE', undefined, {
+            force: true,
+          });
+        });
         return;
       }
     }
@@ -496,7 +508,7 @@ export const MonitorSidebar: React.FC = () => {
                 }
                 className="py-1 rounded bg-emerald-800/80 hover:bg-emerald-700 text-emerald-100 text-[10px] font-bold"
               >
-                ✅ ติ๊กถูกทุกช่อง (5/5)
+                ✅ ติ๊กถูกทุกช่อง ({tf.revealSlots.length}/{tf.revealSlots.length})
               </button>
               <button
                 type="button"
@@ -1531,9 +1543,9 @@ export const MonitorSidebar: React.FC = () => {
                             </div>
                             <div className="space-y-1">
                               {getPart2Statements(currentLmsP2Q).map((stmt, idx) => {
-                                const hiddenIdx = lms.part2HiddenStatementByTeam?.[tid] ?? null;
-                                const isRestricted = isTeamTwoChoiceRestricted(lms, tid);
-                                if (isRestricted && hiddenIdx === idx) {
+                                // Same statements as the team's own phone, which are the ones scored
+                                const eligible = getPart2EligibleIndices(!isTeamTwoChoiceRestricted(lms, tid));
+                                if (!eligible.includes(idx as 0 | 1 | 2)) {
                                   return (
                                     <div
                                       key={idx}

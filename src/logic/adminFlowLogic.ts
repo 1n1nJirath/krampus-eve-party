@@ -963,7 +963,7 @@ export function applyOfflineChairRewardsToState(
     return {
       nextState: prev,
       entries: [],
-      summary: ['แจกคะแนนข้อนี้ไปแล้ว (กด "แก้ไขและคำนวณใหม่" หากต้องการปรับเปลี่ยน)'],
+      summary: ['แจกคะแนนข้อนี้ไปแล้ว (กด "แก้เก้าอี้" ถ้าอยากเปลี่ยน)'],
     };
   }
 
@@ -980,7 +980,7 @@ export function applyOfflineChairRewardsToState(
     team4: prev.teams.team4.coins,
   };
 
-  // If Host clicked "แก้ไขและคำนวณใหม่", revert previously awarded deltas for this question first
+  // If Host recounts the chairs, revert previously awarded deltas for this question first
   if (r.offlineChairsAwarded && options?.allowReaward && r.offlineChairsAwardedDelta) {
     for (const tid of TEAM_ORDER) {
       const oldDelta = r.offlineChairsAwardedDelta[tid] ?? 0;

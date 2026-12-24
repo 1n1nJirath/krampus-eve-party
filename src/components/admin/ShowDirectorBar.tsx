@@ -77,7 +77,7 @@ export const ShowDirectorBar: React.FC<ShowDirectorBarProps> = ({
   const confirmWarning = extraTimeBuyer
     ? `แก๊ง ${state.teams[extraTimeBuyer].number} ซื้อเวลาไว้และยังตอบอยู่`
     : extraTimeTeams.length > 0
-    ? 'ยังมีกลุ่มที่ซื้อเวลาได้'
+    ? 'ยังมีแก๊งที่ซื้อเวลาได้'
     : isElfIntro
     ? null
     : stageWarning;
@@ -284,7 +284,7 @@ export const ShowDirectorBar: React.FC<ShowDirectorBarProps> = ({
                   {getExtraTimePrice(state, tid) === 0 && ' (ฟรี)'}
                 </button>
               ))}
-              {extraTimeTeams.length === 0 && <span>ไม่มีกลุ่มที่ซื้อได้</span>}
+              {extraTimeTeams.length === 0 && <span>ไม่มีแก๊งที่ซื้อได้</span>}
             </>
           )}
         </div>
@@ -304,7 +304,7 @@ export const ShowDirectorBar: React.FC<ShowDirectorBarProps> = ({
             }`}
           >
             <span>{ph.done ? '✓' : `${idx + 1}.`}</span>
-            <span>{ph.label}</span>
+            <span>{ph.label.replace(/^\d+\.\s*/, '')}</span>
           </div>
         ))}
       </div>
