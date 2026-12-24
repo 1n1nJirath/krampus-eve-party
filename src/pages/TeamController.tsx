@@ -1,4 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { FUNNY_TEAM_NAMES } from '../data/teamNames';
+import { findTeamUsingName, rollTeamName } from '../logic/teamName';
 import { createPortal } from 'react-dom';
 import { GothicWineChalice } from '../components/GothicWineChalice';
 import {
@@ -537,6 +539,7 @@ export const TeamController: React.FC = () => {
   );
   const isAnyActionPending = teamPendingActions.length > 0;
   const pendingEditConfirmRef = useRef<boolean>(false);
+  const rolledNamesRef = useRef<string[]>([]);
 
   useEffect(() => {
     if (pendingEditConfirmRef.current && !pendingRegistration) {
@@ -562,6 +565,7 @@ export const TeamController: React.FC = () => {
         setIsEditingRegistration(false);
         return;
       }
+      if (findTeamUsingName(teams, regTeamName, regSlotId)) return;
       const finalName =
         regTeamName.trim() || `Team ${activeSlotTeam.number} (${activeSlotTeam.name.split(' ')[0]})`;
       const trimmedMembers = regTeamMembers
@@ -675,15 +679,9 @@ export const TeamController: React.FC = () => {
 
   if (needsRegistration) {
     const activeSlotTeam = teams[regSlotId];
+    const isRegNameTaken =
+      !state.isProfileLocked && Boolean(findTeamUsingName(teams, regTeamName, regSlotId));
     const iconOptions = ['🛡️', '🎄', '🪙', '❄️', '🦌', '⛄', '🎅', '🐐', '🔔', '🍪'];
-    const funnySampleNames = [
-      'แก๊งเด็กดื้อไม่กลัวแพะ',
-      'ซานต้าส่งมาป่วน',
-      'กวางเรนเดียร์สายดริฟต์',
-      'ผู้รอดชีวิตหอใน',
-      'ภาคีคุกกี้กล่องแดง',
-      'อัศวินโต้รุ่งส่งงาน',
-    ];
 
     const handlePickSlot = (tid: TeamId) => {
       setRegSlotId(tid);
@@ -874,9 +872,11 @@ export const TeamController: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => {
-                        const randomName =
-                          funnySampleNames[Math.floor(Math.random() * funnySampleNames.length)];
-                        setRegTeamName(randomName);
+                        const rolled = rolledNamesRef.current;
+                        const name = rollTeamName(FUNNY_TEAM_NAMES, teams, regSlotId, rolled);
+                        if (!name) return;
+                        rolledNamesRef.current = rolled.includes(name) ? [name] : [...rolled, name];
+                        setRegTeamName(name);
                       }}
                       className="px-3 py-1.5 rounded-full bg-[#F6C76A]/15 hover:bg-[#F6C76A]/25 text-[#F6C76A] ring-1 ring-[#F6C76A]/35 text-xs font-bold shrink-0 touch-manipulation"
                     >
@@ -887,12 +887,19 @@ export const TeamController: React.FC = () => {
                     id="reg-team-name"
                     type="text"
                     maxLength={32}
+                    aria-invalid={isRegNameTaken}
+                    aria-describedby={isRegNameTaken ? 'reg-team-name-taken' : undefined}
                     value={regTeamName}
                     onFocus={scrollFieldIntoViewOnMobile}
                     onChange={(e) => setRegTeamName(e.target.value)}
                     placeholder={`ชื่อของ Team ${activeSlotTeam.number}...`}
                     className="w-full min-h-[48px] px-4 py-3 rounded-2xl bg-[#181324] ring-1 ring-white/15 focus:ring-2 focus:ring-[#F6C76A] text-[#FFF6EA] placeholder:text-[#7A728A] font-bold text-base focus:outline-none touch-manipulation"
                   />
+                  {isRegNameTaken && (
+                    <p id="reg-team-name-taken" role="alert" className="text-xs font-bold text-[#FCA5A5]">
+                      ชื่อนี้มีทีมอื่นชิงไปแล้ว~ คิดชื่อใหม่มา
+                    </p>
+                  )}
                 </div>
 
                 {/* 2. Optional Slogan Field */}
@@ -1061,7 +1068,7 @@ export const TeamController: React.FC = () => {
             {!(state.isProfileLocked && activeSlotTeam.isRegistered) && (
               <button
                 type="submit"
-                disabled={isSubmittingReg || Boolean(pendingRegistration)}
+                disabled={isSubmittingReg || Boolean(pendingRegistration) || isRegNameTaken}
                 onClick={(e) => e.stopPropagation()}
                 className="w-full min-h-[54px] py-3.5 rounded-2xl bg-[#F6C76A] hover:brightness-105 active:scale-[0.99] disabled:opacity-60 disabled:cursor-not-allowed text-[#1E1629] font-manor-display font-bold text-lg shadow-[0_8px_24px_rgba(246,199,106,0.28)] flex items-center justify-center gap-2 transition touch-manipulation select-none"
               >
@@ -1194,7 +1201,7 @@ export const TeamController: React.FC = () => {
 
         {/* PERSISTENT LIVE TEAM RESOURCE BAR (`ทรัพยากรของทีม`) */}
         <div
-          aria-label="ทรัพยากรของทีม"
+          aria-label="ของที่ทีมเจ้ามี"
           className="border-t border-[#C89D54]/30 bg-[#120A10]/92 px-3 py-1.5"
         >
           <div className="max-w-lg mx-auto flex flex-wrap items-center justify-between gap-x-2.5 gap-y-1 text-xs font-black tabular-nums">
@@ -1294,7 +1301,7 @@ export const TeamController: React.FC = () => {
           <div className="rounded-2xl bg-amber-950/95 border-2 border-amber-400 p-3 text-xs text-amber-100 flex items-center justify-between gap-2 shadow-lg">
             <div className="flex items-center gap-2 font-bold">
               <AlertTriangle className="w-4 h-4 text-amber-300 shrink-0" />
-              <span>ยังไม่ได้รับข้อมูลจาก Host</span>
+              <span>ยังติดต่อแอดมินไม่ได้</span>
             </div>
             <button
               type="button"
@@ -1326,7 +1333,7 @@ export const TeamController: React.FC = () => {
             <div className="flex items-center gap-2 font-bold">
               <Loader2 className="w-4 h-4 animate-spin text-amber-300 shrink-0" />
               <span>
-                กำลังส่งคำสั่งถึง Host...
+                กำลังส่งไป รอแป๊บ...
                 {activeOtherPending.attempts >= 2
                   ? ` (ลองซ้ำครั้งที่ ${activeOtherPending.attempts})`
                   : ''}
@@ -1493,13 +1500,13 @@ export const TeamController: React.FC = () => {
                 </p>
               ) : !shouldShowQuestionOnPlayerScreen(round) ? (
                 <p className="font-manor-display text-sm md:text-base font-bold text-[#CDBFB0] leading-snug">
-                  ⏸️ เตรียมพร้อมรอสัญญาณเริ่มเกมจาก Host...
+                  ใจเย็น เดี๋ยวข้าเปิดโจทย์ให้...
                 </p>
               ) : (
                 <>
                   {round.status === 'IDLE' && round.questionPreviewOpen && (
                     <div className="mb-1.5 px-2.5 py-1 rounded-lg bg-[#F6C76A] text-[#2B2238] text-[11px] font-black inline-block">
-                      👁️ เปิดคำถาม — รอ Host กดเริ่มจับเวลา
+                      👁️ อ่านไปก่อน ข้ายังไม่จับเวลา~
                     </div>
                   )}
                   <p className="font-manor-display text-sm md:text-base font-bold text-[#FFF6EA] leading-snug">
@@ -1573,10 +1580,10 @@ export const TeamController: React.FC = () => {
                 <span>STANDBY MODE</span>
               </div>
               <h2 className="font-manor-display text-xl md:text-2xl font-bold text-[#352D45]">
-                รอ Host อธิบายกติกาและกดเริ่ม...
+                ฟังกติกาบนจอใหญ่ก่อนนะ
               </h2>
               <p className="text-sm font-semibold text-[#77718B]">
-                เมื่อ Host กดเปิดโจทย์และเริ่มจับเวลา ปุ่มส่งคำตอบจะปรากฏขึ้นบนหน้าจอนี้ทันที!
+                ข้าเริ่มเมื่อไหร่ ปุ่มตอบจะโผล่ตรงนี้เอง~
               </p>
             </div>
           )}
@@ -1730,26 +1737,26 @@ export const TeamController: React.FC = () => {
             </div>
             <div>
               <span className="px-3 py-1 rounded-full bg-red-600 text-white text-xs font-black uppercase tracking-widest">
-                FIREBALL OUT • ลูกไฟมอดดับ!
+                ไฟดับแล้ว~
               </span>
               <h3 className="text-2xl font-black text-white mt-2">
-                ลูกไฟประจำทีมหมดเกลี้ยง (0 🔥)
+                มืดเชียว... เหลือ 0 🔥
               </h3>
               <p className="text-sm text-red-200 mt-1">
-                ปุ่มเล่นเกมถูกล็อกชั่วคราว! ต้องจุดไฟคืนชีพ +2 ดวง (สามารถติดลบได้) เพื่อกลับเข้าเล่นต่อ
+                ไม่มีไฟก็เปิดประตูไม่ได้นะ จ่ายข้ามา แล้วเอาไป +2 ดวง เงินไม่พอก็ติดหนี้ข้าไว้ได้~
               </p>
             </div>
             <div className="px-4 py-2 rounded-xl bg-black/60 border border-red-500/40 text-xs font-mono text-amber-300">
-              ยอดเงินปัจจุบัน: {team.coins.toLocaleString()} ฿ → หลังแลก: {(team.coins - 500).toLocaleString()} ฿
+              ตอนนี้มี {team.coins.toLocaleString()} ฿ → จ่ายแล้วเหลือ {(team.coins - 500).toLocaleString()} ฿
             </div>
             <SafeActionButton
               type="button"
               disabled={isAnyActionPending}
-              loadingText="กำลังจุดไฟคืนชีพ..."
+              loadingText="กำลังจุดไฟ..."
               onClick={() => bailoutNiceShield(selectedTeamId)}
               className="w-full py-4 rounded-2xl bg-gradient-to-r from-amber-500 via-amber-400 to-amber-500 text-slate-950 font-black text-lg shadow-xl active:scale-95 transition flex items-center justify-center gap-2 disabled:opacity-60"
             >
-              🔥 จุดไฟคืนชีพ: แลก 500 ฿ รับ 2 🔥
+              🔥 จ่าย 500 ฿ แลก 2 🔥
             </SafeActionButton>
           </div>
         )}
@@ -1785,14 +1792,14 @@ export const TeamController: React.FC = () => {
                 <div className="flex-1 flex flex-col items-center justify-center rounded-3xl bg-amber-950/35 border-2 border-amber-400/60 p-6 text-center gap-2">
                   <Clock className="w-12 h-12 text-amber-300 mb-1 animate-pulse" />
                   <h3 className="text-xl font-extrabold text-amber-100">
-                    👁️ กำลังดูโจทย์ — รอ Host กดเริ่มจับเวลา
+                    👁️ อ่านโจทย์ไปก่อน ข้ายังไม่จับเวลา~
                   </h3>
                 </div>
               ) : (
                 <div className="flex-1 flex flex-col items-center justify-center rounded-3xl bg-red-950/40 border-2 border-red-600/60 p-6 text-center gap-2">
                   <Lock className="w-12 h-12 text-red-400 mb-1" />
                   <h3 className="text-xl font-extrabold text-white">
-                    {isRevealed ? 'เฉลยประตูครบแล้ว!' : 'ปิดรับคำตอบแล้ว!'}
+                    {isRevealed ? 'เปิดครบทุกบานแล้ว ดูจอใหญ่สิ!' : 'หมดเวลาตอบแล้ว!'}
                   </h3>
                   {isRevealed && Boolean(round.pollMineWinnerTeamIds?.length) && (
                     <div className="mt-2 px-4 py-1.5 rounded-full bg-[#F6C76A] text-[#120D0D] font-black text-sm">
@@ -1810,20 +1817,20 @@ export const TeamController: React.FC = () => {
                 <div className="flex-1 flex flex-col items-center justify-center rounded-3xl bg-[#3B2430]/95 border-2 border-[#F6C76A] p-6 text-center gap-3">
                   <div className="text-4xl">🔥💰</div>
                   <h3 className="text-xl font-black text-[#F6C76A]">
-                    กำลังสรุปไฟและเงินบนจอใหญ่
+                    ข้ากำลังนับเงินกับไฟของพวกเจ้าอยู่
                   </h3>
                   <p className="text-xs text-[#E6D8C6] font-bold">
-                    รอ Admin พาไปข้อถัดไปหรือกลับแผนที่ห้อง...
+                    ดูที่จอใหญ่ เดี๋ยวแอดมินพาไปต่อ~
                   </p>
                 </div>
               ) : round.pollMineTurnPhase === 'AWAITING_NEXT_TURN' || round.doorZoomPaused ? (
                 <div className="flex-1 flex flex-col items-center justify-center rounded-3xl bg-[#3B2430]/95 border-2 border-[#F6C76A] p-6 text-center gap-3">
                   <div className="text-4xl animate-pulse">⏳</div>
                   <h3 className="text-xl font-black text-[#F6C76A]">
-                    กำลังเฉลยประตู [{round.pollMineActiveRevealDoorKey || round.lastOpenedDoorKey || '-'}] บนจอใหญ่
+                    หลังประตู [{round.pollMineActiveRevealDoorKey || round.lastOpenedDoorKey || '-'}] มีอะไรนะ? ดูจอใหญ่!
                   </h3>
                   <p className="text-sm text-[#FFF6EA] font-bold">
-                    ⏳ รอ Admin กดให้ทีมถัดไป...
+                    ⏳ เดี๋ยวถึงตาทีมต่อไป...
                   </p>
                 </div>
               ) : isPollMineEliminated ? (
@@ -1841,13 +1848,13 @@ export const TeamController: React.FC = () => {
                   <div className="text-4xl animate-pulse">⏳</div>
                   <h3 className="text-xl font-black text-amber-300">
                     {currentTurnTid
-                      ? `รอคิวของ ${teams[currentTurnTid].icon} ${getDisplayTeamLabel(teams[currentTurnTid], currentTurnTid)}`
-                      : 'จบรอบนี้แล้ว!'}
+                      ? `ตอนนี้ตาของ ${teams[currentTurnTid].icon} ${getDisplayTeamLabel(teams[currentTurnTid], currentTurnTid)}`
+                      : 'จบข้อนี้แล้ว!'}
                   </h3>
                   <p className="text-xs text-slate-300 font-bold">
                     {subRound === 'SUB3_POLARITY'
                       ? `รอบตัดสิน ไล่จาก #12 ลงไป • เป้าหมายถัดไป: #${expectedQ3Rank}`
-                      : `คิวที่ ${Math.min(snakeIdx + 1, snakeOrder.length)}/${snakeOrder.length} • เป้าหมาย: #${safeMin}–#${safeMax} (+200 ฿, +1 🔥)`}
+                      : `คิวที่ ${Math.min(snakeIdx + 1, snakeOrder.length)}/${snakeOrder.length} · ตามหา #${safeMin}–#${safeMax} (+200 ฿, +1 🔥)`}
                   </p>
                 </div>
               ) : (
@@ -1855,16 +1862,16 @@ export const TeamController: React.FC = () => {
                 <div className="rounded-xl bg-emerald-950/70 border-2 border-emerald-400 px-3 py-2 text-center text-xs font-black text-emerald-200">
                   {subRound === 'SUB3_POLARITY'
                     ? `🎯 ตาคุณเลือกแล้ว! — เปิดประตู #${expectedQ3Rank} (+100 ฿ / ผิด -1 🔥 และปิดประตูกลับ)`
-                    : `🎯 ตาคุณเลือกแล้ว! (คิว ${snakeIdx + 1}/${snakeOrder.length}) — หา #${safeMin}–#${safeMax} (+200 ฿, +1 🔥 / พลาด -1 🔥)`}
+                    : `🎯 ตาพวกเจ้าแล้ว! (คิว ${snakeIdx + 1}/${snakeOrder.length}) หา #${safeMin}–#${safeMax} (+200 ฿, +1 🔥 / เจอกับดัก -1 🔥)`}
                 </div>
                 {round.doorZoomPaused ? (
                   <div className="rounded-2xl bg-[#3B2430] ring-2 ring-[#F6C76A] p-6 text-center space-y-2 my-auto">
                     <div className="text-3xl">🔍</div>
                     <div className="font-manor-display text-lg font-bold text-[#F6C76A]">
-                      กำลังซูมดูเฉลยประตู [{round.lastOpenedDoorKey}] บนจอใหญ่
+                      หลังประตู [{round.lastOpenedDoorKey}] มีอะไรนะ? ดูจอใหญ่!
                     </div>
                     <p className="text-xs text-[#CDBFB0] font-bold">
-                      รอ Admin กด "กลุ่มถัดไป" เพื่อเปิดให้ทีมถัดไปเลือกตอบ...
+                      เดี๋ยวถึงตาทีมต่อไป...
                     </p>
                   </div>
                 ) : (
@@ -1891,10 +1898,10 @@ export const TeamController: React.FC = () => {
                         isPickedLocked={Boolean(pickedInBatch)}
                         pickedByLabel={
                           pickedInBatch
-                            ? `เลือกแล้ว (Team ${teams[pickedInBatch.teamId]?.number || ''})`
+                            ? `โดนเลือกแล้ว (Team ${teams[pickedInBatch.teamId]?.number || ''})`
                             : undefined
                         }
-                        selectedBadgeText={isSelected ? '🚪 เลือกบานนี้' : undefined}
+                        selectedBadgeText={isSelected ? '🚪 บานนี้แหละ' : undefined}
                         selectedVariant="GOLD"
                         hideDoorKey={subRound === 'SUB3_POLARITY'}
                         onClick={() => {
@@ -1913,14 +1920,14 @@ export const TeamController: React.FC = () => {
                     <div className="max-w-sm w-full rounded-3xl bg-[#3B2430] text-[#FFF6EA] ring-2 ring-[#F6C76A] p-6 text-center space-y-4 shadow-2xl">
                       <div className="text-4xl">🚪</div>
                       <h3 className="font-manor-display text-2xl font-bold text-[#F6C76A]">
-                        ยืนยันเปิดประตูไหม?
+                        แน่ใจนะ?
                       </h3>
                       <p className="text-sm font-bold text-[#FFF6EA]">
-                        คุณต้องการเปิดประตู{' '}
+                        หลังประตู{' '}
                         <span className="px-2.5 py-0.5 rounded-lg bg-[#2B2238] text-[#F6C76A] font-mono font-black ring-1 ring-[#F6C76A]/60">
                           {confirmDoorKey}
                         </span>{' '}
-                        ใช่หรือไม่?
+                        อาจเป็นกับดักของข้าก็ได้~
                       </p>
                       <div className="grid grid-cols-2 gap-3 pt-1">
                         <button
@@ -1931,7 +1938,7 @@ export const TeamController: React.FC = () => {
                           }}
                           className="min-h-[48px] py-3 rounded-xl bg-[#2B2238] ring-1 ring-[#4A3D5E] font-black text-sm text-[#CDBFB0]"
                         >
-                          เลือกใหม่ (ไม่)
+                          เปลี่ยนใจ
                         </button>
                         <button
                           type="button"
@@ -1945,7 +1952,7 @@ export const TeamController: React.FC = () => {
                           }}
                           className="min-h-[48px] py-3 rounded-xl bg-[#F6C76A] font-black text-sm text-[#2B2238]"
                         >
-                          ยืนยันเปิดประตู (ใช่)
+                          เปิดเลย!
                         </button>
                       </div>
                     </div>

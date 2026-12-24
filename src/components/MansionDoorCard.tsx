@@ -270,7 +270,7 @@ export const MansionDoorDisplayCard: React.FC<MansionDoorDisplayProps> = ({
               </div>
             ) : isFullReveal ? (
               <span className="relative z-10 mt-auto text-[10px] font-bold text-[#CDBFB0]/60 whitespace-nowrap">
-                ไม่มีทีมเปิด
+                ไม่มีใครกล้าเปิด
               </span>
             ) : null}
 

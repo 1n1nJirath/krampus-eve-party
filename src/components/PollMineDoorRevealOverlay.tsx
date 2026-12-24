@@ -79,7 +79,7 @@ export const PollMineDoorRevealOverlay: React.FC<PollMineDoorRevealOverlayProps>
       : typeof doorObj?.rank === 'number' && doorObj.rank > 0
       ? doorObj.rank
       : null;
-  const doorTitle = outcome.doorKey ? `เปิดประตู ${outcome.doorKey}` : 'หมดเวลา!';
+  const doorTitle = outcome.doorKey ? `เปิดประตู ${outcome.doorKey}` : 'ช้าไปแล้ว!';
   const isCorrect = outcome.isCorrect;
 
   return (
@@ -114,7 +114,7 @@ export const PollMineDoorRevealOverlay: React.FC<PollMineDoorRevealOverlayProps>
         </div>
         {outcome.isTimeout && (
           <div className="px-4 py-1 rounded-full bg-amber-500/20 border border-amber-400/60 text-amber-200 font-bold text-sm whitespace-nowrap">
-            ⏰ หมดเวลา — สุ่มเปิดให้อัตโนมัติ
+            ⏰ มัวแต่คิด ข้าเปิดให้เองเลยละกัน~
           </div>
         )}
 
@@ -238,8 +238,8 @@ export const PollMineDoorRevealOverlay: React.FC<PollMineDoorRevealOverlayProps>
                   ? `✅ ถูกลำดับ! · #${displayRank ?? ''} · +${outcome.coinDelta} ฿`
                   : '❌ ผิดลำดับ! · -1 🔥 (ประตูปิดกลับ)'
                 : isCorrect
-                ? '✅ ถูกเป้าหมาย · +200 ฿ · +1 🔥'
-                : '❌ กับดัก · -1 🔥'}
+                ? '✅ ชิ เจอจนได้! · +200 ฿ · +1 🔥'
+                : '❌ ติดกับข้าแล้ว~ · -1 🔥'}
             </div>
 
             {outcome.eliminated && (
@@ -249,12 +249,12 @@ export const PollMineDoorRevealOverlay: React.FC<PollMineDoorRevealOverlayProps>
             )}
             {outcome.revived && (
               <div className="px-5 py-1.5 rounded-full bg-amber-500 text-[#120D0D] font-black text-base md:text-lg whitespace-nowrap shadow-lg">
-                🔥 คบเพลิงหมด! บังคับกู้ชีพ -500 ฿ ➔ +2 🔥
+                🔥 ไฟหมดแล้ว! ข้าขอ -500 ฿ แลก +2 🔥
               </div>
             )}
             {outcome.allTrapsTriggered && (
               <div className="px-5 py-1.5 rounded-full bg-rose-600 text-white font-black text-base md:text-lg whitespace-nowrap shadow-lg">
-                💥 หลบกับดักหมดทั้ง 7 บาน! หัก -200 ฿ ทุกทีม!
+                💥 โดนกับดักครบ 7 บาน! ข้าริบทุกทีม -200 ฿
               </div>
             )}
           </div>

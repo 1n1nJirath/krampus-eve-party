@@ -1295,7 +1295,7 @@ export const ProjectorDisplay: React.FC = () => {
             >
               {round.status === 'IDLE' && round.questionPreviewOpen && (
                 <div className="inline-flex items-center gap-2 rounded-full bg-[#F6C76A] text-[#2B2238] font-mono font-black px-4 py-1 text-xs md:text-sm mb-2 mr-2">
-                  <span>👁️ เปิดคำถาม (ยังไม่เริ่มจับเวลา)</span>
+                  <span>👁️ อ่านโจทย์ไปก่อน ข้ายังไม่จับเวลา~</span>
                 </div>
               )}
               {round.subtitle && (
@@ -1364,7 +1364,7 @@ export const ProjectorDisplay: React.FC = () => {
                   </span>
                   {round.status === 'IDLE' && round.questionPreviewOpen && (
                     <span className="px-3 py-0.5 rounded-full bg-[#F6C76A] text-[#2B2238] font-mono font-black text-xs">
-                      👁️ เปิดโจทย์แล้ว • รอ Admin กดเริ่มจับเวลา
+                      👁️ อ่านโจทย์ไปก่อน ข้ายังไม่จับเวลา~
                     </span>
                   )}
                 </div>
@@ -1377,8 +1377,8 @@ export const ProjectorDisplay: React.FC = () => {
                 )}
                 <p className="text-xs md:text-base font-bold text-[#E6D8C6]">
                   {round.pollMineTrapExhausted
-                    ? '💥 หลบคำตอบหมด! (เปิดครบ 7 กับดัก ➔ ทุกทีม -200 ฿)'
-                    : `หา 5 เป้าหมาย (#${safeMin}–#${safeMax}) +200 ฿, +1 🔥 · พลาด -1 🔥 · คิดตาละ ${round.durationSeconds} วิ`}
+                    ? '💥 โดนกับดักครบ 7 บาน! ข้าริบทุกทีม -200 ฿'
+                    : `หาให้เจอ 5 บาน (#${safeMin}–#${safeMax}) +200 ฿, +1 🔥 · เจอกับดัก -1 🔥 · ข้าให้คิดตาละ ${round.durationSeconds} วิ`}
                 </p>
               </div>
 
@@ -1394,11 +1394,11 @@ export const ProjectorDisplay: React.FC = () => {
                       </div>
                     ) : round.status === 'IDLE' ? (
                       <div className="font-manor-display font-bold text-base text-[#F6C76A]">
-                        รอเริ่มคิวแรก...
+                        ใครจะเปิดก่อนนะ~
                       </div>
                     ) : (
                       <div className="font-manor-display font-bold text-base text-[#F6C76A]">
-                        ✅ จบข้อนี้แล้ว
+                        ✅ จบข้อแล้ว
                       </div>
                     )}
                   </div>

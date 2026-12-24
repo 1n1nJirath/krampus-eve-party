@@ -535,10 +535,10 @@ export function applyPollMinePick(
     deltaTorches,
     revived,
     message: isSafe
-      ? `✅ ถูกเป้าหมาย (+200 ฿, +1 🔥)`
+      ? `✅ ชิ เจอจนได้! (+200 ฿, +1 🔥)`
       : revived
-      ? `❌ พลาด/กับดัก (-1 🔥) ➔ กู้ชีพ -500 ฿ (+2 🔥)`
-      : `❌ พลาด/กับดัก (-1 🔥)`,
+      ? `❌ ติดกับข้าแล้ว~ (-1 🔥) ➔ จ่ายข้า -500 ฿ แลก (+2 🔥)`
+      : `❌ ติดกับข้าแล้ว~ (-1 🔥)`,
   };
 
   // Count opened targets & traps

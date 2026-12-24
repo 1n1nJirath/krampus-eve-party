@@ -15,6 +15,7 @@ import {
   TeamMember,
   ToyFactoryDataset,
 } from '../types/game';
+import { findTeamUsingName } from './teamName';
 import {
   compactMembersForWire,
   hydrateMembersFromWire,
@@ -424,6 +425,10 @@ export function applyPlayerAction(
         break;
       }
       const incomingName = typeof payload.name === 'string' ? payload.name.trim() : '';
+      if (findTeamUsingName(next.teams, incomingName || currentTeam.name, teamId)) {
+        rejectReason = 'TEAM_NAME_TAKEN';
+        break;
+      }
       const incomingIcon = typeof payload.icon === 'string' ? payload.icon : '';
       const incomingMembers = Array.isArray(payload.members)
         ? (payload.members as TeamMember[]).map((m, idx) => ({

@@ -1923,6 +1923,9 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       } else if (payload.reason === 'PROFILE_LOCKED') {
         setActionSyncError('ชื่อทีมและรายชื่อสมาชิกถูกล็อกแล้วเนื่องจากเกมเริ่มแล้ว');
         triggerHaptic('ERROR');
+      } else if (payload.reason === 'TEAM_NAME_TAKEN') {
+        setActionSyncError('ชื่อนี้มีทีมอื่นชิงไปแล้ว~ คิดชื่อใหม่มา');
+        triggerHaptic('ERROR');
       } else if (payload.reason === 'ROUND_NOT_ACTIVE') {
         setActionSyncError('ยังไม่เปิดให้ส่งคำตอบในจังหวะนี้ กรุณารอ Host กดเริ่มจับเวลา');
         triggerHaptic('ERROR');
@@ -4139,7 +4142,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
 
         const subtitles: Record<EightDoorsSubRound, string> = {
-          SUB1_SURVIVAL: `ข้อที่ 1 (Top 5): หาประตู #1–#5 (+200 ฿, +1 🔥) • พลาด -1 🔥 • เปิดครบ 7 กับดัก โดน -200 ฿ ทุกทีม!`,
+          SUB1_SURVIVAL: `หาอันดับ #1–#5 ให้เจอ +200 ฿, +1 🔥 · เจอกับดัก -1 🔥 · โดนครบ 7 บาน ทุกทีม -200 ฿`,
           SUB2_SNAKE_DRAFT: `ข้อที่ 2 (Middle 5): หาประตู #3–#7 (+200 ฿, +1 🔥) • #1–#2 และ #8–#12 คือกับดัก!`,
           SUB2_AUCTION: `ด่านย่อยที่ 2 (รอบ 2.${iter} ประมูลชิงสิทธิ์): บิดเพิ่มทีละ 50 ฿ เพื่อเปิดประตูอันดับ ${safeMin}-${safeMax} (+700 ฿)`,
           SUB2_DOOR_AND_BET: `ด่านย่อยที่ 2 (รอบ 2.${iter} เลือกประตู & แทงข้าง)`,
