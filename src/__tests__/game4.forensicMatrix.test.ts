@@ -165,7 +165,7 @@ describe('Game 4 Forensic Matrix (RTDB Round-Trip, Spoilers, Poisoned Wine, Race
       })
     );
     expect(p2ClueHtml).toContain('ก่อนออกวิ่ง');
-    expect(p2ClueHtml).toContain('จุดเริ่มของแต่ละทีม');
+    expect(p2ClueHtml).toContain('จุดเริ่มของแต่ละแก๊ง');
 
     p2State.round.lastMan!.phase = 'PART2_QUESTION';
     const rtdbP2Q = simulateRtdbRoundTrip(p2State);
@@ -496,7 +496,7 @@ describe('Game 4 Forensic Matrix (RTDB Round-Trip, Spoilers, Poisoned Wine, Race
     // Rules modal returns explicit 2/3/4-team Split or Steal rules
     const rules = getPlayerRulesForRound(sTwoSteal.round);
     expect(rules.title).toContain('แบ่ง หรือ แย่ง');
-    expect(rules.howToPlay.join(' ')).toContain('2 ทีมขึ้นไป');
+    expect(rules.howToPlay.join(' ')).toContain('2 แก๊งขึ้นไป');
   });
 
   it('Case 6: Authoritative server-clock timer preserves timerEndAt/isTimerRunning over RTDB even under +/- 5min device clock skew', () => {
@@ -542,8 +542,8 @@ describe('Game 4 Forensic Matrix (RTDB Round-Trip, Spoilers, Poisoned Wine, Race
         teamIdsByChalice: { 1: [], 2: ['team1'], 3: [], 4: [] },
       })
     );
-    expect(hiddenHtml).not.toContain('Team 1');
-    expect(hiddenHtml).toContain('ดื่มไปแล้ว 1 ทีม');
+    expect(hiddenHtml).not.toContain('แก๊ง 1');
+    expect(hiddenHtml).toContain('ดื่มไปแล้ว 1 แก๊ง');
 
     // Krampus speed: +1.5 in R1-3 (idx 0..2, steps <= 12), +2.0 in R4+ (idx >= 3) or living step > 12
     expect(getDefaultPart2KrampusSpeed(0, base.round.lastMan!.teamStates)).toBe(1.5);
@@ -646,10 +646,10 @@ describe('Game 4 Forensic Matrix (RTDB Round-Trip, Spoilers, Poisoned Wine, Race
       })
     );
     expect(summaryHtml).toContain('ใครเจออะไรบ้างน้า~');
-    expect(summaryHtml).toContain('Team 1');
-    expect(summaryHtml).toContain('Team 2');
-    expect(summaryHtml).toContain('Team 3');
-    expect(summaryHtml).toContain('Team 4');
+    expect(summaryHtml).toContain('แก๊ง 1');
+    expect(summaryHtml).toContain('แก๊ง 2');
+    expect(summaryHtml).toContain('แก๊ง 3');
+    expect(summaryHtml).toContain('แก๊ง 4');
     expect(summaryHtml).toContain('เริ่มเส้น 1');
     expect(summaryHtml).toContain('เริ่มเส้น 4');
   });
@@ -795,7 +795,7 @@ describe('Game 4 Forensic Matrix (RTDB Round-Trip, Spoilers, Poisoned Wine, Race
       })
     );
     expect(introHtml).toContain('ก่อนออกวิ่ง');
-    expect(introHtml).toContain('จุดเริ่มของแต่ละทีม');
+    expect(introHtml).toContain('จุดเริ่มของแต่ละแก๊ง');
     expect(introHtml).toContain('ข้าจะไล่ตามไปทุกขั้นเลย~');
     expect(introHtml).toContain('ขั้น 5');
     expect(introHtml).toContain('ขั้น 4');

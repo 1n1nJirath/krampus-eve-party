@@ -174,7 +174,7 @@ export const Game4LmsWorkspace: React.FC<Game4LmsWorkspaceProps> = ({ onGoToFina
                 พร้อมเริ่มเกมที่ 4: The Last Man Standing (ตัดสินแชมป์ค่าย)
               </div>
               <p className="text-xs text-slate-300 mt-1">
-                กดเพื่อเปิดประกาศ Krampus Twist และแจกหัวใจ 4 ดวงให้ทุกทีม (เริ่มต้นในโหมด 🟡 STANDBY)
+                กดเพื่อเปิดประกาศ Krampus Twist และแจกหัวใจ 4 ดวงให้ทุกแก๊ง (เริ่มต้นในโหมด 🟡 STANDBY)
               </p>
             </div>
             <SafeActionButton
@@ -290,7 +290,7 @@ export const Game4LmsWorkspace: React.FC<Game4LmsWorkspaceProps> = ({ onGoToFina
                   label: isTriviaLive ? '3. ⏸️ ล็อกคำตอบรอบนี้' : '3. ✨ เฉลย & จับคู่มินิเกม',
                   sublabel: isTriviaLive
                     ? 'ปิดรับคำตอบก่อนกดเฉลย'
-                    : 'ตัดสินผู้รอด / เลือกมินิเกมอัตโนมัติตามจำนวนทีม',
+                    : 'ตัดสินผู้รอด / เลือกมินิเกมอัตโนมัติตามจำนวนแก๊ง',
                   onClick: isTriviaLive ? lockRound : revealLastManPart1Trivia,
                 };
               }
@@ -317,8 +317,8 @@ export const Game4LmsWorkspace: React.FC<Game4LmsWorkspaceProps> = ({ onGoToFina
               }
               if (lms.phase === 'PART1_TRIVIA_REVEAL' && !lms.activeMinigame) {
                 return {
-                  label: '3. 🎉 รอดยกห้อง (+100 ฿ ทุกทีม)',
-                  sublabel: 'ไม่มีทีมตกลานประหาร • กด Step 4 ไปต่อได้เลย',
+                  label: '3. 🎉 รอดยกห้อง (+100 ฿ ทุกแก๊ง)',
+                  sublabel: 'ไม่มีแก๊งตกลานประหาร • กด Step 4 ไปต่อได้เลย',
                   disabled: true,
                   onClick: () => {},
                 };
@@ -454,7 +454,7 @@ export const Game4LmsWorkspace: React.FC<Game4LmsWorkspaceProps> = ({ onGoToFina
                     round.isTimerRunning !== false &&
                     missingTrivia > 0
                   ) {
-                    p1ConfirmWarning = `เหลืออีก ${missingTrivia} ทีมยังไม่ส่งคำตอบ`;
+                    p1ConfirmWarning = `เหลืออีก ${missingTrivia} แก๊งยังไม่ส่งคำตอบ`;
                   } else if (
                     lms.phase === 'PART1_MINIGAME' &&
                     !isDeathDiceActive &&
@@ -465,7 +465,7 @@ export const Game4LmsWorkspace: React.FC<Game4LmsWorkspaceProps> = ({ onGoToFina
 
                   const p1StatusBadge =
                     isDeathDiceActive && diceReadiness
-                      ? `ทีมบนลานทอยแล้ว ${diceReadiness.rolledKfTeams.length}/${diceReadiness.kfTeams.length} · ทีมนอกลานโหวตแล้ว ${diceReadiness.votedSpectatorTeams.length}/${diceReadiness.spectatorTeams.length}`
+                      ? `แก๊งบนลานทอยแล้ว ${diceReadiness.rolledKfTeams.length}/${diceReadiness.kfTeams.length} · แก๊งนอกลานโหวตแล้ว ${diceReadiness.votedSpectatorTeams.length}/${diceReadiness.spectatorTeams.length}`
                       : `Part 1 · รอบ ${lms.part1Round}/5`;
 
                   return (
@@ -565,7 +565,7 @@ export const Game4LmsWorkspace: React.FC<Game4LmsWorkspaceProps> = ({ onGoToFina
                       lms.activeMinigame === 'SPLIT_OR_STEAL') && (
                       <div className="rounded-xl bg-slate-950 border border-amber-500/40 p-3 space-y-2">
                         <div className="text-[11px] font-black text-amber-300">
-                          👀 โหวต / ทายผลของทีมนอกลาน (Proxy Control):
+                          👀 โหวต / ทายผลของแก๊งนอกลาน (Proxy Control):
                         </div>
                         <div className="space-y-1.5">
                           {active
@@ -579,7 +579,7 @@ export const Game4LmsWorkspace: React.FC<Game4LmsWorkspaceProps> = ({ onGoToFina
                                 className="flex flex-wrap items-center justify-between gap-2 text-xs bg-slate-900 rounded-lg px-2.5 py-1.5"
                               >
                                 <span className="font-bold text-white">
-                                  {teams[tid].icon} Team {teams[tid].number}
+                                  {teams[tid].icon} แก๊ง {teams[tid].number}
                                 </span>
                                 {lms.activeMinigame === 'DEATH_DICE' ? (
                                   <div className="flex items-center gap-1.5">
@@ -737,7 +737,7 @@ export const Game4LmsWorkspace: React.FC<Game4LmsWorkspaceProps> = ({ onGoToFina
                   const missingP2 = active.filter((tid) => !state.submissions?.[tid]).length;
                   const p2ConfirmWarning =
                     (isQActive || isQLocked) && round.isTimerRunning !== false && missingP2 > 0
-                      ? `เหลืออีก ${missingP2} ทีมยังไม่ส่งคำตอบ`
+                      ? `เหลืออีก ${missingP2} แก๊งยังไม่ส่งคำตอบ`
                       : null;
 
                   return (
@@ -892,7 +892,7 @@ export const Game4LmsWorkspace: React.FC<Game4LmsWorkspaceProps> = ({ onGoToFina
                           >
                             <div className="font-black text-white flex items-center justify-between">
                               <span>
-                                {t.icon} Team {t.number}
+                                {t.icon} แก๊ง {t.number}
                               </span>
                               <span className="text-[10px]">
                                 {ts?.isGhost ? '👻 3 ข้อ' : '🕯️ 2 ข้อ'}

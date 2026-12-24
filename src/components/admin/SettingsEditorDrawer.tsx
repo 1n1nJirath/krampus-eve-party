@@ -115,7 +115,7 @@ export const SettingsEditorDrawer: React.FC<SettingsEditorDrawerProps> = ({
             [
               { id: 'PRESETS' as SettingsDrawerTab, label: '📚 คลังโจทย์ (Presets)', Icon: ListChecks },
               { id: 'FREESTYLE' as SettingsDrawerTab, label: '⚡ Freestyle & Editor', Icon: Wand2 },
-              { id: 'TEAMS' as SettingsDrawerTab, label: '👥 ทีม & สมาชิก', Icon: Users },
+              { id: 'TEAMS' as SettingsDrawerTab, label: '👥 แก๊ง & สมาชิก', Icon: Users },
               { id: 'CLOUD' as SettingsDrawerTab, label: '☁️ Cloud Sync & ระบบ', Icon: Cloud },
             ] as const
           ).map(({ id, label }) => (
@@ -342,7 +342,7 @@ export const SettingsEditorDrawer: React.FC<SettingsEditorDrawerProps> = ({
           {tab === 'TEAMS' && (
             <div className="space-y-3">
               <div className="text-xs text-slate-400">
-                แก้ชื่อทีม คำขวัญ และรายชื่อสมาชิกสำหรับเกมที่ 3 (Toy Factory Chaos) คั่นด้วยเครื่องหมายจุลภาค (,)
+                แก้ชื่อแก๊ง คำขวัญ และรายชื่อสมาชิกสำหรับเกมที่ 3 (Toy Factory Chaos) คั่นด้วยเครื่องหมายจุลภาค (,)
               </div>
               {TEAM_ORDER.map((tid) => {
                 const t = teams[tid];
@@ -353,7 +353,7 @@ export const SettingsEditorDrawer: React.FC<SettingsEditorDrawerProps> = ({
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-mono font-black text-amber-400">
-                        {t.icon} TEAM {t.number}
+                        {t.icon} แก๊ง {t.number}
                       </span>
                       <button
                         type="button"
@@ -374,7 +374,7 @@ export const SettingsEditorDrawer: React.FC<SettingsEditorDrawerProps> = ({
                       value={t.name}
                       onChange={(e) => updateTeamProfile(tid, { name: e.target.value })}
                       className="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs font-bold text-white"
-                      placeholder="ชื่อทีม..."
+                      placeholder="ชื่อแก๊ง..."
                     />
                     <input
                       type="text"
@@ -604,7 +604,7 @@ export const SettingsEditorDrawer: React.FC<SettingsEditorDrawerProps> = ({
                   onClick={() => {
                     if (
                       window.confirm(
-                        'ยืนยันการรีเซ็ตเหรียญ 1,000 ฿ และเกราะ 3 ดวงของทุกทีมกลับเป็นค่าเริ่มต้น?'
+                        'ยืนยันการรีเซ็ตเหรียญ 1,000 ฿ และเกราะ 3 ดวงของทุกแก๊งกลับเป็นค่าเริ่มต้น?'
                       )
                     ) {
                       resetAllGameData();

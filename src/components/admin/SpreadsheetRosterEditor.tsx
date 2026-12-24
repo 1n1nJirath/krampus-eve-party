@@ -254,7 +254,7 @@ export const SpreadsheetRosterEditor: React.FC = () => {
             key={tid}
             className="px-3 py-1 rounded-lg bg-slate-950 border border-slate-800 text-slate-200 font-bold"
           >
-            {state.teams[tid].icon} Team {state.teams[tid].number}:{' '}
+            {state.teams[tid].icon} แก๊ง {state.teams[tid].number}:{' '}
             <span className="text-amber-300 font-mono">{countByTeam[tid]} คน</span>
           </span>
         ))}
@@ -334,7 +334,7 @@ export const SpreadsheetRosterEditor: React.FC = () => {
                   >
                     {TEAM_ORDER.map((tid) => (
                       <option key={tid} value={tid}>
-                        Team {state.teams[tid].number}
+                        แก๊ง {state.teams[tid].number}
                       </option>
                     ))}
                   </select>

@@ -602,7 +602,7 @@ export const TeamController: React.FC = () => {
       }
       if (findTeamUsingName(teams, regTeamName, regSlotId)) return;
       const finalName =
-        regTeamName.trim() || `Team ${activeSlotTeam.number} (${activeSlotTeam.name.split(' ')[0]})`;
+        regTeamName.trim() || `แก๊ง ${activeSlotTeam.number} (${activeSlotTeam.name.split(' ')[0]})`;
       const trimmedMembers = regTeamMembers
         .filter((m) => m.name.trim().length > 0)
         .slice(0, 15);
@@ -630,7 +630,7 @@ export const TeamController: React.FC = () => {
   // 0. STRICT TEAM-LINK LOCK SCREEN (Prevent URL switching Team A -> Team B)
   // ==============================================================
   if (accessDeniedTarget && state.gameMode !== 'demo') {
-    const ownTeamLabel = selectedTeamId ? `Team ${teams[selectedTeamId]?.number ?? ''}` : null;
+    const ownTeamLabel = selectedTeamId ? `แก๊ง ${teams[selectedTeamId]?.number ?? ''}` : null;
     const targetNum = teams[accessDeniedTarget]?.number ?? accessDeniedTarget.replace('team', '');
     return (
       <div data-room="gate" className="kp min-h-[100dvh] w-full flex flex-col items-center justify-center p-6 text-center select-none">
@@ -638,10 +638,10 @@ export const TeamController: React.FC = () => {
         <div className="kp-board max-w-md w-full p-7 space-y-4">
           <RoomIcon name="lock" />
           <h1 className="font-manor-display text-2xl font-black kp-hl">
-            นี่ไม่ใช่ทีมของเจ้า! ห้ามเข้า Team {targetNum}
+            นี่ไม่ใช่แก๊งของเจ้า! ห้ามเข้าแก๊ง {targetNum}
           </h1>
           <p className="text-sm font-bold kp-ink leading-relaxed">
-            จะแอบเข้าทีมอื่นเหรอ? ข้าเห็นนะ~ สแกน QR ของทีมตัวเองแล้วค่อยเข้ามาใหม่
+            จะแอบเข้าแก๊งอื่นเหรอ? ข้าเห็นนะ~ สแกน QR ของแก๊งตัวเองแล้วค่อยเข้ามาใหม่
           </p>
           {selectedTeamId && ownTeamLabel && (
             <button
@@ -718,7 +718,7 @@ export const TeamController: React.FC = () => {
           <RoomIcon name="gift" />
           <h1 className="font-manor-display text-2xl font-black kp-hl">เอลฟ์ เก็บมือถือก่อน~</h1>
           <p className="text-sm font-bold kp-ink leading-relaxed">
-            ข้ากำลังเปิดประมูลพวกเจ้าอยู่บนจอใหญ่ ได้ทีมแล้วค่อยหยิบขึ้นมาใหม่
+            ข้ากำลังเปิดประมูลพวกเจ้าอยู่บนจอใหญ่ ได้แก๊งแล้วค่อยหยิบขึ้นมาใหม่
           </p>
         </div>
       </div>
@@ -748,10 +748,10 @@ export const TeamController: React.FC = () => {
     };
 
     const teamSlotPalette = [
-      { color: '#FCA5A5', bar: '#EF4444', subtitle: 'อัศวินโค้ทแดง · กลุ่มที่ 1' },
-      { color: '#6EE7B7', bar: '#10B981', subtitle: 'ผู้พิทักษ์ผ้าพันคอ · กลุ่มที่ 2' },
-      { color: '#FDE68A', bar: '#EAB308', subtitle: 'ภาคีกวางเรนเดียร์ · กลุ่มที่ 3' },
-      { color: '#8CC8F0', bar: '#38BDF8', subtitle: 'ทายาทหมวกทรงสูง · กลุ่มที่ 4' },
+      { color: '#FCA5A5', bar: '#EF4444', subtitle: 'อัศวินโค้ทแดง' },
+      { color: '#6EE7B7', bar: '#10B981', subtitle: 'ผู้พิทักษ์ผ้าพันคอ' },
+      { color: '#FDE68A', bar: '#EAB308', subtitle: 'ภาคีกวางเรนเดียร์' },
+      { color: '#8CC8F0', bar: '#38BDF8', subtitle: 'ทายาทหมวกทรงสูง' },
     ][(Math.max(1, activeSlotTeam.number) - 1) % 4];
 
     const scrollFieldIntoViewOnMobile = (e: React.FocusEvent<HTMLInputElement>) => {
@@ -778,11 +778,11 @@ export const TeamController: React.FC = () => {
                 className="inline-flex items-center gap-1 min-h-[40px] pr-2.5 text-sm font-semibold touch-manipulation"
               >
                 <span>&lt;</span>
-                <span>กลับไปหน้าทีม</span>
+                <span>กลับไปหน้าแก๊ง</span>
               </button>
             ) : !selectedTeamId ? (
               <span className="inline-flex items-center gap-1 min-h-[40px] text-sm font-semibold kp-dim">
-                &lt; เปลี่ยนทีม
+                &lt; เปลี่ยนแก๊ง
               </span>
             ) : (
               <span className="text-xs font-semibold kp-dim">หน้าประตูคฤหาสน์</span>
@@ -839,7 +839,7 @@ export const TeamController: React.FC = () => {
           {!selectedTeamId && (
             <div className="kp-inset p-3 space-y-2.5">
               <div className="text-xs font-bold kp-hl">
-                เจ้าอยู่ทีมไหน?
+                เจ้าอยู่แก๊งไหน?
               </div>
               <div className="grid grid-cols-2 gap-2">
                 {TEAM_ORDER.map((tid) => {
@@ -858,13 +858,13 @@ export const TeamController: React.FC = () => {
                       }`}
                     >
                       <div className="flex items-center justify-between w-full">
-                        <span className="text-xs font-bold kp-hl">TEAM {t.number}</span>
+                        <span className="text-xs font-bold kp-hl">แก๊ง {t.number}</span>
                         <span className="kp-tag text-[10px] font-bold px-2 py-0.5">
                           {isTaken ? 'มีเจ้าของแล้ว' : 'ว่าง'}
                         </span>
                       </div>
                       <div className="text-sm font-bold kp-ink truncate mt-1">
-                        {isTaken ? t.name : `Team ${t.number}`}
+                        {isTaken ? t.name : `แก๊ง ${t.number}`}
                       </div>
                     </button>
                   );
@@ -883,13 +883,13 @@ export const TeamController: React.FC = () => {
             </div>
             <div className="flex flex-col gap-0.5 pb-2 min-w-0 flex-1">
               <span className="text-xs font-bold kp-dim">
-                TEAM {activeSlotTeam.number}
+                แก๊ง {activeSlotTeam.number}
               </span>
               <h1
                 className="font-manor-display text-2xl font-bold leading-tight truncate"
                 style={{ color: teamSlotPalette.color }}
               >
-                {activeSlotTeam.isRegistered ? activeSlotTeam.name : `Team ${activeSlotTeam.number}`}
+                {activeSlotTeam.isRegistered ? activeSlotTeam.name : `แก๊ง ${activeSlotTeam.number}`}
               </h1>
               <span className="text-xs kp-dim truncate">{teamSlotPalette.subtitle}</span>
             </div>
@@ -906,7 +906,7 @@ export const TeamController: React.FC = () => {
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between gap-2">
                     <label htmlFor="reg-team-name" className="text-xs font-bold kp-dim">
-                      ทีมเจ้าชื่ออะไร?
+                      แก๊งเด็กดื้อชื่ออะไร?
                     </label>
                     <button
                       type="button"
@@ -931,12 +931,12 @@ export const TeamController: React.FC = () => {
                     value={regTeamName}
                     onFocus={scrollFieldIntoViewOnMobile}
                     onChange={(e) => setRegTeamName(e.target.value)}
-                    placeholder={`ชื่อของ Team ${activeSlotTeam.number}...`}
+                    placeholder={`ชื่อของแก๊ง ${activeSlotTeam.number}...`}
                     className="kp-input w-full min-h-[48px] px-4 py-3 kp-ink font-bold text-base touch-manipulation"
                   />
                   {isRegNameTaken && (
                     <p id="reg-team-name-taken" role="alert" className="text-xs font-bold kp-no">
-                      ชื่อนี้มีทีมอื่นชิงไปแล้ว~ คิดชื่อใหม่มา
+                      ชื่อนี้มีแก๊งอื่นชิงไปแล้ว~ คิดชื่อใหม่มา
                     </p>
                   )}
                 </div>
@@ -944,7 +944,7 @@ export const TeamController: React.FC = () => {
                 {/* 2. Optional Slogan Field */}
                 <div className="space-y-1.5">
                   <label htmlFor="reg-team-motto" className="block text-xs font-bold kp-dim">
-                    คำขู่ประจำทีม (ไม่ใส่ก็ได้)
+                    คำขู่ประจำแก๊ง (ไม่ใส่ก็ได้)
                   </label>
                   <input
                     id="reg-team-motto"
@@ -968,7 +968,7 @@ export const TeamController: React.FC = () => {
                 </div>
                 <p className="text-xs kp-dim">
                   {activeSlotTeam.isRegistered
-                    ? 'ชื่อทีมกับรายชื่อเพื่อน แก้ไม่ได้จนกว่าจะจบคืนนี้'
+                    ? 'ชื่อแก๊งกับรายชื่อเพื่อน แก้ไม่ได้จนกว่าจะจบคืนนี้'
                     : `มาช้านะ แต่ข้ายังให้เข้า ใช้ชื่อ “${activeSlotTeam.name}” กับรายชื่อเดิมไปก่อน`}
                 </p>
                 {activeSlotTeam.isRegistered && (
@@ -988,7 +988,7 @@ export const TeamController: React.FC = () => {
               <div className="space-y-2">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-bold kp-dim">
-                    เหยื่อของข้าในทีมนี้ · {regTeamMembers.length} คน
+                    เหยื่อของข้าในแก๊งนี้ · {regTeamMembers.length} คน
                   </span>
                 </div>
                 {(() => {
@@ -1113,7 +1113,7 @@ export const TeamController: React.FC = () => {
                     : isSubmittingReg
                     ? 'กำลังส่งชื่อให้ข้า...'
                     : state.isProfileLocked
-                    ? `ขอเข้าไปกับ Team ${activeSlotTeam.number}`
+                    ? `ขอเข้าไปกับแก๊ง ${activeSlotTeam.number}`
                     : 'พวกข้าพร้อมแล้ว!'}
                 </span>
               </button>
@@ -1175,7 +1175,7 @@ export const TeamController: React.FC = () => {
               title={
                 state.isProfileLocked
                   ? 'ถูกล็อกระหว่างเกม'
-                  : 'แตะเพื่อแก้ชื่อทีม'
+                  : 'แตะเพื่อแก้ชื่อแก๊ง'
               }
             >
               <TeamSouthParkAvatar slotNumber={team.number} className="w-11 h-11" />
@@ -1224,7 +1224,7 @@ export const TeamController: React.FC = () => {
 
         {/* PERSISTENT LIVE TEAM RESOURCE BAR (`ทรัพยากรของทีม`) */}
         <div
-          aria-label="ของที่ทีมเจ้ามี"
+          aria-label="ของที่แก๊งเจ้ามี"
           className="pt-1"
         >
           <div className="max-w-lg mx-auto flex flex-wrap items-center justify-between gap-x-2.5 gap-y-1 text-sm font-black tabular-nums">
@@ -1577,7 +1577,7 @@ export const TeamController: React.FC = () => {
             </div>
             <div>
               <div className="font-manor-display text-xs kp-no font-bold">
-                TEAM {team.number}
+                แก๊ง {team.number}
               </div>
               <h2 className="font-manor-display text-2xl font-bold kp-ink mt-0.5">
                 {team.icon} {team.name}
@@ -1595,7 +1595,7 @@ export const TeamController: React.FC = () => {
                 onClick={() => setIsEditingRegistration(true)}
                 className="kp-btn px-4 py-2 text-xs font-bold"
               >
-                ✏️ แก้ชื่อทีม
+                ✏️ แก้ชื่อแก๊ง
               </button>
             )}
           </div>
@@ -1695,7 +1695,7 @@ export const TeamController: React.FC = () => {
                     ? roundDelta > 0
                       ? 'นั่งแม่นนี่นา~'
                       : 'วิ่งเร็วไป ลืมคิดสินะ~'
-                    : `Team ${team.number} ตอบแล้ว!`}
+                    : `แก๊ง ${team.number} ตอบแล้ว!`}
                 </h2>
 
                 <div className="kp-inset my-4 px-6 py-4 w-full">
@@ -1907,7 +1907,7 @@ export const TeamController: React.FC = () => {
                       : `หลังประตู [${round.pollMineActiveRevealDoorKey || round.lastOpenedDoorKey || '-'}] มีอะไรนะ? ดูจอใหญ่!`}
                   </h3>
                   <p className="text-sm kp-ink font-bold">
-                    {isPollMineWaitMode(round) ? 'ลุ้นพร้อมกันบนจอใหญ่เลย' : '⏳ เดี๋ยวถึงตาทีมต่อไป...'}
+                    {isPollMineWaitMode(round) ? 'ลุ้นพร้อมกันบนจอใหญ่เลย' : '⏳ เดี๋ยวถึงตาแก๊งต่อไป...'}
                   </p>
                 </div>
               ) : isPollMineEliminated ? (
@@ -1948,7 +1948,7 @@ export const TeamController: React.FC = () => {
                       หลังประตู [{round.lastOpenedDoorKey}] มีอะไรนะ? ดูจอใหญ่!
                     </div>
                     <p className="text-xs kp-dim font-bold">
-                      เดี๋ยวถึงตาทีมต่อไป...
+                      เดี๋ยวถึงตาแก๊งต่อไป...
                     </p>
                   </div>
                 ) : (
@@ -1975,7 +1975,7 @@ export const TeamController: React.FC = () => {
                         isPickedLocked={Boolean(pickedInBatch)}
                         pickedByLabel={
                           pickedInBatch
-                            ? `โดนเลือกแล้ว (Team ${teams[pickedInBatch.teamId]?.number || ''})`
+                            ? `โดนเลือกแล้ว (แก๊ง ${teams[pickedInBatch.teamId]?.number || ''})`
                             : undefined
                         }
                         selectedBadgeText={isSelected ? '🚪 บานนี้แหละ' : undefined}
@@ -2046,7 +2046,7 @@ export const TeamController: React.FC = () => {
                     คุณชนะการประมูลในรอบ 2.1 ไปแล้ว!
                   </h3>
                   <p className="text-sm kp-hl mt-2">
-                    ตามกติกา ปุ่มประมูลของทีมคุณจะถูกล็อกในรอบ 2.2 เพื่อให้ทีมที่เหลือประมูลแข่งกัน และคุณจะได้ร่วมแทงข้างในขั้นตอนถัดไป!
+                    ตามกติกา ปุ่มประมูลของแก๊งคุณจะถูกล็อกในรอบ 2.2 เพื่อให้แก๊งที่เหลือประมูลแข่งกัน และคุณจะได้ร่วมแทงข้างในขั้นตอนถัดไป!
                   </p>
                 </div>
               ) : (
@@ -2188,7 +2188,7 @@ export const TeamController: React.FC = () => {
                 <>
                   <div className="kp-inset p-3 text-center">
                     <div className="text-sm font-black kp-hl">
-                      🎲 โหมดแทงข้างทีมผู้ชนะประมูล ({teams[round.auctionWinnerTeamId || 'team1'].name})
+                      🎲 โหมดแทงข้างแก๊งผู้ชนะประมูล ({teams[round.auctionWinnerTeamId || 'team1'].name})
                     </div>
                     <div className="text-xs kp-dim mt-0.5">
                       ทายถูกได้ +200 🪙 • ทายผิดเสีย -100 🪙 (ไม่เสียเกราะเด็กดี)
@@ -2444,7 +2444,7 @@ export const TeamController: React.FC = () => {
                         📖 อ่านกติกาบนจอใหญ่ให้จบก่อน
                       </h3>
                       <p className="text-xs kp-dim">
-                        อย่าใจร้อน เดี๋ยวข้าให้หมุนทุกทีม~
+                        อย่าใจร้อน เดี๋ยวข้าให้หมุนทุกแก๊ง~
                       </p>
                     </>
                   ) : round.chronoSpinStatus === 'SPINNING' &&
@@ -2464,7 +2464,7 @@ export const TeamController: React.FC = () => {
                           🔒 ซ่อนให้แล้ว จำได้ใช่ไหม?
                         </div>
                         <p className="text-xs kp-dim">
-                          รอทีมอื่นหมุนให้ครบก่อน แล้วค่อยปาใส่กัน
+                          รอแก๊งอื่นหมุนให้ครบก่อน แล้วค่อยปาใส่กัน
                         </p>
                       </>
                     ) : (
@@ -2521,7 +2521,7 @@ export const TeamController: React.FC = () => {
                           ? `⏳ ตาของ ${getDisplayTeamLabel(teams[(round.wheelActiveTeamId || currentSpinTid)!], (round.wheelActiveTeamId || currentSpinTid)!)} หมุน`
                           : currentSpinTid
                           ? '⏳ เดี๋ยวข้าให้หมุน รอแป๊บ~'
-                          : 'หมุนครบทุกทีมแล้ว!'}
+                          : 'หมุนครบทุกแก๊งแล้ว!'}
                       </h3>
                       <p className="text-xs kp-dim">
                         ดูบนจอใหญ่สิ ใครจะได้ของดี ใครจะได้มือเปล่า~
@@ -3059,10 +3059,10 @@ export const TeamController: React.FC = () => {
                     </span>
                     <span className="kp-tag kp-bad px-2 py-0.5">
                       {isSorting
-                        ? '🧩 พวกเจ้าคือทีมเรียง'
+                        ? '🧩 พวกเจ้าคือแก๊งเรียง'
                         : isHolding
-                        ? '🃏 พวกเจ้าคือทีมถือคำตอบ'
-                        : '😈 พวกเจ้าคือทีมแกล้ง'}
+                        ? '🃏 พวกเจ้าคือแก๊งถือคำตอบ'
+                        : '😈 พวกเจ้าคือแก๊งแกล้ง'}
                     </span>
                   </div>
                   <div className="grid grid-cols-3 gap-1.5 text-[11px]">
@@ -3141,17 +3141,17 @@ export const TeamController: React.FC = () => {
                     <RoomIcon name={isSorting ? 'gear' : isHolding ? 'card' : 'horns'} />
                     <h3 className="kp-h text-2xl kp-hl">
                       {isSorting
-                        ? 'รอบนี้พวกเจ้าเป็นทีมเรียง!'
+                        ? 'รอบนี้พวกเจ้าเป็นแก๊งเรียง!'
                         : isHolding
-                        ? 'รอบนี้พวกเจ้าเป็นทีมถือคำตอบ!'
-                        : 'รอบนี้พวกเจ้าเป็นทีมแกล้ง!'}
+                        ? 'รอบนี้พวกเจ้าเป็นแก๊งถือคำตอบ!'
+                        : 'รอบนี้พวกเจ้าเป็นแก๊งแกล้ง!'}
                     </h3>
                     <p className="text-sm font-bold kp-ink max-w-xs leading-relaxed">
                       {isSorting
                         ? 'เดี๋ยวข้าให้เลือกของขวัญหนึ่งกล่อง แล้วไปเรียงของข้างในหน้าเวที'
                         : isHolding
-                        ? 'ข้าให้ดูคำตอบแค่ 60 วิ จำให้ดี ทีมเรียงต้องพึ่งพวกเจ้านะ~'
-                        : 'พอทีมเรียงเริ่มเรียงเมื่อไหร่ ดับไฟแกล้งพวกมันเลย~'}
+                        ? 'ข้าให้ดูคำตอบแค่ 60 วิ จำให้ดี แก๊งเรียงต้องพึ่งพวกเจ้านะ~'
+                        : 'พอแก๊งเรียงเริ่มเรียงเมื่อไหร่ ดับไฟแกล้งพวกมันเลย~'}
                     </p>
                     {!isSpectator && <Game3PayoutTable />}
                   </div>
@@ -3276,7 +3276,7 @@ export const TeamController: React.FC = () => {
                     </div>
                     <div className="text-lg font-black kp-ink">{activeDataset?.title}</div>
                     <div className="text-xs font-bold kp-ink">
-                      {isHolding ? 'เตรียมจำให้ดี ข้าให้ดูแค่ 60 วิ' : 'ทีมถือคำตอบกำลังจะได้ดูคำตอบแล้ว'}
+                      {isHolding ? 'เตรียมจำให้ดี ข้าให้ดูแค่ 60 วิ' : 'แก๊งถือคำตอบกำลังจะได้ดูคำตอบแล้ว'}
                     </div>
                   </div>
                 )}
@@ -3397,7 +3397,7 @@ export const TeamController: React.FC = () => {
                                   หมดเวลาดูแล้ว~
                                 </h3>
                                 <p className="text-sm font-bold kp-hl leading-relaxed">
-                                  จำได้แค่ไหน บอกทีมเรียงไปแค่นั้นแหละ พลาดเกิน 3 ช่อง ข้าสาปพวกเจ้าแน่
+                                  จำได้แค่ไหน บอกแก๊งเรียงไปแค่นั้นแหละ พลาดเกิน 3 ช่อง ข้าสาปพวกเจ้าแน่
                                 </p>
                               </div>
                               )
@@ -3412,17 +3412,17 @@ export const TeamController: React.FC = () => {
                               {tf.phase === 'PREP_10S'
                                 ? timerStage === 'RUNNING'
                                   ? `อีก ${prepRemainingSec} วิ ได้เรียงแน่ เตรียมตัว!`
-                                  : 'ทีมถือคำตอบเตรียมจำอยู่ รอก่อนนะ~'
+                                  : 'แก๊งถือคำตอบเตรียมจำอยู่ รอก่อนนะ~'
                                 : timerStage === 'NOT_STARTED'
                                 ? 'ไปยืนรอหน้าเวทีได้เลย ข้ายังไม่จับเวลา~'
                                 : timerStage === 'EXPIRED'
                                 ? 'หมดเวลา! วางมือได้แล้ว~'
                                 : isBlackoutRunning
                                 ? 'ไฟดับ! มองไม่เห็นเวลาก็เรียงต่อไปสิ~'
-                                : 'ถามทีมถือคำตอบ แล้วรีบไปเรียงหน้าเวที!'}
+                                : 'ถามแก๊งถือคำตอบ แล้วรีบไปเรียงหน้าเวที!'}
                             </h3>
                             <p className="text-xs kp-ok font-semibold">
-                              ห้ามแอบดูมือถือทีมถือคำตอบนะ ข้าเห็นหมดแหละ~
+                              ห้ามแอบดูมือถือแก๊งถือคำตอบนะ ข้าเห็นหมดแหละ~
                             </p>
                           </div>
                         )}
@@ -3434,8 +3434,8 @@ export const TeamController: React.FC = () => {
                               <div className="kp-inset p-4 text-center">
                                 <div className="text-xs font-bold kp-dim">
                                   {timerStage === 'RUNNING'
-                                    ? `ทีมถือคำตอบกำลังจำอยู่ เหลือ ${prepRemainingSec} วิ`
-                                    : 'ทีมถือคำตอบเตรียมจำอยู่ รอก่อนนะ~'}
+                                    ? `แก๊งถือคำตอบกำลังจำอยู่ เหลือ ${prepRemainingSec} วิ`
+                                    : 'แก๊งถือคำตอบเตรียมจำอยู่ รอก่อนนะ~'}
                                 </div>
                               </div>
                             )}
@@ -3461,7 +3461,7 @@ export const TeamController: React.FC = () => {
                               </span>
                               {tf.phase !== 'ACTION' && (
                                 <span className="text-xs font-bold">
-                                  รอทีมเรียงเริ่มเรียงก่อน ค่อยกด
+                                  รอแก๊งเรียงเริ่มเรียงก่อน ค่อยกด
                                 </span>
                               )}
                             </SafeActionButton>
@@ -3762,7 +3762,7 @@ export const TeamController: React.FC = () => {
                       <div className="kp-board kp-bad p-5 text-center space-y-3">
                         <div className="text-3xl">😈</div>
                         <h3 className="kp-h text-lg kp-hl">
-                          คุณตอบผิดทีมเดียว! เลือก 1 ทีมที่รอดมาตกนรกด้วยกัน!
+                          คุณตอบผิดแก๊งเดียว! เลือก 1 แก๊งที่รอดมาตกนรกด้วยกัน!
                         </h3>
                         <div className="grid grid-cols-1 gap-2">
                           {active
@@ -3772,7 +3772,7 @@ export const TeamController: React.FC = () => {
                                 key={tid}
                                 type="button"
                                 disabled={isAnyActionPending}
-                                loadingText="กำลังลากทีม..."
+                                loadingText="กำลังลากแก๊ง..."
                                 onClick={() => lmsMiseryPull(selectedTeamId, tid)}
                                 className="kp-btn py-3 px-4 font-black text-sm flex items-center justify-center gap-1.5"
                               >
@@ -3785,7 +3785,7 @@ export const TeamController: React.FC = () => {
                       <div className="kp-board kp-bad p-6 text-center">
                         <div className="text-3xl mb-2">😱</div>
                         <h3 className="kp-h text-lg kp-ink">
-                          {teams[lms.miseryPullTeamId || 'team1']?.name} กำลังเลือกลากเพื่อนตกนรก 1 ทีม!
+                          {teams[lms.miseryPullTeamId || 'team1']?.name} กำลังเลือกลากเพื่อนตกนรก 1 แก๊ง!
                         </h3>
                       </div>
                     )}
@@ -3814,7 +3814,7 @@ export const TeamController: React.FC = () => {
                         {lmsPendingTargetItem && (
                           <div className="kp-inset p-3 space-y-2">
                             <div className="flex items-center justify-between text-xs font-black kp-hl">
-                              <span>🎯 เลือกทีมเป้าหมาย:</span>
+                              <span>🎯 เลือกแก๊งเป้าหมาย:</span>
                               <button
                                 type="button"
                                 onClick={() => setLmsPendingTargetItem(null)}
@@ -3950,7 +3950,7 @@ export const TeamController: React.FC = () => {
                       ฟังกติกาก่อน ดูจอใหญ่~
                     </h3>
                     <p className="text-sm kp-dim">
-                      ทีมที่ไม่ได้ลงลานก็มีอะไรให้ทำนะ
+                      แก๊งที่ไม่ได้ลงลานก็มีอะไรให้ทำนะ
                     </p>
                   </div>
                 )}
@@ -4083,7 +4083,7 @@ export const TeamController: React.FC = () => {
                               🎲 พวกเจ้าทอยได้ {lms.teamDiceRolls?.[selectedTeamId]} แต้ม อย่าเพิ่งบอกใครล่ะ~
                             </div>
                             <div className="text-xs kp-dim">
-                              รอทีมอื่นก่อน เดี๋ยวเปิดพร้อมกันบนจอใหญ่
+                              รอแก๊งอื่นก่อน เดี๋ยวเปิดพร้อมกันบนจอใหญ่
                             </div>
                           </div>
                         )}
@@ -4785,9 +4785,9 @@ export const TeamController: React.FC = () => {
                               <div className="grid grid-cols-1 gap-2.5">
                                 {(
                                   [
-                                    { id: 'ALL_SPLIT', label: '🤝 แบ่งกันทุกทีม' },
-                                    { id: 'MIXED', label: '🗡️ มีคนแย่งอยู่ทีมเดียว' },
-                                    { id: 'ALL_STEAL', label: '💥 แย่งกัน 2 ทีมขึ้นไป' },
+                                    { id: 'ALL_SPLIT', label: '🤝 แบ่งกันทุกแก๊ง' },
+                                    { id: 'MIXED', label: '🗡️ มีคนแย่งอยู่แก๊งเดียว' },
+                                    { id: 'ALL_STEAL', label: '💥 แย่งกัน 2 แก๊งขึ้นไป' },
                                   ] as const
                                 ).map((opt) => (
                                   <button
@@ -5017,10 +5017,10 @@ export const TeamController: React.FC = () => {
                           </h3>
                           <div className="kp-inset p-3.5 text-left space-y-2 text-xs font-bold kp-ink">
                             <div><span className="kp-hl font-black">1.</span> เงินทุก 500 ฿ แลกได้ 1 ขั้น ไม่เกิน 5 ขั้น วิญญาณเริ่มที่พื้น</div>
-                            <div><span className="kp-hl font-black">2.</span> ข้อไหนจริง แตะเลือก ทีมที่รอดได้ตอบ 2 ข้อ วิญญาณได้ 3 ข้อ</div>
+                            <div><span className="kp-hl font-black">2.</span> ข้อไหนจริง แตะเลือก แก๊งที่รอดได้ตอบ 2 ข้อ วิญญาณได้ 3 ข้อ</div>
                             <div><span className="kp-hl font-black">3.</span> ตัดสินถูกข้อละ 1 ขั้น ไม่กดตอบ ถอย 1 ขั้น</div>
                             <div><span className="kp-hl font-black">4.</span> ข้าไล่ขึ้นไปทุกข้อ ข้อละ 1.5 ถึง 2 ขั้น โดนข้าไล่ทัน กลายเป็นวิญญาณ</div>
-                            <div><span className="kp-hl font-black">5.</span> วิญญาณปีนทันทีมที่รอด ได้สิงร่างกลับมามีชีวิต</div>
+                            <div><span className="kp-hl font-black">5.</span> วิญญาณปีนทันแก๊งที่รอด ได้สิงร่างกลับมามีชีวิต</div>
                             <div><span className="kp-hl font-black">6.</span> ถึงขั้น 25 ก่อนใคร ชนะ!</div>
                           </div>
                           <div className="kp-tag inline-flex items-center justify-center gap-2 px-4 py-2 text-xs font-black">
@@ -5233,16 +5233,16 @@ export const TeamController: React.FC = () => {
                 <div className="kp-board flex-1 flex flex-col items-center justify-center p-6 text-center">
                   <Swords className="w-14 h-14 kp-hl mb-3" />
                   <h3 className="kp-h text-2xl kp-ink">
-                    ทีมของคุณกำลังลงสนามจัดเรียง!
+                    แก๊งของคุณกำลังลงสนามจัดเรียง!
                   </h3>
                   <p className="text-sm kp-hl mt-2">
-                    ทำภารกิจหน้าเวทีให้สำเร็จภายในเวลาที่กำหนด ส่วนอีก 3 ทีมกำลังวางเดิมพันข้างคุณ!
+                    ทำภารกิจหน้าเวทีให้สำเร็จภายในเวลาที่กำหนด ส่วนอีก 3 แก๊งกำลังวางเดิมพันข้างคุณ!
                   </p>
                 </div>
               ) : round.modeDSubType === 'UNIQUE_NUMBER_1_10' ? (
                 <>
                   <div className="kp-inset text-center text-xs font-bold kp-hl py-2 px-3">
-                    เลือกตัวเลขลับ 1 ถึง 10 (ห้ามซ้ำกับทีมอื่น!)
+                    เลือกตัวเลขลับ 1 ถึง 10 (ห้ามซ้ำกับแก๊งอื่น!)
                   </div>
                   <div className="grid grid-cols-5 gap-2.5 my-auto">
                     {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((num) => {

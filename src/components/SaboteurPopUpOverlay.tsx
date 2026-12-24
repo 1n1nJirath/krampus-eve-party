@@ -71,9 +71,7 @@ export const SaboteurPopUpOverlay: React.FC<{ state: KrampusGameState }> = ({ st
     for (const tid of TEAM_ORDER) {
       const t = teams[tid];
       if (
-        msg.includes(`Team ${t.number}`) ||
-        msg.includes(`ทีม ${t.number}`) ||
-        msg.includes(getDisplayTeamLabel(t, tid))
+        msg.includes(getDisplayTeamLabel(t))
       ) {
         matchedTid = tid;
         break;

@@ -495,10 +495,10 @@ export interface RoundConfig {
   // Game 1: THE DOORS OF DOOM state
   eightDoorsSubRound?: EightDoorsSubRound;
   auctionIteration?: 1 | 2;               // รอบประมูล 2.1 หรือ 2.2
-  subRound2LockedTeamId?: TeamId | null;  // ทีมที่ชนะประมูลรอบ 2.1 (ถูกล็อกในรอบ 2.2)
-  auctionWinnerTeamId?: TeamId | null;    // ทีมที่ชนะการประมูลในรอบปัจจุบัน
+  subRound2LockedTeamId?: TeamId | null;  // แก๊งที่ชนะประมูลรอบ 2.1 (ถูกล็อกในรอบ 2.2)
+  auctionWinnerTeamId?: TeamId | null;    // แก๊งที่ชนะการประมูลในรอบปัจจุบัน
   auctionWinningBid?: number;             // ยอดบิดที่ชนะประมูลในรอบปัจจุบัน
-  lastOpenedDoorKey?: string | null;      // ประตูที่ทีมชนะประมูลเพิ่งเลือกในด่านย่อยที่ 2
+  lastOpenedDoorKey?: string | null;      // ประตูที่แก๊งชนะประมูลเพิ่งเลือกในด่านย่อยที่ 2
   safeRankMin?: number;                   // อันดับต่ำสุดของโซนปลอดภัย (Auto-suggest & editable)
   safeRankMax?: number;                   // อันดับสูงสุดของโซนปลอดภัย (Auto-suggest & editable)
   snakeDraftOrder?: TeamId[];             // ลำดับเทิร์นทั้งข้อของเกม 1 (ทุกรอบต่อกัน)

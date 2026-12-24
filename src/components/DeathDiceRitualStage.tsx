@@ -177,12 +177,12 @@ export const DeathDiceRitualStage: React.FC<DeathDiceRitualStageProps> = ({
       <div className="gl-sides">
         {beat < BEAT.votes ? (
           <p>
-            เลือกข้างแล้ว {votedCount} จาก {spectatorList.length} ทีม
+            เลือกข้างแล้ว {votedCount} จาก {spectatorList.length} แก๊ง
           </p>
         ) : (
           <>
-            <p className="is-bad">เข้าข้างข้า {buffVotes} ทีม</p>
-            <p className="is-good">ช่วยเพื่อน {nerfVotes} ทีม</p>
+            <p className="is-bad">เข้าข้างข้า {buffVotes} แก๊ง</p>
+            <p className="is-good">ช่วยเพื่อน {nerfVotes} แก๊ง</p>
             <strong>
               {modifier > 0
                 ? 'ข้าได้เพิ่ม 1 แต้ม~'

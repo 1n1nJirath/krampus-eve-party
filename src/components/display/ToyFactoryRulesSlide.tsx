@@ -17,7 +17,7 @@ export const ToyFactoryRulesSlide: React.FC<{
 }> = ({ rules, onStartGame }) => (
   <FactoryHouse isOver className="tf-rules">
     <header>
-      <div className="tf-kicker">{rules.breadcrumb}</div>
+      {rules.breadcrumb && <div className="tf-kicker">{rules.breadcrumb}</div>}
       <h1>{rules.title}</h1>
       <p>{rules.subtitle}</p>
     </header>
@@ -38,7 +38,7 @@ export const ToyFactoryRulesSlide: React.FC<{
       <div className="tf-demo-dark">
         <FactoryClock seconds={0} isUrgent={false} isBroken />
         <p>
-          ทีมแกล้งดับไฟเมื่อไหร่ นาฬิกาก็มืด
+          แก๊งแกล้งดับไฟเมื่อไหร่ นาฬิกาก็มืด
           <br />
           เวลาเหลือเท่าไหร่ ข้าไม่บอก~
         </p>

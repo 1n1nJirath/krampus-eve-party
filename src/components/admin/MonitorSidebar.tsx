@@ -202,7 +202,7 @@ export const MonitorSidebar: React.FC = () => {
         const t = teams[tid];
         registerTeam(
           tid,
-          t.name || `Team ${idx + 1}`,
+          t.name || `แก๊ง ${idx + 1}`,
           t.icon || '🛡️',
           t.motto || 'แก๊งเด็กดื้อท้าชนครามปุส!',
           t.roster && t.roster.length > 0 ? t.roster : ['A', 'B', 'C', 'D', 'E']
@@ -373,7 +373,7 @@ export const MonitorSidebar: React.FC = () => {
           <div className="min-w-0">
             <div className="text-[10px] text-slate-300 font-semibold truncate">{round.title}</div>
             <div className="text-[11px] font-mono font-bold text-white">
-              ส่งแล้ว: {submittedCount}/4 ทีม
+              ส่งแล้ว: {submittedCount}/4 แก๊ง
             </div>
           </div>
           <CountdownTimer size="sm" autoLockOnZero={true} />
@@ -391,7 +391,7 @@ export const MonitorSidebar: React.FC = () => {
               : 'text-slate-300 hover:text-white hover:bg-slate-800/70'
           }`}
         >
-          👥 ทีม &amp; ตอบแทน
+          👥 แก๊ง &amp; ตอบแทน
         </button>
         <button
           type="button"
@@ -423,7 +423,7 @@ export const MonitorSidebar: React.FC = () => {
                 : 'bg-slate-800 border-slate-700 text-slate-300'
             }`}
           >
-            {expandAllTeams ? 'ซ่อนแผงแก้คำตอบ' : '✏️ เปิดแก้คำตอบทุกทีม'}
+            {expandAllTeams ? 'ซ่อนแผงแก้คำตอบ' : '✏️ เปิดแก้คำตอบทุกแก๊ง'}
           </button>
         </div>
 
@@ -458,18 +458,18 @@ export const MonitorSidebar: React.FC = () => {
               <Zap className="w-3 h-3" />
               <span>
                 {round.gameStage === 'LOBBY'
-                  ? 'จำลองลงทะเบียนครบ 4 ทีม'
+                  ? 'จำลองลงทะเบียนครบ 4 แก๊ง'
                   : isSnake
                   ? 'สุ่มเปิดประตูให้คิวปัจจุบัน (1 ตา)'
                   : isChrono &&
                     chronoSub === 'CHRONO_SUB2_TRAP' &&
                     round.chronoPhase === 'TRAP_PLACEMENT'
-                  ? 'จำลองวางกับดักครบ 4 ทีม'
+                  ? 'จำลองวางกับดักครบ 4 แก๊ง'
                   : isChrono && chronoSub === 'CHRONO_SUB3_FAST_FINGER'
-                  ? 'จำลองแย่งล็อกปีครบ 4 ทีม'
+                  ? 'จำลองแย่งล็อกปีครบ 4 แก๊ง'
                   : isLms && lms?.phase === 'PART1_MINIGAME'
-                  ? 'จำลองเล่นมินิเกมครบทุกทีม'
-                  : 'จำลองส่งคำตอบครบ 4 ทีม'}
+                  ? 'จำลองเล่นมินิเกมครบทุกแก๊ง'
+                  : 'จำลองส่งคำตอบครบ 4 แก๊ง'}
               </span>
             </button>
 
@@ -478,7 +478,7 @@ export const MonitorSidebar: React.FC = () => {
                 type="button"
                 onClick={resetRoundSubmissions}
                 className="px-2 py-1 rounded-lg bg-slate-800 hover:bg-red-950 text-red-300 border border-slate-700 text-[10px] font-bold flex items-center gap-1"
-                title="ล้างคำตอบของทุกทีมในรอบนี้"
+                title="ล้างคำตอบของทุกแก๊งในรอบนี้"
               >
                 <Trash2 className="w-3 h-3" />
                 <span>ล้างทั้งหมด</span>
@@ -584,7 +584,7 @@ export const MonitorSidebar: React.FC = () => {
                             e.stopPropagation();
                             unlockTeamDevice(tid);
                           }}
-                          title="ปลดล็อกเครื่องเดิมและเปิดรับเครื่องใหม่โดยไม่เสียข้อมูลทีม"
+                          title="ปลดล็อกเครื่องเดิมและเปิดรับเครื่องใหม่โดยไม่เสียข้อมูลแก๊ง"
                           className="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-amber-400 hover:text-slate-950 text-[10px] font-black text-amber-300 border border-amber-500/40 cursor-pointer whitespace-nowrap"
                         >
                           🔓 ปลดล็อกเครื่อง
@@ -697,7 +697,7 @@ export const MonitorSidebar: React.FC = () => {
                           ? 'bg-amber-400 text-slate-950 border-white'
                           : 'bg-slate-900 hover:bg-slate-800 text-amber-300 border-slate-700'
                       }`}
-                      title="เปิด/ปิดแผงแก้ไขคำตอบของทีมนี้"
+                      title="เปิด/ปิดแผงแก้ไขคำตอบของแก๊งนี้"
                     >
                       {isOpen ? (
                         <ChevronUp className="w-3.5 h-3.5" />
@@ -838,7 +838,7 @@ export const MonitorSidebar: React.FC = () => {
                           }
                           className="px-2 py-0.5 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[10px]"
                         >
-                          ✅ จำลองลงทะเบียนทีมนี้
+                          ✅ จำลองลงทะเบียนแก๊งนี้
                         </button>
                       </div>
                     )}
@@ -852,7 +852,7 @@ export const MonitorSidebar: React.FC = () => {
                           </span>
                           {snakeTurnTid === tid ? (
                             <span className="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/50 text-[9px] font-black">
-                              🔥 เทิร์นทีมนี้
+                              🔥 เทิร์นแก๊งนี้
                             </span>
                           ) : (
                             <span className="px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 text-[9px]">
@@ -1124,8 +1124,8 @@ export const MonitorSidebar: React.FC = () => {
                           {currentTfPair.sortingTeamId === tid
                             ? '🎯 เลือกกล่อง & 🧩 เรียงหน้าเวที'
                             : currentTfPair.holdingTeamId === tid
-                            ? '🃏 ทีมถือคำตอบ (60 วิ)'
-                            : '😈 ทีมแกล้ง (⚙️ ดับไฟนาฬิกา)'}
+                            ? '🃏 แก๊งถือคำตอบ (60 วิ)'
+                            : '😈 แก๊งแกล้ง (⚙️ ดับไฟนาฬิกา)'}
                         </div>
 
                         {currentTfPair.sortingTeamId === tid && tf.phase === 'TOPIC_SELECT' && (
@@ -1161,7 +1161,7 @@ export const MonitorSidebar: React.FC = () => {
                               onClick={() => triggerToyFactoryBlackout(tid)}
                               className="w-full py-1 rounded bg-rose-700 hover:bg-rose-600 disabled:bg-slate-800 disabled:text-slate-500 text-white font-black text-[10px]"
                             >
-                              ⚙️ กดดับไฟนาฬิกาแทนทีมนี้ (-10 วิ ซ่อน)
+                              ⚙️ กดดับไฟนาฬิกาแทนแก๊งนี้ (-10 วิ ซ่อน)
                             </button>
                           )}
                       </div>
@@ -1456,7 +1456,7 @@ export const MonitorSidebar: React.FC = () => {
                               <div className="flex items-center gap-1">
                                 {lmsState.inKillingFloor && !lmsState.isGhost ? (
                                   <span className="text-[10px] text-rose-300 font-bold">
-                                    ⚖️ กำลังรอผลโหวตชะตาจากทีมอื่น...
+                                    ⚖️ กำลังรอผลโหวตชะตาจากแก๊งอื่น...
                                   </span>
                                 ) : (
                                   <>
@@ -1587,7 +1587,7 @@ export const MonitorSidebar: React.FC = () => {
                               }}
                               className="w-full py-1 rounded bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-[10px]"
                             >
-                              💾 ส่งคำตอบแทนทีมนี้
+                              💾 ส่งคำตอบแทนแก๊งนี้
                             </button>
                           </div>
                         )}
@@ -1633,7 +1633,7 @@ export const MonitorSidebar: React.FC = () => {
                         onClick={() => pressTeamBuzzer(tid)}
                         className="w-full py-1 rounded bg-red-900/70 hover:bg-red-800 text-amber-200 font-bold"
                       >
-                        🔔 กดกระดิ่งแทน Team {t.number}
+                        🔔 กดกระดิ่งแทนแก๊ง {t.number}
                       </button>
                     )}
                   </div>
@@ -1693,7 +1693,7 @@ export const MonitorSidebar: React.FC = () => {
                   selectedCoinTeam,
                   amt,
                   `GM ปรับ ${amt > 0 ? `+${amt}` : amt} ฿ (${
-                    selectedCoinTeam === 'ALL' ? 'ทุกทีม' : teams[selectedCoinTeam].name
+                    selectedCoinTeam === 'ALL' ? 'ทุกแก๊ง' : teams[selectedCoinTeam].name
                   })`
                 )
               }
@@ -2015,11 +2015,11 @@ export const MonitorSidebar: React.FC = () => {
         <div className="flex items-center justify-between gap-2">
           <div>
             <div className="text-xs font-extrabold text-emerald-400 flex items-center gap-1.5">
-              <span>🛡️ ล็อก Token ประจำทีม (กันสวมรอย)</span>
+              <span>🛡️ ล็อก Token ประจำแก๊ง (กันสวมรอย)</span>
             </div>
             <div className="text-[11px] text-slate-400 mt-0.5">
               {isTokenLockOn
-                ? 'เปิดอยู่: ผู้เล่นต้องสแกน QR รายทีมที่มี Token เท่านั้น'
+                ? 'เปิดอยู่: ผู้เล่นต้องสแกน QR รายแก๊งที่มี Token เท่านั้น'
                 : 'ปิดอยู่ (แนะนำ): ผู้เล่นทุกเครื่องเข้า /play กดส่งคำตอบได้ทันที'}
             </div>
           </div>

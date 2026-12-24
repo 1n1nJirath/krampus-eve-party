@@ -158,7 +158,7 @@ export function getPollMinePickBlockReason(round: RoundConfig): string | null {
   if (round.pollMineTurnPhase === 'AWAITING_NEXT_TURN' || round.doorZoomPaused) {
     return round.pollMinePendingQuestionEnd
       ? 'จบข้อนี้แล้ว กด "▶ เฉลยอันดับทั้งหมด"'
-      : 'กำลังเฉลยประตู กด "▶ คิวทีมถัดไป" ก่อน';
+      : 'กำลังเฉลยประตู กด "▶ คิวแก๊งถัดไป" ก่อน';
   }
   if (round.status === 'IDLE') return 'กด "▶ เริ่มจับเวลาเทิร์น" ก่อน จึงจะเลือกแทนได้';
   if (round.status === 'LOCKED') return 'เวลาหยุดอยู่ เริ่มจับเวลาต่อก่อน จึงจะเลือกแทนได้';
@@ -377,7 +377,7 @@ export function revealPollMineDeferredPicks(next: KrampusGameState): string[] {
     );
     return { ...pick, applied: true };
   });
-  if (applyTrapExhaustion(next, subRound)) summary.push('เปิดโดนกับดักครบ 7 บาน ทุกทีม -200 ฿');
+  if (applyTrapExhaustion(next, subRound)) summary.push('เปิดโดนกับดักครบ 7 บาน ทุกแก๊ง -200 ฿');
   return summary;
 }
 

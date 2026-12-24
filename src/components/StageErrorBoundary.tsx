@@ -171,7 +171,7 @@ export class StageErrorBoundary extends React.Component<
                   โหมดกู้คืนหน้างานฉุกเฉิน (Admin Emergency Rescue)
                 </h2>
                 <p className="text-xs md:text-sm text-[#E6D8C6]/90 font-semibold">
-                  พบข้อผิดพลาดระหว่างเรนเดอร์หน้านี้ — ข้อมูลชื่อทีม เงิน คบเพลิง และหัวใจทั้งหมดยังปลอดภัย 100% เลือกวิธีกู้คืนด้านล่างได้เลย:
+                  พบข้อผิดพลาดระหว่างเรนเดอร์หน้านี้ — ข้อมูลชื่อแก๊ง เงิน คบเพลิง และหัวใจทั้งหมดยังปลอดภัย 100% เลือกวิธีกู้คืนด้านล่างได้เลย:
                 </p>
               </div>
             </div>
@@ -223,7 +223,7 @@ export class StageErrorBoundary extends React.Component<
               >
                 <div className="text-sm md:text-base">🗺️ กลับหน้าแผนที่ 4 ห้องแบบปลอดภัย</div>
                 <div className="text-[11px] font-bold text-[#E6D8C6]">
-                  Safe Hub: ไม่รีเซ็ตคะแนน เงิน หรือชื่อทีม
+                  Safe Hub: ไม่รีเซ็ตคะแนน เงิน หรือชื่อแก๊ง
                 </div>
               </button>
             </div>

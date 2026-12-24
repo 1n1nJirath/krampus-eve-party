@@ -181,7 +181,7 @@ export const Game2ChronoWorkspace: React.FC<Game2ChronoWorkspaceProps> = ({
         <div className="flex items-center gap-2">
           <Clock className="w-5 h-5 text-emerald-400" />
           <h2 className="text-base md:text-lg font-black text-white">
-            เกมที่ 2: ห้อง 2 · โรงหนังย้อนเวลา (The Chrono Crush)
+            เกมที่ 2: ห้อง 2 · โรงหนังผีสิง (The Chrono Crush)
           </h2>
           {isOnAir && (
             <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400 text-emerald-300 text-[10px] font-mono font-black">
@@ -263,8 +263,8 @@ export const Game2ChronoWorkspace: React.FC<Game2ChronoWorkspaceProps> = ({
                 const nextUnspunTid =
                   spinOrder.find((tid) => round.chronoSpunWedges?.[tid] === undefined) ?? currentSpinTid;
                 const nextTeamLabel = nextUnspunTid
-                  ? `Team ${teams[nextUnspunTid]?.number}`
-                  : 'ทีมถัดไป';
+                  ? `แก๊ง ${teams[nextUnspunTid]?.number}`
+                  : 'แก๊งถัดไป';
                 if (round.chronoSpinStatus === 'SPINNING') {
                   nextLabel = '🎡 กำลังหมุนวงล้อ...';
                   onNextClick = () => {};
@@ -273,7 +273,7 @@ export const Game2ChronoWorkspace: React.FC<Game2ChronoWorkspaceProps> = ({
                   onNextClick = () => unlockChronoWheelTeam(nextUnspunTid ?? undefined);
                 } else {
                   const unlockedTid = round.wheelActiveTeamId || nextUnspunTid;
-                  nextLabel = `▶ หมุนวงล้อแทน Team ${unlockedTid ? teams[unlockedTid]?.number : ''} (Proxy)`;
+                  nextLabel = `▶ หมุนวงล้อแทนแก๊ง ${unlockedTid ? teams[unlockedTid]?.number : ''} (Proxy)`;
                   onNextClick = () => unlockedTid && spinChronoWheel(unlockedTid);
                 }
               } else if (isEventBeforePlacement) {
@@ -333,10 +333,10 @@ export const Game2ChronoWorkspace: React.FC<Game2ChronoWorkspaceProps> = ({
               onNextClick = handleReveal;
               if (chronoSub === 'CHRONO_SUB3_FAST_FINGER') {
                 if (assignedChairCount < activeTeams.length) {
-                  confirmWarning = `ยังจัดเก้าอี้ไม่ครบ ${activeTeams.length} ทีม (${assignedChairCount}/${activeTeams.length})`;
+                  confirmWarning = `ยังจัดเก้าอี้ไม่ครบ ${activeTeams.length} แก๊ง (${assignedChairCount}/${activeTeams.length})`;
                 }
               } else if (round.isTimerRunning !== false && submittedCount < activeTeams.length) {
-                confirmWarning = `เหลืออีก ${activeTeams.length - submittedCount} ทีมยังไม่ส่ง`;
+                confirmWarning = `เหลืออีก ${activeTeams.length - submittedCount} แก๊งยังไม่ส่ง`;
               }
             } else if (currentPhase === 'REVEAL') {
               nextLabel = nextPreset ? `▶ ข้อถัดไป (${nextPreset.title})` : '▶ จบห้อง 2 กลับแผนที่ (ไปห้อง 3)';
@@ -357,8 +357,8 @@ export const Game2ChronoWorkspace: React.FC<Game2ChronoWorkspaceProps> = ({
                 confirmWarning={confirmWarning}
                 statusBadge={
                   chronoSub === 'CHRONO_SUB3_FAST_FINGER'
-                    ? `เก้าอี้ ${assignedChairCount}/${activeTeams.length} ทีม`
-                    : `${submittedCount} / ${activeTeams.length} ทีมส่งแล้ว`
+                    ? `เก้าอี้ ${assignedChairCount}/${activeTeams.length} แก๊ง`
+                    : `${submittedCount} / ${activeTeams.length} แก๊งส่งแล้ว`
                 }
               />
 
@@ -708,7 +708,7 @@ export const Game2ChronoWorkspace: React.FC<Game2ChronoWorkspaceProps> = ({
                                 ? 'bg-slate-900 text-emerald-300 border-emerald-500/40 hover:border-red-400/60'
                                 : 'bg-slate-950 text-slate-500 border-slate-800 opacity-65'
                             }`}
-                            title={`${ev.ruleSummary} (${eligible ? 'เข้าเงื่อนไขตอนนี้' : 'ไม่มีทีมเข้าเงื่อนไขตอนนี้ — ระบบสุ่มจะข้ามอัตโนมัติ'})`}
+                            title={`${ev.ruleSummary} (${eligible ? 'เข้าเงื่อนไขตอนนี้' : 'ไม่มีแก๊งเข้าเงื่อนไขตอนนี้ — ระบบสุ่มจะข้ามอัตโนมัติ'})`}
                           >
                             {ev.icon} {ev.title.replace(/^\d+\.\s*/, '')}
                             {!eligible ? ' (ข้าม)' : ''}
@@ -863,7 +863,7 @@ export const Game2ChronoWorkspace: React.FC<Game2ChronoWorkspaceProps> = ({
                           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                             <div>
                               <span className="font-black text-emerald-300">
-                                🪑 แผงระบุทีมนั่งเก้าอี้ดนตรี 10 ตัว (ทีมละ 1 ตัว ตัวละ 1 ทีม กดซ้ำเพื่อเอาออก)
+                                🪑 แผงระบุแก๊งนั่งเก้าอี้ดนตรี 10 ตัว (แก๊งละ 1 ตัว ตัวละ 1 แก๊ง กดซ้ำเพื่อเอาออก)
                               </span>
                               <div className="font-mono text-[11px] text-amber-300 mt-0.5">
                                 เฉลย: เก้าอี้ #{Math.max(1, round.targetYear - minY + 1)} ({round.targetYear}) • ตรงเป๊ะ +1,000 ฿ • ±1–2 ปี +400 ฿ • ห่าง ≥3 ปี หักปีละ -100 ฿

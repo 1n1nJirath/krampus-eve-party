@@ -105,9 +105,9 @@ export const Belt: React.FC<{ isMoving?: boolean }> = ({ isMoving }) => (
 export type FactoryRole = 'sort' | 'hold' | 'prank';
 
 export const ROLE_NAMES: Record<FactoryRole, string> = {
-  sort: 'ทีมเรียง',
-  hold: 'ทีมถือคำตอบ',
-  prank: 'ทีมแกล้ง',
+  sort: 'แก๊งเรียง',
+  hold: 'แก๊งถือคำตอบ',
+  prank: 'แก๊งแกล้ง',
 };
 
 /** Who works on what this shift: one punch card for each team. */

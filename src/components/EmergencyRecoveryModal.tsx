@@ -154,7 +154,7 @@ export const EmergencyRecoveryModal: React.FC<EmergencyRecoveryModalProps> = ({
     clearAdminCrashFlag();
     showStatus(
       'ok',
-      '🗺️ บังคับกลับหน้าแผนที่ 4 ห้องแล้ว (รักษาชื่อทีม เหรียญ คบไฟ และหัวใจไว้ครบ 100%)'
+      '🗺️ บังคับกลับหน้าแผนที่ 4 ห้องแล้ว (รักษาชื่อแก๊ง เหรียญ คบไฟ และหัวใจไว้ครบ 100%)'
     );
   };
 
@@ -163,7 +163,7 @@ export const EmergencyRecoveryModal: React.FC<EmergencyRecoveryModalProps> = ({
     applyEmergencyState(next);
     showStatus(
       'ok',
-      `⏩ รีเซ็ตเฉพาะเฟสปัจจุบัน (${describeStateStageLabel(next)}) เรียบร้อยแล้ว โดยไม่ลบคะแนนทีม`
+      `⏩ รีเซ็ตเฉพาะเฟสปัจจุบัน (${describeStateStageLabel(next)}) เรียบร้อยแล้ว โดยไม่ลบคะแนนแก๊ง`
     );
   };
 
@@ -243,7 +243,7 @@ export const EmergencyRecoveryModal: React.FC<EmergencyRecoveryModalProps> = ({
               🛟 กู้ชีพฉุกเฉิน GM (Emergency Control)
             </h2>
             <p className="text-xs text-slate-300">
-              เครื่องมือซ่อม State, ย้อนกลับ, กู้คืน Checkpoint และเข้า /admin แบบ Safe Mode โดยไม่ลบคะแนนของทั้ง 4 ทีม
+              เครื่องมือซ่อม State, ย้อนกลับ, กู้คืน Checkpoint และเข้า /admin แบบ Safe Mode โดยไม่ลบคะแนนของทั้ง 4 แก๊ง
             </p>
           </div>
           <div className="flex items-center gap-2 shrink-0">
@@ -387,7 +387,7 @@ export const EmergencyRecoveryModal: React.FC<EmergencyRecoveryModalProps> = ({
                     >
                       <div className="flex items-center justify-between text-xs font-black text-amber-300">
                         <span>
-                          {t.icon} Team {t.number}
+                          {t.icon} แก๊ง {t.number}
                         </span>
                         <span className="font-mono text-[10px] text-slate-400">
                           {isGhost ? '👻 ผี' : `❤️ ${hearts}`}
@@ -455,7 +455,7 @@ export const EmergencyRecoveryModal: React.FC<EmergencyRecoveryModalProps> = ({
                       🗺️ บังคับกลับหน้าแผนที่ 4 ห้อง (Force Safe Hub)
                     </div>
                     <div className="text-xs text-slate-400">
-                      พาทุกจอกลับหน้าแผนที่อย่างปลอดภัย (คะแนน/ชื่อทีม/หัวใจอยู่ครบ 100%)
+                      พาทุกจอกลับหน้าแผนที่อย่างปลอดภัย (คะแนน/ชื่อแก๊ง/หัวใจอยู่ครบ 100%)
                     </div>
                   </div>
                 </button>
@@ -471,7 +471,7 @@ export const EmergencyRecoveryModal: React.FC<EmergencyRecoveryModalProps> = ({
                       ⏩ รีเซ็ตเฉพาะเฟส/รอบปัจจุบัน
                     </div>
                     <div className="text-xs text-slate-400">
-                      ล้างสถานะค้างของรอบนี้และหยุดเวลา โดยไม่แตะเงินหรือหัวใจทีม
+                      ล้างสถานะค้างของรอบนี้และหยุดเวลา โดยไม่แตะเงินหรือหัวใจแก๊ง
                     </div>
                   </div>
                 </button>

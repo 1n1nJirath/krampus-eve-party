@@ -651,7 +651,7 @@ export const CHRONO_BRUTAL_EVENTS: readonly ChronoBrutalEventMeta[] = [
     icon: '💸',
     title: 'ภาษีคนตุนของ',
     ruleSummary:
-      'ทีมไหนมีกับดักกับโล่รวมกันเกิน 8 ชิ้น ข้าริบ 2 ชิ้น เอากับดักก่อน ไม่พอค่อยเอาโล่',
+      'แก๊งไหนมีกับดักกับโล่รวมกันเกิน 8 ชิ้น ข้าริบ 2 ชิ้น เอากับดักก่อน ไม่พอค่อยเอาโล่',
     timing: 'IMMEDIATE',
   },
   {
@@ -667,7 +667,7 @@ export const CHRONO_BRUTAL_EVENTS: readonly ChronoBrutalEventMeta[] = [
     icon: '🪞',
     title: 'คำสาปสะท้อนกลับ',
     ruleSummary:
-      'ใครปาใส่ทีมเดียวกันตั้งแต่ 3 ลูก จะเด้งกลับมาหาตัวเอง 1 ลูก โล่ก็กันไม่อยู่',
+      'ใครปาใส่แก๊งเดียวกันตั้งแต่ 3 ลูก จะเด้งกลับมาหาตัวเอง 1 ลูก โล่ก็กันไม่อยู่',
     timing: 'TACTICAL_RULE',
   },
   {
@@ -683,7 +683,7 @@ export const CHRONO_BRUTAL_EVENTS: readonly ChronoBrutalEventMeta[] = [
     icon: '👑',
     title: 'หมายหัวคนรวย',
     ruleSummary:
-      'ทีมที่รวยที่สุด ข้อนี้ห้ามยกโล่ ถ้ารวยเท่ากันก็โดนหมด',
+      'แก๊งที่รวยที่สุด ข้อนี้ห้ามยกโล่ ถ้ารวยเท่ากันก็โดนหมด',
     timing: 'TACTICAL_RULE',
   },
   {
@@ -691,7 +691,7 @@ export const CHRONO_BRUTAL_EVENTS: readonly ChronoBrutalEventMeta[] = [
     icon: '⚖️',
     title: 'ปล้นคนรวยแจกคนจน',
     ruleSummary:
-      'ถ้าทีมของเยอะสุดมีมากกว่าทีมของน้อยสุดตั้งแต่ 5 ชิ้น ต้องแบ่งให้ 2 ชิ้น',
+      'ถ้าแก๊งของเยอะสุดมีมากกว่าแก๊งของน้อยสุดตั้งแต่ 5 ชิ้น ต้องแบ่งให้ 2 ชิ้น',
     timing: 'IMMEDIATE',
   },
   {
@@ -707,7 +707,7 @@ export const CHRONO_BRUTAL_EVENTS: readonly ChronoBrutalEventMeta[] = [
     icon: '🔄',
     title: 'สลับกระเป๋ากับดัก',
     ruleSummary:
-      'ทีมที่มีกับดักเยอะสุดกับน้อยสุด ต้องสลับกับดักกันเดี๋ยวนี้',
+      'แก๊งที่มีกับดักเยอะสุดกับน้อยสุด ต้องสลับกับดักกันเดี๋ยวนี้',
     timing: 'IMMEDIATE',
   },
 ] as const;
@@ -1114,7 +1114,7 @@ export function applyBrutalPreTacticalEvent(
         } ชิ้น`
       );
     } else {
-      logs.push('⚖️ มีของพอ ๆ กันทุกทีม ข้อนี้ไม่ต้องแบ่ง');
+      logs.push('⚖️ มีของพอ ๆ กันทุกแก๊ง ข้อนี้ไม่ต้องแบ่ง');
     }
   } else if (eventId === 'TRAP_SWAP') {
     const entries = activeTeams.map((tid) => ({
@@ -1147,7 +1147,7 @@ export function applyBrutalPreTacticalEvent(
         `🔄 ${next.teams[most.tid].name} สลับกับดักกับ ${next.teams[least.tid].name} ตอนนี้เหลือ ${least.traps} ลูก กับ ${most.traps} ลูก`
       );
     } else {
-      logs.push('🔄 กับดักเท่ากันหมดทุกทีม ไม่มีอะไรให้สลับ');
+      logs.push('🔄 กับดักเท่ากันหมดทุกแก๊ง ไม่มีอะไรให้สลับ');
     }
   } else {
     const meta = getChronoBrutalEventMeta(eventId);

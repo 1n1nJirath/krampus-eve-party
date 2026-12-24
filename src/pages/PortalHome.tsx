@@ -68,7 +68,7 @@ export const PortalHome: React.FC = () => {
             คืนวันคริสต์มาสทมิฬของครามปุส
           </h1>
           <p className="text-slate-300 max-w-2xl mx-auto text-sm md:text-base">
-            ระบบเว็บแอปพลิเคชัน Realtime Party Game สไตล์ Jackbox Games สำหรับควบคุมการส่งคำตอบ จับเวลาระดับมิลลิวินาที และบริหารเหรียญศักดิ์สิทธิ์ของทั้ง 4 ทีม
+            ระบบเว็บแอปพลิเคชัน Realtime Party Game สไตล์ Jackbox Games สำหรับควบคุมการส่งคำตอบ จับเวลาระดับมิลลิวินาที และบริหารเหรียญศักดิ์สิทธิ์ของทั้ง 4 แก๊ง
           </p>
           <div className="pt-1 flex flex-wrap items-center justify-center gap-3">
             <span className="px-3 py-1 rounded-full bg-emerald-950/90 border border-emerald-500/40 text-emerald-300 font-mono text-xs font-bold">
@@ -135,7 +135,7 @@ export const PortalHome: React.FC = () => {
                 แผงควบคุม GM ใหญ่ (/admin)
               </h2>
               <p className="text-sm text-slate-400 mt-2 leading-relaxed">
-                สำหรับ GM ใหญ่เปิดบนจอโน้ตบุ๊กส่วนตัว เพื่อเลือกด่าน เปิดโหมดฟรีสไตล์ A/B/C/D แอบดูคำตอบที่ส่งมา กดเฉลย และบวก/ลบเหรียญทั้ง 4 ทีม
+                สำหรับ GM ใหญ่เปิดบนจอโน้ตบุ๊กส่วนตัว เพื่อเลือกด่าน เปิดโหมดฟรีสไตล์ A/B/C/D แอบดูคำตอบที่ส่งมา กดเฉลย และบวก/ลบเหรียญทั้ง 4 แก๊ง
               </p>
             </div>
             <div className="mt-6 py-3 px-4 rounded-xl bg-red-600 group-hover:bg-red-500 text-white font-black text-center text-sm">
@@ -161,10 +161,10 @@ export const PortalHome: React.FC = () => {
                 SCREEN 3 • 4 MOBILE CONTROLLERS
               </span>
               <h2 className="text-2xl font-black text-white mt-1">
-                จอมือถือ GM ประจำทีม (/play)
+                จอมือถือ GM ประจำแก๊ง (/play)
               </h2>
               <p className="text-sm text-slate-400 mt-2">
-                เข้าผ่านสมาร์ตโฟนของ GM ประจำกลุ่มทั้ง 4 ทีม (เปลี่ยนปุ่มตามโหมดที่ GM ใหญ่สั่งการอัตโนมัติ):
+                เข้าผ่านสมาร์ตโฟนของ GM ประจำแก๊งทั้ง 4 แก๊ง (เปลี่ยนปุ่มตามโหมดที่ GM ใหญ่สั่งการอัตโนมัติ):
               </p>
               <div className="grid grid-cols-2 gap-2 mt-4">
                 {TEAM_ORDER.map((tid) => {
@@ -178,7 +178,7 @@ export const PortalHome: React.FC = () => {
                       <span className="text-xl">{t.icon}</span>
                       <div className="min-w-0">
                         <div className="text-xs font-extrabold text-white truncate">
-                          Team {t.number}
+                          แก๊ง {t.number}
                         </div>
                         <div className="text-[11px] font-mono text-amber-400">
                           {t.coins} 🪙 • {'🛡️'.repeat(t.shields)}
@@ -193,7 +193,7 @@ export const PortalHome: React.FC = () => {
               onClick={() => setQrOpen(true)}
               className="mt-5 w-full py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-center text-sm flex items-center justify-center gap-2"
             >
-              <QrCode className="w-4 h-4" /> เปิด QR Code ให้ทั้ง 4 ทีมสแกน
+              <QrCode className="w-4 h-4" /> เปิด QR Code ให้ทั้ง 4 แก๊งสแกน
             </button>
           </div>
         </div>
@@ -243,7 +243,7 @@ export const PortalHome: React.FC = () => {
               Reset Game for All
             </h2>
             <p className="rounded-2xl bg-[#F3E8D2] text-[#1E1610] border-2 border-[#C89D54] p-4 text-base md:text-lg font-extrabold leading-relaxed">
-              ยืนยันการรีเซ็ตข้อมูลเกมทั้งหมดหรือไม่? คะแนน สถานะทีม และรอบการเล่นทั้งหมดจะถูกรีเซ็ตเริ่มต้นใหม่
+              ยืนยันการรีเซ็ตข้อมูลเกมทั้งหมดหรือไม่? คะแนน สถานะแก๊ง และรอบการเล่นทั้งหมดจะถูกรีเซ็ตเริ่มต้นใหม่
             </p>
             <input
               type="password"

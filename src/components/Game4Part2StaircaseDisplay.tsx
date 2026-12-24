@@ -42,7 +42,7 @@ const PART2_RULES: ReadonlyArray<{ primary: string; secondary: string }> = [
   },
   {
     primary: 'ข้อไหนจริง แตะเลือก ข้อไหนไม่จริง ปล่อยไว้',
-    secondary: 'ทีมที่ยังรอดได้ตอบ 2 ข้อ วิญญาณได้ตอบ 3 ข้อ อิจฉาล่ะสิ~',
+    secondary: 'แก๊งที่ยังรอดได้ตอบ 2 ข้อ วิญญาณได้ตอบ 3 ข้อ อิจฉาล่ะสิ~',
   },
   {
     primary: 'ตัดสินถูกข้อละ 1 ขั้น',
@@ -54,7 +54,7 @@ const PART2_RULES: ReadonlyArray<{ primary: string; secondary: string }> = [
   },
   {
     primary: 'เป็นวิญญาณแล้วก็ยังปีนต่อได้',
-    secondary: 'ปีนไปทันทีมที่ยังรอดเมื่อไหร่ ได้สิงร่าง แล้วทีมนั้นเป็นวิญญาณแทน',
+    secondary: 'ปีนไปทันแก๊งที่ยังรอดเมื่อไหร่ ได้สิงร่าง แล้วแก๊งนั้นเป็นวิญญาณแทน',
   },
   {
     primary: 'ถึงขั้น 25 ก่อนใคร ชนะ!',
@@ -228,8 +228,8 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
           <img src={KRAMPUS_SPRITES.chase} alt="" />
         </div>
 
-        <section className="st-starts" aria-label="จุดเริ่มของแต่ละทีม">
-          <h2>จุดเริ่มของแต่ละทีม</h2>
+        <section className="st-starts" aria-label="จุดเริ่มของแต่ละแก๊ง">
+          <h2>จุดเริ่มของแต่ละแก๊ง</h2>
           <ul>
             {active.map((tid) => {
               const ts = lms.teamStates?.[tid];
@@ -518,7 +518,7 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
 
       <ul
         className="st-tally"
-        aria-label={isStaircasePreview ? 'จุดเริ่มของแต่ละทีม' : 'สรุปผลรอบนี้'}
+        aria-label={isStaircasePreview ? 'จุดเริ่มของแต่ละแก๊ง' : 'สรุปผลรอบนี้'}
       >
         {climbers.map((c) => (
           <li

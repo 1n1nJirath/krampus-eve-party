@@ -1252,7 +1252,7 @@ export const ProjectorDisplay: React.FC = () => {
                               className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/60 border border-amber-400/60 text-xs font-extrabold text-amber-200"
                             >
                               <span>{t.icon}</span>
-                              <span>Team {t.number}</span>
+                              <span>แก๊ง {t.number}</span>
                             </span>
                           );
                         })}
@@ -1298,7 +1298,7 @@ export const ProjectorDisplay: React.FC = () => {
                         <span className="text-2xl shrink-0">{team.icon}</span>
                         <div className="truncate">
                           <div className="text-xs font-mono uppercase text-amber-400 font-bold">
-                            TEAM {team.number}
+                            แก๊ง {team.number}
                           </div>
                           <div className="font-extrabold text-sm md:text-base text-white truncate">
                             {team.name}
@@ -1471,7 +1471,7 @@ export const ProjectorDisplay: React.FC = () => {
                     🔔 รอสัญญาณกดกระดิ่งสายฟ้าแลบ!
                   </div>
                   <p className="text-slate-200 text-xl font-semibold mt-2">
-                    ทีมที่กดปุ่ม Buzzer บนจอมือถือได้เร็วที่สุดระดับมิลลิวินาทีจะขึ้นอันดับ 1 ทันที!
+                    แก๊งที่กดปุ่ม Buzzer บนจอมือถือได้เร็วที่สุดระดับมิลลิวินาทีจะขึ้นอันดับ 1 ทันที!
                   </p>
                 </div>
               ) : (
@@ -1488,7 +1488,7 @@ export const ProjectorDisplay: React.FC = () => {
                           <span className="text-6xl">{winner.icon}</span>
                           <div className="text-left">
                             <div className="text-sm font-mono font-bold text-amber-300">
-                              TEAM {winner.number} • FIRST BUZZER
+                              แก๊ง {winner.number} • FIRST BUZZER
                             </div>
                             <div className="text-3xl md:text-5xl font-black text-white">
                               {winner.name}
@@ -1557,7 +1557,7 @@ export const ProjectorDisplay: React.FC = () => {
                       </div>
                     ) : (
                       <div className="py-5 text-center text-slate-300 font-bold text-lg">
-                        รอทีมกดกระดิ่ง...
+                        รอแก๊งกดกระดิ่ง...
                       </div>
                     )}
                   </div>
@@ -1591,7 +1591,7 @@ export const ProjectorDisplay: React.FC = () => {
                 <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
                   <div className="flex items-center gap-2">
                     <span className="px-3 py-1 rounded-full bg-purple-900 text-purple-200 font-bold text-sm">
-                      ทีมที่ลงสนามจัดเรียง: {teams[round.activeTeamId || 'team1'].icon}{' '}
+                      แก๊งที่ลงสนามจัดเรียง: {teams[round.activeTeamId || 'team1'].icon}{' '}
                       {teams[round.activeTeamId || 'team1'].name}
                     </span>
                     <span className="text-amber-300 font-bold text-base">
@@ -1599,7 +1599,7 @@ export const ProjectorDisplay: React.FC = () => {
                     </span>
                   </div>
                   <span className="text-sm text-slate-200 font-semibold">
-                    อีก 3 ทีมที่นั่งดู: ลงเงินเดิมพันลับว่าทีมในสนามจะ PASS (ผ่าน) หรือ FAIL (ล้มเหลว)!
+                    อีก 3 แก๊งที่นั่งดู: ลงเงินเดิมพันลับว่าแก๊งในสนามจะ PASS (ผ่าน) หรือ FAIL (ล้มเหลว)!
                   </span>
                 </div>
 
@@ -1623,13 +1623,13 @@ export const ProjectorDisplay: React.FC = () => {
                 <div className="flex items-center justify-center gap-3 text-amber-300 font-extrabold text-xl">
                   <Lock className="w-6 h-6 text-red-400 animate-pulse" />
                   <span>
-                    ค่าเดิมพันและตัวเลขลับของทุกทีมถูกซ่อนไว้ จนกว่า GM ใหญ่จะกด &ldquo;Reveal All&rdquo;
+                    ค่าเดิมพันและตัวเลขลับของทุกแก๊งถูกซ่อนไว้ จนกว่า GM ใหญ่จะกด &ldquo;Reveal All&rdquo;
                   </span>
                 </div>
               ) : (
                 <div className="flex items-center justify-center gap-3 text-emerald-300 font-extrabold text-xl">
                   <Eye className="w-6 h-6" />
-                  <span>เปิดเผยความลับของทั้ง 4 ทีมพร้อมกัน!</span>
+                  <span>เปิดเผยความลับของทั้ง 4 แก๊งพร้อมกัน!</span>
                 </div>
               )}
             </div>
@@ -1671,7 +1671,7 @@ export const ProjectorDisplay: React.FC = () => {
                         <span className="text-3xl shrink-0">{team.icon}</span>
                         <div className="truncate">
                           <div className="text-xs font-mono text-amber-400 font-bold">
-                            TEAM {team.number}
+                            แก๊ง {team.number}
                           </div>
                           <div className="font-extrabold text-base text-white truncate">
                             {team.name}
@@ -1807,7 +1807,7 @@ export const ProjectorDisplay: React.FC = () => {
               ) : (
                 <div className="text-xs text-slate-300">
                   {round.gameStage === 'POLL_MINE'
-                    ? `ข้าแจกทีมละ 1,000 ฿ กับไฟ 3 ดวง${TEAM_ORDER.some((tid) => teams[tid].elf) ? ' แล้วบวกของจากลานประมูลให้อีก' : ''}`
+                    ? `ข้าแจกแก๊งละ 1,000 ฿ กับไฟ 3 ดวง${TEAM_ORDER.some((tid) => teams[tid].elf) ? ' แล้วบวกของจากลานประมูลให้อีก' : ''}`
                     : 'เก็บเงินไว้ให้ดี ห้องสุดท้ายได้ใช้แน่~'}
                 </div>
               )}
@@ -1855,7 +1855,7 @@ export const ProjectorDisplay: React.FC = () => {
                           </span>
                         )}
                         {round.gameStage === 'POLL_MINE' && (
-                          <span className="text-xs whitespace-nowrap" title="ลูกไฟประจำทีม">
+                          <span className="text-xs whitespace-nowrap" title="ลูกไฟประจำแก๊ง">
                             {'🔥'.repeat(team.shields) || '💨ไฟดับ'}
                           </span>
                         )}

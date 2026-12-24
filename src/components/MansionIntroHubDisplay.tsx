@@ -41,7 +41,7 @@ export const MansionIntroHubDisplay: React.FC<MansionIntroHubDisplayProps> = ({
             <Nail />
             <div className="gt-kicker">บทนำ คืนคริสต์มาสอีฟ</div>
             <h1>
-              เด็กดื้อ 4 ทีม
+              เด็กดื้อ 4 แก๊ง
               <br />
               หลงมาถึงหน้าบ้านข้า
             </h1>
@@ -52,7 +52,7 @@ export const MansionIntroHubDisplay: React.FC<MansionIntroHubDisplayProps> = ({
               <figure key={tid} className="gt-guest">
                 <img src={getTeamCharSrc(teams[tid], tid)} alt="" />
                 <figcaption>
-                  {teams[tid] ? getDisplayTeamLabel(teams[tid]) : `Team ${tid.replace('team', '')}`}
+                  {teams[tid] ? getDisplayTeamLabel(teams[tid]) : `แก๊ง ${tid.replace('team', '')}`}
                 </figcaption>
               </figure>
             ))}

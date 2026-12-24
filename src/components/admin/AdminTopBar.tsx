@@ -34,7 +34,7 @@ interface AdminTopBarProps {
 
 const STAGE_TABS: Array<{ id: AdminTabId; label: string; stageKey?: string }> = [
   { id: 'LOBBY', label: '0. เปิดงาน' },
-  { id: 'GAME1', label: '1. โถงประตู', stageKey: 'POLL_MINE' },
+  { id: 'GAME1', label: '1. โถงสิบสองประตู', stageKey: 'POLL_MINE' },
   { id: 'GAME2', label: '2. โรงหนัง', stageKey: 'TIMEJINX' },
   { id: 'GAME3', label: '3. โรงงาน', stageKey: 'QUIXORT' },
   { id: 'GAME4', label: '4. บันไดบัลลังก์', stageKey: 'TRIVIA_MURDER' },
@@ -180,7 +180,7 @@ export const AdminTopBar: React.FC<AdminTopBarProps> = ({
           <button
             type="button"
             onClick={handleMapShortcut}
-            title="กลับแผนที่คฤหาสน์ 4 ห้อง (ไม่ลบคะแนนทีม)"
+            title="กลับแผนที่คฤหาสน์ 4 ห้อง (ไม่ลบคะแนนแก๊ง)"
             className={`min-h-[38px] px-2.5 rounded-xl border text-xs font-black flex items-center gap-1 cursor-pointer transition ${
               confirmMapUntil > Date.now()
                 ? 'bg-rose-600 text-white border-rose-300 animate-pulse'
@@ -393,7 +393,7 @@ export const AdminTopBar: React.FC<AdminTopBarProps> = ({
                   className="py-2 px-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700 text-xs font-black flex items-center justify-center gap-1 cursor-pointer"
                 >
                   <QrCode className="w-3.5 h-3.5" />
-                  <span>QR 4 ทีม</span>
+                  <span>QR 4 แก๊ง</span>
                 </button>
 
                 <a

@@ -129,7 +129,7 @@ export const PollMineDoorRevealOverlay: React.FC<PollMineDoorRevealOverlayProps>
           {doorOpen && outcome.elfHelp && <p>{ELF_DOOR_TEXT[outcome.elfHelp]}</p>}
           {doorOpen && outcome.revived && <p>ไฟหมดแล้ว! จ่ายข้า 500 ฿ แลกไฟ 2 ดวง</p>}
           {doorOpen && outcome.allTrapsTriggered && (
-            <p className="is-bad">โดนกับดักครบ 7 บาน! ข้าริบทีมละ 200 ฿</p>
+            <p className="is-bad">โดนกับดักครบ 7 บาน! ข้าริบแก๊งละ 200 ฿</p>
           )}
         </div>
       </div>

@@ -77,7 +77,7 @@ export const PoisonedWineTable: React.FC<PoisonedWineTableProps> = ({
         })}
       </div>
       {!isRevealed ? (
-        <p className="gl-bottom-line">ดื่มไปแล้ว {drunkCount} ทีม แก้วไหน ข้ายังไม่บอก</p>
+        <p className="gl-bottom-line">ดื่มไปแล้ว {drunkCount} แก๊ง แก้วไหน ข้ายังไม่บอก</p>
       ) : (
         elfBlockedTeamId && (
           <p className="gl-bottom-line is-elf">

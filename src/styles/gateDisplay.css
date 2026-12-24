@@ -245,7 +245,7 @@
   padding-top: calc(var(--u) * 11.9);
   text-align: center;
 }
-.gt-room h2 { font-size: calc(var(--u) * 2.2); line-height: 1.35; }
+.gt-room h2 { font-size: calc(var(--u) * 1.95); line-height: 1.5; white-space: nowrap; }
 .gt-room p { font-size: calc(var(--u) * 1.4); color: #4d3420; }
 .gt-lights-out { filter: grayscale(1) brightness(0.8); }
 .gt-room.is-cleared, .gt-room.is-cleared p { color: #211f1d; }

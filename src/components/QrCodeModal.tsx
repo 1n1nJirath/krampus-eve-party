@@ -57,7 +57,7 @@ export const QrCodeModal: React.FC<QrCodeModalProps> = ({ isOpen, onClose, isAdm
               <Smartphone className="w-4 h-4" /> Team Controller Connection
             </div>
             <h2 className="text-2xl md:text-3xl font-extrabold text-white">
-              สแกน QR Code สำหรับ GM ประจำกลุ่ม (4 ทีม)
+              สแกน QR Code สำหรับ GM ประจำแก๊ง (4 แก๊ง)
             </h2>
             <p className="text-slate-400 text-sm mt-1">
               ใช้สมาร์ตโฟนสแกนเพื่อเข้าสู่หน้าจอกดส่งคำตอบแบบ Realtime (ไม่ต้องสมัครสมาชิก)
@@ -82,7 +82,7 @@ export const QrCodeModal: React.FC<QrCodeModalProps> = ({ isOpen, onClose, isAdm
         {!isAdminHost && !hasAllTokens && (
           <div className="mb-5 rounded-2xl bg-amber-950/60 border border-amber-500/60 p-4 flex flex-wrap items-center justify-between gap-3">
             <div className="text-sm font-bold text-amber-200">
-              ⚠️ หน้านี้ยังไม่มีรหัส Token ของเครื่อง Host — กรุณาเปิด QR Code จากหน้า <code className="px-1.5 py-0.5 rounded bg-black/40 text-amber-300">/admin</code> เพื่อซิงก์ Token ประจำทีมให้ตรงกัน
+              ⚠️ หน้านี้ยังไม่มีรหัส Token ของเครื่อง Host — กรุณาเปิด QR Code จากหน้า <code className="px-1.5 py-0.5 rounded bg-black/40 text-amber-300">/admin</code> เพื่อซิงก์ Token ประจำแก๊งให้ตรงกัน
             </div>
             <a
               href="/admin"
@@ -112,10 +112,10 @@ export const QrCodeModal: React.FC<QrCodeModalProps> = ({ isOpen, onClose, isAdm
                 <div className="text-center mb-2">
                   <div className="text-2xl mb-0.5">{team.icon}</div>
                   <div className="font-extrabold text-sm text-white line-clamp-1">
-                    {team.isRegistered ? team.name : `Team ${team.number} (รอลงทะเบียน)`}
+                    {team.isRegistered ? team.name : `แก๊ง ${team.number} (รอลงทะเบียน)`}
                   </div>
                   <div className="text-xs font-mono text-amber-400">
-                    Team {team.number} ({tid})
+                    แก๊ง {team.number} ({tid})
                   </div>
                   {token ? (
                     <div className="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-950/90 border border-emerald-500/40 text-[10px] font-mono text-emerald-300">

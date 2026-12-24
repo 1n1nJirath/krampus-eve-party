@@ -42,7 +42,7 @@ export const ElfAuctionPanel: React.FC = () => {
           {isRunning && elf && `: ${ELVES[elf].name}`}
           {isBidding &&
             (auction.leader
-              ? ` · Team ${state.teams[auction.leader].number} นำที่ ${auction.price} ฿`
+              ? ` · แก๊ง ${state.teams[auction.leader].number} นำที่ ${auction.price} ฿`
               : ' · ยังไม่มีใครบิด')}
         </h2>
         <div className="flex gap-2">
@@ -61,7 +61,7 @@ export const ElfAuctionPanel: React.FC = () => {
               onClick={() => press('SKIP')}
               className="min-h-[36px] px-3 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-bold cursor-pointer"
             >
-              {armed === 'SKIP' ? '⚠️ ทุกทีมจะไม่มีเอลฟ์ กดอีกครั้ง' : '⏭️ ข้ามการประมูล'}
+              {armed === 'SKIP' ? '⚠️ ทุกแก๊งจะไม่มีเอลฟ์ กดอีกครั้ง' : '⏭️ ข้ามการประมูล'}
             </button>
           )}
         </div>
@@ -69,7 +69,7 @@ export const ElfAuctionPanel: React.FC = () => {
       {isBidding && (
         <>
           <div className="flex flex-wrap items-center gap-3">
-            <span className="text-sm font-bold text-slate-300">ราคาที่ทีมเรียก</span>
+            <span className="text-sm font-bold text-slate-300">ราคาที่แก๊งเรียก</span>
             <output className="min-w-[96px] text-center text-3xl font-black text-amber-300 tabular-nums">
               {price} ฿
             </output>
@@ -99,16 +99,16 @@ export const ElfAuctionPanel: React.FC = () => {
                   className="min-h-[64px] px-3 rounded-xl bg-emerald-700 hover:bg-emerald-600 disabled:bg-slate-800 disabled:text-slate-400 text-white font-black text-base cursor-pointer disabled:cursor-not-allowed"
                 >
                   {owned
-                    ? `Team ${number} มี${ELVES[owned].name}แล้ว`
+                    ? `แก๊ง ${number} มี${ELVES[owned].name}แล้ว`
                     : auction.leader === tid
-                    ? `Team ${number} นำอยู่`
-                    : `Team ${number} บิด ${price} ฿`}
+                    ? `แก๊ง ${number} นำอยู่`
+                    : `แก๊ง ${number} บิด ${price} ฿`}
                 </button>
               );
             })}
           </div>
           <p className="text-xs font-bold text-slate-400">
-            กดผิดทีมหรือผิดราคา กด "ย้อนกลับ 1 ขั้น" ได้เลย
+            กดผิดแก๊งหรือผิดราคา กด "ย้อนกลับ 1 ขั้น" ได้เลย
           </p>
         </>
       )}

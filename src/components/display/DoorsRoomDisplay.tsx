@@ -211,7 +211,7 @@ export const DoorsRoomDisplay: React.FC<DoorsRoomDisplayProps> = ({ round, teams
   const rule = isLogoRound
     ? 'เปิดเรียงจากอันดับ 12 ห้ามข้าม เปิดถูกได้ 100 ฿ เปิดผิดเสียไฟ 1 ดวง'
     : round.pollMineTrapExhausted
-    ? 'โดนกับดักครบ 7 บาน! ข้าริบทีมละ 200 ฿'
+    ? 'โดนกับดักครบ 7 บาน! ข้าริบแก๊งละ 200 ฿'
     : `${getPollMineTargetText(subRound)} ข้าให้คิดตาละ ${round.durationSeconds} วิ`;
 
   const turnText = isWaitingForReveal
@@ -330,7 +330,7 @@ const DoorsSummary: React.FC<{ round: RoundConfig; teams: Record<TeamId, Team> }
           .join(' และ ')}`
       : 'ใครรอดจากห้องแรกบ้าง?'
     : round.pollMineTrapExhausted
-    ? 'โดนกับดักครบ 7 บาน ข้าริบทีมละ 200 ฿'
+    ? 'โดนกับดักครบ 7 บาน ข้าริบแก๊งละ 200 ฿'
     : 'ใครรวย ใครไฟใกล้หมดน้า~';
 
   return (
@@ -383,7 +383,7 @@ const DoorsSummary: React.FC<{ round: RoundConfig; teams: Record<TeamId, Team> }
             ? 'ออกจากห้องแรกได้แล้วสินะ... ยังเหลืออีก 3 ห้องนะ~'
             : subRound === 'SUB2_SNAKE_DRAFT'
             ? 'ข้อต่อไป ข้าสลับคิวใหม่ทุกรอบ'
-            : 'ข้อต่อไป Team 4 เปิดก่อน'}
+            : 'ข้อต่อไป แก๊ง 4 เปิดก่อน'}
         </p>
       </div>
     </div>
