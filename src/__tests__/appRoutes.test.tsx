@@ -22,6 +22,9 @@ vi.mock('../pages/ProjectorDisplay', () => ({
 vi.mock('../pages/TeamController', () => ({
   TeamController: () => <div data-route="PLAY">TeamController</div>,
 }));
+vi.mock('../pages/McPrompter', () => ({
+  McPrompter: () => <div data-route="MC">McPrompter</div>,
+}));
 vi.mock('../pages/AdminControl', () => ({
   AdminControl: () => <div data-route="ADMIN">AdminControl</div>,
 }));
@@ -42,6 +45,7 @@ describe('App 4-Route Mount & Passive Effect Safety (No Error #321)', () => {
       ['/display', 'DISPLAY'],
       ['/play', 'PLAY'],
       ['/admin', 'ADMIN'],
+      ['/mc', 'MC'],
     ] as const) {
       const listeners: Record<string, Array<() => void>> = {};
       (globalThis as unknown as { window?: unknown }).window = {

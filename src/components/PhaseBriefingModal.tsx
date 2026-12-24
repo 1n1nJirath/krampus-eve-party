@@ -27,7 +27,7 @@ interface BoxlessRuleSlideSpec {
   bottomStrip: Array<{ label: string; value: string; tone?: 'gold' | 'crimson' | 'emerald' }>;
 }
 
-const SLIDE_SPECS: Record<
+export const SLIDE_SPECS: Record<
   Exclude<PhaseBriefingKey, 'TRIVIA_MURDER:PART1' | 'TRIVIA_MURDER:PART2'>,
   BoxlessRuleSlideSpec
 > = {
