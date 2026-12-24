@@ -14,6 +14,7 @@ import {
   ELF_START_PRICE,
   ELVES,
   getElfLeftover,
+  getLastElfPrice,
   getNextElfBid,
   getTeamsWithoutElf,
   getUnsoldElves,
@@ -116,6 +117,10 @@ function getAuctionStep(state: KrampusGameState): Step {
     case 'DRAWING':
       return {
         now: 'ลุ้นด้วยกันว่าเอลฟ์ตัวไหนจะได้ขึ้นแท่น',
+        stress:
+          getTeamsWithoutElf(state).length === 1
+            ? [`ตัวสุดท้ายไม่ต้องบิด จ่าย ${getLastElfPrice(auction)} ฿ เท่าตัวที่แพงสุด`]
+            : [],
         next:
           getTeamsWithoutElf(state).length === 1
             ? 'ยกเอลฟ์ตัวนี้ให้แก๊งสุดท้าย'
@@ -168,6 +173,7 @@ function getAuctionStep(state: KrampusGameState): Step {
           `ทุกแก๊งมีเงินประมูล ${ELF_BUDGET} ฿`,
           `เริ่มที่ ${ELF_START_PRICE} ฿ เพิ่มทีละ 10 ฿ จะกระโดดเท่าไหร่ก็ได้`,
           'เงินที่เหลือเก็บไว้เล่นต่อ',
+          'ตัวสุดท้ายไม่ต้องบิด แต่จ่ายเท่าตัวที่แพงสุด รอไปก็ไม่ถูกกว่า',
           'กลอนใต้ชื่อเป็นแค่คำใบ้ อย่าเพิ่งบอกพลังจริง',
         ],
         next: 'สุ่มเอลฟ์ตัวแรก',
