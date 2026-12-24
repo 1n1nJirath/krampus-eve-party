@@ -109,6 +109,27 @@ export function getWheelPose(
   return { rot, arrow, span };
 }
 
+/**
+ * Slows a reel moving at `speed` (px per ms) to a stop exactly on `target`, without a jerk.
+ * `from` and `target` are positions within one `cycle` of the repeating strip; the result keeps
+ * counting past the end of the cycle.
+ */
+export function getReelStop(
+  from: number,
+  target: number,
+  cycle: number,
+  speed: number,
+  durationMs: number
+): { end: number; at: (t: number) => number } {
+  // The curve needs at least 1.8 to come gently to rest, and at most one cycle of slack.
+  const reach = (speed * durationMs) / 1.8;
+  let end = target;
+  while (end - from <= reach - cycle) end += cycle;
+  const distance = end - from;
+  const power = (speed * durationMs) / distance;
+  return { end, at: (t) => from + distance * (1 - Math.pow(1 - clamp01(t), power)) };
+}
+
 /** Evenly spaced samples of a 0-to-1 motion, dense enough to play back linearly. */
 export function sampleMotion<T>(durationMs: number, at: (t: number) => T): T[] {
   const steps = Math.max(2, Math.ceil(durationMs / 32));

@@ -29,20 +29,20 @@ const SLIDES: Game4RuleSlideSpec[] = [
   {
     id: 'PART1_TRIVIA',
     tabLabel: '1. ลานประหาร',
-    breadcrumb: 'กติกา · ห้อง 4 · ช่วงแรก',
+    breadcrumb: 'ห้อง 4 · ช่วงแรก',
     title: 'ลานประหาร',
-    subtitle: 'ช่วง 1 · 5 รอบเอาชีวิตรอด',
-    krampusQuote: 'ตอบผิดตกลานประหาร รอดให้ได้นะ~',
+    subtitle: 'เอาชีวิตให้รอด 5 รอบ แค่นั้นเอง~',
+    krampusQuote: 'ตอบผิดเมื่อไหร่ ลงมาเล่นกับข้านะ~',
     bullets: [
-      'เริ่มด้วย 3 ♥ (ทีมที่ติดคำสาปจากเกม 3 เริ่ม 2 ♥) · เล่น 5 รอบ',
-      'ตอบคำถาม A–D ในมือถือ · ตอบถูก +250 ฿ (รอดทีมเดียวได้ x2)',
-      'ทีมที่ตอบผิดต้องลงมินิเกมลานประหาร · หัวใจหมดเป็นวิญญาณ',
+      'ข้าแจกหัวใจทีมละ 3 ดวง เล่นกัน 5 รอบ\nใครติดคำสาปมาจากห้อง 3 เหลือแค่ 2 ดวงนะ~',
+      'ตอบคำถามในมือถือ ข้อละ 60 วินาที ตอบถูกได้ 250 ฿\nถ้าถูกอยู่ทีมเดียว ข้าให้ 500 ฿',
+      'ตอบผิด ต้องลงลานประหารไปเล่นมินิเกม แพ้ก็เสียหัวใจ 1 ดวง\nหัวใจหมดเมื่อไหร่ กลายเป็นวิญญาณ~',
     ],
     bottomStrip: [
-      { label: 'ตอบถูก', value: '+250', tone: 'gold' },
-      { label: 'รอดทีมเดียว', value: '+500', tone: 'emerald' },
-      { label: 'รอดยกห้อง', value: '+100 ทุกทีม', tone: 'gold' },
-      { label: 'ตอบผิด', value: 'ลงมินิเกม', tone: 'crimson' },
+      { label: 'ตอบถูก', value: 'ได้ 250 ฿', tone: 'gold' },
+      { label: 'ถูกทีมเดียว', value: 'ได้ 500 ฿', tone: 'emerald' },
+      { label: 'ถูกทุกทีม', value: 'แถมอีกทีมละ 100 ฿', tone: 'gold' },
+      { label: 'ตอบผิด', value: 'ลงลานประหาร', tone: 'crimson' },
     ],
   },
   {
@@ -294,7 +294,7 @@ const VisualDiagram: React.FC<{ slideId: Game4RuleSlideId }> = ({ slideId }) => 
               style={{ filter: 'drop-shadow(0 0 18px rgba(244,63,94,0.6))' }}
             />
             <span className="text-base md:text-lg font-black text-rose-200" style={{ textShadow: SHADOW }}>
-              ลานประหาร / ต้องเล่นมินิเกม
+              ลงมาเล่นกับข้า~
             </span>
           </div>
         </div>

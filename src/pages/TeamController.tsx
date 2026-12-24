@@ -283,7 +283,7 @@ export const TeamController: React.FC = () => {
     const elapsed = Date.now() - round.chronoEventDrawnAt;
     const waitMs = Math.max(
       0,
-      CHRONO_EVENT_SPIN_MS + CHRONO_EVENT_EXPLAIN_DELAY_MS - elapsed
+      (round.chronoEventSettleMs ?? CHRONO_EVENT_SPIN_MS) + CHRONO_EVENT_EXPLAIN_DELAY_MS - elapsed
     );
     if (waitMs === 0) {
       setRevealedBrutalEventKey(brutalEventPopupKey);
@@ -293,7 +293,7 @@ export const TeamController: React.FC = () => {
       setRevealedBrutalEventKey(brutalEventPopupKey);
     }, waitMs);
     return () => clearTimeout(timer);
-  }, [brutalEventPopupKey, round.chronoEventDrawnAt]);
+  }, [brutalEventPopupKey, round.chronoEventDrawnAt, round.chronoEventSettleMs]);
 
   const popupBrutalEvent = brutalEventPopupKey
     ? getChronoBrutalEventMeta(round.chronoActiveEvent)
@@ -1261,18 +1261,18 @@ export const TeamController: React.FC = () => {
                 ? { text: '👻 วิญญาณ', cls: 'bg-sky-950/90 border-sky-400/70 text-sky-200' }
                 : myLms.inKillingFloor
                 ? { text: '💀 ลานประหาร', cls: 'bg-rose-950/90 border-rose-400/80 text-rose-200' }
-                : { text: 'รอดชีวิต', cls: 'bg-emerald-950/90 border-emerald-400/70 text-emerald-200' };
+                : { text: 'ยังรอดอยู่', cls: 'bg-emerald-950/90 border-emerald-400/70 text-emerald-200' };
               return (
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-rose-950/80 border border-rose-400/50 text-rose-200">
-                    ❤️ {myLms.hearts ?? 0}/3 ดวง
+                    ❤️ {myLms.hearts ?? 0} ดวง
                   </span>
                   <span className={`inline-flex items-center px-2 py-0.5 rounded-lg border ${roleBadge.cls}`}>
                     {roleBadge.text}
                   </span>
                   {isPart2Stage && (
                     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-amber-950/90 border border-[#F6C76A]/60 text-[#F6C76A]">
-                      🪜 ขั้น {myLms.step ?? 0}/25
+                      🪜 ขั้น {myLms.step ?? 0}
                     </span>
                   )}
                 </div>
@@ -1455,11 +1455,11 @@ export const TeamController: React.FC = () => {
                 let mgTitle = '💀 ลานประหารคริสต์มาส';
                 let mgObjective = 'ติดตามผลบนจอใหญ่';
                 if (lms.phase === 'KRAMPUS_TWIST') {
-                  mgTitle = '👹 ประกาศจาก KRAMPUS';
-                  mgObjective = 'เตรียมตัวเข้าสู่บททดสอบเอาชีวิตรอด!';
+                  mgTitle = '👹 มาถึงห้องสุดท้ายจนได้สินะ~';
+                  mgObjective = 'เงยหน้าดูจอใหญ่ ข้ามีเรื่องจะบอก';
                 } else if (lms.phase === 'PART1_TRIVIA_REVEAL') {
-                  mgTitle = '⚖️ สรุปผลคำถามเอาชีวิตรอด';
-                  mgObjective = isKf ? 'ทีมคุณร่วงลงลานประหาร!' : 'ทีมคุณปลอดภัยอยู่โซนบน!';
+                  mgTitle = '⚖️ ใครรอด ใครไม่รอด~';
+                  mgObjective = isKf ? 'พวกเจ้าต้องลงลานประหาร' : 'รอบนี้ข้าปล่อยไปก่อน';
                 } else if (lms.phase === 'PART1_MINIGAME_POSTER') {
                   mgTitle = '🎬 กำลังเปิดตัวมินิเกม...';
                   mgObjective = 'จับตาดูที่จอใหญ่! เตรียมพร้อมเข้าสู่บททดสอบ';
@@ -2505,7 +2505,9 @@ export const TeamController: React.FC = () => {
                     <>
                       <div className="text-5xl animate-pulse">🔮</div>
                       <h3 className="text-2xl font-black text-[#F6C76A]">
-                        {activeBrutalEvent ? 'ข้าจับได้อะไรนะ? ดูจอใหญ่!' : 'ข้าจะจับฉลากละนะ~'}
+                        {activeBrutalEvent || round.chronoEventSpinStartedAt
+                          ? 'ข้าจับได้อะไรนะ? ดูจอใหญ่!'
+                          : 'ข้าจะจับฉลากละนะ~'}
                       </h3>
                       <p className="text-sm font-bold text-[#F3E8D2] bg-black/50 border border-[#C89D54]/50 rounded-2xl p-4">
                         {activeBrutalEvent
@@ -3593,7 +3595,7 @@ export const TeamController: React.FC = () => {
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2 text-sm font-black">
                       <span className="px-3 py-1 rounded-xl bg-rose-950 border border-rose-500/80 text-rose-200 text-base">
-                        {myState.isGhost ? '👻 สถานะวิญญาณ' : `❤️ ${myState.hearts}/3 ดวง`}
+                        {myState.isGhost ? '👻 เป็นวิญญาณแล้ว' : `❤️ ${myState.hearts} ดวง`}
                       </span>
                       {!myState.isGhost && (
                         <span
@@ -3603,7 +3605,7 @@ export const TeamController: React.FC = () => {
                               : 'bg-emerald-600 text-slate-950'
                           }`}
                         >
-                          {myState.inKillingFloor ? '💀 ลานประหาร' : '🛡️ โซนปลอดภัย'}
+                          {myState.inKillingFloor ? '💀 ลานประหาร' : '🛡️ ยังรอดอยู่'}
                         </span>
                       )}
                     </div>
@@ -3616,10 +3618,10 @@ export const TeamController: React.FC = () => {
                   <div className="flex-1 flex flex-col items-center justify-center rounded-3xl bg-black border-4 border-rose-500 p-6 text-center gap-3">
                     <div className="text-6xl animate-bounce">👹</div>
                     <h3 className="text-2xl font-black text-amber-300">
-                      THE LAST MAN STANDING
+                      มาถึงห้องสุดท้ายจนได้สินะ~
                     </h3>
                     <p className="text-sm font-bold text-slate-100 leading-relaxed">
-                      เงิน Holy Coins คือกระสุนและแต้มต่อ! เอาชีวิตรอด 5 รอบ แล้ววิ่งขึ้นบันไดหนีตาย 25 ขั้นเป็นทีมแรกเพื่อคว้าแชมป์!
+                      เอาชีวิตให้รอด 5 รอบก่อน แล้วค่อยไปแย่งบัลลังก์ของข้า เก็บเงินไว้ให้ดี 500 ฿ แลกบันไดได้ 1 ขั้น
                     </p>
                   </div>
                 )}
@@ -3629,7 +3631,7 @@ export const TeamController: React.FC = () => {
                   <div className="flex-1 flex flex-col gap-3">
                     <div className="rounded-2xl bg-[#1E1418] border-2 border-[#C89D54] p-4 text-center">
                       <div className="text-[11px] font-mono font-black text-[#F6C76A] mb-1">
-                        เกมที่ 4 · พาร์ทที่ 1 · ข้อที่ {lms.part1Round} (60 วิ)
+                        ห้อง 4 · ลานประหาร · รอบ {lms.part1Round} จาก 5
                       </div>
                       <div className="text-base md:text-lg font-black text-[#FFF6EA] leading-snug">
                         {round.questionText}
@@ -3640,27 +3642,27 @@ export const TeamController: React.FC = () => {
                       <div className="flex-1 flex flex-col items-center justify-center rounded-3xl bg-[#1E1418]/90 border-2 border-[#C89D54]/70 p-6 text-center gap-3">
                         <div className="text-4xl">🎙️</div>
                         <h3 className="text-lg font-black text-[#F6C76A]">
-                          ⏳ ฟังคำถามจาก MC — รอเปิดชอยส์พร้อมจับเวลา...
+                          คิดไว้ก่อนเลย
                         </h3>
                         <p className="text-xs text-[#E6D8C6]/80 font-semibold">
-                          ตัวเลือก A / B / C / D จะปลดล็อกพร้อมตัวจับเวลาทันทีเมื่อ Admin กดเปิดชอยส์
+                          เดี๋ยวข้าเปิดตัวเลือกให้ เปิดปุ๊บ เวลาเดินปั๊บนะ~
                         </p>
                       </div>
                     ) : mySubmission ? (
                       <div className="flex-1 flex flex-col items-center justify-center rounded-3xl bg-emerald-950/80 border-4 border-emerald-400 p-6 text-center">
                         <CheckCircle2 className="w-14 h-14 text-emerald-400 mb-2" />
                         <div className="text-2xl font-black text-white">
-                          LOCKED IN • [{mySubmission.value}]
+                          ตอบข้อ {mySubmission.value} ไปแล้ว
                         </div>
                         <div className="text-sm font-bold text-emerald-200 mt-1">
-                          รอเฉลยพร้อมกันบนจอใหญ่...
+                          เปลี่ยนใจไม่ได้แล้วนะ รอดูบนจอใหญ่~
                         </div>
                       </div>
                     ) : pendingSubmission ? (
                       <div className="flex-1 flex flex-col items-center justify-center rounded-3xl bg-amber-950/90 border-4 border-amber-400 p-6 text-center gap-2">
                         <Loader2 className="w-12 h-12 text-amber-400 animate-spin" />
                         <div className="text-xl font-black text-white">
-                          กำลังส่งคำตอบ [{String(pendingSubmission.payload?.value ?? '...')}]...
+                          แป๊บนึงนะ กำลังส่งข้อ {String(pendingSubmission.payload?.value ?? '...')} ให้ข้า...
                         </div>
                       </div>
                     ) : isG4TimerExpired ? (
@@ -3668,8 +3670,8 @@ export const TeamController: React.FC = () => {
                         <Lock className="w-10 h-10 text-rose-400 mb-1" />
                         <div className="text-lg font-black text-rose-200">
                           {round.status !== 'ACTIVE'
-                            ? '⏳ รอ Admin กดเริ่มจับเวลา 60 วินาที'
-                            : '⏰ หมดเวลาส่งคำตอบแล้ว!'}
+                            ? '⏳ ใจเย็น ข้ายังไม่จับเวลา~'
+                            : '⏰ หมดเวลาแล้ว~!'}
                         </div>
                       </div>
                     ) : (
@@ -3715,7 +3717,7 @@ export const TeamController: React.FC = () => {
                         <SafeActionButton
                           type="button"
                           disabled={!g4TriviaDraft || isG4TimerExpired || isAnyActionPending}
-                          loadingText="⏳ กำลังล็อกคำตอบ..."
+                          loadingText="⏳ กำลังส่งให้ข้า..."
                           onClick={() => {
                             if (!g4TriviaDraft || isG4TimerExpired) return;
                             submitTeamAnswer(selectedTeamId, g4TriviaDraft);
@@ -3725,8 +3727,8 @@ export const TeamController: React.FC = () => {
                           {isG4TimerExpired
                             ? '⏱️ หมดเวลาแล้ว'
                             : g4TriviaDraft
-                            ? `🔒 ยืนยันคำตอบข้อ ${g4TriviaDraft}`
-                            : 'แตะเลือกตัวเลือก A–D ก่อนยืนยัน'}
+                            ? `ตอบเลย! ข้อ ${g4TriviaDraft}`
+                            : 'เลือกมาก่อนสักข้อสิ~'}
                         </SafeActionButton>
                       </div>
                     )}
@@ -3749,10 +3751,10 @@ export const TeamController: React.FC = () => {
                       <div className="text-4xl">{myState.inKillingFloor ? '💀' : '🛡️'}</div>
                       <h3 className="text-xl font-black text-white">
                         {myState.isGhost
-                          ? 'คุณเป็นวิญญาณ รอช่วงที่ 2!'
+                          ? 'เป็นวิญญาณไปแล้ว รอบนี้ได้แต่ดู~'
                           : myState.inKillingFloor
-                          ? 'คุณร่วงลงลานประหาร!'
-                          : `คุณรอดอยู่โซนปลอดภัย! (+${lmsDelta} ฿)`}
+                          ? 'รอบนี้ไม่รอด! ลงมาหาข้าเลย~'
+                          : 'รอดไปได้อีกรอบสินะ~'}
                       </h3>
                     </div>
                   );
@@ -4032,7 +4034,7 @@ export const TeamController: React.FC = () => {
                                 isG4TimerExpired ||
                                 Boolean(lms.krampusRolled)
                               }
-                              loadingText="⏳ กำลังล็อกคำตอบ..."
+                              loadingText="⏳ กำลังส่งให้ข้า..."
                               onClick={() => {
                                 if (!deathDiceVoteDraft || isG4TimerExpired) return;
                                 lmsMinigameAction(selectedTeamId, {
@@ -4681,7 +4683,7 @@ export const TeamController: React.FC = () => {
                             <SafeActionButton
                               type="button"
                               disabled={!dareVoteDraft || isAnyActionPending || isG4TimerExpired}
-                              loadingText="⏳ กำลังล็อกคำตอบ..."
+                              loadingText="⏳ กำลังส่งให้ข้า..."
                               onClick={() => {
                                 if (!dareVoteDraft || isG4TimerExpired) return;
                                 lmsMinigameAction(selectedTeamId, {

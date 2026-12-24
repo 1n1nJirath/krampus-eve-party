@@ -74,6 +74,7 @@ export const Game2ChronoWorkspace: React.FC<Game2ChronoWorkspaceProps> = ({
     setChronoDemoOpen,
     setChronoForcedGachaEffect,
     setGame2SpinSpeed,
+    startChronoEventSpin,
     drawChronoBrutalEvent,
     openChronoPreTrapWarning,
     startChronoTacticalAllocatePhase,
@@ -125,6 +126,7 @@ export const Game2ChronoWorkspace: React.FC<Game2ChronoWorkspaceProps> = ({
     spinIdx < spinOrder.length ? spinOrder[spinIdx] : null;
   const allSpun = spinOrder.every((tid) => round.chronoSpunWedges?.[tid] !== undefined);
   const activeBrutalEvent = getChronoBrutalEventMeta(round.chronoActiveEvent);
+  const isEventReelSpinning = Boolean(round.chronoEventSpinStartedAt) && !round.chronoActiveEvent;
   const isEventBeforePlacement = shouldSpinChronoEventBeforeQuestion(round);
   const forcedEffect = round.chronoForcedGachaEffect || 'AUTO';
 
@@ -155,6 +157,7 @@ export const Game2ChronoWorkspace: React.FC<Game2ChronoWorkspaceProps> = ({
       chronoPhase: 'GAME2_2_EVENT',
       chronoActiveEvent: null,
       chronoEventDrawnAt: undefined,
+      chronoEventSpinStartedAt: null,
       chronoEventLogs: [],
       status: 'IDLE',
       timerStartedAt: null,
@@ -281,8 +284,13 @@ export const Game2ChronoWorkspace: React.FC<Game2ChronoWorkspaceProps> = ({
                 onNextClick = openChronoPreTrapWarning;
               }
             } else if (currentPhase === 'EVENT_SPIN') {
-              nextLabel = '▶ กดสุ่ม Event โหด!';
-              onNextClick = () => drawChronoBrutalEvent();
+              if (isEventReelSpinning) {
+                nextLabel = '⏹ หยุดตู้สุ่ม!';
+                onNextClick = () => drawChronoBrutalEvent();
+              } else {
+                nextLabel = '▶ เริ่มหมุนตู้สุ่ม Event';
+                onNextClick = startChronoEventSpin;
+              }
             } else if (currentPhase === 'EVENT_REVEAL') {
               if (isEventBeforePlacement) {
                 nextLabel = '▶ เตรียมเข้าสู่เฟสปากับดัก';
@@ -654,14 +662,20 @@ export const Game2ChronoWorkspace: React.FC<Game2ChronoWorkspaceProps> = ({
                       </div>
                       <button
                         type="button"
-                        onClick={() => drawChronoBrutalEvent()}
+                        onClick={() =>
+                          isEventReelSpinning ? drawChronoBrutalEvent() : startChronoEventSpin()
+                        }
                         className={`px-3.5 py-1.5 rounded-lg font-black text-xs cursor-pointer transition ${
                           !activeBrutalEvent
                             ? 'bg-amber-400 hover:bg-amber-300 text-slate-950 shadow-lg ring-2 ring-white/50'
                             : 'bg-red-600 hover:bg-red-500 text-white'
                         }`}
                       >
-                        {!activeBrutalEvent ? '🎰 กดเริ่มสุ่มอีเวนต์โหด' : '🎲 สุ่มอีเวนต์โหดใหม่'}
+                        {isEventReelSpinning
+                          ? '⏹ หยุดตู้สุ่ม!'
+                          : !activeBrutalEvent
+                          ? '🎰 เริ่มหมุนตู้สุ่มอีเวนต์'
+                          : '🎲 สุ่มอีเวนต์โหดใหม่'}
                       </button>
                     </div>
 
@@ -848,7 +862,7 @@ export const Game2ChronoWorkspace: React.FC<Game2ChronoWorkspaceProps> = ({
                           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                             <div>
                               <span className="font-black text-emerald-300">
-                                🪑 แผงระบุทีมนั่งเก้าอี้ดนตรี 10 ตัว (เลือกได้ไม่จำกัดจำนวนเก้าอี้ต่อทีม &amp; นั่งซ้ำเก้าอี้เดียวกันได้)
+                                🪑 แผงระบุทีมนั่งเก้าอี้ดนตรี 10 ตัว (ทีมละ 1 ตัว ตัวละ 1 ทีม กดซ้ำเพื่อเอาออก)
                               </span>
                               <div className="font-mono text-[11px] text-amber-300 mt-0.5">
                                 เฉลย: เก้าอี้ #{Math.max(1, round.targetYear - minY + 1)} ({round.targetYear}) • ตรงเป๊ะ +1,000 ฿ • ±1–2 ปี +400 ฿ • ห่าง ≥3 ปี หักปีละ -100 ฿
@@ -908,7 +922,7 @@ export const Game2ChronoWorkspace: React.FC<Game2ChronoWorkspaceProps> = ({
                                     </div>
                                   </div>
 
-                                  {/* Independent Multi-Toggle Team Pills (T1..T4 — Unlimited Chairs Per Team) */}
+                                  {/* Team pills (T1..T4): one chair per team, one team per chair */}
                                   <div className="grid grid-cols-2 gap-1 pt-1.5 border-t border-slate-800">
                                     {TEAM_ORDER.map((tid) => {
                                       const active = seatedTeams.includes(tid);

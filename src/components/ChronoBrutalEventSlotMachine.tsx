@@ -5,7 +5,7 @@ import {
   CHRONO_EVENT_SPIN_MS,
   getChronoBrutalEventMeta,
 } from '../logic/chronoLogic';
-import { sampleMotion, spinEase } from '../logic/spinMotion';
+import { getReelStop, sampleMotion, spinEase } from '../logic/spinMotion';
 import { ChronoBrutalEventId, DisplayMode, RoundConfig, Team, TeamId } from '../types/game';
 import { soundFX } from '../utils/sound';
 import { KRAMPUS_SPRITES } from '../utils/krampusSprites';
@@ -14,6 +14,9 @@ import { Game22EventExplainStage } from './Game22EventExplainStage';
 export interface ChronoBrutalEventSlotMachineProps {
   activeEventId?: ChronoBrutalEventId | null;
   drawnAt?: number;
+  /** Set while the reel spins freely, waiting for the Host to stop it. */
+  spinStartedAt?: number | null;
+  settleMs?: number;
   eventLogs?: string[];
   displayMode?: DisplayMode;
   round?: RoundConfig;
@@ -24,6 +27,11 @@ const ITEM_HEIGHT_PX = 112;
 const VIEWPORT_ROWS = 3;
 const VIEWPORT_HEIGHT_PX = ITEM_HEIGHT_PX * VIEWPORT_ROWS; // 336px
 const REEL_CYCLES = 5;
+const CYCLE_PX = CHRONO_BRUTAL_EVENTS.length * ITEM_HEIGHT_PX;
+/** Free spin: px per ms, reached after the ramp-up. */
+const FREE_SPIN_SPEED = 0.9;
+const FREE_SPIN_RAMP_MS = 900;
+const FREE_SPIN_RAMP_PX = (FREE_SPIN_SPEED * FREE_SPIN_RAMP_MS) / 2;
 
 /**
  * Strips any leading number ("1. ", "2. ") and trailing English parenthetical "(...)"
@@ -52,6 +60,8 @@ const MARQUEE_BULB_POSITIONS = [
 export const ChronoBrutalEventSlotMachine: React.FC<ChronoBrutalEventSlotMachineProps> = ({
   activeEventId,
   drawnAt,
+  spinStartedAt,
+  settleMs,
   round,
   teams,
 }) => {
@@ -60,122 +70,126 @@ export const ChronoBrutalEventSlotMachine: React.FC<ChronoBrutalEventSlotMachine
     []
   );
 
+  const isFreeSpinning = Boolean(spinStartedAt) && !activeEventId;
+  const settleDurationMs = settleMs ?? CHRONO_EVENT_SPIN_MS;
+
   const [isSpinning, setIsSpinning] = useState<boolean>(false);
-  const [isSettled, setIsSettled] = useState<boolean>(false);
+  const [settledRow, setSettledRow] = useState<number | null>(null);
   const [showResultPopup, setShowResultPopup] = useState<boolean>(false);
+  const isSettled = settledRow !== null;
 
   const stripRef = useRef<HTMLDivElement | null>(null);
   const progressRef = useRef<HTMLDivElement | null>(null);
-  const animRef = useRef<number | null>(null);
-  const popupTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const lastClickRowRef = useRef<number>(-1);
-  const lastAnimKeyRef = useRef<string>('');
+  /** Where a free spin was, and how fast it was going, at the moment it was stopped. */
+  const handoffRef = useRef<{ pos: number; speed: number } | null>(null);
 
+  // The browser plays the reel off the main thread, so a state sync cannot make it stutter.
+  // `pos` is how far the strip has scrolled up; row `pos / ITEM_HEIGHT_PX + 1` sits on the payline.
   useEffect(() => {
-    if (popupTimerRef.current) {
-      clearTimeout(popupTimerRef.current);
-      popupTimerRef.current = null;
-    }
-
-    if (!activeEventId) {
-      if (animRef.current) {
-        cancelAnimationFrame(animRef.current);
-        animRef.current = null;
-      }
-      lastAnimKeyRef.current = '';
+    const strip = stripRef.current;
+    setSettledRow(null);
+    setShowResultPopup(false);
+    if (!strip || (!isFreeSpinning && !activeEventId)) {
+      handoffRef.current = null;
       setIsSpinning(false);
-      setIsSettled(false);
-      setShowResultPopup(false);
       return;
     }
+    setIsSpinning(true);
 
-    const eventCount = CHRONO_BRUTAL_EVENTS.length;
-    const targetOffsetInCycle = Math.max(
+    const toTransform = (pos: number) => ({ transform: `translate3d(0, ${(-pos).toFixed(2)}px, 0)` });
+    let frame = 0;
+    let lastRow = -1;
+    const clickOnNewRow = (pos: number, loudness: number) => {
+      const row = Math.round(pos / ITEM_HEIGHT_PX);
+      if (row !== lastRow) {
+        if (lastRow !== -1) soundFX.playSlotReelClick(loudness);
+        lastRow = row;
+      }
+    };
+
+    if (isFreeSpinning) {
+      const rampUp = strip.animate(
+        sampleMotion(FREE_SPIN_RAMP_MS, (t) => toTransform(FREE_SPIN_RAMP_PX * t * t)),
+        { duration: FREE_SPIN_RAMP_MS }
+      );
+      const loop = strip.animate(
+        [toTransform(FREE_SPIN_RAMP_PX), toTransform(FREE_SPIN_RAMP_PX + CYCLE_PX)],
+        { duration: CYCLE_PX / FREE_SPIN_SPEED, delay: FREE_SPIN_RAMP_MS, iterations: Infinity }
+      );
+      const read = () => {
+        const elapsed = Math.max(0, Number(loop.currentTime ?? 0));
+        const ramp = Math.min(1, elapsed / FREE_SPIN_RAMP_MS);
+        const cruised = Math.max(0, elapsed - FREE_SPIN_RAMP_MS) * FREE_SPIN_SPEED;
+        return {
+          pos: FREE_SPIN_RAMP_PX * ramp * ramp + (cruised % CYCLE_PX),
+          speed: FREE_SPIN_SPEED * ramp,
+        };
+      };
+      const follow = () => {
+        clickOnNewRow(read().pos, 0.8);
+        frame = requestAnimationFrame(follow);
+      };
+      frame = requestAnimationFrame(follow);
+      return () => {
+        handoffRef.current = read();
+        cancelAnimationFrame(frame);
+        rampUp.cancel();
+        loop.cancel();
+      };
+    }
+
+    const from = handoffRef.current;
+    handoffRef.current = null;
+    const winner = Math.max(
       0,
       CHRONO_BRUTAL_EVENTS.findIndex((ev) => ev.id === activeEventId)
     );
-    const startRowIndex = 1;
-    const targetRowIndex = (REEL_CYCLES - 2) * eventCount + targetOffsetInCycle;
-
-    const startY = -(startRowIndex - 1) * ITEM_HEIGHT_PX;
-    const endY = -(targetRowIndex - 1) * ITEM_HEIGHT_PX;
-
-    const animKey = `${activeEventId}-${drawnAt || 0}`;
-    if (lastAnimKeyRef.current === animKey) {
-      return;
-    }
-    lastAnimKeyRef.current = animKey;
-
-    if (animRef.current) {
-      cancelAnimationFrame(animRef.current);
-      animRef.current = null;
+    const targetPos = (winner - 1) * ITEM_HEIGHT_PX;
+    let endPos = targetPos + (REEL_CYCLES - 2) * CYCLE_PX;
+    let posAt = (t: number) => endPos * spinEase(t);
+    if (from && from.speed > 0) {
+      const speed = Math.max(from.speed, FREE_SPIN_SPEED / 2);
+      const stop = getReelStop(from.pos, targetPos, CYCLE_PX, speed, settleDurationMs);
+      endPos = stop.end;
+      posAt = stop.at;
     }
 
-    setIsSpinning(true);
-    setIsSettled(false);
-    setShowResultPopup(false);
-    lastClickRowRef.current = startRowIndex;
-
-    // The browser plays the reel off the main thread, so a state sync cannot make it stutter.
-    const yAt = (t: number) => startY + (endY - startY) * spinEase(t);
-    const timing: KeyframeAnimationOptions = { duration: CHRONO_EVENT_SPIN_MS, fill: 'forwards' };
-    const reel = stripRef.current?.animate(
-      sampleMotion(CHRONO_EVENT_SPIN_MS, yAt).map((y) => ({
-        transform: `translate3d(0, ${y.toFixed(2)}px, 0)`,
-      })),
+    const timing: KeyframeAnimationOptions = { duration: settleDurationMs, fill: 'forwards' };
+    const reel = strip.animate(
+      sampleMotion(settleDurationMs, (t) => toTransform(posAt(t))),
       timing
     );
     const progress = progressRef.current?.animate(
       [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }],
       timing
     );
+    let popupTimer: ReturnType<typeof setTimeout> | undefined;
 
-    const startTime = performance.now();
-    const follow = (now: number) => {
-      const elapsed = Number(reel?.currentTime ?? now - startTime);
-      const t = Math.max(0, Math.min(1, elapsed / CHRONO_EVENT_SPIN_MS));
-      const centerRow = Math.round(-yAt(t) / ITEM_HEIGHT_PX) + 1;
-      if (centerRow !== lastClickRowRef.current && t < 0.96) {
-        lastClickRowRef.current = centerRow;
-        soundFX.playSlotReelClick(Math.max(0.18, 1 - t));
-      }
-
+    const follow = () => {
+      const t = Math.min(1, Number(reel.currentTime ?? 0) / settleDurationMs);
+      if (t < 0.96) clickOnNewRow(posAt(t), Math.max(0.18, 1 - t));
       if (t < 1) {
-        animRef.current = requestAnimationFrame(follow);
+        frame = requestAnimationFrame(follow);
         return;
       }
-      animRef.current = null;
       setIsSpinning(false);
-      setIsSettled(true);
+      setSettledRow(Math.round(endPos / ITEM_HEIGHT_PX) + 1);
       soundFX.playSlotLockClunk();
       soundFX.playFanfare();
-      popupTimerRef.current = setTimeout(() => {
-        setShowResultPopup(true);
-      }, CHRONO_EVENT_EXPLAIN_DELAY_MS);
+      popupTimer = setTimeout(() => setShowResultPopup(true), CHRONO_EVENT_EXPLAIN_DELAY_MS);
     };
-
-    animRef.current = requestAnimationFrame(follow);
+    frame = requestAnimationFrame(follow);
 
     return () => {
-      lastAnimKeyRef.current = '';
-      reel?.cancel();
+      cancelAnimationFrame(frame);
+      clearTimeout(popupTimer);
+      reel.cancel();
       progress?.cancel();
-      if (animRef.current) {
-        cancelAnimationFrame(animRef.current);
-        animRef.current = null;
-      }
-      if (popupTimerRef.current) {
-        clearTimeout(popupTimerRef.current);
-        popupTimerRef.current = null;
-      }
     };
-  }, [activeEventId, drawnAt]);
+  }, [isFreeSpinning, spinStartedAt, activeEventId, drawnAt, settleDurationMs]);
 
   const activeMeta = getChronoBrutalEventMeta(activeEventId);
   const cleanActiveTitle = activeMeta ? formatSlotEventTitle(activeMeta.title) : '';
-  const winningRowIndex =
-    (REEL_CYCLES - 2) * CHRONO_BRUTAL_EVENTS.length +
-    CHRONO_BRUTAL_EVENTS.findIndex((ev) => ev.id === activeEventId);
 
   return (
     <div className="relative flex-1 min-h-0 w-full max-w-full h-full flex flex-col items-center justify-center px-4 sm:px-14 md:px-16 py-3 select-none overflow-hidden box-border">
@@ -282,7 +296,7 @@ export const ChronoBrutalEventSlotMachine: React.FC<ChronoBrutalEventSlotMachine
               />
 
               {/* Idle State before Admin Triggers Spin */}
-              {!activeEventId ? (
+              {!activeEventId && !isFreeSpinning ? (
                 <div className="w-full h-full flex flex-col items-center justify-center gap-3 px-8 text-center">
                   <div className="text-5xl md:text-6xl opacity-85">🎰</div>
                   <div className="font-manor-display font-black text-3xl sm:text-4xl md:text-5xl text-[#241B36]">
@@ -300,7 +314,7 @@ export const ChronoBrutalEventSlotMachine: React.FC<ChronoBrutalEventSlotMachine
                       <div
                         key={`${ev.id}-${idx}`}
                         className={`w-full px-10 flex items-center justify-center gap-4 md:gap-5 transition-opacity duration-300 ${
-                          isSettled && idx !== winningRowIndex ? 'opacity-40' : 'opacity-100'
+                          isSettled && idx !== settledRow ? 'opacity-40' : 'opacity-100'
                         }`}
                         style={{ height: `${ITEM_HEIGHT_PX}px` }}
                       >
@@ -318,7 +332,9 @@ export const ChronoBrutalEventSlotMachine: React.FC<ChronoBrutalEventSlotMachine
             {/* Bottom Caption + Brass Progress Bar */}
             <div className="mt-5 flex flex-col items-center gap-2.5">
               <div className="text-xl sm:text-2xl md:text-3xl font-black text-[#FFF6EA] tracking-wide text-center">
-                {!activeEventId
+                {isFreeSpinning
+                  ? 'จะหยุดเมื่อไหร่ ข้าไม่บอกหรอก~'
+                  : !activeEventId
                   ? 'ข้าจะจับฉลากละนะ~'
                   : isSettled && activeMeta
                   ? `ข้าจับได้... ${cleanActiveTitle}!`

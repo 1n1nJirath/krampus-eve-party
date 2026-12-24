@@ -125,6 +125,7 @@ import {
   settleChronoWheelSpinToState,
   CHRONO_EVENT_EXPLAIN_DELAY_MS,
   CHRONO_EVENT_SPIN_MS,
+  CHRONO_EVENT_STOP_MS,
   unlockChronoWheelTeamToState,
 } from '../logic/chronoLogic';
 import {
@@ -936,6 +937,7 @@ interface GameContextValue {
   openQuestionPreview: () => void;
   advanceGame1SnakeTurn: () => void;
   enterGame1Summary: () => void;
+  startChronoEventSpin: () => void;
   drawChronoBrutalEvent: (forcedEventId?: ChronoBrutalEventId) => void;
   openChronoPreTrapWarning: () => void;
   startChronoTacticalAllocatePhase: () => void;
@@ -3331,6 +3333,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
             questionPreviewOpen: false,
             game23ChoicesRevealed: false,
             chronoEventDrawnAt: undefined,
+            chronoEventSpinStartedAt: null,
             durationSeconds: duration,
             timerStartedAt: isAutoActiveTrapPhase ? now : null,
             timerEndAt: isAutoActiveTrapPhase ? now + duration * 1000 : null,
@@ -3437,8 +3440,31 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     [commitState]
   );
 
+  /** Sets the event reel spinning until the Host stops it with `drawChronoBrutalEvent`. */
+  const startChronoEventSpin = useCallback(() => {
+    if (!acquireActionLock('host:chronoEventReel', 700)) return;
+    soundFX.playCoinChange(false);
+    commitState((prev) => ({
+      ...prev,
+      round: {
+        ...prev.round,
+        chronoPhase: 'GAME2_2_EVENT',
+        chronoActiveEvent: null,
+        chronoEventDrawnAt: undefined,
+        chronoEventRevealedOnDisplay: false,
+        chronoEventLogs: [],
+        chronoEventSpinStartedAt: Date.now(),
+        status: 'IDLE',
+        timerStartedAt: null,
+        timerEndAt: null,
+        isTimerRunning: false,
+      },
+    }));
+  }, [acquireActionLock, commitState]);
+
   const drawChronoBrutalEvent = useCallback(
     (forcedEventId?: ChronoBrutalEventId) => {
+      if (!acquireActionLock('host:chronoEventReel', 700)) return;
       soundFX.playCoinChange(false);
       commitState((prev) => {
         const next = structuredClone(prev);
@@ -3454,6 +3480,10 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
           drawUnusedBrutalEvent(next.round.chronoUsedEvents || [], Math.random(), next);
         applyBrutalPreTacticalEvent(next, evId);
         next.round.chronoEventDrawnAt = Date.now();
+        next.round.chronoEventSettleMs = next.round.chronoEventSpinStartedAt
+          ? CHRONO_EVENT_STOP_MS
+          : CHRONO_EVENT_SPIN_MS;
+        next.round.chronoEventSpinStartedAt = null;
         next.round.chronoEventRevealedOnDisplay = false;
         next.round.status = 'IDLE';
         next.round.timerStartedAt = null;
@@ -3462,7 +3492,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return next;
       });
     },
-    [commitState]
+    [acquireActionLock, commitState]
   );
 
   // Zero-spoiler Event Reveal timer: unlock /play event info ONLY after /display finishes unveiling
@@ -3488,13 +3518,14 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
           },
         };
       });
-    }, CHRONO_EVENT_SPIN_MS + CHRONO_EVENT_EXPLAIN_DELAY_MS);
+    }, (state.round.chronoEventSettleMs ?? CHRONO_EVENT_SPIN_MS) + CHRONO_EVENT_EXPLAIN_DELAY_MS);
     return () => clearTimeout(timer);
   }, [
     isHost,
     state.round.chronoPhase,
     state.round.chronoActiveEvent,
     state.round.chronoEventDrawnAt,
+    state.round.chronoEventSettleMs,
     state.round.chronoEventRevealedOnDisplay,
     commitState,
   ]);
@@ -5118,9 +5149,9 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
           id: `round-lms-${Date.now()}`,
           gameStage: 'TRIVIA_MURDER',
           inputMode: 'MODE_A_CHOICE',
-          title: 'THE LAST MAN STANDING — ลานประหารคริสต์มาส',
-          subtitle: 'กติกาหักมุม: Holy Coins คือกระสุนและแต้มต่อ วิ่งทะลุบันได 25 ขั้นเป็นทีมแรกเพื่อคว้าแชมป์!',
-          questionText: 'ประกาศจากครามปุส: เตรียมตัวเข้าสู่ลานประหาร!',
+          title: 'ห้อง 4 · ลานประหาร',
+          subtitle: 'เอาชีวิตให้รอด 5 รอบก่อน แล้วค่อยไปแย่งบัลลังก์ของข้า~',
+          questionText: 'มาถึงห้องสุดท้ายจนได้สินะ~',
           status: 'IDLE',
           timerStartedAt: null,
           timerEndAt: null,
@@ -5179,8 +5210,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
             id: `lms-p1-r${rNum}-${now}`,
             gameStage: 'TRIVIA_MURDER',
             inputMode: 'MODE_A_CHOICE',
-            title: `ช่วงที่ 1 • รอบที่ ${rNum}/5: คำถามเอาชีวิตรอด`,
-            subtitle: 'เตรียมพร้อม! อ่านคำถามแล้วรอ Host กดเริ่มจับเวลา 60 วินาที',
+            title: `ห้อง 4 · ลานประหาร รอบ ${rNum}`,
+            subtitle: 'อ่านไปก่อน เดี๋ยวข้าเปิดตัวเลือกให้ มีเวลา 60 วินาทีนะ',
             questionText: q.questionText,
             choiceCount: 4,
             choices: q.choices.map((c) => ({
@@ -5252,8 +5283,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
             id: `lms-p1-r${rNum}-${now}`,
             gameStage: 'TRIVIA_MURDER',
             inputMode: 'MODE_A_CHOICE',
-            title: `ช่วงที่ 1 • รอบที่ ${rNum}/5: คำถามเอาชีวิตรอด`,
-            subtitle: 'ตอบภายใน 60 วินาที! ตอบถูก +250 ฿ (รอดทีมเดียว +500 ฿) • ตอบผิดร่วงลงลานประหาร!',
+            title: `ห้อง 4 · ลานประหาร รอบ ${rNum}`,
+            subtitle: 'ตอบถูกได้ 250 ฿ ถูกทีมเดียวได้ 500 ฿ ตอบผิดลงลานประหารนะ~',
             questionText: q.questionText,
             choiceCount: 4,
             choices: q.choices.map((c) => ({
@@ -5478,8 +5509,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         round: {
           ...prev.round,
           id: `lms-p1-r${nextRound}-${now}`,
-          title: `ช่วงที่ 1 • รอบที่ ${nextRound}/5: คำถามเอาชีวิตรอด`,
-          subtitle: 'เตรียมพร้อม! อ่านคำถามแล้วรอ Host กดเริ่มจับเวลา 60 วินาที',
+          title: `ห้อง 4 · ลานประหาร รอบ ${nextRound}`,
+          subtitle: 'อ่านไปก่อน เดี๋ยวข้าเปิดตัวเลือกให้ มีเวลา 60 วินาทีนะ',
           questionText: q.questionText,
           choiceCount: 4,
           choices: q.choices.map((c) => ({
@@ -6657,6 +6688,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         unlockChronoWheelTeam,
         settleChronoWheelSpin,
         setChronoForcedGachaEffect,
+        startChronoEventSpin,
         drawChronoBrutalEvent,
         openChronoPreTrapWarning,
         startChronoTacticalAllocatePhase,

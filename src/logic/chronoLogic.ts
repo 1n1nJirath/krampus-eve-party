@@ -330,6 +330,8 @@ export const CHRONO_GACHA_EFFECTS: readonly GachaEffectMeta[] = [
 
 /** How long the event reel spins on the big screen, and the pause before its rule page opens. */
 export const CHRONO_EVENT_SPIN_MS = 6000;
+/** How long a freely spinning reel takes to slow down once the Host stops it. */
+export const CHRONO_EVENT_STOP_MS = 3500;
 export const CHRONO_EVENT_EXPLAIN_DELAY_MS = 900;
 
 export function getSpinSpeedMultiplier(speed?: ChronoSpinSpeed): number {
