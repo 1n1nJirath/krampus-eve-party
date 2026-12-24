@@ -12,8 +12,10 @@ const AFTER_REVEAL_MS = 1700;
 /** Steps are climbed after everybody has heard who was right. */
 const AFTER_RESULT_MS = AFTER_REVEAL_MS + 1900;
 
-/** Which room's own sound a question opens with, and its answer lands with. */
-function getRoomFlavour({ gameStage, lastMan }: RoundConfig) {
+export type RoomFlavour = 'doors' | 'cinema' | 'toys' | 'gallows' | 'stairs';
+
+/** Which room's own sounds are heard: its questions and answers, its countdown and its time up. */
+export function getRoomFlavour({ gameStage, lastMan }: RoundConfig): RoomFlavour {
   if (gameStage === 'POLL_MINE') return 'doors';
   if (gameStage === 'TIMEJINX') return 'cinema';
   if (gameStage === 'QUIXORT') return 'toys';

@@ -21,11 +21,6 @@ const TEAM_SPACING = 3.3;
 /** Close-ups put the gang here on the 100 x 56.25 stage, above the caption. */
 const CLOSE_UP: Spot = { x: 50, y: 25 };
 const GANG_BEATS: ReadonlySet<StairsBeat> = new Set<StairsBeat>([
-  'focus',
-  'hop',
-  'stay',
-  'slip',
-  'land',
   'possess',
   'possessed',
   'caught',
@@ -42,6 +37,8 @@ const DEBRIS = [
   [5, 8.2, 200],
   [0.4, 12, -300],
 ] as const;
+
+const POPS = { hop: '+1', slip: '-1', stay: '' } as const;
 
 const at = ({ x, y }: Spot) => ({ '--x': x, '--y': y }) as React.CSSProperties;
 
@@ -90,6 +87,18 @@ function getKrampusSpot(step: number): Spot {
   return step < 1 ? { ...spot, x: spot.x - (1 - step) * 9 } : spot;
 }
 
+/** A picture of the whole pack, as close as it goes. Krampus waits at its left edge. */
+function framePack(spots: Spot[]): { zoom: number; look: Spot } {
+  const xs = spots.map((s) => s.x);
+  const ys = spots.map((s) => s.y);
+  const [left, right] = [Math.min(...xs), Math.max(...xs)];
+  const [low, high] = [Math.min(...ys), Math.max(...ys)];
+  const zoom = Math.min(2, 100 / (right - left + 18), 40 / (high - low + 15));
+  return zoom < 1.05
+    ? { zoom: 1, look: CLOSE_UP }
+    : { zoom, look: { x: (left + right) / 2, y: (low + high) / 2 - 0.5 } };
+}
+
 interface StairsStageProps {
   frame: StairsFrame;
   /** Changes with every frame, so the same move can play twice in a row. */
@@ -98,7 +107,7 @@ interface StairsStageProps {
   activeTeams: TeamId[];
 }
 
-/** The staircase, the gangs and Krampus on it, and a camera that follows whoever is moving. */
+/** The staircase, the gangs and Krampus on it, and a camera that stays with the pack or whoever is in trouble. */
 export const StairsStage: React.FC<StairsStageProps> = ({
   frame,
   frameIndex,
@@ -126,6 +135,10 @@ export const StairsStage: React.FC<StairsStageProps> = ({
   } else if (isChase) {
     zoom = 1.9;
     look = { x: krampusSpot.x + 6, y: krampusSpot.y + 2 };
+  } else if (beat === 'ready' || beat === 'claim' || beat === 'truth' || beat === 'stride') {
+    // The answer is out: hold on the two that may be about to meet
+    const pair = beat === 'ready' || beat === 'claim' ? undefined : frame.near?.map((tid) => spotOf(tid)!);
+    ({ zoom, look } = framePack(pair ?? spots));
   }
   const camera = {
     '--zoom': zoom,
@@ -168,20 +181,40 @@ export const StairsStage: React.FC<StairsStageProps> = ({
           const isVictim = target !== undefined && tid === victimId;
           const isFlyingIn = isStar && beat === 'possess';
           const spot = (isFlyingIn && spotOf(victimId)) || spots[i];
-          const move = isStar ? `is-${beat}` : isVictim ? `is-victim-${beat}` : '';
+          const step = frame.moves?.[tid];
+          const move = step
+            ? `is-${step}`
+            : isStar
+            ? `is-${beat}`
+            : isVictim
+            ? `is-victim-${beat}`
+            : '';
+          const isNear = beat === 'truth' && frame.near?.includes(tid);
           return (
             <div
               key={tid}
-              className={`st-climber ${isGhost ? 'is-ghost' : ''} ${move} ${
+              className={`st-climber ${isGhost ? 'is-ghost' : ''} ${move} ${isNear ? 'is-near' : ''} ${
                 target && !isStar && !isVictim ? 'is-dim' : ''
               }`}
-              style={{ ...at(spot), zIndex: isStar || isVictim ? 40 : Math.round(30 - spot.y / 3) }}
+              style={
+                {
+                  ...at(spot),
+                  // Nobody jumps at exactly the same moment
+                  '--lag': `${i * 70}ms`,
+                  zIndex: isStar || isVictim ? 40 : Math.round(30 - spot.y / 3),
+                } as React.CSSProperties
+              }
             >
-              {isStar && beat === 'hop' && <span key={frameIndex} className="st-puff" />}
+              {step === 'hop' && <span key={`puff${frameIndex}`} className="st-puff" />}
+              {step && POPS[step] && (
+                <b key={`pop${frameIndex}`} className={`st-pop is-${step}`}>
+                  {POPS[step]}
+                </b>
+              )}
               {isStar && (beat === 'possessed' || beat === 'revived') && <span className="st-flash" />}
               <img
-                // A new hop starts its jump again
-                key={isStar && beat === 'hop' ? frameIndex : 'still'}
+                // A new move starts its jump again
+                key={step ? frameIndex : 'still'}
                 className={isGhost ? 'is-ghost' : undefined}
                 src={getTeamCharSrc(teams[tid], tid)}
                 alt=""

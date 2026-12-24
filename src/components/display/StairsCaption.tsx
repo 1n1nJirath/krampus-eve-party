@@ -1,5 +1,10 @@
 import React, { useEffect, useRef } from 'react';
-import type { Part2RevealBreakdownEntry, Team, TeamId } from '../../types/game';
+import type {
+  LastManPart2Statement,
+  Part2RevealBreakdownEntry,
+  Team,
+  TeamId,
+} from '../../types/game';
 import { getDisplayTeamLabel } from '../../logic/adminFlowLogic';
 import type { StairsFrame } from '../../logic/stairsShow';
 import { KRAMPUS_SPRITES } from '../../utils/krampusSprites';
@@ -16,24 +21,38 @@ export const describeAnswer = ({ stepsClimbed, wasGhostBefore }: Part2RevealBrea
 /** Every gang has a voice of its own. */
 const VOICE_RATE: Record<TeamId, number> = { team1: 1, team2: 0.86, team3: 1.14, team4: 0.94 };
 const HOP_SOUNDS = ['stairs-hop-1', 'stairs-hop-2', 'stairs-hop-3'] as const;
+export const STATEMENT_LETTERS = ['A', 'B', 'C'] as const;
+export const isStatementTrue = (s: LastManPart2Statement) => Boolean(s.isMatch ?? s.isTrue);
 
-function playFrame(frame: StairsFrame, isLastStomp: boolean) {
-  const { beat, teamId } = frame;
-  const rate = teamId ? VOICE_RATE[teamId] : 1;
-  const isGhost = Boolean(teamId && frame.ghosts[teamId]);
+/** Everybody moves at once, each with its own voice and a moment apart. */
+function playStride({ moves = {}, ghosts, statement = 0 }: StairsFrame) {
+  (Object.keys(moves) as TeamId[]).forEach((tid, i) => {
+    const options = { rate: VOICE_RATE[tid], delayMs: i * 70, volume: 0.8 };
+    if (moves[tid] === 'slip') soundFX.play('stairs-slip', options);
+    else if (moves[tid] === 'hop') {
+      soundFX.play(
+        ghosts[tid] ? 'stairs-ghost-hop' : HOP_SOUNDS[(statement + i) % HOP_SOUNDS.length],
+        options
+      );
+    }
+  });
+  // One set of chattering teeth is enough
+  if (Object.values(moves).includes('stay')) soundFX.play('stairs-stay', { volume: 0.55 });
+}
+
+function playFrame(frame: StairsFrame, isLastStomp: boolean, isTrue: boolean) {
+  const { beat } = frame;
   switch (beat) {
-    case 'hop':
-      if (isGhost) soundFX.play('stairs-ghost-hop', { rate });
-      else soundFX.play(HOP_SOUNDS[((frame.hop ?? 1) - 1) % HOP_SOUNDS.length], { rate });
+    case 'claim':
+      soundFX.play('page', { volume: 0.7 });
+      soundFX.play('riser', { delayMs: 620 });
       break;
-    case 'land':
-      if (!isGhost) soundFX.play('stairs-cheer', { rate });
+    case 'truth':
+      soundFX.play('slam-light', { rate: isTrue ? 1.2 : 0.8 });
+      if (frame.near) soundFX.play('stairs-ghost-hop', { rate: 0.6, volume: 0.6, delayMs: 200 });
       break;
-    case 'stay':
-      soundFX.play('stairs-stay', { rate });
-      break;
-    case 'slip':
-      soundFX.play('stairs-slip', { rate });
+    case 'stride':
+      playStride(frame);
       break;
     case 'possess':
       soundFX.play('stairs-possess');
@@ -61,7 +80,7 @@ interface StairsCaptionProps {
   frame: StairsFrame;
   frameIndex: number;
   teams: Record<TeamId, Team>;
-  entry?: Part2RevealBreakdownEntry;
+  statements: LastManPart2Statement[];
   /** Where Krampus ends up. */
   krampusTarget: number;
 }
@@ -71,21 +90,57 @@ export const StairsCaption: React.FC<StairsCaptionProps> = ({
   frame,
   frameIndex,
   teams,
-  entry,
+  statements,
   krampusTarget,
 }) => {
   const { beat, teamId, victimId, krampusStep } = frame;
   const isLastStomp = krampusStep === krampusTarget;
+  const claim = frame.statement === undefined ? undefined : statements[frame.statement];
+  const isTrue = Boolean(claim && isStatementTrue(claim));
   const playedRef = useRef(-1);
   useEffect(() => {
     if (playedRef.current === frameIndex) return;
     playedRef.current = frameIndex;
-    playFrame(frame, isLastStomp);
-  }, [frame, frameIndex, isLastStomp]);
-
-  if (beat === 'answers' || beat === 'settled') return null;
+    playFrame(frame, isLastStomp, isTrue);
+  }, [frame, frameIndex, isLastStomp, isTrue]);
 
   const nameOf = (tid: TeamId | undefined) => (tid ? getDisplayTeamLabel(teams[tid]) : '');
+  if (beat === 'settled') return null;
+  if (claim && (beat === 'claim' || beat === 'truth' || beat === 'stride')) {
+    const isOut = beat !== 'claim';
+    const namesOf = (move: 'hop' | 'slip') =>
+      (Object.keys(frame.moves ?? {}) as TeamId[])
+        .filter((tid) => frame.moves?.[tid] === move)
+        .map(nameOf)
+        .join(' ');
+    const [up, down] = [namesOf('hop'), namesOf('slip')];
+    const news =
+      beat === 'claim'
+        ? frame.statement === 2
+          ? 'ข้อนี้มีแต่วิญญาณที่ได้ตอบ~'
+          : 'จริงหรือข้าโกหกน้า...'
+        : beat === 'truth'
+        ? frame.near
+          ? `${nameOf(frame.near[0])} จ้องร่าง ${nameOf(frame.near[1])} อยู่นะ~`
+          : 'ใครตอบถูก วิ่ง!'
+        : [up && `${up} ขึ้น 1 ขั้น`, down && `${down} ไม่ตอบ ลื่นตก 1 ขั้น`]
+            .filter(Boolean)
+            .join(' / ') || 'ไม่มีใครตอบถูกเลย ขาสั่นกันหมด~';
+    return (
+      <div
+        className={`st-caption is-claim ${isOut ? (isTrue ? 'is-true' : 'is-lie') : ''}`}
+        role="status"
+      >
+        <i>{STATEMENT_LETTERS[frame.statement ?? 0]}</i>
+        <div>
+          <strong>{claim.text}</strong>
+          <p>{news}</p>
+        </div>
+        <b key={String(isOut)}>{isOut ? (isTrue ? 'จริง!' : 'โกหก!') : '?'}</b>
+      </div>
+    );
+  }
+
   const isGhost = Boolean(teamId && frame.ghosts[teamId]);
   const step = teamId ? frame.steps[teamId] ?? 0 : krampusStep;
   const isKrampusTurn = beat === 'hunt' || beat === 'stomp' || beat === 'caught';
@@ -94,19 +149,9 @@ export const StairsCaption: React.FC<StairsCaptionProps> = ({
   let line = '';
   let tone = '';
   switch (beat) {
-    case 'focus':
-    case 'hop':
-    case 'land':
-      line = entry ? `${describeAnswer(entry)} ${describeMove(entry.stepsClimbed)}` : '';
-      tone = entry && beat !== 'focus' ? moveTone(entry.stepsClimbed) : '';
-      break;
-    case 'stay':
-      line = 'ตอบผิดหมด ขาสั่นอยู่กับที่~';
-      tone = 'is-bad';
-      break;
-    case 'slip':
-      line = 'ไม่ตอบ เลยลื่นตกลงมา 1 ขั้น~';
-      tone = 'is-bad';
+    case 'ready':
+      title = 'เฉลยแล้วนะ~';
+      line = 'ข้อไหนตอบถูก ก็วิ่งขึ้นพร้อมกันเลย!';
       break;
     case 'possess':
       line = `กำลังสิงร่าง ${nameOf(victimId)}...`;
@@ -151,10 +196,12 @@ export const StairsCaption: React.FC<StairsCaptionProps> = ({
         <strong>{title}</strong>
         <p className={tone}>{line}</p>
       </div>
-      <b key={step}>
-        <small>ขั้น</small>
-        {roundStep(step)}
-      </b>
+      {beat !== 'ready' && (
+        <b key={step}>
+          <small>ขั้น</small>
+          {roundStep(step)}
+        </b>
+      )}
     </div>
   );
 };

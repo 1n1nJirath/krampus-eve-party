@@ -2,12 +2,13 @@
 // Every sound is a file in public/audio; its README says how they were made.
 
 import type { SoundboardSfxType } from '../types/game';
+import type { RoomFlavour } from '../logic/screenSounds';
 import { bgmEngine } from './bgm';
 import { isDisplayAudioAllowed } from './audioGate';
 
 const SFX_NAMES = [
   'all-locked', 'auction-knock', 'auction-open', 'bid', 'bid-big', 'elf-chooses', 'elf-giggle', 'elves-arrive',
-  'gang-here', 'gangs-all-here', 'mansion-enter', 'mansion-gate', 'sold', 'write',
+  'gang-here', 'gift-burst', 'gift-crane', 'gift-drop', 'gift-peek', 'gift-shake', 'gangs-all-here', 'mansion-enter', 'mansion-gate', 'sold', 'write',
   'answer-cinema', 'answer-gallows', 'answer-stairs', 'answer-toys',
   'bell', 'blackout-hit', 'blackout-loop', 'bomb', 'bomb-throw', 'buzzer',
   'chains', 'champion', 'climb', 'coin-down', 'coin-up', 'door-doom', 'door-knock', 'door-safe',
@@ -55,6 +56,8 @@ const DUCK_MS: Partial<Record<SfxName, number>> = {
   'bid-big': 1200,
   sold: 2500,
   'elf-chooses': 2400,
+  'gift-burst': 2200,
+  'gift-shake': 2100,
   fanfare: 2200,
   drumroll: 2600,
   laugh: 2300,
@@ -80,7 +83,9 @@ const SOUNDBOARD: Record<Exclude<SoundboardSfxType, 'TIMEOUT_GONG'>, SfxName> = 
   FAIL_HORN: 'fail',
 };
 
-/** `countdown.mp3` is one bar per second for the last 10 seconds. */
+const ROOMS: RoomFlavour[] = ['doors', 'cinema', 'toys', 'gallows', 'stairs'];
+
+/** `countdown.mp3` and every `countdown-<room>.mp3` are one bar per second for the last 10 seconds. */
 const COUNTDOWN_MS = 10_000;
 const COUNTDOWN_MAX_DRIFT_MS = 150;
 const MASTER_GAIN = 0.95;
@@ -105,6 +110,7 @@ class SoundManager {
   private countdown: (Voice & { startedAt: number }) | null = null;
   private knock: Voice | null = null;
   private lastTimeUpAt = 0;
+  private room: RoomFlavour | null = null;
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
   private _enabled = true;
@@ -131,6 +137,9 @@ class SoundManager {
     const results = await Promise.allSettled([
       load('countdown', '/audio/countdown.mp3'),
       load('time-up', '/audio/time-up.mp3'),
+      ...ROOMS.flatMap((room) =>
+        ['countdown', 'time-up'].map((n) => load(`${n}-${room}`, `/audio/${n}-${room}.mp3`))
+      ),
       ...SFX_NAMES.map((name) => load(name, `/audio/sfx/${name}.mp3`)),
     ]);
     const failed = results.filter((r) => r.status === 'rejected');
@@ -246,6 +255,16 @@ class SoundManager {
     this.voices.forEach((voice) => this.stopVoice(voice));
   }
 
+  /** Each room counts down, and runs out of time, in its own style. null: outside the four games. */
+  public setRoom(room: RoomFlavour | null) {
+    this.room = room;
+  }
+
+  private inRoomStyle(name: 'countdown' | 'time-up') {
+    const styled = `${name}-${this.room}`;
+    return this.buffers.has(styled) ? styled : name;
+  }
+
   /**
    * Call on every count of the last 10 seconds. Starts the music at the right bar, and moves it when
    * the GM adds or cuts time.
@@ -259,7 +278,7 @@ class SoundManager {
       if (Math.abs(drift) * 1000 <= COUNTDOWN_MAX_DRIFT_MS) return;
       this.stopCountdown();
     }
-    const voice = this.start('countdown', {}, false, position);
+    const voice = this.start(this.inRoomStyle('countdown'), {}, false, position);
     if (!voice) return;
     this.countdown = { ...voice, startedAt: ctx.currentTime - position };
     // The countdown takes over from the room's music, in the same key
@@ -279,7 +298,7 @@ class SoundManager {
     if (Date.now() - this.lastTimeUpAt < 1000) return;
     this.lastTimeUpAt = Date.now();
     this.stopCountdown();
-    if (this.start('time-up', {})) bgmEngine.duck(3800, 0);
+    if (this.start(this.inRoomStyle('time-up'), {})) bgmEngine.duck(3800, 0);
   }
 
   /** Somebody knocks on a door of game 1, and it creaks open. Has the stage to itself. */

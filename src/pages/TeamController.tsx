@@ -82,7 +82,10 @@ import { TimeAlarm } from '../components/TimeAlarm';
 import { TeamSouthParkAvatar } from '../components/SouthParkArt';
 import { SafeActionButton, useSafeClick } from '../components/SafeActionButton';
 import { useDareShow } from '../utils/useDareShow';
+import { useGiftShow } from '../utils/useGiftShow';
+import { usePhoneCues } from '../utils/usePhoneCues';
 import { useStairsShow } from '../utils/useStairsShow';
+import { isDoneForNow } from '../logic/phoneCueLogic';
 import { useDoorKnock, useHeldValue } from '../utils/useDoorKnock';
 import { DareVotePhone } from '../components/play/DareVotePhone';
 import { MobileMansionDoorButton } from '../components/MansionDoorCard';
@@ -279,6 +282,12 @@ export const TeamController: React.FC = () => {
       isOut: Boolean(selectedTeamId && round.pollMineEliminatedTeams?.includes(selectedTeamId)),
     },
     isDoorKnock || isDareShow
+  );
+  const giftShow = useGiftShow(round);
+  usePhoneCues(
+    state,
+    (selectedTeamId as TeamId) || null,
+    isDoorKnock || isDareShow || isStairsShow
   );
   const [confirmDoorKey, setConfirmDoorKey] = useState<string | null>(null);
   const [confirmedDatasetId, setConfirmedDatasetId] = useState<string | null>(null);
@@ -3090,7 +3099,7 @@ export const TeamController: React.FC = () => {
                       </div>
                     </div>
                   </div>
-                  {tf.phase !== 'TOPIC_SELECT' && activeDataset && (
+                  {tf.phase !== 'TOPIC_SELECT' && giftShow !== 'crane' && giftShow !== 'shake' && activeDataset && (
                     <div className="kp-inset mt-2 px-3 py-2 text-center space-y-1.5">
                       <div className="text-xs font-black kp-hl">{activeDataset.title}</div>
                       <div className="text-[11px] font-bold kp-ink">
@@ -4964,7 +4973,7 @@ export const TeamController: React.FC = () => {
                             <div><span className="kp-hl font-black">2.</span> ข้อไหนจริง แตะเลือก แก๊งที่รอดได้ตอบ 2 ข้อ วิญญาณได้ 3 ข้อ</div>
                             <div><span className="kp-hl font-black">3.</span> ตัดสินถูกข้อละ 1 ขั้น ไม่กดตอบ ถอย 1 ขั้น</div>
                             <div><span className="kp-hl font-black">4.</span> ข้าไล่ขึ้นไปทุกข้อ ข้อละ 1.5 ถึง 2 ขั้น โดนข้าไล่ทัน กลายเป็นวิญญาณ</div>
-                            <div><span className="kp-hl font-black">5.</span> วิญญาณปีนทันแก๊งที่รอด ได้สิงร่างกลับมามีชีวิต</div>
+                            <div><span className="kp-hl font-black">5.</span> วิญญาณเจอแก๊งที่รอดบนขั้นเดียวกัน ได้สิงร่างกลับมามีชีวิต</div>
                             <div><span className="kp-hl font-black">6.</span> ถึงขั้น 25 ก่อนใคร ชนะ!</div>
                           </div>
                           <div className="kp-tag inline-flex items-center justify-center gap-2 px-4 py-2 text-xs font-black">
@@ -5499,7 +5508,10 @@ export const TeamController: React.FC = () => {
         </div>
       )}
 
-      <TimeAlarm on="phone" />
+      <TimeAlarm
+        on="phone"
+        isDone={!selectedTeamId || isDoneForNow(state, selectedTeamId as TeamId)}
+      />
     </div>
   );
 };

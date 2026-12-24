@@ -6,6 +6,9 @@ Everything here was arranged or synthesized for this game. Instruments are rende
 - `time-up.mp3`: time runs out. The blast comes 0.44 s in, matching `--hit` in `src/styles/timeAlarm.css`.
 - `sfx/`: sound effects, listed in `src/utils/sound.ts`.
   The voices in `sfx/stairs-*` and of the crowd in `sfx/bid`, `sold`, `gang-here` and `gangs-all-here` are cut, slowed down and mixed from [Teeworlds](https://github.com/teeworlds/teeworlds) (zlib license, altered here) and [Freedoom](https://github.com/freedoom/freedoom) (BSD license, altered here). Their notices are in `LICENSES.txt`.
+- `countdown-<room>.mp3` and `time-up-<room>.mp3`: the same two sounds in the style of each room, with the same bars and the same blast time. Doors: wood, chains and slamming doors. Cinema: an old projector and a horror organ. Toys: "Jingle Bells" (Pierpont, 1857) in a minor key on toy instruments, with steam and a bursting boiler. Gallows: Dies irae, bells and the blade. Stairs: "Carol of the Bells", running steps and Krampus. `src/logic/screenSounds.ts` picks the room; the two files without a room are for the lobby and the map.
+- `sfx/gift-*.mp3`: presents in game 3 fall, peek, are fetched by a crane, shake and burst. The three fits in `gift-shake` match `tf-fits` in `src/styles/toyFactoryDisplay.css`.
+- Phones use none of these files: `src/utils/phoneCues.ts` makes their few short tones.
 - `music/`: loops, picked by `src/logic/bgmCues.ts`. `-calm` plays during rules and waiting, `-think` while a question is read, `-tense` while a clock runs, `-result` and `-show` after the answer. Tense loops are in G minor, like the countdown, and build up to its first bar. To replace one, keep its name and update its length in `src/utils/bgm.ts`.
 
 | Music | Where | Melody |

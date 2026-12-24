@@ -24,9 +24,11 @@ import type { StairsFrame } from '../logic/stairsShow';
 import { GallowsKicker } from './display/gallowsArt';
 import { StairsHouse, ThroneScene } from './display/stairsArt';
 import {
+  STATEMENT_LETTERS,
   StairsCaption,
   describeAnswer,
   describeMove,
+  isStatementTrue,
   moveTone,
   roundStep,
 } from './display/StairsCaption';
@@ -40,8 +42,6 @@ interface Game4Part2StaircaseDisplayProps {
   submissions?: Partial<Record<TeamId, TeamSubmission>>;
   getAuthoritativeNow: () => number;
 }
-
-const LETTERS = ['A', 'B', 'C'] as const;
 
 const PART2_RULES: ReadonlyArray<{ primary: string; secondary: string }> = [
   {
@@ -62,11 +62,11 @@ const PART2_RULES: ReadonlyArray<{ primary: string; secondary: string }> = [
   },
   {
     primary: 'เป็นวิญญาณแล้วก็ยังปีนต่อได้',
-    secondary: 'ปีนไปทันแก๊งที่ยังรอดเมื่อไหร่ ได้สิงร่าง แล้วแก๊งนั้นเป็นวิญญาณแทน',
+    secondary: 'เจอแก๊งที่ยังรอดบนขั้นเดียวกันเมื่อไหร่ สิงร่างได้ทันที แก๊งนั้นเป็นวิญญาณแทน',
   },
   {
     primary: 'ถึงขั้น 25 ก่อนใคร ชนะ!',
-    secondary: 'บัลลังก์ของข้าอยู่บนนั้น อยากได้ก็ขึ้นมาเอา~',
+    secondary: 'แต่ต้องยังมีชีวิตนะ วิญญาณได้แค่ยืนมองอยู่หน้าบัลลังก์~',
   },
 ];
 
@@ -216,7 +216,7 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
         <ul className="st-claims">
           {statements.map((st, idx) => (
             <li key={st.index} className={idx === 2 ? 'is-ghost' : undefined}>
-              <b>{LETTERS[idx] ?? idx + 1}</b>
+              <b>{STATEMENT_LETTERS[idx] ?? idx + 1}</b>
               <div>
                 {idx === 2 && <small>ของวิญญาณเท่านั้น</small>}
                 <span>{st.text}</span>
@@ -296,7 +296,6 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
     krampusStep: lms.krampusStep,
   };
   const isRunning = Boolean(show?.isRunning);
-  const isCloseUp = isRunning && frame.beat !== 'answers';
   const stage = (
     <StairsStage
       frame={frame}
@@ -307,7 +306,7 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
   );
   const kicker = <GallowsKicker label={getStairsQuestionLabel(questionIndex + 1)} />;
 
-  if (show && isCloseUp) {
+  if (show && isRunning) {
     const isHunt = ['hunt', 'stomp', 'caught'].includes(frame.beat);
     return (
       <StairsHouse>
@@ -318,7 +317,7 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
           frame={frame}
           frameIndex={show.index}
           teams={teams}
-          entry={frame.teamId && breakdowns[frame.teamId]}
+          statements={statements}
           krampusTarget={lms.krampusStep}
         />
       </StairsHouse>
@@ -329,20 +328,16 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
     .filter((tid) => !frame.ghosts[tid])
     .sort((a, b) => (frame.steps[a] ?? 0) - (frame.steps[b] ?? 0))[0];
   const caught = lms.part2CollapsedCaughtTeams ?? [];
-  const news = isRunning
-    ? 'ข้อไหนจริงบ้างน้า...'
-    : caught.length > 0
+  const news = caught.length > 0
     ? `ข้าจับได้แล้ว! ${caught.map(labelOf).join(' กับ ')} กลายเป็นวิญญาณ~`
     : closest
     ? `${labelOf(closest)} อีก ${roundStep(
         Math.max(0, (frame.steps[closest] ?? 0) - lms.krampusStep)
       )} ขั้น ข้าก็ถึงตัวแล้ว~`
     : `ข้าพังบันไดถึงขั้น ${lms.krampusStep} แล้วนะ~`;
-  const possessions = isRunning ? [] : lms.part2PossessionPairs ?? [];
+  const possessions = lms.part2PossessionPairs ?? [];
   const turn = isStaircasePreview
     ? 'พร้อมวิ่งหรือยัง~'
-    : isRunning
-    ? ''
     : 'หายเหนื่อยหรือยัง? ข้อต่อไปมาแล้ว~';
 
   return (
@@ -359,10 +354,10 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
           {kicker}
           <ul className="st-truths">
             {statements.map((st, idx) => {
-              const isTrue = Boolean(st.isMatch ?? st.isTrue);
+              const isTrue = isStatementTrue(st);
               return (
                 <li key={st.index} className={isTrue ? 'is-true' : 'is-lie'}>
-                  <b>{LETTERS[idx] ?? idx + 1}</b>
+                  <b>{STATEMENT_LETTERS[idx] ?? idx + 1}</b>
                   <div>
                     <strong>{isTrue ? 'จริง' : 'ไม่จริง'}</strong>
                     <span>{st.text}</span>
@@ -381,7 +376,7 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
           </div>
         </>
       )}
-      {turn && <p className="st-turn">{turn}</p>}
+      <p className="st-turn">{turn}</p>
 
       <ul
         className="st-tally"
@@ -389,7 +384,7 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
       >
         {active.map((tid) => {
           const isGhost = Boolean(frame.ghosts[tid]);
-          const entry = isRunning ? undefined : breakdowns[tid];
+          const entry = breakdowns[tid];
           return (
             <li key={tid} className={isGhost ? 'is-ghost' : undefined}>
               <img

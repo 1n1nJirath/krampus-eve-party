@@ -1,10 +1,22 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useGame } from '../context/GameContext';
+import { getRoomFlavour, type RoomFlavour } from '../logic/screenSounds';
 import { didClockRunOut, getAlarmDeadline } from '../logic/timeAlarm';
 import { computeSecondsLeft, URGENT_THRESHOLD_SEC } from '../logic/syncLogic';
 import { KRAMPUS_SPRITES } from '../utils/krampusSprites';
+import { playPhoneCue } from '../utils/phoneCues';
 import { soundFX } from '../utils/sound';
 import '../styles/timeAlarm.css';
+
+const TIME_UP_LINES: Record<RoomFlavour, string> = {
+  doors: 'ปิดประตูแล้ว ใครช้าก็อยู่ข้างนอกไปนะ~',
+  cinema: 'หนังจบแล้ว ห้ามลุกหนีล่ะ~',
+  toys: 'หม้อน้ำระเบิดแล้ว เลิกงาน!',
+  gallows: 'ใบมีดของข้ารอไม่ไหวแล้ว~',
+  stairs: 'หมดเวลาหนีแล้ว ข้ามาแล้ว~',
+};
+/** The phone starts to nag this many seconds before the end. */
+const PHONE_TICKS = 5;
 
 const TIME_UP_MS = { screen: 3200, phone: 1700 };
 
@@ -35,11 +47,18 @@ const CRACKS = Array.from({ length: 11 }, (_, i) => {
 /**
  * The end of every clock, on the projector and on the phones: the edge of the screen flashes red
  * once a second for the last 10 seconds, and at 0 Krampus smashes the clock. The projector also
- * plays the music; the phones stay silent.
+ * plays the music of the room; a phone only ticks and buzzes, while its gang still has to answer.
  */
-export const TimeAlarm: React.FC<{ on: 'screen' | 'phone' }> = ({ on }) => {
+export const TimeAlarm: React.FC<{
+  on: 'screen' | 'phone';
+  /** On a phone: this gang has nothing left to do before the end. */
+  isDone?: boolean;
+}> = ({ on, isDone = false }) => {
   const { state, getAuthoritativeNow } = useGame();
   const deadline = getAlarmDeadline(state);
+  const { gameStage } = state.round;
+  const room =
+    gameStage === 'WORLD_MAP' || gameStage === 'LOBBY' ? null : getRoomFlavour(state.round);
   const isRevealed = state.round.status === 'REVEALED';
   const [secondsLeft, setSecondsLeft] = useState<number | null>(null);
   const [timeUpKey, setTimeUpKey] = useState<number | null>(null);
@@ -50,6 +69,7 @@ export const TimeAlarm: React.FC<{ on: 'screen' | 'phone' }> = ({ on }) => {
       countingRef.current = null;
       setTimeUpKey(endedAt);
       if (on === 'screen') soundFX.playTimeUp();
+      else playPhoneCue('time-up');
     };
 
     if (deadline === null) {
@@ -78,6 +98,15 @@ export const TimeAlarm: React.FC<{ on: 'screen' | 'phone' }> = ({ on }) => {
   useEffect(() => {
     if (on === 'screen') soundFX.preload();
   }, [on]);
+  useEffect(() => {
+    if (on === 'screen') soundFX.setRoom(room);
+  }, [on, room]);
+
+  const shouldTick =
+    on === 'phone' && !isDone && secondsLeft !== null && secondsLeft > 0 && secondsLeft <= PHONE_TICKS;
+  useEffect(() => {
+    if (shouldTick) playPhoneCue('hurry');
+  }, [shouldTick, secondsLeft]);
 
   const isCounting =
     secondsLeft !== null && secondsLeft > 0 && secondsLeft <= URGENT_THRESHOLD_SEC;
@@ -122,7 +151,7 @@ export const TimeAlarm: React.FC<{ on: 'screen' | 'phone' }> = ({ on }) => {
           <img className="ta-krampus" src={KRAMPUS_SPRITES.gavel} alt="" />
           <div className="ta-words">
             <strong>หมดเวลา!</strong>
-            <span>พอได้แล้ว ข้าเห็นนะ~</span>
+            <span>{room ? TIME_UP_LINES[room] : 'พอได้แล้ว ข้าเห็นนะ~'}</span>
           </div>
         </div>
         <div className="ta-flash" />

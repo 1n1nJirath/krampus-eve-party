@@ -226,7 +226,7 @@ describe('Suite 5: Game 4 — THE LAST MAN STANDING (4 กลุ่ม 48 คน
     expect(evalClearGhost.stepsClimbed).toBe(3);
 
     const wrongIndices = statements.map((s, i) => (!s.isTrue ? i : -1)).filter((i) => i >= 0);
-    // Submit answers: team2 (Ghost at 9 + 3 = 12) overtakes team1 (Living at 10 + 2 = 12) -> Possession!
+    // team2 (Ghost at 9) reaches step 10 on the first statement while team1 (Living) still stands there -> Possession!
     state.submissions = {
       team1: {
         teamId: 'team1',
@@ -258,7 +258,7 @@ describe('Suite 5: Game 4 — THE LAST MAN STANDING (4 กลุ่ม 48 คน
     expect(state.round.lastMan!.teamStates.team2.isGhost).toBe(false);
     expect(state.round.lastMan!.teamStates.team1.isGhost).toBe(true);
     expect(state.round.lastMan!.part2PossessionPairs).toEqual([
-      { ghostTeamId: 'team2', humanTeamId: 'team1', atStep: 12 },
+      { ghostTeamId: 'team2', humanTeamId: 'team1', atStep: 10 },
     ]);
 
     // Krampus Collapse: krampusStep 2 -> 3.5 (+1.5 in R1-3); team4 (step 1 <= 3.5) turned Ghost + Dark Fog
@@ -278,8 +278,8 @@ describe('Suite 5: Game 4 — THE LAST MAN STANDING (4 กลุ่ม 48 คน
 
     state.submissions = {
       team1: { teamId: 'team1', value: trueIndices.join(',') || 'NONE', submittedAt: 1400, elapsedMs: 400, locked: true },
-      team2: { teamId: 'team2', value: trueIndices.filter((i) => i !== 0).join(',') || 'NONE', submittedAt: 1300, elapsedMs: 300, locked: true },
-      team3: { teamId: 'team3', value: trueIndices.filter((i) => i !== 0).join(',') || 'NONE', submittedAt: 1150, elapsedMs: 150, locked: true },
+      team2: { teamId: 'team2', value: trueIndices.join(',') || 'NONE', submittedAt: 1300, elapsedMs: 300, locked: true },
+      team3: { teamId: 'team3', value: trueIndices.join(',') || 'NONE', submittedAt: 1150, elapsedMs: 150, locked: true },
     };
 
     state = resolveGame4Part2Round(state, q, 3000, () => 0);

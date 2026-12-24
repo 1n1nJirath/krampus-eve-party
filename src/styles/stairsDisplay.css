@@ -97,13 +97,18 @@
 /* A dimmed gang is only waiting for its turn */
 .st-climber > img { transition: opacity 0.3s; }
 .st-climber.is-dim > img { opacity: 0.4; }
-.st-climber.is-hop > img { animation: st-jump 0.62s cubic-bezier(0.35, 0, 0.6, 1); }
+.st-climber.is-hop, .st-climber.is-hop > img, .st-climber.is-hop > .st-puff { transition-delay: var(--lag); animation-delay: var(--lag); }
+.st-climber.is-hop > img { animation: st-jump 0.62s cubic-bezier(0.35, 0, 0.6, 1); animation-delay: var(--lag); }
+.st-climber.is-near > img { filter: drop-shadow(0 0 calc(var(--u) * 0.7) #9ee2ff); }
+.st-climber.is-near:not(.is-ghost) > img { animation: st-shiver 0.11s linear infinite; }
+.st-pop { position: absolute; z-index: 1; bottom: calc(var(--u) * 7.6); font-size: calc(var(--u) * 2.6); line-height: 1; color: var(--light-green); text-shadow: 0 0 calc(var(--u) * 0.3) #000, 0 0 calc(var(--u) * 0.6) #000; animation: st-pop 1.3s var(--lag) ease-out both; }
+.st-pop.is-slip { color: var(--light-red); }
+@keyframes st-pop { from { transform: translateY(calc(var(--u) * 2)) scale(0.3); opacity: 0; } 25% { transform: scale(1.25); opacity: 1; } 75% { transform: translateY(calc(var(--u) * -1.2)); opacity: 1; } to { transform: translateY(calc(var(--u) * -2)); opacity: 0; } }
 @keyframes st-jump {
   0% { transform: scale(1.12, 0.84); }
   45% { transform: translateY(calc(var(--u) * -3)) scale(0.92, 1.1) rotate(5deg); }
   78% { transform: scale(1.16, 0.82); }
 }
-.st-climber.is-land > img { animation: st-cheer 0.5s ease-in-out; }
 @keyframes st-cheer { 30% { transform: translateY(calc(var(--u) * -1.4)) rotate(-8deg); } 65% { transform: translateY(calc(var(--u) * -0.8)) rotate(8deg); } }
 .st-climber.is-stay > img { animation: st-shiver 0.11s linear infinite; }
 @keyframes st-shiver { 0%, 100% { transform: translateX(calc(var(--u) * -0.18)) scaleY(0.94); } 50% { transform: translateX(calc(var(--u) * 0.18)) scaleY(0.94); } }
@@ -179,6 +184,12 @@
 .st-caption.is-ghost strong { color: var(--ghost); }
 .st-caption > b { display: flex; align-items: baseline; gap: calc(var(--u) * 0.8); font-size: calc(var(--u) * 7.4); line-height: 1; color: var(--gold); animation: st-count 0.3s ease-out; }
 .st-caption small { font-size: calc(var(--u) * 2.6); }
+.st-caption > i { align-self: stretch; display: grid; place-items: center; font-style: normal; font-size: calc(var(--u) * 7); color: #1c0d02; background: var(--ember); }
+.st-caption.is-claim strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: calc(var(--u) * 2.9); line-height: 1.25; white-space: normal; }
+.st-caption.is-claim p { font-size: calc(var(--u) * 2.4); }
+.st-caption.is-claim > b { color: #fff; }
+.st-caption.is-true { background: linear-gradient(#5f9a55 calc(var(--u) * 0.4), #1f4d22 0); }
+.st-caption.is-lie { background: linear-gradient(#d2303c calc(var(--u) * 0.4), #6d0f19 0); }
 .st-caption.is-krampus { background: linear-gradient(#a3141f calc(var(--u) * 0.4), #430b11 0); }
 .st-caption.is-krampus strong { color: #fff; }
 @keyframes st-count { from { transform: scale(1.5); } }

@@ -41,25 +41,32 @@ function answer(steps: number[], krampusStep: number, ghosts: TeamId[], right: T
 }
 
 describe('Climb after an answer on the stairs', () => {
-  it('shows one gang at a time and one step at a time, then Krampus', () => {
+  it('moves all gangs at once, statement by statement, then Krampus', () => {
     const { frames, next } = answer([8, 9, 10, 11], 0, [], ['team1', 'team3']);
     expect(frames.map((f) => f.beat)).toEqual([
-      'answers',
-      'focus', 'hop', 'hop', 'land',
-      'focus', 'slip',
-      'focus', 'hop', 'hop', 'land',
-      'focus', 'slip',
+      'ready',
+      'claim', 'truth', 'stride',
+      'claim', 'truth', 'stride',
       'hunt', 'stomp', 'stomp', 'stomp',
       'settled',
     ]);
-    expect(frames.filter((f) => f.teamId === 'team1').map((f) => f.steps.team1)).toEqual([8, 9, 10, 10]);
+    const strides = frames.filter((f) => f.beat === 'stride');
+    expect(strides[0].moves).toEqual({ team1: 'hop', team2: 'slip', team3: 'hop', team4: 'slip' });
+    expect(strides[1].moves).toEqual({ team1: 'hop', team3: 'hop' });
+    expect(strides.map((f) => f.steps)).toEqual([
+      { team1: 9, team2: 8, team3: 11, team4: 10 },
+      { team1: 10, team2: 8, team3: 12, team4: 10 },
+    ]);
     expect(frames.every((f, i) => i === 0 || f.at > frames[i - 1].at)).toBe(true);
     expect(frames[0].krampusStep).toBe(0);
     expect(frames[frames.length - 1].krampusStep).toBe(next.round.lastMan!.krampusStep);
   });
 
-  it('swaps a ghost with the gang it caught up with, and shows who Krampus grabs', () => {
-    const { frames, next } = answer([4, 3, 12, 1], 0, ['team1'], ['team1', 'team3']);
+  it('swaps a ghost with the gang it runs into halfway, and shows who Krampus grabs', () => {
+    const { frames, next } = answer([2, 3, 12, 1], 0, ['team1'], ['team1', 'team3']);
+    const beats = frames.map((f) => f.beat);
+    // team2 falls to step 2 while team1 climbs to 3: they cross on the first statement of three
+    expect(beats.indexOf('possess')).toBeLessThan(beats.lastIndexOf('stride'));
     const possessed = frames.find((f) => f.beat === 'possessed')!;
     expect(possessed).toMatchObject({ teamId: 'team1', victimId: 'team2' });
     expect(possessed.ghosts).toMatchObject({ team1: false, team2: true });

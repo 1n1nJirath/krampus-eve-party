@@ -1,18 +1,13 @@
 import type { RoundConfig, Team, TeamId } from '../types/game';
 import { getActiveTeamIds } from '../data/initialData';
 import { getDefaultPart2KrampusSpeed } from './game4';
-
-const LAST_STEP = 25;
-/** The highest step a ghost may climb to by itself. */
-const GHOST_LAST_STEP = 24.5;
+import { getArrival, walkStairs, type StairsStride } from './stairsWalk';
 
 export type StairsBeat =
-  | 'answers' // the truths are shown
-  | 'focus' // all eyes on one gang
-  | 'hop' // it climbs a step
-  | 'stay' // it doesn't dare to move
-  | 'slip' // it falls a step
-  | 'land' // it has arrived
+  | 'ready' // everybody on the stairs
+  | 'claim' // a statement of the question, not yet judged
+  | 'truth' // whether it is true
+  | 'stride' // all gangs move at once
   | 'possess' // a ghost flies into a gang
   | 'possessed' // they have swapped places
   | 'hunt' // Krampus wakes up
@@ -29,20 +24,22 @@ export interface StairsFrame {
   teamId?: TeamId;
   /** The gang whose body is taken. */
   victimId?: TeamId;
-  /** Which hop of this gang it is, from 1. */
-  hop?: number;
+  /** Which statement of the question it is about, from 0. */
+  statement?: number;
+  /** What each gang does in a stride. */
+  moves?: StairsStride['moves'];
+  /** A ghost right behind or ahead of a living gang, before a stride that may bring them together. */
+  near?: [ghost: TeamId, human: TeamId];
   steps: Partial<Record<TeamId, number>>;
   ghosts: Partial<Record<TeamId, boolean>>;
   krampusStep: number;
 }
 
 const MS: Record<StairsBeat, number> = {
-  answers: 2200,
-  focus: 700,
-  hop: 720,
-  stay: 1700,
-  slip: 1800,
-  land: 550,
+  ready: 1500,
+  claim: 1700,
+  truth: 1000,
+  stride: 1350,
   possess: 1450,
   possessed: 2100,
   hunt: 1500,
@@ -53,11 +50,13 @@ const MS: Record<StairsBeat, number> = {
   settled: 0,
 };
 const STOMPS = 3;
+/** Closer than this, a ghost may meet a living gang in the next stride. */
+const NEAR_STEPS = 2;
 const round1 = (n: number) => Math.round(n * 10) / 10;
 
 /**
- * Everything that happens on the stairs after an answer, one gang at a time and in the order of
- * `resolveGame4Part2Round`: the climbs, the possessions, then Krampus.
+ * Everything that happens on the stairs after an answer, in the order of `resolveGame4Part2Round`:
+ * statement by statement all gangs climb at once and ghosts take bodies on the way, then Krampus.
  */
 export function getStairsFrames(round: RoundConfig, teams: Record<TeamId, Team>): StairsFrame[] {
   const lms = round.lastMan;
@@ -83,33 +82,43 @@ export function getStairsFrames(round: RoundConfig, teams: Record<TeamId, Team>)
     at += MS[beat];
   };
 
-  add('answers');
-  entries.forEach(({ teamId, stepsClimbed }) => {
-    add('focus', { teamId });
-    const from = steps[teamId] ?? 0;
-    const to = Math.max(
-      0,
-      Math.min(ghosts[teamId] ? GHOST_LAST_STEP : LAST_STEP, from + stepsClimbed)
-    );
-    if (stepsClimbed < 0) {
-      steps[teamId] = to;
-      add('slip', { teamId });
-    } else if (to <= from) {
-      add('stay', { teamId });
-    } else {
-      for (let hop = 1; hop <= Math.ceil(to - from); hop++) {
-        steps[teamId] = Math.min(to, from + hop);
-        add('hop', { teamId, hop });
-      }
-      add('land', { teamId });
-    }
-  });
+  const getNear = (): StairsFrame['near'] => {
+    const pairs = active
+      .filter((g) => ghosts[g])
+      .flatMap((g) => active.filter((h) => !ghosts[h]).map((h): [TeamId, TeamId] => [g, h]));
+    const gap = ([g, h]: [TeamId, TeamId]) => Math.abs((steps[g] ?? 0) - (steps[h] ?? 0));
+    const closest = pairs.sort((a, b) => gap(a) - gap(b))[0];
+    return closest && gap(closest) <= NEAR_STEPS ? closest : undefined;
+  };
 
-  (lms.part2PossessionPairs ?? []).forEach(({ ghostTeamId, humanTeamId }) => {
-    add('possess', { teamId: ghostTeamId, victimId: humanTeamId });
-    ghosts[ghostTeamId] = false;
-    ghosts[humanTeamId] = true;
-    add('possessed', { teamId: ghostTeamId, victimId: humanTeamId });
+  add('ready');
+  const strides = walkStairs(
+    entries.map((e) => ({
+      teamId: e.teamId,
+      step: steps[e.teamId] ?? 0,
+      isGhost: Boolean(ghosts[e.teamId]),
+      // Rounds saved before `hits` existed know only the number of steps
+      hits: e.stepsClimbed < 0 ? null : [...(e.hits ?? '1'.repeat(e.stepsClimbed))].map((c) => c === '1'),
+      answeredInMs: e.answeredInMs,
+    }))
+  );
+  // Nobody watches the rest once somebody sits on the throne
+  const lastStride =
+    isChampion && lms.winnerTeamId
+      ? Math.min(strides.length - 1, getArrival(strides, lms.winnerTeamId))
+      : strides.length - 1;
+  strides.slice(0, lastStride + 1).forEach((stride, statement) => {
+    const near = getNear();
+    add('claim', { statement, near });
+    add('truth', { statement, near });
+    Object.assign(steps, stride.steps);
+    add('stride', { statement, near, moves: stride.moves });
+    stride.swaps.forEach(({ ghostTeamId, humanTeamId }) => {
+      add('possess', { statement, teamId: ghostTeamId, victimId: humanTeamId });
+      ghosts[ghostTeamId] = false;
+      ghosts[humanTeamId] = true;
+      add('possessed', { statement, teamId: ghostTeamId, victimId: humanTeamId });
+    });
   });
 
   const advance = getDefaultPart2KrampusSpeed(

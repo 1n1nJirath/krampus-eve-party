@@ -60,18 +60,37 @@ export const GiftBox: React.FC<{
   number?: number;
   isOpen?: boolean;
   isEmpty?: boolean;
-}> = ({ index, number, isOpen, isEmpty }) => {
+  /** Something inside lifts the lid and looks out. */
+  isPeeking?: boolean;
+}> = ({ index, number, isOpen, isEmpty, isPeeking }) => {
   const { paper, shade, ribbon } = isEmpty
     ? { paper: '#46534f', shade: '#333e3b', ribbon: '#5e6d68' }
     : WRAPPINGS[index % WRAPPINGS.length];
   return (
     <svg viewBox="0 0 120 116" aria-hidden="true" className="tf-gift">
       {isOpen && <path d="M12 46 22 34H98l10 12z" fill="#130c08" />}
+      {isPeeking && (
+        <g>
+          <path d="M14 26H106V48H14z" fill="#130c08" />
+          <g className="tf-eyes" fill="#ffd23c">
+            <path d="M34 32l20 4c-2 8-18 7-20-4zM86 32l-20 4c2 8 18 7 20-4z" />
+          </g>
+        </g>
+      )}
       <path d="M12 46H108V112H12z" fill={paper} />
       <path d="M84 46H108V112H84zM12 104H108V112H12z" fill={shade} />
       <path d="M52 46H68V112H52z" fill={ribbon} />
       {!isEmpty && (
-        <g transform={isOpen ? 'translate(-6 -6) rotate(-16 8 44)' : undefined}>
+        <g
+          className="tf-lid"
+          transform={
+            isOpen
+              ? 'translate(-6 -6) rotate(-16 8 44)'
+              : isPeeking
+              ? 'translate(0 -20) rotate(-3 60 40)'
+              : undefined
+          }
+        >
           <path d="M6 28H114V48H6z" fill={paper} />
           <path d="M6 42H114V48H6z" fill={shade} />
           <path d="M52 28H68V48H52z" fill={ribbon} />
@@ -95,6 +114,45 @@ export const GiftBox: React.FC<{
     </svg>
   );
 };
+
+/** The crane that fetches presents: a claw on a chain. */
+export const CraneClaw: React.FC = () => (
+  <svg viewBox="-20 0 40 120" aria-hidden="true" className="tf-claw">
+    <path d="M0-400V74" stroke="#1a2422" strokeWidth="6" />
+    <path d="M0-400V74" stroke="#8c9a95" strokeWidth="3" strokeDasharray="7 4" />
+    <path d="M-11 70H11L15 84H-15z" fill="#c22413" stroke="#1a100c" strokeWidth="2.4" strokeLinejoin="round" />
+    <g fill="none" stroke="#1a100c" strokeWidth="8" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M-11 84L-17 100L-9 114M11 84L17 100L9 114" />
+      <path d="M-11 84L-17 100L-9 114M11 84L17 100L9 114" stroke="#b9c4c0" strokeWidth="4" />
+    </g>
+  </svg>
+);
+
+const CONFETTI = ['#e0452f', '#ffd23c', '#4f9a63', '#7cc4e8', '#f7ecd0', '#d98a2b'];
+
+/** Light, paper and a flying lid from a present that has just burst open. */
+export const GiftBurst: React.FC = () => (
+  <div className="tf-burst" aria-hidden="true">
+    <b />
+    {Array.from({ length: 26 }, (_, i) => {
+      const angle = (-165 + (i * 150) / 25) * (Math.PI / 180);
+      const reach = 14 + ((i * 7) % 12);
+      return (
+        <i
+          key={i}
+          style={
+            {
+              '--dx': (Math.cos(angle) * reach * 1.5).toFixed(1),
+              '--dy': (Math.sin(angle) * reach).toFixed(1),
+              '--turn': `${(i % 2 ? 1 : -1) * (300 + i * 31)}deg`,
+              background: CONFETTI[i % CONFETTI.length],
+            } as React.CSSProperties
+          }
+        />
+      );
+    })}
+  </div>
+);
 
 export const Belt: React.FC<{ isMoving?: boolean }> = ({ isMoving }) => (
   <div aria-hidden="true" className={`tf-belt ${isMoving ? 'is-moving' : ''}`}>
