@@ -79,16 +79,19 @@ export const ElfAuctionDisplay: React.FC = () => {
     }
   }, [lit?.elf, lit?.landed]);
   useEffect(() => {
-    const raise = price - lastPriceRef.current;
+    const lastPrice = lastPriceRef.current;
     lastPriceRef.current = price;
     // The higher the price, the higher the bell
-    if (raise > 0) {
+    if (price > lastPrice) {
+      const raise = price - Math.max(lastPrice, ELF_START_PRICE);
       soundFX.play(raise >= BIG_RAISE ? 'bid-big' : 'bid', { rate: 0.95 + (price / ELF_BUDGET) * 0.25 });
     }
   }, [price]);
   useEffect(() => {
     // The clock may still be a moment behind when the call starts
-    if (seconds && seconds * 1000 <= ELF_COUNTDOWN_MS) soundFX.play('auction-knock', { rate: seconds <= 2 ? 1.15 : 0.95 });
+    if (seconds && seconds * 1000 <= ELF_COUNTDOWN_MS) {
+      soundFX.play('auction-knock', { rate: seconds <= 2 ? 1.15 : 0.95 });
+    }
   }, [seconds]);
   const saleHow = auction?.phase === 'SOLD' && auction.current ? auction.sales[auction.current]?.how : null;
   useEffect(() => {
