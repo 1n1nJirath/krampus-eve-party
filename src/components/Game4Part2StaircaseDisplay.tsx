@@ -304,7 +304,15 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
       activeTeams={active}
     />
   );
-  const kicker = <GallowsKicker label={getStairsQuestionLabel(questionIndex + 1)} />;
+  // The question stays up while it is answered: a statement alone says nothing
+  const heading = (
+    <>
+      <GallowsKicker label={getStairsQuestionLabel(questionIndex + 1)} />
+      <h1 className={`st-reminder ${question.questionText?.length > 48 ? 'is-long' : ''}`}>
+        {question.questionText}
+      </h1>
+    </>
+  );
 
   if (show && isRunning) {
     const isHunt = ['hunt', 'stomp', 'caught'].includes(frame.beat);
@@ -312,7 +320,7 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
       <StairsHouse>
         {stage}
         <div className={`st-dread ${isHunt ? 'is-hunt' : ''}`} />
-        {kicker}
+        {heading}
         <StairsCaption
           frame={frame}
           frameIndex={show.index}
@@ -351,7 +359,7 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
         </header>
       ) : (
         <>
-          {kicker}
+          {heading}
           <ul className="st-truths">
             {statements.map((st, idx) => {
               const isTrue = isStatementTrue(st);

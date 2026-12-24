@@ -70,14 +70,17 @@
 @keyframes st-hop { 50% { transform: translateY(calc(var(--u) * -0.9)); } }
 
 /* ---------- The staircase ---------- */
-.st-truths { position: absolute; left: calc(var(--u) * 3); top: calc(var(--u) * 6.2); width: calc(var(--u) * 72); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: calc(var(--u) * 1); }
-.st-truths li { height: calc(var(--u) * 7.6); display: flex; align-items: center; overflow: hidden; color: #fff; background: #1f4d22; }
+/* The question, on a note above the climb and its results */
+.st-reminder { position: absolute; z-index: 40; left: calc(var(--u) * 3); top: calc(var(--u) * 5.8); max-width: calc(var(--u) * 72); min-height: calc(var(--u) * 5.4); padding: calc(var(--u) * 0.5) calc(var(--u) * 2); display: flex; align-items: center; font-size: calc(var(--u) * 3.1); line-height: 1.3; text-wrap: balance; color: #2b1b10; background: linear-gradient(170deg, #f3e7c9, #dcc797); border-left: calc(var(--u) * 0.9) solid var(--ember); box-shadow: 0 calc(var(--u) * 0.4) calc(var(--u) * 1) rgba(0, 0, 0, 0.55); }
+.st-reminder.is-long { font-size: calc(var(--u) * 2.5); }
+.st-truths { position: absolute; left: calc(var(--u) * 3); top: calc(var(--u) * 12); width: calc(var(--u) * 72); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: calc(var(--u) * 1); }
+.st-truths li { height: calc(var(--u) * 6.8); display: flex; align-items: center; overflow: hidden; color: #fff; background: #1f4d22; }
 .st-truths .is-lie { background: #6d0f19; }
 .st-truths li > b { align-self: stretch; flex: none; width: calc(var(--u) * 4.6); display: grid; place-items: center; font-size: calc(var(--u) * 3.8); background: rgba(0, 0, 0, 0.32); }
 .st-truths li > div { min-width: 0; padding: 0 calc(var(--u) * 0.9); display: grid; }
 .st-truths strong { font-size: calc(var(--u) * 2.7); line-height: 1.25; }
 .st-truths span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: calc(var(--u) * 1.5); line-height: 1.3; }
-.st-news { position: absolute; left: calc(var(--u) * 3); top: calc(var(--u) * 14.6); font-size: calc(var(--u) * 2.5); line-height: 1.4; color: var(--gold); white-space: nowrap; }
+.st-news { position: absolute; z-index: 40; text-shadow: 0 0 calc(var(--u) * 0.8) #000, 0 0 calc(var(--u) * 0.3) #000; left: calc(var(--u) * 3); top: calc(var(--u) * 19.4); font-size: calc(var(--u) * 2.5); line-height: 1.4; color: var(--gold); white-space: nowrap; }
 .st-news p + p { color: var(--ghost); }
 .st-turn { position: absolute; right: calc(var(--u) * 3); top: calc(var(--u) * 2.4); font-size: calc(var(--u) * 2.1); line-height: 1.4; white-space: nowrap; color: var(--cream); }
 .st-shake { position: absolute; inset: 0; }
