@@ -192,8 +192,6 @@
 .is-revealed .cn-picture h1 { font-size: calc(var(--u) * 3.3); }
 .is-revealed .cn-picture h1.is-long { font-size: calc(var(--u) * 2.7); }
 .is-revealed .cn-host img { height: calc(var(--u) * 13); }
-.cn-status { position: relative; z-index: 1; margin-bottom: calc(var(--u) * 0.8); padding: 0 calc(var(--u) * 1.1); font-size: calc(var(--u) * 1.7); line-height: 1.5; white-space: nowrap; color: #d8c9b4; background: #1a0c0b; border-radius: calc(var(--u) * 0.25); }
-.cn-status.is-done { color: #2a1605; background: #ffd566; }
 
 /* ---------- Traps ---------- */
 .cn-token { flex: none; width: calc(var(--u) * 2.6); height: calc(var(--u) * 2.6); }

@@ -124,15 +124,8 @@ export const Game22TrapPlacementDisplay: React.FC<Game22TrapPlacementDisplayProp
         src={resolveKrampusWithUrgency('hourglass', { isUrgentOrTimeout: isUrgent })}
         speech="ใครเคยแค้นใคร เชิญเลย~"
       />
-      <FrontRow
-        teams={teams}
-        isLit={(tid) => Boolean(submissions[tid])}
-        ticket={(tid) => (
-          <div className={`cn-status ${submissions[tid] ? 'is-done' : ''}`}>
-            {submissions[tid] ? 'เลือกแล้ว' : 'แอบวางแผนอยู่...'}
-          </div>
-        )}
-      />
+      {/* Never show who has chosen: the others would know whom to hit before they can react */}
+      <FrontRow teams={teams} isLit={() => true} />
     </CinemaHouse>
   );
 };
