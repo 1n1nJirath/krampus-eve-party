@@ -21,6 +21,7 @@ import {
 import { ELF_POWERS, getElfGame } from './elfPowers';
 import { EXTRA_TIME_PRICE, getExtraTimeRunningTeam } from './extraTime';
 import { getGame2SubRoundPhases, resolveCurrentGame2Phase } from './game2Phases';
+import { GREED_TAX_AFTER_ROUND } from './lastManLogic';
 import { isPollMineWaitMode } from './pollMine';
 import {
   ELF_AUCTION_LABEL,
@@ -483,7 +484,12 @@ function getGallowsStep(state: KrampusGameState): Step {
   const active = getActiveTeamIds(state.teams);
   const living = active.filter((tid) => !lms.teamStates?.[tid]?.isGhost);
   const onFloor = active.filter((tid) => lms.teamStates?.[tid]?.inKillingFloor);
-  const afterRound = lms.part1Round < 5 ? `คำถามรอบที่ ${lms.part1Round + 1}` : 'ขึ้นบันได 25 ขั้น';
+  const afterRound =
+    lms.part1Round === GREED_TAX_AFTER_ROUND && lms.phase !== 'PART1_GREED_TAX'
+      ? 'ครามปุสเก็บภาษีคนงก'
+      : lms.part1Round < 5
+      ? `คำถามรอบที่ ${lms.part1Round + 1}`
+      : 'ขึ้นบันได 25 ขั้น';
   const pay = ['ตอบถูกได้ 250 ฿ ถูกแก๊งเดียวได้ 500 ฿', 'ตอบผิดต้องลงลานประหาร'];
   // Before its poster is up, the drawn minigame is still a surprise
   const minigame = lms.activeMinigame ? MC_MINIGAMES[lms.activeMinigame] : null;
@@ -544,6 +550,20 @@ function getGallowsStep(state: KrampusGameState): Step {
           lms.activeMinigame === 'AMIDAKUJI' && lms.amidakuji && !lms.amidakuji.showSummary
             ? 'สรุปว่าใครไปโผล่ตรงไหน'
             : afterRound,
+      };
+    case 'PART1_GREED_TAX':
+      return {
+        now: 'ครามปุสมาเก็บภาษีคนงก แซวแก๊งที่ตุนเงินไว้เยอะ',
+        stress: [
+          'แก๊งที่มีเกิน 1,000 ฿ เสียครึ่งนึงของส่วนที่เกิน',
+          ...(lms.greedTaxReport.length
+            ? lms.greedTaxReport.map(
+                (r) =>
+                  `${gang(state, r.teamId)} เสีย ${r.lost.toLocaleString()} ฿${r.elfHelped ? ' เอลฟ์ออมสินช่วยลดให้ครึ่งนึง' : ''}`
+              )
+            : ['ไม่มีแก๊งไหนมีเงินเกิน รอดหมด']),
+        ],
+        next: afterRound,
       };
     default: {
       const cursed = active.filter((tid) => state.teams[tid].toyFactoryCurse);
