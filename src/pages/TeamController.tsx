@@ -573,7 +573,7 @@ export const TeamController: React.FC = () => {
         regSlotId,
         finalName,
         regTeamIcon,
-        regTeamMotto.trim() || 'พร้อมลุย!',
+        regTeamMotto.trim() || 'ข้าไม่กลัวหรอก!',
         parsedRoster,
         trimmedMembers
       );
@@ -598,10 +598,10 @@ export const TeamController: React.FC = () => {
         <div className="max-w-md w-full rounded-3xl bg-[#1E1418] border-[3px] border-[#C89D54] p-7 shadow-2xl space-y-4">
           <div className="text-5xl">🔒</div>
           <h1 className="font-manor-display text-2xl font-black text-[#F6C76A]">
-            ไม่มีสิทธิ์เข้าถึงหน้าจอ Team {targetNum}
+            นี่ไม่ใช่ทีมของเจ้า! ห้ามเข้า Team {targetNum}
           </h1>
           <p className="text-sm font-bold text-[#F3E8D2]/90 leading-relaxed">
-            ระบบล็อกสิทธิ์การเข้าเล่นไว้เฉพาะทีมของคุณเท่านั้น ไม่สามารถเปลี่ยนลิงก์ข้ามทีมได้ กรุณาเข้าผ่าน QR Code หรือลิงก์ที่มี Token ของทีมตัวเอง
+            จะแอบเข้าทีมอื่นเหรอ? ข้าเห็นนะ~ สแกน QR ของทีมตัวเองแล้วค่อยเข้ามาใหม่
           </p>
           {selectedTeamId && ownTeamLabel && (
             <button
@@ -614,7 +614,7 @@ export const TeamController: React.FC = () => {
               }}
               className="w-full min-h-[48px] py-3 rounded-2xl bg-[#C89D54] hover:bg-[#F6C76A] text-[#120D0D] font-black text-base cursor-pointer transition"
             >
-              ↩️ กลับไปหน้าจอ {ownTeamLabel} ของคุณ
+              ↩️ กลับไป {ownTeamLabel} ของเจ้า
             </button>
           )}
         </div>
@@ -641,10 +641,10 @@ export const TeamController: React.FC = () => {
         <div className="max-w-md w-full rounded-3xl bg-[#1E1418] border-[3px] border-[#C89D54] p-7 shadow-2xl space-y-4">
           <div className="text-5xl">🔓</div>
           <h1 className="font-manor-display text-2xl font-black text-[#F6C76A]">
-            เครื่องนี้ถูกปลดล็อกโดยแอดมิน
+            เครื่องนี้หมดสิทธิ์เข้าแล้ว
           </h1>
           <p className="text-sm font-bold text-[#F3E8D2]/90 leading-relaxed">
-            เครื่องนี้ถูกปลดล็อกโดยแอดมิน สามารถให้เครื่องอื่นเข้าแทนได้ (สแกน QR ใหม่จากหน้า Admin)
+            แอดมินให้เครื่องอื่นเข้าแทนแล้ว ถ้าอยากกลับมา ขอสแกน QR ใหม่จากแอดมินนะ
           </p>
         </div>
       </div>
@@ -657,10 +657,10 @@ export const TeamController: React.FC = () => {
         <div className="max-w-md w-full rounded-3xl bg-[#1E1418] border-[3px] border-[#C89D54] p-7 shadow-2xl space-y-4">
           <div className="text-5xl animate-bounce">☕</div>
           <h1 className="font-manor-display text-2xl font-black text-[#F6C76A]">
-            พักเบรกสักครู่
+            ข้าขอพักแป๊บ~
           </h1>
           <p className="text-sm font-bold text-[#F3E8D2]/90 leading-relaxed">
-            ☕ พักเบรกสักครู่ — รอแอดมินกลับมาเริ่มต่อ ข้อมูลและคะแนนทั้งหมดของทีมถูกบันทึกไว้แล้ว
+            เงินของพวกเจ้ายังอยู่ครบ รอแอดมินเรียกแล้วค่อยกลับมาวิ่งหนีข้าต่อ
           </p>
         </div>
       </div>
@@ -736,14 +736,14 @@ export const TeamController: React.FC = () => {
                 className="inline-flex items-center gap-1 min-h-[40px] pr-2.5 text-sm font-semibold text-[#CBD5E1] hover:text-white touch-manipulation"
               >
                 <span>&lt;</span>
-                <span>กลับหน้าควบคุม</span>
+                <span>กลับไปหน้าทีม</span>
               </button>
             ) : !selectedTeamId ? (
               <span className="inline-flex items-center gap-1 min-h-[40px] text-sm font-semibold text-[#94A3B8]">
                 &lt; เปลี่ยนทีม
               </span>
             ) : (
-              <span className="text-xs font-semibold text-[#94A3B8]">ลงทะเบียนทีม</span>
+              <span className="text-xs font-semibold text-[#94A3B8]">หน้าประตูคฤหาสน์</span>
             )}
             <div className="flex items-center gap-2">
               <span
@@ -754,10 +754,10 @@ export const TeamController: React.FC = () => {
                 }`}
               >
                 <span>{syncStalled ? '🟡' : '🟢'}</span>
-                <span>{syncStalled ? 'กำลังซิงก์...' : 'เชื่อมต่อ Host แล้ว'}</span>
+                <span>{syncStalled ? 'กำลังตามหาแอดมิน...' : 'เชื่อมต่อแล้ว'}</span>
               </span>
               <span className="px-2.5 py-1 rounded-full bg-[#F6C76A]/15 text-[#F6C76A] ring-1 ring-[#F6C76A]/40 text-[11px] font-bold">
-                ลงทะเบียน
+                ลงชื่อ
               </span>
             </div>
           </div>
@@ -766,14 +766,14 @@ export const TeamController: React.FC = () => {
             <div className="rounded-2xl bg-amber-950/90 border border-amber-400/60 p-3 text-xs text-amber-100 flex items-center justify-between gap-2 shadow-lg">
               <div className="flex items-center gap-2 font-bold">
                 <AlertTriangle className="w-4 h-4 text-amber-300 shrink-0" />
-                <span>ยังไม่ได้รับข้อมูลจาก Host</span>
+                <span>ยังติดต่อแอดมินไม่ได้</span>
               </div>
               <button
                 type="button"
                 onClick={requestManualSync}
                 className="min-h-[40px] px-3 py-1.5 rounded-xl bg-amber-400 text-black font-black shrink-0 touch-manipulation"
               >
-                ซิงก์ใหม่
+                ลองใหม่
               </button>
             </div>
           )}
@@ -797,7 +797,7 @@ export const TeamController: React.FC = () => {
           {!selectedTeamId && (
             <div className="rounded-2xl bg-[#241D33]/90 ring-1 ring-white/15 p-3 space-y-2.5">
               <div className="text-xs font-bold text-[#F6C76A] uppercase tracking-wider">
-                เลือกทีมของคุณ (Team 1 – 4)
+                เจ้าอยู่ทีมไหน?
               </div>
               <div className="grid grid-cols-2 gap-2">
                 {TEAM_ORDER.map((tid) => {
@@ -818,7 +818,7 @@ export const TeamController: React.FC = () => {
                       <div className="flex items-center justify-between w-full">
                         <span className="text-xs font-bold text-[#F6C76A]">TEAM {t.number}</span>
                         <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white/10 text-[#E2E8F0]">
-                          {isTaken ? 'ลงทะเบียนแล้ว' : 'ว่าง'}
+                          {isTaken ? 'มีเจ้าของแล้ว' : 'ว่าง'}
                         </span>
                       </div>
                       <div className="text-sm font-bold text-[#FFF6EA] truncate mt-1">
@@ -869,7 +869,7 @@ export const TeamController: React.FC = () => {
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between gap-2">
                     <label htmlFor="reg-team-name" className="text-xs font-bold text-[#CBD5E1]">
-                      ชื่อทีม · ขึ้นจอใหญ่ทันที
+                      ทีมเจ้าชื่ออะไร?
                     </label>
                     <button
                       type="button"
@@ -890,7 +890,7 @@ export const TeamController: React.FC = () => {
                     value={regTeamName}
                     onFocus={scrollFieldIntoViewOnMobile}
                     onChange={(e) => setRegTeamName(e.target.value)}
-                    placeholder={`พิมพ์ชื่อทีมกลุ่มที่ ${activeSlotTeam.number}...`}
+                    placeholder={`ชื่อของ Team ${activeSlotTeam.number}...`}
                     className="w-full min-h-[48px] px-4 py-3 rounded-2xl bg-[#181324] ring-1 ring-white/15 focus:ring-2 focus:ring-[#F6C76A] text-[#FFF6EA] placeholder:text-[#7A728A] font-bold text-base focus:outline-none touch-manipulation"
                   />
                 </div>
@@ -898,7 +898,7 @@ export const TeamController: React.FC = () => {
                 {/* 2. Optional Slogan Field */}
                 <div className="space-y-1.5">
                   <label htmlFor="reg-team-motto" className="block text-xs font-bold text-[#CBD5E1]">
-                    สโลแกนข่มขวัญ · ไม่บังคับ
+                    คำขู่ประจำทีม (ไม่ใส่ก็ได้)
                   </label>
                   <input
                     id="reg-team-motto"
@@ -907,7 +907,7 @@ export const TeamController: React.FC = () => {
                     value={regTeamMotto}
                     onFocus={scrollFieldIntoViewOnMobile}
                     onChange={(e) => setRegTeamMotto(e.target.value)}
-                    placeholder="เช่น เด็กดื้อพร้อมบวกครามปุส!"
+                    placeholder="เช่น แพะอย่างแกน่ะเหรอ จะจับพวกข้าได้!"
                     className="w-full min-h-[46px] px-4 py-2.5 rounded-2xl bg-[#181324] ring-1 ring-white/15 focus:ring-2 focus:ring-[#F6C76A] text-[#FFF6EA] placeholder:text-[#7A728A] font-semibold text-sm focus:outline-none touch-manipulation"
                   />
                 </div>
@@ -918,12 +918,12 @@ export const TeamController: React.FC = () => {
             {state.isProfileLocked ? (
               <div className="rounded-2xl bg-[#3A1624] ring-1 ring-[#F6C76A]/50 p-4 text-center space-y-2">
                 <div className="text-sm font-black text-[#FFF6EA]">
-                  🔒 Host ล็อกชื่อทีมและรายชื่อสมาชิกแล้ว
+                  🔒 ประตูปิดแล้ว ข้าไม่ให้เปลี่ยนชื่อ
                 </div>
                 <p className="text-xs text-[#CBD5E1]">
                   {activeSlotTeam.isRegistered
-                    ? 'ไม่สามารถแก้ไขชื่อทีมหรือรายชื่อสมาชิกได้ในระหว่างเกม'
-                    : `ยังเข้าเล่นได้ โดยใช้ชื่อ “${activeSlotTeam.name}” และรายชื่อเดิม`}
+                    ? 'ชื่อทีมกับรายชื่อเพื่อน แก้ไม่ได้จนกว่าจะจบคืนนี้'
+                    : `มาช้านะ แต่ข้ายังให้เข้า ใช้ชื่อ “${activeSlotTeam.name}” กับรายชื่อเดิมไปก่อน`}
                 </p>
                 {activeSlotTeam.isRegistered && (
                   <button
@@ -934,7 +934,7 @@ export const TeamController: React.FC = () => {
                     }}
                     className="w-full min-h-[48px] py-3 rounded-xl bg-[#F6C76A] text-[#1D1528] font-black text-sm"
                   >
-                    กลับเข้าสู่หน้าควบคุม {getDisplayTeamLabel(activeSlotTeam)} ➔
+                    เข้าไปหน้า {getDisplayTeamLabel(activeSlotTeam)} ➔
                   </button>
                 )}
               </div>
@@ -942,7 +942,7 @@ export const TeamController: React.FC = () => {
               <div className="space-y-2">
                 {activeSlotTeam?.subGm?.name && (
                   <div className="px-3 py-2 rounded-xl bg-[#2B1F36] border border-[#F6C76A]/30 flex items-center justify-between gap-2 text-xs">
-                    <span className="font-bold text-[#F6C76A]">🛡️ หัวหน้าทีม (Sub-GM · ไม่ลงเล่น)</span>
+                    <span className="font-bold text-[#F6C76A]">🛡️ หัวหน้าทีม (ไม่ลงเล่น)</span>
                     <span className="font-black text-[#FFF6EA]">
                       {activeSlotTeam.subGm.name}
                       {activeSlotTeam.subGm.dept ? ` (${activeSlotTeam.subGm.dept})` : ''}
@@ -951,7 +951,7 @@ export const TeamController: React.FC = () => {
                 )}
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-bold text-[#CBD5E1]">
-                    สมาชิกในทีม · {regTeamMembers.length} คน
+                    เหยื่อของข้าในทีมนี้ · {regTeamMembers.length} คน
                   </span>
                 </div>
                 {(() => {
@@ -979,7 +979,7 @@ export const TeamController: React.FC = () => {
                       <div className="flex flex-wrap gap-1.5 p-2.5 rounded-2xl bg-[#181324] ring-1 ring-white/10 min-h-[52px]">
                         {regTeamMembers.length === 0 ? (
                           <span className="text-xs text-[#7A728A] font-medium py-1 px-1">
-                            ยังไม่มีสมาชิก — พิมพ์ชื่อด้านล่างแล้วกด + เพิ่มชื่อ
+                            ยังไม่มีใครเลยเหรอ? ใส่ชื่อเพื่อนข้างล่าง แล้วกด + เพิ่มเพื่อน
                           </span>
                         ) : (
                           regTeamMembers.map((member, idx) => (
@@ -1049,7 +1049,7 @@ export const TeamController: React.FC = () => {
                         onClick={addMember}
                         className="w-full min-h-[44px] px-4 py-2 rounded-full bg-transparent text-[#F6C76A] ring-1 ring-[#F6C76A]/55 hover:bg-[#F6C76A]/10 font-bold text-xs touch-manipulation"
                       >
-                        + เพิ่มชื่อ
+                        + เพิ่มเพื่อน
                       </button>
                     </div>
                   );
@@ -1071,13 +1071,13 @@ export const TeamController: React.FC = () => {
                 <span>
                   {pendingRegistration
                     ? pendingRegistration.attempts >= 2
-                      ? `กำลังส่งชื่อทีม (ลองซ้ำครั้งที่ ${pendingRegistration.attempts})...`
-                      : 'กำลังส่งชื่อทีม...'
+                      ? `กำลังส่งชื่อให้ข้า... (ลองครั้งที่ ${pendingRegistration.attempts})...`
+                      : 'กำลังส่งชื่อให้ข้า...'
                     : isSubmittingReg
-                    ? 'กำลังส่งชื่อทีม...'
+                    ? 'กำลังส่งชื่อให้ข้า...'
                     : state.isProfileLocked
-                    ? `เข้าเล่นกับ Team ${activeSlotTeam.number}`
-                    : 'ส่งชื่อทีมขึ้นจอใหญ่'}
+                    ? `ขอเข้าไปกับ Team ${activeSlotTeam.number}`
+                    : 'พวกข้าพร้อมแล้ว!'}
                 </span>
               </button>
             )}
@@ -1143,7 +1143,7 @@ export const TeamController: React.FC = () => {
               title={
                 state.isProfileLocked
                   ? 'ถูกล็อกระหว่างเกม'
-                  : 'แตะเพื่อแก้ไขชื่อทีมหรือเปลี่ยนทีม'
+                  : 'แตะเพื่อแก้ชื่อทีม'
               }
             >
               <TeamSouthParkAvatar slotNumber={team.number} className="w-9 h-9" />
@@ -1172,7 +1172,7 @@ export const TeamController: React.FC = () => {
                       : 'bg-amber-950/90 text-amber-300 border border-amber-500/40 animate-pulse'
                   }`}
                 >
-                  {isConnected ? '🟢 เชื่อมต่อ Host แล้ว' : '🟡 กำลังเชื่อมต่อใหม่...'}
+                  {isConnected ? '🟢 เชื่อมต่อแล้ว' : '🟡 กำลังต่อใหม่...'}
                 </span>
               </div>
             </div>
@@ -1520,11 +1520,11 @@ export const TeamController: React.FC = () => {
             </div>
             <div className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-[#536B59] text-[#EFE2D2] border-2 border-[#352D45] font-manor-display font-bold text-sm shadow-[0_3px_0_#352D45]">
               <CheckCircle2 className="w-4 h-4 stroke-[3] text-[#E5B86C]" />
-              <span>พร้อมลุย! (แสดงบนจอ /display แล้ว)</span>
+              <span>ข้าเห็นชื่อพวกเจ้าแล้ว~</span>
             </div>
             <div>
               <div className="font-manor-display text-xs text-[#B94B50] font-bold uppercase">
-                TEAM {team.number} REGISTERED
+                TEAM {team.number}
               </div>
               <h2 className="font-manor-display text-2xl font-bold text-[#352D45] mt-0.5">
                 {team.icon} {team.name}
@@ -1533,8 +1533,8 @@ export const TeamController: React.FC = () => {
             </div>
             <p className="text-sm text-[#352D45] font-bold bg-white/70 px-4 py-2 rounded-xl border border-[#352D45]/20">
               {round.gameStage === 'LOBBY'
-                ? 'รอ GM ใหญ่กด “เริ่มเข้าสู่คฤหาสน์ (Start Game)”...'
-                : 'เข้าสู่แผนที่คฤหาสน์แล้ว! รอ GM ใหญ่เลือกห้องบททดสอบ...'}
+                ? 'รออยู่หน้าประตูก่อน เดี๋ยวข้าเปิดให้...'
+                : 'เข้ามาแล้วสินะ เงยหน้าดูจอใหญ่ ข้ากำลังเลือกห้องให้~'}
             </p>
             {!state.isProfileLocked && (
               <button
@@ -1542,7 +1542,7 @@ export const TeamController: React.FC = () => {
                 onClick={() => setIsEditingRegistration(true)}
                 className="px-4 py-2 rounded-xl bg-[#352D45] hover:bg-[#493e5e] text-[#EFE2D2] border-2 border-[#352D45] text-xs font-bold"
               >
-                ✏️ แก้ไขชื่อทีม / เปลี่ยน Slot ทีม
+                ✏️ แก้ชื่อทีม
               </button>
             )}
           </div>

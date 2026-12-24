@@ -1066,7 +1066,7 @@ export const ProjectorDisplay: React.FC = () => {
                   textShadow: '0 4px 0 rgba(13,11,22,0.95), 0 10px 28px rgba(0,0,0,0.9)',
                 }}
               >
-                THE KRAMPUS EVE · ลงทะเบียน 4 กลุ่ม
+                THE KRAMPUS EVE · ใครกล้าเข้ามาบ้าง?
               </h1>
             </div>
 
@@ -1123,7 +1123,7 @@ export const ProjectorDisplay: React.FC = () => {
                               : 'bg-amber-500/15 text-[#FDE68A] ring-1 ring-amber-400/40'
                           }`}
                         >
-                          {isRegistered ? '✅ ยืนยันแล้ว' : 'รอลงทะเบียน'}
+                          {isRegistered ? '✅ มาแล้ว' : 'ยังไม่มา'}
                         </span>
                       </div>
 
@@ -1134,7 +1134,7 @@ export const ProjectorDisplay: React.FC = () => {
                         />
                         <div className="min-w-0 flex-1">
                           <div className="font-manor-display text-lg font-bold leading-snug text-[#F8FAFC] break-words line-clamp-2">
-                            {isRegistered ? team.name : 'รอตั้งชื่อทีม...'}
+                            {isRegistered ? team.name : 'ชื่ออะไรล่ะ? บอกข้าสิ~'}
                           </div>
                         </div>
                       </div>
@@ -1143,7 +1143,7 @@ export const ProjectorDisplay: React.FC = () => {
                     {team.subGm?.name && (
                       <div className="shrink-0 mx-3 mt-2 px-3 py-1.5 rounded-xl bg-amber-500/12 border border-amber-400/35 flex items-center justify-between gap-2">
                         <span className="text-xs font-black text-[#F6C76A] shrink-0">
-                          🛡️ หัวหน้าทีม (Sub-GM)
+                          🛡️ หัวหน้าทีม
                         </span>
                         <span className="text-sm font-black text-[#FFF6EA] truncate">
                           {team.subGm.name}
@@ -1206,7 +1206,7 @@ export const ProjectorDisplay: React.FC = () => {
             {/* Compact Bottom Footer */}
             <div className="relative z-10 pt-1 text-center shrink-0">
               <span className="inline-block px-5 py-1.5 rounded-full bg-[#161322]/90 ring-1 ring-white/15 text-xs font-semibold text-[#CBD5E1]">
-                สแกน QR เข้าหน้า /play เพื่อตรวจสอบรายชื่อสมาชิกและกดยืนยันทีม • หลังเริ่มเกม 1 ชื่อทีมและสมาชิกจะถูกล็อก
+                สแกน QR แล้วบอกชื่อทีมของพวกเจ้ามา · เข้าประตูไปแล้ว ข้าไม่ให้เปลี่ยนชื่อนะ~
               </span>
             </div>
           </div>
@@ -3821,7 +3821,7 @@ export const ProjectorDisplay: React.FC = () => {
           <div className="relative z-10 flex items-start justify-between gap-6">
             <div style={{ textShadow: '0 4px 18px rgba(0,0,0,0.95)' }}>
               <div className="text-lg md:text-2xl font-extrabold text-[#C89D54]">
-                ☕ INTERMISSION · คืนคริสต์มาสอีฟ
+                ☕ คืนคริสต์มาสอีฟ
               </div>
               <h1
                 className="mt-2 font-black text-[#FFF6EA]"
@@ -3830,15 +3830,15 @@ export const ProjectorDisplay: React.FC = () => {
                   fontSize: 'clamp(2.8rem, 5.2vw, 6rem)',
                 }}
               >
-                พักเบรกสักครู่
+                ข้าขอพักแป๊บ~
               </h1>
               <p className="mt-2 text-xl md:text-2xl font-bold text-[#F3E8D2]/90">
-                รอแอดมินกลับมาเริ่มเกมต่อ · คะแนนและทรัพยากรของทุกทีมถูกพักไว้ปลอดภัยแล้ว
+                เงินของพวกเจ้ายังอยู่ครบ ข้าไม่แตะหรอก... มั้งนะ
               </p>
             </div>
             <div className="flex flex-col items-end gap-2 shrink-0">
               <div className="text-base md:text-xl font-black text-[#F6C76A] -rotate-2">
-                &ldquo;ไปเข้าห้องน้ำให้เรียบร้อย เดี๋ยวกลับมาลุยต่อ~&rdquo;
+                &ldquo;ไปเข้าห้องน้ำซะ เดี๋ยวกลับมาวิ่งหนีข้าต่อ~&rdquo;
               </div>
               <img
                 src={KRAMPUS_SPRITES.lantern}

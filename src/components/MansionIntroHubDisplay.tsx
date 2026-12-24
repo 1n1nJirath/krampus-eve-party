@@ -31,7 +31,7 @@ const HUB_ROOMS: Array<{
     num: 1,
     stage: 'POLL_MINE',
     title: 'โถงประตู',
-    subtitle: 'เปิดประตู หาคำตอบยอดนิยม',
+    subtitle: 'หลังประตูมีอะไร ลองเปิดดูสิ~',
     bgArt: MANOR_ASSETS.backgrounds.game1Doors,
     posClass: 'top-[57%] left-[1%]',
   },
@@ -39,7 +39,7 @@ const HUB_ROOMS: Array<{
     num: 2,
     stage: 'TIMEJINX',
     title: 'โรงหนังย้อนเวลา',
-    subtitle: 'ทายว่าเรื่องนี้เกิดปีไหน',
+    subtitle: 'จำได้ไหมว่าเรื่องนี้เกิดปีไหน?',
     bgArt: MANOR_ASSETS.backgrounds.game2Cinema,
     posClass: 'top-[28%] left-[27%]',
   },
@@ -47,7 +47,7 @@ const HUB_ROOMS: Array<{
     num: 3,
     stage: 'QUIXORT',
     title: 'โรงงานของเล่น',
-    subtitle: 'เรียงของให้ถูกลำดับ',
+    subtitle: 'เรียงของเล่นให้ถูกล่ะ~',
     bgArt: MANOR_ASSETS.backgrounds.game3ToyFactory,
     posClass: 'top-[54%] left-[53%]',
   },
@@ -55,7 +55,7 @@ const HUB_ROOMS: Array<{
     num: 4,
     stage: 'TRIVIA_MURDER',
     title: 'บันไดสู่บัลลังก์',
-    subtitle: 'ตอบคำถาม ปีนหนีข้าให้ทัน',
+    subtitle: 'ปีนให้ไว ข้าตามมาติดๆ~',
     bgArt: MANOR_ASSETS.backgrounds.game4Stairs,
     posClass: 'top-[7%] right-[1%]',
     hasCrown: true,
@@ -110,10 +110,10 @@ export const MansionIntroHubDisplay: React.FC<MansionIntroHubDisplayProps> = ({
                 fontSize: 'clamp(2.2rem, 3.8vw, 4.4rem)',
               }}
             >
-              เด็ก 4 ทีม หลงมาเจอคฤหาสน์กลางหิมะ
+              เด็กดื้อ 4 ทีม หลงมาถึงหน้าบ้านข้า
             </h1>
             <p className="mt-3 text-xl xl:text-3xl italic font-semibold text-[#F3E8D2]/95">
-              ไฟในบ้านยังเปิดอยู่... ใครกันนะ ที่รออยู่ข้างใน?
+              ไฟเปิดอยู่ ประตูก็ไม่ได้ล็อก... เข้ามาสิ~
             </p>
           </div>
 
@@ -214,19 +214,19 @@ export const MansionIntroHubDisplay: React.FC<MansionIntroHubDisplayProps> = ({
             <ul className="mt-7 space-y-4 xl:space-y-5 text-2xl lg:text-3xl xl:text-[2.15rem] font-bold text-[#FFF6EA] leading-snug">
               <li className="flex items-center gap-4">
                 <span className="text-[#C89D54] shrink-0">◆</span>
-                <span>คืนนี้ต้องผ่าน 4 ห้อง</span>
+                <span>คืนนี้พวกเจ้าต้องผ่าน 4 ห้อง</span>
               </li>
               <li className="flex items-center gap-4">
                 <span className="text-[#C89D54] shrink-0">◆</span>
-                <span>เก็บเงินจาก 3 ห้องแรก</span>
+                <span>3 ห้องแรก กอบโกยเงินไปให้เต็มที่</span>
               </li>
               <li className="flex items-center gap-4">
                 <span className="text-[#C89D54] shrink-0">◆</span>
-                <span>ไว้แปลงเป็นก้าวต่อในห้องสุดท้าย</span>
+                <span>ห้องสุดท้าย เอาเงินมาแลกขั้นบันได</span>
               </li>
               <li className="flex items-center gap-4">
                 <span className="text-[#F6C76A] shrink-0">◆</span>
-                <span className="text-[#F6C76A]">ใครถึงบัลลังก์ก่อน ชนะ!</span>
+                <span className="text-[#F6C76A]">ใครถึงบัลลังก์ข้าก่อน ชนะ!</span>
               </li>
             </ul>
           </div>
