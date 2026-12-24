@@ -1,7 +1,6 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { useGame } from '../context/GameContext';
 import { computeSecondsLeft } from '../logic/syncLogic';
-import { triggerHaptic } from '../utils/haptics';
 
 interface CountdownTimerProps {
   size?: 'sm' | 'md' | 'lg';
@@ -20,13 +19,7 @@ export const CountdownTimer: React.FC<CountdownTimerProps> = ({
   const { state, isHost, getAuthoritativeNow, lockRound } = useGame();
   const { round } = state;
   const [displaySeconds, setDisplaySeconds] = useState<number>(round.durationSeconds);
-  const lastSecRef = useRef<number>(-1);
   const autoLockedRoundKeyRef = useRef<string | null>(null);
-  const timeUpFiredKeyRef = useRef<string | null>(null);
-
-  useEffect(() => {
-    lastSecRef.current = -1;
-  }, [round.id, round.status, round.timerEndAt, round.timerStartedAt]);
 
   const isTimerRunning =
     typeof round.isTimerRunning === 'boolean'
@@ -54,18 +47,8 @@ export const CountdownTimer: React.FC<CountdownTimerProps> = ({
       const secsLeft = computeSecondsLeft(effectiveEndAt, now);
       setDisplaySeconds(secsLeft);
 
-      if (secsLeft !== lastSecRef.current) {
-        lastSecRef.current = secsLeft;
-        // Mobile haptic pulse on final 5 seconds
-        if (secsLeft > 0 && secsLeft <= 5) triggerHaptic('PANIC');
-      }
-
       if (secsLeft === 0 && round.status === 'ACTIVE') {
         const lockKey = `${round.id}:${effectiveEndAt}`;
-        if (timeUpFiredKeyRef.current !== lockKey) {
-          timeUpFiredKeyRef.current = lockKey;
-          triggerHaptic('ERROR');
-        }
         if (autoLockOnZero && isHost && autoLockedRoundKeyRef.current !== lockKey) {
           autoLockedRoundKeyRef.current = lockKey;
           lockRound();

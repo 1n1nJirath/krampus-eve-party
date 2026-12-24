@@ -1,3 +1,5 @@
+import { GiftCrane, GiftRow } from './display/GiftDraw';
+import { useGiftShow } from '../utils/useGiftShow';
 import { getToyFactoryElfHelp } from '../logic/elfPowers';
 import { getRoom3Label } from '../logic/stageNames';
 import React, { useEffect, useRef, useState } from 'react';
@@ -26,6 +28,7 @@ import {
   FactoryRole,
   ForemanNote,
   GiftBox,
+  GiftBurst,
   ROLE_NAMES,
   ShiftCrew,
   SignBoard,
@@ -144,6 +147,8 @@ export const Game3ToyFactoryDisplay: React.FC<Game3ToyFactoryDisplayProps> = ({
     )
   );
   const boxNumber = tf.categoryBoxIndex || 1;
+  const usedBoxes = datasets.slice(0, 6).map((ds) => tf.usedDatasetIds.includes(ds.id));
+  const giftShow = useGiftShow(round);
   const crew: Array<{ teamId: TeamId; role: FactoryRole }> = [
     { teamId: sortingTeamId, role: 'sort' },
     { teamId: holdingTeamId, role: 'hold' },
@@ -278,24 +283,16 @@ export const Game3ToyFactoryDisplay: React.FC<Game3ToyFactoryDisplayProps> = ({
         <section className="tf-pick">
           <h2>{sortingLabel} จะเลือกกล่องไหนนะ...</h2>
           <p>ข้างในมีอะไร ข้าไม่บอก~</p>
-          <div className="tf-pick-row">
-            {datasets.slice(0, 6).map((ds, i) => {
-              const isUsed = tf.usedDatasetIds.includes(ds.id);
-              return (
-                <div key={ds.id} className={isUsed ? 'is-used' : undefined}>
-                  <GiftBox index={i} number={i + 1} isOpen={isUsed} isEmpty={isUsed} />
-                  <span>{isUsed ? 'กล่องนี้ว่างแล้ว' : `กล่องที่ ${i + 1}`}</span>
-                </div>
-              );
-            })}
-          </div>
+          <GiftRow used={usedBoxes} roundKey={String(tf.roundIndex)} />
           <Belt isMoving />
         </section>
       )}
 
-      {tf.phase === 'TOPIC_REVEAL' && (
+      {giftShow && <GiftCrane stage={giftShow} used={usedBoxes} chosen={boxNumber - 1} />}
+      {giftShow === 'open' && (
         <section className="tf-unboxing">
           <div className="tf-unboxing-gift">
+            <GiftBurst />
             <GiftBox index={boxNumber - 1} number={boxNumber} isOpen />
           </div>
           <div className="tf-sheet">

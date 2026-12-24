@@ -1,7 +1,7 @@
 // Mobile Haptic Vibration Utilities for "The Krampus Eve" (/play)
 // Gracefully degrades on desktop or browsers without vibration support
 
-export type HapticType = 'SUBMIT' | 'BUZZER' | 'CONFIRM' | 'PANIC' | 'ERROR';
+export type HapticType = 'SUBMIT' | 'BUZZER' | 'CONFIRM' | 'ERROR';
 
 export function triggerHaptic(type: HapticType): boolean {
   if (typeof window === 'undefined' || typeof navigator === 'undefined' || !('vibrate' in navigator)) {
@@ -19,9 +19,6 @@ export function triggerHaptic(type: HapticType): boolean {
       case 'CONFIRM':
         // Gentle single confirmation pulse
         return navigator.vibrate(50);
-      case 'PANIC':
-        // Quick urgency flutter (e.g. 5 seconds left)
-        return navigator.vibrate([70, 50, 70]);
       case 'ERROR':
         // Stumble vibration
         return navigator.vibrate([90, 60, 90, 60, 120]);

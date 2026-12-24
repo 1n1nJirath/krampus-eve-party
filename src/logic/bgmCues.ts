@@ -1,6 +1,7 @@
 import type { KrampusGameState, RoundConfig } from '../types/game';
 import type { BgmTrack } from '../utils/bgm';
 import { getActiveTeamIds } from '../data/initialData';
+import { shouldShowQuestionOnPlayerScreen } from './adminFlowLogic';
 import { getAlarmDeadline } from './timeAlarm';
 
 type CueState = Pick<
@@ -16,7 +17,7 @@ const MINIGAMES = {
   SPLIT_OR_STEAL: 'split',
 } as const;
 
-/** Every activity has a calm track (rules, waiting, answers) and a tense one (a clock is running). */
+/** Every activity has a calm track (rules, waiting) and a tense one (a clock is running). */
 function getActivityTracks(round: RoundConfig): { calm: BgmTrack; tense: BgmTrack } {
   switch (round.gameStage) {
     case 'POLL_MINE': {
@@ -32,7 +33,12 @@ function getActivityTracks(round: RoundConfig): { calm: BgmTrack; tense: BgmTrac
     case 'QUIXORT':
       return {
         calm: 'toys-calm',
-        tense: round.toyFactory?.phase === 'PREP_10S' ? 'toys-memory-tense' : 'toys-sort-tense',
+        tense:
+          round.toyFactory?.phase === 'PREP_10S'
+            ? 'toys-memory-tense'
+            : round.toyFactory?.phase === 'TOPIC_SELECT'
+            ? 'toys-box-tense'
+            : 'toys-sort-tense',
       };
     case 'TRIVIA_MURDER': {
       const phase = round.lastMan?.phase ?? '';
@@ -46,6 +52,98 @@ function getActivityTracks(round: RoundConfig): { calm: BgmTrack; tense: BgmTrac
     }
     default:
       return { calm: 'lobby', tense: 'lobby' };
+  }
+}
+
+/** Music of its own for a moment in which no clock runs: a question to read, a draw, an answer. */
+function getMomentTrack(round: RoundConfig, isKnocking: boolean): BgmTrack | null {
+  const isReading = round.status !== 'REVEALED' && shouldShowQuestionOnPlayerScreen(round);
+  switch (round.gameStage) {
+    case 'WORLD_MAP':
+      return round.introStep === 'MANSION' ? 'mansion' : 'map';
+    case 'POLL_MINE': {
+      if (isKnocking) return null;
+      if (round.pollMineTurnPhase === 'AWAITING_NEXT_TURN') {
+        const outcome = round.pollMineLastTurnOutcome;
+        return outcome ? (outcome.isCorrect ? 'doors-good' : 'doors-bad') : null;
+      }
+      if (round.status === 'REVEALED') return 'doors-result';
+      return isReading ? 'doors-think' : null;
+    }
+    case 'TIMEJINX': {
+      if (round.chronoSubRound === 'CHRONO_SUB2_TRAP') {
+        switch (round.chronoPhase) {
+          case 'SPIN_WHEEL':
+            return round.chronoSpinStatus === 'SPINNING' ? 'wheel' : null;
+          case 'GAME2_2_EVENT':
+            return 'slots';
+          case 'GAME2_2_TACTICAL_REVEAL':
+            return 'attack';
+        }
+      }
+      if (round.status === 'REVEALED') return 'cinema-result';
+      return isReading ? 'cinema-think' : null;
+    }
+    case 'QUIXORT':
+      switch (round.toyFactory?.phase) {
+        case 'TOPIC_REVEAL':
+          return 'toys-box';
+        case 'REVEAL_JUDGE':
+          return 'toys-judge';
+        case 'ROUND_SUMMARY':
+          return 'toys-result';
+        case 'PREP_10S':
+        case 'ACTION':
+          return isReading ? 'toys-think' : null;
+        default:
+          return null;
+      }
+    case 'TRIVIA_MURDER': {
+      const lms = round.lastMan;
+      if (!lms) return null;
+      if (lms.activeDareWheelSliceId) return 'dare-show';
+      switch (lms.phase) {
+        case 'PART1_TRIVIA':
+          return isReading ? 'gallows-think' : null;
+        case 'PART1_TRIVIA_REVEAL':
+          return 'gallows-result';
+        case 'PART1_MINIGAME_POSTER':
+          return 'minigame-draw';
+        case 'PART1_MINIGAME_REVEAL':
+          return lms.activeMinigame ? `${MINIGAMES[lms.activeMinigame]}-show` : null;
+        case 'PART2_INTRO':
+        case 'PART2_STAIRCASE_PREVIEW':
+          return 'stairs-intro';
+        case 'PART2_QUESTION':
+          return isReading ? 'stairs-think' : null;
+        default:
+          return null;
+      }
+    }
+    default:
+      return null;
+  }
+}
+
+/** Likely to follow the running clock, so worth loading while it runs. */
+function getTrackAfterClock(round: RoundConfig, calm: BgmTrack): BgmTrack {
+  switch (round.gameStage) {
+    case 'TIMEJINX':
+      return round.chronoSubRound === 'CHRONO_SUB2_TRAP' && round.chronoPhase !== 'YEAR_GUESS'
+        ? 'attack'
+        : 'cinema-result';
+    case 'QUIXORT':
+      return round.toyFactory?.phase === 'ACTION' ? 'toys-judge' : calm;
+    case 'TRIVIA_MURDER': {
+      const lms = round.lastMan;
+      if (lms?.phase.startsWith('PART2_')) return 'stairs-run';
+      if (lms?.phase === 'PART1_MINIGAME' && lms.activeMinigame) {
+        return `${MINIGAMES[lms.activeMinigame]}-show`;
+      }
+      return 'gallows-result';
+    }
+    default:
+      return calm;
   }
 }
 
@@ -67,22 +165,47 @@ export interface BgmCue {
   deadline: number | null;
 }
 
-/** Picks the music for what the big screen is showing. */
-export function getBgmCue(state: CueState, isBriefing: boolean): BgmCue {
+/**
+ * Picks the music for what the big screen is showing. `isKnocking` is on while the result of a door
+ * in game 1 is still a secret, and `stairsMusic` is set while the gangs climb after an answer.
+ */
+export function getBgmCue(
+  state: CueState,
+  isBriefing: boolean,
+  isKnocking = false,
+  stairsMusic: 'run' | 'hunt' | null = null
+): BgmCue {
   const { round } = state;
   if (round.gameStage === 'FINALE') {
-    return { track: (round.finaleRevealStep ?? 0) >= 4 ? 'finale' : 'gallows-calm', next: 'finale', deadline: null };
+    return { track: (round.finaleRevealStep ?? 0) >= 4 ? 'finale' : 'podium', next: 'finale', deadline: null };
   }
-  if (round.isIntermission) return { track: 'lobby', deadline: null };
+  if (round.isIntermission) return { track: 'break', deadline: null };
   if (state.showLeaderboardOverlay) return { track: 'money', deadline: null };
-  if (round.gameStage === 'TRIVIA_MURDER' && round.lastMan?.phase === 'CHAMPION') {
+  const isChampion = round.gameStage === 'TRIVIA_MURDER' && round.lastMan?.phase === 'CHAMPION';
+  if (stairsMusic) {
+    const next = isChampion ? 'finale' : stairsMusic === 'run' ? 'stairs-hunt' : 'stairs-calm';
+    return { track: `stairs-${stairsMusic}`, next, deadline: null };
+  }
+  if (isChampion) {
     return { track: 'finale', deadline: null };
   }
-  if (state.elfAuction && state.elfAuction.phase !== 'DONE') return { track: 'money', deadline: null };
+  if (round.gameStage === 'WORLD_MAP' && round.introStep === 'AUCTION' && state.elfAuction) {
+    const { phase } = state.elfAuction;
+    if (phase === 'DRAWING') return { track: 'elf-draw', next: 'auction', deadline: null };
+    return { track: phase === 'BIDDING' ? 'auction' : 'elf', next: 'elf-draw', deadline: null };
+  }
+  // Once everybody has an elf, the gangs sign in
+  if (round.gameStage === 'LOBBY' && state.elfAuction) {
+    return { track: 'guests', next: 'mansion', deadline: null };
+  }
+  if (round.elfIntro) return { track: 'elf', deadline: null };
 
   const { calm, tense } = getActivityTracks(round);
-  const deadline = isBriefing || round.elfIntro ? null : getAlarmDeadline(state);
-  if (deadline === null) return { track: calm, next: tense, deadline };
+  const deadline = isBriefing ? null : getAlarmDeadline(state);
+  if (deadline === null) {
+    const moment = isBriefing ? null : getMomentTrack(round, isKnocking);
+    return { track: moment ?? calm, next: tense, deadline };
+  }
   const isClose = tense === 'stairs-tense' && isStairsClose(state);
-  return { track: isClose ? 'stairs-close-tense' : tense, next: calm, deadline };
+  return { track: isClose ? 'stairs-close-tense' : tense, next: getTrackAfterClock(round, calm), deadline };
 }

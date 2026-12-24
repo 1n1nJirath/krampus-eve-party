@@ -1,0 +1,281 @@
+/* Slapstick around the 2.2 wheel, shot like a silent film. 1cqw is a hundredth of the wheel's width. */
+
+/* The house lights go down and the wheel takes the middle of the stage */
+.wt-dark {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse 62% 78% at 50% 58%, rgba(255, 206, 128, 0.36), rgba(60, 26, 18, 0.5) 48%, rgba(14, 8, 6, 0.75) 72%, rgba(8, 5, 4, 0.86));
+  opacity: 0;
+  transition: opacity 700ms;
+}
+.wt-aside { transition: opacity 400ms; }
+.wt-slide { transform-origin: 50% 100%; transition: transform 1000ms cubic-bezier(0.5, 0, 0.2, 1); }
+.cd.is-spinning .wt-row { overflow: visible; position: relative; z-index: 20; }
+.cd.is-spinning .wt-dark { opacity: 1; }
+.cd.is-spinning .wt-aside { opacity: 0; }
+.cd.is-spinning .wt-slide { transform: translateX(var(--to-centre, 0px)) scale(1.12); }
+/* He is busy with the wheel, so he can't be eating popcorn in the corner */
+body:has(.cd.is-spinning) .krampus-mascot-img { opacity: 0; transition: opacity 400ms; }
+
+.wt-stage { transition: transform 700ms cubic-bezier(0.3, 0.9, 0.3, 1); }
+.wt { position: absolute; inset: 0; container-type: size; pointer-events: none; }
+.wt.is-front { z-index: 5; }
+.wt svg { display: block; width: 100%; height: auto; overflow: visible; }
+
+/* ---------- The camera ---------- */
+.wt-stage.is-ARROW_CHASE { transform: scale(0.72) translateY(5%); }
+.wt-stage.is-ARROW_TROLL { transform: scale(0.94) translateY(2%); }
+.wt-stage.is-TEASE { transform-origin: 50% 4%; transform: translateY(26%) scale(2.3); transition-duration: 1100ms; }
+.wt-stage.is-TEASE.is-blow3 { transform: scale(1); transition: transform 900ms 700ms cubic-bezier(0.3, 0.9, 0.3, 1); }
+.wt-stage.is-kick1, .wt-stage.is-kick2, .wt-stage.is-kick3 { animation: wt-jolt 380ms 90ms both; }
+.wt-stage.is-punch { animation: wt-jelly 2600ms both; }
+.wt-stage.is-slip { transform: rotate(5deg) translateX(2%); }
+.wt-stage.is-crash { animation: wt-jolt 420ms both; }
+.wt-stage.is-scratch { animation: wt-freeze 500ms both; }
+.wt-stage.is-pump { animation: wt-swell var(--stroke, 780ms) infinite; }
+.wt-stage.is-full { animation: wt-jelly 1100ms both; }
+@keyframes wt-jolt {
+  20% { transform: translateX(2.6%) rotate(1.6deg); }
+  45% { transform: translateX(-1.5%) rotate(-0.9deg); }
+  70% { transform: translateX(0.7%); }
+}
+@keyframes wt-jelly {
+  0% { transform: none; }
+  4% { transform: translateX(-7%) scale(0.86, 1.1); }
+  14% { transform: translateX(3.5%) scale(1.08, 0.93); }
+  25% { transform: translateX(-2%) scale(0.95, 1.05); }
+  38% { transform: translateX(1.2%) scale(1.035, 0.97); }
+  54% { transform: scale(0.982, 1.018); }
+  72% { transform: scale(1.01, 0.99); }
+  100% { transform: none; }
+}
+@keyframes wt-freeze { 0%, 40% { transform: skewX(-3deg); } 60% { transform: skewX(2deg); } 100% { transform: none; } }
+@keyframes wt-swell { 0%, 24% { transform: none; } 48% { transform: scale(1.03); } 75%, 100% { transform: none; } }
+
+/* ---------- Krampus, leaning out from behind the wheel ---------- */
+.wt-actor { position: absolute; width: 46cqw; }
+.wt-actor img { width: 100%; max-width: none; filter: brightness(0.94) drop-shadow(0 1.6cqw 1.2cqw rgba(0, 0, 0, 0.6)); }
+.wt-actor.is-left { left: -27cqw; bottom: 3cqw; transform-origin: 80% 100%; }
+.wt-actor.is-right { right: -37cqw; top: -1cqw; transform-origin: 20% 100%; }
+.wt-actor.is-peek { animation: wt-peek 480ms cubic-bezier(0.2, 1.5, 0.4, 1) both; }
+.wt-actor.is-kick { animation: wt-kick 620ms both; }
+.wt-actor.is-hop { animation: wt-hop 460ms infinite; }
+.wt-actor.is-lure { animation: wt-peek 480ms cubic-bezier(0.2, 1.5, 0.4, 1) both; }
+.wt-actor.is-lure img { animation: wt-lure 520ms 480ms infinite alternate ease-in-out; transform-origin: 50% 100%; }
+.wt-actor.is-pump { animation: wt-press var(--stroke, 780ms) infinite; }
+.wt-actor.is-tumble { animation: wt-tumble var(--beat) linear both; }
+@keyframes wt-peek { from { transform: translateX(32cqw) rotate(14deg); } to { transform: rotate(-5deg); } }
+@keyframes wt-kick {
+  0% { transform: translateX(-9cqw) rotate(-16deg); }
+  22% { transform: translateX(10cqw) rotate(12deg); }
+  100% { transform: rotate(-3deg); }
+}
+@keyframes wt-hop { 0%, 100% { transform: scale(1.05, 0.93); } 50% { transform: translateY(-6cqw) scale(0.97, 1.04); } }
+@keyframes wt-lure { from { transform: rotate(-6deg); } to { transform: rotate(6deg) translateY(-1cqw); } }
+@keyframes wt-press { 0%, 100% { transform: translateY(-4cqw) scale(0.98, 1.03); } 30%, 55% { transform: translateY(1cqw) scale(1.06, 0.9); } }
+@keyframes wt-tumble {
+  0% { transform: none; }
+  25% { transform: translate(-6cqw, -34cqw) rotate(-220deg); }
+  60% { transform: translate(-14cqw, 6cqw) rotate(-540deg); }
+  75% { transform: translate(-20cqw, -8cqw) rotate(-640deg); }
+  100% { transform: translate(-26cqw, 8cqw) rotate(-720deg); }
+}
+
+/* ---------- Props ---------- */
+.wt-glove-spot { position: absolute; left: 92cqw; top: 34cqw; width: 78cqw; filter: drop-shadow(0 2cqw 1.4cqw rgba(0, 0, 0, 0.55)); }
+.wt-glove { transform-origin: 100% 50%; }
+.wt-glove-spot.is-aim .wt-glove { animation: wt-cock var(--beat) both; }
+.wt-glove-spot.is-punch { animation: wt-punch 1500ms both; }
+@keyframes wt-cock {
+  0% { transform: translateX(80cqw); }
+  30% { transform: translateX(6cqw) scaleX(0.8); }
+  45% { transform: translateX(8cqw) scaleX(0.72); }
+  85% { transform: translateX(13cqw) scaleX(0.5) rotate(1.5deg); }
+  100% { transform: translateX(14cqw) scaleX(0.46); }
+}
+@keyframes wt-punch {
+  0% { transform: translateX(30cqw); }
+  6%, 14% { transform: translateX(-12cqw); }
+  34% { transform: translateX(6cqw); }
+  46% { transform: translateX(-3cqw); }
+  100% { transform: translateX(110cqw); }
+}
+
+.wt-peel-spot { position: absolute; left: 40cqw; top: -9cqw; width: 21cqw; filter: drop-shadow(0 1cqw 0.6cqw rgba(0, 0, 0, 0.55)); }
+.wt-peel-spot.is-throw { animation: wt-toss var(--beat) linear both; }
+.wt-peel-spot.is-splat { animation: wt-splat 420ms both; }
+.wt-peel-spot.is-slip { animation: wt-fly var(--beat) cubic-bezier(0.2, 0.7, 0.5, 1) both; }
+.wt-peel-spot.is-crash { display: none; }
+@keyframes wt-toss {
+  0%, 36% { transform: translate(-48cqw, 62cqw) scale(0.2); opacity: 0; }
+  38% { transform: translate(-48cqw, 60cqw) scale(0.8) rotate(-160deg); opacity: 1; }
+  66% { transform: translate(-34cqw, -4cqw) rotate(-560deg); }
+  84% { transform: translate(-13cqw, -15cqw) rotate(-800deg); }
+  100% { transform: translate(0, 0) rotate(-1080deg); opacity: 1; }
+}
+@keyframes wt-splat { 0% { transform: scale(1.5, 0.45); } 45% { transform: scale(0.9, 1.15); } 100% { transform: none; } }
+@keyframes wt-fly { 0% { transform: none; } 100% { transform: translate(120cqw, 40cqw) rotate(900deg); } }
+
+.wt-pump-spot { position: absolute; left: -36cqw; bottom: 0; width: 25cqw; filter: drop-shadow(0 1.4cqw 1cqw rgba(0, 0, 0, 0.55)); }
+.wt-pump-spot.is-wake { animation: wt-peek 480ms cubic-bezier(0.2, 1.5, 0.4, 1) both; }
+.wt-pump-spot.is-pump .wt-plunger { animation: wt-plunge var(--stroke, 780ms) infinite; }
+@keyframes wt-plunge { 0%, 100% { transform: translateY(-34px); } 30%, 55% { transform: translateY(44px); } }
+
+/* ---------- On the line ---------- */
+.wt-iris {
+  position: absolute;
+  left: 50%;
+  top: 4cqw;
+  width: 340cqw;
+  height: 340cqw;
+  margin: -170cqw;
+  background: radial-gradient(circle, transparent 0 15cqw, rgba(12, 8, 7, 0.96) 15.4cqw);
+  animation: wt-iris-in 900ms cubic-bezier(0.3, 0.8, 0.3, 1) both;
+}
+.is-blow3 .wt-iris { animation: wt-iris-out 900ms 700ms both; }
+@keyframes wt-iris-in { from { transform: scale(3.4); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes wt-iris-out { to { transform: scale(4); opacity: 0; } }
+.wt-blower { position: absolute; left: 10.5cqw; top: -9cqw; width: 27cqw; transform-origin: 60% 100%; }
+.wt-blower img { width: 100%; max-width: none; }
+.wt-blower.is-zoom { animation: wt-blower-in 620ms 500ms cubic-bezier(0.2, 1.4, 0.4, 1) both; }
+.wt-blower.is-blow1, .wt-blower.is-blow2 { animation: wt-blow var(--beat) both; }
+.wt-blower.is-breath { animation: wt-inhale var(--beat) both; }
+.wt-blower.is-blow3 { animation: wt-blow-all var(--beat) both; }
+@keyframes wt-blower-in { from { transform: translateX(-40cqw) rotate(-20deg); } to { transform: none; } }
+@keyframes wt-blow { 0% { transform: scale(1.05, 1.02) rotate(-4deg); } 14%, 70% { transform: scale(0.94, 0.98) translateX(1.6cqw) rotate(6deg); } 100% { transform: none; } }
+@keyframes wt-inhale { 0% { transform: none; } 100% { transform: scale(1.42, 1.2) rotate(-9deg); } }
+@keyframes wt-blow-all {
+  0% { transform: scale(1.42, 1.2) rotate(-9deg); }
+  14%, 55% { transform: scale(0.82, 0.9) translateX(3cqw) rotate(10deg); }
+  100% { transform: translateX(-60cqw); }
+}
+.wt-puffs { position: absolute; left: 37cqw; top: 0; }
+.wt-puffs i {
+  position: absolute;
+  width: 5cqw;
+  height: 3.6cqw;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 35%, #fffaf0, rgba(233, 223, 201, 0.75) 60%, transparent 72%);
+  opacity: 0;
+  animation: wt-puff 620ms calc(var(--i) * 90ms) ease-out both;
+}
+@keyframes wt-puff { 0% { transform: scale(0.3); opacity: 1; } 100% { transform: translate(24cqw, var(--dy)) scale(1.7); opacity: 0; } }
+
+/* ---------- The gala ---------- */
+.wt-prize { position: absolute; left: -4cqw; right: -4cqw; top: 26cqw; text-align: center; transform-origin: 12% 0; }
+.wt-prize .cd-card { position: relative; padding: 4cqw 3cqw 4.5cqw; font-weight: 900; }
+.wt-prize p { font-size: 11cqw; color: #f6c76a; line-height: 1.3; }
+.wt-prize strong { display: block; font-size: 6.6cqw; line-height: 1.4; }
+.wt-prize span { font-size: 4.2cqw; color: #e5d5c5; }
+.wt-prize em {
+  position: absolute;
+  right: 3cqw;
+  top: 9cqw;
+  padding: 0 2.4cqw;
+  font: 400 9cqw / 1.5 var(--font-heading);
+  color: #ff5a4f;
+  border: 1cqw solid currentColor;
+  background: rgba(21, 17, 15, 0.88);
+  transform: rotate(-12deg);
+  opacity: 0;
+}
+.wt-prize.is-tada { animation: wt-pop 520ms cubic-bezier(0.2, 1.6, 0.4, 1) both; }
+.wt-prize.is-scratch em { animation: wt-stamp 220ms 120ms both; }
+.wt-prize.is-busted em { opacity: 1; }
+.wt-prize.is-busted { animation: wt-drop var(--beat) both; }
+@keyframes wt-pop { from { transform: scale(0.2) rotate(-8deg); } to { transform: none; } }
+@keyframes wt-stamp { from { transform: rotate(-12deg) scale(3); opacity: 0; } to { transform: rotate(-12deg); opacity: 1; } }
+@keyframes wt-drop {
+  0% { transform: none; }
+  16% { transform: rotate(24deg); }
+  28% { transform: rotate(13deg); }
+  40%, 62% { transform: rotate(18deg); }
+  100% { transform: translateY(150cqw) rotate(40deg); }
+}
+
+/* ---------- Bits and pieces that fly ---------- */
+.wt-burst { position: absolute; left: 50cqw; top: 40cqw; }
+.wt-burst.is-stars { top: 4cqw; }
+.is-punch .wt-burst.is-stars { left: 96cqw; top: 48cqw; }
+.wt-burst.is-coins { left: 98cqw; top: 22cqw; }
+.wt-burst.is-dust { left: 4cqw; top: 80cqw; }
+.wt-burst i { position: absolute; animation: wt-burst 900ms cubic-bezier(0.1, 0.8, 0.4, 1) both; }
+.is-stars i {
+  width: 6cqw;
+  height: 6cqw;
+  margin: -3cqw;
+  background: #f6c76a;
+  clip-path: polygon(50% 0, 62% 36%, 100% 38%, 70% 61%, 81% 100%, 50% 77%, 19% 100%, 30% 61%, 0 38%, 38% 36%);
+}
+.is-coins i { width: 5cqw; height: 5cqw; margin: -2.5cqw; border-radius: 50%; background: #e8b64c; border: 0.7cqw solid #7a4f16; box-shadow: inset 0 0 0 0.5cqw #ffe39a; }
+.is-dust i { width: 9cqw; height: 7cqw; margin: -4cqw; border-radius: 50%; background: rgba(214, 199, 168, 0.75); animation-duration: 600ms; }
+.is-confetti i { width: 2.2cqw; height: 4cqw; animation-name: wt-confetti; animation-duration: 2400ms; animation-delay: calc(var(--n) * 130ms); background: #f6c76a; }
+.is-confetti i:nth-child(3n) { background: #c8202c; }
+.is-confetti i:nth-child(3n + 1) { background: #e9dfc9; }
+@keyframes wt-burst {
+  0% { transform: scale(0.2); opacity: 1; }
+  60% { opacity: 1; }
+  100% { transform: translate(var(--x), var(--y)) rotate(var(--r)); opacity: 0; }
+}
+@keyframes wt-confetti {
+  0% { transform: scale(0.3); opacity: 0; }
+  5% { opacity: 1; }
+  30% { transform: translate(calc(var(--x) * 1.8), calc(var(--y) * 1.3 - 14cqw)) rotate(var(--r)); }
+  100% { transform: translate(calc(var(--x) * 2), calc(var(--y) * 1.3 + 40cqw)) rotate(calc(var(--r) * 4)); opacity: 0; }
+}
+
+/* ---------- Title cards ---------- */
+.wt-line {
+  position: absolute;
+  left: 50cqw;
+  bottom: 3cqw;
+  padding: 1.2cqw 5cqw;
+  white-space: nowrap;
+  font-size: 8cqw;
+  color: #f5ecd8;
+  background: #15110f;
+  outline: 0.35cqw solid #e9dfc9;
+  outline-offset: -1.1cqw;
+  box-shadow: 0 1.6cqw 3cqw rgba(0, 0, 0, 0.6);
+  transform: translateX(-50%) rotate(-1.5deg);
+  animation: wt-line 260ms cubic-bezier(0.2, 1.7, 0.4, 1) both;
+}
+.is-ARROW_CHASE .wt-line { bottom: 25cqw; font-size: 9cqw; }
+.is-TEASE .wt-line { left: 50cqw; bottom: auto; top: 15cqw; font-size: 3.4cqw; padding: 0.5cqw 2.2cqw; outline-width: 0.15cqw; outline-offset: -0.45cqw; }
+.is-blow3 .wt-line { animation: wt-line 260ms both, wt-gone 200ms 800ms forwards; }
+@keyframes wt-gone { to { opacity: 0; } }
+@keyframes wt-line { from { transform: translateX(-50%) rotate(6deg) scale(0.5); opacity: 0; } to { transform: translateX(-50%) rotate(-1.5deg); opacity: 1; } }
+
+/* ---------- The pointer comes alive ---------- */
+.wt-pointer { transform-origin: 200px 36px; transition: transform 260ms cubic-bezier(0.2, 1.8, 0.4, 1); }
+.wt-pointer.is-alive { transform: scale(1.7); }
+.wt-pointer.is-run, .wt-pointer.is-chase { animation: wt-scurry 170ms infinite alternate; }
+.wt-pointer.is-tiptoe { animation: wt-scurry 420ms infinite alternate ease-in-out; }
+.wt-pointer.is-pant { animation: wt-heave 210ms infinite alternate ease-in-out; }
+.wt-pointer.is-spotted { animation: wt-shiver 70ms infinite alternate; }
+.wt-face { animation: wt-open 420ms both; }
+.wt-legs path { transform-box: fill-box; transform-origin: 50% 0; }
+.is-run .wt-legs path, .is-chase .wt-legs path { animation: wt-step 120ms infinite alternate; }
+.is-tiptoe .wt-legs path { animation: wt-step 300ms infinite alternate ease-in-out; }
+.wt-face .wt-legs path:last-child { animation-direction: alternate-reverse; }
+.wt-face .wt-pupils { transition: transform 200ms; }
+.is-bribe .wt-pupils, .is-tiptoe .wt-pupils, .is-run .wt-pupils { transform: translate(3.6px, 1px); }
+.is-spotted .wt-pupils, .is-chase .wt-pupils { transform: translate(-3.6px, 0); }
+.is-caught .wt-pupils { transform: translate(0, 3.4px); }
+.wt-hunter { transform-box: fill-box; transform-origin: 50% 100%; }
+.wt-hunter.is-spotted { animation: wt-hunter-in 420ms cubic-bezier(0.2, 1.5, 0.4, 1) both; }
+.wt-hunter.is-chase { animation: wt-gallop 230ms infinite; }
+@keyframes wt-scurry { from { transform: scale(1.7) rotate(-9deg); } to { transform: scale(1.7) rotate(9deg) translateY(-4px); } }
+@keyframes wt-heave { from { transform: scale(1.62, 1.78); } to { transform: scale(1.84, 1.56); } }
+@keyframes wt-shiver { from { transform: scale(1.7) translateX(-1.5px); } to { transform: scale(1.7) translateX(1.5px); } }
+@keyframes wt-open { 0%, 30% { transform: translateY(0) scaleY(0.1); } 45% { transform: none; } 60% { transform: scaleY(0.1); } 75%, 100% { transform: none; } }
+@keyframes wt-step { from { transform: rotate(38deg); } to { transform: rotate(-38deg); } }
+@keyframes wt-gallop { 0%, 100% { transform: rotate(-5deg); } 50% { transform: translateY(-13px) rotate(5deg); } }
+@keyframes wt-hunter-in { from { transform: translateY(130px); } to { transform: none; } }
+
+/* ---------- Bulbs round the wheel ---------- */
+.wt-bulbs circle { fill: #ffe9a8; }
+.wt-bulbs g { opacity: 0.55; }
+.cd.is-spinning .wt-bulbs g { animation: wt-blink 560ms steps(1) infinite; }
+.cd.is-spinning .wt-bulbs g + g { animation-delay: -280ms; }
+@keyframes wt-blink { 0% { opacity: 1; } 50% { opacity: 0.18; } }

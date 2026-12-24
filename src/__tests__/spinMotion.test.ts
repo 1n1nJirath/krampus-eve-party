@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { CHRONO_GACHA_EFFECTS } from '../logic/chronoLogic';
-import { getHackFrame, getReelStop, getWheelPose, spinEase } from '../logic/spinMotion';
+import {
+  getHackFrame,
+  getReelStop,
+  getTrickFrame,
+  getWheelPose,
+  spinEase,
+  WHEEL_CUES,
+  WHEEL_TRICKS,
+} from '../logic/spinMotion';
 
 const FROM = { rot: 200, arrow: 60 };
 const TARGET = 5 * 360 + 135;
@@ -46,6 +54,36 @@ describe('2.2 spin motion', () => {
       }
     }
   );
+
+  it.each(CHRONO_GACHA_EFFECTS.filter((e) => e.id !== 'GLITCH').map((e) => [e.id] as const))(
+    '%s has a show in order, and sound from the first beat',
+    (id) => {
+      const beats = WHEEL_TRICKS[id];
+      expect(beats.length).toBeGreaterThan(1);
+      expect(getTrickFrame(id, beats[0][0] - 0.01)).toBeNull();
+      expect(getTrickFrame(id, 1)).toBeNull();
+      let end = beats[0][0];
+      for (const [at, beat] of beats) {
+        expect(at).toBeCloseTo(end);
+        const frame = getTrickFrame(id, at)!;
+        expect(frame.beat).toBe(beat);
+        end = at + frame.length;
+      }
+      expect(end).toBeCloseTo(1);
+      expect(WHEEL_CUES[id][0][0]).toBe(beats[0][0]);
+    }
+  );
+
+  it('TEASE rolls back from the line twice before it goes over', () => {
+    // Under a pointer at 12 o'clock the winner reaches 15 degrees to either side
+    const short = (t: number) => TARGET - getWheelPose('TEASE', t, FROM, TARGET).rot;
+    for (let t = 0.5; t < 0.88; t += 0.002) expect(short(t)).toBeGreaterThan(15);
+    expect(short(0.98)).toBeLessThan(1);
+  });
+
+  it('FAKE_OUT celebrates the wedge next to the winner', () => {
+    expect(TARGET - getWheelPose('FAKE_OUT', 0.6, FROM, TARGET).rot).toBeCloseTo(30);
+  });
 
   it('GLITCH spins normally until it is hacked, and is back on the winner before the screen returns', () => {
     const DURATION = 10500;

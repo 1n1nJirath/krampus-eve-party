@@ -83,6 +83,7 @@ export const ChronoBrutalEventGrid3x3: React.FC<ChronoBrutalEventGrid3x3Props> =
     setIsSettled(false);
     lastSlotRef.current = -1;
 
+    soundFX.play('wheel-launch');
     const startTime = performance.now();
     const durationMs = 2600;
     const totalRotDeg = 4 * 360 + targetSlot * 45;

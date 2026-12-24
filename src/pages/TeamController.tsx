@@ -81,6 +81,13 @@ import { CountdownTimer } from '../components/CountdownTimer';
 import { TimeAlarm } from '../components/TimeAlarm';
 import { TeamSouthParkAvatar } from '../components/SouthParkArt';
 import { SafeActionButton, useSafeClick } from '../components/SafeActionButton';
+import { useDareShow } from '../utils/useDareShow';
+import { useGiftShow } from '../utils/useGiftShow';
+import { usePhoneCues } from '../utils/usePhoneCues';
+import { useStairsShow } from '../utils/useStairsShow';
+import { isDoneForNow } from '../logic/phoneCueLogic';
+import { useDoorKnock, useHeldValue } from '../utils/useDoorKnock';
+import { DareVotePhone } from '../components/play/DareVotePhone';
 import { MobileMansionDoorButton } from '../components/MansionDoorCard';
 import { GiftBox, pickBoxColor } from '../components/manor/GiftBox';
 import { ElfPowerCard } from '../components/ElfPowerCard';
@@ -260,6 +267,28 @@ export const TeamController: React.FC = () => {
   const lastSyncedRosterVersionRef = useRef<number>(-1);
   const hasLocalMemberEditsRef = useRef<boolean>(false);
   const [rulesDrawerOpen, setRulesDrawerOpen] = useState<boolean>(false);
+  // Money, torches and hearts must not give away a result before the big screen shows it
+  const isDoorKnock = useDoorKnock(round);
+  const isDareShow = useDareShow(round);
+  const isStairsShow = Boolean(useStairsShow(round, teams)?.isRunning);
+  const shownLms = useHeldValue(
+    round.lastMan?.teamStates?.[selectedTeamId as TeamId],
+    isDareShow || isStairsShow
+  );
+  const purse = useHeldValue(
+    {
+      money: selectedTeamId ? getShownMoney(state, selectedTeamId) : null,
+      torches: (selectedTeamId && teams?.[selectedTeamId]?.shields) || 0,
+      isOut: Boolean(selectedTeamId && round.pollMineEliminatedTeams?.includes(selectedTeamId)),
+    },
+    isDoorKnock || isDareShow
+  );
+  const giftShow = useGiftShow(round);
+  usePhoneCues(
+    state,
+    (selectedTeamId as TeamId) || null,
+    isDoorKnock || isDareShow || isStairsShow
+  );
   const [confirmDoorKey, setConfirmDoorKey] = useState<string | null>(null);
   const [confirmedDatasetId, setConfirmedDatasetId] = useState<string | null>(null);
   const [dismissedBrutalEventKey, setDismissedBrutalEventKey] = useState<string | null>(null);
@@ -373,7 +402,6 @@ export const TeamController: React.FC = () => {
   const [pendingAmidakujiRung, setPendingAmidakujiRung] = useState<{ row: number; gap: number } | null>(null);
   const [g4TriviaDraft, setG4TriviaDraft] = useState<string | null>(null);
   const [deathDiceVoteDraft, setDeathDiceVoteDraft] = useState<1 | -1 | null>(null);
-  const [dareVoteDraft, setDareVoteDraft] = useState<'SPARE' | 'EXECUTE' | null>(null);
   const [splitStealDraft, setSplitStealDraft] = useState<'SPLIT' | 'STEAL' | null>(null);
   const [splitStealPredictDraft, setSplitStealPredictDraft] = useState<
     'ALL_SPLIT' | 'MIXED' | 'ALL_STEAL' | null
@@ -383,7 +411,6 @@ export const TeamController: React.FC = () => {
   useEffect(() => {
     setG4TriviaDraft(null);
     setDeathDiceVoteDraft(null);
-    setDareVoteDraft(null);
     setLmsPoisonPicks([]);
     setPendingChalicePick(null);
     setPendingAmidakujiLane(null);
@@ -1111,7 +1138,7 @@ export const TeamController: React.FC = () => {
   }
 
   const team = teams?.[selectedTeamId];
-  const shownMoney = getShownMoney(state, selectedTeamId);
+  const shownMoney = purse.money;
   if (!team) return null;
   const mySubmission = submissions?.[selectedTeamId];
   const myBuzzerEntry = (buzzerQueue || []).find((b) => b.teamId === selectedTeamId);
@@ -1221,19 +1248,18 @@ export const TeamController: React.FC = () => {
             )}
 
             {round.gameStage === 'POLL_MINE' && (() => {
-              const isElim13 = Boolean(round.pollMineEliminatedTeams?.includes(selectedTeamId));
               return (
                 <div className="flex items-center gap-1.5">
                   <span
                     className={`kp-tag inline-flex items-center gap-1 px-2 py-0.5 ${
-                      team.shields <= 1
+                      purse.torches <= 1
                         ? 'kp-bad'
                         : 'kp-hl'
                     }`}
                   >
-                    🔥 {team.shields ?? 0} ดวง
+                    🔥 {purse.torches} ดวง
                   </span>
-                  {isElim13 && (
+                  {purse.isOut && (
                     <span className="kp-tag kp-bad inline-flex items-center px-2 py-0.5">
                       💀 ไม่รอด
                     </span>
@@ -1243,7 +1269,7 @@ export const TeamController: React.FC = () => {
             })()}
 
             {round.gameStage === 'TRIVIA_MURDER' && round.lastMan && (() => {
-              const myLms = round.lastMan.teamStates?.[selectedTeamId] ?? {
+              const myLms = shownLms ?? {
                 hearts: 3,
                 isGhost: false,
                 inKillingFloor: false,
@@ -3073,7 +3099,7 @@ export const TeamController: React.FC = () => {
                       </div>
                     </div>
                   </div>
-                  {tf.phase !== 'TOPIC_SELECT' && activeDataset && (
+                  {tf.phase !== 'TOPIC_SELECT' && giftShow !== 'crane' && giftShow !== 'shake' && activeDataset && (
                     <div className="kp-inset mt-2 px-3 py-2 text-center space-y-1.5">
                       <div className="text-xs font-black kp-hl">{activeDataset.title}</div>
                       <div className="text-[11px] font-bold kp-ink">
@@ -3587,6 +3613,21 @@ export const TeamController: React.FC = () => {
             };
             const active = getActiveTeamIds(teams);
             const myCurse = myState.activeCurse ? CURSE_CATALOG[myState.activeCurse] : null;
+            const dareVotePhone = (
+              <DareVotePhone
+                key={lms.part1Round}
+                lms={lms}
+                teams={teams}
+                activeTeams={active}
+                teamId={selectedTeamId}
+                isShowRunning={isDareShow}
+                isLocked={isAnyActionPending}
+                isTimeUp={isG4TimerExpired}
+                onVote={(vote) =>
+                  lmsMinigameAction(selectedTeamId, { subType: 'DARE_VOTE', vote })
+                }
+              />
+            );
 
             const handleBuyWithDebounce = (itemId: LastManShopItemId, targetId?: TeamId) => {
               if (lmsShopBusy || isAnyActionPending) return;
@@ -4592,94 +4633,7 @@ export const TeamController: React.FC = () => {
                       );
                     })()}
 
-                    {/* Dare Vote + Tie Breaker (Synchronized Suspense Card while /display Spins DarevoteTrollWheel) */}
-                    {lms.activeMinigame === 'DARE_VOTE' && lms.dareTieBreakerActive && (
-                      <div className="kp-board p-6 text-center space-y-3">
-                        <RoomIcon name="wheel" />
-                        <h3 className="kp-h text-xl kp-hl">
-                          เสียงเท่ากันเหรอ?
-                        </h3>
-                        <p className="text-sm font-bold kp-ink">
-                          งั้นข้าหมุนวงล้อตัดสินเอง ดูจอใหญ่~
-                        </p>
-                      </div>
-                    )}
-
-                    {lms.activeMinigame === 'DARE_VOTE' && !lms.dareTieBreakerActive && !myState.inKillingFloor && (() => {
-                      const lockedVote = lms.dareVotes?.[selectedTeamId];
-                      return (
-                      <div className="kp-board kp-bad p-5 text-center space-y-3">
-                        <h3 className="kp-h text-lg kp-ink">
-                          ⚖️ จะเอายังไงกับเพื่อนดี~
-                        </h3>
-                        {lockedVote ? (
-                          <div className="kp-inset kp-good p-4 text-center space-y-1">
-                            <div className="text-base font-black kp-ok">
-                              โหวตไปแล้ว{' '}
-                              {lockedVote === 'SPARE' ? '💚 ไว้ชีวิต' : '💀 ประหาร'}
-                            </div>
-                            <div className="text-xs font-bold kp-ok">
-                              เปลี่ยนใจไม่ได้แล้วนะ รอดูบนจอใหญ่~
-                            </div>
-                          </div>
-                        ) : (
-                          <>
-                            <div className="grid grid-cols-2 gap-3">
-                              <button
-                                type="button"
-                                disabled={isAnyActionPending || isG4TimerExpired}
-                                onClick={() => setDareVoteDraft('SPARE')}
-                                className={`kp-choice py-4 px-2 font-black text-sm transition-all duration-150 cursor-pointer disabled:opacity-50 ${
-                                  dareVoteDraft === 'SPARE'
-                                    ? 'kp-good is-on'
-                                    : dareVoteDraft === 'EXECUTE'
-                                    ? 'kp-good is-faded'
-                                    : 'kp-good'
-                                }`}
-                              >
-                                💚 ไว้ชีวิต
-                              </button>
-                              <button
-                                type="button"
-                                disabled={isAnyActionPending || isG4TimerExpired}
-                                onClick={() => setDareVoteDraft('EXECUTE')}
-                                className={`kp-choice py-4 px-2 font-black text-sm transition-all duration-150 cursor-pointer disabled:opacity-50 ${
-                                  dareVoteDraft === 'EXECUTE'
-                                    ? 'kp-bad is-on'
-                                    : dareVoteDraft === 'SPARE'
-                                    ? 'kp-bad is-faded'
-                                    : 'kp-bad'
-                                }`}
-                              >
-                                💀 ประหาร
-                              </button>
-                            </div>
-                            <SafeActionButton
-                              type="button"
-                              disabled={!dareVoteDraft || isAnyActionPending || isG4TimerExpired}
-                              loadingText="⏳ กำลังส่งให้ข้า..."
-                              onClick={() => {
-                                if (!dareVoteDraft || isG4TimerExpired) return;
-                                lmsMinigameAction(selectedTeamId, {
-                                  subType: 'DARE_VOTE',
-                                  vote: dareVoteDraft,
-                                });
-                              }}
-                              className="kp-cta w-full min-h-[52px] py-3 font-black text-base"
-                            >
-                              {isG4TimerExpired
-                                ? '⏰ หมดเวลาแล้ว~!'
-                                : dareVoteDraft === 'SPARE'
-                                ? 'ปล่อยเพื่อนไปเถอะ!'
-                                : dareVoteDraft === 'EXECUTE'
-                                ? 'ประหารเลย!'
-                                : 'เลือกมาก่อนสิ~'}
-                            </SafeActionButton>
-                          </>
-                        )}
-                      </div>
-                      );
-                    })()}
+                    {lms.activeMinigame === 'DARE_VOTE' && dareVotePhone}
 
                     {/* Split or Steal (2-step Select -> Confirm + strict 0s lock) */}
                     {lms.activeMinigame === 'SPLIT_OR_STEAL' && myState.inKillingFloor && !myState.isGhost && (() => {
@@ -4811,13 +4765,6 @@ export const TeamController: React.FC = () => {
                         </div>
                       );
                     })()}
-
-                    {(((lms.activeMinigame === 'DARE_VOTE' && myState.inKillingFloor && !lms.dareTieBreakerActive) ||
-                      (lms.activeMinigame === 'DARE_VOTE' && lms.dareTieBreakerActive && (!myState.inKillingFloor || myState.isGhost)))) && (
-                      <div className="kp-board p-6 text-center text-sm font-bold kp-dim">
-                        👀 ดูจอใหญ่ไว้ล่ะ~
-                      </div>
-                    )}
                   </div>
                 )}
 
@@ -4888,6 +4835,12 @@ export const TeamController: React.FC = () => {
                       </div>
                     );
                   }
+                  if (
+                    lms.phase === 'PART1_MINIGAME_REVEAL' &&
+                    lms.activeMinigame === 'DARE_VOTE'
+                  ) {
+                    return dareVotePhone;
+                  }
                   return (
                   <div className="kp-board flex-1 flex flex-col items-center justify-center p-6 text-center gap-2">
                     <RoomIcon name="scales" />
@@ -4928,7 +4881,9 @@ export const TeamController: React.FC = () => {
                       : getQuestionsForMode(state.gameMode || 'live').lastManPart2Questions;
                   const p2Q = getPart2QuestionByIndex(p2List, lms.part2QuestionIndex ?? 0, lms.part2QuestionOrder);
                   const statements = getPart2Statements(p2Q);
-                  const isGhostRole = Boolean(myState.isGhost);
+                  // What the big screen has shown so far
+                  const myClimb = isStairsShow && shownLms ? shownLms : myState;
+                  const isGhostRole = Boolean(myClimb.isGhost);
                   const eligibleIndices = getPart2EligibleIndices(isGhostRole);
                   const visibleStatements = statements.filter((st) =>
                     eligibleIndices.includes(st.index)
@@ -4987,15 +4942,15 @@ export const TeamController: React.FC = () => {
                             : '🕯️ ยังรอด ขึ้นได้ถึง 2 ขั้น'}
                         </span>
                         <span className="text-[11px] font-bold kp-dim tabular-nums whitespace-nowrap">
-                          อยู่ขั้น {myState.step}
+                          อยู่ขั้น {myClimb.step}
                         </span>
-                        <span
+                        {!isStairsShow && <span
                           className={`text-[11px] font-black tabular-nums whitespace-nowrap ${
                             isKrampusClose ? 'kp-no' : 'kp-dim'
                           }`}
                         >
                           · 😈 ข้าตามอยู่ {krampusGap} ขั้น
-                        </span>
+                        </span>}
                       </div>
 
                       <div className="shrink-0">
@@ -5018,12 +4973,27 @@ export const TeamController: React.FC = () => {
                             <div><span className="kp-hl font-black">2.</span> ข้อไหนจริง แตะเลือก แก๊งที่รอดได้ตอบ 2 ข้อ วิญญาณได้ 3 ข้อ</div>
                             <div><span className="kp-hl font-black">3.</span> ตัดสินถูกข้อละ 1 ขั้น ไม่กดตอบ ถอย 1 ขั้น</div>
                             <div><span className="kp-hl font-black">4.</span> ข้าไล่ขึ้นไปทุกข้อ ข้อละ 1.5 ถึง 2 ขั้น โดนข้าไล่ทัน กลายเป็นวิญญาณ</div>
-                            <div><span className="kp-hl font-black">5.</span> วิญญาณปีนทันแก๊งที่รอด ได้สิงร่างกลับมามีชีวิต</div>
+                            <div><span className="kp-hl font-black">5.</span> วิญญาณเจอแก๊งที่รอดบนขั้นเดียวกัน ได้สิงร่างกลับมามีชีวิต</div>
                             <div><span className="kp-hl font-black">6.</span> ถึงขั้น 25 ก่อนใคร ชนะ!</div>
                           </div>
                           <div className="kp-tag inline-flex items-center justify-center gap-2 px-4 py-2 text-xs font-black">
                             เตรียมขาไว้ให้ดีล่ะ~
                           </div>
+                        </div>
+                      </div>
+                    ) : isStairsShow ? (
+                      <div className="relative z-10 flex-1 flex flex-col justify-center gap-3 py-4">
+                        <div className="kp-board p-6 space-y-4 text-center">
+                          <RoomIcon name="steps" />
+                          <div className="text-xs font-black kp-hl">{STAIRS_LABEL}</div>
+                          <h3 className="font-manor-display text-2xl font-black kp-ink leading-snug">
+                            เงยหน้าดูจอใหญ่เร็ว!
+                          </h3>
+                          <p className="text-sm font-bold kp-dim">
+                            {isGhostRole
+                              ? 'ลุ้นสิ จะได้สิงร่างใครไหม~'
+                              : 'พวกเจ้ากำลังวิ่งขึ้นบันได ข้าตามหลังมาติด ๆ~'}
+                          </p>
                         </div>
                       </div>
                     ) : lms.phase === 'PART2_STAIRCASE_PREVIEW' ? (
@@ -5538,7 +5508,10 @@ export const TeamController: React.FC = () => {
         </div>
       )}
 
-      <TimeAlarm on="phone" />
+      <TimeAlarm
+        on="phone"
+        isDone={!selectedTeamId || isDoneForNow(state, selectedTeamId as TeamId)}
+      />
     </div>
   );
 };

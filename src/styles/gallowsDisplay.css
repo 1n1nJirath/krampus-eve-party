@@ -211,43 +211,6 @@
 .gl-found b.is-candle { background: var(--green); }
 .gl-found b.is-crown { color: var(--ink); background: #e2ae3d; }
 
-/* ---------- The vote ---------- */
-.gl-trial { position: absolute; inset: calc(var(--u) * 16.4) calc(var(--u) * 4) auto; height: calc(var(--u) * 28.8); display: grid; grid-template-columns: 22fr 46fr 22fr; gap: calc(var(--u) * 2); }
-.gl-trial.is-revealed { height: calc(var(--u) * 25.4); grid-template-columns: 34fr 22fr 34fr; }
-.gl-ballot { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(var(--u) * 0.8); color: var(--ink); background: var(--paper); border-top: calc(var(--u) * 1) solid var(--green); }
-.gl-ballot.is-execute { border-color: var(--red); }
-.gl-ballot h2 { display: flex; flex-direction: column; align-items: center; gap: calc(var(--u) * 1); font-size: calc(var(--u) * 3.8); line-height: 1.3; color: var(--green); }
-.gl-ballot h2 svg { font-size: calc(var(--u) * 10); }
-.gl-ballot.is-execute h2 { color: var(--red); }
-.is-revealed .gl-ballot h2 { flex-direction: row; font-size: calc(var(--u) * 3.2); }
-.is-revealed .gl-ballot h2 svg { font-size: calc(var(--u) * 3.6); }
-.gl-ballot > strong { font-size: calc(var(--u) * 5); line-height: 1.2; }
-.gl-ballot ul { min-height: calc(var(--u) * 9); display: flex; gap: calc(var(--u) * 1.4); }
-.gl-ballot li { display: grid; justify-items: center; font-size: calc(var(--u) * 1.8); line-height: 1.4; white-space: nowrap; }
-.gl-ballot li img { height: calc(var(--u) * 6.4); object-fit: contain; }
-.gl-judge { place-self: end center; height: calc(var(--u) * 24); object-fit: contain; }
-.gl-accused { display: flex; align-items: center; justify-content: space-evenly; }
-.gl-accused .gl-cell img { height: calc(var(--u) * 15); }
-.gl-accused .gl-prisoner:nth-last-child(n + 4) ~ .gl-prisoner .gl-cell img, .gl-accused .gl-prisoner:nth-last-child(n + 4) .gl-cell img { height: calc(var(--u) * 11); }
-.gl-verdict { position: absolute; inset: calc(var(--u) * 43) calc(var(--u) * 14) calc(var(--u) * 1.4); display: grid; align-content: center; justify-items: center; text-align: center; background: var(--green); }
-.gl-verdict.is-bad { background: #9a121d; }
-.gl-verdict strong { font-size: calc(var(--u) * 4.2); line-height: 1.35; }
-.gl-verdict span, .gl-verdict .gl-elf { font-size: calc(var(--u) * 2.2); line-height: 1.35; }
-
-/* ---------- The wheel ---------- */
-.gl-wheel { position: absolute; inset: calc(var(--u) * 17.8) calc(var(--u) * 4) calc(var(--u) * 1.4); display: flex; align-items: center; gap: calc(var(--u) * 5); }
-.gl-wheel-rim { position: relative; flex: none; width: calc(var(--u) * 36); height: calc(var(--u) * 36); padding: calc(var(--u) * 1); background: #4b4340; border-radius: 50%; box-shadow: 0 0 0 calc(var(--u) * 0.4) #110d0c; }
-.gl-wheel-face { position: relative; width: 100%; height: 100%; border-radius: 50%; }
-.gl-wheel-face i { position: absolute; inset: 0; display: flex; justify-content: center; padding-top: calc(var(--u) * 1.8); font-size: calc(var(--u) * 5.4); }
-.gl-wheel-hub { position: absolute; inset: 35%; width: 30%; }
-.gl-wheel-pointer { position: absolute; left: 50%; top: calc(var(--u) * -2.2); height: calc(var(--u) * 5.6); transform: translateX(-50%); }
-.gl-wheel-say { flex: 1; display: grid; justify-items: start; gap: calc(var(--u) * 1.4); }
-.gl-wheel-say h2 { font-size: calc(var(--u) * 2.8); line-height: 1.35; color: var(--gold); }
-.gl-wheel-say p { font-size: calc(var(--u) * 4); line-height: 1.35; text-wrap: balance; }
-.gl-wheel-say strong { padding: 0 calc(var(--u) * 1.6); font-size: calc(var(--u) * 3.2); line-height: 1.7; white-space: nowrap; background: var(--green); }
-.gl-wheel-say strong.is-bad { background: var(--red); }
-.gl-wheel + .gl-elf { position: absolute; left: calc(var(--u) * 46); bottom: calc(var(--u) * 5); font-size: calc(var(--u) * 2.4); }
-
 /* ---------- Split or steal ---------- */
 .gl-players { position: absolute; inset: calc(var(--u) * 15) calc(var(--u) * 5) auto; height: calc(var(--u) * 30); display: flex; align-items: flex-end; justify-content: space-evenly; }
 .gl-players .gl-cell img { height: calc(var(--u) * 15); }

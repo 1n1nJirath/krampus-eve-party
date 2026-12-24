@@ -221,12 +221,10 @@ export interface Part2RevealBreakdownEntry {
   isCorrect: boolean;
   answeredInMs: number | null;
   stepsClimbed: number;
+  /** One character for each statement it saw: 1 if it judged it right, else 0. Missing if it didn't answer. */
+  hits?: string;
   prevStep?: number;
-  targetStep?: number;
   wasGhostBefore?: boolean;
-  isGhostAfter?: boolean;
-  possessedWith?: TeamId;
-  caughtByCollapse?: boolean;
 }
 
 export interface LastManPart1Question {

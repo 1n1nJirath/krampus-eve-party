@@ -57,6 +57,9 @@ import { PhaseBriefingModal, getPhaseBriefingKey } from '../components/PhaseBrie
 import { MansionIntroHubDisplay } from '../components/MansionIntroHubDisplay';
 import { SafeActionButton } from '../components/SafeActionButton';
 import { PollMineDoorRevealOverlay } from '../components/PollMineDoorRevealOverlay';
+import { useDoorKnock } from '../utils/useDoorKnock';
+import { useStairsShow } from '../utils/useStairsShow';
+import { getStairsMusic } from '../logic/stairsShow';
 import { DoorsRoomDisplay } from '../components/display/DoorsRoomDisplay';
 import { URGENT_THRESHOLD_SEC } from '../logic/syncLogic';
 import { ChronoWheel12 } from '../components/ChronoWheel12';
@@ -77,10 +80,10 @@ import { DeathDiceRitualStage } from '../components/DeathDiceRitualStage';
 import { GallowsHouse } from '../components/display/gallowsArt';
 import { GallowsIntro, GallowsTriviaStage } from '../components/display/GallowsTriviaStage';
 import {
-  DareVoteStage,
-  GreedTaxStage,
+    GreedTaxStage,
   SplitOrStealStage,
 } from '../components/display/GallowsVerdicts';
+import { DareVoteStage } from '../components/display/DareVoteStage';
 import { FinaleStage } from '../components/display/NaughtyLedger';
 import { MoneyRace } from '../components/display/MoneyRace';
 import { PoisonedWineTable } from '../components/PoisonedWineTable';
@@ -161,7 +164,14 @@ export const ProjectorDisplay: React.FC = () => {
 
   useScreenSounds(state);
 
-  const bgmCue = getBgmCue(state, showPhaseBriefing);
+  const isDoorKnock = useDoorKnock(round);
+  const stairsShow = useStairsShow(round, teams);
+  const bgmCue = getBgmCue(
+    state,
+    showPhaseBriefing,
+    isDoorKnock,
+    stairsShow?.isRunning ? getStairsMusic(stairsShow.frame) : null
+  );
   useEffect(() => {
     const peakAt =
       bgmCue.deadline === null ? null : Date.now() + bgmCue.deadline - getAuthoritativeNow();
@@ -1063,7 +1073,7 @@ export const ProjectorDisplay: React.FC = () => {
                     />
                   )}
                   {isMinigame && lms.activeMinigame === 'DARE_VOTE' && (
-                    <DareVoteStage {...stageProps} />
+                    <DareVoteStage {...stageProps} round={round} />
                   )}
                   {isMinigame && lms.activeMinigame === 'SPLIT_OR_STEAL' && (
                     <SplitOrStealStage {...stageProps} />

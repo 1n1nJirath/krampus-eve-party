@@ -715,6 +715,41 @@
 
 .kp button:focus-visible { outline: 3px solid var(--hl); outline-offset: 2px; }
 
+/* ---------- Execution vote (game 4) ---------- */
+.kp .kp-trial { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.kp .kp-trial h3 { font-family: var(--font-heading); font-size: 1.5rem; line-height: 1.35; text-wrap: balance; }
+.kp .kp-trial p { font-size: 1rem; line-height: 1.5; text-wrap: balance; }
+.kp .kp-trial p.kp-inset { padding: 8px 20px; font-size: 1.25rem; }
+.kp[data-room='gallows'] .kp-trial { --ink: #fff3d6; --hl: #ffcf6b; --dim: #cdb99b; --ok: #a5d68b; --no: #ff8b84; padding: 0 0 22px; border-radius: 14px; background: radial-gradient(ellipse at 50% 30%, #4a372c, #241813 75%); box-shadow: 0 0 0 3px #170c08, 0 0 0 7px #4a2b18, 0 0 0 9px #170c08; clip-path: none; overflow: hidden; }
+.kp .kp-trial > :not(.kp-hall, .kp-sealed-scene, .kp-fates) { margin-inline: 18px; }
+.kp[data-room='gallows'] .kp-trial .kp-cta:disabled { background: rgba(255, 243, 214, 0.12); color: #cdb99b; }
+.kp .kp-trial > button { width: calc(100% - 36px); }
+.kp .kp-hall { --u: 1cqw; container-type: inline-size; position: relative; overflow: hidden; align-self: stretch; aspect-ratio: 16 / 9; }
+.kp .kp-hall .ex-layer { height: calc(var(--u) * 56.25); }
+.kp .kp-turning { animation: kp-turn 1.1s linear infinite; }
+@keyframes kp-turn { to { transform: rotate(360deg); } }
+/* The big screen's scales, with a button on either side of the pivot */
+.kp .kp-fates { --u: 0.92cqw; container-type: inline-size; position: relative; align-self: stretch; height: 206px; }
+.kp .kp-fates .ex-beam { left: 50%; top: 18px; }
+.kp .kp-fates button { position: absolute; top: 0; bottom: 0; left: 0; width: 50%; cursor: pointer; color: #fff3d6; }
+.kp .kp-fates button:last-child { left: 50%; }
+.kp .kp-pan { position: absolute; left: calc(50cqw - var(--u) * 30); top: 18px; width: 0; display: flex; flex-direction: column; align-items: center; transform: translateY(calc(var(--u) * var(--sink))); transition: transform 0.6s cubic-bezier(0.3, 1.8, 0.5, 1), opacity 0.2s; }
+.kp button:last-child .kp-pan { left: calc(var(--u) * 30); }
+/* The pans are a size larger than the beam, to give fingers and letters more room */
+.kp .kp-pan > * { --u: 1.42cqw; }
+.kp .kp-pan > svg:not(.ex-pan-art) { position: relative; flex: none; margin-top: calc(var(--u) * 12.4); font-size: calc(var(--u) * 10); }
+.kp .kp-pan strong { position: relative; margin-top: calc(var(--u) * -0.2); font-family: var(--font-heading); font-size: calc(var(--u) * 3.9); line-height: 1.2; font-weight: 400; white-space: nowrap; }
+.kp .kp-pan small { margin-top: calc(var(--u) * 1.6); font-size: 0.9375rem; line-height: 1.3; white-space: nowrap; }
+.kp .kp-fates .is-on .kp-pan { filter: drop-shadow(0 0 10px #ffcf6b); }
+.kp .kp-fates .is-faded .kp-pan { opacity: 0.6; }
+.kp .kp-sealed-scene { position: relative; align-self: stretch; }
+.kp .kp-sealed { position: absolute; left: 50%; bottom: -14px; width: 136px; height: 95px; margin-left: -68px; transform: rotate(-4deg); filter: drop-shadow(0 6px 0 rgba(40, 22, 10, 0.35)); animation: kp-seal 0.3s ease-in; }
+@keyframes kp-seal { from { transform: rotate(8deg) scale(1.5); opacity: 0; } }
+.kp .kp-trial p.kp-myvote { display: flex; align-items: center; gap: 8px; }
+.kp .kp-envelopes { display: flex; justify-content: center; gap: 10px; }
+.kp .kp-envelopes svg { width: 60px; height: 42px; }
+.kp .kp-envelopes .is-missing { opacity: 0.28; filter: grayscale(1); }
+
 @media (prefers-reduced-motion: reduce) {
   .kp .kp-clock.is-urgent { animation: none; }
 }

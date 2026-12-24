@@ -1,4 +1,5 @@
 import { hasElfPower, markElfUsed } from './elfPowers';
+import { getArrival, walkStairs } from './stairsWalk';
 import { STAIRS_LABEL } from './stageNames';
 import { getActiveTeamIds, TEAM_ORDER } from '../data/initialData';
 import {
@@ -487,21 +488,18 @@ export function evaluatePart2Statements(
   statements: LastManPart2Statement[],
   hiddenIndex: 0 | 1 | 2 | null,
   checkedIndices: number[] | null
-): { stepsClimbed: number; correctCount: number; visibleCount: number } {
+): { stepsClimbed: number; correctCount: number; visibleCount: number; hits: boolean[] | null } {
   const visible = hiddenIndex === null ? statements : statements.filter((s) => s.index !== hiddenIndex);
   if (checkedIndices === null) {
-    return { stepsClimbed: -1, correctCount: 0, visibleCount: visible.length };
+    return { stepsClimbed: -1, correctCount: 0, visibleCount: visible.length, hits: null };
   }
   const checkedSet = new Set(checkedIndices);
-  let correctCount = 0;
-  visible.forEach((s) => {
-    const isSelected = checkedSet.has(s.index);
+  const hits = visible.map((s) => {
     const isMatch = typeof s.isMatch === 'boolean' ? s.isMatch : Boolean(s.isTrue);
-    if (isSelected === isMatch) {
-      correctCount += 1;
-    }
+    return checkedSet.has(s.index) === isMatch;
   });
-  return { stepsClimbed: correctCount, correctCount, visibleCount: visible.length };
+  const correctCount = hits.filter(Boolean).length;
+  return { stepsClimbed: correctCount, correctCount, visibleCount: visible.length, hits };
 }
 
 export function evaluatePart2Selection(
@@ -868,6 +866,10 @@ export function resolveGame4Minigame(
       return spinDareVoteTieBreakerWheel(state, now, rng);
     }
     const executeAll = execCount > spareCount;
+    // The floor is emptied below, so the screens learn from this who was judged
+    lms.dareTieBreakResults = Object.fromEntries(
+      kfTeams.map((tid) => [tid, executeAll ? 'EXECUTE' : 'SURVIVE'])
+    );
     kfTeams.forEach((tid) => {
       if (executeAll) hurt(tid);
       else survive(tid);
@@ -1231,11 +1233,11 @@ export function enterGame4Part2StaircasePreview(
 /**
  * Resolves a Part 2 Asymmetric True/False question:
  * 1. Evaluates visible statements (Living & Dark-Fogged Ghosts = 2; Clear Ghosts = 3)
- * 2. Moves teams (Ghosts cap at 24.5); timeout = -1 step (clamped >= 0)
- * 3. Ghost Possession (faster answeredInMs wins body)
+ * 2. Moves all teams at once, statement by statement (`walkStairs`): Ghosts cap at 24.5; timeout = -1 step
+ * 3. Ghost Possession, during the walk: a ghost on the same step as a living team swaps with it at once
  * 4. Krampus Collapse (+1 step/round): Living <= krampusStep -> Ghost; Ghost <= krampusStep -> clamped & isDarkFogged
  * 5. Mid-Game All-Ghost Revival (highest step, faster answeredInMs tie-breaker)
- * 6. Champion check (first living >= 25; tie-breaker: highest step, fastest answeredInMs)
+ * 6. Champion check (living >= 25; tie-breaker: earliest statement, highest step, fastest answeredInMs)
  */
 export function resolveGame4Part2Round(
   state: KrampusGameState,
@@ -1257,6 +1259,7 @@ export function resolveGame4Part2Round(
   const wasGhostMap: Record<TeamId, boolean> = {} as Record<TeamId, boolean>;
   const answeredMsMap: Record<TeamId, number | null> = {} as Record<TeamId, number | null>;
   const climbedMap: Record<TeamId, number> = {} as Record<TeamId, number>;
+  const hitsMap: Partial<Record<TeamId, boolean[] | null>> = {};
 
   active.forEach((tid) => {
     const ts = lms.teamStates[tid];
@@ -1291,37 +1294,31 @@ export function resolveGame4Part2Round(
 
     // Living (!isGhost): indices [0, 1] (hide index 2); Ghost (isGhost): indices [0, 1, 2]
     const hiddenIdx: 0 | 1 | 2 | null = ts.isGhost ? null : 2;
-    const { stepsClimbed } = evaluatePart2Statements(statements, hiddenIdx, checkedIndices);
+    const { stepsClimbed, hits } = evaluatePart2Statements(statements, hiddenIdx, checkedIndices);
     climbedMap[tid] = stepsClimbed;
-
-    if (ts.isGhost) {
-      ts.step = Math.min(24.5, Math.max(0, ts.step + stepsClimbed));
-    } else {
-      ts.step = Math.max(0, ts.step + stepsClimbed);
-    }
+    hitsMap[tid] = hits;
   });
 
-  // 2. Ghost Possession (sorted by faster submission timestamp)
-  const possessionPairs: Array<{ ghostTeamId: TeamId; humanTeamId: TeamId; atStep: number }> = [];
-  const ghostsSorted = active
-    .filter((tid) => lms.teamStates[tid].isGhost)
-    .sort((a, b) => (answeredMsMap[a] ?? Number.MAX_SAFE_INTEGER) - (answeredMsMap[b] ?? Number.MAX_SAFE_INTEGER));
-
-  ghostsSorted.forEach((gTid) => {
-    const gState = lms.teamStates[gTid];
-    if (!gState.isGhost) return;
-    const victimTid = active.find((hTid) => {
-      const hState = lms.teamStates[hTid];
-      return !hState.isGhost && hState.step < 25 && gState.step >= hState.step;
-    });
-    if (victimTid) {
-      const hState = lms.teamStates[victimTid];
-      gState.isGhost = false;
-      gState.hearts = 1;
-      hState.isGhost = true;
-      hState.hearts = 0;
-      possessionPairs.push({ ghostTeamId: gTid, humanTeamId: victimTid, atStep: gState.step });
-    }
+  // 2. Everybody climbs together, and ghosts take the bodies they run into
+  const strides = walkStairs(
+    active.map((tid) => ({
+      teamId: tid,
+      step: prevSteps[tid],
+      isGhost: wasGhostMap[tid],
+      hits: hitsMap[tid] ?? null,
+      answeredInMs: answeredMsMap[tid],
+    }))
+  );
+  const possessionPairs = strides.flatMap((stride) => stride.swaps);
+  const { steps: climbedTo, ghostsAfter } = strides[strides.length - 1];
+  active.forEach((tid) => {
+    const ts = lms.teamStates[tid];
+    ts.step = climbedTo[tid] ?? ts.step;
+    ts.isGhost = Boolean(ghostsAfter[tid]);
+  });
+  possessionPairs.forEach(({ ghostTeamId, humanTeamId }) => {
+    lms.teamStates[ghostTeamId].hearts = 1;
+    lms.teamStates[humanTeamId].hearts = 0;
   });
 
   // 3. Krampus Collapse (+1.5 steps/round in R1-3, +2.0 steps/round from R4+ or once any living team passes step 12)
@@ -1361,30 +1358,26 @@ export function resolveGame4Part2Round(
     }
   }
 
-  // 5. Champion Check (living >= 25, tie-breaker: highest step then fastest answeredInMs)
+  // 5. Champion Check (living >= 25, tie-breaker: who got there first, highest step, fastest answeredInMs)
   const winners = active
     .filter((tid) => !lms.teamStates[tid].isGhost && lms.teamStates[tid].step >= 25)
     .sort((a, b) => {
+      const arrivals = [getArrival(strides, a), getArrival(strides, b)];
+      if (arrivals[0] !== arrivals[1]) return arrivals[0] - arrivals[1];
       const diff = lms.teamStates[b].step - lms.teamStates[a].step;
       if (diff !== 0) return diff;
       return (answeredMsMap[a] ?? Number.MAX_SAFE_INTEGER) - (answeredMsMap[b] ?? Number.MAX_SAFE_INTEGER);
     });
 
-  const breakdown: Part2RevealBreakdownEntry[] = active.map((tid) => {
-    const pos = possessionPairs.find((p) => p.ghostTeamId === tid || p.humanTeamId === tid);
-    return {
-      teamId: tid,
-      isCorrect: climbedMap[tid] > 0,
-      answeredInMs: answeredMsMap[tid],
-      stepsClimbed: climbedMap[tid],
-      prevStep: prevSteps[tid],
-      targetStep: lms.teamStates[tid].step,
-      wasGhostBefore: wasGhostMap[tid],
-      isGhostAfter: lms.teamStates[tid].isGhost,
-      possessedWith: pos ? (pos.ghostTeamId === tid ? pos.humanTeamId : pos.ghostTeamId) : undefined,
-      caughtByCollapse: collapsedCaught.includes(tid),
-    };
-  });
+  const breakdown: Part2RevealBreakdownEntry[] = active.map((tid) => ({
+    teamId: tid,
+    isCorrect: climbedMap[tid] > 0,
+    answeredInMs: answeredMsMap[tid],
+    stepsClimbed: climbedMap[tid],
+    hits: hitsMap[tid]?.map((hit) => (hit ? '1' : '0')).join(''),
+    prevStep: prevSteps[tid],
+    wasGhostBefore: wasGhostMap[tid],
+  }));
 
   lms.part2RevealBreakdown = breakdown;
   lms.part2PossessionPairs = possessionPairs;

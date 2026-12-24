@@ -85,6 +85,8 @@ export const ChronoBrutalEventSlotMachine: React.FC<ChronoBrutalEventSlotMachine
       return;
     }
     setIsSpinning(true);
+    if (!handoffRef.current) soundFX.play('wheel-launch');
+    soundFX.startLoop('reel-loop', { volume: 0.7 });
 
     const toTransform = (pos: number) => ({ transform: `translate3d(0, ${(-pos).toFixed(2)}px, 0)` });
     let frame = 0;
@@ -125,6 +127,7 @@ export const ChronoBrutalEventSlotMachine: React.FC<ChronoBrutalEventSlotMachine
         cancelAnimationFrame(frame);
         rampUp.cancel();
         loop.cancel();
+        soundFX.stopLoop('reel-loop');
       };
     }
 
@@ -157,11 +160,13 @@ export const ChronoBrutalEventSlotMachine: React.FC<ChronoBrutalEventSlotMachine
 
     const follow = () => {
       const t = Math.min(1, Number(reel.currentTime ?? 0) / settleDurationMs);
+      soundFX.adjustLoop('reel-loop', { volume: 0.7 * (1 - t), rate: 1 - t * 0.6 });
       if (t < 0.96) clickOnNewRow(posAt(t), Math.max(0.18, 1 - t));
       if (t < 1) {
         frame = requestAnimationFrame(follow);
         return;
       }
+      soundFX.stopLoop('reel-loop');
       setIsSpinning(false);
       setIsSettled(true);
       soundFX.play('reel-stop');
@@ -175,6 +180,7 @@ export const ChronoBrutalEventSlotMachine: React.FC<ChronoBrutalEventSlotMachine
       clearTimeout(popupTimer);
       reel.cancel();
       progress?.cancel();
+      soundFX.stopLoop('reel-loop');
     };
   }, [isFreeSpinning, spinStartedAt, activeEventId, drawnAt, settleDurationMs]);
 

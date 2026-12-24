@@ -2,31 +2,85 @@
 // Every sound is a file in public/audio; its README says how they were made.
 
 import type { SoundboardSfxType } from '../types/game';
+import type { RoomFlavour } from '../logic/screenSounds';
 import { bgmEngine } from './bgm';
 import { isDisplayAudioAllowed } from './audioGate';
 
 const SFX_NAMES = [
-  'all-locked', 'bell', 'blackout-hit', 'blackout-loop', 'bomb', 'bomb-throw', 'buzzer',
-  'chains', 'champion', 'climb', 'coin-down', 'coin-up', 'door-doom', 'door-safe', 'drumroll',
-  'fail', 'fanfare', 'hack-cut', 'hack-dark', 'hack-loop', 'hack-reboot', 'heart-lost', 'laugh',
-  'lock', 'miracle', 'mist', 'page', 'power-on', 'question', 'reel-click', 'reel-stop',
+  'all-locked', 'auction-knock', 'auction-open', 'bid', 'bid-big', 'elf-chooses', 'elf-giggle', 'elves-arrive',
+  'gang-here', 'gift-burst', 'gift-crane', 'gift-drop', 'gift-peek', 'gift-shake', 'gangs-all-here', 'mansion-enter', 'mansion-gate', 'sold', 'write',
+  'answer-cinema', 'answer-gallows', 'answer-stairs', 'answer-toys',
+  'bell', 'blackout-hit', 'blackout-loop', 'bomb', 'bomb-throw', 'buzzer',
+  'chains', 'champion', 'climb', 'coin-down', 'coin-up', 'door-doom', 'door-knock', 'door-safe',
+  'doors-open', 'drumroll', 'elf-draw', 'fail', 'fanfare', 'hack-cut', 'hack-dark', 'hack-loop', 'hack-reboot', 'heart-lost', 'laugh',
+  'lock', 'lose-cinema',
+  'lose-gallows', 'lose-toys', 'miracle', 'mist', 'page', 'power-on', 'question-cinema',
+  'question-doors', 'question-gallows', 'question-stairs', 'question-toys', 'reel-click', 'reel-loop', 'reel-stop',
   'reveal', 'riser', 'scene', 'shield', 'skull', 'slam', 'slam-light', 'sneak', 'spell-down',
-  'spell-even', 'spell-up', 'stamp', 'tick', 'tick-urgent', 'time-add', 'wheel-peg',
+  'spell-even', 'spell-up', 'stairs-caught', 'stairs-cheer', 'stairs-collapse', 'stairs-crown', 'stairs-ghost-hop',
+  'stairs-hop-1', 'stairs-hop-2', 'stairs-hop-3', 'stairs-possess', 'stairs-roar', 'stairs-slip', 'stairs-stay', 'stairs-stomp',
+  'stamp', 'tick', 'tick-urgent', 'time-add', 'toy-bad', 'toy-good',
+  'trick-blow', 'trick-bribe', 'trick-burst', 'trick-caught', 'trick-chase', 'trick-crash', 'trick-gale',
+  'trick-heartbeat', 'trick-inhale', 'trick-kick', 'trick-paid', 'trick-pant', 'trick-peel', 'trick-pump',
+  'trick-punch', 'trick-scratch', 'trick-slide', 'trick-snigger', 'trick-spotted', 'trick-stop', 'trick-tada',
+  'trick-tiptoe', 'trick-wake', 'trick-wind-up',
+  'wheel-arrow', 'wheel-hop', 'wheel-launch',
+  'wheel-peg', 'wheel-stall', 'wheel-tense', 'wheel-whir-loop',
+  'win-cinema', 'win-gallows', 'win-toys',
 ] as const;
 export type SfxName = (typeof SFX_NAMES)[number];
 
 /** Sounds that need the music out of the way, and for how many ms. */
 const DUCK_MS: Partial<Record<SfxName, number>> = {
   reveal: 1500,
-  'door-safe': 1700,
-  'door-doom': 2000,
+  'question-cinema': 2200,
+  'question-doors': 2200,
+  'question-gallows': 2400,
+  'question-stairs': 2000,
+  'question-toys': 2200,
+  'answer-cinema': 1800,
+  'answer-gallows': 1800,
+  'answer-stairs': 1800,
+  'answer-toys': 1800,
+  'win-cinema': 2300,
+  'win-gallows': 2300,
+  'win-toys': 2300,
+  'lose-cinema': 2700,
+  'lose-gallows': 2700,
+  'lose-toys': 2700,
+  'door-safe': 3200,
+  'door-doom': 3700,
+  'doors-open': 2800,
+  'elf-draw': 4500,
+  'elves-arrive': 3200,
+  'gangs-all-here': 2600,
+  'mansion-gate': 3200,
+  'mansion-enter': 3400,
+  'auction-open': 1700,
+  'bid-big': 1200,
+  sold: 2500,
+  'elf-chooses': 2400,
+  'gift-burst': 2200,
+  'gift-shake': 2100,
   fanfare: 2200,
   drumroll: 2600,
   laugh: 2300,
   fail: 2400,
   buzzer: 900,
   champion: 4600,
+  'stairs-stay': 1400,
+  'stairs-slip': 1500,
+  'stairs-possess': 2700,
+  'stairs-roar': 1600,
+  'stairs-caught': 2300,
+  'stairs-crown': 2700,
   stamp: 1500,
+  'trick-heartbeat': 5200,
+  'trick-tada': 2600,
+  'trick-scratch': 1400,
+  'trick-chase': 3300,
+  'trick-gale': 1600,
+  'trick-punch': 1500,
   skull: 2000,
   miracle: 1800,
   'blackout-hit': 1800,
@@ -39,7 +93,9 @@ const SOUNDBOARD: Record<Exclude<SoundboardSfxType, 'TIMEOUT_GONG'>, SfxName> = 
   FAIL_HORN: 'fail',
 };
 
-/** `countdown.mp3` is one bar per second for the last 10 seconds. */
+const ROOMS: RoomFlavour[] = ['doors', 'cinema', 'toys', 'gallows', 'stairs'];
+
+/** `countdown.mp3` and every `countdown-<room>.mp3` are one bar per second for the last 10 seconds. */
 const COUNTDOWN_MS = 10_000;
 const COUNTDOWN_MAX_DRIFT_MS = 150;
 const MASTER_GAIN = 0.95;
@@ -62,7 +118,9 @@ class SoundManager {
   private voices = new Set<Voice>();
   private loops = new Map<SfxName, Voice>();
   private countdown: (Voice & { startedAt: number }) | null = null;
+  private knock: Voice | null = null;
   private lastTimeUpAt = 0;
+  private room: RoomFlavour | null = null;
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
   private _enabled = true;
@@ -89,6 +147,9 @@ class SoundManager {
     const results = await Promise.allSettled([
       load('countdown', '/audio/countdown.mp3'),
       load('time-up', '/audio/time-up.mp3'),
+      ...ROOMS.flatMap((room) =>
+        ['countdown', 'time-up'].map((n) => load(`${n}-${room}`, `/audio/${n}-${room}.mp3`))
+      ),
       ...SFX_NAMES.map((name) => load(name, `/audio/sfx/${name}.mp3`)),
     ]);
     const failed = results.filter((r) => r.status === 'rejected');
@@ -182,6 +243,14 @@ class SoundManager {
     if (voice) this.loops.set(name, voice);
   }
 
+  /** Follows something that speeds up and slows down, such as a wheel. */
+  public adjustLoop(name: SfxName, { volume = 1, rate = 1 }: PlayOptions) {
+    const voice = this.loops.get(name);
+    if (!voice || !this.ctx) return;
+    voice.gain.gain.setTargetAtTime(volume, this.ctx.currentTime, 0.05);
+    voice.source.playbackRate.setTargetAtTime(rate, this.ctx.currentTime, 0.05);
+  }
+
   public stopLoop(name: SfxName) {
     const voice = this.loops.get(name);
     if (!voice) return;
@@ -191,8 +260,19 @@ class SoundManager {
 
   public stopAll() {
     this.countdown = null;
+    this.knock = null;
     this.loops.clear();
     this.voices.forEach((voice) => this.stopVoice(voice));
+  }
+
+  /** Each room counts down, and runs out of time, in its own style. null: outside the four games. */
+  public setRoom(room: RoomFlavour | null) {
+    this.room = room;
+  }
+
+  private inRoomStyle(name: 'countdown' | 'time-up') {
+    const styled = `${name}-${this.room}`;
+    return this.buffers.has(styled) ? styled : name;
   }
 
   /**
@@ -208,7 +288,7 @@ class SoundManager {
       if (Math.abs(drift) * 1000 <= COUNTDOWN_MAX_DRIFT_MS) return;
       this.stopCountdown();
     }
-    const voice = this.start('countdown', {}, false, position);
+    const voice = this.start(this.inRoomStyle('countdown'), {}, false, position);
     if (!voice) return;
     this.countdown = { ...voice, startedAt: ctx.currentTime - position };
     // The countdown takes over from the room's music, in the same key
@@ -228,7 +308,32 @@ class SoundManager {
     if (Date.now() - this.lastTimeUpAt < 1000) return;
     this.lastTimeUpAt = Date.now();
     this.stopCountdown();
-    if (this.start('time-up', {})) bgmEngine.duck(3800, 0);
+    if (this.start(this.inRoomStyle('time-up'), {})) bgmEngine.duck(3800, 0);
+  }
+
+  /** Somebody knocks on a door of game 1, and it creaks open. Has the stage to itself. */
+  public startKnock() {
+    if (this.knock || !(this.knock = this.start('door-knock', {}))) return;
+    bgmEngine.duck(4400, 0);
+  }
+
+  /** The door is open, or the GM moved on. */
+  public stopKnock() {
+    if (!this.knock) return;
+    this.stopVoice(this.knock);
+    this.knock = null;
+    bgmEngine.duck(120);
+  }
+
+  /** The hum of a turning wheel; `speed` goes from 0 (still) to 1 (fast). */
+  public setWheelSpeed(speed: number) {
+    const hum = { volume: Math.min(1, speed * 1.6), rate: 0.55 + speed * 0.95 };
+    if (this.loops.has('wheel-whir-loop')) this.adjustLoop('wheel-whir-loop', hum);
+    else this.startLoop('wheel-whir-loop', hum);
+  }
+
+  public stopWheel() {
+    this.stopLoop('wheel-whir-loop');
   }
 
   /** A button on the GM's soundboard. */

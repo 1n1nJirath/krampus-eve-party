@@ -1,4 +1,5 @@
 import type { ChronoGachaEffectId } from '../types/game';
+import type { SfxName } from '../utils/sound';
 
 export interface WheelPose {
   /** Wheel rotation in degrees. */
@@ -60,6 +61,87 @@ export function getHackFrame(t: number, durationMs: number): HackFrame | null {
   };
 }
 
+export type TrickBeat =
+  | 'stop1' | 'kick1' | 'stop2' | 'kick2' | 'stop3' | 'kick3'
+  | 'aim' | 'punch'
+  | 'throw' | 'splat' | 'slip' | 'crash'
+  | 'zoom' | 'blow1' | 'blow2' | 'breath' | 'blow3'
+  | 'tada' | 'scratch' | 'busted' | 'fix'
+  | 'wake' | 'bribe' | 'tiptoe' | 'paid'
+  | 'run' | 'pant' | 'spotted' | 'chase' | 'caught'
+  | 'pump' | 'full';
+
+/** What happens around the wheel, from which progress of the spin. The motion below follows these. */
+export const WHEEL_TRICKS: Record<ChronoGachaEffectId, Array<[at: number, beat: TrickBeat]>> = {
+  FALSE_STOP_BOUNCE: [
+    [0.5, 'stop1'], [0.6, 'kick1'], [0.67, 'stop2'], [0.745, 'kick2'], [0.81, 'stop3'], [0.885, 'kick3'],
+  ],
+  BOUNCE: [[0.5, 'aim'], [0.6, 'punch']],
+  SLIDE: [[0.5, 'throw'], [0.6, 'splat'], [0.68, 'slip'], [0.88, 'crash']],
+  TEASE: [[0.48, 'zoom'], [0.58, 'blow1'], [0.68, 'blow2'], [0.78, 'breath'], [0.87, 'blow3']],
+  // A show of its own; see getHackFrame
+  GLITCH: [],
+  FAKE_OUT: [[0.51, 'tada'], [0.71, 'scratch'], [0.76, 'busted'], [0.87, 'fix']],
+  ARROW_TROLL: [[0.51, 'wake'], [0.59, 'bribe'], [0.69, 'tiptoe'], [0.9, 'paid']],
+  ARROW_CHASE: [
+    [0.45, 'wake'], [0.52, 'run'], [0.59, 'pant'], [0.65, 'spotted'], [0.71, 'chase'], [0.93, 'caught'],
+  ],
+  WEDGE_EXPAND: [[0.47, 'wake'], [0.55, 'pump'], [0.91, 'full']],
+};
+
+/** Steps of the pointer on its way to the bribe, and strokes of the pump that inflates the winner. */
+export const TIPTOE_STEPS = 3;
+export const PUMP_STROKES = 6;
+
+export interface TrickFrame {
+  beat: TrickBeat;
+  /** How long the beat lasts, as a share of the spin. */
+  length: number;
+}
+
+/** What is going on around the wheel at progress `t`, or null while it just spins. */
+export function getTrickFrame(effect: ChronoGachaEffectId, t: number): TrickFrame | null {
+  const beats = WHEEL_TRICKS[effect];
+  let i = beats.length - 1;
+  while (i >= 0 && t < beats[i][0]) i--;
+  if (i < 0 || t >= 1) return null;
+  return { beat: beats[i][1], length: (beats[i + 1]?.[0] ?? 1) - beats[i][0] };
+}
+
+const beatAt = (effect: ChronoGachaEffectId, beat: TrickBeat) =>
+  WHEEL_TRICKS[effect].find(([, name]) => name === beat)![0];
+
+const evenly = (from: number, to: number, count: number, sound: SfxName) =>
+  Array.from({ length: count }, (_, i): [number, SfxName] => [from + ((to - from) * i) / count, sound]);
+
+/** What each trick of the 2.2 wheel sounds like, at which progress of the spin. */
+export const WHEEL_CUES: Record<ChronoGachaEffectId, Array<[at: number, sound: SfxName]>> = {
+  FALSE_STOP_BOUNCE: [
+    [0.5, 'trick-stop'], [0.6, 'trick-kick'],
+    [0.67, 'trick-stop'], [0.745, 'trick-kick'],
+    [0.81, 'trick-stop'], [0.885, 'trick-kick'],
+  ],
+  BOUNCE: [[0.5, 'trick-wind-up'], [0.6, 'trick-punch']],
+  SLIDE: [[0.5, 'trick-peel'], [0.68, 'trick-slide'], [0.88, 'trick-crash']],
+  TEASE: [[0.48, 'trick-heartbeat'], [0.58, 'trick-blow'], [0.68, 'trick-blow'], [0.78, 'trick-inhale'], [0.87, 'trick-gale']],
+  GLITCH: [],
+  FAKE_OUT: [[0.51, 'trick-tada'], [0.71, 'trick-scratch'], [0.76, 'trick-snigger'], [0.87, 'wheel-hop']],
+  ARROW_TROLL: [
+    [0.51, 'trick-wake'], [0.59, 'trick-bribe'],
+    ...evenly(0.69, 0.9, TIPTOE_STEPS, 'trick-tiptoe'),
+    [0.9, 'trick-paid'],
+  ],
+  ARROW_CHASE: [
+    [0.45, 'trick-wake'], [0.52, 'wheel-arrow'], [0.59, 'trick-pant'], [0.65, 'trick-spotted'],
+    [0.71, 'trick-chase'], [0.93, 'trick-caught'],
+  ],
+  WEDGE_EXPAND: [
+    [0.47, 'trick-wake'],
+    ...evenly(0.55, 0.91, PUMP_STROKES, 'trick-pump'),
+    [0.91, 'trick-burst'],
+  ],
+};
+
 /**
  * Wheel, pointer and wedge positions at progress `t` (0 to 1) of a 2.2 spin.
  * `from` is the pose the last spin left behind; `target` is the rotation that puts the
@@ -75,6 +157,13 @@ export function getWheelPose(
   const spinTo = (to: number, p: number) => from.rot + (to - from.rot) * spinEase(p);
   const part = (start: number, end: number) => clamp01((t - start) / (end - start));
 
+  const at = (beat: TrickBeat) => beatAt(effect, beat);
+  /** `count` moves with a rest after each. */
+  const inSteps = (p: number, count: number) => {
+    const step = Math.min(count - 1, Math.floor(p * count));
+    return (step + glide((p * count - step) / 0.7)) / count;
+  };
+
   let rot = spinTo(target, t);
   let arrow = from.arrow * (1 - glide(t / 0.15));
   let span = 30;
@@ -82,26 +171,32 @@ export function getWheelPose(
   switch (effect) {
     case 'FALSE_STOP_BOUNCE':
       rot =
-        spinTo(target - 90, part(0, 0.55)) +
-        30 * (glide(part(0.57, 0.69)) + glide(part(0.71, 0.83)) + glide(part(0.86, 1)));
+        spinTo(target - 90, part(0, at('stop1') + 0.02)) +
+        30 *
+          (glide(part(at('kick1') + 0.01, at('stop2') + 0.005)) +
+            glide(part(at('kick2') + 0.01, at('stop3') + 0.005)) +
+            glide(part(at('kick3') + 0.01, 0.96)));
       break;
     case 'BOUNCE': {
-      const p = part(0.66, 1);
+      // Knocked off its place, then swings about the winner like a jelly
+      const p = part(at('punch') + 0.01, 1);
       rot =
-        t < 0.66
-          ? spinTo(target + 60, part(0, 0.66))
-          : target + 60 * Math.cos(p * Math.PI * 2.5) * (1 - glide(p));
+        spinTo(target - 60, part(0, at('aim') + 0.02)) +
+        60 * (1 - Math.cos(p * Math.PI * 5) * (1 - glide(p)));
       break;
     }
     case 'SLIDE':
-      rot = spinTo(target - 90, part(0, 0.62)) + 90 * glide(part(0.72, 1));
+      rot =
+        spinTo(target - 90, part(0, at('throw') + 0.02)) + 90 * glide(part(at('slip'), at('crash') + 0.01));
       break;
     case 'TEASE': {
-      const w = part(0.66, 0.84);
+      // Two puffs roll it up to the line and it falls back; the third one tips it over
+      const puff = (beat: TrickBeat) => Math.sin(part(at(beat) + 0.015, at(beat) + 0.095) * Math.PI) ** 2;
       rot =
-        spinTo(target - 14.3, part(0, 0.66)) +
-        Math.sin(w * Math.PI * 6) * Math.sin(w * Math.PI) * 1.3 +
-        14.3 * glide(part(0.84, 1));
+        spinTo(target - 16.6, part(0, at('zoom') + 0.02)) +
+        0.8 * puff('blow1') +
+        1.35 * puff('blow2') +
+        16.6 * glide(part(at('blow3') + 0.02, 0.98));
       break;
     }
     case 'GLITCH': {
@@ -121,19 +216,22 @@ export function getWheelPose(
       break;
     }
     case 'FAKE_OUT':
-      rot = spinTo(target - 30, part(0, 0.62)) + 30 * glide(part(0.8, 1));
+      rot = spinTo(target - 30, part(0, at('tada') + 0.01)) + 30 * glide(part(at('fix') + 0.01, 0.95));
       break;
     case 'ARROW_TROLL':
-      rot = spinTo(target + lockedArrowDeg, part(0, 0.64));
-      arrow += lockedArrowDeg * glide(part(0.68, 1));
+      rot = spinTo(target + lockedArrowDeg, part(0, at('wake') + 0.02));
+      arrow += lockedArrowDeg * inSteps(part(at('tiptoe'), at('paid')), TIPTOE_STEPS);
       break;
-    case 'ARROW_CHASE':
-      rot = spinTo(target, part(0, 0.52)) + 360 * glide(part(0.72, 1));
-      arrow += 120 * (glide(part(0.54, 0.72)) - glide(part(0.72, 1)));
+    case 'ARROW_CHASE': {
+      // The pointer runs off, and wheel and Krampus go after it until it is back at the top
+      const chase = part(at('chase'), at('caught'));
+      rot = spinTo(target, part(0, at('wake') + 0.02)) + 360 * glide(chase);
+      arrow += 110 * glide(part(at('run'), at('pant'))) + 610 * glide(chase);
       break;
+    }
     case 'WEDGE_EXPAND': {
-      const p = glide(part(0.64, 1));
-      rot = spinTo(target - 150, part(0, 0.57)) + 45 * p;
+      const p = inSteps(part(at('pump'), at('full')), PUMP_STROKES);
+      rot = spinTo(target - 150, part(0, at('wake') + 0.02)) + 45 * p;
       span = 30 + 288 * p;
       break;
     }
