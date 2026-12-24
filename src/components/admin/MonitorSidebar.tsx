@@ -848,7 +848,7 @@ export const MonitorSidebar: React.FC = () => {
                       <div className="space-y-1.5 bg-slate-900/90 p-2 rounded-lg border border-slate-800">
                         <div className="flex items-center justify-between gap-1">
                           <span className="text-[10px] font-bold text-amber-300">
-                            🚪 เลือกประตูแทน ({subRound === 'SUB3_POLARITY' ? 'เรียง #12➔#1' : `โซนถูก #${safeMin}-#${safeMax}`}):
+                            🚪 เลือกประตูแทน ({subRound === 'SUB3_POLARITY' ? 'ไล่จาก #12 ลงไป' : `โซนถูก #${safeMin}-#${safeMax}`}):
                           </span>
                           {snakeTurnTid === tid ? (
                             <span className="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/50 text-[9px] font-black">

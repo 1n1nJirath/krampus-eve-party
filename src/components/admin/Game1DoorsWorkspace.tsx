@@ -333,7 +333,7 @@ export const Game1DoorsWorkspace: React.FC<Game1DoorsWorkspaceProps> = ({
                       {
                         sub: 'SUB3_POLARITY' as EightDoorsSubRound,
                         tag: 'ข้อที่ 3 (Final Online)',
-                        title: 'Sequential #12 ➔ #1 (เล่นบนมือถือ)',
+                        title: 'ไล่จาก #12 ลงไป (เล่นบนมือถือ)',
                         subText: 'สุ่มลำดับทุกรอบ! เล่นครบ 3 รอบ หรือเหลือประตู 2 บาน • คบเพลิงหมด (0 🔥) ตายทันที!',
                       },
                     ] as const
@@ -611,7 +611,9 @@ export const Game1DoorsWorkspace: React.FC<Game1DoorsWorkspaceProps> = ({
 
                 <div className="flex flex-wrap items-center gap-1.5 text-xs">
                   <span className="px-2 py-0.5 rounded bg-emerald-950 border border-emerald-500/50 text-emerald-300 font-bold">
-                    โซนปลอดภัย: #{safeMin}–#{safeMax}
+                    {subRound === 'SUB3_POLARITY'
+                      ? `เป้าหมายถัดไป: #${round.pollMineExpectedRank ?? 12}`
+                      : `โซนปลอดภัย: #${safeMin}–#${safeMax}`}
                   </span>
                   {currentSnakeTeam && (
                     <span className="px-2 py-0.5 rounded bg-amber-400 text-slate-950 font-black animate-pulse">
@@ -782,12 +784,12 @@ export const Game1DoorsWorkspace: React.FC<Game1DoorsWorkspaceProps> = ({
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-xs font-black text-amber-300">
                     {subRound === 'SUB3_POLARITY'
-                      ? '🔥 แผงควบคุมคบเพลิง & สถานะรอบตัดสิน (#12 ➔ #1 ออนไลน์)'
+                      ? '🔥 แผงควบคุมคบเพลิง & สถานะรอบตัดสิน (ไล่จาก #12 ลงไป)'
                       : '🔥 แผงควบคุมคบเพลิงประจำทีม (Game 1 คบเพลิง & จุดไฟคืนชีพ)'}
                   </span>
                   <span className="text-[10px] font-mono text-slate-400">
                     {subRound === 'SUB3_POLARITY'
-                      ? 'เปิดเรียง #12 ➔ #1 บนมือถือ • เล่นครบ 3 รอบ หรือเหลือประตู 2 บาน • ผิดลำดับ -1 🔥 • คบเพลิงหมด (0 🔥) ตายทันที!'
+                      ? 'เริ่มที่ #12 แล้วไล่ลงไปทีละอันดับบนมือถือ • ถูก +100 ฿ • เล่นครบ 3 รอบ หรือเหลือประตู 2 บาน • ผิดลำดับ -1 🔥 • คบเพลิงหมด (0 🔥) ตายทันที!'
                       : 'คบเพลิง 🔥 ใช้เฉพาะในเกมที่ 1 เท่านั้น'}
                   </span>
                 </div>
@@ -860,7 +862,7 @@ export const Game1DoorsWorkspace: React.FC<Game1DoorsWorkspaceProps> = ({
                   <div className="pt-2 border-t border-slate-800 space-y-2">
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                       <span className="font-black text-amber-300">
-                        🗝️ ตารางประตู 1.3 (เฉพาะ MC — เรียง #12 ➔ #1 ออนไลน์)
+                        🗝️ ตารางประตู 1.3 (เฉพาะ MC — ไล่จาก #12 ลงไป)
                       </span>
                       <span className="px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-950 font-mono font-black">
                         เป้าหมายถัดไป: ประตูอันดับ #{round.pollMineExpectedRank ?? 12}
