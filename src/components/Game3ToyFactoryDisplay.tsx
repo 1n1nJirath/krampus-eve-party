@@ -367,7 +367,7 @@ export const Game3ToyFactoryDisplay: React.FC<Game3ToyFactoryDisplayProps> = ({
             <h1
               className="mt-1 font-black text-[#FFF6EA] leading-tight"
               style={{
-                fontFamily: "'Noto Serif Thai', 'IBM Plex Sans Thai Looped', serif",
+                fontFamily: 'var(--font-heading)',
                 fontSize: 'clamp(1.5rem, 2.5vw, 2.85rem)',
                 textWrap: 'balance',
               }}
@@ -680,7 +680,7 @@ export const Game3ToyFactoryDisplay: React.FC<Game3ToyFactoryDisplayProps> = ({
                     <div
                       className="text-3xl md:text-5xl font-black text-[#FFF6EA] leading-tight"
                       style={{
-                        fontFamily: "'Noto Serif Thai', 'IBM Plex Sans Thai Looped', serif",
+                        fontFamily: 'var(--font-heading)',
                         textShadow: '0 4px 16px rgba(0,0,0,0.95)',
                         textWrap: 'balance',
                       }}
@@ -735,7 +735,7 @@ export const Game3ToyFactoryDisplay: React.FC<Game3ToyFactoryDisplayProps> = ({
                 className={`text-3xl md:text-5xl font-black ${
                   score.isPerfect ? 'text-[#6EE7B7]' : 'text-[#FCA5A5]'
                 }`}
-                style={{ fontFamily: "'Noto Serif Thai', 'IBM Plex Sans Thai Looped', serif" }}
+                style={{ fontFamily: 'var(--font-heading)' }}
               >
                 {score.isPerfect
                   ? 'ถูกหมดเลยรึ... ชิ!'

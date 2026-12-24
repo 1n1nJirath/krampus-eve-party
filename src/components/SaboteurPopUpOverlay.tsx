@@ -164,7 +164,7 @@ export const SaboteurPopUpOverlay: React.FC<{ state: KrampusGameState }> = ({ st
           className="text-3xl md:text-5xl font-black leading-tight mt-2"
           style={{
             color: activePopup.accentColor,
-            fontFamily: "'Noto Serif Thai', 'IBM Plex Sans Thai Looped', serif",
+            fontFamily: 'var(--font-heading)',
             textShadow: '0 3px 12px rgba(0,0,0,0.95)',
           }}
         >

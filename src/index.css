@@ -3,6 +3,8 @@
 @tailwind utilities;
 
 :root {
+  /* Every heading on every screen. Change it here. */
+  --font-heading: 'Itim', 'IBM Plex Sans Thai Looped', sans-serif;
   --krampus-bg: #2B2238;
   --krampus-card: #3B2430;
   --krampus-ring: #4A3D5E;
@@ -73,7 +75,7 @@
 }
 
 .font-manor-display {
-  font-family: 'Noto Serif Thai', 'IBM Plex Sans Thai Looped', serif;
+  font-family: var(--font-heading);
 }
 
 .font-manor-score {

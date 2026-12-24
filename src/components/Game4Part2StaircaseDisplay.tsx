@@ -240,7 +240,7 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
             <h1
               className="font-black text-[#FFF6EA] leading-none"
               style={{
-                fontFamily: "'Noto Serif Thai', 'IBM Plex Sans Thai Looped', serif",
+                fontFamily: 'var(--font-heading)',
                 fontSize: 'clamp(2.8rem, 4.8vw, 5rem)',
               }}
             >
@@ -457,7 +457,7 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
             <h1
               className="font-extrabold text-[#FFF6EA] leading-tight"
               style={{
-                fontFamily: "'Noto Serif Thai', 'IBM Plex Sans Thai Looped', serif",
+                fontFamily: 'var(--font-heading)',
                 fontSize: 'clamp(2.3rem, 4.2vw, 4.3rem)',
                 textShadow: SHADOW,
               }}
@@ -485,7 +485,7 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
                       idx === 2 ? 'text-sky-300' : 'text-amber-400'
                     }`}
                     style={{
-                      fontFamily: "'Noto Serif Thai', serif",
+                      fontFamily: 'var(--font-heading)',
                       fontSize: 'clamp(2.8rem, 4.2vw, 4.6rem)',
                     }}
                   >
@@ -732,7 +732,7 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
             <h1
               className="font-black text-[#FFF6EA] leading-tight"
               style={{
-                fontFamily: "'Noto Serif Thai', 'IBM Plex Sans Thai Looped', serif",
+                fontFamily: 'var(--font-heading)',
                 fontSize: 'clamp(2.1rem, 3.8vw, 4rem)',
               }}
             >
@@ -752,7 +752,7 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
           <div
             className="flex flex-wrap items-center gap-x-4 gap-y-1 font-black leading-tight"
             style={{
-              fontFamily: "'Noto Serif Thai', 'IBM Plex Sans Thai Looped', serif",
+              fontFamily: 'var(--font-heading)',
               fontSize: 'clamp(1.8rem, 3.2vw, 3.4rem)',
             }}
           >
@@ -1073,7 +1073,7 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
               />
               <h2
                 className="text-4xl md:text-6xl font-black text-[#FFF6EA]"
-                style={{ fontFamily: "'Noto Serif Thai', 'IBM Plex Sans Thai Looped', serif", textShadow: SHADOW }}
+                style={{ fontFamily: 'var(--font-heading)', textShadow: SHADOW }}
               >
                 {getDisplayTeamLabel(teams[lms.winnerTeamId], lms.winnerTeamId)}
               </h2>

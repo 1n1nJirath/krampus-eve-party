@@ -259,7 +259,7 @@ export const Game23ChairsDisplay: React.FC<Game23ChairsDisplayProps> = ({
           <div
             className="font-bold tracking-wide text-[#F6C76A]"
             style={{
-              fontFamily: "'Noto Serif Thai', 'IBM Plex Sans Thai Looped', serif",
+              fontFamily: 'var(--font-heading)',
               fontSize: 'clamp(1.15rem, 1.95vw, 2.55rem)',
               lineHeight: 1.25,
             }}
@@ -357,7 +357,7 @@ export const Game23ChairsDisplay: React.FC<Game23ChairsDisplayProps> = ({
               <h1
                 className={`font-bold text-[#F8F1E3] leading-[1.3] max-w-[92%] ${questionFontClass}`}
                 style={{
-                  fontFamily: "'Noto Serif Thai', 'IBM Plex Sans Thai Looped', serif",
+                  fontFamily: 'var(--font-heading)',
                   textShadow: '0 0 22px rgba(255,230,190,0.32), 0 3px 10px rgba(0,0,0,0.9)',
                 }}
               >
