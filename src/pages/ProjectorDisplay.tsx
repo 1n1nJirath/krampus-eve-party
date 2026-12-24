@@ -1,8 +1,7 @@
-import { FINALE, getRoom4Label } from '../logic/stageNames';
+import { getRoom4Label } from '../logic/stageNames';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import confetti from 'canvas-confetti';
 import {
-  Crown,
   Skull,
   Coins,
   Volume2,
@@ -34,7 +33,6 @@ import {
 } from '../data/initialData';
 import { getQuestionsForMode } from '../logic/questionModeLogic';
 import {
-  computeFinaleSharedRanking,
   computeSharedTeamsRanking,
   getDisplayTeamLabel,
   scoreGame13ChairAssignment,
@@ -45,7 +43,6 @@ import { STORY_SLIDES } from '../data/storySlides';
 import { ExtraTimeBanner } from '../components/ExtraTimeBanner';
 import { ElfAuctionDisplay } from '../components/ElfAuctionDisplay';
 import { ElfPowersDisplay } from '../components/ElfPowersDisplay';
-import { ELF_BLOCKED_HEART_TEXT, ELVES } from '../logic/elfAuction';
 import { CountdownTimer } from '../components/CountdownTimer';
 import {
   SnowPineForestFrame,
@@ -80,10 +77,9 @@ import {
   GreedTaxStage,
   SplitOrStealStage,
 } from '../components/display/GallowsVerdicts';
+import { FinaleStage, MoneyLedger } from '../components/display/NaughtyLedger';
 import { PoisonedWineTable } from '../components/PoisonedWineTable';
 import { AmidakujiBoard } from '../components/AmidakujiBoard';
-import { GAME4_ASSETS } from '../config/game4Assets';
-import { MANOR_ASSETS } from '../config/manorAssets';
 import { KRAMPUS_SPRITES, KrampusPose, resolveKrampusWithUrgency } from '../utils/krampusSprites';
 import { useScreenWakeLock } from '../utils/useScreenWakeLock';
 import { DisplayMode, GameStage, TeamId } from '../types/game';
@@ -1083,19 +1079,14 @@ export const ProjectorDisplay: React.FC = () => {
 
             if (isPart2) {
               return (
-                <div
-                  className="relative flex-1 min-h-0 w-full h-full overflow-hidden flex flex-col justify-between gap-2 px-4 py-2"
-                  style={{ textShadow: '0 4px 16px rgba(0,0,0,0.88)' }}
-                >
-                  <Game4Part2StaircaseDisplay
-                    round={round}
-                    lms={lms}
-                    teams={teams}
-                    question={p2Q}
-                    submissions={state.submissions}
-                    getAuthoritativeNow={getAuthoritativeNow}
-                  />
-                </div>
+                <Game4Part2StaircaseDisplay
+                  round={round}
+                  lms={lms}
+                  teams={teams}
+                  question={p2Q}
+                  submissions={state.submissions}
+                  getAuthoritativeNow={getAuthoritativeNow}
+                />
               );
             }
 
@@ -1888,334 +1879,15 @@ export const ProjectorDisplay: React.FC = () => {
       </footer>
       )}
 
-      {/* ============================================================
-          4A. SIMPLIFIED FINAL LEADERBOARD (END OF GAME 4 / FINALE)
-              Displays ONLY the final ranking order (1st, 2nd, 3rd, 4th)
-              with shared competition ranks and team names/avatars.
-      ============================================================ */}
-      {/* ============================================================
-          4A. GRAND CHAMPION FINALE — SEQUENTIAL #4 -> #3 -> #2 GTA WASTED -> #1 CROWNING
-      ============================================================ */}
-      {round.gameStage === 'FINALE' &&
-        (() => {
-          const finaleRanked = computeFinaleSharedRanking(state);
-          const revealStep = Math.max(0, Math.min(4, round.finaleRevealStep ?? 0));
-          // Order of elimination: index 3 (#4) at step>=1, index 2 (#3) at step>=2, index 1 (#2) at step>=3, index 0 (#1) crowned at step>=4
-          const isEliminatedAtStep = (rankIdx: number) => {
-            if (rankIdx === 3) return revealStep >= 1;
-            if (rankIdx === 2) return revealStep >= 2;
-            if (rankIdx === 1) return revealStep >= 3;
-            return false;
-          };
-          const champion = finaleRanked[0];
-          const champSlot = champion ? ((Math.max(1, champion.team.number) - 1) % 4) + 1 : 1;
-          const champStep = champion
-            ? round.lastMan?.teamStates?.[champion.team.id]?.step ?? null
-            : null;
-          const champMembers = champion?.team.members?.map((m) => m.name).filter(Boolean) || [];
+      {round.gameStage === 'FINALE' && <FinaleStage state={state} />}
 
-          return (
-            <div
-              className="fixed inset-0 z-40 w-screen h-screen max-w-[1920px] max-h-[1080px] mx-auto overflow-hidden flex flex-col justify-between px-8 py-5 bg-[#120D0D] text-[#FFF6EA] select-none"
-              style={{ fontFamily: "'IBM Plex Sans Thai Looped', sans-serif" }}
-            >
-              <style>{`
-                @keyframes g4-wasted-slam {
-                  0% { opacity: 0; transform: scale(1.65) rotate(-14deg); }
-                  70% { opacity: 1; transform: scale(0.95) rotate(-10deg); }
-                  100% { opacity: 1; transform: scale(1) rotate(-10deg); }
-                }
-                .g4-wasted-slam {
-                  animation: g4-wasted-slam 480ms cubic-bezier(0.22, 1, 0.36, 1) both;
-                }
-                @keyframes g4-crown-descend {
-                  0% { opacity: 0; transform: translateY(-60px) scale(1.4); }
-                  100% { opacity: 1; transform: translateY(0px) scale(1); }
-                }
-                .g4-crown-descend {
-                  animation: g4-crown-descend 700ms cubic-bezier(0.22, 1, 0.36, 1) both;
-                }
-              `}</style>
-
-              <img
-                src={MANOR_ASSETS.backgrounds.game4Stairs}
-                alt=""
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-0 w-full h-full object-cover opacity-35"
-              />
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-0 transition-all duration-700"
-                style={{
-                  background:
-                    revealStep >= 4
-                      ? 'radial-gradient(ellipse 70% 60% at 50% 38%, rgba(246,199,106,0.34) 0%, rgba(16,185,129,0.16) 38%, rgba(12,8,12,0.92) 72%, rgba(8,5,8,0.98) 100%)'
-                      : 'radial-gradient(ellipse 65% 55% at 50% 34%, rgba(246,199,106,0.18) 0%, rgba(18,13,13,0.9) 65%, rgba(8,5,8,0.98) 100%)',
-                }}
-              />
-
-              {/* Top Banner */}
-              <header
-                className="relative z-10 text-center shrink-0 space-y-1"
-                style={{ textShadow: '0 4px 16px rgba(0,0,0,0.95)' }}
-              >
-                <div className="text-xs md:text-base font-black text-[#F6C76A] tracking-[0.25em] uppercase">
-                  {FINALE}
-                </div>
-                <h2
-                  className="text-3xl md:text-5xl font-black text-[#FFF6EA]"
-                  style={{ fontFamily: 'var(--font-heading)' }}
-                >
-                  {revealStep >= 4
-                    ? 'ก็ได้... บัลลังก์นี้เป็นของพวกเจ้า'
-                    : revealStep === 3
-                    ? 'เหลืออยู่ทีมเดียวแล้วสิ...'
-                    : 'ใครดื้อที่สุด ข้าจดไว้หมดแล้ว~'}
-                </h2>
-              </header>
-
-              {/* STEP 4: EPIC #1 GRAND CHAMPION HERO STAGE */}
-              {revealStep >= 4 && champion ? (
-                <section className="relative z-10 flex-1 min-h-0 flex flex-col items-center justify-center text-center gap-2.5">
-                  <div className="relative flex flex-col items-center">
-                    <span className="g4-crown-descend text-5xl md:text-6xl -mb-2 drop-shadow-[0_0_26px_rgba(246,199,106,0.98)]">
-                      👑
-                    </span>
-                    <img
-                      src={`/art/char-${champSlot}.png`}
-                      alt={champion.team.name}
-                      className="h-44 md:h-52 xl:h-60 w-auto object-contain drop-shadow-[0_0_48px_rgba(246,199,106,0.92)]"
-                    />
-                  </div>
-                  <div className="px-6 py-1 rounded-full bg-gradient-to-r from-[#F6C76A] via-amber-300 to-emerald-300 text-[#120D0D] font-black text-sm md:text-lg tracking-widest uppercase shadow-xl">
-                    🏆 แชมป์คืนนี้
-                  </div>
-                  <div
-                    className="text-3xl md:text-5xl xl:text-6xl font-black text-[#FFF6EA] whitespace-normal max-w-5xl leading-tight"
-                    style={{ textShadow: '0 4px 20px rgba(0,0,0,0.98)' }}
-                  >
-                    {champion.team.icon} {champion.team.name}
-                  </div>
-                  <div className="flex flex-wrap items-center justify-center gap-3 text-base md:text-xl font-black text-[#F6C76A]">
-                    <span>
-                      {champStep !== null && champStep >= 25
-                        ? '🪜 ปีนมาถึงขั้น 25 จนได้'
-                        : '🛡️ อึดกว่าทุกทีมในคฤหาสน์'}
-                    </span>
-                    {champion.team.coins > 0 && (
-                      <span className="text-emerald-300">
-                        · 💰 {champion.team.coins.toLocaleString()} ฿
-                      </span>
-                    )}
-                  </div>
-                  {(champion.team.elf || champion.team.subGm?.name || champMembers.length > 0) && (
-                    <div className="max-w-4xl flex flex-wrap items-center justify-center gap-2 pt-1">
-                      {(champion.team.elf || champion.team.subGm?.name) && (
-                        <span className="px-3.5 py-0.5 rounded-full bg-amber-500/25 border border-[#F6C76A] text-xs md:text-sm font-black text-[#F6C76A]">
-                          {champion.team.elf
-                            ? `🧝 ${ELVES[champion.team.elf].name}`
-                            : `🛡️ หัวหน้าทีม: ${champion.team.subGm?.name}`}
-                        </span>
-                      )}
-                      {champMembers.map((name, i) => (
-                        <span
-                          key={i}
-                          className="px-3 py-0.5 rounded-full bg-black/55 border border-[#F6C76A]/45 text-xs md:text-sm font-bold text-[#F3E8D2]"
-                        >
-                          {name}
-                        </span>
-                      ))}
-                    </div>
-                  )}
-                </section>
-              ) : (
-                /* STEPS 0..3: 4-TEAM SEQUENTIAL ELIMINATION LINEUP (#4 -> #3 -> #2 WASTED) */
-                <section className="relative z-10 flex-1 min-h-0 grid grid-cols-4 gap-5 max-w-7xl w-full mx-auto items-center">
-                  {/* Seated by team number: standing in ranked order would give the winner away */}
-                  {[...finaleRanked]
-                    .map((entry, idx) => ({ ...entry, idx }))
-                    .sort((a, b) => a.team.number - b.team.number)
-                    .map(({ team, rank, idx }) => {
-                    const slot = ((Math.max(1, team.number) - 1) % 4) + 1;
-                    const wasted = isEliminatedAtStep(idx);
-                    const isSpotlight =
-                      (revealStep === 1 && idx === 3) ||
-                      (revealStep === 2 && idx === 2) ||
-                      (revealStep === 3 && idx === 1);
-                    return (
-                      <div
-                        key={team.id}
-                        className={`relative rounded-3xl border-2 p-5 flex flex-col items-center text-center gap-2 transition-all duration-700 ${
-                          wasted
-                            ? 'bg-black/65 border-rose-800/60 grayscale contrast-125 opacity-60 scale-95'
-                            : isSpotlight
-                            ? 'bg-rose-950/60 border-rose-400 scale-105 shadow-[0_0_40px_rgba(244,63,94,0.6)]'
-                            : 'bg-[#1A1018]/80 border-[#C89D54]/60 shadow-[0_0_30px_rgba(246,199,106,0.2)]'
-                        }`}
-                      >
-                        <div className="relative flex items-center justify-center w-full py-2">
-                          <img
-                            src={`/art/char-${slot}.png`}
-                            alt={team.name}
-                            className={`h-36 md:h-44 w-auto object-contain transition-all duration-700 ${
-                              wasted ? 'brightness-75' : 'mn-bob'
-                            }`}
-                          />
-                          {wasted && (
-                            <div className="g4-wasted-slam pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2 bg-black/85 border-y-2 border-rose-600 py-1.5 flex items-center justify-center shadow-2xl">
-                              <span
-                                className="font-black text-3xl md:text-4xl tracking-[0.2em] text-[#DC2626] uppercase"
-                                style={{
-                                  WebkitTextStroke: '1.5px #000',
-                                  textShadow: '0 4px 12px rgba(0,0,0,0.98)',
-                                }}
-                              >
-                                WASTED
-                              </span>
-                            </div>
-                          )}
-                        </div>
-                        <div className="text-sm md:text-base font-black text-[#F6C76A]">
-                          {wasted ? `อันดับ ${rank}` : '❓ ลุ้นไปก่อนนะ~'}
-                        </div>
-                        <div className="text-lg md:text-2xl font-black text-[#FFF6EA] leading-snug">
-                          {team.icon} {team.name}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </section>
-              )}
-
-              {/* Bottom WASTED Strip on Step 4 (Ranks #2, #3, #4) */}
-              {revealStep >= 4 && (
-                <section className="relative z-10 shrink-0 grid grid-cols-3 gap-6 max-w-5xl w-full mx-auto items-end pt-2">
-                  {finaleRanked.slice(1, 4).map(({ team, rank }) => {
-                    const slot = ((Math.max(1, team.number) - 1) % 4) + 1;
-                    return (
-                      <div key={team.id} className="relative flex flex-col items-center text-center gap-1 opacity-70">
-                        <div className="relative flex items-center justify-center w-full">
-                          <img
-                            src={`/art/char-${slot}.png`}
-                            alt={team.name}
-                            className="h-24 md:h-28 w-auto object-contain grayscale contrast-125 brightness-[0.65]"
-                          />
-                          <div className="g4-wasted-slam pointer-events-none absolute inset-x-4 top-1/2 -translate-y-1/2 bg-black/80 py-0.5 flex items-center justify-center">
-                            <span
-                              className="font-black text-2xl md:text-3xl tracking-[0.18em] text-[#DC2626] uppercase"
-                              style={{ WebkitTextStroke: '1px #000' }}
-                            >
-                              WASTED
-                            </span>
-                          </div>
-                        </div>
-                        <div className="text-xs font-black text-slate-400">อันดับ {rank}</div>
-                        <div className="text-sm md:text-base font-black text-[#E6D8C6] truncate max-w-full">
-                          {team.icon} {team.name}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </section>
-              )}
-            </div>
-          );
-        })()}
-
-      {/* ============================================================
-          4B. CUMULATIVE SCOREBOARD POPUP / MODAL (BETWEEN MAIN GAMES)
-              Triggered automatically when Game 1, 2, or 3 returns to Lobby.
-      ============================================================ */}
+      {/* Opens by itself when game 1, 2 or 3 ends */}
       {showLeaderboardOverlay && round.gameStage !== 'FINALE' && (
-        <div className="fixed inset-0 z-40 bg-black/92 backdrop-blur-xl flex flex-col items-center justify-center p-6 overflow-y-auto">
-          <div className="max-w-5xl w-full rounded-3xl bg-gradient-to-b from-slate-900 via-slate-950 to-black border-4 border-amber-400 shadow-[0_0_80px_rgba(234,179,8,0.35)] p-8">
-            <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-5 mb-6">
-              <div>
-                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400/50 text-amber-300 text-xs font-extrabold uppercase tracking-widest mb-2">
-                  <Crown className="w-4 h-4" /> บัญชีเงินของพวกเจ้า
-                </div>
-                <h2 className="text-3xl md:text-5xl font-black text-white">
-                  {state.isEndOfGameLeaderboard
-                    ? 'รอดมาได้อีกห้อง ไหนดูซิ เหลือเงินกันเท่าไหร่~'
-                    : 'ตอนนี้ใครรวยสุดน้า~'}
-                </h2>
-              </div>
-              <button
-                type="button"
-                onClick={closeLeaderboardAndReturnToMap}
-                className="px-6 py-3 rounded-2xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-base md:text-lg border-2 border-white shadow-lg cursor-pointer transition active:scale-95"
-              >
-                {state.isEndOfGameLeaderboard
-                  ? 'ไปห้องต่อไป~'
-                  : 'ปิดบัญชี'}
-              </button>
-            </div>
-
-            <div className="space-y-4">
-              {rankedTeams.map(({ team, rank, rankLabel, isNiceLeader, isNaughty }) => {
-                const isFirst = rank === 1;
-
-                return (
-                  <div
-                    key={team.id}
-                    className={`flex flex-col sm:flex-row items-center justify-between gap-4 p-5 rounded-2xl border-2 transition-all ${
-                      isFirst
-                        ? 'bg-gradient-to-r from-amber-950/90 via-emerald-950/70 to-slate-900 border-amber-400 shadow-[0_0_35px_rgba(234,179,8,0.35)] scale-[1.01]'
-                        : isNaughty
-                        ? 'bg-gradient-to-r from-red-950/80 to-slate-900 border-red-600/80'
-                        : 'bg-slate-900/90 border-slate-700'
-                    }`}
-                  >
-                    <div className="flex items-center gap-5">
-                      <div
-                        className={`px-3 min-w-[3.5rem] h-14 rounded-2xl font-mono font-black text-xl flex items-center justify-center border-2 whitespace-nowrap ${
-                          isFirst
-                            ? 'bg-amber-400 text-slate-950 border-white'
-                            : isNaughty
-                            ? 'bg-red-600 text-white border-red-300'
-                            : 'bg-slate-800 text-slate-200 border-slate-600'
-                        }`}
-                      >
-                        {rankLabel}
-                      </div>
-                      <TeamSouthParkAvatar slotNumber={team.number} className="w-14 h-14 shrink-0" />
-                      <span className="text-4xl">{team.icon}</span>
-                      <div>
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-2xl md:text-3xl font-black text-white">
-                            {team.name}
-                          </span>
-                          {isNiceLeader && (
-                            <span className="text-xs font-extrabold uppercase px-2 py-0.5 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
-                              🌟 เด็กดี
-                            </span>
-                          )}
-                          {isNaughty && (
-                            <span className="text-xs font-extrabold uppercase px-2 py-0.5 rounded-lg bg-red-600/30 text-red-200 border border-red-500/50">
-                              👹 เด็กดื้อ
-                            </span>
-                          )}
-                        </div>
-                        <div className="text-sm text-slate-300 mt-1">
-                          Team {team.number}
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="text-right font-mono">
-                      <div className="text-4xl md:text-5xl font-black text-amber-300">
-                        {team.coins.toLocaleString()} <span className="text-2xl">฿</span>
-                      </div>
-                      <div className="text-xs text-amber-400/80 uppercase tracking-wider">
-                        เงินติดตัว
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        </div>
+        <MoneyLedger
+          rankedTeams={rankedTeams}
+          isEndOfGame={Boolean(state.isEndOfGameLeaderboard)}
+          onClose={closeLeaderboardAndReturnToMap}
+        />
       )}
 
       {/* Dramatic Saboteur / Prankster Pop-Up ("ทีมที่แกล้งเด้งใหญ่ๆ") */}
