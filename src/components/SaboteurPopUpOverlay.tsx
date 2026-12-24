@@ -26,7 +26,7 @@ function getTeamCharSrc(teamNumber: number): string {
 
 /**
  * Dramatic Center-Stage Saboteur / Prankster Pop-Up ("ทีมที่แกล้งเด้งใหญ่ๆ")
- * Watches Game 3 Clock Blackout, Game 2 Trap attacks, and Game 4 Curses / Misery Pulls
+ * Watches Game 2 Trap attacks, and Game 4 Curses / Misery Pulls
  * without adding extra fields to the < 3KB STATE_SYNC payload.
  */
 export const SaboteurPopUpOverlay: React.FC<{ state: KrampusGameState }> = ({ state }) => {
@@ -53,40 +53,7 @@ export const SaboteurPopUpOverlay: React.FC<{ state: KrampusGameState }> = ({ st
     };
   }, []);
 
-  // 1. Game 3 Clock Blackout Sabotage
-  useEffect(() => {
-    const tf = round.toyFactory;
-    if (
-      round.gameStage === 'QUIXORT' &&
-      tf &&
-      tf.lastBlackoutTeamId &&
-      typeof tf.blackoutEndAt === 'number' &&
-      Date.now() < tf.blackoutEndAt
-    ) {
-      const tid = tf.lastBlackoutTeamId;
-      const isKrampus = tid === 'KRAMPUS';
-      triggerPopup({
-        key: `g3-blackout:${round.id}:${tf.roundIndex}:${tid}:${tf.blackoutEndAt}`,
-        teamId: tid,
-        headline: isKrampus
-          ? '😈 ข้าดับไฟเองก็ได้!'
-          : `😈 ${getDisplayTeamLabel(teams[tid], tid)} ดับไฟนาฬิกา!`,
-        subline: isKrampus
-          ? 'มัวแต่เรียงกันหมด ไม่มีใครดับไฟเลยรึ งั้นก็มืดไปเลย~'
-          : 'มืดแล้ว ฮ่าๆ เวลาเหลือเท่าไหร่ ข้าไม่บอกหรอก~',
-        accentColor: isKrampus ? '#F6C76A' : TEAM_COLORS[tid],
-      });
-    }
-  }, [
-    round.gameStage,
-    round.id,
-    round.toyFactory?.roundIndex,
-    round.toyFactory?.lastBlackoutTeamId,
-    round.toyFactory?.blackoutEndAt,
-    teams,
-  ]);
-
-  // 2. Game 2 Trap Attack & Game 4 Curse / Sabotage Alerts
+  // Game 2 Trap Attack & Game 4 Curse / Sabotage Alerts
   useEffect(() => {
     if (!krampusAlertMessage) return;
     const msg = krampusAlertMessage;
