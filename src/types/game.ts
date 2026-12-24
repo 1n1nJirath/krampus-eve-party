@@ -604,6 +604,10 @@ export interface RoundConfig {
   isDemoOpen?: boolean;
   /** Game 2.2: Timestamp/nonce when the current Brutal Event was drawn (triggers 3x3 Roulette animation on /display) */
   chronoEventDrawnAt?: number;
+  /** Game 2.2: Set while the event reel spins freely, until the Host stops it */
+  chronoEventSpinStartedAt?: number | null;
+  /** Game 2.2: How long the reel takes to land after `chronoEventDrawnAt` */
+  chronoEventSettleMs?: number;
   chronoFastFingerClaims?: Record<string, TeamId>;
   toyFactory?: ToyFactoryState;
   lastMan?: LastManStandingState;

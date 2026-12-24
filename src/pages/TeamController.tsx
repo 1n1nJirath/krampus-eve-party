@@ -283,7 +283,7 @@ export const TeamController: React.FC = () => {
     const elapsed = Date.now() - round.chronoEventDrawnAt;
     const waitMs = Math.max(
       0,
-      CHRONO_EVENT_SPIN_MS + CHRONO_EVENT_EXPLAIN_DELAY_MS - elapsed
+      (round.chronoEventSettleMs ?? CHRONO_EVENT_SPIN_MS) + CHRONO_EVENT_EXPLAIN_DELAY_MS - elapsed
     );
     if (waitMs === 0) {
       setRevealedBrutalEventKey(brutalEventPopupKey);
@@ -293,7 +293,7 @@ export const TeamController: React.FC = () => {
       setRevealedBrutalEventKey(brutalEventPopupKey);
     }, waitMs);
     return () => clearTimeout(timer);
-  }, [brutalEventPopupKey, round.chronoEventDrawnAt]);
+  }, [brutalEventPopupKey, round.chronoEventDrawnAt, round.chronoEventSettleMs]);
 
   const popupBrutalEvent = brutalEventPopupKey
     ? getChronoBrutalEventMeta(round.chronoActiveEvent)
@@ -2505,7 +2505,9 @@ export const TeamController: React.FC = () => {
                     <>
                       <div className="text-5xl animate-pulse">🔮</div>
                       <h3 className="text-2xl font-black text-[#F6C76A]">
-                        {activeBrutalEvent ? 'ข้าจับได้อะไรนะ? ดูจอใหญ่!' : 'ข้าจะจับฉลากละนะ~'}
+                        {activeBrutalEvent || round.chronoEventSpinStartedAt
+                          ? 'ข้าจับได้อะไรนะ? ดูจอใหญ่!'
+                          : 'ข้าจะจับฉลากละนะ~'}
                       </h3>
                       <p className="text-sm font-bold text-[#F3E8D2] bg-black/50 border border-[#C89D54]/50 rounded-2xl p-4">
                         {activeBrutalEvent

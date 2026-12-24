@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CHRONO_GACHA_EFFECTS } from '../logic/chronoLogic';
-import { getWheelPose, spinEase } from '../logic/spinMotion';
+import { getReelStop, getWheelPose, spinEase } from '../logic/spinMotion';
 
 const FROM = { rot: 200, arrow: 60 };
 const TARGET = 5 * 360 + 135;
@@ -43,4 +43,34 @@ describe('2.2 spin motion', () => {
       }
     }
   );
+});
+
+describe('2.2 event reel stop', () => {
+  const CYCLE = 896;
+  const SPEED = 0.9;
+  const DURATION = 3500;
+
+  it('lands on the drawn event from any position without a jerk', () => {
+    for (let from = 0; from < CYCLE * 1.5; from += 37) {
+      for (let row = 0; row < 8; row++) {
+        const target = (row - 1) * 112;
+        const { end, at } = getReelStop(from, target, CYCLE, SPEED, DURATION);
+        expect((end - target) % CYCLE).toBe(0);
+        expect(at(0)).toBeCloseTo(from);
+        expect(at(1)).toBeCloseTo(end);
+        // The strip shows 5 cycles, and the window is 3 rows tall.
+        expect(end + 3 * 112).toBeLessThanOrEqual(5 * CYCLE);
+        // Picks up at the free-spin speed, then only ever slows down.
+        const frame = 16 / DURATION;
+        let prev = at(frame) - at(0);
+        expect(Math.abs(prev / 16 - SPEED)).toBeLessThan(0.03);
+        for (let t = frame * 2; t < 1; t += frame) {
+          const step = at(t) - at(t - frame);
+          expect(step).toBeGreaterThanOrEqual(0);
+          expect(step).toBeLessThanOrEqual(prev + 1e-6);
+          prev = step;
+        }
+      }
+    }
+  });
 });

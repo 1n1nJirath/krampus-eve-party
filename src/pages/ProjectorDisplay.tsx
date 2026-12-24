@@ -2415,6 +2415,8 @@ export const ProjectorDisplay: React.FC = () => {
               <ChronoBrutalEventSlotMachine
                 activeEventId={round.chronoActiveEvent}
                 drawnAt={round.chronoEventDrawnAt}
+                spinStartedAt={round.chronoEventSpinStartedAt}
+                settleMs={round.chronoEventSettleMs}
                 eventLogs={round.chronoEventLogs}
                 displayMode={effectiveDisplayMode}
                 round={round}
