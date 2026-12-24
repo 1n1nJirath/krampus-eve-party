@@ -48,6 +48,7 @@ export const Game23ChairsDisplay: React.FC<Game23ChairsDisplayProps> = ({
   const isRevealed = round.status === 'REVEALED';
   const isActive = round.status === 'ACTIVE';
   const questionNumber = extractQuestionNumber(round);
+  const unit = getChronoShortUnit(round);
 
   const minY = round.yearMin ?? (round.yearUnit === 'BE' ? 2533 : 1990);
   const maxY = round.yearMax ?? minY + 9;
@@ -138,7 +139,7 @@ export const Game23ChairsDisplay: React.FC<Game23ChairsDisplayProps> = ({
     secondsLeft > 0 &&
     secondsLeft <= URGENT_THRESHOLD_SEC;
 
-  const questionText = round.questionText || round.title || 'ทายปีเหตุการณ์ประวัติศาสตร์';
+  const questionText = round.questionText || round.title || 'เรื่องนี้เกิดปีไหนนะ?';
   const questionFontClass =
     questionText.length > 65
       ? 'text-[clamp(1.8rem,2.85vw,3.1rem)]'
@@ -147,10 +148,16 @@ export const Game23ChairsDisplay: React.FC<Game23ChairsDisplayProps> = ({
       : 'text-[clamp(2.5rem,3.85vw,4.15rem)]';
 
   const krampusSpeech = isRevealed
-    ? 'ใครนั่งผิดเก้าอี้โดนหักเงิน!'
+    ? 'นั่งผิดตัว ข้าเก็บเงินนะ~'
+    : isUrgent
+    ? 'เร็วเข้า! ใกล้หมดเวลาแล้ว~'
     : isActive
-    ? 'เร็วเข้า! เหลือเวลาอีกนิดเดียว!'
-    : 'เตรียมตัววิ่ง!';
+    ? 'วิ่งสิ วิ่ง! ข้านับอยู่นะ~'
+    : isChoicesRevealed
+    ? 'เล็งตัวไหนไว้ล่ะ~'
+    : isQuestionRevealed
+    ? 'อย่าเพิ่งวิ่งนะ~'
+    : 'ยืดขาไว้เลย~';
 
   return (
     <div
@@ -256,14 +263,14 @@ export const Game23ChairsDisplay: React.FC<Game23ChairsDisplayProps> = ({
               lineHeight: 1.25,
             }}
           >
-            ห้อง 2 · โรงหนังย้อนเวลา · พาร์ทที่ 3 · ข้อที่ {questionNumber}
+            ห้อง 2 · โรงหนังย้อนเวลา · รอบเก้าอี้ ข้อ {questionNumber}
           </div>
           <div
             className="font-semibold text-[#F3E8D2]"
             style={{ fontSize: 'clamp(0.9rem, 1.25vw, 1.65rem)', lineHeight: 1.35 }}
           >
-            ตรงเป๊ะ <span className="text-[#F6C76A] font-extrabold">+1,000 ฿</span> · ห่าง ≤2 {getChronoShortUnit(round)}{' '}
-            <span className="text-[#F6C76A] font-extrabold">+400 ฿</span> · ยิ่งห่างยิ่งโดนหัก
+            ตรงเป๊ะ <span className="text-[#F6C76A] font-extrabold">ได้ 1,000 ฿</span> · พลาดไม่เกิน 2 {unit}{' '}
+            <span className="text-[#F6C76A] font-extrabold">ได้ 400 ฿</span> · ยิ่งมั่วยิ่งเสียเยอะ
           </div>
         </div>
 
@@ -382,7 +389,7 @@ export const Game23ChairsDisplay: React.FC<Game23ChairsDisplayProps> = ({
                 borderLeft: '4px solid #F6C76A',
               }}
             >
-              ⬅ ซ้ายสุด ({minY})
+              ⬅ ซ้ายสุด {minY}
             </div>
             <div
               className="inline-flex items-center px-4 py-1 rounded-l-full rounded-r-md font-black text-sm md:text-base text-[#FFE28A] shadow-lg"
@@ -391,7 +398,7 @@ export const Game23ChairsDisplay: React.FC<Game23ChairsDisplayProps> = ({
                 borderRight: '4px solid #F6C76A',
               }}
             >
-              ขวาสุด ({lastSeatYear}) ➡
+              ขวาสุด {lastSeatYear} ➡
             </div>
           </div>
         )}
@@ -476,7 +483,7 @@ export const Game23ChairsDisplay: React.FC<Game23ChairsDisplayProps> = ({
                     {seatedTeamIds.map((tid) => {
                       const team = teams[tid];
                       const deltaText =
-                        delta > 0 ? `+${delta.toLocaleString()} ฿` : `${delta.toLocaleString()} ฿`;
+                        `${delta > 0 ? 'ได้' : 'เสีย'} ${Math.abs(delta).toLocaleString()} ฿`;
                       return (
                         <div
                           key={tid}
@@ -497,7 +504,7 @@ export const Game23ChairsDisplay: React.FC<Game23ChairsDisplayProps> = ({
                                 : 'bg-rose-600 text-white border border-rose-300'
                             }`}
                           >
-                            {getDisplayTeamLabel(team, tid)} · {deltaText}
+                            {getDisplayTeamLabel(team, tid)} {deltaText}
                           </div>
                           <img
                             src={getTeamCharSrc(team, tid)}
@@ -574,7 +581,7 @@ export const Game23ChairsDisplay: React.FC<Game23ChairsDisplayProps> = ({
                     {isExact ? (
                       <span className="text-[#FFE28A]">★ ตรงเป๊ะ</span>
                     ) : isClose ? (
-                      <span className="text-[#FDE68A]">±{diff} ปี</span>
+                      <span className="text-[#FDE68A]">พลาด {diff} {unit}</span>
                     ) : (
                       <span className="text-[#C89D54]/50">·</span>
                     )}

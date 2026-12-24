@@ -6,6 +6,7 @@ import { createPortal } from 'react-dom';
 import { GothicWineChalice } from '../components/GothicWineChalice';
 import {
   CheckCircle2,
+  Clock,
   Delete,
   Lock,
   RefreshCw,
@@ -1621,6 +1622,8 @@ export const TeamController: React.FC = () => {
               round.chronoSubRound === 'CHRONO_SUB2_TRAP' &&
               (round.chronoPhase === 'TRAP_PLACEMENT' ||
                 round.chronoPhase === 'GAME2_2_TACTICAL_ALLOCATE');
+            const isChairResult =
+              round.gameStage === 'TIMEJINX' && round.chronoSubRound === 'CHRONO_SUB3_FAST_FINGER';
             const isZeroAllocationPray =
               isTacticalAllocateLock &&
               Number(mySubmission.value) === 0 &&
@@ -1659,12 +1662,20 @@ export const TeamController: React.FC = () => {
                     ? '🙏 สวดไปก็เท่านั้น... รอดูว่าใครจะปาใส่พวกเจ้า~'
                     : isTacticalAllocateLock
                     ? 'ลงมือแล้วสินะ~'
+                    : isChairResult
+                    ? roundDelta > 0
+                      ? 'นั่งแม่นนี่นา~'
+                      : 'วิ่งเร็วไป ลืมคิดสินะ~'
                     : `Team ${team.number} ตอบแล้ว!`}
                 </h2>
 
                 <div className="my-4 px-6 py-4 rounded-2xl bg-black/60 border border-white/10 w-full">
                   <div className="text-xs text-slate-300 mb-1">
-                    {isTacticalAllocateLock ? 'พวกเจ้าเลือก' : 'พวกเจ้าตอบว่า'}
+                    {isTacticalAllocateLock
+                      ? 'พวกเจ้าเลือก'
+                      : isChairResult
+                      ? 'พวกเจ้านั่งเลข'
+                      : 'พวกเจ้าตอบว่า'}
                   </div>
                   <div className="text-2xl md:text-3xl font-mono font-black text-amber-300">
                     {isZeroAllocationPray
@@ -1696,9 +1707,11 @@ export const TeamController: React.FC = () => {
                         ({mySubmission.secondaryValue})
                       </div>
                     )}
-                  <div className="text-xs font-mono text-slate-300 mt-2">
-                    ใช้เวลาไป {(mySubmission.elapsedMs / 1000).toFixed(1)} วินาที
-                  </div>
+                  {!isChairResult && (
+                    <div className="text-xs font-mono text-slate-300 mt-2">
+                      ใช้เวลาไป {(mySubmission.elapsedMs / 1000).toFixed(1)} วินาที
+                    </div>
+                  )}
                 </div>
 
                 <p className="text-xs text-slate-300">
@@ -2573,27 +2586,30 @@ export const TeamController: React.FC = () => {
                 /* Sub3 (Game 2.3): โหมดออฟไลน์เก้าอี้ดนตรี 10 ตัว (Read-Only Offline Screen across ACTIVE/LOCKED/REVEALED) */
                 <div className="flex-1 flex flex-col items-center justify-center rounded-3xl bg-gradient-to-b from-emerald-950/95 via-slate-900 to-slate-950 border-4 border-amber-400 p-6 text-center shadow-[0_0_40px_rgba(245,158,11,0.3)] gap-5 my-2">
                   <div className="text-6xl animate-bounce">🪑</div>
-                  <div className="px-4 py-1.5 rounded-full bg-amber-400 text-slate-950 font-mono font-black text-xs uppercase tracking-wider">
-                    GAME 2.3 • OFFLINE MUSICAL CHAIRS (10 CHAIRS)
+                  <div className="px-4 py-1.5 rounded-full bg-amber-400 text-slate-950 font-black text-xs">
+                    ห้อง 2 · รอบเก้าอี้
                   </div>
                   <div className="w-full rounded-2xl bg-black/70 border-2 border-white/20 p-5 space-y-2">
-                    <div className="text-xs font-bold text-amber-300 uppercase">
-                      คำถามประจำรอบนี้
-                    </div>
                     <h2 className="text-xl md:text-2xl font-black text-white leading-snug">
                       {round.questionText}
                     </h2>
                     <div className="pt-2">
-                      <span className="inline-block px-4 py-1.5 rounded-xl bg-amber-400/20 border-2 border-amber-400 font-mono font-black text-xl text-amber-300">
-                        {minY} — {maxY}
+                      <span className="inline-block px-4 py-1.5 rounded-xl bg-amber-400/20 border-2 border-amber-400 font-black text-xl text-amber-300">
+                        {minY} ถึง {maxY}
                       </span>
                     </div>
                   </div>
                   <div className="w-full rounded-2xl bg-emerald-500 text-slate-950 border-4 border-white px-5 py-4 font-black text-lg md:text-xl shadow-[0_0_30px_rgba(16,185,129,0.5)] leading-snug">
-                    🏃‍♂️ รอบออฟไลน์! ดูโจทย์แล้ววิ่งไปนั่งเก้าอี้หน้าห้องได้เลย
+                    {isRevealed
+                      ? '🪑 ใครนั่งถูกตัวบ้างน้า~'
+                      : round.status === 'LOCKED'
+                      ? '🪑 หมดเวลา! ห้ามลุกหนีนะ~'
+                      : '🏃‍♂️ วางมือถือ แล้ววิ่งเลย!'}
                   </div>
                   <p className="text-xs font-bold text-slate-300">
-                    ดูลำดับเก้าอี้ที่ 1 ถึง 10 เรียงซ้ายไปขวาบนหน้าจอใหญ่ (/display)
+                    {isRevealed
+                      ? 'เงยหน้าดูจอใหญ่ ข้าเฉลยแล้ว'
+                      : 'เก้าอี้หน้าห้องเรียงจากซ้ายไปขวาเหมือนบนจอใหญ่'}
                   </p>
                 </div>
               ) : !isRoundActive ? (

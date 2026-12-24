@@ -292,7 +292,7 @@ export const Game2ChronoWorkspace: React.FC<Game2ChronoWorkspaceProps> = ({
                 onNextClick = revealChronoTacticalPhase;
               }
             } else if (currentPhase === 'PRE_TRAP_WARNING') {
-              nextLabel = '▶ เข้าสู่เฟสปาระเบิด 2.2.3 (เริ่มจับเวลา 25 วิ)';
+              nextLabel = '▶ เข้าสู่เฟสปาระเบิด 2.2.3 (เริ่มจับเวลา 60 วิ)';
               onNextClick = startChronoTacticalAllocatePhase;
             } else if (currentPhase === 'TRAP_PLACEMENT') {
               if (!isEventBeforePlacement && !round.chronoActiveEvent) {

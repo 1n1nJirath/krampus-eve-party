@@ -94,16 +94,16 @@ export function scoreChronoTeam(
 
   if (subRound === 'CHRONO_SUB3_FAST_FINGER') {
     if (diff === 0) {
-      return { diff, delta: 1000, label: '🎯 ตรงเป๊ะ! แจ็กพอต +1,000 ฿', netTraps: 0 };
+      return { diff, delta: 1000, label: '🎯 ตรงเป๊ะ! ได้ 1,000 ฿', netTraps: 0 };
     }
     if (diff <= 2) {
-      return { diff, delta: 400, label: `✨ ห่าง ${diff} ปี (+400 ฿)`, netTraps: 0 };
+      return { diff, delta: 400, label: `✨ พลาดไป ${diff} ได้ 400 ฿`, netTraps: 0 };
     }
     const penalty = Math.min(1000, diff * 100);
     return {
       diff,
       delta: -penalty,
-      label: `💥 ห่าง ${diff} ปี (-${penalty.toLocaleString()} ฿)`,
+      label: `💥 พลาดไป ${diff} เสีย ${penalty.toLocaleString()} ฿`,
       netTraps: 0,
     };
   }
@@ -466,8 +466,8 @@ export const DEFAULT_PRESETS: QuestionPreset[] = [
     unitLabel: '',
     yearMin: 1990,
     yearMax: 1999,
-    title: 'THE CHRONO CRUSH • ด่านย่อย 2.3 (ข้อ 1/3 • ทายปีเปิดตัว)',
-    subtitle: 'เก้าอี้หน้ากระดาน + แย่งกดปี Realtime (ตรงเป๊ะ +1,000 ฿ / ห่าง ≤2 ปี +400 ฿)',
+    title: 'ห้อง 2 · รอบเก้าอี้ ข้อ 1',
+    subtitle: 'ตรงเป๊ะได้ 1,000 ฿ พลาดไม่เกิน 2 ปีได้ 400 ฿ พลาดกว่านั้นเสียปีละ 100 ฿',
     questionText: 'เพลง "All I Want for Christmas Is You" ของ Mariah Carey เปิดตัวครั้งแรกในปี ค.ศ. ใด?',
     targetYear: 1994,
     yearPenaltyPerDiff: 100,
@@ -486,8 +486,8 @@ export const DEFAULT_PRESETS: QuestionPreset[] = [
     unitLabel: 'ปี',
     yearMin: 0,
     yearMax: 9,
-    title: 'THE CHRONO CRUSH • ด่านย่อย 2.3 (ข้อ 2/3 • ความต่างจำนวนปี)',
-    subtitle: 'เก้าอี้หน้ากระดาน + แย่งกดตัวเลข Realtime ช่วง 0–9 ปี (ตรงเป๊ะ +1,000 ฿ / ห่าง ≤2 ปี +400 ฿)',
+    title: 'ห้อง 2 · รอบเก้าอี้ ข้อ 2',
+    subtitle: 'ตรงเป๊ะได้ 1,000 ฿ พลาดไม่เกิน 2 ปีได้ 400 ฿ พลาดกว่านั้นเสียปีละ 100 ฿',
     questionText: 'ปีที่ปล่อยเพลงไวรัล "Gangnam Style - PSY" กับ ปีที่ก่อตั้ง "กังนัมคลินิก (Gangnam Clinic)" ในไทย ห่างกันกี่ปี?',
     targetYear: 2,
     yearPenaltyPerDiff: 100,
@@ -506,8 +506,8 @@ export const DEFAULT_PRESETS: QuestionPreset[] = [
     unitLabel: 'สาขา',
     yearMin: 38,
     yearMax: 47,
-    title: 'THE CHRONO CRUSH • ด่านย่อย 2.3 (ข้อ 3/3 • สถิติจำนวนสาขา)',
-    subtitle: 'เก้าอี้หน้ากระดาน + แย่งกดจำนวนสาขา Realtime ช่วง 38–47 สาขา (ตรงเป๊ะ +1,000 ฿ / ห่าง ≤2 สาขา +400 ฿)',
+    title: 'ห้อง 2 · รอบเก้าอี้ ข้อ 3',
+    subtitle: 'ตรงเป๊ะได้ 1,000 ฿ พลาดไม่เกิน 2 สาขาได้ 400 ฿ พลาดกว่านั้นเสียสาขาละ 100 ฿',
     questionText: 'ปัจจุบัน "กังนัมคลินิก (Gangnam Clinic)" มีสาขาเปิดให้บริการทั่วประเทศไทยทั้งหมดกี่สาขา?',
     targetYear: 44,
     yearPenaltyPerDiff: 100,

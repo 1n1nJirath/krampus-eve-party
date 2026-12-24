@@ -1712,16 +1712,16 @@ export function calculateSingleChronoChairDelta(
 ): { diff: number; delta: number; label: string } {
   const diff = Math.abs(year - correctYear);
   if (diff === 0) {
-    return { diff, delta: 1000, label: '🎯 ตรงเป๊ะ! (+1,000 ฿)' };
+    return { diff, delta: 1000, label: '🎯 ตรงเป๊ะ! ได้ 1,000 ฿' };
   }
   if (diff <= 2) {
-    return { diff, delta: 400, label: `✨ ห่าง ${diff} ปี (+400 ฿)` };
+    return { diff, delta: 400, label: `✨ พลาดไป ${diff} ได้ 400 ฿` };
   }
   const penalty = Math.min(1000, diff * 100);
   return {
     diff,
     delta: -penalty,
-    label: `💥 ห่าง ${diff} ปี (-${penalty.toLocaleString()} ฿)`,
+    label: `💥 พลาดไป ${diff} เสีย ${penalty.toLocaleString()} ฿`,
   };
 }
 
