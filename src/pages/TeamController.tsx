@@ -1,6 +1,10 @@
 import { FINALE, ROOM2_PART_NAMES, STAIRS_LABEL, getRoom4Label } from '../logic/stageNames';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { getPollMineTargetText, isPollMineWaitMode } from '../logic/pollMine';
+import {
+  getPollMineTargetText,
+  isPollMineTargetRank,
+  isPollMineWaitMode,
+} from '../logic/pollMine';
 import { FUNNY_TEAM_NAMES } from '../data/teamNames';
 import { findTeamUsingName, rollTeamName } from '../logic/teamName';
 import { createPortal } from 'react-dom';
@@ -1894,8 +1898,9 @@ export const TeamController: React.FC = () => {
                 <div className="grid grid-cols-1 gap-2.5">
                   {round.choices.slice(0, round.choiceCount).map((choice) => {
                     const isSelected = draftChoice === choice.key || confirmDoorKey === choice.key;
-                    const rank = choice.rank ?? round.choiceCount;
-                    const isSafe = rank >= safeMin && rank <= safeMax;
+                    // In 1.3 a door only stays open when it was the right one
+                    const isSafe =
+                      subRound === 'SUB3_POLARITY' || isPollMineTargetRank(choice.rank ?? 0, subRound);
                     const pickedInBatch =
                       !choice.isOpened && (round.doorRevealMode || 'instant') === 'after_all'
                         ? (round.snakeDraftPicks || []).find((p) => p.doorKey === choice.key)
@@ -1907,7 +1912,7 @@ export const TeamController: React.FC = () => {
                         label={choice.label}
                         logoUrl={choice.logoUrl}
                         isOpened={Boolean(choice.isOpened)}
-                        rank={isRevealed || subRound === 'SUB3_POLARITY' ? choice.rank : undefined}
+                        rank={choice.rank}
                         isSafe={isSafe}
                         isSelected={isSelected}
                         isPickedLocked={Boolean(pickedInBatch)}

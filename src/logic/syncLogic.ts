@@ -844,13 +844,10 @@ function choicesMatchPresetStatic(
 
 function sanitizeChoiceForSync(
   choice: ChoiceOption,
-  isRevealed: boolean,
-  hideRankWhenOpened: boolean = false
+  isRevealed: boolean
 ): ChoiceOption {
-  if (isRevealed) {
-    return choice;
-  }
-  if (choice.isOpened && !hideRankWhenOpened) {
+  // What is behind an opened door is on the big screen already
+  if (isRevealed || choice.isOpened) {
     return choice;
   }
   const { rank: _r, votes: _v, isCorrect: _c, isTrap: _t, ...publicChoice } = choice;
@@ -1127,15 +1124,8 @@ export function stripStaticDataForSync(state: KrampusGameState): CompactSyncStat
     delete compactRound.safeRankMax;
     delete compactRound.targetYear;
 
-    const hideOpenedRankInPollMineQ12 =
-      state.round.gameStage === 'POLL_MINE' &&
-      (state.round.eightDoorsSubRound === 'SUB1_SURVIVAL' ||
-        state.round.eightDoorsSubRound === 'SUB2_SNAKE_DRAFT');
-
     if (compactRound.choices) {
-      compactRound.choices = compactRound.choices.map((c) =>
-        sanitizeChoiceForSync(c, false, hideOpenedRankInPollMineQ12)
-      );
+      compactRound.choices = compactRound.choices.map((c) => sanitizeChoiceForSync(c, false));
     }
 
     if (compactRound.snakeDraftPicks) {
