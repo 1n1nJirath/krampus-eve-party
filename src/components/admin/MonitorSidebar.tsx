@@ -514,12 +514,12 @@ export const MonitorSidebar: React.FC = () => {
                 type="button"
                 onClick={() =>
                   tf.revealSlots.forEach((_, idx) =>
-                    judgeToyFactorySlot(idx, idx < 3 ? 'CORRECT' : 'WRONG')
+                    judgeToyFactorySlot(idx, idx < tf.revealSlots.length - 2 ? 'CORRECT' : 'WRONG')
                   )
                 }
                 className="py-1 rounded bg-amber-800/80 hover:bg-amber-700 text-amber-100 text-[10px] font-bold"
               >
-                ⚠️ ให้ผิด 2 ช่อง (3/5)
+                ⚠️ ให้ผิด 2 ช่อง ({tf.revealSlots.length - 2}/{tf.revealSlots.length})
               </button>
             </div>
           )}

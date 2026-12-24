@@ -3,6 +3,7 @@ import { EyeOff, Skull } from 'lucide-react';
 import { useGame } from '../../context/GameContext';
 import { getActiveTeamIds } from '../../data/initialData';
 import { getQuestionsForMode } from '../../logic/questionModeLogic';
+import { GREED_TAX_AFTER_ROUND } from '../../logic/lastManLogic';
 import { getDeathDiceReadiness, getPart2QuestionByIndex, getPart2Statements, cleanPart2ClueText } from '../../logic/game4';
 import { LastManMinigameId } from '../../types/game';
 import { SafeActionButton } from '../SafeActionButton';
@@ -37,6 +38,7 @@ export const Game4LmsWorkspace: React.FC<Game4LmsWorkspaceProps> = ({ onGoToFina
     revealLastManMinigame,
     openLastManAmidakujiSummary,
     advanceFromLastManMinigame,
+    collectLastManGreedTax,
     startLastManPart2Escape,
     openLastManPart2StaircasePreview,
     openLastManPart2Question,
@@ -280,6 +282,7 @@ export const Game4LmsWorkspace: React.FC<Game4LmsWorkspaceProps> = ({ onGoToFina
             const activeStep: 1 | 2 | 3 | 4 = isTriviaStandby
               ? 2
               : lms.phase === 'PART1_MINIGAME_REVEAL' ||
+                lms.phase === 'PART1_GREED_TAX' ||
                 (lms.phase === 'PART1_TRIVIA_REVEAL' && !lms.activeMinigame)
               ? 4
               : 3;
@@ -341,6 +344,8 @@ export const Game4LmsWorkspace: React.FC<Game4LmsWorkspaceProps> = ({ onGoToFina
               };
             })();
 
+            const isTaxNext =
+              lms.part1Round === GREED_TAX_AFTER_ROUND && lms.phase !== 'PART1_GREED_TAX';
             const step4Config =
               lms.part1Round < 5
                 ? {
@@ -367,7 +372,7 @@ export const Game4LmsWorkspace: React.FC<Game4LmsWorkspaceProps> = ({ onGoToFina
                     { id: 'MINIGAME_REVEAL', label: '6. เฉลยมินิเกม' },
                   ];
                   const curP1 =
-                    lms.phase === 'PART1_MINIGAME_REVEAL'
+                    lms.phase === 'PART1_MINIGAME_REVEAL' || lms.phase === 'PART1_GREED_TAX'
                       ? 'MINIGAME_REVEAL'
                       : lms.phase === 'PART1_MINIGAME'
                       ? 'MINIGAME'
@@ -435,14 +440,19 @@ export const Game4LmsWorkspace: React.FC<Game4LmsWorkspaceProps> = ({ onGoToFina
                     p1NextAction = openLastManAmidakujiSummary;
                   } else if (
                     lms.phase === 'PART1_MINIGAME_REVEAL' ||
+                    lms.phase === 'PART1_GREED_TAX' ||
                     (lms.phase === 'PART1_TRIVIA_REVEAL' && !lms.activeMinigame)
                   ) {
-                    p1NextLabel =
-                      lms.part1Round < 5
+                    p1NextLabel = isTaxNext
+                      ? '💸 เก็บภาษีคนรวย (ครึ่งของส่วนที่เกิน 1,000 ฿)'
+                      : lms.part1Round < 5
                         ? `▶ ไปรอบที่ ${lms.part1Round + 1}/5`
                         : '▶ เข้าสู่ช่วงที่ 2 (บันได 25 ขั้น)';
-                    p1NextAction =
-                      lms.part1Round < 5 ? advanceFromLastManMinigame : startLastManPart2Escape;
+                    p1NextAction = isTaxNext
+                      ? collectLastManGreedTax
+                      : lms.part1Round < 5
+                      ? advanceFromLastManMinigame
+                      : startLastManPart2Escape;
                   }
 
                   const livingTeams = active.filter((tid) => !lms.teamStates?.[tid]?.isGhost);

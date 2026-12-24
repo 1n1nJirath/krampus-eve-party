@@ -196,6 +196,7 @@ import {
   triggerKrampusDeathDiceRoll,
 } from '../logic/game4';
 import {
+  applyLmsGreedTax,
   applyLmsPart1TriviaReveal,
   applyLmsPart2Reveal,
   isLmsDareVoteTied,
@@ -1060,6 +1061,7 @@ interface GameContextValue {
   revealLastManMinigame: () => void;
   openLastManAmidakujiSummary: () => void;
   advanceFromLastManMinigame: () => void;
+  collectLastManGreedTax: () => void;
   triggerLastManFreezeWarning: () => void;
   startLastManPart2Escape: () => void;
   openLastManPart2StaircasePreview: () => void;
@@ -5605,6 +5607,16 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     });
   }, [commitState, getAuthoritativeNow]);
 
+  const collectLastManGreedTax = useCallback(() => {
+    if (!acquireActionLock('host:collectLastManGreedTax', 500)) return;
+    const now = getAuthoritativeNow();
+    soundFX.playCoinChange(false);
+    commitState((prev) => {
+      const next = structuredClone(prev);
+      return applyLmsGreedTax(next, now) ? next : prev;
+    });
+  }, [commitState, getAuthoritativeNow]);
+
   const triggerLastManFreezeWarning = useCallback(() => {
     soundFX.playCoinChange(false);
     commitState((prev) => ({
@@ -6851,6 +6863,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         revealLastManMinigame,
         openLastManAmidakujiSummary,
         advanceFromLastManMinigame,
+        collectLastManGreedTax,
         triggerLastManFreezeWarning,
         startLastManPart2Escape,
         openLastManPart2StaircasePreview,

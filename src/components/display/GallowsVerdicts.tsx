@@ -192,7 +192,11 @@ export const GreedTaxStage: React.FC<Omit<StageProps, 'activeTeams'>> = ({ lms, 
     <img src={KRAMPUS_SPRITES.gold} alt="" />
     <div className="gl-notice gl-tax">
       <h1>ภาษีคนงก</h1>
-      <p>ใครมีเงินเกิน 1,000 ฿ ข้าขอครึ่งหนึ่งนะ~</p>
+      <p>
+        ใครมีเงินเกิน 1,000 ฿
+        <br />
+        ส่วนที่เกิน ข้าขอครึ่งนึงนะ~
+      </p>
       {lms.greedTaxReport.length === 0 ? (
         <p>
           <em>ไม่มีใครเกินเลยเหรอ... รอดไปทุกแก๊ง</em>

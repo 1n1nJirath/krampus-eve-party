@@ -485,16 +485,21 @@ export function applyLmsPart1TriviaReveal(next: KrampusGameState, now: number): 
   return true;
 }
 
+/** Part 1 round after which Krampus taxes the rich, and the money he leaves alone. */
+export const GREED_TAX_AFTER_ROUND = 2;
+export const GREED_TAX_FREE_COINS = 1000;
+
+/** Takes half of what each team holds above 1,000 ฿, or a quarter with Elf Omsin. */
 export function applyLmsGreedTax(next: KrampusGameState, now: number): boolean {
   const lms = next.round.lastMan;
   if (!lms) return false;
   const report: Array<{ teamId: TeamId; before: number; after: number; lost: number; elfHelped?: boolean }> = [];
   TEAM_ORDER.forEach((tid) => {
     const before = next.teams[tid].coins;
-    if (before > 1000) {
+    if (before > GREED_TAX_FREE_COINS) {
       const elfHelped = hasElfPower(next.teams[tid], 'OMSIN', 4);
       if (elfHelped) markElfUsed(next.teams[tid], 4);
-      const lost = Math.floor(before / (elfHelped ? 4 : 2));
+      const lost = Math.floor((before - GREED_TAX_FREE_COINS) / (elfHelped ? 4 : 2));
       const after = before - lost;
       next.teams[tid].coins = after;
       report.push({ teamId: tid, before, after, lost, ...(elfHelped ? { elfHelped } : {}) });
@@ -502,8 +507,9 @@ export function applyLmsGreedTax(next: KrampusGameState, now: number): boolean {
   });
   lms.greedTaxReport = report;
   lms.phase = 'PART1_GREED_TAX';
-  next.round.title = 'ภาษีคนงกของ Krampus!';
-  next.round.subtitle = 'แก๊งที่มีเงินเกิน 1,000 ฿ ถูกหักเงินครึ่งหนึ่งทันที!';
+  next.round.title = 'ภาษีคนงก';
+  next.round.questionText = 'ใครมีเงินเกิน 1,000 ฿ ส่วนที่เกิน ข้าขอครึ่งนึงนะ~';
+  next.round.subtitle = '';
   pushLmsFeed(
     next,
     now,

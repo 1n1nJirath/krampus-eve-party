@@ -4907,12 +4907,24 @@ export const TeamController: React.FC = () => {
                     <RoomIcon name="scales" />
                     <h3 className="kp-h text-xl kp-hl">
                       {lms.phase === 'PART1_GREED_TAX'
-                        ? 'ใครมีเกิน 1,000 ฿ ข้าขอครึ่งนึงนะ~'
+                        ? 'ไหนดูซิ ใครตุนเงินไว้บ้าง~'
                         : lms.elfBlockedTeamId === selectedTeamId &&
                           lms.activeMinigame !== 'AMIDAKUJI'
                         ? ELF_BLOCKED_HEART_TEXT
                         : 'ใครรอด ใครเจ็บ ดูบนจอใหญ่~'}
                     </h3>
+                    {lms.phase === 'PART1_GREED_TAX' && (() => {
+                      const myTax = lms.greedTaxReport?.find((r) => r.teamId === selectedTeamId);
+                      return (
+                        <div
+                          className={`kp-inset px-4 py-2 text-base font-black ${myTax ? 'kp-bad' : 'kp-good'}`}
+                        >
+                          {myTax
+                            ? `ข้าเก็บไป ${myTax.lost.toLocaleString()} ฿${myTax.elfHelped ? ' เอลฟ์ออมสินช่วยลดให้ครึ่งนึงแล้ว' : ''}`
+                            : 'เงินไม่เกิน รอดตัวไปนะ~'}
+                        </div>
+                      );
+                    })()}
                   </div>
                   );
                 })()}
