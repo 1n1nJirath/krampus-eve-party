@@ -1,11 +1,9 @@
 import { ROOM2_PART_NAMES, ROOM3, getRoom1Label } from '../logic/stageNames';
 import React from 'react';
-import { Play } from 'lucide-react';
 import { RoundConfig } from '../types/game';
 import { getPollMineRuleText } from '../logic/pollMine';
-import { MANOR_ASSETS } from '../config/manorAssets';
-import { KRAMPUS_SPRITES } from '../utils/krampusSprites';
 import { CinemaRulesSlide } from './display/CinemaRulesSlide';
+import { ToyFactoryRulesSlide } from './display/ToyFactoryRulesSlide';
 import { DoorsRulesSlide } from './display/DoorsRulesSlide';
 import { Game4RulesOverlay } from './Game4RulesOverlay';
 
@@ -25,7 +23,6 @@ interface BoxlessRuleSlideSpec {
   title: string;
   subtitle?: string;
   krampusQuote: string;
-  bgArt: string;
   bullets: string[];
   bottomStrip: Array<{ label: string; value: string; tone?: 'gold' | 'crimson' | 'emerald' }>;
 }
@@ -39,7 +36,6 @@ const SLIDE_SPECS: Record<
     title: 'โถงประตู 12 บาน',
     subtitle: 'คนส่วนใหญ่ตอบอะไรกันนะ? หา 5 อันดับแรกให้เจอสิ~',
     krampusQuote: 'หลังประตูบางบานมีเงิน บางบานมี... ลองเปิดดูสิ~',
-    bgArt: MANOR_ASSETS.backgrounds.game1Doors,
     bullets: [
       'ข้าใจดี แจกทีมละ 1,000 ฿ กับคบเพลิง 3 ดวงไว้ก่อน ใครได้ของจากลานประมูลก็บวกเพิ่มไป',
       'Team 1 เปิดก่อน แล้วไล่ไปถึง Team 4 วนสองรอบ\nเจอครบ 5 บานก็จบเลย',
@@ -58,7 +54,6 @@ const SLIDE_SPECS: Record<
     title: 'โถงประตู 12 บาน',
     subtitle: 'คราวนี้หาอันดับ 3 ถึง 7 นะ~',
     krampusQuote: 'ที่หนึ่งก็เป็นกับดักได้นะ~',
-    bgArt: MANOR_ASSETS.backgrounds.game1Doors,
     bullets: [
       'อันดับ 1 กับ 2 ข้าวางกับดักไว้แล้ว\nตั้งแต่อันดับ 8 ลงไปก็ด้วย',
       'Team 4 ได้เปิดก่อน แล้วไล่ลงมาถึง Team 1 วนสองรอบ\nเจอครบ 5 บานก็จบเลย',
@@ -77,7 +72,6 @@ const SLIDE_SPECS: Record<
     title: 'โถงประตู 12 บาน',
     subtitle: 'รอบนี้ต้องเปิดเรียงจากอันดับ 12 ห้ามข้าม!',
     krampusQuote: 'ไฟหมดรอบนี้ ข้าไม่รับเงินแล้วนะ~',
-    bgArt: MANOR_ASSETS.backgrounds.game1Doors,
     bullets: [
       'เปิดอันดับ 12 ให้เจอก่อน\nแล้วค่อยหา 11, 10, 9 ต่อไปเรื่อย ๆ',
       'ทุกรอบข้าสลับคิวใหม่\nเล่นครบ 3 รอบ หรือเหลือประตูแค่ 2 บาน ก็จบ',
@@ -95,7 +89,6 @@ const SLIDE_SPECS: Record<
     breadcrumb: ROOM2_PART_NAMES.CHRONO_SUB1_CLASSIC,
     title: 'โรงหนังย้อนเวลา',
     krampusQuote: 'จำได้ไหมว่าเรื่องนี้เกิดปีไหน~',
-    bgArt: MANOR_ASSETS.backgrounds.game2Cinema,
     bullets: [
       'อ่านโจทย์บนจอหนัง แล้วเลือกคำตอบในมือถือ',
       'สมมติเรื่องนี้เกิดปี 2007 ยิ่งเดาใกล้ ยิ่งได้เยอะ',
@@ -113,7 +106,6 @@ const SLIDE_SPECS: Record<
     title: 'โรงหนังย้อนเวลา',
     subtitle: 'รอบนี้ปาใส่กันได้ ข้าไม่ห้าม~',
     krampusQuote: 'ใครเคยแค้นใคร เชิญเลย~',
-    bgArt: MANOR_ASSETS.backgrounds.game2Cinema,
     bullets: [
       'หมุนวงล้อทีมละครั้ง ได้กับดักกับโล่เท่าไหร่\nใช้ให้พอทั้ง 3 ข้อนะ',
       'ก่อนเริ่มแต่ละข้อ ข้าจะจับฉลากกติกาพิเศษ 1 ใบ\nแล้วค่อยเลือกว่าจะปาใส่ใคร ยกโล่กี่ใบ',
@@ -131,7 +123,6 @@ const SLIDE_SPECS: Record<
     title: 'โรงหนังย้อนเวลา',
     subtitle: 'วางมือถือซะ รอบนี้ข้าจะให้วิ่ง~',
     krampusQuote: 'ใครขาสั้น ข้าขอโทษล่วงหน้านะ~',
-    bgArt: MANOR_ASSETS.backgrounds.game2Cinema,
     bullets: [
       'อ่านคำถามบนจอก่อน เดี๋ยวข้าเปิดเลขบนเก้าอี้ทั้ง 10 ตัวให้',
       'คิดว่าคำตอบคือเลขไหน ส่งคนไปนั่งตัวนั้น ทีมละ 1 ตัว\nเก้าอี้หน้าห้องเรียงจากซ้ายไปขวาเหมือนบนจอ',
@@ -148,7 +139,6 @@ const SLIDE_SPECS: Record<
     title: 'โรงงานของเล่น',
     subtitle: 'ของเล่นข้าปนกันหมดแล้ว เรียงให้ข้าทีสิ~',
     krampusQuote: 'พลาดเยอะ ระวังโดนสาปนะ~',
-    bgArt: MANOR_ASSETS.backgrounds.game3ToyFactory,
     bullets: [
       'ทีมถือคำตอบ มีเวลาจำแค่ 60 วิ\nใบไหนเป็นตัวป่วน ข้าให้เห็นแค่ตัวเลข ชื่อเดาเอาเอง~',
       'ทีมเรียง ถามเพื่อนแล้วไปเรียง 12 ช่องหน้าเวที\nข้ามีให้ 600 ฿ ผิดช่องหนึ่งข้าหัก 50 ฿',
@@ -174,74 +164,6 @@ const DOORS_QUESTION_NUMBERS: Partial<Record<PhaseBriefingKey, 1 | 2 | 3>> = {
   'POLL_MINE:SUB1_SURVIVAL': 1,
   'POLL_MINE:SUB2_SNAKE_DRAFT': 2,
   'POLL_MINE:SUB3_POLARITY': 3,
-};
-
-const SHADOW = '0 4px 16px rgba(0,0,0,0.88)';
-
-const RoomVisualDiagram: React.FC = () => {
-  // Game 3: The Toy Factory (Chaos Disruptor ? ตัวป่วน + Clock Blackout, NO -10s mention)
-  return (
-    <div className="flex flex-col items-center gap-5 w-full max-w-2xl">
-      <div className="flex items-end justify-center gap-3 md:gap-4">
-        <div className="flex flex-col items-center gap-1 shrink-0">
-          <img
-            src={KRAMPUS_SPRITES.gift}
-            alt="ตัวอย่างทีมเรียง"
-            className="h-20 md:h-24 w-auto object-contain"
-          />
-          <span className="text-xs font-black text-[#6EE7B7]">ทีมเรียง</span>
-        </div>
-        <span className="text-2xl font-black text-[#F6C76A] pb-8">➔</span>
-        <div className="flex items-end gap-2 pb-2">
-          {[
-            { top: 'เชียงใหม่', sub: 'เห็นแค่ชื่อ', wildcard: false },
-            { top: '🎭 ตัวป่วน', sub: 'เห็นแค่ 6 คน', wildcard: true },
-            { top: 'ชลบุรี', sub: 'เห็นแค่ชื่อ', wildcard: false },
-            { top: '🎭 ตัวป่วน', sub: 'เห็นแค่ 10 คน', wildcard: true },
-          ].map((slot, idx) => (
-            <div
-              key={idx}
-              className={`px-3 py-2.5 rounded-xl flex flex-col items-start text-left shadow-lg min-w-[96px] ${
-                slot.wildcard
-                  ? 'bg-[#4C1D95]/90 text-[#FDE68A] ring-2 ring-[#F43F5E]'
-                  : 'bg-[#3F161B]/90 text-[#FFF6EA] ring-1 ring-[#C89D54]/60'
-              }`}
-            >
-              <span className="text-xs md:text-sm font-black leading-tight">{slot.top}</span>
-              <span className="text-[11px] font-bold text-[#F6C76A] mt-0.5">{slot.sub}</span>
-            </div>
-          ))}
-        </div>
-        <div className="flex flex-col items-center gap-1 shrink-0">
-          <img
-            src={KRAMPUS_SPRITES.gavel}
-            alt="ตัวอย่างทีมถือคำตอบ"
-            className="h-20 md:h-24 w-auto object-contain"
-          />
-          <span className="text-xs font-black text-[#F6C76A]">ทีมถือคำตอบ</span>
-        </div>
-      </div>
-
-      {/* Saboteur Clock Blackout Row (12s blind ONLY, NO -10s mention) */}
-      <div className="flex items-center gap-3.5" style={{ textShadow: SHADOW }}>
-        <div className="flex items-center -space-x-2 shrink-0">
-          <img
-            src={KRAMPUS_SPRITES.chase}
-            alt="ทีมแกล้ง 1"
-            className="h-12 w-auto object-contain"
-          />
-          <img
-            src={KRAMPUS_SPRITES.lantern}
-            alt="ทีมแกล้ง 2"
-            className="h-12 w-auto object-contain opacity-90"
-          />
-        </div>
-        <div className="text-sm md:text-base font-black text-[#FCA5A5]">
-          ทีมแกล้งดับไฟเมื่อไหร่ นาฬิกาก็มืด เวลาเหลือเท่าไหร่ ข้าไม่บอก~
-        </div>
-      </div>
-    </div>
-  );
 };
 
 export function getPhaseBriefingKey(round: RoundConfig): PhaseBriefingKey | null {
@@ -301,124 +223,5 @@ export const PhaseBriefingModal: React.FC<PhaseBriefingModalProps> = ({
     return <CinemaRulesSlide part={cinemaPart} rules={spec} onStartGame={onStartGame} />;
   }
 
-  return (
-    <div
-      className="fixed inset-0 z-50 w-full h-screen overflow-hidden flex flex-col justify-between px-[4vw] py-[3.2vh] text-[#FFF6EA] select-none bg-[#120D0D]"
-      style={{ fontFamily: "'IBM Plex Sans Thai Looped', sans-serif" }}
-    >
-      {/* Full-Bleed Atmospheric Room Backdrop */}
-      <img
-        src={spec.bgArt}
-        alt=""
-        aria-hidden="true"
-        className="absolute inset-0 w-full h-full object-cover object-center pointer-events-none"
-      />
-      <div
-        aria-hidden="true"
-        className="absolute inset-0 pointer-events-none"
-        style={{
-          background:
-            'radial-gradient(ellipse 75% 65% at 50% 48%, rgba(20,12,18,0.68) 0%, rgba(12,8,14,0.88) 72%, rgba(8,5,10,0.96) 100%)',
-        }}
-      />
-
-      {/* ZONE 1 & 2: TOP ROW */}
-      <header className="relative z-20 flex items-start justify-between gap-6">
-        <div className="max-w-[60vw] space-y-1.5" style={{ textShadow: SHADOW }}>
-          <div className="text-sm md:text-lg font-black text-[#F6C76A] tracking-wide">
-            {spec.breadcrumb}
-          </div>
-          <h1
-            className="font-black text-[#FFF6EA] leading-tight"
-            style={{
-              fontFamily: 'var(--font-heading)',
-              fontSize: 'clamp(2.2rem, 4.3vw, 4.75rem)',
-            }}
-          >
-            {spec.title}
-          </h1>
-          {spec.subtitle && (
-            <div className="text-lg md:text-2xl font-black text-[#FCA5A5]">
-              {spec.subtitle}
-            </div>
-          )}
-        </div>
-
-        {/* Top-Right Free-Standing Krampus + Tilted (-3deg) Gold Speech */}
-        <div className="relative flex items-center gap-4 shrink-0 pr-2">
-          <div
-            className="max-w-[18vw] text-right font-black text-base md:text-xl text-[#F6C76A] leading-snug"
-            style={{ transform: 'rotate(-3deg)', textShadow: SHADOW }}
-          >
-            &ldquo;{spec.krampusQuote}&rdquo;
-          </div>
-          <img
-            src={
-              phaseKey === 'TIMEJINX:CHRONO_SUB2_TRAP'
-                ? KRAMPUS_SPRITES.dice
-                : phaseKey.startsWith('TIMEJINX:')
-                ? KRAMPUS_SPRITES.cinema
-                : KRAMPUS_SPRITES.gift
-            }
-            alt="ครามปุส"
-            className="h-28 md:h-40 w-auto object-contain"
-            style={{ filter: 'drop-shadow(0 8px 24px rgba(0,0,0,0.9))' }}
-          />
-        </div>
-      </header>
-
-      {/* ZONE 3 & 4: CENTER STAGE */}
-      <main className="relative z-20 flex-1 w-full max-w-[1680px] mx-auto grid grid-cols-1 lg:grid-cols-[43%_57%] items-center gap-12 px-10 my-2">
-        <div className="flex flex-col items-center justify-center text-center w-full overflow-hidden">
-          <RoomVisualDiagram />
-        </div>
-
-        <div
-          className="w-full max-w-[900px] space-y-5"
-          style={{ textShadow: SHADOW, textWrap: 'balance' }}
-        >
-          {spec.bullets.map((b, i) => (
-            <div
-              key={i}
-              className="flex items-start gap-3.5 text-xl md:text-2xl xl:text-[1.68rem] font-bold text-[#FFF6EA] leading-snug whitespace-pre-line"
-            >
-              <span className="text-[#F6C76A] text-2xl xl:text-3xl shrink-0 mt-0.5">◆</span>
-              <span>{b}</span>
-            </div>
-          ))}
-        </div>
-      </main>
-
-      {/* ZONE 5: BOTTOM HORIZONTAL SCORING STRIP + START BUTTON */}
-      <footer className="relative z-20 flex flex-wrap items-center justify-between gap-4 pt-2">
-        <div className="flex flex-wrap items-center gap-x-7 gap-y-2" style={{ textShadow: SHADOW }}>
-          {spec.bottomStrip.map((item) => (
-            <div key={item.label} className="flex items-baseline gap-2">
-              <span className="text-sm md:text-base font-bold text-[#E6D8C6]">{item.label}</span>
-              <span
-                className={`text-lg md:text-2xl font-black ${
-                  item.tone === 'crimson'
-                    ? 'text-[#FCA5A5]'
-                    : item.tone === 'emerald'
-                    ? 'text-[#6EE7B7]'
-                    : 'text-[#F6C76A]'
-                }`}
-              >
-                {item.value}
-              </span>
-            </div>
-          ))}
-        </div>
-
-        <button
-          type="button"
-          onClick={onStartGame}
-          className="px-5 py-2.5 rounded-full bg-[#C89D54] hover:bg-[#F6C76A] text-[#120D0D] font-black text-sm md:text-base flex items-center gap-2 shadow-lg cursor-pointer transition"
-        >
-          <Play className="w-4 h-4 fill-current" />
-          <span>เริ่มเล่น / ปิดกติกา</span>
-        </button>
-      </footer>
-    </div>
-  );
+  return <ToyFactoryRulesSlide rules={spec} onStartGame={onStartGame} />;
 };
