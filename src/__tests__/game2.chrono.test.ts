@@ -571,7 +571,7 @@ describe('Suite 3: Game 2 — THE CHRONO CRUSH (12-Wedge Wheel + 11 Gacha Effect
     const fourWayState = makeChronoState();
     const fourWay = computeSharedTeamsRanking(fourWayState.teams);
     expect(fourWay.map((e) => e.rank)).toEqual([1, 1, 1, 1]);
-    expect(fourWay.map((e) => e.rankLabel)).toEqual(['#1 ร่วม', '#1 ร่วม', '#1 ร่วม', '#1 ร่วม']);
+    expect(fourWay.map((e) => e.rankLabel)).toEqual(['ที่ 1 ร่วม', 'ที่ 1 ร่วม', 'ที่ 1 ร่วม', 'ที่ 1 ร่วม']);
     expect(fourWay.every((e) => e.isNiceLeader && !e.isNaughty)).toBe(true);
 
     const threeWayState = makeChronoState();
@@ -581,7 +581,7 @@ describe('Suite 3: Game 2 — THE CHRONO CRUSH (12-Wedge Wheel + 11 Gacha Effect
     threeWayState.teams.team4.coins = 1000;
     const threeWay = computeSharedTeamsRanking(threeWayState.teams);
     expect(threeWay.map((e) => e.rank)).toEqual([1, 2, 2, 2]);
-    expect(threeWay.map((e) => e.rankLabel)).toEqual(['#1', '#2 ร่วม', '#2 ร่วม', '#2 ร่วม']);
+    expect(threeWay.map((e) => e.rankLabel)).toEqual(['ที่ 1', 'ที่ 2 ร่วม', 'ที่ 2 ร่วม', 'ที่ 2 ร่วม']);
     expect(threeWay.every((e) => !e.isNaughty)).toBe(true);
 
     const { quotas } = computeChronoRankings(threeWayState.teams);
@@ -594,7 +594,7 @@ describe('Suite 3: Game 2 — THE CHRONO CRUSH (12-Wedge Wheel + 11 Gacha Effect
     twoWayState.teams.team4.coins = 800;
     const twoWay = computeSharedTeamsRanking(twoWayState.teams);
     expect(twoWay.map((e) => e.rank)).toEqual([1, 1, 3, 4]);
-    expect(twoWay.map((e) => e.rankLabel)).toEqual(['#1 ร่วม', '#1 ร่วม', '#3', '#4']);
+    expect(twoWay.map((e) => e.rankLabel)).toEqual(['ที่ 1 ร่วม', 'ที่ 1 ร่วม', 'ที่ 3', 'ที่ 4']);
     expect(twoWay[0].isNiceLeader).toBe(true);
     expect(twoWay[1].isNiceLeader).toBe(true);
     expect(twoWay[2].isNaughty).toBe(false);

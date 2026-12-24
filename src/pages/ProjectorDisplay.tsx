@@ -3289,8 +3289,8 @@ export const ProjectorDisplay: React.FC = () => {
             <div>
               <div className="font-manor-display text-xs uppercase tracking-wider text-[#E5B86C] font-bold">
                 {round.gameStage === 'POLL_MINE'
-                  ? 'HOLY COINS & FIREBALLS • อันดับความมั่งคั่ง & ลูกไฟประจำทีม'
-                  : 'HOLY COINS LEADERBOARD • อันดับเหรียญศักดิ์สิทธิ์สะสม'}
+                  ? 'ใครรวยสุด ใครไฟใกล้หมด~'
+                  : 'ใครรวยสุดน้า~'}
               </div>
               {latestTx ? (
                 <div className="text-xs text-slate-200 truncate max-w-xs">
@@ -3308,8 +3308,8 @@ export const ProjectorDisplay: React.FC = () => {
               ) : (
                 <div className="text-xs text-slate-300">
                   {round.gameStage === 'POLL_MINE'
-                    ? 'เริ่มต้นทีมละ 1,000 เหรียญศักดิ์สิทธิ์ • ลูกไฟ 🔥 3 ดวง'
-                    : 'เฉพาะเหรียญศักดิ์สิทธิ์ (฿) เท่านั้นที่คงอยู่ข้ามเกมสู่รอบตัดสิน'}
+                    ? 'ข้าแจกทีมละ 1,000 ฿ กับไฟ 3 ดวง'
+                    : 'เก็บเงินไว้ให้ดี ห้องสุดท้ายได้ใช้แน่~'}
                 </div>
               )}
             </div>
@@ -3347,12 +3347,12 @@ export const ProjectorDisplay: React.FC = () => {
                       <div className="flex items-center gap-1.5">
                         {isNiceLeader && (
                           <span className="text-[10px] font-extrabold uppercase px-1.5 py-0.2 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 whitespace-nowrap">
-                            🌟 Nice List
+                            🌟 เด็กดี
                           </span>
                         )}
                         {isNaughty && (
                           <span className="text-[10px] font-extrabold uppercase px-1.5 py-0.2 rounded bg-red-600/30 text-red-200 border border-red-500/50 whitespace-nowrap">
-                            👹 Naughty List
+                            👹 เด็กดื้อ
                           </span>
                         )}
                         {round.gameStage === 'POLL_MINE' && (
@@ -3459,9 +3459,9 @@ export const ProjectorDisplay: React.FC = () => {
                   style={{ fontFamily: "'Noto Serif Thai', 'IBM Plex Sans Thai Looped', serif" }}
                 >
                   {revealStep >= 4
-                    ? '👑 ผู้พิชิตบัลลังก์คริสต์มาส!'
+                    ? 'ก็ได้... บัลลังก์นี้เป็นของพวกเจ้า'
                     : revealStep === 3
-                    ? 'เหลือผู้รอดชีวิตทีมสุดท้าย...'
+                    ? 'เหลืออยู่ทีมเดียวแล้วสิ...'
                     : 'ใครดื้อที่สุด ข้าจดไว้หมดแล้ว~'}
                 </h2>
               </header>
@@ -3480,7 +3480,7 @@ export const ProjectorDisplay: React.FC = () => {
                     />
                   </div>
                   <div className="px-6 py-1 rounded-full bg-gradient-to-r from-[#F6C76A] via-amber-300 to-emerald-300 text-[#120D0D] font-black text-sm md:text-lg tracking-widest uppercase shadow-xl">
-                    🏆 GRAND CHAMPION · อันดับ 1
+                    🏆 แชมป์คืนนี้
                   </div>
                   <div
                     className="text-3xl md:text-5xl xl:text-6xl font-black text-[#FFF6EA] whitespace-normal max-w-5xl leading-tight"
@@ -3491,12 +3491,14 @@ export const ProjectorDisplay: React.FC = () => {
                   <div className="flex flex-wrap items-center justify-center gap-3 text-base md:text-xl font-black text-[#F6C76A]">
                     <span>
                       {champStep !== null && champStep >= 25
-                        ? '🪜 พิชิตบันไดขั้นที่ 25'
-                        : '🛡️ ผู้รอดชีวิตอันดับสูงสุด'}
+                        ? '🪜 ปีนมาถึงขั้น 25 จนได้'
+                        : '🛡️ อึดกว่าทุกทีมในคฤหาสน์'}
                     </span>
-                    <span className="text-emerald-300">
-                      · 💰 {champion.team.coins.toLocaleString()} ฿
-                    </span>
+                    {champion.team.coins > 0 && (
+                      <span className="text-emerald-300">
+                        · 💰 {champion.team.coins.toLocaleString()} ฿
+                      </span>
+                    )}
                   </div>
                   {(champion.team.subGm?.name || champMembers.length > 0) && (
                     <div className="max-w-4xl flex flex-wrap items-center justify-center gap-2 pt-1">
@@ -3519,7 +3521,11 @@ export const ProjectorDisplay: React.FC = () => {
               ) : (
                 /* STEPS 0..3: 4-TEAM SEQUENTIAL ELIMINATION LINEUP (#4 -> #3 -> #2 WASTED) */
                 <section className="relative z-10 flex-1 min-h-0 grid grid-cols-4 gap-5 max-w-7xl w-full mx-auto items-center">
-                  {finaleRanked.map(({ team, rank }, idx) => {
+                  {/* Seated by team number: standing in ranked order would give the winner away */}
+                  {[...finaleRanked]
+                    .map((entry, idx) => ({ ...entry, idx }))
+                    .sort((a, b) => a.team.number - b.team.number)
+                    .map(({ team, rank, idx }) => {
                     const slot = ((Math.max(1, team.number) - 1) % 4) + 1;
                     const wasted = isEliminatedAtStep(idx);
                     const isSpotlight =
@@ -3560,7 +3566,7 @@ export const ProjectorDisplay: React.FC = () => {
                           )}
                         </div>
                         <div className="text-sm md:text-base font-black text-[#F6C76A]">
-                          {wasted ? `อันดับ ${rank}` : '❓ รอประกาศผล'}
+                          {wasted ? `อันดับ ${rank}` : '❓ ลุ้นไปก่อนนะ~'}
                         </div>
                         <div className="text-lg md:text-2xl font-black text-[#FFF6EA] leading-snug">
                           {team.icon} {team.name}
@@ -3616,12 +3622,12 @@ export const ProjectorDisplay: React.FC = () => {
             <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-5 mb-6">
               <div>
                 <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400/50 text-amber-300 text-xs font-extrabold uppercase tracking-widest mb-2">
-                  <Crown className="w-4 h-4" /> CUMULATIVE SCOREBOARD • คะแนนสะสมรวม
+                  <Crown className="w-4 h-4" /> บัญชีเงินของพวกเจ้า
                 </div>
                 <h2 className="text-3xl md:text-5xl font-black text-white">
                   {state.isEndOfGameLeaderboard
-                    ? `สรุปอันดับเหรียญสะสมหลังจบเกม (${(state.clearedStages || []).length}/4 ด่าน)`
-                    : 'ตารางคะแนนเหรียญสะสมปัจจุบัน'}
+                    ? 'รอดมาได้อีกห้อง ไหนดูซิ เหลือเงินกันเท่าไหร่~'
+                    : 'ตอนนี้ใครรวยสุดน้า~'}
                 </h2>
               </div>
               <button
@@ -3630,8 +3636,8 @@ export const ProjectorDisplay: React.FC = () => {
                 className="px-6 py-3 rounded-2xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-base md:text-lg border-2 border-white shadow-lg cursor-pointer transition active:scale-95"
               >
                 {state.isEndOfGameLeaderboard
-                  ? '🏛️ ไปยังโถงบันได / แผนที่คฤหาสน์'
-                  : '↩️ ปิดตารางคะแนน'}
+                  ? 'ไปห้องต่อไป~'
+                  : 'ปิดบัญชี'}
               </button>
             </div>
 
@@ -3671,17 +3677,17 @@ export const ProjectorDisplay: React.FC = () => {
                           </span>
                           {isNiceLeader && (
                             <span className="text-xs font-extrabold uppercase px-2 py-0.5 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
-                              🌟 Nice List
+                              🌟 เด็กดี
                             </span>
                           )}
                           {isNaughty && (
                             <span className="text-xs font-extrabold uppercase px-2 py-0.5 rounded-lg bg-red-600/30 text-red-200 border border-red-500/50">
-                              👹 Naughty List
+                              👹 เด็กดื้อ
                             </span>
                           )}
                         </div>
                         <div className="text-sm text-slate-300 mt-1">
-                          Team {team.number} • เหรียญศักดิ์สิทธิ์สะสมข้ามด่าน
+                          Team {team.number}
                         </div>
                       </div>
                     </div>
@@ -3691,7 +3697,7 @@ export const ProjectorDisplay: React.FC = () => {
                         {team.coins.toLocaleString()} <span className="text-2xl">฿</span>
                       </div>
                       <div className="text-xs text-amber-400/80 uppercase tracking-wider">
-                        TOTAL HOLY COINS
+                        เงินติดตัว
                       </div>
                     </div>
                   </div>
