@@ -57,33 +57,33 @@ const TEAM_DOT_BG: Record<TeamId, string> = {
 const PART2_RULES: ReadonlyArray<{ num: number; primary: string; secondary: string }> = [
   {
     num: 1,
-    primary: 'เงินทุก 500 ฿ = เริ่มสูงขึ้น 1 ขั้น',
-    secondary: 'ได้สูงสุด 5 ขั้น · วิญญาณเริ่มที่พื้น ขั้น 0',
+    primary: 'เงินทุก 500 ฿ แลกบันไดได้ 1 ขั้น',
+    secondary: 'แลกได้ไม่เกิน 5 ขั้น เศษที่เหลือข้าเก็บเอง~ วิญญาณแลกไม่ได้ ต้องเริ่มที่พื้น',
   },
   {
     num: 2,
-    primary: 'แต่ละข้อมี 3 ข้อความ เลือกเฉพาะข้อที่ใช่',
-    secondary: 'ทีมรอดเลือกได้สูงสุด 2 ข้อ · วิญญาณเลือกได้สูงสุด 3 ข้อ',
+    primary: 'ข้อไหนจริง แตะเลือก ข้อไหนไม่จริง ปล่อยไว้',
+    secondary: 'ทีมที่ยังรอดได้ตอบ 2 ข้อ วิญญาณได้ตอบ 3 ข้อ อิจฉาล่ะสิ~',
   },
   {
     num: 3,
-    primary: 'ตัดสินใจถูกข้อละ +1 ขั้น',
-    secondary: 'ไม่เลือกเลยก็กดยืนยันได้ · ไม่กดยืนยัน = ถอยลง 1 ขั้น',
+    primary: 'ตัดสินถูกข้อละ 1 ขั้น',
+    secondary: 'คิดว่าไม่จริงสักข้อ ก็กดตอบได้เลย แต่ถ้าไม่กดอะไร ถอยลง 1 ขั้น',
   },
   {
     num: 4,
-    primary: 'ครามปุสไล่ตามขึ้นมาทุกรอบ (+1.5 ถึง +2 ขั้น)',
-    secondary: 'ทำลายบันไดข้างหลังทิ้ง · โดนตามทัน = กลายเป็นวิญญาณ',
+    primary: 'ข้าไล่ขึ้นไปทุกข้อ ข้อละ 1.5 ขั้น พอเริ่มสนุก ข้าเร่งเป็น 2 ขั้น',
+    secondary: 'ข้าพังบันไดข้างหลังไปด้วยนะ ใครโดนข้าไล่ทัน กลายเป็นวิญญาณ',
   },
   {
     num: 5,
-    primary: 'วิญญาณยังตอบต่อได้ (ได้สิทธิ์ครบ 3 ข้อ)',
-    secondary: 'ปีนแซงทีมที่ยังรอด = สิงร่างกลับมามีชีวิต',
+    primary: 'เป็นวิญญาณแล้วก็ยังปีนต่อได้',
+    secondary: 'ปีนไปทันทีมที่ยังรอดเมื่อไหร่ ได้สิงร่าง แล้วทีมนั้นเป็นวิญญาณแทน',
   },
   {
     num: 6,
-    primary: 'ถึงขั้น 25 ก่อน (หรือรอดเป็นทีมสุดท้าย) = ชนะ!',
-    secondary: 'ขึ้นสู่ประตูบัลลังก์ขั้นที่ 25 เพื่อคว้าชัยชนะแห่งค่ำคืนนี้',
+    primary: 'ถึงขั้น 25 ก่อน หรือรอดอยู่ทีมเดียว ชนะ!',
+    secondary: 'บัลลังก์ของข้าอยู่บนนั้น อยากได้ก็ขึ้นมาเอา~',
   },
 ];
 
@@ -277,10 +277,10 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
                 const bonusSteps = breakdown?.bonusSteps ?? lms.part2StartSteps?.[tid] ?? ts?.step ?? 0;
                 const moneyBefore = breakdown?.moneyBefore ?? 0;
                 const conversionSubtitle = isGhost
-                  ? '👻 วิญญาณ · เริ่มที่พื้น'
+                  ? '👻 วิญญาณ เริ่มที่พื้นนะ'
                   : moneyBefore > 0
-                  ? `เหรียญ ${moneyBefore.toLocaleString()} ฿ = +${bonusSteps}`
-                  : '0 ฿ · เริ่มที่พื้น';
+                  ? `เอา ${moneyBefore.toLocaleString()} ฿ มาแลก`
+                  : 'ไม่มีเงินเลย เริ่มที่พื้นนะ';
                 const trackPct = Math.max(0, Math.min(100, (bonusSteps / 25) * 100));
 
                 return (
@@ -348,7 +348,7 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
                   <div className="flex items-baseline justify-between gap-2">
                     <span className="text-xl md:text-2xl font-black text-rose-400">ครามปุส</span>
                     <span className="text-xs md:text-sm font-bold text-rose-200/80 whitespace-nowrap">
-                      ไล่ขึ้นมาทุกรอบ (+1.5 ➔ +2 ขั้น)
+                      ออกทีหลัง แต่ข้าเร็วนะ~
                     </span>
                   </div>
                   <div className="relative h-3 flex items-center">
@@ -404,7 +404,7 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
 
         <footer className="relative z-20 flex items-center justify-end pt-1" style={{ textShadow: SHADOW }}>
           <div className="text-sm md:text-base font-black text-[#E6D8C6]/85">
-            ⏳ รอ Admin พาไปดูตำแหน่งเริ่มต้นบนบันไดจริง...
+            เตรียมขาไว้ให้ดี เดี๋ยวข้าพาไปยืนบนบันได~
           </div>
         </footer>
       </div>
@@ -430,7 +430,7 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
             </div>
             {cleanPart2ClueText(question.clueText) && (
               <div className="text-sm md:text-lg font-bold text-[#F3E8D2]/90 italic">
-                💡 คำใบ้: {cleanPart2ClueText(question.clueText)}
+                💡 ข้าใบ้ให้: {cleanPart2ClueText(question.clueText)}
               </div>
             )}
           </div>
@@ -468,7 +468,7 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
               className="text-base md:text-xl font-black text-amber-300 tracking-wide"
               style={{ textShadow: SHADOW }}
             >
-              ตัดสินทีละข้อว่า จริง หรือ ไม่จริง · อาจจริงทุกข้อ ไม่จริงทุกข้อ หรือจริงแค่บางข้อ
+              ข้อไหนจริง ข้อไหนข้าโกหก? อาจจริงหมด หรือโกหกหมดเลยก็ได้~
             </div>
           </div>
 
@@ -493,7 +493,7 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
                   </span>
                   {idx === 2 && (
                     <span className="px-2.5 py-0.5 rounded-full bg-sky-950/85 border border-sky-400/60 text-sky-200 text-xs font-black">
-                      👻 เฉพาะวิญญาณ
+                      👻 ของวิญญาณเท่านั้น
                     </span>
                   )}
                 </div>
@@ -519,7 +519,7 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
                 >
                   {confirmed && (
                     <span className="px-2.5 py-0.5 rounded-full bg-emerald-950/90 border border-emerald-400 text-emerald-200 text-xs font-black shadow-lg">
-                      ✓ พร้อมแล้ว!
+                      ✓ ตอบแล้ว!
                     </span>
                   )}
                   <img
@@ -562,7 +562,7 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
               className="mb-6 px-4 py-1.5 rounded-2xl bg-black/65 border border-[#F6C76A]/60 text-base md:text-xl font-black text-[#F6C76A]"
               style={{ transform: 'rotate(-2deg)', textShadow: SHADOW }}
             >
-              &ldquo;ตอบผิด ข้าไล่ทันนะ~&rdquo;
+              &ldquo;ช้าอยู่ได้ ข้าจะถึงตัวแล้วนะ~&rdquo;
             </span>
           </div>
 
@@ -570,10 +570,10 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
             className="text-right text-sm md:text-base font-bold text-[#E6D8C6]"
             style={{ textShadow: SHADOW }}
           >
-            ตัดสินใจถูกข้อละ <span className="text-[#6EE7B7] font-black">+1 ขั้น</span> · ไม่กดยืนยัน{' '}
-            <span className="text-[#FCA5A5] font-black">-1 ขั้น</span> · บันไดพังไล่ขึ้น{' '}
+            ถูกข้อละ <span className="text-[#6EE7B7] font-black">1 ขั้น</span> · ไม่ตอบ{' '}
+            <span className="text-[#FCA5A5] font-black">ถอย 1 ขั้น</span> · ข้อนี้ข้าไล่ขึ้น{' '}
             <span className="text-[#FCA5A5] font-black">
-              +{getDefaultPart2KrampusSpeed(lms.part2QuestionIndex ?? 0, lms.teamStates, active)} ขั้น/ข้อ
+              {getDefaultPart2KrampusSpeed(lms.part2QuestionIndex ?? 0, lms.teamStates, active)} ขั้น
             </span>
           </div>
         </footer>
@@ -736,10 +736,10 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
                 fontSize: 'clamp(2.1rem, 3.8vw, 4rem)',
               }}
             >
-              ตำแหน่งเริ่มต้นบนบันไดจริง
+              ใครยืนตรงไหนกันบ้าง?
             </h1>
             <div className="text-base md:text-2xl font-black text-amber-400">
-              🔥 เตรียมตัว! ข้อที่ 1 กำลังจะเริ่ม...
+              🔥 ข้านับถึงสามแล้ววิ่งเลยนะ~
             </div>
           </div>
         ) : (
@@ -775,12 +775,12 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
           {/* Bold Orange Tension Callout */}
           <div className="text-base md:text-2xl font-black text-amber-400">
             {lms.part2CollapsedCaughtTeams && lms.part2CollapsedCaughtTeams.length > 0
-              ? `👹 ครามปุสไล่ทัน ${lms.part2CollapsedCaughtTeams
+              ? `👹 ข้าจับได้แล้ว! ${lms.part2CollapsedCaughtTeams
                   .map((tid) => getDisplayTeamLabel(teams[tid], tid))
-                  .join(', ')}! กลายเป็นวิญญาณ!`
+                  .join(', ')} กลายเป็นวิญญาณ~`
               : closestLiving && closestGap !== null
-              ? `🔥 ครามปุสห่าง ${getDisplayTeamLabel(teams[closestLiving.tid], closestLiving.tid)} แค่ ${closestGap} ขั้น!`
-              : `👹 ครามปุสทำลายบันไดถึงขั้น ${displayedKrampusStep}!`}
+              ? `🔥 ${getDisplayTeamLabel(teams[closestLiving.tid], closestLiving.tid)} อีก ${closestGap} ขั้น ข้าก็ถึงตัวแล้ว~`
+              : `👹 ข้าพังบันไดถึงขั้น ${displayedKrampusStep} แล้วนะ~`}
           </div>
         </div>
         )}
@@ -789,14 +789,14 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
         <div className="text-right pt-1 shrink-0" style={{ textShadow: SHADOW }}>
           <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-black/60 border border-[#F6C76A]/50 text-sm md:text-base font-black text-[#F6C76A]">
             {isStaircasePreview
-              ? '🏁 ประจำจุดสตาร์ตพร้อมออกวิ่ง!'
+              ? '🏁 พร้อมวิ่งหรือยัง~'
               : actorStage >= 0 && actorStage < 4 && active[actorStage]
-              ? `🏃‍♂️ ${getDisplayTeamLabel(teams[active[actorStage]], active[actorStage])} กำลังก้าวขึ้นบันได...`
+              ? `🏃‍♂️ ${getDisplayTeamLabel(teams[active[actorStage]], active[actorStage])} กำลังปีน...`
               : actorStage === 4
-              ? `👹 ครามปุสพังบันไดถึงขั้น ${displayedKrampusStep}!`
+              ? '👹 ตาข้าบ้างล่ะ~'
               : actorStage >= 5
-              ? '✨ จบรอบนี้ — พร้อมลุยข้อถัดไป!'
-              : '✨ เปิดเฉลย จริง / ไม่จริง...'}
+              ? 'หายเหนื่อยหรือยัง? ข้อต่อไปมาแล้ว~'
+              : 'ข้อไหนจริงบ้างน้า...'}
           </div>
         </div>
       </header>
@@ -933,10 +933,10 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
                   style={{ textShadow: SHADOW }}
                 >
                   {b.stepsClimbed > 0
-                    ? `+${b.stepsClimbed} ขั้น!`
+                    ? `ขึ้น ${b.stepsClimbed} ขั้น!`
                     : b.stepsClimbed < 0
-                    ? `${b.stepsClimbed} ขั้น`
-                    : '±0 ขั้น'}
+                    ? `ถอย ${-b.stepsClimbed} ขั้น`
+                    : 'อยู่กับที่'}
                 </span>
               )}
               {vis.isGhost && vis.isDarkFogged && (
@@ -976,7 +976,7 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
       {/* OVERSIZED BACK-OF-HALL 4-ROW BOTTOM-RIGHT SUMMARY LEDGER (Starting Preview OR Round Reveal) */}
       {(isReveal || isStaircasePreview) && (
         <aside
-          aria-label={isStaircasePreview ? 'จุดเริ่มต้นของแต่ละทีม' : 'สรุปผลรอบนี้'}
+          aria-label={isStaircasePreview ? 'จุดเริ่มของแต่ละทีม' : 'สรุปผลรอบนี้'}
           className="fixed bottom-[2.2vh] right-[2.4vw] z-40 rounded-3xl bg-[#120A10]/92 backdrop-blur-md border-2 border-[#C89D54]/70 px-6 py-4 xl:px-7 xl:py-5 shadow-2xl min-w-[460px] xl:min-w-[640px]"
           style={{ textShadow: SHADOW }}
         >
@@ -1011,9 +1011,9 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
                   : 'พร้อมออกวิ่ง'
                 : delta < 0
                 ? 'ไม่ตอบ'
-                : `ถูก ${delta}/${maxChoices}`;
+                : `ถูก ${delta} จาก ${maxChoices} ข้อ`;
               const deltaBadgeText =
-                delta > 0 ? `+${delta} ขั้น` : delta < 0 ? `${delta} ขั้น` : '±0 ขั้น';
+                delta > 0 ? `ขึ้น ${delta} ขั้น` : delta < 0 ? `ถอย ${-delta} ขั้น` : 'อยู่กับที่';
               return (
                 <div
                   key={tid}
@@ -1061,7 +1061,7 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
         <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-black/80 backdrop-blur-sm p-6 text-center gap-4">
           <div className="text-7xl md:text-8xl drop-shadow-[0_0_28px_rgba(246,199,106,0.9)]">👑</div>
           <div className="text-sm md:text-lg font-black uppercase tracking-widest text-[#F6C76A]">
-            THE KRAMPUS EVE CHAMPION!
+            ถึงบัลลังก์ของข้าจนได้
           </div>
           {lms.winnerTeamId && (
             <>
@@ -1080,7 +1080,7 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
             </>
           )}
           <div className="text-xl md:text-3xl font-black text-[#6EE7B7]" style={{ textShadow: SHADOW }}>
-            พิชิตบันไดขั้นที่ 25 สำเร็จเป็นทีมแรก!
+            ก็ได้... บัลลังก์นี้เป็นของพวกเจ้าแล้ว
           </div>
         </div>
       )}

@@ -1201,7 +1201,7 @@ export function enterGame4Part2StaircasePreview(
     ...next.round,
     id: `lms-p2-preview-${now}`,
     title: STAIRS_LABEL,
-    subtitle: 'เตรียมตัว! คำถามข้อที่ 1 กำลังจะเริ่ม...',
+    subtitle: 'พร้อมวิ่งหรือยัง~',
     isTimerRunning: false,
     timerStartedAt: null,
     timerEndAt: null,

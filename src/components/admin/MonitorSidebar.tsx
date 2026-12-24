@@ -1312,7 +1312,7 @@ export const MonitorSidebar: React.FC = () => {
                                 <span className="text-[10px] text-amber-300 font-bold">
                                   {lmsState.inKillingFloor && !lmsState.isGhost
                                     ? '🍷 เลือกดื่มแก้ว:'
-                                    : '☠️ วางยาพิษ (สูงสุด 2):'}
+                                    : '☠️ แก้วที่มีพิษทั้งโต๊ะ (สูงสุด 3):'}
                                 </span>
                                 {[1, 2, 3, 4].map((ch) => {
                                   const isFloorVictim =
@@ -1334,7 +1334,7 @@ export const MonitorSidebar: React.FC = () => {
                                           const current = lms.poisonedChalices || [];
                                           const next = current.includes(ch)
                                             ? current.filter((x) => x !== ch)
-                                            : [...current, ch].slice(-2);
+                                            : [...current, ch].slice(-3);
                                           lmsMinigameAction(tid, {
                                             subType: 'POISON_SET',
                                             chalices: next,

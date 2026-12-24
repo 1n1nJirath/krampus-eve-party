@@ -5576,7 +5576,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         title: getStairsQuestionLabel(lms.part2QuestionIndex + 1),
         subtitle:
           (q.clueText || '').replace(/^(?:💡\s*)?(?:คำใบ้|เบาะแส)\s*[:：]\s*/i, '').trim() ||
-          'แตะเลือกเฉพาะข้อที่ใช่ (ตัดสินใจถูกข้อละ +1 ขั้น)',
+          'ข้อไหนจริง แตะเลย',
         questionText: q.questionText,
         choiceCount: safeChoices.length || 3,
         choices: safeChoices.map((c) => ({
@@ -5646,7 +5646,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         ...next.round,
         id: `lms-p2-q${nextIdx}-${now}`,
         title: getStairsQuestionLabel(nextIdx + 1),
-        subtitle: (q.clueText || '').replace(/^(?:💡\s*)?(?:คำใบ้|เบาะแส)\s*[:：]\s*/i, '').trim() || 'แตะเลือกเฉพาะข้อที่ใช่ (ตัดสินใจถูกข้อละ +1 ขั้น)',
+        subtitle: (q.clueText || '').replace(/^(?:💡\s*)?(?:คำใบ้|เบาะแส)\s*[:：]\s*/i, '').trim() || 'ข้อไหนจริง แตะเลย',
         questionText: q.questionText,
         choiceCount: 3,
         durationSeconds: durSec,
