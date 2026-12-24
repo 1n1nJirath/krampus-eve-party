@@ -5716,7 +5716,11 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
     ) => {
       soundFX.playSubmit();
-      dispatchPlayerAction('LMS_MINIGAME_ACTION', teamId, payload as Record<string, unknown>);
+      // The Host may correct a pick that is already locked, or fill one in after time runs out.
+      dispatchPlayerAction('LMS_MINIGAME_ACTION', teamId, {
+        ...payload,
+        ...(clientRoleRef.current === 'HOST' ? { force: true } : {}),
+      });
     },
     [dispatchPlayerAction]
   );

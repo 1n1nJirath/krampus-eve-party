@@ -1226,7 +1226,10 @@ export const MonitorSidebar: React.FC = () => {
                                       </span>
                                       <button
                                         type="button"
-                                        disabled={Boolean(lms.krampusRolled)}
+                                        disabled={
+                                          Boolean(lms.krampusRolled) ||
+                                          lms.teamDiceRolls?.[tid] !== undefined
+                                        }
                                         onClick={() =>
                                           lmsMinigameAction(tid, { subType: 'DEATH_DICE' })
                                         }
