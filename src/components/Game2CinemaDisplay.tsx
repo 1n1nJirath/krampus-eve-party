@@ -281,7 +281,7 @@ export const Game2CinemaDisplay: React.FC<Game2CinemaDisplayProps> = ({
           <div
             className="font-bold tracking-wide text-[#F6C76A]"
             style={{
-              fontFamily: "'Noto Serif Thai', 'IBM Plex Sans Thai Looped', serif",
+              fontFamily: 'var(--font-heading)',
               fontSize: 'clamp(1.15rem, 1.95vw, 2.45rem)',
               lineHeight: 1.2,
             }}
@@ -395,7 +395,7 @@ export const Game2CinemaDisplay: React.FC<Game2CinemaDisplayProps> = ({
                 <h1
                   className={`font-bold text-[#F8F1E3] leading-[1.35] max-w-[92%] ${questionFontClass}`}
                   style={{
-                    fontFamily: "'Noto Serif Thai', 'IBM Plex Sans Thai Looped', serif",
+                    fontFamily: 'var(--font-heading)',
                     textShadow: '0 0 24px rgba(255,230,190,0.34), 0 4px 14px rgba(0,0,0,0.9)',
                   }}
                 >
@@ -431,7 +431,7 @@ export const Game2CinemaDisplay: React.FC<Game2CinemaDisplayProps> = ({
                 <h1
                   className="font-extrabold text-[#F8F1E3] leading-snug line-clamp-2 max-w-[94%]"
                   style={{
-                    fontFamily: "'Noto Serif Thai', 'IBM Plex Sans Thai Looped', serif",
+                    fontFamily: 'var(--font-heading)',
                     fontSize: 'clamp(1.45rem, 2.35vw, 2.75rem)',
                     textShadow: '0 3px 12px rgba(0,0,0,0.95)',
                   }}

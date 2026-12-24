@@ -156,7 +156,7 @@ export const Game1SummaryStage: React.FC<Game1SummaryStageProps> = ({ round, tea
         </div>
         <h2
           className="font-black text-3xl md:text-5xl text-[#FFF6EA]"
-          style={{ fontFamily: "'Noto Serif Thai', 'IBM Plex Sans Thai Looped', serif" }}
+          style={{ fontFamily: 'var(--font-heading)' }}
         >
           {qNum === 3
             ? round.pollMineWinnerTeamIds?.length

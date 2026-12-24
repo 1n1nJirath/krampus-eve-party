@@ -118,7 +118,7 @@ export const Game4MinigameRulesSlide: React.FC<Game4MinigameRulesSlideProps> = (
           <h2
             className="font-black text-[#FFF6EA] leading-tight whitespace-nowrap"
             style={{
-              fontFamily: "'Noto Serif Thai', 'IBM Plex Sans Thai Looped', serif",
+              fontFamily: 'var(--font-heading)',
               fontSize: 'clamp(2.2rem, 3.6vw, 3.4rem)',
             }}
           >

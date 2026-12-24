@@ -475,7 +475,7 @@ export const Game4RulesOverlay: React.FC<Game4RulesOverlayProps> = ({ round, onC
           <h1
             className="font-black text-[#FFF6EA] leading-tight"
             style={{
-              fontFamily: "'Noto Serif Thai', 'IBM Plex Sans Thai Looped', serif",
+              fontFamily: 'var(--font-heading)',
               fontSize: 'clamp(2.2rem, 4.3vw, 4.75rem)',
             }}
           >
