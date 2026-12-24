@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { getPollMineTargetText } from '../logic/pollMine';
 import confetti from 'canvas-confetti';
 import {
   Crown,
@@ -1377,8 +1378,8 @@ export const ProjectorDisplay: React.FC = () => {
                 )}
                 <p className="text-xs md:text-base font-bold text-[#E6D8C6]">
                   {round.pollMineTrapExhausted
-                    ? '💥 โดนกับดักครบ 7 บาน! ข้าริบทุกทีม -200 ฿'
-                    : `หาให้เจอ 5 บาน (#${safeMin}–#${safeMax}) +200 ฿, +1 🔥 · เจอกับดัก -1 🔥 · ข้าให้คิดตาละ ${round.durationSeconds} วิ`}
+                    ? '💥 โดนกับดักครบ 7 บาน! ข้าริบทีมละ 200 ฿'
+                    : `${getPollMineTargetText(subRound)} · ข้าให้คิดตาละ ${round.durationSeconds} วิ`}
                 </p>
               </div>
 

@@ -72,6 +72,11 @@ export function buildPollMineTurnOrder(
   return Array.from({ length: POLL_MINE_Q1_Q2_ROUNDS }, () => oneRound).flat();
 }
 
+/** What a team has to find in rooms 1.1 and 1.2, in words. */
+export function getPollMineTargetText(subRound: EightDoorsSubRound): string {
+  return subRound === 'SUB2_SNAKE_DRAFT' ? 'หาอันดับ 3 ถึง 7 ให้เจอ' : 'หา 5 อันดับแรกให้เจอ';
+}
+
 /** Splits a question's turns into rounds in which every team plays once. */
 export function getPollMineTurnRounds(order: TeamId[]): TeamId[][] {
   const perRound = new Set(order).size;
@@ -202,14 +207,14 @@ export function startPollMineQuestion(
     title:
       meta?.title ||
       (questionNumber === 1
-        ? 'เกม 1 · ข้อที่ 1 (Top 5)'
+        ? 'ห้อง 1 · ข้อแรก'
         : questionNumber === 2
-        ? 'เกม 1 · ข้อที่ 2 (Middle 5)'
-        : 'เกม 1 · ข้อที่ 3 (Final ไล่จาก #12)'),
+        ? 'ห้อง 1 · ข้อสอง'
+        : 'ห้อง 1 · รอบตัดสิน'),
     subtitle:
       questionNumber === 3
-        ? 'เปิดประตูเริ่มที่ #12 แล้วไล่ลงไปทีละอันดับ!'
-        : `ตามหา 5 อันดับเป้าหมาย (#${min}–#${max})`,
+        ? 'เปิดอันดับ 12 ให้เจอก่อน แล้วค่อยหา 11, 10, 9 ต่อไปเรื่อย ๆ'
+        : getPollMineTargetText(subRound),
     questionText: meta?.questionText ?? next.round.questionText,
     choiceCount: cleanChoices.length,
     choices: cleanChoices,
@@ -376,7 +381,7 @@ export function applyPollMinePick(
         rank: door.rank,
         deltaCoins: POLL_MINE_Q3_CORRECT_REWARD,
         deltaTorches: 0,
-        message: `✅ ถูกต้อง! #${door.rank} (+${POLL_MINE_Q3_CORRECT_REWARD} ฿)`,
+        message: `✅ ถูกบาน! อันดับ ${door.rank} ได้ ${POLL_MINE_Q3_CORRECT_REWARD} ฿`,
       };
 
       const remainingDoors = nr.choices.filter((c) => !c.isOpened).length;
@@ -436,10 +441,10 @@ export function applyPollMinePick(
       revived,
       eliminated: wasEliminated,
       message: wasEliminated
-        ? `💀 คบเพลิงหมด · ตายทันที!`
+        ? `💀 ไฟหมดแล้ว ตายทันที!`
         : doorKey === null
-        ? `⏰ หมดเวลา — สุ่มเปิดให้อัตโนมัติ! -1 🔥`
-        : `❌ ผิดลำดับ! -1 🔥`,
+        ? `⏰ มัวแต่คิด ข้าเปิดให้เอง เสียไฟ 1 ดวง`
+        : `❌ ผิดบาน! เสียไฟ 1 ดวง`,
     };
 
     const survivors = [...new Set(order)].filter((tid) => !eliminated.has(tid));
@@ -535,10 +540,10 @@ export function applyPollMinePick(
     deltaTorches,
     revived,
     message: isSafe
-      ? `✅ ชิ เจอจนได้! (+200 ฿, +1 🔥)`
+      ? `✅ ชิ เจอจนได้! ได้ 200 ฿ กับไฟ 1 ดวง`
       : revived
-      ? `❌ ติดกับข้าแล้ว~ (-1 🔥) ➔ จ่ายข้า -500 ฿ แลก (+2 🔥)`
-      : `❌ ติดกับข้าแล้ว~ (-1 🔥)`,
+      ? `❌ ติดกับข้าแล้ว~ เสียไฟ 1 ดวง ไฟหมดเลยต้องจ่าย 500 ฿ แลกไฟ 2 ดวง`
+      : `❌ ติดกับข้าแล้ว~ เสียไฟ 1 ดวง`,
   };
 
   // Count opened targets & traps

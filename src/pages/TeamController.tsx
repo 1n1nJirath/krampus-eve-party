@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { getPollMineTargetText } from '../logic/pollMine';
 import { FUNNY_TEAM_NAMES } from '../data/teamNames';
 import { findTeamUsingName, rollTeamName } from '../logic/teamName';
 import { createPortal } from 'react-dom';
@@ -1220,11 +1221,11 @@ export const TeamController: React.FC = () => {
                         : 'bg-amber-950/80 border-amber-400/50 text-amber-200'
                     }`}
                   >
-                    🔥 {team.shields ?? 0} คบเพลิง
+                    🔥 {team.shields ?? 0} ดวง
                   </span>
                   {isElim13 && (
                     <span className="inline-flex items-center px-2 py-0.5 rounded-lg bg-rose-700 text-white border border-rose-300">
-                      💀 ตกรอบแล้ว
+                      💀 ไม่รอด
                     </span>
                   )}
                 </div>
@@ -1577,7 +1578,7 @@ export const TeamController: React.FC = () => {
               <TeamSouthParkAvatar slotNumber={team.number} className="w-20 h-20" />
               <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#352D45] text-[#E5B86C] font-manor-display text-xs font-bold">
                 <Sparkles className="w-4 h-4 animate-spin" />
-                <span>STANDBY MODE</span>
+                <span>รอข้าแป๊บ~</span>
               </div>
               <h2 className="font-manor-display text-xl md:text-2xl font-bold text-[#352D45]">
                 ฟังกติกาบนจอใหญ่ก่อนนะ
@@ -1837,10 +1838,10 @@ export const TeamController: React.FC = () => {
                 <div className="flex-1 flex flex-col items-center justify-center rounded-3xl bg-[#4A0E17]/90 border-2 border-rose-400 p-6 text-center gap-3">
                   <div className="text-5xl">💀</div>
                   <h3 className="text-2xl font-black text-rose-200">
-                    💀 คบเพลิงหมด · ตายทันที!
+                    💀 ไฟหมดแล้ว ตายทันที!
                   </h3>
                   <p className="text-sm font-bold text-[#F3E8D2]">
-                    คบเพลิงหมด (0 🔥) ในรอบ 1.3 — ข้ามคิวทีมคุณและรอชมการตัดสินบนจอใหญ่
+                    ดูเพื่อนวิ่งหนีข้าต่อบนจอใหญ่ก็แล้วกัน~
                   </p>
                 </div>
               ) : !isMySnakeTurn ? (
@@ -1853,16 +1854,16 @@ export const TeamController: React.FC = () => {
                   </h3>
                   <p className="text-xs text-slate-300 font-bold">
                     {subRound === 'SUB3_POLARITY'
-                      ? `รอบตัดสิน ไล่จาก #12 ลงไป • เป้าหมายถัดไป: #${expectedQ3Rank}`
-                      : `คิวที่ ${Math.min(snakeIdx + 1, snakeOrder.length)}/${snakeOrder.length} · ตามหา #${safeMin}–#${safeMax} (+200 ฿, +1 🔥)`}
+                      ? `ตอนนี้หาอันดับ ${expectedQ3Rank} กันอยู่`
+                      : `คิวที่ ${Math.min(snakeIdx + 1, snakeOrder.length)} จาก ${snakeOrder.length} · ${getPollMineTargetText(subRound)}`}
                   </p>
                 </div>
               ) : (
               <>
                 <div className="rounded-xl bg-emerald-950/70 border-2 border-emerald-400 px-3 py-2 text-center text-xs font-black text-emerald-200">
                   {subRound === 'SUB3_POLARITY'
-                    ? `🎯 ตาคุณเลือกแล้ว! — เปิดประตู #${expectedQ3Rank} (+100 ฿ / ผิด -1 🔥 และปิดประตูกลับ)`
-                    : `🎯 ตาพวกเจ้าแล้ว! (คิว ${snakeIdx + 1}/${snakeOrder.length}) หา #${safeMin}–#${safeMax} (+200 ฿, +1 🔥 / เจอกับดัก -1 🔥)`}
+                    ? `🎯 ตาพวกเจ้าแล้ว! หาอันดับ ${expectedQ3Rank} ให้เจอ`
+                    : `🎯 ตาพวกเจ้าแล้ว! ${getPollMineTargetText(subRound)}`}
                 </div>
                 {round.doorZoomPaused ? (
                   <div className="rounded-2xl bg-[#3B2430] ring-2 ring-[#F6C76A] p-6 text-center space-y-2 my-auto">
@@ -5401,7 +5402,7 @@ export const TeamController: React.FC = () => {
                   {/* 1. Goal */}
                   <div className="rounded-2xl bg-white/90 border-2 border-[#C89D54] p-3.5 space-y-1">
                     <div className="text-xs font-black uppercase tracking-wide text-[#4A0E17]">
-                      🎯 เป้าหมาย (Goal)
+                      🎯 ต้องทำอะไร
                     </div>
                     <p className="text-sm font-bold text-[#1E1610] leading-[1.6]">{goalLine}</p>
                   </div>
@@ -5409,7 +5410,7 @@ export const TeamController: React.FC = () => {
                   {/* 2. How to Play */}
                   <div className="rounded-2xl bg-white/90 border-2 border-[#C89D54] p-3.5 space-y-2">
                     <div className="text-xs font-black uppercase tracking-wide text-[#4A0E17]">
-                      📜 กติกาการเล่น (How to Play)
+                      📜 เล่นยังไง
                     </div>
                     <ul className="space-y-1.5 text-sm font-bold text-[#1E1610] leading-[1.6]">
                       {howToPlayLines.map((b, i) => (
@@ -5424,7 +5425,7 @@ export const TeamController: React.FC = () => {
                   {/* 3. Penalty */}
                   <div className="rounded-2xl bg-[#4A0E17]/10 border-2 border-[#4A0E17]/60 p-3.5 space-y-1">
                     <div className="text-xs font-black uppercase tracking-wide text-[#4A0E17]">
-                      💀 บทลงโทษ (Penalty)
+                      💀 ถ้าพลาดล่ะ
                     </div>
                     <p className="text-sm font-bold text-[#1E1610] leading-[1.6]">{penaltyLine}</p>
                   </div>

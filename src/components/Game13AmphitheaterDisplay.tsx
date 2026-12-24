@@ -276,7 +276,7 @@ export const Game13AmphitheaterDisplay: React.FC<Game13AmphitheaterDisplayProps>
                   }`}
                   style={{ textShadow: '0 4px 14px rgba(0,0,0,0.9)' }}
                 >
-                  {isRank1 ? '👑 #1' : `#${rank || '-'}`}
+                  {`${isRank1 ? '👑 ' : ''}ที่ ${rank || '-'}`}
                 </div>
 
                 {/* KEEP App Logo & Label Visible on Opened Door! */}
@@ -310,7 +310,7 @@ export const Game13AmphitheaterDisplay: React.FC<Game13AmphitheaterDisplayProps>
                   </div>
                 ) : (
                   <span className="relative z-10 mt-auto text-[10px] font-bold text-[#CDBFB0]/60 whitespace-nowrap">
-                    ไม่มีทีมเปิด
+                    ไม่มีใครกล้าเปิด
                   </span>
                 )}
               </>
@@ -421,21 +421,21 @@ export const Game13AmphitheaterDisplay: React.FC<Game13AmphitheaterDisplayProps>
                 className="font-bold tracking-wide text-[#F6C76A]"
                 style={{ fontSize: 'clamp(0.95rem, 1.4vw, 1.7rem)' }}
               >
-                ห้อง 1 · ประตูวัดใจ {count} บาน (ข้อ 3 · ไล่จาก #12 ลงไป)
+                ห้อง 1 · โถงประตู {count} บาน · รอบตัดสิน
               </span>
               {activeQ3TeamId && (
                 <span className="px-3 py-0.5 rounded-full bg-emerald-500/25 border border-emerald-400 text-emerald-200 text-xs xl:text-sm font-black whitespace-nowrap">
-                  🎯 ตาของ {getDisplayTeamLabel(teams[activeQ3TeamId], activeQ3TeamId)} · หา #{expectedRank}
+                  🎯 ตาของ {getDisplayTeamLabel(teams[activeQ3TeamId], activeQ3TeamId)} · หาอันดับ {expectedRank}
                 </span>
               )}
               {round.status === 'IDLE' && round.questionPreviewOpen && (
                 <span className="text-xs xl:text-sm font-extrabold text-[#F6C76A]/90 whitespace-nowrap">
-                  · 👁️ เปิดโจทย์แล้ว (รอเริ่มจับเวลา)
+                  👁️ อ่านโจทย์ไปก่อน ข้ายังไม่จับเวลา~
                 </span>
               )}
               {isRevealed && Boolean(round.pollMineWinnerTeamIds?.length) && (
                 <span className="px-3 py-0.5 rounded-full bg-[#F6C76A] text-[#120D0D] text-xs xl:text-sm font-black shadow whitespace-nowrap">
-                  👑 {round.pollMineWinnerTeamIds!.length > 1 ? 'ผู้ชนะร่วมเกม 1' : 'ผู้ชนะเกม 1'}:{' '}
+                  👑 {round.pollMineWinnerTeamIds!.length > 1 ? 'ชนะห้อง 1 ด้วยกัน' : 'ชนะห้อง 1'}:{' '}
                       {round.pollMineWinnerTeamIds!
                         .map((tid) => getDisplayTeamLabel(teams[tid], tid))
                         .join(' และ ')}
@@ -458,7 +458,7 @@ export const Game13AmphitheaterDisplay: React.FC<Game13AmphitheaterDisplayProps>
             <Game1TurnOrderStrip round={round} teams={teams} size="lg" />
 
             <div className="flex flex-wrap items-center gap-3 text-xs xl:text-sm font-bold text-[#F6C76A]/95">
-              <span>เริ่มที่ #12 แล้วไล่ลงไปทีละอันดับบนมือถือ · ถูก +100 ฿ · ผิด -1 🔥 และปิดประตูกลับ</span>
+              <span>เปิดเรียงจากอันดับ 12 ห้ามข้าม · เปิดถูกได้ 100 ฿ เปิดผิดเสียไฟ 1 ดวง</span>
               {lastFeedback && (
                 <span
                   className={`px-3 py-0.5 rounded-full text-xs font-black whitespace-nowrap ${

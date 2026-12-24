@@ -265,7 +265,7 @@ describe('Game 1: The Poll Mine (12 Doors / 4 Teams / Inflation Control)', () =>
     expect(state.round.pollMineEliminatedTeams).toContain('team1');
     expect(state.round.pollMineLastFeedback?.eliminated).toBe(true);
     expect(state.round.pollMineLastFeedback?.revived).toBe(false);
-    expect(state.round.pollMineLastFeedback?.message).toContain('คบเพลิงหมด · ตายทันที!');
+    expect(state.round.pollMineLastFeedback?.message).toContain('ไฟหมดแล้ว ตายทันที!');
 
     // Advance turn skips eliminated team1 cleanly
     const afterElim = advancePollMineNextTurn(state, 1350);
@@ -346,10 +346,10 @@ describe('Game 1: The Poll Mine (12 Doors / 4 Teams / Inflation Control)', () =>
     const r1 = getPlayerRulesForRound(createRoundFromPreset(g1Presets[0]));
     const r2 = getPlayerRulesForRound(createRoundFromPreset(g1Presets[1]));
     const r3 = getPlayerRulesForRound(createRoundFromPreset(g1Presets[2]));
-    expect(r1.goal).toContain('#1–#5');
-    expect(r1.goal).toContain('+200 ฿');
-    expect(r2.goal).toContain('#3–#7');
-    expect(r3.goal).toContain('#12');
+    expect(r1.goal).toContain('5 คำตอบ');
+    expect(r1.goal).toContain('200 ฿');
+    expect(r2.goal).toContain('อันดับ 3 ถึง 7');
+    expect(r3.goal).toContain('อันดับ 12');
     expect(r3.penalty).not.toContain('+300');
   });
 
