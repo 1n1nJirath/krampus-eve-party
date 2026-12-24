@@ -91,7 +91,6 @@ import { Game3SaboteurSortBoard } from '../components/Game3SaboteurSortBoard';
 import { CHRONO_EVENT_ICONS, RoomIcon } from '../components/play/RoomIcon';
 import { getPlayRoom } from '../components/play/playRoom';
 import { Dice3DCube } from '../components/Dice3DCube';
-import { DarevoteTrollWheel } from '../components/DarevoteTrollWheel';
 import { GAME4_ASSETS } from '../config/game4Assets';
 import { useScreenWakeLock } from '../utils/useScreenWakeLock';
 

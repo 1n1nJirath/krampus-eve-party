@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { TeamId } from '../types/game';
+import { LockIcon, SkullIcon } from './display/gallowsIcons';
 
 export type Dice3DVariant = 'default' | 'krampus' | 'blood' | 'illusion' | TeamId;
 
@@ -170,7 +171,7 @@ export const Dice3DCube: React.FC<Dice3DCubeProps> = ({
             className="leading-none drop-shadow-[0_0_12px_rgba(251,113,133,0.95)]"
             style={{ fontSize: size * 0.34 }}
           >
-            💀
+            <SkullIcon />
           </span>
           <span
             className="font-black leading-none text-[#FDE047] drop-shadow-[0_2px_10px_rgba(225,29,72,0.95)] tabular-nums"
@@ -331,7 +332,7 @@ export const Dice3DCube: React.FC<Dice3DCubeProps> = ({
               />
             </svg>
             <div className="absolute w-12 h-12 rounded-full bg-[#1E1014]/95 border-2 border-[#F6C76A] flex items-center justify-center text-2xl shadow-[0_0_20px_rgba(246,199,106,0.85)]">
-              🔒
+              <LockIcon />
             </div>
           </div>
         )}
