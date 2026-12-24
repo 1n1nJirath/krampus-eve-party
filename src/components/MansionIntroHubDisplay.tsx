@@ -1,7 +1,6 @@
 import React from 'react';
 import { GameStage, RoundConfig, Team, TeamId } from '../types/game';
 import { TEAM_ORDER } from '../data/initialData';
-import { KRAMPUS_SPRITES } from '../utils/krampusSprites';
 import { getDisplayTeamLabel } from '../logic/adminFlowLogic';
 import { getKnocks } from '../logic/mansionDoor';
 import { getTeamCharSrc } from '../utils/teamCharacter';
@@ -14,11 +13,6 @@ interface MansionIntroHubDisplayProps {
   teams: Record<TeamId, Team>;
   clearedStages: GameStage[];
 }
-
-const HUB_LINES = [
-  '3 ที่แรก กอบโกยเงินไปให้เต็มที่',
-  'ที่สุดท้าย เอาเงินมาแลกขั้นบันได ใครถึงบัลลังก์ข้าก่อน ชนะ!',
-];
 
 export const MansionIntroHubDisplay: React.FC<MansionIntroHubDisplayProps> = ({
   round,
@@ -63,20 +57,10 @@ export const MansionIntroHubDisplay: React.FC<MansionIntroHubDisplayProps> = ({
     );
   }
 
-  /* INTRO SLIDE 2 = THE ONLY GAME HUB: Krampus's land, with a road to the four places */
+  /* INTRO SLIDE 2 = THE ONLY GAME HUB: Krampus's old map, with an X on each of the four places */
   return (
-    <div className="fixed inset-0 z-20 select-none overflow-hidden bg-[#0c0818]">
-      <div className="jm jm-hub">
-        <JourneyMap clearedStages={clearedStages} />
-        <Snowfall />
-        <div className="jm-words">
-          <h1>ยินดีต้อนรับสู่ดินแดนของข้า~</h1>
-          {HUB_LINES.map((line) => (
-            <p key={line}>{line}</p>
-          ))}
-        </div>
-        <img src={KRAMPUS_SPRITES.lantern} alt="ครามปุส" className="mn-float jm-host" />
-      </div>
+    <div className="fixed inset-0 z-20 select-none overflow-hidden bg-[#120a06]">
+      <JourneyMap clearedStages={clearedStages} hasTitle />
     </div>
   );
 };

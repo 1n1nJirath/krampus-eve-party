@@ -203,7 +203,7 @@ function getMapStep(state: KrampusGameState): Step {
         'ให้เอลฟ์ของทุกแก๊งกดเคาะประตูบนมือถือ',
       ],
       waitingFor: TEAM_ORDER.filter((tid) => !getKnocks(state.round, tid)),
-      next: 'เปิดประตูคฤหาสน์ ขึ้นเลื่อนไปดูแผนที่',
+      next: 'เปิดประตูคฤหาสน์ ไปดูแผนที่',
     };
   }
   const nextRoom = ROOM_OF_STAGE.find(([stage]) => !state.clearedStages?.includes(stage));
