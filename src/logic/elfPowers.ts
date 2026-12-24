@@ -13,7 +13,7 @@ const GAME_OF_STAGE: Partial<Record<GameStage, ElfGame>> = {
 export const ELF_POWERS: Record<ElfId, Record<ElfGame, string>> = {
   AI: {
     1: 'แถมไฟให้อีก 1\u00a0ดวงตั้งแต่เริ่ม',
-    2: 'ข้อแรก กระซิบว่าคำตอบอยู่ช่วงไหน',
+    2: 'ข้อแรก กระซิบว่า คำตอบอยู่ช่วงไหน',
     3: 'ตอนเป็นทีมเรียง บอกที่ของการ์ดให้ 1\u00a0ใบ',
     4: 'คำถามแรก ตัดข้อผิดทิ้งให้ 1\u00a0ข้อ',
   },
