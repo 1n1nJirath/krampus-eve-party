@@ -1,6 +1,7 @@
 import { useGame } from '../../context/GameContext';
 import { getActiveTeamIds } from '../../data/initialData';
 import { getPart2EligibleIndices, getPart2Statements, isTeamTwoChoiceRestricted } from '../../logic/game4';
+import { getBargainDeciders, getBegLimit, getFreeFriends, hasDecided } from '../../logic/ladderBargain';
 import { getKnocks } from '../../logic/mansionDoor';
 import { getPollMinePickBlockReason } from '../../logic/pollMine';
 import { useLastManQuestions } from './useQuestions';
@@ -80,6 +81,18 @@ export function useRehearsal(): () => void {
         living.forEach((tid, i) =>
           game.submitTeamAnswer(tid, i % 2 ? wrong : now1.correctKey, undefined, force)
         );
+      } else if (lms.phase === 'PART1_BARGAIN' && lms.bargain) {
+        const { bargain } = lms;
+        const act = game.lmsMinigameAction;
+        const waiting = getBargainDeciders(bargain).filter((tid) => !hasDecided(bargain, tid));
+        waiting.forEach((tid, i) => {
+          if (bargain.kind === 'BRIBE') act(tid, { subType: 'BARGAIN_ANSWER', answer: 'TAKE' });
+          else if (bargain.kind === 'DRAG') {
+            act(tid, { subType: 'BARGAIN_DRAG', target: getFreeFriends(bargain)[i] });
+          } else if (bargain.step === 'CHOOSE') {
+            act(tid, { subType: 'BARGAIN_ASK', amount: getBegLimit(teams[tid].coins) });
+          } else act(tid, { subType: 'BARGAIN_GIVE', gifts: {} });
+        });
       } else if (lms.phase === 'PART1_MINIGAME') {
         active.forEach((tid, i) => {
           const me = lms.teamStates[tid];

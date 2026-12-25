@@ -357,3 +357,48 @@
 @media (prefers-reduced-motion: reduce) {
   .gl * { animation: none !important; }
 }
+
+/* ---------- Bargain before the ghost ladder ---------- */
+.gl-actor { position: absolute; z-index: 1; left: calc(var(--x) * var(--u)); top: calc(var(--u) * 19); width: 0; display: flex; flex-direction: column; align-items: center; }
+.gl-actor .gl-cell img { height: calc(var(--u) * 15); }
+.gl-actor .gl-prisoner { width: max-content; }
+.gl-actor figcaption { margin-top: calc(var(--u) * 0.5); gap: calc(var(--u) * 0.5); }
+.gl-actor strong { font-size: calc(var(--u) * 2.7); }
+.gl-actor b { padding: 0 calc(var(--u) * 1.4); font-size: calc(var(--u) * 2.4); line-height: 1.5; white-space: nowrap; color: var(--ink); background: var(--paper); }
+.gl-actor b.is-open { animation: gl-open 0.45s cubic-bezier(0.3, 1.5, 0.5, 1); }
+.gl-actor b.is-steal { color: #fff; background: var(--red); }
+.gl-actor b.is-split { color: #fff; background: var(--green); }
+.gl-actor b.is-trembling { animation: gl-tremble 0.13s linear infinite alternate; }
+.gl-actor .gl-result { font-size: calc(var(--u) * 2.4); animation: gl-open 0.4s cubic-bezier(0.3, 1.5, 0.5, 1); }
+.gl-ask { font-size: calc(var(--u) * 1.9); line-height: 1.4; white-space: nowrap; color: var(--gold); }
+.gl-actor.is-lit { z-index: 4; }
+.gl-actor.is-yanked .gl-cell { animation: gl-yank 0.9s cubic-bezier(0.3, 0, 0.4, 1) both; }
+@keyframes gl-yank {
+  18% { transform: translateX(calc(var(--pull) * var(--u) * 5)) rotate(calc(var(--pull) * 16deg)); }
+  34% { transform: translateX(calc(var(--pull) * var(--u) * 2)) rotate(calc(var(--pull) * 5deg)); }
+  56% { transform: translateX(calc(var(--pull) * var(--u) * 6)) rotate(calc(var(--pull) * 20deg)); }
+}
+.gl-tempter { position: absolute; left: calc(var(--u) * 3); top: calc(var(--u) * 15); width: calc(var(--u) * 26); display: grid; justify-items: center; }
+.gl-tempter img { height: calc(var(--u) * 24); object-fit: contain; filter: drop-shadow(0 calc(var(--u) * 0.6) calc(var(--u) * 1) #000); }
+.gl-tempter p { width: calc(var(--u) * 26); margin-top: calc(var(--u) * -1); padding: calc(var(--u) * 0.9) calc(var(--u) * 1.6); text-align: center; font-size: calc(var(--u) * 2.2); line-height: 1.35; }
+.gl-tempter strong { display: block; font-size: calc(var(--u) * 5); line-height: 1.2; color: #8d0f17; white-space: nowrap; }
+.gl-spot { position: absolute; z-index: 3; inset: calc(var(--u) * -40); background: radial-gradient(ellipse calc(var(--u) * 12) calc(var(--u) * 20) at calc((var(--x) + 40) * var(--u)) calc(var(--u) * 70), transparent 55%, rgba(2, 1, 1, 0.9) 100%); animation: gl-dim 0.35s ease-out; }
+@keyframes gl-dim { from { opacity: 0; } }
+.gl-chains { position: absolute; z-index: 2; inset: 0; overflow: visible; pointer-events: none; }
+.gl-link { fill: none; stroke: #b9aea4; stroke-width: 0.42; paint-order: stroke; animation: gl-dim 0.08s both; }
+.gl-shackle { fill: none; stroke: #8b8078; stroke-width: 0.9; animation: gl-dim 0.15s both; }
+.gl-chains .is-tight { animation: gl-rattle 0.09s linear 8 alternate; }
+@keyframes gl-rattle { from { transform: translateY(-0.35px); } to { transform: translateY(0.35px); } }
+.gl-taken { position: absolute; z-index: 5; left: calc(var(--x) * var(--u)); top: calc(var(--u) * 36.5); padding: 0 calc(var(--u) * 1.8); font-size: calc(var(--u) * 5.4); line-height: 1.35; white-space: nowrap; color: #ffe6b0; background: #a3141f; border: calc(var(--u) * 0.4) solid #ffcb57; transform: translateX(-50%) rotate(-7deg); animation: gl-slam 0.38s cubic-bezier(0.5, 0, 0.7, 1); }
+@keyframes gl-slam { from { transform: translateX(-50%) rotate(-7deg) scale(4); opacity: 0; } 80% { transform: translateX(-50%) rotate(-7deg) scale(0.92); } }
+.gl-gold { position: absolute; z-index: 4; left: calc(var(--u) * 20); top: calc(var(--u) * 24); }
+.gl-gold i { position: absolute; width: calc(var(--u) * 2); height: calc(var(--u) * 2); border-radius: 50%; background: radial-gradient(circle at 40% 35%, #ffe9a0, #f2b933 55%, #a8700f); border: calc(var(--u) * 0.18) solid #5a3606; animation: gl-pay 0.7s linear both; }
+@keyframes gl-pay {
+  50% { transform: translate(calc(var(--u) * (8 + var(--n) * 0.3)), calc(var(--u) * (-6 - var(--n)))) rotateY(400deg); animation-timing-function: ease-in; }
+  90% { opacity: 1; }
+  100% { transform: translate(calc(var(--u) * 18), calc(var(--u) * (3 + var(--n)))) rotateY(800deg) scale(0.6); opacity: 0; }
+}
+.gl-letter { position: absolute; z-index: 2; left: calc(var(--u) * 3.5); top: calc(var(--u) * 7); width: calc(var(--u) * 8); transform: rotate(-6deg); filter: drop-shadow(0 calc(var(--u) * 0.3) calc(var(--u) * 0.4) #000); animation: gl-stamp 0.3s ease-out; }
+.gl-letter.is-open { animation: gl-cheer 0.4s ease-out; }
+.gl-ending { position: absolute; z-index: 5; left: 50%; bottom: calc(var(--u) * 1.4); padding: calc(var(--u) * 0.5) calc(var(--u) * 2.6); font-size: calc(var(--u) * 3); line-height: 1.4; white-space: nowrap; color: #fff; background: #84101a; border: calc(var(--u) * 0.3) solid #e0a13a; transform: translateX(-50%); animation: gl-dim 0.3s; }
+.gl-ending.is-good { background: var(--green); }

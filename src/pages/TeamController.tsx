@@ -101,6 +101,7 @@ import { JourneyPhone } from '../components/play/JourneyPhone';
 import { ChairPlan } from '../components/play/ChairPlan';
 import { GuessReel, Loot, TrapSeats } from '../components/play/cinemaPhone';
 import { AnswerTags, CrewCards, GiftShelf, LeverArt } from '../components/play/factoryPhone';
+import { BargainPhone } from '../components/play/BargainPhone';
 import {
   ChaseStrip,
   CupTable,
@@ -1333,6 +1334,7 @@ export const TeamController: React.FC = () => {
                 round.lastMan.phase === 'PART1_MINIGAME_POSTER' ||
                 round.lastMan.phase === 'MINIGAME_RULES' ||
                 round.lastMan.phase === 'KRAMPUS_TWIST' ||
+                round.lastMan.phase === 'PART1_BARGAIN' ||
                 round.lastMan.phase === 'PART1_TRIVIA_REVEAL') ? (() => {
                 const lms = round.lastMan!;
                 const myTs = lms.teamStates?.[selectedTeamId];
@@ -1346,6 +1348,9 @@ export const TeamController: React.FC = () => {
                 } else if (lms.phase === 'PART1_TRIVIA_REVEAL') {
                   mgTitle = 'ใครรอด ใครไม่รอด~';
                   mgObjective = isKf ? 'พวกเจ้าต้องลงลานประหาร' : 'รอบนี้ข้าปล่อยไปก่อน';
+                } else if (lms.phase === 'PART1_BARGAIN') {
+                  mgTitle = 'เพื่อนแท้ หรือเพื่อนใครไม่รู้~';
+                  mgObjective = 'ก่อนลงลาน มาตกลงกันหน่อย';
                 } else if (lms.phase === 'PART1_MINIGAME_POSTER') {
                   mgTitle = 'รอบนี้เล่นอะไรดีน้า~';
                   mgObjective = 'เงยหน้าดูจอใหญ่เลย';
@@ -3465,6 +3470,19 @@ export const TeamController: React.FC = () => {
                       </>
                     )}
                   </div>
+                )}
+
+                {/* PART1_BARGAIN: before the ghost ladder */}
+                {lms.phase === 'PART1_BARGAIN' && lms.bargain && (
+                  <BargainPhone
+                    key={lms.bargain.step}
+                    bargain={lms.bargain}
+                    teams={teams}
+                    teamId={selectedTeamId}
+                    isBusy={isAnyActionPending || (isG4TimerExpired && lms.bargain.step !== 'DONE')}
+                    isShowRunning={isGallowsShow}
+                    onAct={(action) => lmsMinigameAction(selectedTeamId, action)}
+                  />
                 )}
 
                 {/* PART1_MINIGAME_POSTER: Clean Non-Spoiler Teaser Waiting Screen */}

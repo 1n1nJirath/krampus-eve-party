@@ -281,6 +281,30 @@ export function getLadderLeg(
   return { from, to, t: Math.min(1, (ms - from.atMs) / (to.atMs - from.atMs)) };
 }
 
+// ---------- Bargain before the ghost ladder ----------
+
+export interface BargainShow {
+  key: string;
+  /** BRIBE: the money is taken. BEG: what each gang asked for and was offered, by turns. */
+  openMs: number[];
+  /** The chains tighten. */
+  pullMs: number;
+  resultMs: number;
+}
+
+export function getBargainShow(round: RoundConfig): BargainShow | null {
+  const lms = round.lastMan;
+  if (round.gameStage !== 'TRIVIA_MURDER' || lms?.phase !== 'PART1_BARGAIN') return null;
+  if (lms.bargain?.step !== 'DONE') return null;
+  const { kind, fallen } = lms.bargain;
+  const key = `bargain-${lms.part1Round}`;
+  if (kind === 'BRIBE') return { key, openMs: [1700], pullMs: 4200, resultMs: 5400 };
+  if (kind === 'DRAG') return { key, openMs: [], pullMs: 1700, resultMs: 2900 };
+  const openMs = fallen.flatMap((_, i) => [1200 + i * 3000, 2700 + i * 3000]);
+  const pullMs = openMs[openMs.length - 1] + 1600;
+  return { key, openMs, pullMs, resultMs: pullMs + 1100 };
+}
+
 // ---------- All of them ----------
 
 const isResultOf = (round: RoundConfig, minigame: LastManStandingState['activeMinigame']) =>
@@ -305,6 +329,7 @@ export function getGallowsShow(round: RoundConfig): { key: string; resultMs: num
   }
   return (
     getAnswerShow(round) ??
+    getBargainShow(round) ??
     getDareShow(round) ??
     getRoundWineShow(round) ??
     getRoundSplitShow(round) ??

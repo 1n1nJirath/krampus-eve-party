@@ -242,12 +242,14 @@ export function dragHole(
       if (!isFree) continue;
       const next = holes.map((h) => (h === hole ? { ...h, row, lane } : h));
       const after = traceAll(rungs, next);
-      if (after.some((path) => countAmidakujiTurns(path) < AMIDAKUJI_MIN_TURNS - 2)) continue;
+      const isDull = after.some((path) => countAmidakujiTurns(path) < AMIDAKUJI_MIN_TURNS - 2);
       const rerouted = after.filter((path, i) => path.endLane !== before[i].endLane).length;
-      if (rerouted >= AMIDAKUJI_DRAG_REROUTES) return next;
-      if (rerouted > bestScore) {
+      if (!isDull && rerouted >= AMIDAKUJI_DRAG_REROUTES) return next;
+      // A rope with few turns is still better than a hole that stays where it is
+      const score = isDull ? rerouted / 100 : rerouted;
+      if (score > bestScore) {
         best = next;
-        bestScore = rerouted;
+        bestScore = score;
       }
     }
   }

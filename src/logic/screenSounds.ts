@@ -106,6 +106,16 @@ export function getScreenSounds(prev: KrampusGameState, next: KrampusGameState):
   // What is on the screen
   if (!a.briefingOpen && b.briefingOpen) sounds.push({ name: 'page' });
   if (isNewPhase && phaseB === 'PART1_MINIGAME_POSTER') sounds.push({ name: 'sneak' });
+  if (isNewPhase && phaseB === 'PART1_BARGAIN') sounds.push({ name: 'bribe-offer' });
+  const [before, after] = [a.lastMan?.bargain, b.lastMan?.bargain];
+  if (!isNewPhase && before && after) {
+    if (before.step !== after.step && after.step === 'GIVE') sounds.push({ name: 'page' });
+    const count = (list: object = {}) => Object.keys(list).length;
+    if (count(after.drags) > count(before.drags)) sounds.push({ name: 'friend-dragged' });
+    if (after.step === 'CHOOSE' && count(after.asks) > count(before.asks)) {
+      sounds.push({ name: 'lock', rate: 1 + (count(after.asks) - 1) * 0.12 });
+    }
+  }
   if (isNewPhase && phaseB === 'MINIGAME_RULES') sounds.push({ name: 'page' });
   if (isNewPhase && phaseB === 'PART2_INTRO') sounds.push({ name: 'scene' });
   if (!shouldShowQuestionOnPlayerScreen(a) && shouldShowQuestionOnPlayerScreen(b) && !b.briefingOpen) {
@@ -139,7 +149,7 @@ export function getScreenSounds(prev: KrampusGameState, next: KrampusGameState):
     b.gameStage === 'POLL_MINE' ||
     (isNewPhase && (phaseB === 'PART1_TRIVIA_REVEAL' || phaseB === 'PART1_MINIGAME_REVEAL'));
   const isAnswerRevealed = a.status !== 'REVEALED' && b.status === 'REVEALED';
-  const isReveal = isAnswerRevealed && !hasOwnReveal;
+  const isReveal = isAnswerRevealed && !hasOwnReveal && phaseB !== 'PART1_BARGAIN';
   const flavour = getRoomFlavour(b);
   if (isReveal && flavour !== 'doors') sounds.push({ name: `answer-${flavour}` });
 

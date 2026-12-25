@@ -1,13 +1,15 @@
 import React, { useEffect, useState } from 'react';
 import { useGame } from '../../context/GameContext';
 import { TEAM_ORDER } from '../../data/initialData';
-import {
-  AMIDAKUJI_GAPS,
-  AMIDAKUJI_LANES,
-  canPlaceAmidakujiRung,
-  getRopeOwner,
-} from '../../logic/amidakuji';
+import { AMIDAKUJI_LANES, getRopeOwner } from '../../logic/amidakuji';
 import { getPart2EligibleIndices, getPart2Statements, isTeamTwoChoiceRestricted } from '../../logic/game4';
+import {
+  getBargainDeciders,
+  getBegLimit,
+  getFreeFriends,
+  getGiftBudget,
+  hasDecided,
+} from '../../logic/ladderBargain';
 import { getKnocks } from '../../logic/mansionDoor';
 import { getPollMinePickBlockReason } from '../../logic/pollMine';
 import { TeamId } from '../../types/game';
@@ -72,6 +74,7 @@ export const AnswerFor: React.FC<Props> = ({ tid }) => {
   if (round.toyFactory) return <Toys tid={tid} />;
   if (lms) {
     if (lms.phase === 'PART1_MINIGAME') return <Minigame tid={tid} />;
+    if (lms.phase === 'PART1_BARGAIN' && lms.bargain) return <Bargain tid={tid} />;
     if (isOnStairs(lms.phase)) {
       return lms.phase === 'PART2_QUESTION' ? (
         <Statements tid={tid} />
@@ -229,6 +232,83 @@ const Toys: React.FC<Props> = ({ tid }) => {
     >
       {tf.blackoutUsedByTeams?.includes(tid) ? 'ดับไฟไปแล้ว' : 'ดับไฟแทน'}
     </Btn>
+  );
+};
+
+const Bargain: React.FC<Props> = ({ tid }) => {
+  const { state, lmsMinigameAction } = useGame();
+  const { teams } = state;
+  const bargain = state.round.lastMan!.bargain!;
+  const [amounts, setAmounts] = useState<Partial<Record<TeamId, string>>>({});
+  if (!getBargainDeciders(bargain).includes(tid)) return <Hint>ตอนนี้แก๊งนี้ไม่ต้องกดอะไร</Hint>;
+  if (hasDecided(bargain, tid)) return <Hint>ตัดสินใจไปแล้ว เปลี่ยนไม่ได้</Hint>;
+  if (bargain.kind === 'BRIBE') {
+    return (
+      <div className="gm-row">
+        <Btn onClick={() => lmsMinigameAction(tid, { subType: 'BARGAIN_ANSWER', answer: 'TAKE' })}>
+          รับ {bargain.offer} ฿
+        </Btn>
+        <Btn onClick={() => lmsMinigameAction(tid, { subType: 'BARGAIN_ANSWER', answer: 'REFUSE' })}>
+          ไม่รับ
+        </Btn>
+      </div>
+    );
+  }
+  if (bargain.kind === 'DRAG') {
+    return (
+      <div className="gm-row">
+        <span>ลาก</span>
+        {getFreeFriends(bargain).map((target) => (
+          <Btn key={target} onClick={() => lmsMinigameAction(tid, { subType: 'BARGAIN_DRAG', target })}>
+            แก๊ง {teams[target].number}
+          </Btn>
+        ))}
+      </div>
+    );
+  }
+  const isGiving = bargain.step === 'GIVE';
+  const rows = isGiving ? bargain.fallen : [tid];
+  const values = rows.map((id) => Number(amounts[id] || 0));
+  const isValid = isGiving
+    ? values.reduce((sum, n) => sum + n, 0) <= getGiftBudget(teams[tid].coins)
+    : values[0] <= getBegLimit(teams[tid].coins);
+  return (
+    <form
+      className="gm-stack"
+      onSubmit={(e) => {
+        e.preventDefault();
+        lmsMinigameAction(
+          tid,
+          isGiving
+            ? { subType: 'BARGAIN_GIVE', gifts: Object.fromEntries(rows.map((id, i) => [id, values[i]])) }
+            : { subType: 'BARGAIN_ASK', amount: values[0] }
+        );
+      }}
+    >
+      <Hint>
+        {isGiving
+          ? `ให้รวมกันได้ไม่เกิน ${getGiftBudget(teams[tid].coins)} ฿`
+          : `ขอได้ไม่เกิน ${getBegLimit(teams[tid].coins)} ฿`}
+      </Hint>
+      {rows.map((id) => (
+        <label key={id} className="gm-between">
+          <span>{isGiving ? `ให้แก๊ง ${teams[id].number}` : 'ขอ'}</span>
+          <input
+            className="gm-input"
+            inputMode="numeric"
+            placeholder="0"
+            value={amounts[id] ?? ''}
+            onChange={(e) => {
+              const digits = e.target.value.replace(/\D/g, '').slice(0, 5);
+              setAmounts((prev) => ({ ...prev, [id]: digits }));
+            }}
+          />
+        </label>
+      ))}
+      <button type="submit" className="gm-btn" disabled={!isValid}>
+        ส่งแทน
+      </button>
+    </form>
   );
 };
 
