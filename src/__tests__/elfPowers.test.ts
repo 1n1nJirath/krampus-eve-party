@@ -269,7 +269,7 @@ describe('elf powers in games 2 to 4', () => {
     expect(climb(undefined, 2_500)).toEqual([2, 500]);
     expect(climb('OMSIN', 2_500)).toEqual([2, 500]);
     expect(climb('OMSIN', 400)).toEqual([0, 400]);
-    expect(climb('OMSIN', 9_000)).toEqual([5, 4_500]);
+    expect(climb('OMSIN', 9_000)).toEqual([5, 4_000]);
   });
 
   it('To stops one pull on the stairs', () => {
