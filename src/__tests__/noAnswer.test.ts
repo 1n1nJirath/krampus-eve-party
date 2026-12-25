@@ -62,10 +62,10 @@ describe('not answering in game 2', () => {
     expect(nextState.teams.team1.noAnswers).toBeUndefined();
   });
 
-  it('charges nobody while the clock still runs', () => {
+  it('charges a silent gang even when the Host reveals before the time is up', () => {
     const state = game('CHRONO_SUB1_CLASSIC');
     Object.assign(state.round, { status: 'ACTIVE', isTimerRunning: true, timerEndAt: Date.now() + 60_000 });
-    expect(computeRoundScoring(state).nextState.teams.team1.coins).toBe(5_000);
+    expect(computeRoundScoring(state).nextState.teams.team1.coins).toBe(4_700);
   });
 });
 
@@ -86,13 +86,17 @@ describe('chairs in 2.3', () => {
     expect(chair).toMatchObject({ number: 6, year: 2005, seated: ['team1'], look: '' });
   });
 
-  it('pays nothing until the Host has confirmed every gang', () => {
+  it('fines a gang without a chair, even when the Host never said it did not sit', () => {
     const state = seated();
     expect(getUnconfirmedChairTeams(state)).toEqual(['team4']);
-    expect(applyOfflineChairRewardsToState(state).nextState).toBe(state);
     const { nextState } = computeRoundScoring(state);
-    expect(nextState.round).toMatchObject({ status: 'REVEALED', rewardsApplied: false });
-    expect(nextState.teams.team1.coins).toBe(5_000);
+    expect(nextState.round).toMatchObject({
+      status: 'REVEALED',
+      rewardsApplied: true,
+      chairAbsent: ['team4'],
+      noAnswerFines: { team4: 300 },
+    });
+    expect(nextState.teams.team4.coins).toBe(4_700);
   });
 
   it('fines a gang that did not sit, and gives it back when the Host corrects the chairs', () => {

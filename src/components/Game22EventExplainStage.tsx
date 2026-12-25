@@ -6,7 +6,7 @@ import { CHRONO_BRUTAL_EVENTS, isTeamRichestRank1 } from '../logic/chronoLogic';
 import { KRAMPUS_SPRITES } from '../utils/krampusSprites';
 import { getTeamCharSrc } from '../utils/teamCharacter';
 import type { ChronoBrutalEventId, RoundConfig, Team, TeamId } from '../types/game';
-import { Bomb, CinemaHost, CinemaHouse, FilmScreen, Marquee, Shield } from './display/cinemaArt';
+import { Bomb, CinemaHost, CinemaHouse, CinemaSeat, FilmScreen, Marquee, Shield } from './display/cinemaArt';
 
 interface Game22EventExplainStageProps {
   eventId?: ChronoBrutalEventId | null;
@@ -228,7 +228,7 @@ export const Game22EventExplainStage: React.FC<Game22EventExplainStageProps> = (
   return (
     <CinemaHouse
       isOver
-      className={`cn-event ${interactiveSelector || hitTeams.length > 0 ? '' : 'is-tall'}`}
+      className={`cn-event ${hitTeams.length > 0 ? 'has-hits' : interactiveSelector ? '' : 'is-tall'}`}
     >
       <Marquee label={spec.timingLabel}>
         <h1>{spec.cleanTitle}</h1>
@@ -283,14 +283,16 @@ export const Game22EventExplainStage: React.FC<Game22EventExplainStageProps> = (
           ))}
         </nav>
       ) : (
-        <div className="cn-hit-teams">
+        <div className="cn-hit-teams" data-count={hitTeams.length}>
           {teams &&
             hitTeams.map(({ tid, text }) => (
               <div key={tid}>
-                <img src={getTeamCharSrc(teams[tid], tid)} alt="" />
-                <div>
-                  <b data-team={teams[tid]?.number}>{getDisplayTeamLabel(teams[tid])}</b>
-                  <span>{text}</span>
+                <CinemaSeat plate={`แก๊ง ${teams[tid].number}`}>
+                  <img src={getTeamCharSrc(teams[tid], tid)} alt="" />
+                </CinemaSeat>
+                <div className="cn-ticket">
+                  <b data-team={teams[tid].number}>{getDisplayTeamLabel(teams[tid])}</b>
+                  <strong>{text}</strong>
                 </div>
               </div>
             ))}

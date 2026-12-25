@@ -685,6 +685,8 @@ export interface RoundConfig {
   nearMiss?: number;
   /** 2.1 and 2.2: past that, every this many units cost one more step. Default 1. */
   lossEvery?: number;
+  /** Id of the round whose answer the GM wants without the joke on the big screen */
+  cinemaSkipId?: string | null;
   chronoSubRound?: ChronoSubRound;
   chronoPhase?: Chrono22Phase;
   chronoTrapsPlaced?: Partial<Record<TeamId, Partial<Record<TeamId, number>>>>;

@@ -108,7 +108,6 @@ import {
 import {
   applyOfflineChairRewardsToState,
   confirmChair,
-  getUnconfirmedChairTeams,
   clearSingleChair,
   closeLeaderboardOverlay,
   expireRoundTimerState,
@@ -685,20 +684,15 @@ export function computeRoundScoring(
     }
   } else if (r.inputMode === 'MODE_B_YEAR') {
     if (r.chronoSubRound === 'CHRONO_SUB3_FAST_FINGER') {
-      const unconfirmed = getUnconfirmedChairTeams(prev);
-      if (unconfirmed.length === 0 && !r.offlineChairsAwarded) {
-        const chairRes = applyOfflineChairRewardsToState(prev, Date.now());
-        return { nextState: chairRes.nextState, summary: chairRes.summary };
-      }
-      if (unconfirmed.length > 0 || Object.keys(subs).length === 0) {
+      if (r.offlineChairsAwarded) {
         return {
-          summary: ['เปิดเฉลยบนจอใหญ่แล้ว ยังไม่ได้แจกเงิน ยืนยันเก้าอี้ให้ครบทุกแก๊งก่อน'],
+          summary: [],
           nextState: {
             ...prev,
             round: {
               ...prev.round,
               status: 'REVEALED',
-              rewardsApplied: Boolean(r.offlineChairsAwarded),
+              rewardsApplied: true,
               timerStartedAt: null,
               timerEndAt: null,
               briefingOpen: false,
@@ -706,17 +700,14 @@ export function computeRoundScoring(
           },
         };
       }
+      const chairRes = applyOfflineChairRewardsToState(prev, Date.now());
+      return { nextState: chairRes.nextState, summary: chairRes.summary };
     }
     const nextSubs = { ...subs };
     const charged = { teams: nextTeams, round: { ...r, noAnswerFines: {} } };
     const resolvedYears: Partial<Record<TeamId, number>> = {};
     let maxDiff = 0;
     const activeChronoTeams = getActiveTeamIds(prev.teams);
-    const shouldAutoTimeoutChrono =
-      r.chronoSubRound !== 'CHRONO_SUB3_FAST_FINGER' &&
-      (r.status === 'LOCKED' ||
-        r.isTimerRunning === false ||
-        (typeof r.timerEndAt === 'number' && Date.now() >= r.timerEndAt));
 
     for (const tid of activeChronoTeams) {
       const subVal = nextSubs[tid]?.value;
@@ -732,11 +723,12 @@ export function computeRoundScoring(
           year = Number(claimedEntry[0]);
         }
       }
-      if (year === undefined && shouldAutoTimeoutChrono) {
+      // Once the answer is out nobody can send one any more, however much time was left
+      if (year === undefined) {
         const fine = chargeNoAnswer(charged, tid);
         summary.push(`${nextTeams[tid].name}: ไม่ตอบ เสีย ${fine.toLocaleString()} ฿`);
+        continue;
       }
-      if (year === undefined) continue;
       resolvedYears[tid] = year;
       const d = Math.abs(year - r.targetYear);
       if (d > maxDiff) maxDiff = d;

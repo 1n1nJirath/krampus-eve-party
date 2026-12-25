@@ -96,6 +96,9 @@ import { GmNotePop } from '../components/GmNotePop';
 import { TimeAlarm } from '../components/TimeAlarm';
 import { TeamSouthParkAvatar } from '../components/SouthParkArt';
 import { SafeActionButton, useSafeClick } from '../components/SafeActionButton';
+import { hideCinemaAnswer } from '../logic/cinemaShow';
+import { HauntedFrame } from '../components/display/HauntedFrame';
+import { useCinemaShow } from '../utils/useCinemaShow';
 import { useGallowsShow } from '../utils/useGallowsShow';
 import { useGiftShow } from '../utils/useGiftShow';
 import { usePhoneCues } from '../utils/usePhoneCues';
@@ -196,7 +199,12 @@ export const TeamController: React.FC = () => {
   });
 
   const { teams, submissions = {}, buzzerQueue = [] } = state;
-  const round = getRoundForTeam(state.round, selectedTeamId);
+  // The phone still waits for the answer while the big screen is telling it
+  const isCinemaShow = useCinemaShow(state.round);
+  const round = useMemo(() => {
+    const mine = getRoundForTeam(state.round, selectedTeamId);
+    return isCinemaShow ? hideCinemaAnswer(mine) : mine;
+  }, [state.round, selectedTeamId, isCinemaShow]);
   const room = getPlayRoom(round);
 
   const [, setUrgentTick] = useState<number>(0);
@@ -285,14 +293,14 @@ export const TeamController: React.FC = () => {
       torches: (selectedTeamId && teams?.[selectedTeamId]?.shields) || 0,
       isOut: Boolean(selectedTeamId && round.pollMineEliminatedTeams?.includes(selectedTeamId)),
     },
-    isDoorKnock || isGallowsShow || isStairsShow
+    isDoorKnock || isGallowsShow || isStairsShow || isCinemaShow
   );
   const openingBeat = useOpeningBeats(state.elfAuction?.opening);
   const giftShow = useGiftShow(round);
   usePhoneCues(
     state,
     (selectedTeamId as TeamId) || null,
-    isDoorKnock || isGallowsShow || isStairsShow
+    isDoorKnock || isGallowsShow || isStairsShow || isCinemaShow
   );
   const [confirmDoorKey, setConfirmDoorKey] = useState<string | null>(null);
   const [wantsDouble, setWantsDouble] = useState(false);
@@ -2837,28 +2845,17 @@ export const TeamController: React.FC = () => {
 
                 {/* Simple Full-Screen Image Modal for Optional Game 3 Category Image (Leaves Sort State Untouched) */}
                 {showGame3ImageModal && activeDataset?.imageUrl && (
-                  <div
-                    role="dialog"
-                    aria-modal="true"
-                    className="fixed inset-0 z-50 kp-shade flex flex-col items-center justify-center p-4 gap-3"
-                  >
-                    <div className="w-full max-w-lg flex items-center justify-between gap-2">
-                      <span className="text-sm font-black kp-hl truncate">
-                        รูปโผ #1–#12
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setShowGame3ImageModal(false)}
-                        className="kp-btn px-3.5 py-1.5 font-black text-xs"
-                      >
-                        ✕ ปิดรูป
-                      </button>
+                  <div className="hf-wall is-phone" role="dialog" aria-modal="true" aria-label="รูปประกอบ">
+                    <button
+                      type="button"
+                      onClick={() => setShowGame3ImageModal(false)}
+                      className="kp-btn absolute top-3 right-3 z-10 px-3.5 py-1.5 font-black text-sm"
+                    >
+                      ปิดรูป
+                    </button>
+                    <div className="relative z-10 max-w-full">
+                      <HauntedFrame src={activeDataset.imageUrl} alt={activeDataset.title} className="is-phone" />
                     </div>
-                    <img
-                      src={activeDataset.imageUrl}
-                      alt={activeDataset.title}
-                      className="max-h-[82dvh] max-w-full w-auto object-contain"
-                    />
                   </div>
                 )}
 

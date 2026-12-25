@@ -31,6 +31,7 @@ import { getCardHolders } from '../../logic/cardHolders';
 import { getToyFactoryTimerStage } from '../../logic/toyFactoryLogic';
 import { GameStage } from '../../types/game';
 import { useDoorKnock } from '../../utils/useDoorKnock';
+import { useCinemaShow } from '../../utils/useCinemaShow';
 import { useGallowsShow } from '../../utils/useGallowsShow';
 import { useSecondsLeft } from '../../utils/useSecondsLeft';
 import { useStairsShow } from '../../utils/useStairsShow';
@@ -107,6 +108,7 @@ export function useNextStep(report: (lines: string[]) => void): NextStep {
   const openEventPage = useOpenEventPage();
   const isDoorKnock = useDoorKnock(round);
   const isGallowsShow = useGallowsShow(round);
+  const isCinemaShow = useCinemaShow(round);
   const isStairsShow = Boolean(useStairsShow(round, teams)?.isRunning);
   const isElfShuffle = useElfShuffle();
 
@@ -311,6 +313,9 @@ export function useNextStep(report: (lines: string[]) => void): NextStep {
     });
     const phase = resolveCurrentGame2Phase(round);
     const base = { path: phases.map((p) => CINEMA_PATH[p]), at: phases.indexOf(phase) };
+    if (isCinemaShow) {
+      return { ...base, label: 'รอดูเฉลยบนจอใหญ่ก่อน', disabled: true, run: () => {} };
+    }
 
     switch (phase) {
       case 'PART_RULES':
@@ -376,17 +381,13 @@ export function useNextStep(report: (lines: string[]) => void): NextStep {
           run: () => startTimer(),
         };
       case 'ANSWERING': {
-        const unconfirmed = getUnconfirmedChairTeams(state);
-        if (sub === 'CHRONO_SUB3_FAST_FINGER' && unconfirmed.length) {
-          return {
-            ...base,
-            label: `ยืนยันเก้าอี้ของ${unconfirmed.map(gang).join(' ')} ก่อน`,
-            disabled: true,
-            run: () => {},
-          };
-        }
-        const warning =
-          sub !== 'CHRONO_SUB3_FAST_FINGER' && isTicking ? missingWarning(active) : null;
+        const isChairs = sub === 'CHRONO_SUB3_FAST_FINGER';
+        const silent = isChairs
+          ? getUnconfirmedChairTeams(state)
+          : active.filter((tid) => !state.submissions[tid] || state.submissions[tid]?.isAutoTimeout);
+        const warning = silent.length
+          ? `${silent.map(gang).join(' ')} ${isChairs ? 'ยังไม่มีเก้าอี้' : 'ยังไม่ตอบ'} จะโดนหักเงิน กดอีกครั้งเพื่อเฉลย`
+          : null;
         return { ...base, label: 'เฉลย', run: reveal, warning };
       }
       case 'REVEAL': {

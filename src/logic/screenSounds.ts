@@ -2,6 +2,7 @@ import type { KrampusGameState, RoundConfig, TeamId } from '../types/game';
 import type { PlayOptions, SfxName } from '../utils/sound';
 import { TEAM_ORDER } from '../data/initialData';
 import { shouldShowQuestionOnPlayerScreen } from './adminFlowLogic';
+import { getCinemaShow } from './cinemaShow';
 import { getJourney } from './journey';
 import { DOOR_AJAR_MS, getKnocks, haveAllKnocked, isAtMansionDoor } from './mansionDoor';
 
@@ -135,11 +136,13 @@ export function getScreenSounds(prev: KrampusGameState, next: KrampusGameState):
   }
   if (next.buzzerQueue.length > prev.buzzerQueue.length) sounds.push({ name: 'buzzer' });
 
-  // The killing floor plays a show for every answer and every minigame but the ghost ladder
+  // The killing floor plays a show for every answer and every minigame but the ghost ladder, and the cinema
+  // tells every answer with a joke
   const isLadderRevealed =
     isNewPhase && phaseB === 'PART1_MINIGAME_REVEAL' && b.lastMan?.activeMinigame === 'AMIDAKUJI';
   const hasOwnReveal =
     b.gameStage === 'POLL_MINE' ||
+    getCinemaShow(b) !== null ||
     (isNewPhase && (phaseB === 'PART1_TRIVIA_REVEAL' || phaseB === 'PART1_MINIGAME_REVEAL') && !isLadderRevealed);
   const isAnswerRevealed = a.status !== 'REVEALED' && b.status === 'REVEALED';
   const isReveal = isAnswerRevealed && !hasOwnReveal && !isLadderRevealed;

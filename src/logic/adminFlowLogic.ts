@@ -1038,16 +1038,8 @@ export function applyOfflineChairRewardsToState(
     team4: prev.teams.team4.coins,
   };
 
-  const unconfirmed = isGame23 ? getUnconfirmedChairTeams(prev) : [];
-  if (unconfirmed.length > 0) {
-    return {
-      nextState: prev,
-      entries: [],
-      summary: [
-        `ยังไม่ได้ยืนยันเก้าอี้ของ ${unconfirmed.map((tid) => getDisplayTeamLabel(prev.teams[tid])).join(', ')}`,
-      ],
-    };
-  }
+  // A gang without a chair did not sit, whether the Host said so or not
+  if (isGame23) r.chairAbsent = [...(r.chairAbsent ?? []), ...getUnconfirmedChairTeams(prev)];
 
   // If Host recounts the chairs, revert previously awarded deltas for this question first
   if (r.offlineChairsAwarded && options?.allowReaward && r.offlineChairsAwardedDelta) {

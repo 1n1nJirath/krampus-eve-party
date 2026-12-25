@@ -183,8 +183,14 @@ describe('Sounds of the big screen', () => {
     expect(names(one, change(one, lock('team2', true)))).toEqual([]);
   });
 
+  it('leaves the answers of the cinema to their own show', () => {
+    const before = make({ gameStage: 'TIMEJINX', ...clock });
+    expect(names(before, change(before, (s) => { s.round.status = 'REVEALED'; }))).toEqual([]);
+  });
+
   it('announces the answer first, then the money', () => {
     const before = make({ gameStage: 'TIMEJINX', ...clock });
+    before.round.cinemaSkipId = before.round.id;
     const sounds = getScreenSounds(before, change(before, (s) => {
       s.round.status = 'REVEALED';
       s.teams.team1.coins += 300;

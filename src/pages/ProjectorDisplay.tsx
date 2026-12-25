@@ -62,6 +62,7 @@ import { MansionIntroHubDisplay } from '../components/MansionIntroHubDisplay';
 import { SafeActionButton } from '../components/SafeActionButton';
 import { PollMineDoorRevealOverlay } from '../components/PollMineDoorRevealOverlay';
 import { useDoorKnock } from '../utils/useDoorKnock';
+import { useCinemaShow } from '../utils/useCinemaShow';
 import { useGallowsShow } from '../utils/useGallowsShow';
 import { useJourney } from '../utils/useJourney';
 import { JourneyRide } from '../components/display/JourneyRide';
@@ -84,6 +85,7 @@ import { SaboteurPopUpOverlay } from '../components/SaboteurPopUpOverlay';
 import { ChronoTacticalRevealBoard } from '../components/ChronoTacticalRevealBoard';
 import { Dice3DCube } from '../components/Dice3DCube';
 import { DeathDiceRitualStage } from '../components/DeathDiceRitualStage';
+import { PictureOnWall } from '../components/display/HauntedFrame';
 import { GallowsHouse } from '../components/display/gallowsArt';
 import { GallowsIntro, GallowsTriviaStage } from '../components/display/GallowsTriviaStage';
 import {
@@ -173,12 +175,13 @@ export const ProjectorDisplay: React.FC = () => {
 
   const isDoorKnock = useDoorKnock(round);
   const isGallowsShow = useGallowsShow(round);
+  const isCinemaShow = useCinemaShow(round);
   const journey = useJourney(state);
   const stairsShow = useStairsShow(round, teams);
   const bgmCue = getBgmCue(
     state,
     showPhaseBriefing,
-    isDoorKnock || isGallowsShow,
+    isDoorKnock || isGallowsShow || isCinemaShow,
     stairsShow?.isRunning ? getStairsMusic(stairsShow.frame) : null
   );
   useEffect(() => {
@@ -809,28 +812,13 @@ export const ProjectorDisplay: React.FC = () => {
 
       {/* Full-Screen Visual Clue / Answer Image Lightbox Overlay (Triggered from /admin) */}
       {state.imageOverlayUrl && (
-        <div className="fixed inset-0 z-50 bg-black/95 backdrop-blur-xl flex flex-col items-center justify-center p-6 md:p-10">
-          <div className="max-w-6xl w-full rounded-3xl bg-slate-950 border-4 border-amber-400 shadow-[0_0_80px_rgba(245,158,11,0.45)] p-5 md:p-8 flex flex-col items-center gap-4">
-            <div className="w-full flex items-center justify-between gap-4 border-b border-slate-800 pb-3">
-              <div className="flex items-center gap-2.5">
-                <span className="px-3 py-1 rounded-full bg-amber-400 text-black font-black text-xs md:text-sm uppercase">
-                  🖼️ VISUAL CLUE / ANSWER
-                </span>
-                <h3 className="text-xl md:text-3xl font-black text-white">
-                  {state.imageOverlayCaption || round.title || 'ภาพประกอบโจทย์ / เฉลย'}
-                </h3>
-              </div>
+        <PictureOnWall src={state.imageOverlayUrl} caption={state.imageOverlayCaption}>
+          {round.status === 'ACTIVE' && (
+            <div className="absolute top-4 right-6 z-10">
               <CountdownTimer size="sm" />
             </div>
-            <div className="w-full max-h-[72vh] flex items-center justify-center overflow-hidden rounded-2xl bg-black border-2 border-slate-800 p-2">
-              <img
-                src={state.imageOverlayUrl}
-                alt={state.imageOverlayCaption || 'Visual Clue'}
-                className="max-h-[68vh] w-auto max-w-full object-contain rounded-xl"
-              />
-            </div>
-          </div>
-        </div>
+          )}
+        </PictureOnWall>
       )}
 
       {/* ============================================================

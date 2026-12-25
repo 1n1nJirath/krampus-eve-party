@@ -1,3 +1,4 @@
+import { HauntedFrame, PictureOnWall } from './display/HauntedFrame';
 import { GiftCrane, GiftRow } from './display/GiftDraw';
 import { getCardHolders, sayElfHelpers } from '../logic/cardHolders';
 import { useGiftShow } from '../utils/useGiftShow';
@@ -239,7 +240,7 @@ export const Game3ToyFactoryDisplay: React.FC<Game3ToyFactoryDisplayProps> = ({
   };
 
   const topicImage = activeDs?.imageUrl ? (
-    <img className="tf-topic-image" src={activeDs.imageUrl} alt={activeDs.title} />
+    <HauntedFrame className="tf-topic-image" src={activeDs.imageUrl} alt={activeDs.title} />
   ) : null;
   const saboteur = tf.lastBlackoutTeamId;
 
@@ -445,10 +446,7 @@ export const Game3ToyFactoryDisplay: React.FC<Game3ToyFactoryDisplayProps> = ({
       {lightSnapFlash && <div aria-hidden="true" className="tf-flash" />}
 
       {tf.imageZoomOpen && activeDs?.imageUrl && (
-        <div aria-label="ภาพประกอบขนาดใหญ่" className="tf-zoom">
-          <h2>{activeDs.title}</h2>
-          <img src={activeDs.imageUrl} alt={activeDs.title} />
-        </div>
+        <PictureOnWall src={activeDs.imageUrl} caption={activeDs.title} />
       )}
     </FactoryHouse>
   );

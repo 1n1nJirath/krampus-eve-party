@@ -22,15 +22,14 @@ import { MC_MINIGAMES } from '../../../logic/mcCues';
 import {
   ChronoBrutalEventId,
   ChronoGachaEffectId,
-  ChronoSpinSpeed,
   DoorRevealMode,
   GameStage,
   LastManMinigameId,
   QuestionPreset,
   RoundConfig,
 } from '../../../types/game';
-import { Btn, Seg } from '../kit';
-import { useGmPlan } from '../useGmPlan';
+import { Btn, Pick, Seg } from '../kit';
+import { SPIN_SPEEDS, useGmPlan } from '../useGmPlan';
 import { useLastManQuestions } from '../useQuestions';
 import {
   BoxEditor,
@@ -56,12 +55,6 @@ interface Item {
   open?: () => void;
 }
 
-const SPEEDS: ReadonlyArray<readonly [ChronoSpinSpeed, string]> = [
-  ['fast', 'เร็ว'],
-  ['normal', 'ปกติ'],
-  ['suspense', 'ช้า ให้ลุ้น'],
-];
-
 const ROOM_FILTERS = [
   ['ALL', 'ทุกห้อง'],
   ['POLL_MINE', 'ด่าน 1'],
@@ -71,39 +64,6 @@ const ROOM_FILTERS = [
 ] as const;
 
 type RoomFilter = (typeof ROOM_FILTERS)[number][0];
-
-/** A list to pick from where the first line means "leave it to the game". */
-function Pick<T extends string | number>({
-  label,
-  auto,
-  value,
-  options,
-  onChange,
-}: {
-  label: string;
-  auto: string;
-  value: T | undefined;
-  options: ReadonlyArray<readonly [T, string]>;
-  onChange: (value: T | undefined) => void;
-}) {
-  return (
-    <label className="gm-field">
-      <span>{label}</span>
-      <select
-        className="gm-input"
-        value={value ?? ''}
-        onChange={(e) => onChange(options.find(([id]) => String(id) === e.target.value)?.[0])}
-      >
-        <option value="">{auto}</option>
-        {options.map(([id, text]) => (
-          <option key={id} value={id}>
-            {text}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
-}
 
 const seconds = (list: number[]) => list.map((n) => [n, `${n} วินาที`] as const);
 
@@ -372,13 +332,13 @@ function useItems(plan: GmPlan, setPlan: (next: GmPlan) => void, onOpened: () =>
     title: 'ความเร็ววงล้อ ใช้กับทุกแก๊ง',
     words: 'วงล้อ หมุน เร็ว ช้า',
     isUp: false,
-    planned: plan.spinSpeed ? [SPEEDS.find(([id]) => id === plan.spinSpeed)![1]] : [],
+    planned: plan.spinSpeed ? [SPIN_SPEEDS.find(([id]) => id === plan.spinSpeed)![1]] : [],
     plan: (
       <Pick
         label="ความเร็ว"
         auto="ตามเดิม"
         value={plan.spinSpeed}
-        options={SPEEDS}
+        options={SPIN_SPEEDS}
         onChange={(spinSpeed) => setPlan({ ...plan, spinSpeed })}
       />
     ),

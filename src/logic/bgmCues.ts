@@ -81,7 +81,7 @@ function getMomentTrack(round: RoundConfig, isSecret: boolean): BgmTrack | null 
             return 'attack';
         }
       }
-      if (round.status === 'REVEALED') return 'cinema-result';
+      if (round.status === 'REVEALED') return isSecret ? null : 'cinema-result';
       return isReading ? 'cinema-think' : null;
     }
     case 'QUIXORT':

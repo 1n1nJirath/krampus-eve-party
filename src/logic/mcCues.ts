@@ -32,6 +32,7 @@ import { EXTRA_TIME_PRICE, getExtraTimeRunningTeam } from './extraTime';
 import { getGame2SubRoundPhases, resolveCurrentGame2Phase } from './game2Phases';
 import { GREED_TAX_AFTER_ROUND } from './lastManLogic';
 import { AUTO_PICK_THINGS } from './autoPick';
+import { getCinemaShow, type CinemaTrick } from './cinemaShow';
 import { getAnswerShow } from './gallowsShow';
 import { getKnocks } from './mansionDoor';
 import { START_COINS } from './money';
@@ -393,6 +394,19 @@ function getCinemaNext(round: RoundConfig): string {
   }
 }
 
+/** What the MC should know about the joke before the answer, so as not to spoil it. */
+const CINEMA_TEASES: Record<CinemaTrick, string> = {
+  slip: 'ฟิล์มจะหยุดที่เลขหลอกก่อน ทำเนียนว่าใช่ แล้วค่อยเลื่อนไปเลขจริง',
+  burn: 'จอจะโหลดค้างที่ 99% แล้วหลุด ชวนบ่นเน็ตไปก่อน พอฟิล์มไหม้คำตอบถึงโผล่',
+  shadow: 'ครามปุสจะเดินมาบังจอ ขยับออกครั้งแรกเป็นเลขหลอก ครั้งที่สองถึงเป็นของจริง',
+  fuse: 'ระเบิดจะด้านก่อน ชวนนับถอยหลังให้เก้อ แล้วครามปุสมาเขี่ยถึงระเบิดออกเป็นคำตอบ',
+  advert: 'มีโฆษณาคั่น 2 ตัว ชวนโห่ได้เลย จบแล้วคำตอบถึงขึ้น',
+  upside: 'เลขจะเบลอ แล้วกลับหัว ชวนอ่านผิด ๆ ไปก่อน แล้วค่อยพลิกกลับ',
+  search: 'ไฟจะหยุดที่เก้าอี้ผิดก่อน ชวนปรบมือไปเลย แล้วไฟจะย้ายไปตัวจริง',
+  sink: 'เก้าอี้ผิดร่วงลงหลุมทีละตัว ชวนลุ้นสองตัวสุดท้าย',
+  sniff: 'ครามปุสดมหาเก้าอี้ จะหลงดมตัวผิดก่อน แล้ววิ่งกลับไปตัวจริง',
+};
+
 function getCinemaStep(state: KrampusGameState): Step {
   const { round } = state;
   const active = getActiveTeamIds(state.teams);
@@ -521,7 +535,7 @@ function getCinemaStep(state: KrampusGameState): Step {
     }
     case 'REVEAL':
       return {
-        now: 'เฉลยคำตอบ แล้วไล่ดูว่าใครได้ใครเสีย',
+        now: `${CINEMA_TEASES[getCinemaShow(round)?.trick ?? 'slip']} จากนั้นไล่ดูว่าใครได้ใครเสีย`,
         answer: Number.isFinite(round.targetYear)
           ? formatChronoRevealAnswer(round.targetYear, round)
           : undefined,
