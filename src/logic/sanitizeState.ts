@@ -262,6 +262,9 @@ function sanitizeToyFactoryState(
         ? { ...rawTf.saboteurSubmissions }
         : {},
     revealSlots: Array.isArray(rawTf.revealSlots) ? rawTf.revealSlots : [],
+    ...(rawTf.elfHelpers && typeof rawTf.elfHelpers === 'object'
+      ? { elfHelpers: { ...rawTf.elfHelpers } }
+      : {}),
     mysterySpotlightActive: Boolean(rawTf.mysterySpotlightActive),
     imageZoomOpen: Boolean(rawTf.imageZoomOpen),
     game3CardsUnlocked: Boolean(rawTf.game3CardsUnlocked),

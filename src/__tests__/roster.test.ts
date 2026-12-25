@@ -3,7 +3,6 @@ import {
   DEFAULT_TEAM_MEMBERS,
   DEFAULT_TEAM_ROSTERS,
   DEFAULT_TEAM_SUB_GMS,
-  getTeam12SortingMembers,
 } from '../data/defaultRoster';
 import { INITIAL_GAME_STATE } from '../data/initialData';
 import { sanitizeGameState } from '../logic/sanitizeState';
@@ -148,7 +147,7 @@ describe('Roster Name+Dept+Year & Compact Sync', () => {
     expect(res.nextState.rosterVersion).toBe(4);
   });
 
-  it('excludes Sub-GMs from playable members (12, 11, 12, 12), pads team2 in getTeam12SortingMembers, survives sanitizeGameState, and keeps STATE_SYNC < 3 KB', () => {
+  it('excludes Sub-GMs from playable members (12, 11, 12, 12), survives sanitizeGameState, and keeps STATE_SYNC < 3 KB', () => {
     expect(DEFAULT_TEAM_ROSTERS.team1).toHaveLength(12);
     expect(DEFAULT_TEAM_ROSTERS.team2).toHaveLength(11);
     expect(DEFAULT_TEAM_ROSTERS.team3).toHaveLength(12);
@@ -163,19 +162,6 @@ describe('Roster Name+Dept+Year & Compact Sync', () => {
     expect(DEFAULT_TEAM_ROSTERS.team2).not.toContain('เรน');
     expect(DEFAULT_TEAM_ROSTERS.team3).not.toContain('ไอ๊');
     expect(DEFAULT_TEAM_ROSTERS.team4).not.toContain('โต้');
-
-    const t1Sort = getTeam12SortingMembers('team1', INITIAL_GAME_STATE.teams.team1);
-    const t2Sort = getTeam12SortingMembers('team2', INITIAL_GAME_STATE.teams.team2);
-    const t3Sort = getTeam12SortingMembers('team3', INITIAL_GAME_STATE.teams.team3);
-    const t4Sort = getTeam12SortingMembers('team4', INITIAL_GAME_STATE.teams.team4);
-    expect(t1Sort).toHaveLength(12);
-    expect(t1Sort).not.toContain('ออมสิน');
-    expect(t2Sort).toHaveLength(12);
-    expect(t2Sort).toContain('เรน');
-    expect(t3Sort).toHaveLength(12);
-    expect(t3Sort).not.toContain('ไอ๊');
-    expect(t4Sort).toHaveLength(12);
-    expect(t4Sort).not.toContain('โต้');
 
     const totalPlayable =
       DEFAULT_TEAM_MEMBERS.team1.length +

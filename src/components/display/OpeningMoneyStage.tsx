@@ -1,79 +1,21 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect } from 'react';
 import type { KrampusGameState, OpeningMoney, OpeningMoneyStep, TeamId } from '../../types/game';
 import { TEAM_ORDER } from '../../data/initialData';
 import { getDisplayTeamLabel } from '../../logic/adminFlowLogic';
-import { getElfLeftover } from '../../logic/elfAuction';
 import { START_COINS } from '../../logic/money';
 import {
   BARE_HEAD_FINE,
   BRIGHT_REWARD,
   getOpenCounts,
-  getOpeningLines,
   LONE_REWARD,
-  OpeningLine,
 } from '../../logic/openingMoney';
 import { KRAMPUS_SPRITES } from '../../utils/krampusSprites';
 import { soundFX } from '../../utils/sound';
 import { getTeamCharSrc } from '../../utils/teamCharacter';
-import { useBeats } from '../../utils/useBeats';
+import { BillLine, getBillLines, sayDelta, sumBill, useRolling } from '../openingBill';
 import { TeamWithElf } from './elfParts';
 import { Nail, Paper, WaxSeal } from './gateParts';
 import '../../styles/openingMoney.css';
-
-/** START: the auction's leftover, then the starting money. LONE: the names, then the money. */
-const BEATS_MS: Partial<Record<OpeningMoneyStep, number[]>> = {
-  START: [1100, 3600],
-  BRIGHT_PAID: [900],
-  BARE_PAID: [900],
-  LONE: [3600, 7600],
-};
-
-/** Runs in the parent, which is already on the screen when the page opens. */
-export function useOpeningBeats(opening?: OpeningMoney): number {
-  const step = opening?.step ?? null;
-  return useBeats(step, (step && BEATS_MS[step]) || []);
-}
-
-const ROLL_MS = 900;
-
-/** A number that rolls to its new value instead of jumping there. */
-function useRolling(target: number): number {
-  const [shown, setShown] = useState(target);
-  const shownRef = useRef(target);
-  useEffect(() => {
-    const from = shownRef.current;
-    if (from === target) return;
-    const startedAt = performance.now();
-    let frame = requestAnimationFrame(function roll(now) {
-      const t = Math.min(1, Math.max(0, (now - startedAt) / ROLL_MS));
-      shownRef.current = t < 1 ? Math.round((from + (target - from) * (1 - (1 - t) ** 3)) / 10) * 10 : target;
-      setShown(shownRef.current);
-      if (t < 1) frame = requestAnimationFrame(roll);
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [target]);
-  return shown;
-}
-
-const money = (delta: number) =>
-  `${delta > 0 ? '+' : delta < 0 ? '−' : ''}${Math.abs(delta).toLocaleString()} ฿`;
-
-interface BillLine {
-  id: string;
-  label: string;
-  delta: number;
-}
-
-function toBillLine(line: OpeningLine, names: string[]): BillLine {
-  const who = line.count ? `${line.count} คน` : 'ไม่มีเลย';
-  const label =
-    line.id === 'BRIGHT'
-      ? `แดงเขียว ${who}`
-      : line.id === 'BARE'
-        ? `หัวโล่ง ${who}`
-        : names.join(' ') || 'ไม่มีใครมาคนเดียว';
-  return { id: line.id, label, delta: line.delta };
-}
 
 /** One gang's bill: every payment is written under the last, and the sum follows. */
 const Bill: React.FC<{ seed: number; title: string; lines: BillLine[]; count: number | null }> = ({
@@ -82,7 +24,7 @@ const Bill: React.FC<{ seed: number; title: string; lines: BillLine[]; count: nu
   lines,
   count,
 }) => {
-  const total = useRolling(lines.reduce((sum, line) => sum + line.delta, 0));
+  const total = useRolling(sumBill(lines));
   return (
     <div className="om-bill">
       <Paper w={22} h={22} seed={seed} />
@@ -92,7 +34,7 @@ const Bill: React.FC<{ seed: number; title: string; lines: BillLine[]; count: nu
         {lines.map((line) => (
           <li key={line.id} data-loss={line.delta < 0 || undefined} data-none={!line.delta || undefined}>
             <span>{line.label}</span>
-            <b>{money(line.delta)}</b>
+            <b>{sayDelta(line.delta)}</b>
           </li>
         ))}
       </ul>
@@ -256,7 +198,6 @@ export const OpeningMoneyStage: React.FC<{
   passed: number;
 }> = ({ state, opening, passed }) => {
   const { step } = opening;
-  const isPaying = (BEATS_MS[step]?.length ?? 0) > passed;
   const isPosterUp =
     step === 'BRIGHT_CALL' || step === 'BARE_CALL' || (step === 'LONE' && passed < 2);
   const counts = getOpenCounts(opening);
@@ -283,18 +224,6 @@ export const OpeningMoneyStage: React.FC<{
     if (counted) soundFX.play('tick');
   }, [counted]);
 
-  const getLines = (tid: TeamId): BillLine[] => {
-    const lines: BillLine[] = [
-      { id: 'LEFT', label: 'เหลือจากประมูล', delta: getElfLeftover(state, tid) },
-      { id: 'BASE', label: 'เงินเริ่มต้น', delta: START_COINS },
-      ...getOpeningLines(state.elfAuction, tid).map((line) =>
-        toBillLine(line, opening.lone[tid] ?? [])
-      ),
-    ];
-    if (step === 'START') return lines.slice(0, Math.min(2, passed));
-    return isPaying ? lines.slice(0, -1) : lines;
-  };
-
   return (
     <div className="om">
       {!isPosterUp && (
@@ -312,7 +241,7 @@ export const OpeningMoneyStage: React.FC<{
             <Bill
               seed={51 + i}
               title={getDisplayTeamLabel(state.teams[tid])}
-              lines={getLines(tid)}
+              lines={getBillLines(state, opening, tid, passed)}
               count={counts ? counts[tid] : null}
             />
           </article>

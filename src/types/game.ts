@@ -448,6 +448,8 @@ export interface ToyFactoryState {
   /** Authoritative Sorting phase duration (defaults to 120s — never inherits 20s from box select) */
   sortingDurationSec?: number;
   assignments: ToyFactoryAssignment[];
+  /** Elves the GM sent to hold cards for a gang of fewer than 12; unset: the gang's own elf */
+  elfHelpers?: Partial<Record<TeamId, string>>;
   /** Saboteur teams that have used their 1-per-round Clock Blackout charge */
   blackoutUsedByTeams: TeamId[];
   /** Authoritative epoch ms when the 20s visual Clock Blackout ends */

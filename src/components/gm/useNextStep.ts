@@ -27,6 +27,7 @@ import { GREED_TAX_AFTER_ROUND } from '../../logic/lastManLogic';
 import { MC_MINIGAMES } from '../../logic/mcCues';
 import { getKnocks } from '../../logic/mansionDoor';
 import { getStairsClimbers, getStairsPranks, getWaitingPullers } from '../../logic/stairsPranks';
+import { getCardHolders } from '../../logic/cardHolders';
 import { getToyFactoryTimerStage } from '../../logic/toyFactoryLogic';
 import { GameStage } from '../../types/game';
 import { useDoorKnock } from '../../utils/useDoorKnock';
@@ -423,6 +424,9 @@ export function useNextStep(report: (lines: string[]) => void): NextStep {
     const clock = getToyFactoryTimerStage(round);
     const sorting = tf.sortingDurationSec || 120;
     const running = clock === 'RUNNING' ? 'เวลายังเดินอยู่ กดอีกครั้งเพื่อข้าม' : null;
+    const holdingId = tf.pairings[tf.roundIndex - 1]?.holdingTeamId;
+    const missing = holdingId ? getCardHolders(state, holdingId).missing : 0;
+    const short = missing ? `คนถือการ์ดยังขาด ${missing} คน กดอีกครั้งเพื่อไปต่อ` : null;
     if (round.briefingOpen) return { path, at: 0, ...closeRules };
     switch (tf.phase) {
       case 'ROLE_ANNOUNCE':
@@ -432,7 +436,7 @@ export function useNextStep(report: (lines: string[]) => void): NextStep {
           ? { path, at: 1, label: 'ให้แก๊งเรียงเลือกกล่อง', run: () => startTimer() }
           : { path, at: 1, label: 'รอแก๊งเรียงเลือกกล่อง', disabled: true, run: () => {} };
       case 'TOPIC_REVEAL':
-        return { path, at: 2, label: 'ไปช่วงจำการ์ด', run: game.startToyFactoryMemorize };
+        return { path, at: 2, label: 'ไปช่วงจำการ์ด', run: game.startToyFactoryMemorize, warning: short };
       case 'PREP_10S':
         return clock === 'NOT_STARTED'
           ? { path, at: 3, label: 'เริ่มจับเวลาจำ 60 วินาที', run: game.beginToyFactoryMemorizeTimer }

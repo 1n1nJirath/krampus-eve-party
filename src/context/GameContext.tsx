@@ -48,6 +48,7 @@ import {
   RoundConfig,
   SoundboardSfxType,
   Team,
+  ElfId,
   TeamId,
   TeamMember,
   ToyFactoryDataset,
@@ -188,6 +189,7 @@ import {
   startElfCountdown,
   withElfStart,
 } from '../logic/elfAuction';
+import { toggleElfHelper as applyElfHelper } from '../logic/cardHolders';
 import { advanceOpeningMoney, setOpeningCount } from '../logic/openingMoney';
 import {
   getToyFactoryElfHelp,
@@ -1106,6 +1108,8 @@ interface GameContextValue {
   /** Moves the elf auction one Host step forward (START also restarts it). */
   runElfAuction: (step: ElfAuctionStep) => void;
   countOpeningChildren: (teamId: TeamId, count: number) => void;
+  /** Sends an elf to hold cards for a gang of fewer than 12 in game 3, or takes it out again. */
+  toggleElfHelper: (elf: ElfId) => void;
   lmsMinigameAction: (
     teamId: TeamId,
     payload: {
@@ -3910,6 +3914,11 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       });
     },
     [dispatchPlayerAction]
+  );
+
+  const toggleElfHelper = useCallback(
+    (elf: ElfId) => commitState((prev) => applyElfHelper(prev, elf)),
+    [commitState]
   );
 
   const startToyFactoryMemorize = useCallback(() => {
@@ -6951,6 +6960,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         placeElfBid,
         runElfAuction,
         countOpeningChildren,
+        toggleElfHelper,
         lmsMinigameAction,
         lmsUseJetpack,
         finishLastManStandingGame,

@@ -22,7 +22,8 @@ import { getTeamCharSrc } from '../utils/teamCharacter';
 import { ElfPortrait } from './ElfPortrait';
 import { ElfBoard, ElfNotice, ElfVerse, TeamWithElf } from './display/elfParts';
 import { ManorScene, Nail, Paper, Snowfall, WaxSeal } from './display/gateParts';
-import { OpeningMoneyStage, useOpeningBeats } from './display/OpeningMoneyStage';
+import { OpeningMoneyStage } from './display/OpeningMoneyStage';
+import { useOpeningBeats } from './openingBill';
 import '../styles/elfAuction.css';
 
 /** A raise this big makes everybody gasp. */

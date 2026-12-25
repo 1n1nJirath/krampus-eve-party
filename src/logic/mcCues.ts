@@ -1,3 +1,4 @@
+import { getCardHolders, sayElfHelpers } from './cardHolders';
 import { getUnconfirmedChairTeams } from './adminFlowLogic';
 import {
   ElfGame,
@@ -542,6 +543,8 @@ function getFactoryStep(state: KrampusGameState): Step {
   );
   const box = state.toyFactoryDatasets?.find((d) => d.id === tf.selectedDatasetId);
   const topic = box ? [`หัวข้อ ${box.title}`, sayToyFactoryDirection(formatToyFactoryDirection(box.direction))] : [];
+  const helpers = sayElfHelpers(getCardHolders(state, pair.holdingTeamId));
+  const help = helpers ? [`${helpers} ลงไปถือการ์ดกับ ${holding} ด้วย`] : [];
   const isWaitingForClock = getToyFactoryTimerStage(round) === 'NOT_STARTED';
   const pay = [
     `${sorting} มี 600 ฿ ผิดช่องละ 50 ฿ ถูกหมดได้ 800 ฿`,
@@ -551,7 +554,7 @@ function getFactoryStep(state: KrampusGameState): Step {
     case 'ROLE_ANNOUNCE':
       return {
         now: `${sorting} เป็นคนเรียง ${holding} ถือคำตอบ`,
-        stress: [`${gangs(state, pranksters)} เป็นแก๊งแกล้ง`, ...pay],
+        stress: [`${gangs(state, pranksters)} เป็นแก๊งแกล้ง`, ...help, ...pay],
         next: `ให้ ${sorting} เลือกกล่อง`,
       };
     case 'TOPIC_SELECT':
@@ -563,7 +566,7 @@ function getFactoryStep(state: KrampusGameState): Step {
     case 'TOPIC_REVEAL':
       return {
         now: 'อ่านหัวข้อกับวิธีเรียงให้ทุกแก๊งฟัง',
-        stress: topic,
+        stress: [...topic, ...help],
         next: `ให้ ${holding} จำข้อมูล`,
       };
     case 'PREP_10S':

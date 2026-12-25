@@ -1,4 +1,5 @@
 import { GiftCrane, GiftRow } from './display/GiftDraw';
+import { getCardHolders, sayElfHelpers } from '../logic/cardHolders';
 import { useGiftShow } from '../utils/useGiftShow';
 import { getToyFactoryElfHelp } from '../logic/elfPowers';
 import { getRoom3Label } from '../logic/stageNames';
@@ -148,6 +149,7 @@ export const Game3ToyFactoryDisplay: React.FC<Game3ToyFactoryDisplayProps> = ({
   );
   const boxNumber = tf.categoryBoxIndex || 1;
   const usedBoxes = datasets.slice(0, 6).map((ds) => tf.usedDatasetIds.includes(ds.id));
+  const helpers = sayElfHelpers(getCardHolders({ teams, round }, holdingTeamId));
   const giftShow = useGiftShow(round);
   const crew: Array<{ teamId: TeamId; role: FactoryRole }> = [
     { teamId: sortingTeamId, role: 'sort' },
@@ -273,7 +275,15 @@ export const Game3ToyFactoryDisplay: React.FC<Game3ToyFactoryDisplayProps> = ({
                     </figure>
                   ))}
               </div>
-              <p>{ROLE_JOBS[role]}</p>
+              <p>
+                {ROLE_JOBS[role]}
+                {role === 'hold' && helpers && (
+                  <>
+                    <br />
+                    {helpers} มาช่วยถือด้วย~
+                  </>
+                )}
+              </p>
             </div>
           ))}
         </section>

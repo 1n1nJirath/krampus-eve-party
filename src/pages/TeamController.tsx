@@ -128,6 +128,8 @@ import { MobileMansionDoorButton } from '../components/MansionDoorCard';
 import { GiftBox } from '../components/display/toyFactoryArt';
 import { ElfPowerCard } from '../components/ElfPowerCard';
 import { getToyFactoryElfHelp } from '../logic/elfPowers';
+import { getCardHolders, sayElfHelpers } from '../logic/cardHolders';
+import { OpeningPhoneBill, useOpeningBeats } from '../components/openingBill';
 import { ELF_BLOCKED_HEART_TEXT, getShownMoney } from '../logic/elfAuction';
 import { ExtraTimeBuyCard } from '../components/ExtraTimeBuyCard';
 import { Game3PayoutTable } from '../components/Game3PayoutTable';
@@ -283,6 +285,7 @@ export const TeamController: React.FC = () => {
     },
     isDoorKnock || isGallowsShow || isStairsShow
   );
+  const openingBeat = useOpeningBeats(state.elfAuction?.opening);
   const giftShow = useGiftShow(round);
   usePhoneCues(
     state,
@@ -675,6 +678,15 @@ export const TeamController: React.FC = () => {
               ? 'ข้ากำลังนับเงินให้แก๊งเจ้าอยู่ ฟังประกาศดี ๆ ล่ะ'
               : 'ข้ากำลังเปิดประมูลพวกเจ้าอยู่บนจอใหญ่ ได้แก๊งแล้วค่อยหยิบขึ้นมาใหม่'}
           </p>
+          {state.elfAuction?.opening && (
+            <OpeningPhoneBill
+              state={state}
+              opening={state.elfAuction.opening}
+              tid={(selectedTeamId as TeamId) || null}
+              tids={TEAM_ORDER}
+              passed={openingBeat}
+            />
+          )}
         </div>
       </div>
     );
@@ -2760,6 +2772,7 @@ export const TeamController: React.FC = () => {
             const holdingTeamId = activePairing?.holdingTeamId || 'team2';
             const isSorting = selectedTeamId === sortingTeamId;
             const isHolding = selectedTeamId === holdingTeamId;
+            const cardHelpers = sayElfHelpers(getCardHolders(state, holdingTeamId));
             const isSpectator = !isSorting && !isHolding;
 
             const prepRemainingSec = getToyFactoryPrepSeconds(round, toyNowMs);
@@ -2865,6 +2878,9 @@ export const TeamController: React.FC = () => {
                         ? 'ข้าให้ดูคำตอบแค่ 60 วิ จำให้ดี แก๊งเรียงต้องพึ่งพวกเจ้านะ~'
                         : 'พอแก๊งเรียงเริ่มเรียงเมื่อไหร่ ดับไฟแกล้งพวกมันเลย~'}
                     </p>
+                    {isHolding && cardHelpers && (
+                      <p className="text-sm font-bold kp-good">{cardHelpers} มาช่วยถือด้วย~</p>
+                    )}
                     {!isSpectator && <Game3PayoutTable />}
                   </div>
                 )}

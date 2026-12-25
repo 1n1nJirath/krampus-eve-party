@@ -1,5 +1,5 @@
 import { getRoom3Label } from './stageNames';
-import { getTeam12SortingMembers } from '../data/defaultRoster';
+import { getCardHolders } from './cardHolders';
 import { getToyFactoryElfHelp } from './elfPowers';
 import { getQuestionsForMode } from './questionModeLogic';
 import {
@@ -172,9 +172,8 @@ export function applyToyDatasetSelection(
   const ds = dsIdx >= 0 ? datasets[dsIdx] : null;
   if (!ds) return false;
 
-  const holdingTeam = next.teams[currentPair.holdingTeamId];
   const assignments = buildToyFactoryAssignments(
-    getTeam12SortingMembers(currentPair.holdingTeamId, holdingTeam),
+    getCardHolders(next, currentPair.holdingTeamId).names,
     ds.items
   );
 
