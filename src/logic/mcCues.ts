@@ -532,9 +532,12 @@ function getGallowsStep(state: KrampusGameState): Step {
       };
     case 'PART1_TRIVIA_REVEAL': {
       const right = round.choices?.find((c) => c.isCorrect || round.correctChoices?.includes(c.key));
-      const tease = getAnswerShow(round)?.fetchMs
+      const show = getAnswerShow(round);
+      const tease = show?.fetchMs
         ? 'ชวนลุ้น รอบนี้ข้อถูกโดนเป่าทิ้งด้วย อย่าเพิ่งเฉลย รอไฟดับแล้วค่อยกลับมา'
-        : 'ชวนลุ้น แครมปัสตัดทิ้งแค่ 2 อัน แล้วแกล้งก่อนเฉลย';
+        : show?.joke === 'undo'
+          ? 'ชวนลุ้น ครามปุสดีดนิ้วทิ้งทีละข้อ แล้วดีดกลับมาหมด ก่อนดีดหายจริง 2 ข้อ ข้อถูกอาจหายไปด้วยใน 2 ครั้งแรก อย่าเพิ่งเฉลย'
+          : 'ชวนลุ้น ครามปุสตัดทิ้งแค่ 2 อัน แล้วแกล้งก่อนเฉลย';
       return {
         now: onFloor.length
           ? `${tease} จากนั้นเรียก ${gangs(state, onFloor)} ลงลานประหาร`
