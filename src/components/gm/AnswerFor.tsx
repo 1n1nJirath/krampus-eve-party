@@ -7,6 +7,7 @@ import {
   AMIDAKUJI_SPECTATOR_COLS,
   canPlaceAmidakujiRung,
   getCombinedAmidakujiRungs,
+  getRopeOwner,
 } from '../../logic/amidakuji';
 import { getPart2EligibleIndices, getPart2Statements, isTeamTwoChoiceRestricted } from '../../logic/game4';
 import { getKnocks } from '../../logic/mansionDoor';
@@ -312,6 +313,8 @@ const Minigame: React.FC<Props> = ({ tid }) => {
             {Array.from({ length: AMIDAKUJI_LANES }, (_, i) => (
               <Btn
                 key={i}
+                on={lms.amidakuji?.lanePicks?.[tid] === i + 1}
+                disabled={(getRopeOwner(lms.amidakuji?.lanePicks, i + 1) ?? tid) !== tid}
                 onClick={() => lmsMinigameAction(tid, { subType: 'AMIDAKUJI_PICK_LANE', lane: i + 1 })}
               >
                 {i + 1}

@@ -173,6 +173,8 @@ const LADDER_START_MS = 2200;
 const LADDER_LENGTH = 14;
 const LADDER_MS_PER_UNIT = 480;
 const LADDER_HOLE_MS = 650;
+/** Krampus gloats so long over a hole that leads back. */
+const LADDER_SETBACK_MS = 2000;
 /** The longest walk, by how many ropes are walked one after the other. */
 const LADDER_MAX_WALK_MS = [20_000, 16_000, 13_000, 12_000];
 /** What waited at the end sinks in before the next rope is walked. */
@@ -211,28 +213,27 @@ export function timeLadderPath(waypoints: AmidakujiWaypoint[], startMs: number, 
   });
 }
 
-/** One rope at a time from the first to the last; gangs that chose the same one walk it together. */
+/** One rope at a time, from the first to the last. */
 function getLadderShow(lms: LastManStandingState): LadderShow | null {
   const board = lms.amidakuji;
   if (!board) return null;
   const rungs = getCombinedAmidakujiRungs(board.rungs, board.teamRungs);
   const picks = Object.entries(board.lanePicks ?? {}) as Array<[TeamId, number | undefined]>;
-  const walks = Array.from({ length: AMIDAKUJI_LANES }, (_, i) => i + 1)
-    .map((lane) => ({
-      teamIds: picks.filter(([, pick]) => pick === lane).map(([teamId]) => teamId),
-      path: traceAmidakujiPath(lane, rungs, board.outcomes, board.holes),
-    }))
-    .filter(({ teamIds }) => teamIds.length > 0);
+  const walks = picks
+    .flatMap(([teamId, lane]) =>
+      lane ? [{ teamId, path: traceAmidakujiPath(lane, rungs, board.outcomes, board.holes) }] : []
+    )
+    .sort((a, b) => a.path.startLane - b.path.startLane);
   const lastStop = (stops: LadderStop[]) => stops[stops.length - 1].atMs;
   const longest = Math.max(1, ...walks.map(({ path }) => lastStop(timeLadderPath(path.waypoints, 0))));
   const maxWalk = LADDER_MAX_WALK_MS[Math.min(walks.length, LADDER_MAX_WALK_MS.length) - 1] ?? 0;
   const pace = Math.min(1, maxWalk / longest);
 
   let startMs = LADDER_START_MS;
-  const runners = walks.flatMap(({ teamIds, path: { waypoints, ...path } }) => {
+  const runners = walks.map(({ teamId, path: { waypoints, ...path } }) => {
     const stops = timeLadderPath(waypoints, startMs, pace);
     startMs = lastStop(stops) + LADDER_PAUSE_MS;
-    return teamIds.map((teamId) => ({ ...path, teamId, stops }));
+    return { ...path, teamId, stops };
   });
   return {
     key: `ladder-${lms.part1Round}`,
@@ -265,6 +266,12 @@ export function getLadderSteps(stops: LadderStop[]): LadderStep[] {
   });
   return steps;
 }
+
+/** Whether a hole has just thrown a runner back to an earlier place. */
+export const isThrownBack = (stops: LadderStop[], ms: number): boolean =>
+  stops.some(
+    (to, i) => to.isJump && to.row < stops[i - 1].row && ms >= to.atMs && ms < to.atMs + LADDER_SETBACK_MS
+  );
 
 /** Where a runner is at `ms`: on the ropes, or inside a hole (`depth` 1 is out of sight). */
 export function getLadderSpot(stops: LadderStop[], ms: number): { x: number; y: number; depth: number } {

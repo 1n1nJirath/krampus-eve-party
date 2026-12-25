@@ -2007,6 +2007,9 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       } else if (payload.reason === 'ALREADY_LOCKED') {
         setActionSyncError('แก๊งเจ้าตอบไปแล้ว เปลี่ยนใจไม่ได้แล้วนะ~');
         triggerHaptic('ERROR');
+      } else if (payload.reason === 'ROPE_TAKEN') {
+        setActionSyncError('ช้าไป เส้นนี้มีแก๊งอื่นชิงไปแล้ว~ เลือกเส้นอื่นนะ');
+        triggerHaptic('ERROR');
       } else if (payload.reason === 'PROFILE_LOCKED') {
         setActionSyncError('เกมเริ่มแล้ว ข้าไม่ให้เปลี่ยนชื่อแล้วนะ');
         triggerHaptic('ERROR');

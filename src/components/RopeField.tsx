@@ -230,7 +230,7 @@ export const RopeField: React.FC<{
   );
 });
 
-/** A runner on a short ladder that has one of everything, over and over, to show how the ropes work. */
+/** A runner on a short ladder that has one of everything, with a hole that leads back, over and over. */
 export const LadderExample: React.FC = () => (
   <svg viewBox="0 0 56 21" aria-hidden="true" className="gl-rules-paths">
     <Rope x1={0} x2={38} y={4} size={0.9} />
@@ -241,11 +241,11 @@ export const LadderExample: React.FC = () => (
     <Crossing x1={38} x2={44} y1={4} y2={10.5} size={0.9} />
     <Bridge x={9} y1={4} y2={10.5} size={0.95} />
     <Bridge x={13} y1={10.5} y2={17} size={0.95} />
-    <Hole pair={1} x={17} y={4} size={1.1} />
-    <Hole pair={1} x={22} y={17} size={1.1} />
+    <Hole pair={1} x={25} y={4} size={1.1} />
+    <Hole pair={1} x={18} y={17} size={1.1} />
     <Chain x={30} y1={4} y2={17} apart={6.5} size={0.95} />
     <text x="9.5" y="0.6">1. ข้ามสะพาน</text>
-    <text x="17" y="21.6">2. โผล่หลุมสีเดียวกัน</text>
+    <text x="20" y="21.6">2. หลุมพาย้อนกลับก็มี</text>
     <text x="29" y="0.6">3. ไปให้สุดโซ่</text>
     <text x="44" y="21.6">4. ตามเส้นที่ไขว้</text>
     <g className="gl-demo-runner">

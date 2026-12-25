@@ -228,6 +228,9 @@
 .kp .lp-lanes button { position: relative; height: 84px; display: flex; align-items: center; justify-content: center; gap: 4px; color: #ece2cd; background: #38322f; border: 3px solid #6a5c55; border-radius: 4px; }
 .kp .lp-lanes b { font-size: 2rem; font-weight: 400; line-height: 1; }
 .kp .lp-lanes img { height: 60px; }
+.kp .lp-lanes .is-taken { color: #9d9088; background: #211c1a; border-color: #4b423e; border-style: dashed; }
+.kp .lp-lanes .is-taken img { height: 44px; margin-top: -18px; filter: grayscale(0.6) brightness(0.75); }
+.kp .lp-lanes .is-taken small { position: absolute; inset: auto 0 2px; text-align: center; font-size: 0.9rem; line-height: 1.4; }
 .kp .lp-lanes [aria-pressed='true'] { color: #2a1605; background: #ffcb57; border-color: #fff0c4; }
 .kp .lp-bridges { display: grid; grid-template-columns: auto repeat(3, minmax(0, 1fr)); gap: 6px 8px; align-items: center; font-family: var(--font-heading); }
 .kp .lp-bridges > span { font-size: 0.95rem; color: #ffcb57; }
