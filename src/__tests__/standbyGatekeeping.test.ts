@@ -261,7 +261,7 @@ describe('Suite 7: Admin Flow & Strict Standby Gatekeeping', () => {
     s.submissions.team3 = { teamId: 'team3', value: 2005, submittedAt: 1, elapsedMs: 1, locked: true };
     expect(computeTeamRoundCoinDelta(s, 'team1')).toBe(600);
     expect(computeTeamRoundCoinDelta(s, 'team2')).toBe(0);
-    expect(computeTeamRoundCoinDelta(s, 'team3')).toBe(-500);
+    expect(computeTeamRoundCoinDelta(s, 'team3')).toBe(-250);
   });
 
   it('closeLeaderboardToMansionMap closes leaderboard overlay and transitions to WORLD_MAP', () => {
@@ -341,18 +341,18 @@ describe('Suite 7: Admin Flow & Strict Standby Gatekeeping', () => {
     s2.round.offlineChairAssignments = {
       '2016': 'team1', // exact -> +1000
       '2018': 'team2', // diff 2 -> +400
-      '2012': 'team3', // diff 4 -> -400
+      '2012': 'team3', // diff 4 -> -200
     };
     s2.round.chairAbsent = ['team4'];
     expect(scoreGame23ChairAssignment(s2.round, 'team1').delta).toBe(1000);
     expect(scoreGame23ChairAssignment(s2.round, 'team2').delta).toBe(400);
-    expect(scoreGame23ChairAssignment(s2.round, 'team3').delta).toBe(-400);
+    expect(scoreGame23ChairAssignment(s2.round, 'team3').delta).toBe(-200);
     expect(scoreGame23ChairAssignment(s2.round, 'team4').delta).toBe(0);
 
     const applied = applyOfflineChairRewardsToState(s2, 5000);
     expect(applied.nextState.teams.team1.coins).toBe(2000);
     expect(applied.nextState.teams.team2.coins).toBe(1400);
-    expect(applied.nextState.teams.team3.coins).toBe(600);
+    expect(applied.nextState.teams.team3.coins).toBe(800);
     expect(applied.nextState.round.status).toBe('REVEALED');
   });
 
