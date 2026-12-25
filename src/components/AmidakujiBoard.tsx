@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   AMIDAKUJI_LANES,
+  AMIDAKUJI_SPECTATOR_COLS,
   getAmidakujiX,
   getAmidakujiY,
   getCombinedAmidakujiRungs,
@@ -229,6 +230,12 @@ export const AmidakujiBoard: React.FC<AmidakujiBoardProps> = ({
         </div>
 
         <div className="gl-ropes">
+          {!isRevealed &&
+            AMIDAKUJI_SPECTATOR_COLS.map((row, i) => (
+              <em key={row} style={{ left: `${getAmidakujiX(row) * 100}%` }}>
+                {['ต้นทาง', 'กลางทาง', 'ปลายทาง'][i]}
+              </em>
+            ))}
           <svg viewBox={`0 0 ${BOARD_W} ${BOARD_H}`} aria-hidden="true">
             <RopeField
               width={BOARD_W}

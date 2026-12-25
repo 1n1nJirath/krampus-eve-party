@@ -154,3 +154,24 @@ export const RopeField: React.FC<{
     </>
   );
 });
+
+/** A runner that crosses a bridge, a hole and a chain over and over, to show how the ropes work. */
+export const LadderExample: React.FC = () => (
+  <svg viewBox="0 0 47 21" aria-hidden="true" className="gl-rules-paths">
+    {[4, 10.5, 17].map((y) => (
+      <Rope key={y} x1={0} x2={43} y={y} size={0.9} />
+    ))}
+    <Bridge x={12} y1={4} y2={10.5} size={0.95} />
+    <Bridge x={17} y1={10.5} y2={17} size={0.95} />
+    <Hole pair={1} x={21} y={4} size={1.1} />
+    <Hole pair={1} x={25} y={17} size={1.1} />
+    <Chain x={34} y1={4} y2={17} size={0.95} />
+    <text x="8" y="0.6">1. เจอสะพาน ต้องข้าม</text>
+    <text x="20" y="21">2. เจอหลุม โผล่หลุมสีเดียวกัน</text>
+    <text x="34" y="0.6">3. เจอโซ่ ข้ามไป 2 เส้น</text>
+    <g className="gl-demo-runner">
+      <circle r="1.9" fill="#171211" stroke="#f59e0b" strokeWidth="0.35" />
+      <image href="/art/char-3.png" x="-1.6" y="-1.6" width="3.2" height="3.2" />
+    </g>
+  </svg>
+);

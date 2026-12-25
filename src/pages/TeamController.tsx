@@ -78,7 +78,6 @@ import {
 } from '../logic/memberRules';
 import { formatMemberYearBadge, normalizeTeamMembers } from '../logic/rosterLogic';
 import {
-  AMIDAKUJI_SPECTATOR_COLS,
   canPlaceAmidakujiRung,
   getCombinedAmidakujiRungs,
   traceAmidakujiPath,
@@ -103,7 +102,15 @@ import { JourneyPhone } from '../components/play/JourneyPhone';
 import { ChairPlan } from '../components/play/ChairPlan';
 import { GuessReel, Loot, TrapSeats } from '../components/play/cinemaPhone';
 import { AnswerTags, CrewCards, GiftShelf, LeverArt } from '../components/play/factoryPhone';
-import { ChaseStrip, CupTable, PotArt, RopeBoard, TwoSides } from '../components/play/gallowsPhone';
+import {
+  BridgePicker,
+  ChaseStrip,
+  CupTable,
+  LadderLesson,
+  PotArt,
+  RopePicker,
+  TwoSides,
+} from '../components/play/gallowsPhone';
 import { getTeamCharSrc } from '../utils/teamCharacter';
 import { GangHeader } from '../components/play/GangHeader';
 import { DareVotePhone } from '../components/play/DareVotePhone';
@@ -3721,10 +3728,9 @@ export const TeamController: React.FC = () => {
                         isG4TimerExpired || (urgentSecLeft !== null && urgentSecLeft <= 15);
                       return (
                         <div className="lp-stage">
+                          <LadderLesson />
                           <p className="text-sm font-bold kp-dim">
-                            เจอสะพานต้องข้าม เจอโซ่ข้ามไป 2 เส้น
-                            <br />
-                            เจอหลุมไปโผล่หลุมสีเดียวกัน
+                            เส้นจริงอยู่บนจอใหญ่ ไล่ดูให้ดีแล้วค่อยเลือก
                             <br />
                             เปลี่ยนใจได้จนกว่าจะเหลือ 15 วินาทีนะ
                           </p>
@@ -3735,12 +3741,12 @@ export const TeamController: React.FC = () => {
                             </div>
                           )}
 
-                          <RopeBoard
-                            board={lms.amidakuji}
-                            lit={activeLane ? [activeLane] : []}
-                            riders={activeLane ? [{ lane: activeLane, team, teamId: selectedTeamId }] : []}
+                          <RopePicker
+                            picked={activeLane}
+                            team={team}
+                            teamId={selectedTeamId}
                             isLocked={isAmidakujiLaneLocked || isAnyActionPending}
-                            onPickLane={setPendingAmidakujiLane}
+                            onPick={setPendingAmidakujiLane}
                           />
 
                           {isAmidakujiLaneLocked ? (
@@ -3801,29 +3807,25 @@ export const TeamController: React.FC = () => {
                       const otherTeamRungs = { ...(lms.amidakuji.teamRungs || {}) };
                       delete otherTeamRungs[selectedTeamId];
                       const existing = getCombinedAmidakujiRungs(lms.amidakuji.rungs, otherTeamRungs);
-                      const activeRung = lockedRung ?? pendingAmidakujiRung;
-                      const spots = lockedRung
-                        ? []
-                        : AMIDAKUJI_SPECTATOR_COLS.flatMap((row) =>
-                            [0, 1, 2, 3, 4].map((gap) => ({ row, gap }))
-                          ).filter(({ row, gap }) => canPlaceAmidakujiRung(existing, row, gap, lms.amidakuji?.holes));
 
                       return (
                         <div className="lp-stage">
-                          <p className="text-sm font-bold kp-dim">วางได้อันเดียว จะช่วยหรือแกล้งก็แล้วแต่</p>
-                          <RopeBoard
-                            board={lms.amidakuji}
-                            lit={activeRung ? [activeRung.gap + 1, activeRung.gap + 2] : []}
-                            riders={Object.entries(lms.amidakuji.lanePicks || {}).flatMap(([tid, lane]) =>
-                              typeof lane === 'number'
-                                ? [{ lane, team: teams[tid as TeamId], teamId: tid as TeamId }]
-                                : []
-                            )}
-                            bridge={activeRung}
-                            spots={spots}
-                            isLocked={isG4TimerExpired || isAnyActionPending}
-                            onPickSpot={setPendingAmidakujiRung}
-                          />
+                          <LadderLesson />
+                          <p className="text-sm font-bold kp-dim">
+                            ดูเส้นจริงบนจอใหญ่ แล้วแอบวางสะพานได้อันเดียว
+                            <br />
+                            จะช่วยหรือแกล้งก็แล้วแต่
+                          </p>
+                          {!lockedRung && (
+                            <BridgePicker
+                              picked={pendingAmidakujiRung}
+                              canPlace={(row, gap) =>
+                                canPlaceAmidakujiRung(existing, row, gap, lms.amidakuji?.holes)
+                              }
+                              isLocked={isG4TimerExpired || isAnyActionPending}
+                              onPick={setPendingAmidakujiRung}
+                            />
+                          )}
 
                           {/* Plain-Thai Readout + Sticky Confirm */}
                           {lockedRung ? (
@@ -3840,7 +3842,7 @@ export const TeamController: React.FC = () => {
                               <div className="text-center text-xs font-black kp-hl">
                                 {pendingAmidakujiRung
                                   ? `เชื่อมเส้น ${pendingAmidakujiRung.gap + 1} กับ ${pendingAmidakujiRung.gap + 2}`
-                                  : 'แตะ + ตรงที่อยากวางได้เลย'}
+                                  : 'แตะช่องที่อยากวางได้เลย'}
                               </div>
                               <div className="pt-1">
                                 <SafeActionButton
