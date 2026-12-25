@@ -27,5 +27,7 @@ export function applyPresetEditToRound(round: RoundConfig, preset: QuestionPrese
     unitLabel: fresh.unitLabel,
     yearMin: fresh.yearMin,
     yearMax: fresh.yearMax,
+    nearMiss: fresh.nearMiss,
+    lossEvery: fresh.lossEvery,
   };
 }

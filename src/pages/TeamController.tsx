@@ -99,7 +99,7 @@ import { useDoorKnock, useHeldValue } from '../utils/useDoorKnock';
 import { useJourney } from '../utils/useJourney';
 import { JourneyPhone } from '../components/play/JourneyPhone';
 import { ChairPlan } from '../components/play/ChairPlan';
-import { GuessReel, Loot, TrapSeats } from '../components/play/cinemaPhone';
+import { GuessPay, GuessReel, Loot, TrapSeats } from '../components/play/cinemaPhone';
 import { AnswerTags, CrewCards, GiftShelf, LeverArt } from '../components/play/factoryPhone';
 import { BargainPhone } from '../components/play/BargainPhone';
 import {
@@ -337,7 +337,8 @@ export const TeamController: React.FC = () => {
     setRegTeamMembers(normalizeTeamMembers(t, state.defaultRosters?.[targetRegTid]));
     lastSyncedRosterVersionRef.current = incomingRosterVersion;
     hasLocalMemberEditsRef.current = false;
-  }, [targetRegTid]);
+    // Signed out again means a new game, so the name typed for the last one goes too
+  }, [targetRegTid, targetRegTeam?.isRegistered]);
 
   // Overwrite local /play registration member list immediately whenever Host updates rosterVersion or team members
   useEffect(() => {
@@ -2594,6 +2595,7 @@ export const TeamController: React.FC = () => {
                     </div>
                   )}
 
+                  <GuessPay round={round} team={team} />
                   <GuessReel
                     value={clampedSliderYear}
                     min={sliderMin}

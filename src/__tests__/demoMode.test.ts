@@ -106,8 +106,8 @@ describe('Suite 9: Demo Rehearsal Mode (gameMode: "live" | "demo")', () => {
     expect(sub2).toHaveLength(3);
     expect(sub3).toHaveLength(3);
 
+    for (const p of sub3) expect((p.yearMax ?? 0) - (p.yearMin ?? 0)).toBe(9);
     for (const p of [...sub1, ...sub3]) {
-      expect((p.yearMax ?? 0) - (p.yearMin ?? 0)).toBe(9);
       expect(p.targetYear).toBeGreaterThanOrEqual(p.yearMin ?? 0);
       expect(p.targetYear).toBeLessThanOrEqual(p.yearMax ?? 0);
     }

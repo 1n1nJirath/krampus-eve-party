@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useGame } from '../../../context/GameContext';
 import { resolveChronoUnitMeta } from '../../../logic/chronoLogic';
 import { getPart2Statements } from '../../../logic/game4';
+import { getGuessRule } from '../../../logic/money';
 import { isToyFactoryWildcard } from '../../../logic/toyFactoryLogic';
 import {
   ChoiceOption,
@@ -108,11 +109,16 @@ export const CinemaEditor: React.FC<{ preset: QuestionPreset }> = ({ preset }) =
   const { updatePreset } = useGame();
   const save = (patch: Partial<QuestionPreset>) => updatePreset(preset.id, patch);
   const unit = resolveChronoUnitMeta({ ...preset, targetYear: preset.targetYear ?? 0 });
-  const number = (key: 'targetYear' | 'yearMin' | 'yearMax', label: string) => (
+  const guess = getGuessRule(preset);
+  const number = (
+    key: 'targetYear' | 'yearMin' | 'yearMax' | 'nearMiss' | 'lossEvery',
+    label: string,
+    fallback?: number
+  ) => (
     <TextBox
       label={label}
       type="number"
-      value={String(preset[key] ?? '')}
+      value={String(preset[key] ?? fallback ?? '')}
       onSave={(v) => v.trim() !== '' && Number.isFinite(Number(v)) && save({ [key]: Number(v) })}
     />
   );
@@ -128,6 +134,12 @@ export const CinemaEditor: React.FC<{ preset: QuestionPreset }> = ({ preset }) =
         {number('targetYear', 'เฉลย')}
         {number('yearMin', 'เลขต่ำสุดที่ให้เลือก')}
         {number('yearMax', 'เลขสูงสุดที่ให้เลือก')}
+        {preset.chronoSubRound !== 'CHRONO_SUB3_FAST_FINGER' && (
+          <>
+            {number('nearMiss', 'พลาดไม่เกินนี้ ได้ 300 ฿', guess.nearMiss)}
+            {number('lossEvery', 'เกินนั้นเสีย 50 ฿ ทุกกี่หน่วย', guess.lossEvery)}
+          </>
+        )}
         <Field label="ชนิดคำตอบ">
           <select
             className="gm-input"

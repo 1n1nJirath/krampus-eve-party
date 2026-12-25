@@ -115,6 +115,9 @@
 .kp[data-room='gallows'] .kp-ask-body { --ink: #221714; --hl: #8d0f17; --dim: #5f5046; padding: 16px 18px 18px; background: radial-gradient(circle, #6a5d52 0 3px, #1a1412 3.5px 4.5px, transparent 5px) 8px 8px / 12px 12px no-repeat, radial-gradient(circle, #6a5d52 0 3px, #1a1412 3.5px 4.5px, transparent 5px) calc(100% - 8px) 8px / 12px 12px no-repeat, linear-gradient(175deg, #e6d9bc, #c9b995); clip-path: polygon(0 3px, 22% 0, 48% 4px, 77% 1px, 100% 4px, 99% 52%, 100% 100%, 81% calc(100% - 4px), 55% 100%, 29% calc(100% - 5px), 1% 100%, .8% 45%); }
 
 /* ---------- Game 2: the cinema ---------- */
+.kp .cp-pay { display: grid; gap: 2px; padding: 10px 14px; text-align: center; text-wrap: balance; background: rgba(12, 10, 9, 0.55); border-radius: 4px; }
+.kp .cp-pay b { font-family: var(--font-heading); font-size: 1.1rem; color: var(--ok); }
+.kp .cp-pay span { font-size: 0.8rem; line-height: 1.5; color: var(--dim); }
 .kp .cp-guess { margin-block: auto; padding: 14px 0; }
 /* One frame in the gate, the next ones on either side */
 .kp .cp-reel {

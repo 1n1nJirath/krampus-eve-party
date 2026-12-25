@@ -174,6 +174,7 @@ import {
   getPlannedRoundPatch,
   withPlannedWheelStyle,
 } from '../logic/gmPlan';
+import { clearTeamsForNewGame, markPlayed } from '../logic/newGame';
 import { applyPresetEditToRound, normalizeEditedPreset } from '../logic/presetEdit';
 import {
   drawNextElf,
@@ -1683,6 +1684,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
           getAuthoritativeNow()
         )
       );
+      if (!options?.skipUndo) markPlayed();
       // A burst of +/- clicks on money, torches, hearts or steps is one undo step of its own
       const isEconomyEdit = Boolean(options?.debounceBroadcastMs);
       const clickedAt = Date.now();
@@ -2046,6 +2048,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     [clearPendingAction]
   );
 
+  const resetAllGameDataRef = useRef<() => void>(() => {});
   const applyIncomingStateRef = useRef(applyIncomingState);
   applyIncomingStateRef.current = applyIncomingState;
   const handleIncomingPlayerActionRef = useRef(handleIncomingPlayerAction);
@@ -2073,6 +2076,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
             });
             broadcastRosterSync(stateRef.current);
           }
+        } else if (msg.type === 'RESET_GAME') {
+          if (clientRoleRef.current === 'HOST') resetAllGameDataRef.current();
         } else if (msg.type === 'PLAYER_ACTION' && msg.payload) {
           if (clientRoleRef.current === 'HOST') {
             handleIncomingPlayerActionRef.current(msg.payload);
@@ -6654,45 +6659,19 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [broadcastAuthoritativeState]);
 
   const resetAllGameData = useCallback(() => {
+    // An open GM page holds the game, and would write the old one back over a reset from elsewhere
+    if (clientRoleRef.current !== 'HOST') bcRef.current?.postMessage({ type: 'RESET_GAME' });
+    markPlayed();
     const prev = stateRef.current;
     const activeMode: GameMode = prev.gameMode === 'demo' ? 'demo' : 'live';
     // A reset clears what was played, not the questions the GM prepared
     if (activeMode === 'live') saveLiveQuestionEdits(prev);
     const bank = activeMode === 'live' ? getEditedLiveQuestions() : getQuestionsForMode('demo');
-    const preservedTeams = structuredClone(INITIAL_TEAMS);
-    for (const tid of TEAM_ORDER) {
-      const prevTeam = prev.teams?.[tid];
-      const baseTeam = preservedTeams[tid];
-      const members =
-        prevTeam?.members && prevTeam.members.length > 0
-          ? structuredClone(prevTeam.members)
-          : buildDefaultTeamMembers(tid);
-      const roster =
-        prevTeam?.roster && prevTeam.roster.length > 0
-          ? [...prevTeam.roster]
-          : members.length > 0
-          ? members.map((m) => m.name)
-          : [...DEFAULT_TEAM_ROSTERS[tid]];
-      const subGm = prevTeam?.subGm?.name
-        ? { ...structuredClone(prevTeam.subGm), isSubGm: true }
-        : buildDefaultTeamSubGm(tid);
-      preservedTeams[tid] = {
-        ...baseTeam,
-        name: prevTeam?.name || baseTeam.name,
-        motto: prevTeam?.motto ?? baseTeam.motto,
-        avatarUrl: prevTeam?.avatarUrl ?? baseTeam.avatarUrl,
-        roster,
-        members,
-        subGm,
-        isRegistered: Boolean(prevTeam?.isRegistered),
-        toyFactoryCurse: false,
-      };
-    }
     const nextRaw: KrampusGameState = {
       ...INITIAL_GAME_STATE,
       gameMode: activeMode,
       displayMode: prev.displayMode || 'projector',
-      teams: preservedTeams,
+      teams: clearTeamsForNewGame(prev.teams),
       rosterVersion: prev.rosterVersion || 1,
       presets: structuredClone(bank.presets),
       toyFactoryDatasets: structuredClone(bank.toyFactoryDatasets),
@@ -6714,6 +6693,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setState(stamped);
     broadcastAuthoritativeState(stamped, true);
   }, [broadcastAuthoritativeState]);
+
+  resetAllGameDataRef.current = resetAllGameData;
 
   const resetTeamRostersToDefault = useCallback(() => {
     commitState((prev) => {

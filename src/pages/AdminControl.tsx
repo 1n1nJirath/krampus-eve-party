@@ -4,7 +4,7 @@ import { Deck } from '../components/gm/Deck';
 import { GangRail, GangSheet } from '../components/gm/GangRail';
 import { GangsView } from '../components/gm/GangsView';
 import { HelpSheet } from '../components/gm/HelpSheet';
-import { Btn } from '../components/gm/kit';
+import { Btn, Sheet } from '../components/gm/kit';
 import { LiveView } from '../components/gm/LiveView';
 import { PinForm } from '../components/gm/PinForm';
 import { PrepareView } from '../components/gm/prepare/PrepareView';
@@ -21,6 +21,7 @@ import {
   readAdminCrashFlag,
   unlockAdminPinSession,
 } from '../logic/emergencyRecovery';
+import { isLeftBehind, markPlayed, readLastPlayedAt } from '../logic/newGame';
 import '../styles/gm.css';
 import { TeamId } from '../types/game';
 import { markGmDevice } from '../utils/deviceAccess';
@@ -31,6 +32,7 @@ export const AdminControl: React.FC = () => {
   const { authorizeHost, hostLeaseStatus, takeOverHost } = useGame();
   const [isUnlocked, setIsUnlocked] = useState(isAdminPinUnlocked);
   const safe = useSafeMode();
+  const leftGame = useLeftGame();
 
   if (!isUnlocked) {
     return (
@@ -70,15 +72,69 @@ export const AdminControl: React.FC = () => {
   if (!safe.isReady) return <main className="gm gm-page">กำลังซ่อมข้อมูลเกม</main>;
 
   return (
-    <Console
-      firstReport={safe.message}
-      onLock={() => {
-        lockAdminPinSession();
-        setIsUnlocked(false);
-      }}
-    />
+    <>
+      <Console
+        firstReport={safe.message}
+        onLock={() => {
+          lockAdminPinSession();
+          setIsUnlocked(false);
+        }}
+      />
+      {leftGame}
+    </>
   );
 };
+
+const LOOK_EVERY_MS = 60_000;
+
+/** After a long break, asks whether to go on with the game that is still there. */
+function useLeftGame(): React.ReactNode {
+  const { state, resetAllGameData } = useGame();
+  // Read before anything on this page can save the game again
+  const [lastPlayedAt, setLastPlayedAt] = useState(() => readLastPlayedAt() ?? state.updatedAt ?? Date.now());
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const look = () => {
+      setNow(Date.now());
+      setLastPlayedAt((before) => Math.max(before, readLastPlayedAt() ?? 0));
+    };
+    const id = window.setInterval(look, LOOK_EVERY_MS);
+    document.addEventListener('visibilitychange', look);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener('visibilitychange', look);
+    };
+  }, []);
+
+  if (!isLeftBehind(state, lastPlayedAt, now)) return null;
+  const goOn = () => {
+    markPlayed();
+    setLastPlayedAt(Date.now());
+  };
+  return (
+    <Sheet title="มีเกมเก่าค้างอยู่" onClose={goOn}>
+      <div className="gm-stack">
+        <p>
+          เล่นล่าสุดเมื่อ{' '}
+          {new Date(lastPlayedAt).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' })} จะเล่นต่อหรือเริ่มใหม่
+        </p>
+        <p className="gm-muted">เริ่มใหม่แล้ว เงิน ชื่อแก๊ง และผลทุกด่านจะหาย เหลือแค่สมาชิกที่จัดแก๊งไว้กับคำถาม</p>
+        <div className="gm-row">
+          <Btn
+            kind="primary"
+            onClick={() => {
+              resetAllGameData();
+              setLastPlayedAt(Date.now());
+            }}
+          >
+            เริ่มเกมใหม่
+          </Btn>
+          <Btn onClick={goOn}>เล่นต่อจากเดิม</Btn>
+        </div>
+      </div>
+    </Sheet>
+  );
+}
 
 /** `/admin?safe=1` repairs the saved game before anything that could crash on it is drawn. */
 function useSafeMode(): { isReady: boolean; message: string | null } {
