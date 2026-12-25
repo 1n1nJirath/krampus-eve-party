@@ -1481,6 +1481,8 @@ export function stripStaticDataForSync(state: KrampusGameState): CompactSyncStat
     ...(state.imageOverlayCaption ? { imageOverlayCaption: state.imageOverlayCaption } : {}),
     ...(state.soundboardCue ? { soundboardCue: state.soundboardCue } : {}),
     krampusAlertMessage: state.krampusAlertMessage,
+    ...(state.gmNote ? { gmNote: state.gmNote } : {}),
+    ...(state.mapStop ? { mapStop: state.mapStop } : {}),
     teams: compactTeams,
     // Kept after the auction too: entering Game 1 adds each team's leftover money back from it.
     ...(state.elfAuction ? { elfAuction: state.elfAuction } : {}),
@@ -1704,6 +1706,8 @@ export function rehydrateStateFromLocal(
     imageOverlayCaption: raw.imageOverlayCaption ?? null,
     soundboardCue: raw.soundboardCue ?? null,
     krampusAlertMessage: raw.krampusAlertMessage ?? null,
+    gmNote: raw.gmNote ?? null,
+    mapStop: raw.mapStop,
     elfAuction: raw.elfAuction ?? null,
     teams: nextTeams,
     submissions: raw.submissions || {},

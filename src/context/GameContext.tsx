@@ -1,3 +1,5 @@
+import { withGmNote } from '../logic/gmNote';
+import { trackMapStop } from '../logic/journey';
 import { takeCoins } from '../logic/money';
 import { chargeNoAnswer } from '../logic/noAnswer';
 import { ELF_AUCTION_LABEL, FINALE, ROOM4, getRoom3Label, getRoom4Label, getStairsQuestionLabel } from '../logic/stageNames';
@@ -1691,12 +1693,15 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const prev = stateRef.current;
       const rawNext = updater(prev);
       if (!rawNext || rawNext === prev) return;
-      const next = trackElfPowers(
+      const next = trackMapStop(
         prev,
-        trackExtraTimeWindow(
+        trackElfPowers(
           prev,
-          ensurePollMineTurnOrder(sanitizeGameState(rawNext)),
-          getAuthoritativeNow()
+          trackExtraTimeWindow(
+            prev,
+            ensurePollMineTurnOrder(sanitizeGameState(rawNext)),
+            getAuthoritativeNow()
+          )
         )
       );
       if (!options?.skipUndo) markPlayed();
@@ -4790,10 +4795,19 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   // GM ECONOMY & SCOREBOARD ACTIONS
   // ==============================================================
 
+  /** A change made by the GM's own hand, which every screen shows with a small animation. */
+  const editByHand = useCallback(
+    (edit: (prev: KrampusGameState) => KrampusGameState) =>
+      commitState((prev) => withGmNote(prev, edit(prev), getAuthoritativeNow()), {
+        debounceBroadcastMs: HOST_ECONOMY_DEBOUNCE_MS,
+      }),
+    [commitState, getAuthoritativeNow]
+  );
+
   const adjustCoins = useCallback(
     (teamId: TeamId | 'ALL', delta: number, reason: string = 'ปรับยอดเหรียญโดย GM') => {
       if (delta === 0) return;
-      commitState((prev) => {
+      editByHand((prev) => {
         const prevBalances: Record<TeamId, number> = {
           team1: prev.teams.team1.coins,
           team2: prev.teams.team2.coins,
@@ -4821,14 +4835,14 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
           teams: nextTeams,
           transactions: [tx, ...prev.transactions.slice(0, 49)],
         };
-      }, { debounceBroadcastMs: HOST_ECONOMY_DEBOUNCE_MS });
+      });
     },
-    [commitState]
+    [editByHand]
   );
 
   const setExactCoins = useCallback(
     (teamId: TeamId, amount: number, reason: string = 'ตั้งค่าเหรียญโดย GM') => {
-      commitState((prev) => {
+      editByHand((prev) => {
         const prevBalances: Record<TeamId, number> = {
           team1: prev.teams.team1.coins,
           team2: prev.teams.team2.coins,
@@ -4855,14 +4869,14 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
           },
           transactions: [tx, ...prev.transactions.slice(0, 49)],
         };
-      }, { debounceBroadcastMs: HOST_ECONOMY_DEBOUNCE_MS });
+      });
     },
-    [commitState]
+    [editByHand]
   );
 
   const adjustShields = useCallback(
     (teamId: TeamId, delta: number) => {
-      commitState((prev) => {
+      editByHand((prev) => {
         const current = prev.teams[teamId].shields ?? prev.teams[teamId].candles ?? 3;
         const nextVal = Math.max(0, Math.min(5, current + delta));
         return {
@@ -4876,25 +4890,23 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
             },
           },
         };
-      }, { debounceBroadcastMs: HOST_ECONOMY_DEBOUNCE_MS });
+      });
     },
-    [commitState]
+    [editByHand]
   );
 
   const adjustCandles = adjustShields;
 
   const adjustChronoItem = useCallback(
     (teamId: TeamId, item: 'TRAP' | 'SHIELD', delta: number) => {
-      commitState((prev) => adjustChronoItemState(prev, teamId, item, delta), {
-        debounceBroadcastMs: HOST_ECONOMY_DEBOUNCE_MS,
-      });
+      editByHand((prev) => adjustChronoItemState(prev, teamId, item, delta));
     },
-    [commitState]
+    [editByHand]
   );
 
   const adjustLmsHearts = useCallback(
     (teamId: TeamId, delta: number) => {
-      commitState((prev) => {
+      editByHand((prev) => {
         const lms = prev.round.lastMan;
         if (!lms || !lms.teamStates[teamId]) return prev;
         const currentTs = lms.teamStates[teamId];
@@ -4917,14 +4929,14 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
             },
           },
         };
-      }, { debounceBroadcastMs: HOST_ECONOMY_DEBOUNCE_MS });
+      });
     },
-    [commitState]
+    [editByHand]
   );
 
   const adjustLmsStep = useCallback(
     (teamId: TeamId, delta: number) => {
-      commitState((prev) => {
+      editByHand((prev) => {
         const lms = prev.round.lastMan;
         if (!lms || !lms.teamStates[teamId]) return prev;
         const currentTs = lms.teamStates[teamId];
@@ -4946,9 +4958,9 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
             },
           },
         };
-      }, { debounceBroadcastMs: HOST_ECONOMY_DEBOUNCE_MS });
+      });
     },
-    [commitState]
+    [editByHand]
   );
 
   const toggleKillingFloor = useCallback(
@@ -5040,7 +5052,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   );
 
   const undoLastTransaction = useCallback(() => {
-    commitState((prev) => {
+    editByHand((prev) => {
       if (prev.transactions.length === 0) return prev;
       const [lastTx, ...rest] = prev.transactions;
       const restoredTeams = { ...prev.teams };
@@ -5065,7 +5077,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         transactions: rest,
       };
     });
-  }, [commitState]);
+  }, [editByHand]);
 
   // Smart 1-Click Auto Scoring for all 4 games & 3 sub-rounds of "The 8 Doors of Krampus"
   const autoApplyRoundScoring = useCallback(

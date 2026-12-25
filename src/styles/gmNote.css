@@ -1,0 +1,78 @@
+/* What the GM gives or takes by hand (GmNotePop.tsx): a small note over any room, never in the way of a press */
+.gn {
+  --u: min(1vw, 1.7778vh);
+  position: fixed;
+  z-index: 58;
+  left: 0;
+  right: 0;
+  top: calc(var(--u) * 2);
+  display: flex;
+  justify-content: center;
+  gap: calc(var(--u) * 1.5);
+  pointer-events: none;
+  color: #2e1a10;
+  font-family: var(--font-heading);
+}
+.gn.is-phone { --u: min(2.5vw, 11px); top: calc(env(safe-area-inset-top, 0px) + 10px); }
+.gn * { font-weight: 400; }
+.gn-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 1.2);
+  min-height: calc(var(--u) * 13);
+  padding: calc(var(--u) * 1.4) calc(var(--u) * 2.6) calc(var(--u) * 1.4) calc(var(--u) * 1.8);
+  filter: drop-shadow(0 calc(var(--u) * 0.5) calc(var(--u) * 0.8) rgb(0 0 0 / 0.55));
+  transform-origin: 50% 0;
+  animation:
+    gn-in 0.45s cubic-bezier(0.3, 1.4, 0.5, 1) backwards,
+    gn-out 0.35s ease-in calc(var(--gn-life) - 350ms) forwards;
+}
+.gn-card > img { position: relative; height: calc(var(--u) * 10); width: auto; max-width: none; }
+.gn-card.is-gift > img { animation: gn-hop 0.45s ease-out 0.5s 2; }
+.gn-card.is-taken > img { animation: gn-shake 0.4s linear 0.5s 2; }
+.gn-words { position: relative; display: grid; line-height: 1.35; white-space: nowrap; }
+.gn-words span { font-size: calc(var(--u) * 2.2); }
+.gn-words strong {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 0.6);
+  font-size: calc(var(--u) * 4.4);
+  line-height: 1.25;
+  animation: gn-stamp 0.4s cubic-bezier(0.3, 0, 0.5, 1.4) 0.25s backwards;
+}
+.gn-words strong + strong { font-size: calc(var(--u) * 3); }
+.gn-words svg { height: 0.95em; width: auto; }
+.gn-words .is-up { color: #2c5e2a; }
+.gn-words .is-down { color: #9c1c1c; }
+
+.gn-bits { position: absolute; inset: 0; }
+.gn-bits i {
+  position: absolute;
+  left: calc(50% + var(--x));
+  top: 50%;
+  width: calc(var(--u) * 2.4);
+  opacity: 0;
+  animation: gn-fall 0.9s cubic-bezier(0.5, 0, 0.8, 0.7) calc(0.3s + var(--wait));
+}
+.gn-card.is-taken .gn-bits i { animation-name: gn-fly; animation-timing-function: cubic-bezier(0.2, 0.4, 0.5, 1); }
+
+@keyframes gn-in { from { transform: translateY(-130%) rotate(-7deg); } }
+@keyframes gn-out { to { transform: translateY(-140%); opacity: 0; } }
+@keyframes gn-stamp { from { transform: scale(1.9); opacity: 0; } }
+@keyframes gn-hop { 40% { transform: translateY(-14%) rotate(4deg); } }
+@keyframes gn-shake { 25% { transform: translateX(-5%) rotate(-4deg); } 75% { transform: translateX(5%) rotate(4deg); } }
+@keyframes gn-fall {
+  0% { transform: translateY(calc(var(--u) * -14)) rotate(0); opacity: 0; }
+  20%, 75% { opacity: 1; }
+  100% { transform: translateY(calc(var(--u) * 3)) rotate(var(--turn)); opacity: 0; }
+}
+@keyframes gn-fly {
+  0% { transform: none; opacity: 0; }
+  15%, 60% { opacity: 1; }
+  100% { transform: translateY(calc(var(--u) * 18)) rotate(var(--turn)) scale(0.6); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gn-bits { display: none; }
+  .gn-card, .gn-card > img, .gn-words strong { animation: none; }
+}

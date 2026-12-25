@@ -207,7 +207,18 @@ export const GangSheet: React.FC<{ tid: TeamId; onClose: () => void }> = ({ tid,
   const isConnected = useConnected();
   const me = round.gameStage === 'TRIVIA_MURDER' ? round.lastMan?.teamStates[tid] : undefined;
   const [draft, setDraft] = useState<string | null>(null);
-  useEffect(() => setDraft(null), [tid]);
+  const [change, setChange] = useState('');
+  useEffect(() => {
+    setDraft(null);
+    setChange('');
+  }, [tid]);
+  const changeBy = Math.round(Math.abs(Number(change)));
+  const canChange = Number.isFinite(changeBy) && changeBy > 0;
+  const applyChange = (sign: 1 | -1) => {
+    const text = `${sign > 0 ? '+' : '-'}${changeBy.toLocaleString()}`;
+    game.adjustCoins(tid, sign * changeBy, `GM ปรับ ${text} ฿ (${team.name})`);
+    setChange('');
+  };
   const amount = Math.round(Number(draft));
   const canSet = draft !== null && draft.trim() !== '' && Number.isFinite(amount);
 
@@ -237,6 +248,25 @@ export const GangSheet: React.FC<{ tid: TeamId; onClose: () => void }> = ({ tid,
               −{n}
             </Btn>
           ))}
+        </div>
+        <div className="gm-row" style={{ flexWrap: 'nowrap', alignItems: 'flex-end' }}>
+          <Field label="บวกหรือลบเท่าไหร่ก็ได้">
+            <input
+              className="gm-input"
+              type="number"
+              inputMode="numeric"
+              min={1}
+              placeholder="เช่น 250"
+              value={change}
+              onChange={(e) => setChange(e.target.value)}
+            />
+          </Field>
+          <Btn disabled={!canChange} onClick={() => applyChange(1)}>
+            + บวก
+          </Btn>
+          <Btn disabled={!canChange} onClick={() => applyChange(-1)}>
+            − ลบ
+          </Btn>
         </div>
         <form
           className="gm-row"

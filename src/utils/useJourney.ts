@@ -7,7 +7,7 @@ import { getJourney, JOURNEY_MS, type Journey } from '../logic/journey';
  * The ride that is on right now, on the big screen and on phones. It starts when the GM opens a place
  * from the map, and gives way at once when a clock starts.
  */
-export function useJourney({ round, clearedStages }: KrampusGameState): Journey | null {
+export function useJourney({ round, clearedStages, mapStop }: KrampusGameState): Journey | null {
   const stage = round.gameStage;
   const [seen, setSeen] = useState<{ stage: typeof stage; journey: Journey | null }>({
     stage,
@@ -15,7 +15,7 @@ export function useJourney({ round, clearedStages }: KrampusGameState): Journey 
   });
   // Set while rendering, so the room is never on the screen before the ride
   if (seen.stage !== stage) {
-    setSeen({ stage, journey: getJourney(seen.stage, stage, clearedStages) });
+    setSeen({ stage, journey: getJourney(seen.stage, stage, clearedStages, mapStop) });
   }
   const { journey } = seen;
   useEffect(() => {

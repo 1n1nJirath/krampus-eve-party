@@ -943,6 +943,10 @@ export interface KrampusGameState {
   /** Ephemeral soundboard cue triggered by Host from /admin so /display plays it once */
   soundboardCue?: SoundboardCue | null;
   krampusAlertMessage: string | null;
+  /** What the GM gave or took by hand just now, for a small animation on every screen */
+  gmNote?: GmNote | null;
+  /** The stop on Krampus's map that the gangs were at last, whether its game was finished or not */
+  mapStop?: number;
   teams: Record<TeamId, Team>;
   /** Elf auction before the castle; its sales decide what each team starts Game 1 with. */
   elfAuction?: ElfAuctionState | null;
@@ -995,6 +999,18 @@ export interface GameState {
 
 /** What a door turns out to be, as bet on in game 1. */
 export type DoorBet = 'SAFE' | 'TRAP';
+
+/** What the GM can give and take by hand. */
+export type GmThing = 'MONEY' | 'TORCH' | 'TRAP' | 'SHIELD' | 'HEART' | 'STEP';
+export interface GmChange {
+  teamId: TeamId;
+  thing: GmThing;
+  delta: number;
+}
+export interface GmNote {
+  at: number;
+  changes: GmChange[];
+}
 
 export type ClientRole = 'HOST' | 'DISPLAY' | 'PLAYER' | 'HOME';
 

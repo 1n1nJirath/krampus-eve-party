@@ -38,7 +38,7 @@ export const POLL_MINE_REVIVAL_TORCHES = 2;
 export const POLL_MINE_Q1_Q2_ROUNDS = 2;
 /** Coins for each door opened in the right order in 1.3. */
 export const POLL_MINE_Q3_CORRECT_REWARD = 100;
-export const POLL_MINE_Q3_MAX_ROUNDS = 3;
+export const POLL_MINE_Q3_MAX_ROUNDS = 2;
 
 export function getPollMineActiveTeams(teams: Record<TeamId, Team>): TeamId[] {
   const reg = TEAM_ORDER.filter((tid) => teams[tid]?.isRegistered);
@@ -59,7 +59,7 @@ function shuffle<T>(items: T[]): T[] {
  * team that closes a round never opens the next one.
  */
 function buildShuffledRounds(active: TeamId[], roundCount: number): TeamId[] {
-  // With two teams those rules can't both hold for three rounds, so they simply alternate
+  // With two teams those rules can't both hold, so they simply alternate
   if (active.length < 3) {
     const first = shuffle(active);
     return Array.from({ length: roundCount }, () => first).flat();

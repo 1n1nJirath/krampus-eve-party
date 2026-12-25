@@ -74,7 +74,7 @@ export const DoorsRulesSlide: React.FC<{
         <p>
           {questionNumber === 3 ? (
             <>
-              ครบ 3 รอบ หรือเหลือ 2 บาน ก็จบ
+              ครบ 2 รอบก็จบ
               <br />
               ไฟหมด... ตายทันที!
             </>

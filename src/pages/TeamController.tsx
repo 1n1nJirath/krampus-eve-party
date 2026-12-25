@@ -92,6 +92,7 @@ import { KRAMPUS_SPRITES, KrampusPose, resolveKrampusWithUrgency } from '../util
 import { LastManShopItemId, TeamId, TeamMember } from '../types/game';
 import { CountdownTimer } from '../components/CountdownTimer';
 import { AutoPickPage } from '../components/AutoPickPage';
+import { GmNotePop } from '../components/GmNotePop';
 import { TimeAlarm } from '../components/TimeAlarm';
 import { TeamSouthParkAvatar } from '../components/SouthParkArt';
 import { SafeActionButton, useSafeClick } from '../components/SafeActionButton';
@@ -1122,7 +1123,7 @@ export const TeamController: React.FC = () => {
     return (
       <div data-room="gate" className="kp min-h-[100dvh] w-full flex flex-col p-4 select-none">
         <RoomWall />
-        <JourneyPhone clearedStages={state.clearedStages || []} journey={journey} />
+        <JourneyPhone clearedStages={state.clearedStages || []} mapStop={state.mapStop} journey={journey} />
       </div>
     );
   }
@@ -1467,7 +1468,7 @@ export const TeamController: React.FC = () => {
           />
         )}
         {round.gameStage === 'WORLD_MAP' && !isAtMansionDoor(round) && (
-          <JourneyPhone clearedStages={state.clearedStages || []} journey={null} />
+          <JourneyPhone clearedStages={state.clearedStages || []} mapStop={state.mapStop} journey={null} />
         )}
         {round.gameStage === 'LOBBY' && (
           <div className="kp-board flex-1 flex flex-col items-center justify-center kp-ink p-6 text-center my-2 space-y-4">
@@ -4760,6 +4761,7 @@ export const TeamController: React.FC = () => {
         </div>
       )}
 
+      <GmNotePop on="phone" teamId={(selectedTeamId as TeamId) || null} />
       <AutoPickPage on="phone" teamId={(selectedTeamId as TeamId) || null} />
       <TimeAlarm
         on="phone"

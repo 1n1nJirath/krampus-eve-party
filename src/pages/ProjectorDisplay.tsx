@@ -48,6 +48,7 @@ import { ElfAuctionDisplay } from '../components/ElfAuctionDisplay';
 import { ElfPowersDisplay } from '../components/ElfPowersDisplay';
 import { CountdownTimer } from '../components/CountdownTimer';
 import { AutoPickPage } from '../components/AutoPickPage';
+import { GmNotePop } from '../components/GmNotePop';
 import { TimeAlarm } from '../components/TimeAlarm';
 import { FullScreenPrompt } from '../components/display/FullScreenPrompt';
 import { SoundUnlock } from '../components/display/SoundUnlock';
@@ -591,7 +592,7 @@ export const ProjectorDisplay: React.FC = () => {
       style={{ '--display-root-size': zoomCssScale } as React.CSSProperties}
       className="display-4k-stage w-screen h-screen bg-[#2B2238] text-[#FFF6EA] relative overflow-hidden select-none flex items-center justify-center"
     >
-      {journey && <JourneyRide journey={journey} clearedStages={state.clearedStages || []} />}
+      {journey && <JourneyRide journey={journey} clearedStages={state.clearedStages || []} mapStop={state.mapStop} />}
     <div
       className={`w-full h-full max-w-[177.78vh] max-h-[56.25vw] aspect-video flex flex-col justify-between bg-[#2B2238] text-[#FFF6EA] relative overflow-hidden border-x border-[#4A3D5E]/60 ${
         effectiveDisplayMode === 'tv' ? 'display-overscan-safe' : ''
@@ -935,6 +936,7 @@ export const ProjectorDisplay: React.FC = () => {
             round={round}
             teams={teams}
             clearedStages={state.clearedStages || []}
+            mapStop={state.mapStop}
           />
         )}
 
@@ -1832,6 +1834,7 @@ export const ProjectorDisplay: React.FC = () => {
         <PollMineDoorRevealOverlay round={round} teams={teams} />
       )}
 
+      <GmNotePop on="screen" />
       <AutoPickPage on="screen" />
       <TimeAlarm on="screen" />
       {effectiveSound && <SoundUnlock />}
