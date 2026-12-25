@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { INITIAL_GAME_STATE, createInitialLastManState } from '../data/initialData';
-import { generateAmidakujiState } from '../logic/amidakuji';
+import { AMIDAKUJI_LANES, generateAmidakujiState } from '../logic/amidakuji';
 import { getBgmCue } from '../logic/bgmCues';
 import {
   DICE_ROLL_MS,
@@ -96,10 +96,10 @@ describe('Minigames of the killing floor', () => {
           amidakuji: { ...generateAmidakujiState(), lanePicks: { team1: 1, team2: 4 }, teamRungs: {} },
         })
       )!;
-      expect(show.resultMs).toBeLessThan(24_000);
+      expect(show.resultMs).toBeLessThan(28_000);
       for (const { stops, startLane, endLane } of show.runners) {
-        expect(getLadderSpot(stops, 0)).toMatchObject({ x: 0, y: (startLane - 0.5) / 6 });
-        expect(getLadderSpot(stops, show.resultMs)).toMatchObject({ x: 1, y: (endLane - 0.5) / 6 });
+        expect(getLadderSpot(stops, 0)).toMatchObject({ x: 0, y: (startLane - 0.5) / AMIDAKUJI_LANES });
+        expect(getLadderSpot(stops, show.resultMs)).toMatchObject({ x: 1, y: (endLane - 0.5) / AMIDAKUJI_LANES });
         const times = stops.map((stop) => stop.atMs);
         expect(times).toEqual([...times].sort((a, b) => a - b));
       }

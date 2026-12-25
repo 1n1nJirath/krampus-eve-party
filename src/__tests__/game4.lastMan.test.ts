@@ -140,9 +140,9 @@ describe('Suite 5: Game 4 — THE LAST MAN STANDING (4 กลุ่ม 48 คน
       lanePicks: {},
       playerRungs: {},
     };
-    expect(AMIDAKUJI_LANES).toBe(6);
-    expect(AMIDAKUJI_ROWS).toBe(26);
-    expect(AMIDAKUJI_GAPS).toBe(5);
+    expect(AMIDAKUJI_LANES).toBe(8);
+    expect(AMIDAKUJI_ROWS).toBe(32);
+    expect(AMIDAKUJI_GAPS).toBe(7);
     expect(canPlaceAmidakujiRung(lms.amidakuji.rungs, 0, 2)).toBe(false); // adjacent in same col
     expect(
       applyLmsMinigameAction(state, 'team1', { subType: 'AMIDAKUJI_PICK_LANE', lane: 3 }, 2100)

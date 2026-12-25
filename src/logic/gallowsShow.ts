@@ -1,5 +1,6 @@
 import type { LastManStandingState, RoundConfig, TeamId } from '../types/game';
 import {
+  AMIDAKUJI_LANES,
   getAmidakujiX,
   getAmidakujiY,
   getCombinedAmidakujiRungs,
@@ -169,10 +170,10 @@ function getSplitShow(lms: LastManStandingState): SplitShow {
 export const LADDER_BRIDGES_MS = 700;
 const LADDER_START_MS = 2200;
 /** Length of the board in ropes-apart units, so turns take as long as they look. */
-const LADDER_LENGTH = 12;
+const LADDER_LENGTH = 14;
 const LADDER_MS_PER_UNIT = 480;
 const LADDER_HOLE_MS = 650;
-const LADDER_MAX_WALK_MS = 20_000;
+const LADDER_MAX_WALK_MS = 24_000;
 
 export interface LadderStop extends AmidakujiWaypoint {
   /** Reached at this time. */
@@ -198,8 +199,8 @@ export function timeLadderPath(waypoints: AmidakujiWaypoint[], startMs: number, 
     if (from && point.isJump) atMs += LADDER_HOLE_MS * pace;
     else if (from) {
       const along = Math.abs(getAmidakujiX(point.row) - getAmidakujiX(from.row)) * LADDER_LENGTH;
-      const across = Math.abs(getAmidakujiY(point.lane) - getAmidakujiY(from.lane)) * 6;
-      atMs += (along + across) * LADDER_MS_PER_UNIT * pace;
+      const across = Math.abs(getAmidakujiY(point.lane) - getAmidakujiY(from.lane)) * AMIDAKUJI_LANES;
+      atMs += Math.hypot(along, across) * LADDER_MS_PER_UNIT * pace;
     }
     return { ...point, atMs };
   });

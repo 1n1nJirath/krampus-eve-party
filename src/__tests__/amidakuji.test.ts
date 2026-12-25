@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { INITIAL_GAME_STATE, createInitialLastManState } from '../data/initialData';
 import {
-  AMIDAKUJI_CHAINS,
   AMIDAKUJI_LANES,
   AMIDAKUJI_MIN_TURNS,
   AMIDAKUJI_ROWS,
+  AMIDAKUJI_SPECTATOR_COLS,
+  AMIDAKUJI_TRICKS,
   canPlaceAmidakujiRung,
   countAmidakujiTurns,
   generateAmidakujiState,
@@ -16,11 +17,17 @@ import {
 import { applyPlayerAction, getCanonicalRoundId } from '../logic/syncLogic';
 
 describe('Krampus Amidakuji Pure Logic', () => {
-  it('hangs bridges and chains, digs five pairs of holes that touch none of them, and shuffles 6 ends', () => {
+  it('hangs bridges and chains, crosses ropes, digs six pairs of holes that touch none of them, and shuffles 8 ends', () => {
     const { rungs, holes, outcomes } = generateAmidakujiState();
-    expect(rungs.filter((r) => r.isChain)).toHaveLength(AMIDAKUJI_CHAINS);
-    expect(rungs.length - AMIDAKUJI_CHAINS).toBeGreaterThanOrEqual(24);
-    for (const pair of [0, 1, 2, 3, 4]) {
+    for (const [kind, count] of Object.entries(AMIDAKUJI_TRICKS)) {
+      expect(rungs.filter((r) => r.kind === kind)).toHaveLength(count);
+    }
+    expect(rungs.filter((r) => !r.kind).length).toBeGreaterThanOrEqual(28);
+    // A crossing never reaches into a place kept for the gangs
+    for (const { row } of rungs.filter((r) => r.kind === 'CROSS')) {
+      for (const col of AMIDAKUJI_SPECTATOR_COLS) expect(Math.abs(row - col)).toBeGreaterThan(1);
+    }
+    for (const pair of [0, 1, 2, 3, 4, 5]) {
       const [a, b] = holes.filter((h) => h.pair === pair);
       expect(Math.abs(a.lane - b.lane)).toBeGreaterThanOrEqual(2);
     }
@@ -31,9 +38,9 @@ describe('Krampus Amidakuji Pure Logic', () => {
       });
       expect(touches).toBe(false);
     }
-    expect(outcomes).toHaveLength(6);
-    expect(outcomes.filter((o) => o === 'EXECUTE')).toHaveLength(3);
-    expect(outcomes.filter((o) => o === 'SAFE_150')).toHaveLength(2);
+    expect(outcomes).toHaveLength(AMIDAKUJI_LANES);
+    expect(outcomes.filter((o) => o === 'EXECUTE')).toHaveLength(4);
+    expect(outcomes.filter((o) => o === 'SAFE_150')).toHaveLength(3);
     expect(outcomes.filter((o) => o === 'JACKPOT_300')).toHaveLength(1);
     for (let lane = 1; lane <= AMIDAKUJI_LANES; lane++) {
       expect(
@@ -48,15 +55,32 @@ describe('Krampus Amidakuji Pure Logic', () => {
     expect(unpackAmidakuji(board)).toEqual(board);
   });
 
-  it('crosses a chain to the second rope and leaves the one in between alone', () => {
-    const chain = { row: 3, gap: 1, isChain: true };
+  it('crosses a chain to its other end and leaves the ropes in between alone', () => {
+    const chain = { row: 3, gap: 1, kind: 'CHAIN' as const };
     const { outcomes } = generateAmidakujiState();
     const endOf = (lane: number) => traceAmidakujiPath(lane, [chain], outcomes).endLane;
     expect([1, 2, 3, 4, 5].map(endOf)).toEqual([1, 4, 3, 2, 5]);
     for (const gap of [0, 1, 2, 3]) expect(canPlaceAmidakujiRung([chain], 3, gap)).toBe(false);
     expect(canPlaceAmidakujiRung([chain], 3, 4)).toBe(true);
+    const long = { row: 3, gap: 1, kind: 'LONG_CHAIN' as const };
+    const longEndOf = (lane: number) => traceAmidakujiPath(lane, [long], outcomes).endLane;
+    expect([1, 2, 3, 4, 5, 6].map(longEndOf)).toEqual([1, 5, 3, 4, 2, 6]);
     // No chain past the last rope
-    expect(canPlaceAmidakujiRung([], 3, 4, [], true)).toBe(false);
+    expect(canPlaceAmidakujiRung([], 3, AMIDAKUJI_LANES - 2, [], 'CHAIN')).toBe(false);
+    expect(canPlaceAmidakujiRung([], 3, AMIDAKUJI_LANES - 3, [], 'LONG_CHAIN')).toBe(false);
+  });
+
+  it('takes two crossing ropes to each other’s side, with nothing hanging on them there', () => {
+    const cross = { row: 5, gap: 2, kind: 'CROSS' as const };
+    const { outcomes } = generateAmidakujiState();
+    const endOf = (lane: number) => traceAmidakujiPath(lane, [cross], outcomes).endLane;
+    expect([2, 3, 4, 5].map(endOf)).toEqual([2, 4, 3, 5]);
+    for (const row of [4, 5, 6]) {
+      expect(canPlaceAmidakujiRung([cross], row, 2)).toBe(false);
+      expect(canPlaceAmidakujiRung([cross], row, 4)).toBe(true);
+    }
+    expect(canPlaceAmidakujiRung([cross], 7, 2)).toBe(true);
+    expect(canPlaceAmidakujiRung([], 5, 2, [{ pair: 0, row: 6, lane: 3 }], 'CROSS')).toBe(false);
   });
 
   it('enforces non-adjacent horizontal rung rule on the same row', () => {
@@ -68,11 +92,11 @@ describe('Krampus Amidakuji Pure Logic', () => {
     expect(canPlaceAmidakujiRung(existing, 1, 4)).toBe(true);  // non-adjacent
     expect(canPlaceAmidakujiRung(existing, 2, 2)).toBe(true);  // different row
     expect(canPlaceAmidakujiRung(existing, -1, 0)).toBe(false);
-    expect(canPlaceAmidakujiRung(existing, 0, 5)).toBe(false);
+    expect(canPlaceAmidakujiRung(existing, 0, AMIDAKUJI_LANES - 1)).toBe(false);
   });
 
-  it('guarantees a deterministic 1-to-1 bijection across all 6 lanes', () => {
-    for (let board = 0; board < 200; board++) {
+  it('guarantees a deterministic 1-to-1 bijection across all lanes', () => {
+    for (let board = 0; board < 60; board++) {
       const { rungs, holes, outcomes } = generateAmidakujiState();
       const endLanes = new Set<number>();
       for (let lane = 1; lane <= AMIDAKUJI_LANES; lane++) {

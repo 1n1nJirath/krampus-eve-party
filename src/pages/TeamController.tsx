@@ -1365,7 +1365,7 @@ export const TeamController: React.FC = () => {
                     ? 'เลือกมาแก้วนึง ดื่มให้ดีล่ะ~'
                     : 'แอบวางยาแก้วไหนดีน้า~';
                 } else if (mg === 'AMIDAKUJI') {
-                  mgTitle = 'บันไดผี 6 เส้น';
+                  mgTitle = 'บันไดผี 8 เส้น';
                   mgObjective = isKf
                     ? 'จะเริ่มจากเส้นไหนดี?'
                     : 'วางสะพานช่วยเพื่อน หรือแกล้งเพื่อนดี~';
@@ -3838,7 +3838,7 @@ export const TeamController: React.FC = () => {
                               </div>
                             </div>
                           ) : (
-                            <div className="space-y-2">
+                            <div className="space-y-2 lp-confirm">
                               <div className="text-center text-xs font-black kp-hl">
                                 {pendingAmidakujiRung
                                   ? `เชื่อมเส้น ${pendingAmidakujiRung.gap + 1} กับ ${pendingAmidakujiRung.gap + 2}`

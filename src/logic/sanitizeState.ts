@@ -84,7 +84,7 @@ function sanitizeLastManState(
       outcomes:
         Array.isArray(srcAm?.outcomes) && srcAm.outcomes.length > 0
           ? srcAm.outcomes
-          : ['EXECUTE', 'SAFE_150', 'JACKPOT_300', 'EXECUTE', 'SAFE_150', 'EXECUTE'],
+          : ['EXECUTE', 'SAFE_150', 'JACKPOT_300', 'EXECUTE', 'SAFE_150', 'EXECUTE', 'EXECUTE', 'SAFE_150'],
       lanePicks:
         srcAm?.lanePicks && typeof srcAm.lanePicks === 'object'
           ? { ...srcAm.lanePicks }
