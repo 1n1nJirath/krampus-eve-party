@@ -20,6 +20,18 @@ export function clearTeamsForNewGame(teams: Record<TeamId, Team>): Record<TeamId
   return cleared;
 }
 
+/**
+ * A room saved at the gate by an older version may hold another starting amount. As long as no money
+ * has moved, the gangs start with today's.
+ */
+export function withTodaysStart(state: KrampusGameState): KrampusGameState {
+  const { round, elfAuction, transactions } = state;
+  if (round.gameStage !== 'LOBBY' || elfAuction || transactions.length > 0) return state;
+  const teams = { ...state.teams };
+  for (const tid of TEAM_ORDER) teams[tid] = { ...teams[tid], coins: INITIAL_TEAMS[tid].coins };
+  return { ...state, teams };
+}
+
 /** Whether there is anything of an earlier game that a new one would have to get rid of. */
 export function hasBeenPlayed({ round, teams, elfAuction, submissions }: KrampusGameState): boolean {
   return (

@@ -15,6 +15,7 @@ import {
   getLastElfPrice,
   getNextElfBid,
   getShownMoney,
+  getTeamsWithShownMoney,
   openElfBidding,
   placeElfBid,
   settleElfCountdown,
@@ -156,15 +157,29 @@ describe('elf auction', () => {
     expect(TEAM_ORDER.some((t) => state.teams[t].elf)).toBe(false);
   });
 
-  it('keeps the starting 2,000 off the phones until the mansion opens', () => {
+  it('shows only the money the big screen has handed out', () => {
     const lobby = structuredClone(INITIAL_GAME_STATE);
     lobby.round = { ...lobby.round, gameStage: 'LOBBY' };
-    expect(getShownMoney(lobby, 'team1')).toBeNull();
+    expect(getShownMoney(lobby, 'team1')).toBe(0);
+    expect(getTeamsWithShownMoney(opened()).team4.coins).toBe(300);
     const sold = sellAt(opened(), 'team2', 120);
-    expect(getShownMoney(sold, 'team1')).toBeNull();
+    expect(getShownMoney(sold, 'team1')).toBe(300);
     expect(getShownMoney(sold, 'team2')).toBe(180);
     sold.round = { ...sold.round, introStep: 'HALL' };
     expect(getShownMoney(sold, 'team2')).toBe(2_180);
+    expect(getShownMoney(skipElfAuction(opened()), 'team1')).toBe(2_000);
+  });
+
+  it('counts what the GM changes by hand at once, and takes it into game 1', () => {
+    const state = opened();
+    state.teams.team1.coins += 50;
+    expect(getShownMoney(state, 'team1')).toBe(350);
+    const sold = sellAt(state, 'team1', 100);
+    expect(getShownMoney(sold, 'team1')).toBe(250);
+    expect(initPollMineGame(sold).teams.team1.coins).toBe(2_250);
+    // Playing game 1 again starts afresh
+    sold.round = { ...sold.round, gameStage: 'POLL_MINE' };
+    expect(initPollMineGame(sold).teams.team1.coins).toBe(2_200);
   });
 
   it('reaches the other screens whole, even after Firebase drops empty values', () => {

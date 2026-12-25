@@ -98,6 +98,7 @@ import { GreedTaxStage } from '../components/display/GreedTaxStage';
 import { SplitOrStealStage } from '../components/display/GallowsVerdicts';
 import { DareVoteStage } from '../components/display/DareVoteStage';
 import { FinaleStage } from '../components/display/NaughtyLedger';
+import { getTeamsWithShownMoney } from '../logic/elfAuction';
 import { MoneyRace } from '../components/display/MoneyRace';
 import { PoisonedWineTable } from '../components/PoisonedWineTable';
 import { getNextLadderMove } from '../logic/ladderPranks';
@@ -291,8 +292,8 @@ export const ProjectorDisplay: React.FC = () => {
 
   // Shared Standard Competition Ranking ("1224" ranking by Holy Coins)
   const rankedTeams = useMemo(() => {
-    return computeSharedTeamsRanking(teams);
-  }, [teams]);
+    return computeSharedTeamsRanking(getTeamsWithShownMoney(state));
+  }, [state]);
 
   // Trigger sequential Finale SFX & celebratory confetti strictly on /display
   const prevFinaleStepRef = useRef<number>(-1);

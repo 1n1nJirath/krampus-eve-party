@@ -92,35 +92,75 @@ export function getElfLeftover(
   return sale ? ELF_BUDGET - sale.price : 0;
 }
 
-/**
- * Money the team's phone shows. The starting 2,000 ฿ is introduced on the money page after the
- * auction. Before that the phone shows what is left from the auction, or nothing (null) when there
- * was none; without an auction the money stays hidden until the mansion opens.
- */
-export function getShownMoney(state: KrampusGameState, teamId: TeamId): number | null {
-  const { round, teams, clearedStages } = state;
-  const isIntro =
+/** Nothing has been played yet: the gangs are at the gate, in the auction or on the first map. */
+export function isBeforeFirstGame({ round, clearedStages, mapStop }: KrampusGameState): boolean {
+  return (
     !clearedStages?.length &&
-    (round.gameStage === 'LOBBY' ||
-      (round.gameStage === 'WORLD_MAP' &&
-        (round.introStep === 'AUCTION' || round.introStep === 'MANSION')));
-  if (!isIntro || state.elfAuction?.opening) return teams[teamId].coins ?? 0;
-  return teams[teamId].elf ? getElfLeftover(state, teamId) : null;
+    !mapStop &&
+    (round.gameStage === 'LOBBY' || round.gameStage === 'WORLD_MAP')
+  );
 }
 
-/** Entering Game 1 resets every team, so what the auction and the announcements gave is added back. */
+/**
+ * Before the money page after the auction the gangs only hold their auction money. A skipped auction
+ * has no such page, so there the starting money counts from the end of the auction.
+ */
+export function isBeforeStartMoney(state: KrampusGameState): boolean {
+  const { round, elfAuction } = state;
+  const isAtGate =
+    round.gameStage === 'LOBBY' || round.introStep === 'AUCTION' || round.introStep === 'MANSION';
+  const isSkipped = elfAuction?.phase === 'DONE' && Object.keys(elfAuction.sales ?? {}).length === 0;
+  return isBeforeFirstGame(state) && isAtGate && !elfAuction?.opening && !isSkipped;
+}
+
+/** What the GM has given to or taken from a gang by hand before the first game. */
+export function getGmOpeningChange(
+  { teams, elfAuction }: Pick<KrampusGameState, 'teams' | 'elfAuction'>,
+  teamId: TeamId
+): number {
+  const handedOut =
+    START_COINS + getElfLeftover({ elfAuction }, teamId) + getOpeningBonus(elfAuction, teamId);
+  return teams[teamId].coins - handedOut;
+}
+
+/**
+ * Money every screen shows: only what the big screen has handed out so far, and what the GM has
+ * changed by hand. `coins` holds the starting 2,000 ฿ from the beginning; the auction money comes
+ * when the auction opens.
+ */
+export function getShownMoney(state: KrampusGameState, teamId: TeamId): number {
+  if (!isBeforeStartMoney(state)) return state.teams[teamId].coins ?? 0;
+  const auctionMoney = getSaleOf(state, teamId)
+    ? getElfLeftover(state, teamId)
+    : state.elfAuction
+      ? ELF_BUDGET
+      : 0;
+  return auctionMoney + getGmOpeningChange(state, teamId);
+}
+
+/** The gangs with the money the screens show, for pages that compare them. */
+export function getTeamsWithShownMoney(state: KrampusGameState): Record<TeamId, Team> {
+  if (!isBeforeStartMoney(state)) return state.teams;
+  const teams = { ...state.teams };
+  for (const tid of TEAM_ORDER) teams[tid] = { ...teams[tid], coins: getShownMoney(state, tid) };
+  return teams;
+}
+
+/**
+ * Entering Game 1 the first time, a gang keeps the money it came with. Playing it again starts from
+ * the starting money and what the auction and the announcements gave.
+ */
 export function withElfStart(
-  state: Pick<KrampusGameState, 'elfAuction'>,
+  state: KrampusGameState,
   team: Team,
   base: { coins: number; torches: number }
 ): Team {
   const torches = base.torches + (team.elf === 'AI' ? 1 : 0);
   return {
     ...team,
-    coins:
-      base.coins +
-      getElfLeftover(state, team.id) +
-      getOpeningBonus(state.elfAuction, team.id),
+    coins: isBeforeFirstGame(state)
+      ? team.coins
+      : base.coins + getElfLeftover(state, team.id) + getOpeningBonus(state.elfAuction, team.id),
     shields: torches,
     candles: torches,
     elfUsedIn: [],
@@ -128,12 +168,14 @@ export function withElfStart(
 }
 
 /**
- * Opens the auction from the start, taking back anything an earlier run handed out. Every gang goes
- * in with the starting money, also in a room saved by an older version that gave another amount.
+ * Opens the auction from the start, taking back anything an earlier run handed out. After a game has
+ * been played, every gang goes in with the starting money again.
  */
 export function startElfAuction(prev: KrampusGameState): KrampusGameState {
   const next = clearElfAuction(prev);
-  for (const tid of TEAM_ORDER) next.teams[tid].coins = START_COINS;
+  if (!isBeforeFirstGame(prev)) {
+    for (const tid of TEAM_ORDER) next.teams[tid].coins = START_COINS;
+  }
   return {
     ...next,
     elfAuction: {
