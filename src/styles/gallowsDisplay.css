@@ -221,6 +221,7 @@
 .gl-lanes .is-shared figcaption { display: none; }
 .gl-ropes { position: relative; z-index: 1; }
 .gl-ropes svg { width: 100%; height: 100%; overflow: visible; }
+.gl-ropes em { position: absolute; top: 0; translate: -50% 0; font-style: normal; font-size: calc(var(--u) * 1.9); line-height: 1.5; color: var(--gold); }
 .gl-friend-bridges { animation: gl-drop-in 0.4s 0.7s cubic-bezier(0.4, 0, 0.9, 0.6) both; }
 @keyframes gl-drop-in { from { transform: translateY(-30%); opacity: 0; } }
 .gl-ropes i { position: absolute; z-index: 1; width: calc(var(--u) * 4.4); height: calc(var(--u) * 4.4); margin: calc(var(--u) * -2.2); overflow: hidden; background: #171211; border: calc(var(--u) * 0.35) solid; border-radius: 50%; }

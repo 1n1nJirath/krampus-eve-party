@@ -1,11 +1,10 @@
 import React from 'react';
-import type { AmidakujiOutcome, AmidakujiState, Team, TeamId } from '../../types/game';
-import { getAmidakujiX, getAmidakujiY } from '../../logic/amidakuji';
+import type { Team, TeamId } from '../../types/game';
+import { AMIDAKUJI_GAPS, AMIDAKUJI_SPECTATOR_COLS } from '../../logic/amidakuji';
 import { KRAMPUS_SPRITES } from '../../utils/krampusSprites';
 import { getTeamCharSrc } from '../../utils/teamCharacter';
-import { CandleIcon, CrownIcon, SkullIcon } from '../display/gallowsIcons';
 import { GothicWineChalice } from '../GothicWineChalice';
-import { RopeField } from '../RopeField';
+import { LadderExample } from '../RopeField';
 
 const CUPS = [1, 2, 3, 4];
 const LANES = [1, 2, 3, 4, 5, 6];
@@ -38,96 +37,76 @@ export const CupTable: React.FC<{
   </div>
 );
 
-const OUTCOMES: Record<AmidakujiOutcome, { Icon: typeof SkullIcon; text: string; tone: string }> = {
-  EXECUTE: { Icon: SkullIcon, text: 'เสียใจ', tone: 'is-bad' },
-  JACKPOT_300: { Icon: CrownIcon, text: '300 ฿', tone: 'is-gold' },
-  SAFE_150: { Icon: CandleIcon, text: '150 ฿', tone: '' },
-};
+/** How to run the ropes, and nothing of the real ones: those hang on the big screen only. */
+export const LadderLesson: React.FC = () => (
+  <figure className="lp-lesson">
+    <figcaption>ตัวอย่างวิธีวิ่ง</figcaption>
+    <LadderExample />
+  </figure>
+);
 
-const FIELD_W = 254;
-const FIELD_H = 372;
+/** Which rope to start on. */
+export const RopePicker: React.FC<{
+  picked?: number;
+  team: Team;
+  teamId: TeamId;
+  isLocked: boolean;
+  onPick: (lane: number) => void;
+}> = ({ picked, team, teamId, isLocked, onPick }) => (
+  <div className="lp-lanes">
+    {LANES.map((lane) => (
+      <button
+        key={lane}
+        type="button"
+        disabled={isLocked}
+        aria-pressed={picked === lane}
+        aria-label={`เส้น ${lane}`}
+        onClick={() => onPick(lane)}
+      >
+        <b>{lane}</b>
+        {picked === lane && <img src={getTeamCharSrc(team, teamId)} alt="" />}
+      </button>
+    ))}
+  </div>
+);
 
-/** The six ropes of the big screen, left to right, with everything Krampus hung on them. */
-export const RopeBoard: React.FC<{
-  board: AmidakujiState;
-  lit: number[];
-  /** Who starts on each rope */
-  riders: Array<{ lane: number; team: Team; teamId: TeamId }>;
-  /** Picking a rope; missing when the gang places a bridge instead */
-  onPickLane?: (lane: number) => void;
-  isLocked?: boolean;
-  bridge?: { row: number; gap: number } | null;
-  /** Free places for a bridge */
-  spots?: Array<{ row: number; gap: number }>;
-  onPickSpot?: (spot: { row: number; gap: number }) => void;
-}> = ({ board, lit, riders, onPickLane, isLocked, bridge, spots = [], onPickSpot }) => (
-  <div className="lp-ropes">
-    <div className="lp-rows">
-      {LANES.map((lane) => {
-        const rider = riders.find((r) => r.lane === lane);
-        const { Icon, text, tone } = OUTCOMES[board.outcomes[lane - 1] ?? 'EXECUTE'];
-        const isLit = lit.includes(lane);
-        const row = (
-          <>
-            <b>{lane}</b>
-            {rider && <img src={getTeamCharSrc(rider.team, rider.teamId)} alt="" />}
-            <span className={tone}>
-              <Icon />
-              {text}
-            </span>
-          </>
-        );
-        return onPickLane ? (
-          <button
-            key={lane}
-            type="button"
-            disabled={isLocked}
-            aria-pressed={isLit}
-            aria-label={`เส้น ${lane}`}
-            onClick={() => onPickLane(lane)}
-            className={isLit ? 'is-on' : ''}
-          >
-            {row}
-          </button>
-        ) : (
-          <div key={lane} className={isLit ? 'is-on' : ''}>
-            {row}
-          </div>
-        );
-      })}
-    </div>
-    <div className="lp-field">
-      <svg viewBox={`0 0 ${FIELD_W} ${FIELD_H}`} preserveAspectRatio="none" aria-hidden="true">
-        <RopeField
-          width={FIELD_W}
-          height={FIELD_H}
-          size={5.2}
-          rungs={board.rungs}
-          holes={board.holes ?? []}
-          lit={lit}
-          friends={bridge ? [bridge] : []}
-        />
-      </svg>
-      {spots.map(({ row, gap }) => {
-        const isPicked = bridge?.row === row && bridge.gap === gap;
-        return (
-          <button
-            key={`${row}-${gap}`}
-            type="button"
-            disabled={isLocked}
-            onClick={() => onPickSpot?.({ row, gap })}
-            aria-label={`วางสะพานเชื่อมเส้น ${gap + 1} และ ${gap + 2}`}
-            aria-pressed={isPicked}
-            style={{
-              left: `${getAmidakujiX(row) * 100}%`,
-              top: `${((getAmidakujiY(gap + 1) + getAmidakujiY(gap + 2)) / 2) * 100}%`,
-            }}
-          >
-            {!isPicked && <span>+</span>}
-          </button>
-        );
-      })}
-    </div>
+const PLACE_NAMES = ['ต้นทาง', 'กลางทาง', 'ปลายทาง'];
+
+/** Where to hang a bridge: which part of the way, named as on the big screen, and between which ropes. */
+export const BridgePicker: React.FC<{
+  picked: { row: number; gap: number } | null;
+  canPlace: (row: number, gap: number) => boolean;
+  isLocked: boolean;
+  onPick: (spot: { row: number; gap: number }) => void;
+}> = ({ picked, canPlace, isLocked, onPick }) => (
+  <div className="lp-bridges">
+    <span>เส้น</span>
+    {PLACE_NAMES.map((name) => (
+      <span key={name}>{name}</span>
+    ))}
+    {Array.from({ length: AMIDAKUJI_GAPS }, (_, gap) => (
+      <React.Fragment key={gap}>
+        <b>
+          {gap + 1} กับ {gap + 2}
+        </b>
+        {AMIDAKUJI_SPECTATOR_COLS.map((row, i) => {
+          const isPicked = picked?.row === row && picked.gap === gap;
+          const isFree = canPlace(row, gap);
+          return (
+            <button
+              key={row}
+              type="button"
+              disabled={isLocked || !isFree}
+              aria-pressed={isPicked}
+              aria-label={`วางสะพานเชื่อมเส้น ${gap + 1} กับ ${gap + 2} ช่วง${PLACE_NAMES[i]}`}
+              onClick={() => onPick({ row, gap })}
+            >
+              {isPicked ? 'ตรงนี้' : isFree ? '+' : 'วางไม่ได้'}
+            </button>
+          );
+        })}
+      </React.Fragment>
+    ))}
   </div>
 );
 
