@@ -208,7 +208,7 @@ export function useNextStep(report: (lines: string[]) => void): NextStep {
           return {
             path,
             at,
-            label: auction.countdownEndsAt === null ? 'นับถอยหลัง 5 วินาที' : 'กำลังนับถอยหลัง',
+            label: auction.countdownEndsAt === null ? 'นับถอยหลัง 5 วินาที' : 'กำลังนับ แก๊งอื่นยังบิดได้',
             disabled: auction.countdownEndsAt !== null,
             warning: auction.leader
               ? null

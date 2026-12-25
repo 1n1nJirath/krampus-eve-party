@@ -32,6 +32,7 @@
 
 .gm-card { background: var(--gm-surface); border-radius: 12px; padding: 18px 20px; }
 .gm-muted { color: var(--gm-muted); }
+.gm-call { font-size: 26px; line-height: 1; color: var(--gm-amber); }
 .gm-small { font-size: 13.5px; }
 .gm-num { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .gm-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }

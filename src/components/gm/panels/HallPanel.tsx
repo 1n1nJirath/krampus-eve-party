@@ -9,6 +9,7 @@ import {
   ELVES,
   getNextElfBid,
 } from '../../../logic/elfAuction';
+import { useSecondsLeft } from '../../../utils/useSecondsLeft';
 import { Btn } from '../kit';
 import { ROOMS, useOpenRoom } from '../useNextStep';
 import { OpeningCounts } from './OpeningCounts';
@@ -78,10 +79,12 @@ export const HallPanel: React.FC = () => {
 };
 
 const Bids: React.FC = () => {
-  const { state, placeElfBid } = useGame();
+  const { state, placeElfBid, getAuthoritativeNow } = useGame();
   const auction = state.elfAuction;
+  const secondsLeft = useSecondsLeft(auction?.countdownEndsAt ?? null, getAuthoritativeNow);
   const [picked, setPicked] = useState<{ elf: string | null; price: number }>({ elf: null, price: 0 });
   if (auction?.phase !== 'BIDDING' || !auction.current) return null;
+  const isCounting = auction.countdownEndsAt !== null;
   const elf = auction.current;
   // The price follows the auction up, and starts over with each elf
   const min = getNextElfBid(auction);
@@ -90,11 +93,14 @@ const Bids: React.FC = () => {
     setPicked({ elf, price: Math.min(ELF_BUDGET, Math.max(min, price + by)) });
   return (
     <section className="gm-card gm-stack">
-      <h2 className="gm-say">
-        {auction.leader
-          ? `แก๊ง ${state.teams[auction.leader].number} นำที่ ${auction.price} ฿`
-          : 'ยังไม่มีใครบิด'}
-      </h2>
+      <div className="gm-between">
+        <h2 className="gm-say">
+          {auction.leader
+            ? `แก๊ง ${state.teams[auction.leader].number} นำที่ ${auction.price} ฿`
+            : 'ยังไม่มีใครบิด'}
+        </h2>
+        {isCounting && <strong className="gm-call gm-num">{secondsLeft}</strong>}
+      </div>
       <div className="gm-row">
         <span>ราคาที่แก๊งเรียก</span>
         <Btn disabled={price <= min} onClick={() => step(-ELF_BID_STEP)}>
@@ -122,7 +128,11 @@ const Bids: React.FC = () => {
           );
         })}
       </div>
-      <p className="gm-muted gm-small">กดผิดแก๊งหรือผิดราคา กด "ย้อน 1 ขั้น" ด้านล่างได้เลย</p>
+      <p className="gm-muted gm-small">
+        {isCounting
+          ? 'ยังกดบิดให้แก๊งอื่นได้ กดแล้วเริ่มนับ 5 ใหม่'
+          : 'กดผิดแก๊งหรือผิดราคา กด "ย้อน 1 ขั้น" ด้านล่างได้เลย'}
+      </p>
     </section>
   );
 };
