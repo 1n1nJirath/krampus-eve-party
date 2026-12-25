@@ -14,6 +14,7 @@ import {
 } from '../types/game';
 import {
   AMIDAKUJI_GAPS,
+  AMIDAKUJI_LANES,
   AMIDAKUJI_SPECTATOR_COLS,
   canPlaceAmidakujiRung,
   generateAmidakujiState,
@@ -824,7 +825,7 @@ export function resolveGame4Minigame(
     kfTeams.forEach((tid) => {
       let lane = lms.amidakuji!.lanePicks?.[tid];
       if (!lane) {
-        const executeLanes = [1, 2, 3, 4, 5, 6].filter(
+        const executeLanes = Array.from({ length: AMIDAKUJI_LANES }, (_, i) => i + 1).filter(
           (l) => traceAmidakujiPath(l, allRungs, lms.amidakuji!.outcomes, lms.amidakuji!.holes).outcome === 'EXECUTE'
         );
         const unusedExec = executeLanes.filter((l) => !used.has(l));

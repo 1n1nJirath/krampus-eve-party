@@ -131,7 +131,7 @@ describe('Game 4 Forensic Matrix (RTDB Round-Trip, Spoilers, Poisoned Wine, Race
         teams: rtdbAmidakuji.teams,
       })
     );
-    expect(amidakujiHtml).toContain('บันไดผี 6 เส้น');
+    expect(amidakujiHtml).toContain('บันไดผี 8 เส้น');
 
     // 1B. Poisoned Wine with empty chalicePicks stripped by RTDB
     let wineState = makeGame4Base();
@@ -629,7 +629,7 @@ describe('Game 4 Forensic Matrix (RTDB Round-Trip, Spoilers, Poisoned Wine, Race
         teams: revealed.teams,
       })
     );
-    expect(boardHtml).toContain('บันไดผี 6 เส้น');
+    expect(boardHtml).toContain('บันไดผี 8 เส้น');
     expect(boardHtml).not.toContain('ใครเจออะไรบ้างน้า~');
 
     // Manual Admin trigger opens Summary cleanly and survives RTDB round-trip < 3 KB

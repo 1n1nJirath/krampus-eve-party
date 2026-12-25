@@ -1,6 +1,12 @@
 import React from 'react';
 import type { AmidakujiHole, AmidakujiRung, TeamId } from '../types/game';
-import { AMIDAKUJI_LANES, getAmidakujiEnds, getAmidakujiX, getAmidakujiY } from '../logic/amidakuji';
+import {
+  AMIDAKUJI_CROSS_REACH,
+  AMIDAKUJI_LANES,
+  getAmidakujiEnds,
+  getAmidakujiX,
+  getAmidakujiY,
+} from '../logic/amidakuji';
 
 const HOLES = [
   { rim: '#b06cf5', sign: 'M0-.62.18-.2.62-.18.28.12.4.58 0 .32-.4.58-.28.12-.62-.18-.18-.2z' },
@@ -8,6 +14,7 @@ const HOLES = [
   { rim: '#c4ec4f', sign: 'M0-.62.5 0 0 .62-.5 0z' },
   { rim: '#4fd8f0', sign: 'M0-.6.6.45H-.6z' },
   { rim: '#ff9340', sign: 'M-.2-.6h.4v.4h.4v.4H.2v.4H-.2V.2H-.6v-.4h.4z' },
+  { rim: '#f6efe2', sign: 'M-.5-.5h1v1h-1z' },
 ];
 
 /** A hole in the air. The two of a pair have the same colour and the same sign in them. */
@@ -50,16 +57,20 @@ export const Bridge: React.FC<{ x: number; y1: number; y2: number; size: number;
   </g>
 );
 
-/** An iron chain to the rope after next; it hops over the one in between. */
-export const Chain: React.FC<{ x: number; y1: number; y2: number; size: number }> = ({
+/** An iron chain between two ropes further apart; it hops over those in between, `apart` from each other. */
+export const Chain: React.FC<{ x: number; y1: number; y2: number; apart: number; size: number }> = ({
   x,
   y1,
   y2,
+  apart,
   size,
 }) => {
-  const middle = (y1 + y2) / 2;
   const hop = size * 1.15;
-  const d = `M${x} ${y1}V${middle - hop}a${hop * 0.8} ${hop} 0 0 1 0 ${hop * 2}V${y2}`;
+  let d = `M${x} ${y1}`;
+  for (let y = y1 + apart; y < y2 - apart / 2; y += apart) {
+    d += `V${y - hop}a${hop * 0.8} ${hop} 0 0 1 0 ${hop * 2}`;
+  }
+  d += `V${y2}`;
   return (
     <g fill="none">
       <path d={d} stroke="#0c0d11" strokeWidth={size * 1.05} />
@@ -77,28 +88,52 @@ export const Chain: React.FC<{ x: number; y1: number; y2: number; size: number }
   );
 };
 
-export const Rope: React.FC<{ x1: number; x2: number; y: number; size: number; isLit?: boolean }> = ({
+/** A piece of rope; `isOver` gives it a dark edge, so it reads as lying on top of another one. */
+export const Rope: React.FC<{
+  x1: number;
+  x2: number;
+  y: number;
+  /** Where it ends when it slants */
+  y2?: number;
+  size: number;
+  isOver?: boolean;
+}> = ({ x1, x2, y, y2 = y, size, isOver }) => {
+  const line = { x1, x2, y1: y, y2 };
+  // The dark edge stops short of the ends, where the rope is alone again
+  const at = (from: number, to: number, share: number) => from + (to - from) * share;
+  return (
+    <g fill="none">
+      {isOver && (
+        <line
+          x1={at(x1, x2, 0.25)}
+          x2={at(x1, x2, 0.75)}
+          y1={at(y, y2, 0.25)}
+          y2={at(y, y2, 0.75)}
+          stroke="#120d0b"
+          strokeWidth={size * 1.7}
+        />
+      )}
+      <line {...line} stroke="#a08560" strokeWidth={size * 0.62} strokeLinecap="round" />
+      <line {...line} stroke="#5f4a30" strokeWidth={size * 0.62} strokeDasharray={`${size * 0.22} ${size * 0.5}`} />
+    </g>
+  );
+};
+
+/** Two ropes that change places, one over the other. */
+export const Crossing: React.FC<{ x1: number; x2: number; y1: number; y2: number; size: number }> = ({
   x1,
   x2,
-  y,
+  y1,
+  y2,
   size,
-  isLit,
 }) => (
-  <g fill="none">
-    <line x1={x1} x2={x2} y1={y} y2={y} stroke={isLit ? '#ffcb57' : '#a08560'} strokeWidth={size * 0.62} />
-    <line
-      x1={x1}
-      x2={x2}
-      y1={y}
-      y2={y}
-      stroke={isLit ? '#a86a10' : '#5f4a30'}
-      strokeWidth={size * 0.62}
-      strokeDasharray={`${size * 0.22} ${size * 0.5}`}
-    />
-  </g>
+  <>
+    <Rope x1={x1} x2={x2} y={y1} y2={y2} size={size} />
+    <Rope x1={x1} x2={x2} y={y2} y2={y1} size={size} isOver />
+  </>
 );
 
-/** Six ropes from left to right, with bridges, chains and holes, on a board of `width` x `height`. */
+/** The ropes from left to right, with everything that hangs on them, on a board of `width` x `height`. */
 export const RopeField: React.FC<{
   width: number;
   height: number;
@@ -106,41 +141,59 @@ export const RopeField: React.FC<{
   size: number;
   rungs: AmidakujiRung[];
   holes: AmidakujiHole[];
-  lit?: number[];
   /** The gangs' own bridges fall into place */
   friends?: Array<AmidakujiRung & { placedBy?: TeamId }>;
-}> = React.memo(({ width, height, size, rungs, holes, lit = [], friends = [] }) => {
+}> = React.memo(({ width, height, size, rungs, holes, friends = [] }) => {
   const place = (r: AmidakujiRung) => {
     const [low, high] = getAmidakujiEnds(r);
     return {
-      key: `${r.row}-${r.gap}`,
       x: getAmidakujiX(r.row) * width,
       y1: getAmidakujiY(low) * height,
       y2: getAmidakujiY(high) * height,
       size,
     };
   };
+  const crossings = rungs
+    .filter((r) => r.kind === 'CROSS')
+    .sort((a, b) => a.row - b.row)
+    .map((r) => ({
+      ...place(r),
+      key: `${r.row}-${r.gap}`,
+      lanes: getAmidakujiEnds(r),
+      x1: getAmidakujiX(r.row - AMIDAKUJI_CROSS_REACH) * width,
+      x2: getAmidakujiX(r.row + AMIDAKUJI_CROSS_REACH) * width,
+    }));
   return (
     <>
-      {Array.from({ length: AMIDAKUJI_LANES }, (_, i) => (
-        <Rope
-          key={i}
-          x1={0}
-          x2={width}
-          y={getAmidakujiY(i + 1) * height}
-          size={size}
-          isLit={lit.includes(i + 1)}
-        />
+      {Array.from({ length: AMIDAKUJI_LANES }, (_, i) => {
+        // The rope runs straight from one crossing to the next
+        const own = crossings.filter((c) => c.lanes.includes(i + 1));
+        return [...own, null].map((c, k) => (
+          <Rope
+            key={`${i}-${k}`}
+            x1={k === 0 ? 0 : own[k - 1].x2}
+            x2={c ? c.x1 : width}
+            y={getAmidakujiY(i + 1) * height}
+            size={size}
+          />
+        ));
+      })}
+      {crossings.map(({ key, x1, x2, y1, y2 }) => (
+        <Crossing key={key} x1={x1} x2={x2} y1={y1} y2={y2} size={size} />
       ))}
       {rungs.map((r) => {
-        const { key, ...at } = place(r);
-        return r.isChain ? <Chain key={key} {...at} /> : <Bridge key={key} {...at} />;
+        const key = `${r.row}-${r.gap}`;
+        if (r.kind === 'CROSS') return null;
+        return r.kind ? (
+          <Chain key={key} {...place(r)} apart={height / AMIDAKUJI_LANES} />
+        ) : (
+          <Bridge key={key} {...place(r)} />
+        );
       })}
       <g className="gl-friend-bridges">
-        {friends.map((r) => {
-          const { key, ...at } = place(r);
-          return <Bridge key={key} {...at} isNew />;
-        })}
+        {friends.map((r) => (
+          <Bridge key={`${r.row}-${r.gap}`} {...place(r)} isNew />
+        ))}
       </g>
       {holes.map((h) => (
         <Hole
@@ -155,20 +208,24 @@ export const RopeField: React.FC<{
   );
 });
 
-/** A runner that crosses a bridge, a hole and a chain over and over, to show how the ropes work. */
+/** A runner on a short ladder that has one of everything, over and over, to show how the ropes work. */
 export const LadderExample: React.FC = () => (
-  <svg viewBox="0 0 47 21" aria-hidden="true" className="gl-rules-paths">
-    {[4, 10.5, 17].map((y) => (
-      <Rope key={y} x1={0} x2={43} y={y} size={0.9} />
-    ))}
-    <Bridge x={12} y1={4} y2={10.5} size={0.95} />
-    <Bridge x={17} y1={10.5} y2={17} size={0.95} />
-    <Hole pair={1} x={21} y={4} size={1.1} />
-    <Hole pair={1} x={25} y={17} size={1.1} />
-    <Chain x={34} y1={4} y2={17} size={0.95} />
-    <text x="8" y="0.6">1. เจอสะพาน ต้องข้าม</text>
-    <text x="20" y="21">2. เจอหลุม โผล่หลุมสีเดียวกัน</text>
-    <text x="34" y="0.6">3. เจอโซ่ ข้ามไป 2 เส้น</text>
+  <svg viewBox="0 0 56 21" aria-hidden="true" className="gl-rules-paths">
+    <Rope x1={0} x2={38} y={4} size={0.9} />
+    <Rope x1={0} x2={38} y={10.5} size={0.9} />
+    <Rope x1={44} x2={54} y={4} size={0.9} />
+    <Rope x1={44} x2={54} y={10.5} size={0.9} />
+    <Rope x1={0} x2={54} y={17} size={0.9} />
+    <Crossing x1={38} x2={44} y1={4} y2={10.5} size={0.9} />
+    <Bridge x={9} y1={4} y2={10.5} size={0.95} />
+    <Bridge x={13} y1={10.5} y2={17} size={0.95} />
+    <Hole pair={1} x={17} y={4} size={1.1} />
+    <Hole pair={1} x={22} y={17} size={1.1} />
+    <Chain x={30} y1={4} y2={17} apart={6.5} size={0.95} />
+    <text x="9.5" y="0.6">1. ข้ามสะพาน</text>
+    <text x="17" y="21.6">2. โผล่หลุมสีเดียวกัน</text>
+    <text x="29" y="0.6">3. ไปให้สุดโซ่</text>
+    <text x="44" y="21.6">4. ตามเส้นที่ไขว้</text>
     <g className="gl-demo-runner">
       <circle r="1.9" fill="#171211" stroke="#f59e0b" strokeWidth="0.35" />
       <image href="/art/char-3.png" x="-1.6" y="-1.6" width="3.2" height="3.2" />

@@ -67,7 +67,7 @@ describe('4-Layer Live-Event Crash-Immunity & Game 4 UX Overhaul', () => {
     }
   });
 
-  it('Amidakuji guarantees 15 initial open + slots across the spectator columns and strict 1-to-1 bijection', () => {
+  it('Amidakuji guarantees 21 initial open + slots across the spectator columns and strict 1-to-1 bijection', () => {
     for (let trial = 0; trial < 20; trial++) {
       const board = generateAmidakujiState();
 
@@ -77,7 +77,7 @@ describe('4-Layer Live-Event Crash-Immunity & Game 4 UX Overhaul', () => {
         expect(AMIDAKUJI_SPECTATOR_COLS).not.toContain(rung.row);
       }
 
-      // Count open slots across dedicated spectator columns x 5 gaps = exactly 15
+      // Count open slots across dedicated spectator columns x 7 gaps = exactly 21
       let openCount = 0;
       for (const col of AMIDAKUJI_SPECTATOR_COLS) {
         for (let gap = 0; gap < AMIDAKUJI_GAPS; gap++) {
@@ -86,10 +86,10 @@ describe('4-Layer Live-Event Crash-Immunity & Game 4 UX Overhaul', () => {
           }
         }
       }
-      expect(openCount).toBe(15);
+      expect(openCount).toBe(21);
 
-      // After 1 spectator places a bridge at (col=6, gap=2), at least 12 diverse slots remain open
-      const withOneSpectator = [...board.rungs, { row: 6, gap: 2, placedBy: 'team2' as const }];
+      // After 1 spectator places a bridge at (col=7, gap=2), at least 18 diverse slots remain open
+      const withOneSpectator = [...board.rungs, { row: 7, gap: 2, placedBy: 'team2' as const }];
       let remainingOpen = 0;
       for (const col of AMIDAKUJI_SPECTATOR_COLS) {
         for (let gap = 0; gap < AMIDAKUJI_GAPS; gap++) {
@@ -98,9 +98,9 @@ describe('4-Layer Live-Event Crash-Immunity & Game 4 UX Overhaul', () => {
           }
         }
       }
-      expect(remainingOpen).toBeGreaterThanOrEqual(12);
+      expect(remainingOpen).toBeGreaterThanOrEqual(18);
 
-      // Strict 1-to-1 bijection across all 6 lanes
+      // Strict 1-to-1 bijection across all lanes
       const endLanes = new Set<number>();
       for (let lane = 1; lane <= AMIDAKUJI_LANES; lane++) {
         const traced = traceAmidakujiPath(lane, withOneSpectator, board.outcomes, board.holes);

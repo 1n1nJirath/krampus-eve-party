@@ -184,18 +184,21 @@ export type LastManCurseId =
 export type AmidakujiOutcome = 'EXECUTE' | 'SAFE_150' | 'JACKPOT_300';
 
 export interface AmidakujiRung {
-  row: number; // 0..25, from the start to the end of the ropes
-  gap: number; // 0..4 (from lane gap+1 to the next one, or to the one after with a chain)
-  /** A chain: it passes over one rope and ends on the second. Krampus's only. */
-  isChain?: boolean;
+  row: number; // 0..31, from the start to the end of the ropes
+  gap: number; // 0..6 (from lane gap+1 to the next one, or further with a chain)
+  /**
+   * Krampus's only; without it, it is a bridge. A chain ends on the second rope, a long one on the third,
+   * and at a crossing the two ropes themselves change places.
+   */
+  kind?: 'CHAIN' | 'LONG_CHAIN' | 'CROSS';
   placedBy?: TeamId;
 }
 
 /** One of two holes of the same colour: whoever falls into one climbs out of the other. */
 export interface AmidakujiHole {
-  pair: number; // 0..4
+  pair: number; // 0..5
   row: number;
-  lane: number; // 1..6
+  lane: number; // 1..8
 }
 
 export interface AmidakujiState {

@@ -1,13 +1,13 @@
 import React from 'react';
 import type { Team, TeamId } from '../../types/game';
-import { AMIDAKUJI_GAPS, AMIDAKUJI_SPECTATOR_COLS } from '../../logic/amidakuji';
+import { AMIDAKUJI_GAPS, AMIDAKUJI_LANES, AMIDAKUJI_SPECTATOR_COLS } from '../../logic/amidakuji';
 import { KRAMPUS_SPRITES } from '../../utils/krampusSprites';
 import { getTeamCharSrc } from '../../utils/teamCharacter';
 import { GothicWineChalice } from '../GothicWineChalice';
 import { LadderExample } from '../RopeField';
 
 const CUPS = [1, 2, 3, 4];
-const LANES = [1, 2, 3, 4, 5, 6];
+const LANES = Array.from({ length: AMIDAKUJI_LANES }, (_, i) => i + 1);
 
 /** Four goblets on Krampus's red table. */
 export const CupTable: React.FC<{

@@ -16,6 +16,7 @@ import { TEAM_ORDER } from '../data/initialData';
 import { getDisplayTeamLabel } from '../logic/adminFlowLogic';
 import { AmidakujiState, Team, TeamId } from '../types/game';
 import { soundFX } from '../utils/sound';
+import { KRAMPUS_SPRITES } from '../utils/krampusSprites';
 import { getTeamCharSrc } from '../utils/teamCharacter';
 import { useBeats } from '../utils/useBeats';
 import { RopeField } from './RopeField';
@@ -65,8 +66,8 @@ const OUTCOME_META = {
 
 const LANES = Array.from({ length: AMIDAKUJI_LANES }, (_, i) => i + 1);
 /** The board in stage units, so lines keep the same thickness both ways. */
-const BOARD_W = 62;
-const BOARD_H = 38;
+const BOARD_W = 68;
+const BOARD_H = 37.4;
 
 /** Milliseconds since the show began, for every frame of it. Infinity once it is over. */
 function useShowClock(show: LadderShow | null): number {
@@ -107,7 +108,7 @@ function useLadderSounds(show: LadderShow | null, isRunning: boolean, friendCoun
         } else if (next.isJump) {
           cues.push([stop.atMs, () => soundFX.play('hole-in', { rate })]);
           cues.push([next.atMs - 180, () => soundFX.play('hole-out', { rate })]);
-        } else if (next.row === stop.row) {
+        } else if (next.lane !== stop.lane) {
           cues.push([stop.atMs, () => soundFX.play('rope-turn', { rate })]);
         }
       });
@@ -116,6 +117,35 @@ function useLadderSounds(show: LadderShow | null, isRunning: boolean, friendCoun
     return () => timers.forEach((id) => window.clearTimeout(id));
   }, [show?.key, isRunning]);
 }
+
+const PRANK_FIRST_MS = 6000;
+const PRANK_EVERY_MS = 10_000;
+/** How far down the board he runs, one after the other, in %. */
+const PRANK_TOPS = [28, 74, 50];
+
+/** Every now and then Krampus runs across the ropes, and his smoke hides a part of them for a moment. */
+const SmokePrank: React.FC = () => {
+  const [run, setRun] = useState(0);
+  useEffect(() => {
+    if (run > 0) soundFX.play('trick-snigger');
+    const timer = window.setTimeout(() => setRun(run + 1), run === 0 ? PRANK_FIRST_MS : PRANK_EVERY_MS);
+    return () => window.clearTimeout(timer);
+  }, [run]);
+  if (run === 0) return null;
+  return (
+    <div
+      key={run}
+      className="gl-prank"
+      data-back={run % 2 === 0 || undefined}
+      style={{ top: `${PRANK_TOPS[run % PRANK_TOPS.length]}%` }}
+    >
+      {[4, 20, 36, 52, 68, 84].map((x, i) => (
+        <span key={x} style={{ left: `${x}%`, animationDelay: `${0.35 + i * 0.33}s` }} />
+      ))}
+      <img src={KRAMPUS_SPRITES.chase} alt="" />
+    </div>
+  );
+};
 
 /** The rope a runner has left behind, broken where it went through a hole. */
 function getTrail(stops: LadderStop[], now: number, spot: { x: number; y: number; depth: number }): string {
@@ -128,8 +158,8 @@ function getTrail(stops: LadderStop[], now: number, spot: { x: number; y: number
 }
 
 /**
- * Six ropes from left to right with Krampus's bridges, chains and holes in plain sight; only the bridges the
- * gangs added stay secret until the reveal. The admin opens the summary by hand.
+ * Eight ropes from left to right with everything Krampus hung on them in plain sight, but for the smoke he runs
+ * through it; only the bridges the gangs added stay secret until the reveal. The admin opens the summary by hand.
  */
 export const AmidakujiBoard: React.FC<AmidakujiBoardProps> = ({
   amidakuji,
@@ -151,7 +181,7 @@ export const AmidakujiBoard: React.FC<AmidakujiBoardProps> = ({
   if (isRevealed && amidakuji.showSummary) {
     return (
       <>
-        <MinigameHeader title="บันไดผี 6 เส้น" line="ใครเจออะไรบ้างน้า~" />
+        <MinigameHeader title="บันไดผี 8 เส้น" line="ใครเจออะไรบ้างน้า~" />
         <ul className="gl-found">
           {TEAM_ORDER.map((tid) => {
             const trace = runners.find((r) => r.teamId === tid);
@@ -193,10 +223,10 @@ export const AmidakujiBoard: React.FC<AmidakujiBoardProps> = ({
   return (
     <>
       <MinigameHeader
-        title="บันไดผี 6 เส้น"
+        title="บันไดผี 8 เส้น"
         line={
           !isRevealed
-            ? 'เจอสะพานต้องข้าม เจอโซ่ข้ามไป 2 เส้น เจอหลุมโผล่หลุมสีเดียวกัน~'
+            ? 'ข้ามสะพาน ไต่โซ่ มุดหลุม ตามเส้นไขว้ ไล่ให้ทันล่ะ~'
             : isRunning
               ? 'จะไปโผล่ตรงไหนน้า...'
               : 'ถึงปลายทางกันหมดแล้ว~'
@@ -240,7 +270,7 @@ export const AmidakujiBoard: React.FC<AmidakujiBoardProps> = ({
             <RopeField
               width={BOARD_W}
               height={BOARD_H}
-              size={0.8}
+              size={0.74}
               rungs={amidakuji.rungs}
               holes={holes}
               friends={isRevealed ? friends : NO_HOLES}
@@ -258,6 +288,7 @@ export const AmidakujiBoard: React.FC<AmidakujiBoardProps> = ({
                 />
               ))}
           </svg>
+          {!isRevealed && <SmokePrank />}
           {isRevealed &&
             runners.map(({ teamId, stops }) => {
               const { x, y, depth } = getLadderSpot(stops, now);
@@ -266,7 +297,8 @@ export const AmidakujiBoard: React.FC<AmidakujiBoardProps> = ({
                   key={teamId}
                   className={hasArrived(stops) || !isRunning ? '' : 'is-running'}
                   style={{
-                    left: `${x * 100}%`,
+                    // Stops beside its end instead of behind it
+                    left: `min(${x * 100}%, 100% - var(--u) * 2.1)`,
                     top: `${y * 100}%`,
                     borderColor: TEAM_COLORS[teamId],
                     scale: `${1 - depth}`,

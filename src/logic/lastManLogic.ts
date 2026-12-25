@@ -10,6 +10,7 @@ import { hasElfPower, markElfUsed } from './elfPowers';
 import { getQuestionsForMode } from './questionModeLogic';
 import { buildBalancedPart2QuestionDeck, getPart2QuestionByIndex } from './game4';
 import {
+  AMIDAKUJI_LANES,
   canPlaceAmidakujiRung,
   getCombinedAmidakujiRungs,
 } from './amidakuji';
@@ -300,7 +301,7 @@ export function applyLmsMinigameAction(
     };
   } else if (payload.subType === 'AMIDAKUJI_PICK_LANE' && typeof payload.lane === 'number') {
     const lane = Math.round(payload.lane);
-    if (lane < 1 || lane > 6 || !lms.amidakuji) return false;
+    if (lane < 1 || lane > AMIDAKUJI_LANES || !lms.amidakuji) return false;
     const ts = lms.teamStates?.[teamId];
     if (!ts || ts.isGhost || !ts.inKillingFloor) return false;
     // Allow free lane selection & switching while remainingSec > 15; lock strictly at <= 15s!
