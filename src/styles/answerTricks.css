@@ -118,14 +118,26 @@
 .as-actor .as-axe.is-trail { opacity: 0.3; filter: blur(calc(var(--u) * 0.35)); animation-delay: 35ms; }
 .as-actor .as-axe.is-far { opacity: 0.16; filter: blur(calc(var(--u) * 0.6)); animation-delay: 70ms; }
 @keyframes as-swing { from { transform: rotate(82deg); } to { transform: rotate(-82deg); } }
-.as-actor .as-mallet { position: absolute; left: 24%; top: calc(var(--u) * -9); width: calc(var(--u) * 25); height: calc(var(--u) * 18.3); transform-origin: 97% 60%; animation: as-raise 1.05s linear both; filter: drop-shadow(0 calc(var(--u) * 0.5) calc(var(--u) * 0.7) #000); }
-.as-actor .as-mallet.is-down { animation: as-rest 0.75s linear both; }
-.as-actor .as-mallet.is-feint { animation-name: as-hover; }
-.as-actor .as-mallet.is-feint.is-down { animation-name: as-leave; }
-@keyframes as-raise { 0% { transform: translateY(calc(var(--u) * -30)) rotate(20deg); } 30% { transform: rotate(30deg); } 84% { transform: rotate(76deg); animation-timing-function: cubic-bezier(0.8, 0, 1, 0.5); } 100% { transform: rotate(-4deg); } }
-@keyframes as-rest { 0%, 100% { transform: rotate(-4deg); } 12% { transform: rotate(5deg); } 24%, 60% { transform: rotate(-4deg); opacity: 1; } 100% { opacity: 0; } }
-@keyframes as-hover { 0% { transform: translateY(calc(var(--u) * -30)) rotate(20deg); } 30% { transform: rotate(30deg); } 80%, 100% { transform: rotate(76deg); } }
-@keyframes as-leave { 0%, 45% { transform: rotate(76deg); } 15% { transform: rotate(18deg); } 30% { transform: rotate(76deg); } 100% { transform: translateY(calc(var(--u) * -34)) rotate(40deg); } }
+
+/* He snaps his fingers: a choice turns to dust from one end to the other. The grains in the air are in AnswerFx.tsx. */
+.as-snap .as-piece { mask: var(--dust) 0 0 / 300% 100% no-repeat; animation: as-crumble 1.3s linear both; }
+@keyframes as-crumble { to { mask-position: 100% 0; filter: brightness(0.7) sepia(0.4); } }
+.gl-choices li.is-uneasy > b, .gl-choices li.is-uneasy > span { animation: as-tremble 0.12s linear 0.5s infinite alternate; }
+.gl-choices li.is-restored { mask: var(--dust) 100% 0 / 300% 100% no-repeat; animation: as-regather 0.9s ease-in both; }
+@keyframes as-regather { from { mask-position: 100% 0; filter: brightness(2.2) sepia(1) hue-rotate(50deg); } 80% { filter: brightness(1.7) sepia(0.8) hue-rotate(50deg); } to { mask-position: 0 0; filter: none; } }
+.as-hand { position: absolute; z-index: 7; left: 50%; top: calc(var(--u) * 33); width: calc(var(--u) * 19); height: calc(var(--u) * 26); margin-left: calc(var(--u) * -10); transform-origin: 50% 100%; animation: as-hand-up 1.25s cubic-bezier(0.2, 0.9, 0.3, 1) both; pointer-events: none; }
+.as-hand > svg:not(.as-dial) { position: relative; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 0 calc(var(--u) * 1) #000) drop-shadow(0 0 calc(var(--u) * 1.6) rgba(0, 0, 0, 0.7)); }
+@keyframes as-hand-up { 0% { transform: translateY(calc(var(--u) * 28)); } 45% { transform: none; } 60% { transform: rotate(-3deg) scale(1.02); } 72% { transform: rotate(2deg) scale(1.05); } 84% { transform: rotate(-2deg) scale(1.08); } 100% { transform: rotate(-4deg) scale(1.14); } }
+.as-hand.is-snapped { animation: as-hand-snap 1.5s linear both; }
+@keyframes as-hand-snap { 0% { transform: rotate(-4deg) scale(1.14); } 5% { transform: rotate(9deg) scale(1.24); } 14% { transform: rotate(4deg) scale(1.1); } 60% { transform: rotate(4deg) scale(1.08); animation-timing-function: ease-in; } 100% { transform: translateY(calc(var(--u) * 28)) rotate(4deg); } }
+/* The wave that runs out from between the fingers */
+.as-hand > i { position: absolute; left: 34%; top: 32%; width: calc(var(--u) * 30); height: calc(var(--u) * 30); margin: calc(var(--u) * -15); border: calc(var(--u) * 0.7) solid rgba(255, 240, 205, 0.9); border-radius: 50%; animation: as-wave 0.7s cubic-bezier(0.1, 0.7, 0.4, 1) both; }
+@keyframes as-wave { from { transform: scale(0.05); opacity: 1; } to { transform: scale(4.5); opacity: 0; border-width: calc(var(--u) * 0.1); } }
+.as-dial { position: absolute; left: 50%; top: 40%; width: calc(var(--u) * 26); height: calc(var(--u) * 26); margin: calc(var(--u) * -13); overflow: visible; fill: none; stroke: #b4f07a; stroke-width: 3; stroke-linecap: round; filter: drop-shadow(0 0 calc(var(--u) * 0.8) #6fd04a); animation: as-back-in-time 2.6s ease-in-out both; }
+@keyframes as-back-in-time { from { transform: scale(0.2); opacity: 0; } 20% { transform: rotate(-60deg); opacity: 1; } 75% { opacity: 1; } to { transform: rotate(-900deg); opacity: 0; } }
+.as-flash { position: absolute; inset: calc(var(--u) * -40); z-index: 8; background: #fff6df; animation: as-flash 0.5s ease-out both; pointer-events: none; }
+.as-flash.is-undo { background: #cdf7a0; }
+@keyframes as-flash { from { opacity: 0.85; } to { opacity: 0; } }
 
 /* The dark around the last two, and the light that cannot decide */
 .as-gloom { position: absolute; inset: calc(var(--u) * -30); z-index: 3; opacity: 0; background: radial-gradient(ellipse 34% 28% at 50% 50%, rgba(6, 3, 3, 0.35), rgba(6, 3, 3, 0.88)); transition: opacity 1s; pointer-events: none; }
@@ -159,5 +171,5 @@
 @keyframes as-say { from { transform: scale(0.6); opacity: 0; } }
 
 @media (prefers-reduced-motion: reduce) {
-  .gl-choices .as-piece, .as-actor, .as-light i { display: none !important; }
+  .gl-choices .as-piece, .as-actor, .as-hand > i, .as-flash, .as-light i { display: none !important; }
 }

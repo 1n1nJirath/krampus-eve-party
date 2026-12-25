@@ -60,8 +60,7 @@ export const GallowsTriviaStage: React.FC<{
   const isShowRunning = show !== null && passed < beats.length;
   const isAnswerShown = lms.phase !== 'PART1_TRIVIA' && !isShowRunning;
   const areChoicesHidden = lms.phase === 'PART1_TRIVIA' && round.status === 'IDLE';
-  const isSmashed =
-    show?.trick === 'mallet' && Boolean(moment?.target?.isHit && moment.target.kind === 'hit');
+  const isShaken = show?.trick === 'snap' && Boolean(moment?.target?.isHit);
   const safeTeams = activeTeams.filter((tid) => {
     const ts = lms.teamStates?.[tid];
     return !ts?.isGhost && !ts?.inKillingFloor;
@@ -73,7 +72,7 @@ export const GallowsTriviaStage: React.FC<{
   return (
     <>
       <GallowsKicker label={getRoom4Label(lms.part1Round)} />
-      <div className={`as-scene ${moment?.isDuel ? 'is-close' : ''} ${isSmashed ? 'is-hit' : ''}`}>
+      <div className={`as-scene ${moment?.isDuel ? 'is-close' : ''} ${isShaken ? 'is-hit' : ''}`}>
         <div className={`gl-notice gl-question ${question.imageUrl ? 'has-image' : ''}`}>
           {question.imageUrl && <img src={question.imageUrl} alt="" />}
           <h1 className={question.questionText.length > 90 ? 'is-long' : undefined}>

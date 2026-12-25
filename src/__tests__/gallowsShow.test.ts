@@ -34,7 +34,7 @@ describe('Answers of the killing floor', () => {
     expect(new Set([1, 2, 3, 4, 5].map((n) => answer(n).trick)).size).toBe(5);
   });
 
-  it.each([1, 3, 4, 5])('takes two wrong choices in round %i and leaves the right one and one more', (n) => {
+  it.each([1, 3, 4])('takes two wrong choices in round %i and leaves the right one and one more', (n) => {
     const show = answer(n);
     const hits = show.turns.filter((t) => t.kind === 'hit').map((t) => t.key);
     expect(new Set(hits).size).toBe(2);
@@ -50,11 +50,9 @@ describe('Answers of the killing floor', () => {
   it('plays another joke in every round, and none of them twice', () => {
     const jokes = [1, 2, 3, 4, 5].map((n) => answer(n).joke);
     expect(new Set(jokes).size).toBe(5);
-    const [comeback, cough, , , feint] = [1, 2, 3, 4, 5].map((n) => answer(n).turns);
+    const [comeback, cough] = [1, 2, 3, 4, 5].map((n) => answer(n).turns);
     expect(cough.map((t) => t.kind)).toEqual(['cough', 'hit', 'hit']);
     expect(comeback[2]).toMatchObject({ kind: 'return', key: comeback[0].key });
-    expect(feint[1].kind).toBe('feint');
-    expect(feint[2].key).not.toBe(feint[1].key);
   });
 
   it('brings a choice back for a moment, and lets the wrong one win for a moment', () => {
@@ -85,6 +83,26 @@ describe('Answers of the killing floor', () => {
     const times = getAnswerBeats(show);
     expect(times).toEqual([...times].sort((a, b) => a - b));
     expect(show.resultMs).toBeLessThan(20_000);
+  });
+
+  it('snaps one choice away, another, brings everything back, and then takes two at once in round 5', () => {
+    const show = answer(5);
+    const [first, second, undo, last] = show.turns;
+    expect(show.turns.map((t) => t.kind)).toEqual(['hit', 'hit', 'undo', 'hit']);
+    expect(getAnswerMoment(show, first.hitMs).gone).toEqual([first.key]);
+    expect(getAnswerMoment(show, second.hitMs).gone).toEqual([first.key, second.key]);
+    expect(first.key).not.toBe(second.key);
+    const back = getAnswerMoment(show, undo.hitMs);
+    expect(back.gone).toEqual([]);
+    expect(back.restored).toEqual([first.key, second.key]);
+    const { gone } = getAnswerMoment(show, last.hitMs);
+    expect(gone).toHaveLength(2);
+    expect(gone).not.toContain('C');
+    expect([...gone, ...show.finalists].sort()).toEqual(['A', 'B', 'C', 'D']);
+    const times = getAnswerBeats(show);
+    expect(times).toEqual([...times].sort((a, b) => a - b));
+    expect(new Set(times).size).toBe(times.length);
+    expect(show.resultMs).toBeLessThan(22_000);
   });
 
   it('shows only the right one and what is left once the show is over', () => {
@@ -145,7 +163,7 @@ describe('Minigames of the killing floor', () => {
   it('has every sound it plays', () => {
     for (const name of [
       'axe-air', 'axe-swing', 'chain-yank', 'choice-right', 'choice-scatter', 'dice-land', 'dice-roll',
-      'dice-toss', 'fire-burst', 'hole-in', 'hole-out', 'mallet-feint', 'mallet-smash', 'pot-burst',
+      'dice-toss', 'fire-burst', 'finger-snap', 'hole-in', 'hole-out', 'pot-burst', 'snap-ready', 'snap-return', 'snap-rewind',
       'pot-grab', 'rope-turn', 'wine-poison', 'wine-safe', 'wine-sip',
     ]) {
       expect(existsSync(`public/audio/sfx/${name}.mp3`)).toBe(true);

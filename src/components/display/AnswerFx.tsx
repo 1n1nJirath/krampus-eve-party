@@ -2,11 +2,11 @@ import React, { useEffect, useRef } from 'react';
 import type { AnswerShow } from '../../logic/gallowsShow';
 
 /*
- * Wind, fire, sparks, dust and rubble over the choices. Every particle's place follows from its age
+ * Wind, fire, sparks, dust and grains over the choices. Every particle's place follows from its age
  * alone, so a slow computer skips frames but never plays the show late.
  */
 
-type Look = 'smoke' | 'flame' | 'spark' | 'streak' | 'chip' | 'glint';
+type Look = 'smoke' | 'flame' | 'spark' | 'streak' | 'chip' | 'grain' | 'glint';
 interface Particle {
   look: Look;
   /** ms after the burst */
@@ -125,21 +125,33 @@ function burn(box: Box): Particle[] {
   ];
 }
 
-function smash(box: Box): Particle[] {
-  const x = box.x + box.w * (box.dir === 1 ? 0.36 : 0.64);
-  const y = box.y + box.h * 0.5;
-  return [
-    ...sparks(x, y, 46, 62),
-    ...many(36, (i) => ({
-      look: 'smoke', life: rand(700, 1300), x: x + rand(-4, 4), y: box.y + box.h, vx: (i % 2 ? 1 : -1) * rand(8, 70), vy: rand(-9, 1),
-      drag: 2.6, size: rand(1.4, 2.8), grow: 6, alpha: 0.36, color: '#a89a8e',
-    })),
-    ...many(70, () => ({
-      look: 'chip', life: rand(900, 1500), ...inside(box), vx: rand(-46, 46), vy: rand(-52, -8), gravity: 95, size: rand(0.18, 0.7),
-      spin: rand(-20, 20), color: Math.random() < 0.7 ? '#4a403b' : '#8d101b',
-    })),
-  ];
-}
+/** The board loses its grains from the right end on, and a wind that nobody feels takes them along. */
+const crumble = (box: Box): Particle[] =>
+  many(520, (i) => {
+    const at = i / 520;
+    return {
+      look: 'grain', born: at * 1150 + rand(-90, 90), life: rand(700, 1700), x: box.x + box.w * (1 - at) + rand(-1.5, 1.5),
+      y: box.y + Math.random() * box.h, vx: rand(4, 26), vy: rand(-15, 1), gravity: -5, sway: rand(0.1, 0.9), size: rand(0.1, 0.34),
+      color: ['#5b4d47', '#3a3330', '#8b7a70', '#8d101b', '#d8c9b4'][i % 5],
+    };
+  });
+
+/** The same grains find their way back, all at once. */
+const gather = (box: Box): Particle[] => [
+  ...many(340, () => {
+    const life = rand(420, 900);
+    const [vx, vy] = [rand(-46, -12), rand(4, 30)];
+    const to = inside(box);
+    return {
+      look: 'grain', life, x: to.x - (vx * life) / 1000, y: to.y - (vy * life) / 1000, vx, vy, size: rand(0.12, 0.34), sway: 0.3,
+      color: Math.random() < 0.5 ? '#ffe08a' : '#8fe08a',
+    };
+  }),
+  ...many(30, () => ({
+    look: 'glint', born: rand(500, 900), life: rand(500, 1000), ...inside(box), vy: rand(-8, -1), size: rand(0.3, 0.8),
+    spin: rand(-5, 5), color: '#d9ffb0',
+  })),
+];
 
 const shine = (box: Box, isReal: boolean): Particle[] => [
   ...(isReal ? sparks(box.x + box.w / 2, box.y + box.h / 2, 90, 80) : []),
@@ -157,19 +169,20 @@ const thud = (box: Box): Particle[] => [
   })),
 ];
 
-/** What bursts at this moment of the show, and on which choice. */
-function getBurst(show: AnswerShow, ms: number): { key: string; make: (box: Box) => Particle[] } | null {
+/** What bursts at this moment of the show, and on which choices. */
+function getBurst(show: AnswerShow, ms: number): { keys: string[]; make: (box: Box) => Particle[] } | null {
   const hit = show.turns.find((turn) => turn.hitMs === ms);
   if (hit) {
-    if (hit.kind === 'cough') return { key: hit.key, make: cough };
-    if (hit.kind === 'feint') return null;
-    const make = { blow: gust, chains: hook, axe: cut, fire: burn, mallet: smash }[show.trick];
-    return { key: hit.key, make };
+    const keys = hit.alsoKey ? [hit.key, hit.alsoKey] : [hit.key];
+    if (hit.kind === 'cough') return { keys, make: cough };
+    if (hit.kind === 'undo') return { keys, make: gather };
+    const make = { blow: gust, chains: hook, axe: cut, fire: burn, snap: crumble }[show.trick];
+    return { keys, make };
   }
   const wrongKey = show.finalists.find((key) => key !== show.rightKey)!;
-  if (ms === show.fake?.atMs) return { key: wrongKey, make: (box) => shine(box, false) };
-  if (ms === show.rightMs) return { key: show.rightKey, make: (box) => shine(box, true) };
-  if (ms === show.dropMs) return { key: wrongKey, make: thud };
+  if (ms === show.fake?.atMs) return { keys: [wrongKey], make: (box) => shine(box, false) };
+  if (ms === show.rightMs) return { keys: [show.rightKey], make: (box) => shine(box, true) };
+  if (ms === show.dropMs) return { keys: [wrongKey], make: thud };
   return null;
 }
 
@@ -229,6 +242,11 @@ function draw(pen: CanvasRenderingContext2D, p: Particle, age: number, u: number
       pen.stroke();
       return;
     }
+    case 'grain':
+      pen.globalAlpha = p.alpha * Math.min(1, left * 2.5);
+      pen.fillStyle = p.color;
+      pen.fillRect(x, y, size, size);
+      return;
     default: {
       pen.globalAlpha = p.alpha * Math.min(1, left * 3);
       pen.fillStyle = p.color;
@@ -268,21 +286,24 @@ export const AnswerFx: React.FC<{ show: AnswerShow; ms: number }> = ({ show, ms 
     const canvas = canvasRef.current;
     const pen = canvas?.getContext('2d');
     const burst = getBurst(show, ms);
-    const li = burst && canvas?.parentElement?.querySelector(`[data-choice="${burst.key}"]`);
-    if (!canvas || !pen || !li || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const boards = (burst?.keys ?? []).flatMap(
+      (key) => canvas?.parentElement?.querySelector(`[data-choice="${key}"]`) ?? []
+    );
+    if (!canvas || !pen || !burst || boards.length === 0 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const stage = canvas.getBoundingClientRect();
-    const rect = li.getBoundingClientRect();
     const toU = 100 / stage.width;
-    bursts.current.push({
-      t0: performance.now(),
-      particles: burst.make({
+    const t0 = performance.now();
+    for (const board of boards) {
+      const rect = board.getBoundingClientRect();
+      const particles = burst.make({
         x: (rect.left - stage.left) * toU,
         y: (rect.top - stage.top) * toU,
         w: rect.width * toU,
         h: rect.height * toU,
-        dir: li.classList.contains('is-mirrored') ? -1 : 1,
-      }),
-    });
+        dir: board.classList.contains('is-mirrored') ? -1 : 1,
+      });
+      bursts.current.push({ t0, particles });
+    }
     canvas.width = canvas.clientWidth;
     canvas.height = canvas.clientHeight;
 

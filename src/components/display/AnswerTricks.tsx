@@ -12,12 +12,12 @@ const SOUNDS: Record<AnswerTrick, { windUp: SfxName; hit: SfxName }> = {
   chains: { windUp: 'chains', hit: 'chain-yank' },
   axe: { windUp: 'axe-air', hit: 'axe-swing' },
   fire: { windUp: 'trick-inhale', hit: 'fire-burst' },
-  mallet: { windUp: 'trick-wind-up', hit: 'mallet-smash' },
+  snap: { windUp: 'snap-ready', hit: 'finger-snap' },
 };
 const JOKE_SOUNDS: Record<Exclude<AnswerTurn['kind'], 'hit'>, { windUp: SfxName; hit: SfxName }> = {
   cough: { windUp: 'trick-inhale', hit: 'trick-pant' },
   return: { windUp: 'trick-slide', hit: 'chain-yank' },
-  feint: { windUp: 'trick-wind-up', hit: 'mallet-feint' },
+  undo: { windUp: 'snap-rewind', hit: 'snap-return' },
 };
 
 /** Krampus does it himself, next to the choice, or leaves it to his tools and enjoys the show. */
@@ -26,7 +26,7 @@ const KRAMPUS: Record<AnswerTrick, { src: string; isWatching: boolean }> = {
   chains: { src: KRAMPUS_SPRITES.key, isWatching: true },
   axe: { src: KRAMPUS_SPRITES.cinema, isWatching: true },
   fire: { src: KRAMPUS_SPRITES.chase, isWatching: false },
-  mallet: { src: KRAMPUS_SPRITES.gavel, isWatching: true },
+  snap: { src: KRAMPUS_SPRITES.hourglass, isWatching: true },
 };
 
 /** Every moment of the show, for `useBeats`. */
@@ -46,6 +46,8 @@ export const getAnswerBeats = (show: AnswerShow): number[] => [
 /** Where the show stands. */
 export interface AnswerMoment {
   gone: string[];
+  /** These have just come back, all at once. */
+  restored: string[];
   target: (AnswerTurn & { turn: number; isHit: boolean }) | null;
   /** The room has closed in on the last two. */
   isDuel: boolean;
@@ -69,11 +71,13 @@ export function getAnswerMoment(show: AnswerShow, ms: number): AnswerMoment {
   const isBack = current?.kind === 'return' && !isHit;
   const isDark = ms >= show.darkMs && ms < show.rightMs;
   const isFetched = show.fetchMs !== null && ms >= show.fetchMs;
+  const undoMs = show.turns.find((t) => t.kind === 'undo' && t.hitMs <= ms)?.hitMs ?? -1;
+  const keysOf = (turns: AnswerTurn[]) => turns.flatMap((t) => (t.alsoKey ? [t.key, t.alsoKey] : [t.key]));
   return {
-    gone: show.turns
-      .filter((t) => t.kind === 'hit' && t.hitMs <= ms && !(isBack && t.key === current?.key))
-      .filter((t) => !(isFetched && t.key === show.rightKey))
-      .map((t) => t.key),
+    gone: keysOf(show.turns.filter((t) => t.kind === 'hit' && t.hitMs <= ms && t.hitMs > undoMs))
+      .filter((key) => !(isBack && key === current?.key))
+      .filter((key) => !(isFetched && key === show.rightKey)),
+    restored: current?.kind === 'undo' && isHit ? keysOf([current]) : [],
     target: current && { ...current, turn, isHit },
     isDuel,
     swaps: show.swapsMs.filter((at) => at <= ms).length,
@@ -120,7 +124,12 @@ function getSpeech(show: AnswerShow, moment: AnswerMoment): string | null {
     const before = show.turns[target.turn - 1];
     if (target.kind === 'cough') return target.isHit ? 'แค่ก ๆ ๆ~' : null;
     if (target.kind === 'return') return target.isHit ? 'ไม่คืนให้หรอก~' : 'อ้าว กลับมาทำไมเนี่ย~';
-    if (target.kind === 'feint') return target.isHit ? 'เอ๊ะ อันนู้นดีกว่า~' : 'ทุบอันนี้แหละ!';
+    if (target.kind === 'undo') return target.isHit ? 'กลับมาให้หมด!' : 'อ๊ะ เดี๋ยวก่อน~';
+    if (show.trick === 'snap') {
+      if (target.alsoKey) return target.isHit ? 'หายไปสองเลย~' : 'เอาจริงละนะ~';
+      if (before) return target.isHit ? null : 'อีกสักทีสิ~';
+      return target.isHit ? 'หายวับ~' : 'แค่ข้าดีดนิ้ว...';
+    }
     return before?.kind === 'cough' && !target.isHit ? 'ขออีกที!' : null;
   }
   if (!moment.isDuel) return null;
@@ -167,7 +176,7 @@ const Pieces: React.FC<{ trick: AnswerTrick; isFromRight: boolean; children: Rea
       </>
     );
   }
-  if (trick === 'chains' || trick === 'fire') return <div className="as-piece">{children}</div>;
+  if (trick === 'chains' || trick === 'fire' || trick === 'snap') return <div className="as-piece">{children}</div>;
   const dir = isFromRight ? -1 : 1;
   const hitX = isFromRight ? 64 : 36;
   return (
@@ -251,6 +260,87 @@ const Axe: React.FC<{ className?: string }> = ({ className = '' }) => (
   </svg>
 );
 
+/** Grains that get fewer from left to right, three boards wide: sliding it over a board turns that to dust. */
+let dustMask: string | null = null;
+function getDustMask(): string {
+  if (dustMask !== null) return dustMask;
+  const canvas = document.createElement('canvas');
+  [canvas.width, canvas.height] = [1320, 66];
+  const pen = canvas.getContext('2d');
+  if (!pen) return (dustMask = '');
+  const picture = pen.createImageData(canvas.width, canvas.height);
+  for (let i = 0; i < canvas.width * canvas.height; i++) {
+    const x = i % canvas.width;
+    const y = Math.floor(i / canvas.width);
+    // Waves in the edge, so it eats its way in instead of moving like a curtain
+    const wave = 60 * Math.sin(y / 9) + 35 * Math.sin(y / 3.7 + 2) + 25 * Math.sin(x / 23 + y / 5);
+    const left = 1 - (x + wave - 480) / 340;
+    picture.data[i * 4 + 3] = Math.random() < left ? 255 : 0;
+  }
+  pen.putImageData(picture, 0, 0);
+  dustMask = `url(${canvas.toDataURL()})`;
+  return dustMask;
+}
+
+const FUR = '#5a4034';
+const FUR_LIGHT = '#7d5b48';
+const HAND_OUTLINE = '#170d09';
+/** A finger drawn along its bones, with a claw at the end. */
+const Finger: React.FC<{ d: string; claw: string; width?: number }> = ({ d, claw, width = 34 }) => (
+  <g strokeLinecap="round" strokeLinejoin="round" fill="none">
+    <path d={claw} fill="#e8d8b4" stroke={HAND_OUTLINE} strokeWidth="5" />
+    <path d={d} stroke={HAND_OUTLINE} strokeWidth={width + 10} />
+    <path d={d} stroke={FUR} strokeWidth={width} />
+    <path d={d} stroke={FUR_LIGHT} strokeWidth={width * 0.34} transform="translate(-6 -2)" opacity="0.8" />
+  </g>
+);
+
+/** Krampus's own hand: the middle finger waits against the thumb, and then it snaps down. */
+const SnapHand: React.FC<{ isSnapped: boolean; isUndo: boolean }> = ({ isSnapped, isUndo }) => (
+  <div className={`as-hand ${isSnapped ? 'is-snapped' : ''} ${isUndo ? 'is-undo' : ''}`} aria-hidden="true">
+    {isUndo && (
+      <svg className="as-dial" viewBox="0 0 200 200">
+        <circle cx="100" cy="100" r="90" />
+        <circle cx="100" cy="100" r="66" strokeDasharray="10 9" />
+        {Array.from({ length: 12 }, (_, i) => (
+          <path key={i} d="M100 14v14" transform={`rotate(${i * 30} 100 100)`} />
+        ))}
+        <path d="M100 100V46M100 100l34 20" strokeWidth="7" />
+      </svg>
+    )}
+    <svg viewBox="0 0 240 330">
+      <Finger d="M172 176Q204 142 212 98" claw="M202 88L222 60L226 94z" width={27} />
+      <Finger d={isSnapped ? 'M148 160Q176 118 178 78' : 'M148 160Q182 120 158 96'} claw={isSnapped ? 'M168 68L184 38L192 72z' : 'M150 88L138 62L170 82z'} width={31} />
+      <Finger d={isSnapped ? 'M104 160Q76 118 50 96' : 'M104 160Q82 104 106 58'} claw={isSnapped ? 'M36 94L18 68L56 80z' : 'M94 48L112 18L120 52z'} />
+      <path
+        d="M72 214C60 150 100 134 130 138C176 134 196 158 190 206C188 240 176 262 172 292L176 330H90L92 292C82 268 76 244 72 214z"
+        fill={FUR}
+        stroke={HAND_OUTLINE}
+        strokeWidth="6"
+        strokeLinejoin="round"
+      />
+      <path d="M96 196C96 168 120 156 142 160C168 158 174 180 168 206C162 232 104 232 96 196z" fill="#a8745c" stroke={HAND_OUTLINE} strokeWidth="3" />
+      <path d="M108 206C122 192 142 192 158 202M118 180C130 174 146 174 156 180" fill="none" stroke="#7a4d3b" strokeWidth="4" strokeLinecap="round" />
+      {isSnapped ? (
+        <>
+          <Finger d="M126 156Q112 126 124 190" claw="M116 200L126 222L138 198z" />
+          <Finger d="M90 222Q48 206 24 176" claw="M10 174L-6 146L30 158z" width={36} />
+        </>
+      ) : (
+        <>
+          <Finger d="M126 156Q128 96 84 104" claw="M84 88L54 96L82 116z" />
+          <Finger d="M90 222Q48 184 74 132" claw="M62 126L82 100L92 134z" width={36} />
+        </>
+      )}
+      <path d="M80 282l12 12 12-14 13 15 13-15 14 15 13-15 13 14 14-12v28H80z" fill="#efe4cf" stroke={HAND_OUTLINE} strokeWidth="5" strokeLinejoin="round" />
+      <path d="M78 306h110v24H78z" fill="#a3141f" stroke={HAND_OUTLINE} strokeWidth="6" />
+      <circle cx="133" cy="314" r="13" fill="#ffcb57" stroke={HAND_OUTLINE} strokeWidth="5" />
+      <path d="M133 312v14" stroke={HAND_OUTLINE} strokeWidth="4" />
+    </svg>
+    {isSnapped && <i />}
+  </div>
+);
+
 /** What Krampus uses. Drawn inside the choice, so it always lands on it. */
 const Tool: React.FC<{ trick: AnswerTrick; isHit: boolean; kind: AnswerTurn['kind'] }> = ({
   trick,
@@ -276,30 +366,8 @@ const Tool: React.FC<{ trick: AnswerTrick; isHit: boolean; kind: AnswerTurn['kin
           <Axe />
         </>
       );
-    case 'mallet':
-      return (
-        <svg
-          viewBox="0 0 300 220"
-          className={`as-mallet ${kind === 'feint' ? 'is-feint' : ''} ${isHit ? 'is-down' : ''}`}
-        >
-          <Steel />
-          <defs>
-            <linearGradient id="as-block" x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0" stopColor="#b9774a" />
-              <stop offset="0.25" stopColor="#8a4f2a" />
-              <stop offset="1" stopColor="#40200f" />
-            </linearGradient>
-          </defs>
-          <path d="M96 128l196-12v20l-196 4z" fill="url(#as-wood)" stroke="#1b0e06" strokeWidth="5" strokeLinejoin="round" />
-          <path d="M22 28h88v164H22z" fill="url(#as-block)" stroke="#1b0e06" strokeWidth="6" strokeLinejoin="round" />
-          <path d="M40 50c6 40-6 80 2 120M66 52c-6 30 8 70 0 118M90 50c6 50-4 70 0 120" stroke="#2c150a" strokeWidth="2.5" fill="none" opacity="0.55" />
-          <path d="M14 22h104v26H14zM14 172h104v26H14z" fill="url(#as-brass)" stroke="#1b0e06" strokeWidth="5" strokeLinejoin="round" />
-          <circle cx="66" cy="110" r="20" fill="url(#as-brass)" stroke="#1b0e06" strokeWidth="5" />
-          <path d="M58 104h16v10l-3 8H61l-3-8z" fill="#1b0e06" />
-        </svg>
-      );
     default:
-      // Wind and fire are particles
+      // Wind and fire are particles, and he snaps his fingers in front of everybody
       return null;
   }
 };
@@ -369,7 +437,9 @@ export const Choice: React.FC<{
   );
   if (!show || !moment) return <li className={isRightWithoutShow ? 'is-right' : ''}>{face}</li>;
 
-  const target = moment.target?.key === choiceKey ? moment.target : null;
+  const target =
+    moment.target?.key === choiceKey || moment.target?.alsoKey === choiceKey ? moment.target : null;
+  const isSnap = show.trick === 'snap';
   const isGone = moment.gone.includes(choiceKey);
   const isRight = choiceKey === show.rightKey;
   const isLastWrong = !isRight && show.finalists.includes(choiceKey);
@@ -380,7 +450,10 @@ export const Choice: React.FC<{
     isInRightColumn ? 'is-mirrored' : '',
     isGone ? 'is-gone' : '',
     target ? 'is-target' : '',
-    target && !target.isHit && target.kind !== 'return' ? 'is-threatened' : '',
+    // Nobody can tell whom the fingers are for
+    target && !isSnap && !target.isHit && target.kind !== 'return' ? 'is-threatened' : '',
+    isSnap && moment.target?.kind === 'hit' && !moment.target.isHit ? 'is-uneasy' : '',
+    moment.restored.includes(choiceKey) ? 'is-restored' : '',
     target?.kind === 'return' && !target.isHit ? 'is-back' : '',
     slot !== null ? 'is-finalist' : '',
     slot === BETWEEN ? 'is-fetched' : '',
@@ -396,9 +469,15 @@ export const Choice: React.FC<{
     isLastWrong && moment.isDropped ? 'is-dropped' : '',
   ].join(' ');
   return (
-    <li ref={ref} className={className} data-choice={choiceKey} aria-hidden={isGone || undefined}>
+    <li
+      ref={ref}
+      className={className}
+      data-choice={choiceKey}
+      aria-hidden={isGone || undefined}
+      style={isSnap ? ({ '--dust': getDustMask() } as Css) : undefined}
+    >
       {face}
-      {isGone && target && (
+      {isGone && target?.kind === 'hit' && (
         <Pieces trick={show.trick} isFromRight={isInRightColumn}>
           {face}
         </Pieces>
@@ -434,6 +513,7 @@ export const AnswerScenery: React.FC<{
   const lightKey = winner ?? moment.litKey;
   const slot = lightKey ? getSlot(show, moment, lightKey) : null;
   const speech = getSpeech(show, moment);
+  const { target } = moment;
   // He speaks from the choice he is at, or from his place next to the question
   const place = !isWatching && moment.target ? choiceKeys.indexOf(moment.target.key) : -1;
   const seat = moment.isDark ? 'is-in-the-dark' : place < 0 ? 'is-seated' : `is-row-${Math.floor(place / 2)} ${place % 2 ? 'is-from-right' : ''}`;
@@ -446,6 +526,12 @@ export const AnswerScenery: React.FC<{
   return (
     <>
       <div className={gloom} aria-hidden="true" />
+      {show.trick === 'snap' && target && (
+        <SnapHand key={target.turn} isSnapped={target.isHit} isUndo={target.kind === 'undo'} />
+      )}
+      {show.trick === 'snap' && target?.isHit && (
+        <div key={`flash${target.turn}`} className={`as-flash ${target.kind === 'undo' ? 'is-undo' : ''}`} aria-hidden="true" />
+      )}
       {slot !== null && (
         <div
           className={`as-light ${winner ? 'is-winner' : ''}`}

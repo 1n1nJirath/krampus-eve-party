@@ -9,12 +9,12 @@ import { getDareShow } from './dareShow';
 // ---------- Answer to the question ----------
 
 /** How Krampus gets rid of the wrong choices: another way in every round. */
-export type AnswerTrick = 'blow' | 'chains' | 'axe' | 'fire' | 'mallet';
+export type AnswerTrick = 'blow' | 'chains' | 'axe' | 'fire' | 'snap';
 /**
  * How he fools the room, once per game each: his breath fails him, a choice he took comes back, the
- * last two change places, the wrong one wins for a moment, or he aims at one and hits another.
+ * last two change places, the wrong one wins for a moment, or everything he took is back at once.
  */
-export type AnswerJoke = 'cough' | 'return' | 'swap' | 'fake' | 'feint';
+export type AnswerJoke = 'cough' | 'return' | 'swap' | 'fake' | 'undo';
 
 /**
  * For every round: how far apart the turns are, and how long Krampus winds up before he strikes. The second
@@ -31,14 +31,14 @@ const ACTS: Array<{
   { trick: 'blow', joke: 'cough', every: 2500, windUp: 1150, takesRight: true },
   { trick: 'axe', joke: 'swap', every: 2300, windUp: 1000 },
   { trick: 'fire', joke: 'fake', every: 2600, windUp: 950 },
-  { trick: 'mallet', joke: 'feint', every: 2300, windUp: 1050 },
+  { trick: 'snap', joke: 'undo', every: 2900, windUp: 1300 },
 ];
 const FIRST_TURN_MS = 1300;
 /** The jokes that are a turn of their own. */
 const JOKE_TURN_MS = {
   cough: { every: 2200, windUp: 1150 },
   return: { every: 3300, windUp: 1900 },
-  feint: { every: 1800, windUp: 1050 },
+  undo: { every: 3000, windUp: 1250 },
 };
 /** The room closes in on the last two before the light starts to jump. */
 const CLOSE_IN_MS = 1100;
@@ -60,6 +60,8 @@ const BEFORE_FATE_MS = 2300;
 
 export interface AnswerTurn {
   key: string;
+  /** Goes in the same moment. */
+  alsoKey?: string;
   /** Krampus turns to this choice, or it comes back. */
   atMs: number;
   /** It is hit, or he lets it be. */
@@ -71,7 +73,7 @@ export interface AnswerShow {
   key: string;
   trick: AnswerTrick;
   joke: AnswerJoke;
-  /** Two choices go, and there may be a joke in between. */
+  /** Two choices go for good, and there may be a joke in between. */
   turns: AnswerTurn[];
   /** The last two in the order of the board: the right one is among them, unless Krampus took it. */
   finalists: [string, string];
@@ -121,11 +123,22 @@ export function getAnswerShow(round: RoundConfig): AnswerShow | null {
   /** Tells nothing about the answer. */
   const either = finalists[hashText(`${seed}light`) % 2];
 
-  const plan: Array<Pick<AnswerTurn, 'key' | 'kind'>> = taken.map((key) => ({ key, kind: 'hit' }));
+  let plan: Array<Pick<AnswerTurn, 'key' | 'alsoKey' | 'kind'>> = taken.map((key) => ({ key, kind: 'hit' }));
   if (plan.length > 0) {
     if (joke === 'cough') plan.unshift({ key: plan[0].key, kind: 'cough' });
     if (joke === 'return') plan.push({ key: plan[0].key, kind: 'return' });
-    if (joke === 'feint') plan.splice(-1, 0, { key: either, kind: 'feint' });
+    if (joke === 'undo') {
+      // The first two go by chance, the right one too, so nobody learns anything from them
+      const [first, second] = choices
+        .map((c) => c.key)
+        .sort((a, b) => hashText(`${seed}snap${a}`) - hashText(`${seed}snap${b}`));
+      plan = [
+        { key: first, kind: 'hit' },
+        { key: second, kind: 'hit' },
+        { key: first, alsoKey: second, kind: 'undo' },
+        { key: taken[0], alsoKey: taken[1], kind: 'hit' },
+      ];
+    }
   }
   let ms = FIRST_TURN_MS;
   const turns = plan.map((turn): AnswerTurn => {
