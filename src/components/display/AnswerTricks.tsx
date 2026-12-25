@@ -124,11 +124,11 @@ function getSpeech(show: AnswerShow, moment: AnswerMoment): string | null {
     const before = show.turns[target.turn - 1];
     if (target.kind === 'cough') return target.isHit ? 'แค่ก ๆ ๆ~' : null;
     if (target.kind === 'return') return target.isHit ? 'ไม่คืนให้หรอก~' : 'อ้าว กลับมาทำไมเนี่ย~';
-    if (target.kind === 'undo') return target.isHit ? 'กลับมาให้หมด!' : 'อ๊ะ เดี๋ยวก่อน~';
+    if (target.kind === 'undo') return target.isHit ? 'กลับมาให้หมด!' : 'อ๊ะ เหมือนข้าจำผิด~';
     if (show.trick === 'snap') {
       if (target.alsoKey) return target.isHit ? 'หายไปสองเลย~' : 'เอาจริงละนะ~';
       if (before) return target.isHit ? null : 'อีกสักทีสิ~';
-      return target.isHit ? 'หายวับ~' : 'แค่ข้าดีดนิ้ว...';
+      return target.isHit ? 'อันนี้ไม่ใช่แน่นอน เชื่อข้าสิ~' : 'แค่ข้าดีดนิ้ว...';
     }
     return before?.kind === 'cough' && !target.isHit ? 'ขออีกที!' : null;
   }

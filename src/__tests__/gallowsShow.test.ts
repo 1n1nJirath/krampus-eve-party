@@ -91,7 +91,8 @@ describe('Answers of the killing floor', () => {
     expect(show.turns.map((t) => t.kind)).toEqual(['hit', 'hit', 'undo', 'hit']);
     expect(getAnswerMoment(show, first.hitMs).gone).toEqual([first.key]);
     expect(getAnswerMoment(show, second.hitMs).gone).toEqual([first.key, second.key]);
-    expect(first.key).not.toBe(second.key);
+    expect(first.key).toBe('C');
+    expect(second.key).not.toBe('C');
     const back = getAnswerMoment(show, undo.hitMs);
     expect(back.gone).toEqual([]);
     expect(back.restored).toEqual([first.key, second.key]);

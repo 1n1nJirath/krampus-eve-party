@@ -128,10 +128,9 @@ export function getAnswerShow(round: RoundConfig): AnswerShow | null {
     if (joke === 'cough') plan.unshift({ key: plan[0].key, kind: 'cough' });
     if (joke === 'return') plan.push({ key: plan[0].key, kind: 'return' });
     if (joke === 'undo') {
-      // The first two go by chance, the right one too, so nobody learns anything from them
-      const [first, second] = choices
-        .map((c) => c.key)
-        .sort((a, b) => hashText(`${seed}snap${a}`) - hashText(`${seed}snap${b}`));
+      // The right one goes first, so everybody shouts at whoever wrote the question, until it all comes back
+      const first = right.key;
+      const second = wrong[hashText(`${seed}snap`) % wrong.length];
       plan = [
         { key: first, kind: 'hit' },
         { key: second, kind: 'hit' },
