@@ -103,6 +103,21 @@ import { JourneyPhone } from '../components/play/JourneyPhone';
 import { ChairPlan } from '../components/play/ChairPlan';
 import { GuessPay, GuessReel, Loot, TrapSeats } from '../components/play/cinemaPhone';
 import { AnswerTags, CrewCards, GiftShelf, LeverArt } from '../components/play/factoryPhone';
+import {
+  getStairsPranks,
+  STAIRS_BRIBE_RULE,
+  STAIRS_HAUNT_RULE,
+  STAIRS_MYSTERY_RULE,
+  STAIRS_PULL_RULE,
+  STAIRS_RUN_RULE,
+  STAIRS_THRONE_RULE,
+} from '../logic/stairsPranks';
+import {
+  HauntedPhone,
+  HauntPhone,
+  StairsChoicePhone,
+  ThronePhone,
+} from '../components/play/StairsPhone';
 import { ChaseStrip, CupTable, PotArt, RopeBoard, TwoSides } from '../components/play/gallowsPhone';
 import { getTeamCharSrc } from '../utils/teamCharacter';
 import { GangHeader } from '../components/play/GangHeader';
@@ -262,7 +277,7 @@ export const TeamController: React.FC = () => {
       torches: (selectedTeamId && teams?.[selectedTeamId]?.shields) || 0,
       isOut: Boolean(selectedTeamId && round.pollMineEliminatedTeams?.includes(selectedTeamId)),
     },
-    isDoorKnock || isGallowsShow
+    isDoorKnock || isGallowsShow || isStairsShow
   );
   const giftShow = useGiftShow(round);
   usePhoneCues(
@@ -4171,12 +4186,22 @@ export const TeamController: React.FC = () => {
                             พวกเจ้าเริ่มที่ขั้น {lms.startingStepBreakdown?.[selectedTeamId]?.bonusSteps ?? myState.step}
                           </h3>
                           <div className="kp-inset p-3.5 text-left space-y-2 text-xs font-bold kp-ink">
-                            <div><span className="kp-hl font-black">1.</span> เงินทุก 500 ฿ แลกได้ 1 ขั้น ไม่เกิน 5 ขั้น วิญญาณเริ่มที่พื้น</div>
-                            <div><span className="kp-hl font-black">2.</span> ข้อไหนจริง แตะเลือก แก๊งที่รอดได้ตอบ 2 ข้อ วิญญาณได้ 3 ข้อ</div>
-                            <div><span className="kp-hl font-black">3.</span> ตัดสินถูกข้อละ 1 ขั้น ไม่กดตอบ ถอย 1 ขั้น</div>
-                            <div><span className="kp-hl font-black">4.</span> ข้าไล่ขึ้นไปทุกข้อ ข้อละ 1.5 ถึง 2 ขั้น โดนข้าไล่ทัน กลายเป็นวิญญาณ</div>
-                            <div><span className="kp-hl font-black">5.</span> วิญญาณเจอแก๊งที่รอดบนขั้นเดียวกัน ได้สิงร่างกลับมามีชีวิต</div>
-                            <div><span className="kp-hl font-black">6.</span> ถึงขั้น 25 ก่อนใคร ชนะ!</div>
+                            {[
+                              'เงินทุก 500 ฿ แลกได้ 1 ขั้น ไม่เกิน 5 ขั้น เศษเก็บไว้ใช้ต่อได้ วิญญาณเริ่มที่พื้น',
+                              'ข้อไหนจริง แตะเลือก แก๊งที่รอดได้ตอบ 2 ข้อ วิญญาณได้ 3 ข้อ ถูกข้อละ 1 ขั้น ไม่กดตอบ ถอย 1 ขั้น',
+                              'ข้าไล่ขึ้นไปข้อละ 1.5 ถึง 2 ขั้น โดนข้าไล่ทัน กลายเป็นวิญญาณ',
+                              'วิญญาณเจอแก๊งที่รอดบนขั้นเดียวกัน ได้สิงร่างกลับมามีชีวิต',
+                              STAIRS_RUN_RULE,
+                              STAIRS_PULL_RULE,
+                              STAIRS_HAUNT_RULE,
+                              STAIRS_BRIBE_RULE,
+                              STAIRS_MYSTERY_RULE,
+                              STAIRS_THRONE_RULE,
+                            ].map((rule, i) => (
+                              <div key={rule}>
+                                <span className="kp-hl font-black">{i + 1}.</span> {rule}
+                              </div>
+                            ))}
                           </div>
                           <div className="kp-tag inline-flex items-center justify-center gap-2 px-4 py-2 text-xs font-black">
                             เตรียมขาไว้ให้ดีล่ะ~
@@ -4199,19 +4224,18 @@ export const TeamController: React.FC = () => {
                         </div>
                       </div>
                     ) : lms.phase === 'PART2_STAIRCASE_PREVIEW' ? (
-                      <div className="relative z-10 flex-1 flex flex-col justify-center gap-3 py-4">
-                        <div className="kp-board p-6 space-y-4 text-center">
-                          <RoomIcon name="steps" />
-                          <div className="text-xs font-black kp-hl">
-                            {STAIRS_LABEL}
-                          </div>
-                          <h3 className="font-manor-display text-xl font-black kp-ink leading-snug">
-                            ดูบนจอใหญ่สิ ยืนตรงไหนกัน~
-                          </h3>
-                          <div className="kp-tag inline-flex items-center justify-center gap-2 px-5 py-2 text-sm font-black">
-                            {myState.isGhost ? 'วิญญาณ เริ่มที่พื้นนะ' : `เริ่มวิ่งจากขั้น ${myState.step}`}
-                          </div>
-                        </div>
+                      <div className="relative z-10 flex-1 flex flex-col justify-center py-2">
+                        <p className="kp-h text-lg kp-ink text-center">
+                          {myState.isGhost ? 'วิญญาณ เริ่มที่พื้นนะ' : `เริ่มวิ่งจากขั้น ${myState.step}`}
+                        </p>
+                        <StairsChoicePhone teamId={selectedTeamId} />
+                      </div>
+                    ) : lms.phase === 'PART2_REVEAL' ? (
+                      <StairsChoicePhone teamId={selectedTeamId} />
+                    ) : lms.phase === 'PART2_QUESTION' &&
+                      getStairsPranks(lms).throne === selectedTeamId ? (
+                      <div className="relative z-10 flex-1 flex flex-col justify-center">
+                        <ThronePhone />
                       </div>
                     ) : (
                     <>
@@ -4222,8 +4246,12 @@ export const TeamController: React.FC = () => {
                           <h2>{p2Q.questionText}</h2>
                           {cleanClue && <p>ข้าใบ้ให้: {cleanClue}</p>}
                         </div>
+                        <HauntedPhone teamId={selectedTeamId} />
+                        <HauntPhone teamId={selectedTeamId} />
                         <p className="kp-h text-base kp-hl text-center">
-                          {isGhostRole
+                          {getStairsPranks(lms).runs.includes(selectedTeamId)
+                            ? 'ข้อนี้พวกเจ้าวิ่ง! พลาดข้อเดียวร่วงนะ~'
+                            : isGhostRole
                             ? 'แตะข้อที่จริง วิญญาณได้ตอบ 3 ข้อ'
                             : 'แตะข้อที่จริง ข้าอาจโกหกหมดเลยก็ได้~'}
                         </p>

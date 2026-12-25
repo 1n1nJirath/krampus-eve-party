@@ -1,5 +1,17 @@
 import { hasElfPower, markElfUsed } from './elfPowers';
-import { getArrival, walkStairs } from './stairsWalk';
+import { getStairsShowMs } from './stairsShow';
+import {
+  collectBribes,
+  getSparedStep,
+  getStairsClimbers,
+  getStairsPranks,
+  openMysterySteps,
+  pickEyeTricks,
+  STAIRS_PULL_SECONDS,
+  THRONE_FALL_STEP,
+  THRONE_KICKERS,
+} from './stairsPranks';
+import { walkStairs } from './stairsWalk';
 import { STAIRS_LABEL } from './stageNames';
 import { getActiveTeamIds, TEAM_ORDER } from '../data/initialData';
 import {
@@ -10,6 +22,7 @@ import {
   LastManPart2Statement,
   Part2RevealBreakdownEntry,
   SplitStealOutcome,
+  StairsShowExtras,
   TeamId,
 } from '../types/game';
 import {
@@ -1068,7 +1081,7 @@ export function getPart2QuestionByIndex(
 
 /**
  * Transitions from Part 1 to Part 2 (25-Step Staircase):
- * - Head Start: 500 Coins = +1 step (max +5 steps at 2,500 Coins), resets coins to 0
+ * - Head Start: 500 Coins = +1 step (max +5 steps at 2,500 Coins); the rest stays for bribes
  * - Ghosts start at Step 0
  * - Pre-Part 2 All-Ghost Fail-Safe: if all 4 teams are Ghosts, revive all to Living (1 heart) at Step 0
  */
@@ -1140,11 +1153,11 @@ export function startGame4Part2Escape(
       );
       ts.step = bonusSteps;
       startingStepBreakdown[tid] = { moneyBefore, bonusSteps };
+      if (next.teams[tid]) {
+        next.teams[tid].coins = moneyBefore - bonusSteps * GAME4_HEADSTART_COINS_PER_STEP;
+      }
     }
     startSteps[tid] = ts.step;
-    if (next.teams[tid]) {
-      next.teams[tid].coins = 0;
-    }
   });
 
   lms.phase = 'PART2_INTRO';
@@ -1170,6 +1183,7 @@ export function startGame4Part2Escape(
   lms.part2PossessionPairs = [];
   lms.part2CollapsedCaughtTeams = [];
   lms.part2RevealBreakdown = undefined;
+  lms.stairs = undefined;
 
   next.submissions = {};
   next.round = {
@@ -1194,7 +1208,8 @@ export function startGame4Part2Escape(
 /** Coins each team traded for starting steps, so restarting game 4 can give them back. */
 export function getCoinsTradedForSteps(state: KrampusGameState, tid: TeamId): number {
   const lms = state.round.lastMan;
-  return lms?.part2Initialized ? lms.startingStepBreakdown?.[tid]?.moneyBefore ?? 0 : 0;
+  const steps = lms?.part2Initialized ? lms.startingStepBreakdown?.[tid]?.bonusSteps ?? 0 : 0;
+  return steps * GAME4_HEADSTART_COINS_PER_STEP;
 }
 
 /**
@@ -1235,9 +1250,11 @@ export function enterGame4Part2StaircasePreview(
  * 1. Evaluates visible statements (Living & Dark-Fogged Ghosts = 2; Clear Ghosts = 3)
  * 2. Moves all teams at once, statement by statement (`walkStairs`): Ghosts cap at 24.5; timeout = -1 step
  * 3. Ghost Possession, during the walk: a ghost on the same step as a living team swaps with it at once
- * 4. Krampus Collapse (+1 step/round): Living <= krampusStep -> Ghost; Ghost <= krampusStep -> clamped & isDarkFogged
- * 5. Mid-Game All-Ghost Revival (highest step, faster answeredInMs tie-breaker)
- * 6. Champion check (living >= 25; tie-breaker: earliest statement, highest step, fastest answeredInMs)
+ * 4. Mystery steps open under whoever has stopped on one
+ * 5. The throne: whoever sat on it wins, unless two other gangs had every statement right. A living gang that
+ *    reaches step 25 only sits down, and wins at once if there is no question left
+ * 6. Krampus Collapse: Living <= krampusStep -> Ghost, but not the highest briber; Ghost <= krampusStep -> clamped & isDarkFogged
+ * 7. Mid-Game All-Ghost Revival (highest step, faster answeredInMs tie-breaker)
  */
 export function resolveGame4Part2Round(
   state: KrampusGameState,
@@ -1253,7 +1270,9 @@ export function resolveGame4Part2Round(
 
   const active = getActiveTeamIds(next.teams);
   const statements = getPart2Statements(question);
-  const hiddenMap = lms.part2HiddenStatementByTeam || {};
+  const pranks = getStairsPranks(lms);
+  // Whoever sits on the throne has nothing to answer
+  const climbers = getStairsClimbers(lms, active);
 
   const prevSteps: Record<TeamId, number> = {} as Record<TeamId, number>;
   const wasGhostMap: Record<TeamId, boolean> = {} as Record<TeamId, boolean>;
@@ -1261,7 +1280,7 @@ export function resolveGame4Part2Round(
   const climbedMap: Record<TeamId, number> = {} as Record<TeamId, number>;
   const hitsMap: Partial<Record<TeamId, boolean[] | null>> = {};
 
-  active.forEach((tid) => {
+  climbers.forEach((tid) => {
     const ts = lms.teamStates[tid];
     prevSteps[tid] = ts.step;
     wasGhostMap[tid] = ts.isGhost;
@@ -1295,23 +1314,31 @@ export function resolveGame4Part2Round(
     // Living (!isGhost): indices [0, 1] (hide index 2); Ghost (isGhost): indices [0, 1, 2]
     const hiddenIdx: 0 | 1 | 2 | null = ts.isGhost ? null : 2;
     const { stepsClimbed, hits } = evaluatePart2Statements(statements, hiddenIdx, checkedIndices);
-    climbedMap[tid] = stepsClimbed;
+    climbedMap[tid] =
+      hits && pranks.runs.includes(tid)
+        ? hits.every(Boolean)
+          ? 2 * stepsClimbed
+          : -1
+        : stepsClimbed;
     hitsMap[tid] = hits;
   });
+  const perfect = climbers.filter((tid) => hitsMap[tid]?.every(Boolean));
 
   // 2. Everybody climbs together, and ghosts take the bodies they run into
   const strides = walkStairs(
-    active.map((tid) => ({
+    climbers.map((tid) => ({
       teamId: tid,
       step: prevSteps[tid],
       isGhost: wasGhostMap[tid],
       hits: hitsMap[tid] ?? null,
       answeredInMs: answeredMsMap[tid],
-    }))
+      isRun: pranks.runs.includes(tid),
+    })),
+    pranks.throne !== null
   );
   const possessionPairs = strides.flatMap((stride) => stride.swaps);
   const { steps: climbedTo, ghostsAfter } = strides[strides.length - 1];
-  active.forEach((tid) => {
+  climbers.forEach((tid) => {
     const ts = lms.teamStates[tid];
     ts.step = climbedTo[tid] ?? ts.step;
     ts.isGhost = Boolean(ghostsAfter[tid]);
@@ -1321,30 +1348,65 @@ export function resolveGame4Part2Round(
     lms.teamStates[humanTeamId].hearts = 0;
   });
 
-  // 3. Krampus Collapse (+1.5 steps/round in R1-3, +2.0 steps/round from R4+ or once any living team passes step 12)
-  const krampusAdvance = getDefaultPart2KrampusSpeed(lms.part2QuestionIndex, lms.teamStates, active);
-  lms.krampusStep = Math.min(25, Math.round((lms.krampusStep + krampusAdvance) * 10) / 10);
+  // 3. Surprises under the mystery steps
+  const extras: StairsShowExtras = {
+    krampusFrom: lms.krampusStep,
+    ...pickEyeTricks(lms, statements.map((s) => s.isTrue), rng),
+  };
+  const mysteries = openMysterySteps(lms, climbers, rng);
+  if (mysteries.length > 0) extras.mysteries = mysteries;
+
+  // 4. The throne
+  let throne = pranks.throne;
+  let winner: TeamId | null = null;
+  if (throne) {
+    extras.throneBefore = throne;
+    if (perfect.length >= THRONE_KICKERS) {
+      extras.kickedBy = perfect;
+      lms.teamStates[throne].step = THRONE_FALL_STEP;
+      throne = null;
+    } else {
+      winner = throne;
+    }
+  } else {
+    throne = climbers.find((tid) => !lms.teamStates[tid].isGhost && lms.teamStates[tid].step >= 25) ?? null;
+    const questionCount = lms.part2QuestionOrder?.length;
+    if (questionCount && lms.part2QuestionIndex + 1 >= questionCount) winner = throne;
+  }
+
+  // 5. Krampus Collapse (+1.5 steps/round in R1-3, +2.0 steps/round from R4+ or once any living team passes step 12)
   const collapsedCaught: TeamId[] = [];
-  active.forEach((tid) => {
-    const ts = lms.teamStates[tid];
-    if (!ts.isGhost && ts.step < 25 && ts.step <= lms.krampusStep) {
-      ts.isGhost = true;
-      ts.hearts = 0;
-      ts.isDarkFogged = true;
-      collapsedCaught.push(tid);
-    } else if (ts.isGhost) {
-      if (ts.step <= lms.krampusStep) {
-        ts.step = lms.krampusStep;
+  if (!winner) {
+    Object.assign(extras, collectBribes(next.teams, pranks.bribes));
+    const krampusAdvance = getDefaultPart2KrampusSpeed(lms.part2QuestionIndex, lms.teamStates, active);
+    lms.krampusStep = Math.min(25, Math.round((lms.krampusStep + krampusAdvance) * 10) / 10);
+    active.forEach((tid) => {
+      const ts = lms.teamStates[tid];
+      if (!ts.isGhost && tid !== throne && ts.step <= lms.krampusStep) {
+        if (tid === extras.briber) {
+          extras.isBriberSpared = true;
+          ts.step = getSparedStep(lms.krampusStep);
+          ts.isDarkFogged = false;
+          return;
+        }
+        ts.isGhost = true;
+        ts.hearts = 0;
         ts.isDarkFogged = true;
+        collapsedCaught.push(tid);
+      } else if (ts.isGhost) {
+        if (ts.step <= lms.krampusStep) {
+          ts.step = lms.krampusStep;
+          ts.isDarkFogged = true;
+        } else {
+          ts.isDarkFogged = false;
+        }
       } else {
         ts.isDarkFogged = false;
       }
-    } else {
-      ts.isDarkFogged = false;
-    }
-  });
+    });
+  }
 
-  // 4. Mid-Game All-Ghost Revival (highest step, tie-break fastest answeredInMs)
+  // 6. Mid-Game All-Ghost Revival (highest step, tie-break fastest answeredInMs)
   if (active.every((tid) => lms.teamStates[tid].isGhost)) {
     const bestGhost = [...active].sort((a, b) => {
       const diff = lms.teamStates[b].step - lms.teamStates[a].step;
@@ -1358,23 +1420,13 @@ export function resolveGame4Part2Round(
     }
   }
 
-  // 5. Champion Check (living >= 25, tie-breaker: who got there first, highest step, fastest answeredInMs)
-  const winners = active
-    .filter((tid) => !lms.teamStates[tid].isGhost && lms.teamStates[tid].step >= 25)
-    .sort((a, b) => {
-      const arrivals = [getArrival(strides, a), getArrival(strides, b)];
-      if (arrivals[0] !== arrivals[1]) return arrivals[0] - arrivals[1];
-      const diff = lms.teamStates[b].step - lms.teamStates[a].step;
-      if (diff !== 0) return diff;
-      return (answeredMsMap[a] ?? Number.MAX_SAFE_INTEGER) - (answeredMsMap[b] ?? Number.MAX_SAFE_INTEGER);
-    });
-
-  const breakdown: Part2RevealBreakdownEntry[] = active.map((tid) => ({
+  const breakdown: Part2RevealBreakdownEntry[] = climbers.map((tid) => ({
     teamId: tid,
     isCorrect: climbedMap[tid] > 0,
     answeredInMs: answeredMsMap[tid],
     stepsClimbed: climbedMap[tid],
     hits: hitsMap[tid]?.map((hit) => (hit ? '1' : '0')).join(''),
+    ...(pranks.runs.includes(tid) ? { isRun: true } : {}),
     prevStep: prevSteps[tid],
     wasGhostBefore: wasGhostMap[tid],
   }));
@@ -1384,11 +1436,29 @@ export function resolveGame4Part2Round(
   lms.part2CollapsedCaughtTeams = collapsedCaught;
   lms.part2HiddenStatementByTeam = generateHiddenStatementsMap(rng);
 
-  if (winners.length > 0) {
-    lms.winnerTeamId = winners[0];
-    lms.phase = 'CHAMPION';
-  } else {
-    lms.phase = 'PART2_REVEAL';
+  const runsUsed = { ...pranks.runsUsed };
+  pranks.runs.forEach((tid) => {
+    runsUsed[tid] = (runsUsed[tid] ?? 0) + 1;
+  });
+  lms.stairs = {
+    runs: [],
+    runsUsed,
+    bribes: {},
+    haunts: [],
+    pullers: winner ? [] : perfect,
+    pulls: [],
+    pullEndsAt: null,
+    throne,
+    hasFlipped: pranks.hasFlipped || extras.flip !== undefined,
+    hasDarkened: pranks.hasDarkened || extras.dark !== undefined,
+    show: extras,
+  };
+  lms.winnerTeamId = winner;
+  lms.phase = winner ? 'CHAMPION' : 'PART2_REVEAL';
+  if (lms.stairs.pullers.length > 0) {
+    // The gangs choose once the big screen has shown everything
+    const showMs = getStairsShowMs(next.round, next.teams);
+    lms.stairs.pullEndsAt = now + showMs + STAIRS_PULL_SECONDS * 1000;
   }
 
   next.round.status = 'REVEALED';

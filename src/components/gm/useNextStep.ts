@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useGame } from '../../context/GameContext';
 import { getActiveTeamIds, TEAM_ORDER } from '../../data/initialData';
+import { getDisplayTeamLabel } from '../../logic/adminFlowLogic';
 import {
   getNextChronoPreset,
   getNextGame1SubRound,
@@ -23,10 +24,12 @@ import { getDeathDiceReadiness } from '../../logic/game4';
 import { GREED_TAX_AFTER_ROUND } from '../../logic/lastManLogic';
 import { MC_MINIGAMES } from '../../logic/mcCues';
 import { getKnocks } from '../../logic/mansionDoor';
+import { getStairsClimbers, getStairsPranks, getWaitingPullers } from '../../logic/stairsPranks';
 import { getToyFactoryTimerStage } from '../../logic/toyFactoryLogic';
 import { GameStage } from '../../types/game';
 import { useDoorKnock } from '../../utils/useDoorKnock';
 import { useGallowsShow } from '../../utils/useGallowsShow';
+import { useSecondsLeft } from '../../utils/useSecondsLeft';
 import { useStairsShow } from '../../utils/useStairsShow';
 
 export interface NextStep {
@@ -105,6 +108,8 @@ export function useNextStep(report: (lines: string[]) => void): NextStep {
   const isElfShuffle = useElfShuffle();
 
   const active = getActiveTeamIds(teams);
+  // The button stops warning when the gangs' time to pull somebody down is over
+  useSecondsLeft(getStairsPranks(round.lastMan).pullEndsAt, game.getAuthoritativeNow);
   const isTicking = round.isTimerRunning !== false;
   const gang = (tid: keyof typeof teams) => `แก๊ง ${teams[tid].number}`;
   const reveal = () => {
@@ -525,10 +530,21 @@ export function useNextStep(report: (lines: string[]) => void): NextStep {
           at: 2,
           label: 'เฉลย แล้วให้วิ่ง',
           run: game.revealLastManPart2Question,
-          warning: isTicking ? missingWarning(active) : null,
+          warning: isTicking ? missingWarning(getStairsClimbers(round.lastMan, active)) : null,
         };
-      case 'PART2_REVEAL':
-        return { path, at: 3, label: 'ไปข้อถัดไป', run: game.nextLastManPart2Question, warning: running };
+      case 'PART2_REVEAL': {
+        const pullers = getWaitingPullers(round.lastMan!, active, game.getAuthoritativeNow());
+        const warning = pullers.length
+          ? `${pullers.map((tid) => getDisplayTeamLabel(state.teams[tid])).join(' ')} ยังเลือกอยู่ว่าจะดึงใคร กดอีกครั้งเพื่อข้าม`
+          : null;
+        return {
+          path,
+          at: 3,
+          label: 'ไปข้อถัดไป',
+          run: game.nextLastManPart2Question,
+          warning: running ?? warning,
+        };
+      }
       case 'CHAMPION':
         return { path, at: 3, label: 'ไปหน้าประกาศผล', run: openFinale, warning: running };
       default:

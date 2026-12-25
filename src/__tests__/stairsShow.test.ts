@@ -8,6 +8,7 @@ import { getBgmCue } from '../logic/bgmCues';
 import { getPart2Statements, resolveGame4Part2Round } from '../logic/game4';
 import { getScreenSounds } from '../logic/screenSounds';
 import { getStairsFrames, getStairsMusic, getStairsShowKey } from '../logic/stairsShow';
+import { getStairsPranks } from '../logic/stairsPranks';
 import type { KrampusGameState, TeamId } from '../types/game';
 
 const TEAMS: TeamId[] = ['team1', 'team2', 'team3', 'team4'];
@@ -17,7 +18,7 @@ const TRUE_INDICES = getPart2Statements(QUESTION)
   .map((s) => s.index);
 
 /** `right`: gangs that answer everything right; the other gangs don't answer and fall a step. */
-function answer(steps: number[], krampusStep: number, ghosts: TeamId[], right: TeamId[]) {
+function answer(steps: number[], krampusStep: number, ghosts: TeamId[], right: TeamId[], throne?: TeamId) {
   const state = structuredClone(INITIAL_GAME_STATE) as KrampusGameState;
   Object.assign(state.round, { gameStage: 'TRIVIA_MURDER', status: 'ACTIVE' });
   const lms = createInitialLastManState(state.teams);
@@ -35,6 +36,7 @@ function answer(steps: number[], krampusStep: number, ghosts: TeamId[], right: T
       } as KrampusGameState['submissions'][TeamId];
     }
   });
+  if (throne) lms.stairs = { ...getStairsPranks(lms), throne };
   state.round.lastMan = lms;
   const next = resolveGame4Part2Round(structuredClone(state), QUESTION, 1000, () => 0);
   return { state, next, frames: getStairsFrames(next.round, next.teams) };
@@ -85,7 +87,9 @@ describe('Climb after an answer on the stairs', () => {
   });
 
   it('climbs to the throne before the champion is shown, without a hunt', () => {
-    const { state, frames, next } = answer([24, 5, 6, 7], 0, [], ['team1']);
+    const seated = answer([24, 5, 6, 7], 0, [], ['team1']).next;
+    expect(seated.round.lastMan!.phase).toBe('PART2_REVEAL');
+    const { state, frames, next } = answer([25, 5, 6, 7], 0, [], ['team2'], 'team1');
     expect(getScreenSounds(state, next).map((s) => s.name)).toEqual(['answer-stairs']);
     expect(next.round.lastMan!.phase).toBe('CHAMPION');
     const beats = frames.map((f) => f.beat);

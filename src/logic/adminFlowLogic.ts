@@ -1,4 +1,13 @@
 import { takeCoins } from './money';
+import {
+  getStairsClimbers,
+  STAIRS_BRIBE_RULE,
+  STAIRS_HAUNT_RULE,
+  STAIRS_MYSTERY_RULE,
+  STAIRS_PULL_RULE,
+  STAIRS_RUN_RULE,
+  STAIRS_THRONE_RULE,
+} from './stairsPranks';
 import { EXTRA_TIME_PRICE, EXTRA_TIME_SECONDS } from './extraTime';
 import { chargeNoAnswer, forgetNoAnswers, NO_ANSWER_RULE } from './noAnswer';
 import { ROOM2_PART_NAMES, ROOM3, ROOM4, ROOM4_MINIGAME, STAIRS_LABEL, getRoom1Label } from './stageNames';
@@ -386,7 +395,7 @@ export function setTeamOnChairWithLimit(
  * (used to auto-stop the countdown timer immediately upon completion).
  */
 export function areAllActiveTeamsSubmitted(state: KrampusGameState): boolean {
-  const active = getActiveTeamIds(state.teams);
+  const active = getStairsClimbers(state.round.lastMan, getActiveTeamIds(state.teams));
   if (active.length === 0) return false;
   return active.every((tid) => Boolean(state.submissions?.[tid]));
 }
@@ -536,13 +545,19 @@ export function getPlayerRulesForRound(round: RoundConfig): PlayerRulesSpec {
       badge: isP2 ? STAIRS_LABEL : ROOM4,
       title: isP2 ? 'ใครจะถึงบัลลังก์ของข้าก่อนน้า~' : 'ตอบผิดเมื่อไหร่ ลงมาเล่นกับข้านะ~',
       goal: isP2
-        ? 'ปีนให้ถึงขั้น 25 ก่อนใคร โดยที่ยังไม่เป็นวิญญาณ'
+        ? 'ปีนให้ถึงบัลลังก์ขั้น 25 แล้วนั่งให้รอดอีก 1 ข้อ โดยที่ยังไม่เป็นวิญญาณ'
         : 'เอาชีวิตให้รอด 5 รอบ รักษาหัวใจไว้ให้ดี ข้าให้มาแก๊งละ 3 ดวง ใครติดคำสาปจากโรงงานของเล่นต้องสาป เหลือ 2 ดวง',
       howToPlay: isP2
         ? [
             'ข้อไหนจริง แตะเลือก ข้อไหนไม่จริง ปล่อยไว้ ตัดสินถูกข้อละ 1 ขั้น',
             'แก๊งที่รอดได้ตอบ 2 ข้อ วิญญาณได้ตอบ 3 ข้อ และถ้าเจอแก๊งที่รอดบนขั้นเดียวกัน ได้สิงร่างเลย',
             'ข้าพังบันไดไล่ขึ้นไปข้อละ 1.5 ถึง 2 ขั้น',
+            STAIRS_RUN_RULE,
+            STAIRS_PULL_RULE,
+            STAIRS_HAUNT_RULE,
+            STAIRS_BRIBE_RULE,
+            STAIRS_MYSTERY_RULE,
+            STAIRS_THRONE_RULE,
           ]
         : [
             'ตอบถูกได้ 250 ฿ ถ้าถูกอยู่แก๊งเดียวได้ 500 ฿ ถ้าถูกกันทุกแก๊ง ข้าแถมให้อีกแก๊งละ 100 ฿',

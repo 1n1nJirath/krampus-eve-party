@@ -988,6 +988,10 @@ interface GameContextValue {
   bailoutNiceShield: (teamId: TeamId) => void;
   submitSnakeDraftPick: (teamId: TeamId, doorKey: string) => void;
   submitPollMinePick: (teamId: TeamId, doorKey: string | null) => void;
+  setStairsRun: (teamId: TeamId, isRunning: boolean) => void;
+  setStairsBribe: (teamId: TeamId, amount: number) => void;
+  hauntOnStairs: (teamId: TeamId, target: TeamId) => void;
+  pullOnStairs: (teamId: TeamId, target: TeamId) => void;
   setGame1TurnDuration: (seconds: 20 | 25 | 30 | 60 | 90) => void;
   undoTeamSnakePick: (teamId: TeamId) => void;
   setGame1DoorRevealMode: (mode: DoorRevealMode) => void;
@@ -3253,6 +3257,26 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     (teamId: TeamId, doorKey: string | null) => {
       dispatchPlayerAction('POLL_MINE_PICK', teamId, { doorKey });
     },
+    [dispatchPlayerAction]
+  );
+
+  const setStairsRun = useCallback(
+    (teamId: TeamId, isRunning: boolean) => dispatchPlayerAction('STAIRS_RUN', teamId, { isRunning }),
+    [dispatchPlayerAction]
+  );
+
+  const setStairsBribe = useCallback(
+    (teamId: TeamId, amount: number) => dispatchPlayerAction('STAIRS_BRIBE', teamId, { amount }),
+    [dispatchPlayerAction]
+  );
+
+  const hauntOnStairs = useCallback(
+    (teamId: TeamId, target: TeamId) => dispatchPlayerAction('STAIRS_HAUNT', teamId, { target }),
+    [dispatchPlayerAction]
+  );
+
+  const pullOnStairs = useCallback(
+    (teamId: TeamId, target: TeamId) => dispatchPlayerAction('STAIRS_PULL', teamId, { target }),
     [dispatchPlayerAction]
   );
 
@@ -6806,6 +6830,10 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         bailoutNiceShield,
         submitSnakeDraftPick,
         submitPollMinePick,
+        setStairsRun,
+        setStairsBribe,
+        hauntOnStairs,
+        pullOnStairs,
         setGame1TurnDuration,
         undoTeamSnakePick,
         setGame1DoorRevealMode,

@@ -349,9 +349,9 @@ describe('Game 4 Part 2 Select / Don\'t Select (เลือกเฉพาะ�
     expect(getCoinsTradedForSteps(base, 'team1')).toBe(0);
 
     const stairs = startGame4Part2Escape(base, DEFAULT_LAST_MAN_PART2_QUESTIONS[0], Date.now());
-    expect(stairs.teams.team1.coins).toBe(0);
-    expect(getCoinsTradedForSteps(sanitizeGameState(stairs), 'team1')).toBe(1450);
-    expect(getCoinsTradedForSteps(sanitizeGameState(stairs), 'team2')).toBe(900);
+    expect(stairs.teams.team1.coins).toBe(450);
+    expect(getCoinsTradedForSteps(sanitizeGameState(stairs), 'team1')).toBe(1000);
+    expect(getCoinsTradedForSteps(sanitizeGameState(stairs), 'team2')).toBe(500);
   });
 
   it('forgets old poisoned cups when the minigame is started again', () => {

@@ -1,4 +1,5 @@
 import React from 'react';
+import { MYSTERY_STEPS } from '../../logic/stairsPranks';
 import { CastleDefs, Flame, GothicWindow, INK } from './castleParts';
 
 /*
@@ -182,6 +183,7 @@ export const StoneStairs: React.FC<{ krampusStep: number }> = ({ krampusStep }) 
         const b: Point = [x + WIDTH + 0.04, y];
         const c: Point = [x, low];
         const chip = 0.15 + rand(step) * 0.35;
+        const isMystery = MYSTERY_STEPS.includes(step);
         return (
           <Step key={step} step={step} krampusStep={krampusStep}>
             {step > 1 && step === firstStanding && (
@@ -192,8 +194,8 @@ export const StoneStairs: React.FC<{ krampusStep: number }> = ({ krampusStep }) 
             {/* riser, tread and the carpet over both */}
             <path d={poly(a, back(a), back(c), c)} fill="#4b3c35" />
             <path d={poly(a, b, back(b), back(a))} fill={step % 2 ? '#a28e7d' : '#998573'} />
-            <path d={poly(back(a, 0.2), back(a, 0.8), back(c, 0.8), back(c, 0.2))} fill="#6f0d18" />
-            <path d={poly(back(a, 0.2), back(b, 0.2), back(b, 0.8), back(a, 0.8))} fill="#b32130" />
+            <path d={poly(back(a, 0.2), back(a, 0.8), back(c, 0.8), back(c, 0.2))} fill={isMystery ? '#3b1a63' : '#6f0d18'} />
+            <path d={poly(back(a, 0.2), back(b, 0.2), back(b, 0.8), back(a, 0.8))} fill={isMystery ? '#7a3fc0' : '#b32130'} />
             <path
               d={`${line(back(c, 0.26), back(a, 0.26), back(b, 0.26))}${line(back(c, 0.74), back(a, 0.74), back(b, 0.74))}`}
               fill="none"
@@ -211,6 +213,11 @@ export const StoneStairs: React.FC<{ krampusStep: number }> = ({ krampusStep }) 
               strokeLinejoin="round"
             />
             <path d={line([x, y - 0.24], [x + 1.4 + rand(step + 9) * 0.8, y - 0.24])} stroke="#e8d8c0" strokeWidth="0.16" strokeLinecap="round" />
+            {isMystery && (
+              <text className="sc-number sc-what" x={x + WIDTH / 2 - 3} y={56.25 - y - 1}>
+                ?
+              </text>
+            )}
             <StepNumber step={step} x={x + WIDTH / 2} y={y - (step % 5 === 0 ? 2.75 : 2.3)} />
           </Step>
         );

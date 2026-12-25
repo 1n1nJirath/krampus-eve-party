@@ -757,3 +757,8 @@
 /* The rolled number in words waits until the die has stopped (DICE_ROLL_MS). */
 .kp .kp-after-roll { animation: kp-after-roll 0.3s 2.8s both; }
 @keyframes kp-after-roll { from { opacity: 0; } }
+
+/* A ghost right in front of the question on the stairs */
+.kp .lp-haunted { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center; color: #dff4ff; background: radial-gradient(circle at 50% 42%, #2b566e, #0a1720 72%); }
+.kp .lp-haunted img { height: 46vh; opacity: 0.85; filter: grayscale(1) brightness(1.5) drop-shadow(0 0 22px #9ee2ff); animation: lp-haunt 0.9s ease-in-out infinite alternate; }
+@keyframes lp-haunt { from { transform: translateY(8px) rotate(-7deg) scale(0.96); } to { transform: translateY(-10px) rotate(7deg) scale(1.08); } }

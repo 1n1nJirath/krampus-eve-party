@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useGame } from '../../context/GameContext';
-import { TEAM_ORDER } from '../../data/initialData';
+import { getActiveTeamIds, TEAM_ORDER } from '../../data/initialData';
+import { getDisplayTeamLabel } from '../../logic/adminFlowLogic';
 import {
   AMIDAKUJI_GAPS,
   AMIDAKUJI_LANES,
@@ -11,7 +12,18 @@ import {
 import { getPart2EligibleIndices, getPart2Statements, isTeamTwoChoiceRestricted } from '../../logic/game4';
 import { getKnocks } from '../../logic/mansionDoor';
 import { getPollMinePickBlockReason } from '../../logic/pollMine';
+import {
+  canBribe,
+  canRun,
+  getHauntTargets,
+  getPullTargets,
+  getRunsLeft,
+  getStairsPranks,
+  isStairsChoiceOpen,
+  STAIRS_BRIBE_STEP,
+} from '../../logic/stairsPranks';
 import { TeamId } from '../../types/game';
+import { useSecondsLeft } from '../../utils/useSecondsLeft';
 import { Btn, Seg } from './kit';
 import { isOnStairs } from './useNextStep';
 import { useLastManQuestions } from './useQuestions';
@@ -75,9 +87,9 @@ export const AnswerFor: React.FC<Props> = ({ tid }) => {
     if (lms.phase === 'PART1_MINIGAME') return <Minigame tid={tid} />;
     if (isOnStairs(lms.phase)) {
       return lms.phase === 'PART2_QUESTION' ? (
-        <Statements tid={tid} />
+        <StairsQuestion tid={tid} />
       ) : (
-        <Hint>รอคำถามข้อถัดไป</Hint>
+        <StairsChoice tid={tid} />
       );
     }
     if (lms.phase !== 'PART1_TRIVIA') return <Hint>ตอนนี้แก๊งไม่ต้องกดอะไร</Hint>;
@@ -98,6 +110,81 @@ export const AnswerFor: React.FC<Props> = ({ tid }) => {
         </Btn>
       ))}
     </div>
+  );
+};
+
+/** Between two questions on the stairs: whom to pull down, run or walk, and money for Krampus. */
+const StairsChoice: React.FC<Props> = ({ tid }) => {
+  const { state, getAuthoritativeNow, pullOnStairs, setStairsBribe, setStairsRun } = useGame();
+  const { round, teams } = state;
+  const lms = round.lastMan!;
+  const { runs, bribes, throne, pullEndsAt } = getStairsPranks(lms);
+  useSecondsLeft(pullEndsAt, getAuthoritativeNow);
+  if (!isStairsChoiceOpen(lms)) return <Hint>รอคำถามข้อถัดไป</Hint>;
+  const targets = getPullTargets(lms, getActiveTeamIds(teams), tid, getAuthoritativeNow());
+  const isRunning = runs.includes(tid);
+  const bribe = bribes[tid] ?? 0;
+  const step = STAIRS_BRIBE_STEP * 2;
+  return (
+    <div className="gm-list">
+      {targets.length > 0 && (
+        <div className="gm-row">
+          {targets.map((target) => (
+            <Btn key={target} onClick={() => pullOnStairs(tid, target)}>
+              ดึง {getDisplayTeamLabel(teams[target])} ลง
+            </Btn>
+          ))}
+        </div>
+      )}
+      {throne === tid ? (
+        <Hint>นั่งบัลลังก์อยู่ ข้อหน้าไม่ต้องตอบ</Hint>
+      ) : (
+        <div className="gm-row">
+          <Btn on={!isRunning} onClick={() => setStairsRun(tid, false)}>
+            เดิน
+          </Btn>
+          <Btn on={isRunning} disabled={!canRun(lms, tid)} onClick={() => setStairsRun(tid, true)}>
+            วิ่ง เหลือ {getRunsLeft(lms, tid)} ครั้ง
+          </Btn>
+        </div>
+      )}
+      {canBribe(lms, tid) && (
+        <div className="gm-row">
+          <Btn disabled={bribe < step} onClick={() => setStairsBribe(tid, bribe - step)}>
+            ลด {step}
+          </Btn>
+          <Btn
+            disabled={bribe + step > teams[tid].coins}
+            onClick={() => setStairsBribe(tid, bribe + step)}
+          >
+            ยัดเงินเพิ่ม {step}
+          </Btn>
+          <Hint>ตอนนี้ยัดให้ครามปุส {bribe.toLocaleString()} ฿</Hint>
+        </div>
+      )}
+    </div>
+  );
+};
+
+const StairsQuestion: React.FC<Props> = ({ tid }) => {
+  const { state, getAuthoritativeNow, hauntOnStairs } = useGame();
+  if (getStairsPranks(state.round.lastMan).throne === tid) {
+    return <Hint>นั่งบัลลังก์อยู่ ไม่ต้องตอบข้อนี้</Hint>;
+  }
+  const targets = getHauntTargets(state, tid, getAuthoritativeNow());
+  return (
+    <>
+      <Statements tid={tid} />
+      {targets.length > 0 && (
+        <div className="gm-row">
+          {targets.map((target) => (
+            <Btn key={target} onClick={() => hauntOnStairs(tid, target)}>
+              หลอก {getDisplayTeamLabel(state.teams[target])}
+            </Btn>
+          ))}
+        </div>
+      )}
+    </>
   );
 };
 
