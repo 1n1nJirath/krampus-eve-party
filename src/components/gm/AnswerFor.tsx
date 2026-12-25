@@ -12,6 +12,8 @@ import {
 import { getPart2EligibleIndices, getPart2Statements, isTeamTwoChoiceRestricted } from '../../logic/game4';
 import { getKnocks } from '../../logic/mansionDoor';
 import { canBetOnDoor, canDoubleDoor, getCurseTargets } from '../../logic/doorPranks';
+import { ELVES } from '../../logic/elfAuction';
+import { getExtraTimeBlock, getExtraTimePrice } from '../../logic/extraTime';
 import { getPollMinePickBlockReason } from '../../logic/pollMine';
 import {
   canBribe,
@@ -23,7 +25,8 @@ import {
   isStairsChoiceOpen,
   STAIRS_BRIBE_STEP,
 } from '../../logic/stairsPranks';
-import { TeamId } from '../../types/game';
+import { isToyFactoryWildcard } from '../../logic/toyFactoryLogic';
+import { TeamId, type ToyFactoryItem } from '../../types/game';
 import { useSecondsLeft } from '../../utils/useSecondsLeft';
 import { Btn, Seg } from './kit';
 import { isOnStairs } from './useNextStep';
@@ -37,8 +40,33 @@ const Hint: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <p className="gm-muted gm-small">{children}</p>
 );
 
-/** Everything a gang could press on its own phone right now, for when the phone fails. */
+/** Everything a gang could see or press on its own phone right now, for when the phone fails. */
 export const AnswerFor: React.FC<Props> = ({ tid }) => {
+  const { state, buyExtraTime, getAuthoritativeNow } = useGame();
+  const { elfHint, extraTime } = state.round;
+  useSecondsLeft(extraTime ? extraTime.openedAt + 60_000 : null, getAuthoritativeNow);
+  const price = getExtraTimePrice(state, tid);
+  const elf = state.teams[tid].elf;
+  return (
+    <div className="gm-stack">
+      {elf && elfHint?.teamId === tid && (
+        <p className="gm-small">
+          {ELVES[elf].name}กระซิบในมือถือว่า {elfHint.text}
+        </p>
+      )}
+      <Answer tid={tid} />
+      {getExtraTimeBlock(state, tid, getAuthoritativeNow()) === null && (
+        <div className="gm-row">
+          <Btn onClick={() => buyExtraTime(tid)}>
+            ซื้อเวลาแทน {price ? `${price} ฿` : 'ฟรี'}
+          </Btn>
+        </div>
+      )}
+    </div>
+  );
+};
+
+const Answer: React.FC<Props> = ({ tid }) => {
   const game = useGame();
   const { state } = game;
   const { round, teams, submissions } = state;
@@ -331,18 +359,104 @@ const Year: React.FC<Props> = ({ tid }) => {
 };
 
 const Toys: React.FC<Props> = ({ tid }) => {
-  const { state, triggerToyFactoryBlackout } = useGame();
-  const tf = state.round.toyFactory!;
+  const { state, selectToyFactoryDataset, triggerToyFactoryBlackout } = useGame();
+  const { round, toyFactoryDatasets = [] } = state;
+  const tf = round.toyFactory!;
   const pair = tf.pairings[tf.roundIndex - 1];
-  if (pair?.sortingTeamId === tid) return <Hint>เป็นแก๊งเรียง เลือกกล่องแทนได้ที่หน้าคุมสด</Hint>;
-  if (pair?.holdingTeamId === tid) return <Hint>เป็นแก๊งถือการ์ด ไม่ต้องกดอะไร</Hint>;
+  if (pair?.sortingTeamId === tid) {
+    if (tf.phase !== 'TOPIC_SELECT') return <Hint>เป็นแก๊งเรียง ตอนนี้ไม่ต้องกดอะไร</Hint>;
+    return (
+      <div className="gm-row">
+        <span>เลือกกล่อง</span>
+        {toyFactoryDatasets.map((ds, i) => (
+          <Btn
+            key={ds.id}
+            title={ds.title}
+            disabled={tf.usedDatasetIds.includes(ds.id) || round.status === 'IDLE'}
+            onClick={() => selectToyFactoryDataset(tid, ds.id, i + 1)}
+          >
+            {i + 1}
+          </Btn>
+        ))}
+      </div>
+    );
+  }
+  if (pair?.holdingTeamId === tid) {
+    return <Hint>เป็นแก๊งถือการ์ด ไม่ต้องกดอะไร ใครถือใบไหนดูได้ที่หน้าคุมสด</Hint>;
+  }
+  const hasCut = tf.blackoutUsedByTeams?.includes(tid);
+  const items = toyFactoryDatasets.find((d) => d.id === tf.selectedDatasetId)?.items ?? [];
   return (
-    <Btn
-      disabled={tf.phase !== 'ACTION' || tf.blackoutUsedByTeams?.includes(tid)}
-      onClick={() => triggerToyFactoryBlackout(tid)}
-    >
-      {tf.blackoutUsedByTeams?.includes(tid) ? 'ดับไฟไปแล้ว' : 'ดับไฟแทน'}
-    </Btn>
+    <div className="gm-stack">
+      <div className="gm-row">
+        <Btn disabled={tf.phase !== 'ACTION' || hasCut} onClick={() => triggerToyFactoryBlackout(tid)}>
+          {hasCut ? 'ดับไฟไปแล้ว' : 'ดับไฟแทน'}
+        </Btn>
+      </div>
+      {tf.phase === 'ACTION' &&
+        (tf.saboteurSubmissions?.[tid] ? (
+          <Hint>ส่งลำดับแล้ว แก้ไม่ได้</Hint>
+        ) : (
+          <SortFor key={`${tf.roundIndex}-${tid}`} tid={tid} draftKey={`${round.id}-${tf.roundIndex}-${tid}`} items={items} />
+        ))}
+    </div>
+  );
+};
+
+/** Half-typed orders, so that nothing is lost when the GM closes the sheet to press something else. */
+const sortDrafts = new Map<string, string[]>();
+
+/** The prank gang says its order aloud and the GM presses the cards one after another. */
+const SortFor: React.FC<Props & { draftKey: string; items: ToyFactoryItem[] }> = ({
+  tid,
+  draftKey,
+  items,
+}) => {
+  const { submitToyFactorySaboteurSort } = useGame();
+  const [order, setOrder] = useState<string[]>(() => sortDrafts.get(draftKey) ?? []);
+  const change = (next: string[]) => {
+    sortDrafts.set(draftKey, next);
+    setOrder(next);
+  };
+  const nameOf = (item: ToyFactoryItem) =>
+    isToyFactoryWildcard(item) ? `ตัวป่วน ${item.realValue}` : item.label;
+  // By name, because the list itself comes in the right order
+  const shown = [...items].sort((a, b) => nameOf(a).localeCompare(nameOf(b), 'th'));
+  const isFull = items.length > 0 && order.length === items.length;
+  return (
+    <div className="gm-stack">
+      <Hint>กดการ์ดตามลำดับที่แก๊งบอก กดซ้ำเพื่อเอาออก ({order.length} จาก {items.length})</Hint>
+      <div className="gm-row">
+        {shown.map((item) => {
+          const at = order.indexOf(item.id);
+          return (
+            <Btn
+              key={item.id}
+              on={at >= 0}
+              onClick={() =>
+                change(at >= 0 ? order.filter((id) => id !== item.id) : [...order, item.id])
+              }
+            >
+              {at >= 0 && `${at + 1}. `}
+              {nameOf(item)}
+            </Btn>
+          );
+        })}
+      </div>
+      <div className="gm-row">
+        <Btn
+          kind="primary"
+          disabled={!isFull}
+          confirm="ส่งแล้วแก้ไม่ได้ กดอีกครั้ง"
+          onClick={() => submitToyFactorySaboteurSort(tid, order)}
+        >
+          ส่งลำดับแทน
+        </Btn>
+        <Btn disabled={!order.length} onClick={() => change([])}>
+          เริ่มใหม่
+        </Btn>
+      </div>
+    </div>
   );
 };
 

@@ -140,7 +140,7 @@ function getAnswerLine(
 
 /** The four gangs, next to every page. Press one to change anything about it. */
 export const GangRail: React.FC<{ onOpen: (tid: TeamId) => void }> = ({ onOpen }) => {
-  const { state } = useGame();
+  const { state, teamHeartbeats } = useGame();
   const { round, teams } = state;
   const isConnected = useConnected();
   const pranks = getStairsPranks(round.gameStage === 'TRIVIA_MURDER' ? round.lastMan : undefined);
@@ -188,6 +188,10 @@ export const GangRail: React.FC<{ onOpen: (tid: TeamId) => void }> = ({ onOpen }
                 {answer && (
                   <span className={answer.isDone ? 'gm-good' : 'gm-warn'}>{answer.text}</span>
                 )}
+                {/* It was here a moment ago, so its battery may be empty */}
+                {answer && !answer.isDone && teamHeartbeats[tid] && !isConnected(tid) && (
+                  <span className="gm-bad"> มือถือหลุด กดตรงนี้เพื่อตอบแทน</span>
+                )}
               </span>
               <ChevronRight size={16} className="gm-muted" aria-hidden />
             </span>
@@ -225,7 +229,7 @@ export const GangSheet: React.FC<{ tid: TeamId; onClose: () => void }> = ({ tid,
   return (
     <Sheet title={`แก๊ง ${team.number} ${team.name}`} onClose={onClose}>
       <p className={`gm-small ${isConnected(tid) ? 'gm-good' : 'gm-muted'}`}>
-        {isConnected(tid) ? 'มือถือต่ออยู่' : 'มือถือไม่ได้ต่ออยู่ตอนนี้'}
+        {isConnected(tid) ? 'มือถือต่ออยู่' : 'มือถือไม่ได้ต่ออยู่ตอนนี้ กดแทนแก๊งนี้ได้ด้านล่าง'}
       </p>
       <Section title="ตอบแทน">
         <AnswerFor key={tid} tid={tid} />

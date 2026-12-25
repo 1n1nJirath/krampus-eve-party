@@ -610,7 +610,7 @@ export function applyPlayerAction(
       const ordered = Array.isArray(payload.orderedItemIds)
         ? payload.orderedItemIds.map(String)
         : [];
-      ok = applyToyFactorySaboteurSort(next, teamId, ordered, hostNow);
+      ok = applyToyFactorySaboteurSort(next, teamId, ordered, hostNow, Boolean(payload.force));
       break;
     }
 

@@ -376,12 +376,16 @@ export function applyToyFactorySaboteurSort(
   next: KrampusGameState,
   saboteurTeamId: TeamId,
   orderedItemIds: string[],
-  now: number = Date.now()
+  now: number = Date.now(),
+  /** Sent by the GM for a gang without a phone, who may still type it in after the clock stops */
+  force = false
 ): boolean {
   const tf = next.round.toyFactory;
-  if (!tf || tf.phase !== 'ACTION' || next.round.status !== 'ACTIVE') return false;
-  if (next.round.isTimerRunning === false) return false;
-  if (typeof next.round.timerEndAt === 'number' && now > next.round.timerEndAt) return false;
+  if (!tf || tf.phase !== 'ACTION') return false;
+  if (!force) {
+    if (next.round.status !== 'ACTIVE' || next.round.isTimerRunning === false) return false;
+    if (typeof next.round.timerEndAt === 'number' && now > next.round.timerEndAt) return false;
+  }
 
   const currentPair = tf.pairings[tf.roundIndex - 1];
   if (!currentPair) return false;

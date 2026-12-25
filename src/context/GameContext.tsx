@@ -3985,6 +3985,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     (saboteurTeamId: TeamId, orderedItemIds: string[]) => {
       dispatchPlayerAction('TOY_SABOTEUR_SORT', saboteurTeamId, {
         orderedItemIds,
+        force: clientRoleRef.current === 'HOST',
       });
     },
     [dispatchPlayerAction]
