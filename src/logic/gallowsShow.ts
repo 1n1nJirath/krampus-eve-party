@@ -10,49 +10,77 @@ import { getDareShow } from './dareShow';
 
 /** How Krampus gets rid of the wrong choices: another way in every round. */
 export type AnswerTrick = 'blow' | 'chains' | 'axe' | 'fire' | 'mallet';
-const ANSWER_TRICKS: AnswerTrick[] = ['blow', 'chains', 'axe', 'fire', 'mallet'];
+/**
+ * How he fools the room, once per game each: his breath fails him, a choice he took comes back, the
+ * last two change places, the wrong one wins for a moment, or he aims at one and hits another.
+ */
+export type AnswerJoke = 'cough' | 'return' | 'swap' | 'fake' | 'feint';
 
+/** For every round: how far apart the turns are, and how long Krampus winds up before he strikes. */
+const ACTS: Array<{ trick: AnswerTrick; joke: AnswerJoke; every: number; windUp: number }> = [
+  { trick: 'blow', joke: 'cough', every: 2500, windUp: 1150 },
+  { trick: 'chains', joke: 'return', every: 2500, windUp: 1150 },
+  { trick: 'axe', joke: 'swap', every: 2300, windUp: 1000 },
+  { trick: 'fire', joke: 'fake', every: 2600, windUp: 950 },
+  { trick: 'mallet', joke: 'feint', every: 2300, windUp: 1050 },
+];
 const FIRST_TURN_MS = 1300;
-/** From one choice to the next, and how long Krampus winds up before he strikes. */
-const TURN_MS: Record<AnswerTrick, { every: number; windUp: number }> = {
-  blow: { every: 2500, windUp: 1150 },
-  chains: { every: 2600, windUp: 1200 },
-  axe: { every: 2300, windUp: 1000 },
-  fire: { every: 2700, windUp: 950 },
-  mallet: { every: 2300, windUp: 1050 },
+/** The jokes that are a turn of their own. */
+const JOKE_TURN_MS = {
+  cough: { every: 2200, windUp: 1150 },
+  return: { every: 3300, windUp: 1900 },
+  feint: { every: 1800, windUp: 1050 },
 };
-const BEFORE_RIGHT_MS = 700;
-/** The right choice shines alone before the gangs' fate shows. */
-const BEFORE_FATE_MS = 1900;
+/** The room closes in on the last two before the light starts to jump. */
+const CLOSE_IN_MS = 1100;
+const SWAPS_MS = [0, 720, 1340];
+const SWAP_LAST_MS = 900;
+/** The light slows down like a wheel. */
+const LIGHT_HOPS_MS = [0, 170, 350, 550, 790, 1090, 1470, 1970];
+const LIGHT_HOLD_MS = 1000;
+const FAKE_WIN_MS = 1500;
+const FAKE_REGRET_MS = 1500;
+const DARK_MS = 650;
+/** The wrong one comes off its nail a moment after the right one is out. */
+const DROP_AFTER_MS = 650;
+/** The right choice shines before the gangs' fate shows. */
+const BEFORE_FATE_MS = 2300;
 
 export interface AnswerTurn {
   key: string;
-  /** Krampus turns to this choice. */
+  /** Krampus turns to this choice, or it comes back. */
   atMs: number;
-  /** It is hit. */
+  /** It is hit, or he lets it be. */
   hitMs: number;
-  /** He only pretends, and lets it live. */
-  isFeint: boolean;
+  kind: 'hit' | keyof typeof JOKE_TURN_MS;
 }
 
 export interface AnswerShow {
   key: string;
   trick: AnswerTrick;
+  joke: AnswerJoke;
+  /** Two wrong choices go, and there may be a joke in between. */
   turns: AnswerTurn[];
+  /** The right choice and the last wrong one, in the order of the board. */
+  finalists: [string, string];
+  rightKey: string;
+  duelMs: number;
+  swapsMs: number[];
+  lights: Array<{ key: string; atMs: number }>;
+  /** The wrong finalist wins, and then it doesn't. */
+  fake: { atMs: number; endMs: number } | null;
+  darkMs: number;
   rightMs: number;
+  dropMs: number;
   resultMs: number;
 }
 
-/** The same order on every screen, and another one for every question. */
-function shuffleBySeed(keys: string[], seed: string): string[] {
-  const weigh = (key: string) => {
-    let hash = 2166136261;
-    for (const char of seed + key) hash = Math.imul(hash ^ char.charCodeAt(0), 16777619);
-    // The last letters alone would hardly change the order
-    hash = Math.imul(hash ^ (hash >>> 15), 2246822507);
-    return (hash ^ (hash >>> 13)) >>> 0;
-  };
-  return [...keys].sort((a, b) => weigh(a) - weigh(b));
+function hashText(text: string): number {
+  let hash = 2166136261;
+  for (const char of text) hash = Math.imul(hash ^ char.charCodeAt(0), 16777619);
+  // The last letters alone would hardly change the order
+  hash = Math.imul(hash ^ (hash >>> 15), 2246822507);
+  return (hash ^ (hash >>> 13)) >>> 0;
 }
 
 export function getAnswerShow(round: RoundConfig): AnswerShow | null {
@@ -64,25 +92,68 @@ export function getAnswerShow(round: RoundConfig): AnswerShow | null {
   const right = choices.find((c) => isRight(c.key));
   if (!right || choices.length < 2) return null;
 
-  const trick = ANSWER_TRICKS[(Math.max(1, lms.part1Round) - 1) % ANSWER_TRICKS.length];
-  const { every, windUp } = TURN_MS[trick];
-  const order = shuffleBySeed(
-    choices.filter((c) => !isRight(c.key)).map((c) => c.key),
-    `${lms.part1Round}${right.key}${right.label}`
-  ).map((key) => ({ key, isFeint: false }));
-  // In the last round the mallet hangs over the right one first
-  if (trick === 'mallet') order.splice(-1, 0, { key: right.key, isFeint: true });
+  const { trick, joke, every, windUp } = ACTS[(Math.max(1, lms.part1Round) - 1) % ACTS.length];
+  // The same on every screen, and different for every question
+  const seed = `${lms.part1Round}${right.key}${right.label}`;
+  const wrong = choices
+    .map((c) => c.key)
+    .filter((key) => !isRight(key))
+    .sort((a, b) => hashText(seed + a) - hashText(seed + b));
+  const survivor = wrong[wrong.length - 1];
+  const finalists = choices
+    .map((c) => c.key)
+    .filter((key) => key === right.key || key === survivor) as [string, string];
+  /** Tells nothing about the answer. */
+  const either = finalists[hashText(`${seed}light`) % 2];
 
-  const turns = order.map((turn, i) => {
-    const atMs = FIRST_TURN_MS + i * every;
-    return { ...turn, atMs, hitMs: atMs + windUp };
+  const plan: Array<Pick<AnswerTurn, 'key' | 'kind'>> = wrong
+    .slice(0, -1)
+    .map((key) => ({ key, kind: 'hit' }));
+  if (plan.length > 0) {
+    if (joke === 'cough') plan.unshift({ key: plan[0].key, kind: 'cough' });
+    if (joke === 'return') plan.push({ key: plan[0].key, kind: 'return' });
+    if (joke === 'feint') plan.splice(-1, 0, { key: either, kind: 'feint' });
+  }
+  let ms = FIRST_TURN_MS;
+  const turns = plan.map((turn): AnswerTurn => {
+    const pace = turn.kind === 'hit' ? { every, windUp } : JOKE_TURN_MS[turn.kind];
+    const atMs = ms;
+    ms += pace.every;
+    return { ...turn, atMs, hitMs: atMs + pace.windUp };
   });
-  const rightMs = FIRST_TURN_MS + turns.length * every + BEFORE_RIGHT_MS;
+
+  const duelMs = ms;
+  ms += CLOSE_IN_MS;
+  const swapsMs = joke === 'swap' ? SWAPS_MS.map((after) => ms + after) : [];
+  if (swapsMs.length > 0) ms = swapsMs[swapsMs.length - 1] + SWAP_LAST_MS;
+  // The light comes to rest on either one; the joke of round 4 needs it on the wrong one
+  const last = joke === 'fake' ? survivor : either;
+  const other = finalists.find((key) => key !== last)!;
+  const lights = LIGHT_HOPS_MS.map((after, i) => ({
+    key: (LIGHT_HOPS_MS.length - 1 - i) % 2 === 0 ? last : other,
+    atMs: ms + after,
+  }));
+  ms = lights[lights.length - 1].atMs + LIGHT_HOLD_MS;
+  let fake: AnswerShow['fake'] = null;
+  if (joke === 'fake') {
+    fake = { atMs: ms, endMs: ms + FAKE_WIN_MS };
+    ms = fake.endMs + FAKE_REGRET_MS;
+  }
+  const rightMs = ms + DARK_MS;
   return {
     key: `answer-${lms.part1Round}`,
     trick,
+    joke,
     turns,
+    finalists,
+    rightKey: right.key,
+    duelMs,
+    swapsMs,
+    lights,
+    fake,
+    darkMs: ms,
     rightMs,
+    dropMs: rightMs + DROP_AFTER_MS,
     resultMs: rightMs + BEFORE_FATE_MS,
   };
 }

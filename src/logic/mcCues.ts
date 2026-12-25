@@ -533,8 +533,8 @@ function getGallowsStep(state: KrampusGameState): Step {
       const right = round.choices?.find((c) => c.isCorrect || round.correctChoices?.includes(c.key));
       return {
         now: onFloor.length
-          ? `ลุ้นตัวเลือกที่หายไปทีละอัน แล้วเรียก ${gangs(state, onFloor)} ลงลานประหาร`
-          : 'ลุ้นตัวเลือกที่หายไปทีละอัน แล้วปรบมือ ทุกแก๊งรอด',
+          ? `ชวนลุ้น แครมปัสตัดทิ้งแค่ 2 อัน แล้วแกล้งก่อนเฉลย จากนั้นเรียก ${gangs(state, onFloor)} ลงลานประหาร`
+          : 'ชวนลุ้น แครมปัสตัดทิ้งแค่ 2 อัน แล้วแกล้งก่อนเฉลย จากนั้นปรบมือ ทุกแก๊งรอด',
         stress: onFloor.length ? [] : ['ตอบถูกทุกแก๊ง ได้เพิ่มอีกแก๊งละ 100 ฿'],
         answer: right ? `${right.key} ${right.label}` : undefined,
         next: minigame ? 'เปิดตัวมินิเกม' : afterRound,

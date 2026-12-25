@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { getAnswerBeats, getAnswerMoment } from '../components/display/AnswerTricks';
 import { INITIAL_GAME_STATE, createInitialLastManState } from '../data/initialData';
 import { getBgmCue } from '../logic/bgmCues';
 import {
@@ -33,14 +34,47 @@ describe('Answers of the killing floor', () => {
     expect(new Set([1, 2, 3, 4, 5].map((n) => answer(n).trick)).size).toBe(5);
   });
 
-  it.each([1, 2, 3, 4, 5])('hits every wrong choice of round %i once, and never the right one', (n) => {
+  it.each([1, 2, 3, 4, 5])('takes two wrong choices in round %i and leaves the right one and one more', (n) => {
     const show = answer(n);
-    const hits = show.turns.filter((t) => !t.isFeint).map((t) => t.key);
-    expect([...hits].sort()).toEqual(['A', 'B', 'D']);
-    show.turns.filter((t) => t.isFeint).forEach((t) => expect(t.key).toBe('C'));
-    const times = [...show.turns.flatMap((t) => [t.atMs, t.hitMs]), show.rightMs, show.resultMs];
+    const hits = show.turns.filter((t) => t.kind === 'hit').map((t) => t.key);
+    expect(new Set(hits).size).toBe(2);
+    expect(hits).not.toContain('C');
+    expect(show.finalists).toContain('C');
+    expect([...hits, ...show.finalists].sort()).toEqual(['A', 'B', 'C', 'D']);
+    const times = getAnswerBeats(show);
     expect(times).toEqual([...times].sort((a, b) => a - b));
-    expect(show.resultMs).toBeLessThan(16_000);
+    expect(new Set(times).size).toBe(times.length);
+    expect(show.resultMs).toBeLessThan(18_000);
+  });
+
+  it('plays another joke in every round, and none of them twice', () => {
+    const jokes = [1, 2, 3, 4, 5].map((n) => answer(n).joke);
+    expect(new Set(jokes).size).toBe(5);
+    const [cough, comeback, , , feint] = [1, 2, 3, 4, 5].map((n) => answer(n).turns);
+    expect(cough.map((t) => t.kind)).toEqual(['cough', 'hit', 'hit']);
+    expect(comeback[2]).toMatchObject({ kind: 'return', key: comeback[0].key });
+    expect(feint[1].kind).toBe('feint');
+    expect(feint[2].key).not.toBe(feint[1].key);
+  });
+
+  it('brings a choice back for a moment, and lets the wrong one win for a moment', () => {
+    const back = answer(2);
+    const { key, atMs, hitMs } = back.turns[2];
+    expect(getAnswerMoment(back, atMs - 1).gone).toContain(key);
+    expect(getAnswerMoment(back, atMs).gone).not.toContain(key);
+    expect(getAnswerMoment(back, hitMs).gone).toContain(key);
+
+    const fooled = answer(4);
+    const moment = getAnswerMoment(fooled, fooled.fake!.atMs);
+    expect(moment.fake).toBe('on');
+    expect(moment.isRightShown).toBe(false);
+    expect(moment.litKey).toBe(fooled.finalists.find((k) => k !== 'C'));
+  });
+
+  it('shows only the right one and what is left once the show is over', () => {
+    const moment = getAnswerMoment(answer(3), Infinity);
+    expect(moment).toMatchObject({ isDuel: false, isRightShown: true, target: null, litKey: null });
+    expect(moment.gone).toHaveLength(2);
   });
 
   it('stays quiet about the answer until the show is over', () => {
