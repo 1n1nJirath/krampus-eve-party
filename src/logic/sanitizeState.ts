@@ -202,6 +202,7 @@ function sanitizeLastManState(
         ? { ...rawLms.soulSacrificeUsedRound }
         : {},
     amidakuji: normalizedAmidakuji,
+    bargain: Array.isArray(rawLms.bargain?.fallen) && Array.isArray(rawLms.bargain?.safe) ? rawLms.bargain : null,
     part2RevealBreakdown: Array.isArray(rawLms.part2RevealBreakdown) ? rawLms.part2RevealBreakdown : [],
     curseRolledThisRound: Boolean(rawLms.curseRolledThisRound),
     activeMinigame: rawLms.activeMinigame ?? null,

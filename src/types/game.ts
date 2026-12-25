@@ -153,6 +153,7 @@ export type LastManPhase =
   | 'PART1_TRIVIA_REVEAL'
   | 'PART1_MISERY_PULL'
   | 'PART1_BLACK_MARKET'
+  | 'PART1_BARGAIN'
   | 'PART1_MINIGAME_POSTER'
   | 'MINIGAME_RULES'
   | 'PART1_MINIGAME'
@@ -211,6 +212,26 @@ export interface AmidakujiState {
   lastBlow?: number;
   /** Strictly manual Admin-triggered summary screen flag (NEVER auto-advances) */
   showSummary?: boolean;
+}
+
+/** What the gangs settle before the ghost ladder. Two lists: who answered wrong, and who got away with it. */
+export interface LadderBargain {
+  /** One gang fell and is offered money, two may each drag another one down, or three beg the last one. */
+  kind: 'BRIBE' | 'DRAG' | 'BEG';
+  /** GIVE only follows the begging. */
+  step: 'CHOOSE' | 'GIVE' | 'DONE';
+  fallen: TeamId[];
+  safe: TeamId[];
+  /** BRIBE: the money on the table */
+  offer?: number;
+  /** BRIBE: a secret, because the big screen always says that the money was taken. */
+  answer?: 'TAKE' | 'REFUSE';
+  /** DRAG: whom each of the two takes along */
+  drags?: Partial<Record<TeamId, TeamId | 'NOBODY'>>;
+  /** BEG: a secret until the end */
+  asks?: Partial<Record<TeamId, number>>;
+  /** BEG: what the gang that got away offers to each */
+  gifts?: Partial<Record<TeamId, number>>;
 }
 
 export type LastManMinigameId =
@@ -329,6 +350,7 @@ export interface LastManStandingState {
   activeDareWheelSliceId?: string | null;
   soulSacrificeUsedRound?: Partial<Record<TeamId, number>>;
   amidakuji?: AmidakujiState;
+  bargain?: LadderBargain | null;
   part2RevealBreakdown?: Part2RevealBreakdownEntry[];
   curseRolledThisRound?: boolean;
   // Finalized 4-Group 48-Player Game 4 Overhaul fields

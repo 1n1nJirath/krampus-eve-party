@@ -610,6 +610,7 @@ export function enterGame4MinigamePoster(
   if (!lms || !lms.activeMinigame) return next;
   ensureGame4TeamStates(lms, next.teams);
   lms.phase = 'PART1_MINIGAME_POSTER';
+  lms.bargain = null;
   lms.killFeed = [];
   next.round.status = 'IDLE';
   next.round.isTimerRunning = false;

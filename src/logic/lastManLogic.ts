@@ -7,6 +7,7 @@ import {
   TEAM_ORDER,
 } from '../data/initialData';
 import { hasElfPower, markElfUsed } from './elfPowers';
+import { applyBargainAction, type BargainAction } from './ladderBargain';
 import { getQuestionsForMode } from './questionModeLogic';
 import { buildBalancedPart2QuestionDeck, getPart2QuestionByIndex } from './game4';
 import {
@@ -236,6 +237,9 @@ export function applyLmsMinigameAction(
   now: number = Date.now()
 ): boolean {
   const lms = next.round.lastMan;
+  if (payload.subType.startsWith('BARGAIN_')) {
+    return applyBargainAction(next, teamId, payload as BargainAction, now);
+  }
   if (!lms || lms.phase !== 'PART1_MINIGAME') return false;
   const force = Boolean(payload.force);
   if (payload.subType === 'POISON_SET' && Array.isArray(payload.chalices)) {

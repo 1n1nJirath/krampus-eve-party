@@ -210,6 +210,12 @@ import {
   startGame4Part2Escape,
   triggerKrampusDeathDiceRoll,
 } from '../logic/game4';
+import {
+  closeBargainStep,
+  getBargainDeadline,
+  startLadderBargain,
+  type BargainAction,
+} from '../logic/ladderBargain';
 import { applyLadderBlow, getLadderBlowAt } from '../logic/ladderPranks';
 import {
   applyLmsGreedTax,
@@ -1064,6 +1070,9 @@ interface GameContextValue {
   revealLastManPart1Trivia: () => void;
   autoResolveMiseryPull: () => void;
   enterLastManBlackMarket: () => void;
+  startLastManBargain: () => void;
+  /** Ends the current step of the bargain with what the gangs have decided so far. */
+  closeLastManBargainStep: () => void;
   enterLastManMinigamePoster: () => void;
   enterLastManMinigameRules: () => void;
   enterLastManMinigame: () => void;
@@ -1114,7 +1123,7 @@ interface GameContextValue {
       lane?: number;
       row?: number;
       gap?: number;
-    }
+    } | BargainAction
   ) => void;
   lmsUseJetpack: (teamId: TeamId) => void;
   finishLastManStandingGame: (toFinale?: boolean) => void;
@@ -5492,6 +5501,29 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     });
   }, [commitState, getAuthoritativeNow]);
 
+  const startLastManBargain = useCallback(() => {
+    commitState((prev) => startLadderBargain(prev, getAuthoritativeNow()));
+  }, [commitState, getAuthoritativeNow]);
+
+  const closeLastManBargainStep = useCallback(() => {
+    commitState((prev) => {
+      const next = structuredClone(prev);
+      return closeBargainStep(next, getAuthoritativeNow()) ? next : prev;
+    });
+  }, [commitState, getAuthoritativeNow]);
+
+  // Host closes the bargain for whoever is out of time
+  const bargainDeadline = isHost ? getBargainDeadline(state.round) : null;
+  useEffect(() => {
+    if (bargainDeadline === null) return;
+    // A decision sent at the last moment may still be on its way
+    const timer = setTimeout(
+      closeLastManBargainStep,
+      Math.max(0, bargainDeadline - getAuthoritativeNow()) + 700
+    );
+    return () => clearTimeout(timer);
+  }, [bargainDeadline, closeLastManBargainStep, getAuthoritativeNow]);
+
   const enterLastManMinigamePoster = useCallback(() => {
     const now = getAuthoritativeNow();
     commitState((prev) => {
@@ -5912,7 +5944,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         lane?: number;
         row?: number;
         gap?: number;
-      }
+      } | BargainAction
     ) => {
       // The Host may correct a pick that is already locked, or fill one in after time runs out.
       dispatchPlayerAction('LMS_MINIGAME_ACTION', teamId, {
@@ -6762,7 +6794,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
             if (
               next.round.lastMan.phase === 'PART1_MINIGAME' ||
               next.round.lastMan.phase === 'MINIGAME_RULES' ||
-              next.round.lastMan.phase === 'PART1_MINIGAME_POSTER'
+              next.round.lastMan.phase === 'PART1_MINIGAME_POSTER' ||
+              next.round.lastMan.phase === 'PART1_BARGAIN'
             ) {
               next.round.lastMan.phase = 'PART1_TRIVIA';
               next.round.lastMan.part1Round = Math.min(5, (next.round.lastMan.part1Round || 1) + 1);
@@ -6895,6 +6928,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         revealLastManPart1Trivia,
         autoResolveMiseryPull,
         enterLastManBlackMarket,
+        startLastManBargain,
+        closeLastManBargainStep,
         enterLastManMinigamePoster,
         enterLastManMinigameRules,
         enterLastManMinigame,

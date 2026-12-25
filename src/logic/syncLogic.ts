@@ -1044,6 +1044,7 @@ export function stripStaticDataForSync(state: KrampusGameState): CompactSyncStat
             ...(lms.dareTieBreakResults && Object.keys(lms.dareTieBreakResults).length
               ? { dareTieBreakResults: lms.dareTieBreakResults }
               : {}),
+            ...(lms.bargain ? { bargain: lms.bargain } : {}),
             ...(lms.amidakuji ? { amidakuji: packAmidakuji(lms.amidakuji) as unknown as typeof lms.amidakuji } : {}),
             ...(lms.part2RevealBreakdown?.length
               ? { part2RevealBreakdown: lms.part2RevealBreakdown }
