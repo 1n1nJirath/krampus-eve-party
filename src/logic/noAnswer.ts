@@ -1,4 +1,5 @@
 import type { KrampusGameState, TeamId } from '../types/game';
+import { takeCoins } from './money';
 
 /** Game 2: the first question left without an answer costs little, the third and later ones a lot. */
 const FINES = [100, 500, 1000] as const;
@@ -13,11 +14,11 @@ export function getNoAnswerFine(missed: number = 0): number {
   return FINES[Math.min(Math.max(0, missed), FINES.length - 1)];
 }
 
-/** Charges a gang for this question. Changes `state` in place. */
+/** Charges a gang for this question and returns the fine, even if it had less. Changes `state` in place. */
 export function chargeNoAnswer(state: Charged, tid: TeamId): number {
   const team = state.teams[tid];
   const fine = getNoAnswerFine(team.noAnswers);
-  team.coins -= fine;
+  takeCoins(team, fine);
   team.noAnswers = (team.noAnswers ?? 0) + 1;
   state.round.noAnswerFines = { ...state.round.noAnswerFines, [tid]: fine };
   return fine;

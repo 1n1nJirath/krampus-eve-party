@@ -1,3 +1,4 @@
+import { getChronoLoss, takeCoins } from './money';
 import {
   getActiveTeamIds,
   getChronoNetTraps,
@@ -1277,7 +1278,7 @@ export function resolveChronoTacticalPhase(next: KrampusGameState): {
 
     // 2. Event 2: MANDATORY_MAYHEM (had >= 3 traps before allocation and threw 0 traps -> -300 coins)
     if (activeEvent === 'MANDATORY_MAYHEM' && trapsBefore >= 3 && thrownSum === 0) {
-      next.teams[tid].coins -= 300;
+      takeCoins(next.teams[tid], 300);
       const msg = `🧨 ${next.teams[tid].name} มีกับดักตั้ง ${trapsBefore} ลูกแต่ไม่ยอมปาเลย ข้าริบ 300 ฿`;
       logs.push(msg);
       eventEffects.push({
@@ -1755,7 +1756,7 @@ export interface OfflineChronoTeamScore {
  * Pure per-chair accuracy formula for Game 2.3 (Chrono Musical Chairs):
  * - Exact match (`diff === 0`): `+1,000 ฿`
  * - Close (`1 <= diff <= 2`): `+400 ฿`
- * - Far (`diff >= 3`): `-Math.min(1000, diff * 100) ฿`
+ * - Far (`diff >= 3`): minus `getChronoLoss(diff)`
  */
 export function calculateSingleChronoChairDelta(
   year: number,
@@ -1768,7 +1769,7 @@ export function calculateSingleChronoChairDelta(
   if (diff <= 2) {
     return { diff, delta: 400, label: `✨ พลาดไป ${diff} ได้ 400 ฿` };
   }
-  const penalty = Math.min(1000, diff * 100);
+  const penalty = getChronoLoss(diff);
   return {
     diff,
     delta: -penalty,

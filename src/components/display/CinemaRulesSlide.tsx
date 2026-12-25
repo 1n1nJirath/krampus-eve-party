@@ -15,7 +15,7 @@ const YearStrip: React.FC = () => (
   <div className="cn-strip">
     {Array.from({ length: 9 }, (_, i) => {
       const miss = Math.abs(i - 4);
-      const money = [600, 300, 0, -300, -400][miss];
+      const money = [600, 300, 0, -150, -200][miss];
       return (
         <div key={i} className={money > 0 ? 'is-good' : money < 0 ? 'is-bad' : 'is-even'}>
           <i style={{ '--amount': Math.abs(money) } as React.CSSProperties}>
