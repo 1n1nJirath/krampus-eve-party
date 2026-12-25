@@ -9,7 +9,12 @@ import {
 } from '../types/game';
 import { getActiveTeamIds, TEAM_ORDER } from '../data/initialData';
 import { computeFinaleSharedRanking, getDisplayTeamLabel } from './adminFlowLogic';
-import { formatChronoRevealAnswer, getChronoBrutalEventMeta, getChronoShortUnit } from './chronoLogic';
+import {
+  describeGuessPay,
+  formatChronoRevealAnswer,
+  getChronoBrutalEventMeta,
+  getChronoShortUnit,
+} from './chronoLogic';
 import {
   ELF_BUDGET,
   ELF_START_PRICE,
@@ -298,6 +303,7 @@ function getCinemaStep(state: KrampusGameState): Step {
   const isTrap = sub === 'CHRONO_SUB2_TRAP';
   const isChairs = sub === 'CHRONO_SUB3_FAST_FINGER';
   const unit = getChronoShortUnit(round);
+  const guess = describeGuessPay(round);
   const pay = isChairs
     ? [
         'ตรงเป๊ะได้ 1,000 ฿',
@@ -305,9 +311,9 @@ function getCinemaStep(state: KrampusGameState): Step {
         `พลาด 3 ขึ้นไป เสีย${unit}ละ 50 ฿ มากสุด 300 ฿ เงินไม่ติดลบ`,
       ]
     : [
-        `ตรงเป๊ะได้ 600 ฿ พลาด 1 ${unit} ได้ 300 ฿`,
-        `พลาด 3 ขึ้นไป เสีย${unit}ละ 50 ฿ มากสุด 300 ฿ เงินไม่ติดลบ`,
-        ...(isTrap ? ['โดนกับดักแล้วยังแม่น ได้ 2 เท่า'] : []),
+        `ข้อนี้ตรงเป๊ะได้ 600 ฿ ${guess.near}`,
+        `${guess.far} ${guess.more} เงินไม่ติดลบ`,
+        ...(isTrap ? ['โดนกับดักแล้วยังตรงเป๊ะหรือพลาดแค่ 1 ได้ 2 เท่า'] : []),
       ];
   if (phase === 'ANSWERING' || phase === 'QUESTION_PREVIEW' || phase === 'CHOICES_REVEALED') {
     pay.push(

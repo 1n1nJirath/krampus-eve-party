@@ -101,7 +101,7 @@ import { useDoorKnock, useHeldValue } from '../utils/useDoorKnock';
 import { useJourney } from '../utils/useJourney';
 import { JourneyPhone } from '../components/play/JourneyPhone';
 import { ChairPlan } from '../components/play/ChairPlan';
-import { GuessReel, Loot, TrapSeats } from '../components/play/cinemaPhone';
+import { GuessPay, GuessReel, Loot, TrapSeats } from '../components/play/cinemaPhone';
 import { AnswerTags, CrewCards, GiftShelf, LeverArt } from '../components/play/factoryPhone';
 import { ChaseStrip, CupTable, PotArt, RopeBoard, TwoSides } from '../components/play/gallowsPhone';
 import { getTeamCharSrc } from '../utils/teamCharacter';
@@ -2586,6 +2586,7 @@ export const TeamController: React.FC = () => {
                     </div>
                   )}
 
+                  <GuessPay round={round} />
                   <GuessReel
                     value={clampedSliderYear}
                     min={sliderMin}

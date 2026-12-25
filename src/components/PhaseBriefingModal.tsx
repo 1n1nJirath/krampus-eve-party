@@ -91,14 +91,14 @@ export const SLIDE_SPECS: Record<
     krampusQuote: 'จำได้ไหมว่าเรื่องนี้เกิดปีไหน~',
     bullets: [
       'อ่านโจทย์บนจอหนัง แล้วเลือกคำตอบในมือถือ',
-      'สมมติเรื่องนี้เกิดปี 2012 ยิ่งเดาใกล้ ยิ่งได้เยอะ',
-      `พลาดตั้งแต่ 3 ปีขึ้นไป ข้าริบปีละ 50 ฿ แต่ไม่เกิน 300 ฿\n${NO_ANSWER_RULE}`,
+      'สมมติคำตอบคือ 2012 พลาดไม่เกิน 5 ปี ได้ 300 ฿\nแต่ละข้อระยะไม่เท่ากัน ดูบนจอก่อนตอบล่ะ',
+      `เกินระยะไปแล้ว ยิ่งไกล ข้ายิ่งริบเพิ่มทีละ 50 ฿\n${NO_ANSWER_RULE}`,
     ],
     bottomStrip: [
       { label: 'ตรงเป๊ะ', value: 'ได้ 600 ฿', tone: 'gold' },
-      { label: 'พลาด 1 ปี', value: 'ได้ 300 ฿', tone: 'emerald' },
-      { label: 'พลาด 2 ปี', value: 'เสมอตัว', tone: 'gold' },
-      { label: 'พลาด 3 ปีขึ้นไป', value: 'เสียปีละ 50 ฿', tone: 'crimson' },
+      { label: 'พลาดไม่เกินระยะ', value: 'ได้ 300 ฿', tone: 'emerald' },
+      { label: 'เกินระยะ', value: 'เสียเพิ่มทีละ 50 ฿', tone: 'crimson' },
+      { label: 'เสียมากสุด', value: 'ข้อละ 300 ฿', tone: 'crimson' },
     ],
   },
   'TIMEJINX:CHRONO_SUB2_TRAP': {
@@ -113,9 +113,9 @@ export const SLIDE_SPECS: Record<
     ],
     bottomStrip: [
       { label: 'ตรงเป๊ะ', value: 'ได้ 600 ฿', tone: 'gold' },
-      { label: 'พลาด 1', value: 'ได้ 300 ฿', tone: 'emerald' },
+      { label: 'พลาดไม่เกินระยะ', value: 'ได้ 300 ฿', tone: 'emerald' },
       { label: 'โดนกับดักแล้วยังแม่น', value: 'ได้ 2 เท่า', tone: 'gold' },
-      { label: 'พลาด 3 ขึ้นไป', value: 'เสียหน่วยละ 50 ฿', tone: 'crimson' },
+      { label: 'เกินระยะ', value: 'เสีย 50 ถึง 300 ฿', tone: 'crimson' },
     ],
   },
   'TIMEJINX:CHRONO_SUB3_FAST_FINGER': {

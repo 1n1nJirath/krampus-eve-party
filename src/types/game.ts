@@ -572,6 +572,10 @@ export interface RoundConfig {
   unitLabel?: string;       // e.g., 'ปี', 'ร้อยล้านเครื่อง', 'สถานี', 'สาขา'
   yearMin?: number;         // Min bound for slider / board
   yearMax?: number;         // Max bound for slider / board
+  /** 2.1 and 2.2: how far off a guess may be and still earn. Default 5. */
+  nearMiss?: number;
+  /** 2.1 and 2.2: past that, every this many units cost one more step. Default 1. */
+  lossEvery?: number;
   chronoSubRound?: ChronoSubRound;
   chronoPhase?: Chrono22Phase;
   chronoTrapsPlaced?: Partial<Record<TeamId, Partial<Record<TeamId, number>>>>;
@@ -743,6 +747,8 @@ export interface QuestionPreset {
   unitLabel?: string;
   yearMin?: number;
   yearMax?: number;
+  nearMiss?: number;
+  lossEvery?: number;
   chronoSubRound?: ChronoSubRound;
   yearPenaltyPerDiff?: number;
   yearFastestBonus?: number;

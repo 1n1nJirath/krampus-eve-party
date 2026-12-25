@@ -1,7 +1,8 @@
 import React from 'react';
-import type { Team, TeamId } from '../../types/game';
+import type { RoundConfig, Team, TeamId } from '../../types/game';
 import { TEAM_ORDER } from '../../data/initialData';
 import { getDisplayTeamLabel } from '../../logic/adminFlowLogic';
+import { describeGuessPay } from '../../logic/chronoLogic';
 import { Bomb, CinemaSeat, Shield } from '../display/cinemaArt';
 import { getTeamCharSrc } from '../../utils/teamCharacter';
 
@@ -50,6 +51,18 @@ export const GuessReel: React.FC<{
         <span>{format(min)}</span>
         <span>{format(max)}</span>
       </div>
+    </div>
+  );
+};
+
+/** What this question pays and takes. */
+export const GuessPay: React.FC<{ round: RoundConfig }> = ({ round }) => {
+  const pay = describeGuessPay(round);
+  return (
+    <div className="cp-pay">
+      <b>{pay.near}</b>
+      <span>{pay.far}</span>
+      <span>{pay.more}</span>
     </div>
   );
 };

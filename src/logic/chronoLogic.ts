@@ -1,4 +1,4 @@
-import { getChronoLoss, takeCoins } from './money';
+import { getChronoLoss, getGuessRule, takeCoins } from './money';
 import {
   getActiveTeamIds,
   getChronoNetTraps,
@@ -115,6 +115,17 @@ export function getChronoShortUnit(
   round: Pick<RoundConfig, 'answerType' | 'unitLabel' | 'yearUnit' | 'targetYear' | 'questionText' | 'title'>
 ): string {
   return resolveChronoUnitMeta(round).shortUnit;
+}
+
+/** What a near miss earns and a far one costs in 2.1 and 2.2. Every question has its own distance. */
+export function describeGuessPay(round: RoundConfig): { near: string; far: string; more: string } {
+  const { nearMiss, lossEvery } = getGuessRule(round);
+  const unit = getChronoShortUnit(round);
+  return {
+    near: `พลาดไม่เกิน ${nearMiss} ${unit} ได้ 300 ฿`,
+    far: `พลาดตั้งแต่ ${nearMiss + 1} เสีย 50 ฿`,
+    more: `เพิ่มทีละ 50 ฿ ทุก ${lossEvery} ${unit} ไม่เกิน 300 ฿`,
+  };
 }
 
 // ============================================================================

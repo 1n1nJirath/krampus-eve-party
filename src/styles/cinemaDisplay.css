@@ -72,6 +72,7 @@
 .cn-marquee::after { bottom: calc(var(--u) * 0.25); }
 .cn-kicker { display: flex; gap: calc(var(--u) * 1.6); font-size: calc(var(--u) * 2.3); line-height: 1.3; color: var(--gold); }
 .cn-rule { display: flex; align-items: center; gap: calc(var(--u) * 2.2); font-size: calc(var(--u) * 1.75); line-height: 1.35; white-space: nowrap; }
+.cn-rule:has(mark) { gap: calc(var(--u) * 1.3); font-size: calc(var(--u) * 1.6); }
 .cn-rule mark { padding: 0 calc(var(--u) * 0.9); color: #fff3dc; background: var(--red); border-radius: calc(var(--u) * 0.25); }
 .cn-rule h1 { font-size: calc(var(--u) * 2.9); line-height: 1.2; }
 .cn-clock {
@@ -284,7 +285,7 @@
 .cn-title-card { position: absolute; left: calc(var(--u) * 52); top: calc(var(--u) * 2.4); width: calc(var(--u) * 46); min-height: calc(var(--u) * 33); padding: calc(var(--u) * 3) calc(var(--u) * 2.4); display: flex; align-items: center; background: #0c0a09; box-shadow: inset 0 0 0 calc(var(--u) * 0.7) #0c0a09, inset 0 0 0 calc(var(--u) * 0.9) #e9dfc9, inset 0 0 0 calc(var(--u) * 1.3) #0c0a09, inset 0 0 0 calc(var(--u) * 1.4) #857c69, 0 calc(var(--u) * 0.6) calc(var(--u) * 1.4) rgba(0, 0, 0, 0.6); }
 .cn-title-card ul { display: grid; gap: calc(var(--u) * 2); }
 .cn-title-card li { display: flex; gap: calc(var(--u) * 0.8); font-size: calc(var(--u) * 1.66); line-height: 1.5; white-space: pre-line; text-wrap: pretty; }
-.cn-title-card ul.is-short li { font-size: calc(var(--u) * 2.05); }
+.cn-title-card ul.is-short li { font-size: calc(var(--u) * 1.8); }
 .cn-title-card svg { flex: none; width: calc(var(--u) * 2.4); height: calc(var(--u) * 2.4); margin-top: calc(var(--u) * 0.2); }
 .cn-quote { position: absolute; right: calc(var(--u) * 17); bottom: calc(var(--u) * 7.5); width: calc(var(--u) * 28); text-align: right; text-wrap: balance; font-size: calc(var(--u) * 2.1); line-height: 1.35; color: #ffe07a; transform: rotate(-2deg); }
 .cn-rules-host { position: absolute; right: calc(var(--u) * 2.4); bottom: calc(var(--u) * 0.8); height: calc(var(--u) * 17); filter: drop-shadow(0 calc(var(--u) * 0.5) calc(var(--u) * 0.8) rgba(0, 0, 0, 0.8)); }
@@ -294,13 +295,15 @@
 .cn-rules .cn-effects strong { font-size: calc(var(--u) * 1.7); white-space: nowrap; }
 .cn-rules .cn-effects span { font-size: calc(var(--u) * 1.75); text-wrap: balance; }
 .cn-rules .cn-effects li { padding-block: calc(var(--u) * 1.2); }
-.cn-strip { width: 100%; height: 100%; display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: calc(var(--u) * 0.3); --baht: calc(var(--u) * 0.0125); }
+.cn-strip { width: 100%; height: 100%; display: grid; grid-template-columns: repeat(17, minmax(0, 1fr)); gap: calc(var(--u) * 0.2); --baht: calc(var(--u) * 0.0125); }
+.cn-strip { position: relative; }
+.cn-strip::before { content: ''; position: absolute; inset: calc(var(--u) * 10) 0 auto; height: calc(var(--u) * 2.6); background: #100c0a; }
 .cn-strip > div { position: relative; }
-.cn-strip b { position: absolute; inset: calc(var(--u) * 10) 0 auto; font-size: calc(var(--u) * 1.75); line-height: calc(var(--u) * 2.6); color: var(--cream); background: #100c0a; }
-.cn-strip i { position: absolute; inset-inline: 0; height: calc(var(--baht) * var(--amount)); font-style: normal; font-size: calc(var(--u) * 1.5); line-height: calc(var(--u) * 1.7); white-space: pre; }
-.cn-strip .is-even i { font-size: calc(var(--u) * 1.25); }
-.cn-strip .is-good i, .cn-strip .is-even i { bottom: calc(100% - var(--u) * 10); background: #d9a020; }
-.cn-strip .is-good span, .cn-strip .is-even span { position: absolute; inset: auto 0 100%; }
+.cn-strip b { position: absolute; inset: calc(var(--u) * 10) 0 auto; display: flex; justify-content: center; font-size: calc(var(--u) * 1.75); line-height: calc(var(--u) * 2.6); color: var(--cream); }
+.cn-strip em { position: absolute; inset: calc(var(--u) * 17) 0 auto; display: flex; justify-content: center; font-style: normal; font-size: calc(var(--u) * 1.75); color: var(--red); }
+.cn-strip i { position: absolute; inset-inline: 0; height: calc(var(--baht) * var(--amount)); font-style: normal; font-size: calc(var(--u) * 1.4); line-height: calc(var(--u) * 1.7); white-space: nowrap; }
+.cn-strip .is-good i { bottom: calc(100% - var(--u) * 10); background: #d9a020; }
+.cn-strip .is-good span { position: absolute; inset: auto 0 100%; }
 .cn-strip .is-bad i { top: calc(var(--u) * 12.6); background: var(--red); }
 .cn-strip .is-bad span { position: absolute; inset: 100% 0 auto; color: var(--red); }
 .cn-demo-chairs { width: 100%; display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: calc(var(--u) * 0.2); align-items: end; }
