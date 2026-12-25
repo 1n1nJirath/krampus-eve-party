@@ -389,7 +389,7 @@
 .gl-shackle { fill: none; stroke: #8b8078; stroke-width: 0.9; animation: gl-dim 0.15s both; }
 .gl-chains .is-tight { animation: gl-rattle 0.09s linear 8 alternate; }
 @keyframes gl-rattle { from { transform: translateY(-0.35px); } to { transform: translateY(0.35px); } }
-.gl-taken { position: absolute; z-index: 5; left: calc(var(--x) * var(--u)); top: calc(var(--u) * 36.5); padding: 0 calc(var(--u) * 1.8); font-size: calc(var(--u) * 5.4); line-height: 1.35; white-space: nowrap; color: #ffe6b0; background: #a3141f; border: calc(var(--u) * 0.4) solid #ffcb57; transform: translateX(-50%) rotate(-7deg); animation: gl-slam 0.38s cubic-bezier(0.5, 0, 0.7, 1); }
+.gl-taken { position: absolute; z-index: 5; left: calc(var(--x) * var(--u)); top: calc(var(--u) * 39); padding: 0 calc(var(--u) * 1.8); font-size: calc(var(--u) * 4.6); line-height: 1.35; white-space: nowrap; color: #ffe6b0; background: #a3141f; border: calc(var(--u) * 0.4) solid #ffcb57; transform: translateX(-50%) rotate(-7deg); animation: gl-slam 0.38s cubic-bezier(0.5, 0, 0.7, 1); }
 @keyframes gl-slam { from { transform: translateX(-50%) rotate(-7deg) scale(4); opacity: 0; } 80% { transform: translateX(-50%) rotate(-7deg) scale(0.92); } }
 .gl-gold { position: absolute; z-index: 4; left: calc(var(--u) * 20); top: calc(var(--u) * 24); }
 .gl-gold i { position: absolute; width: calc(var(--u) * 2); height: calc(var(--u) * 2); border-radius: 50%; background: radial-gradient(circle at 40% 35%, #ffe9a0, #f2b933 55%, #a8700f); border: calc(var(--u) * 0.18) solid #5a3606; animation: gl-pay 0.7s linear both; }

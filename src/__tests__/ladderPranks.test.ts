@@ -33,6 +33,11 @@ const start = () => {
   state.round.lastMan.teamStates.team1.inKillingFloor = true;
   return enterGame4AutoMinigame(state, T0).round;
 };
+/** On about one board in a thousand no hole can go anywhere, so these boards are always the same. */
+const seeded = (seed: number) => () => {
+  seed = (seed * 16807) % 2147483647;
+  return seed / 2147483647;
+};
 /** ms after which `seconds` are left on the clock. */
 const at = (seconds: number) => T0 + (90 - seconds) * 1000;
 
@@ -53,9 +58,10 @@ describe('Krampus changes the ghost ladder', () => {
   });
 
   it('drags one hole to a free place, and some ropes lead elsewhere', () => {
+    const rng = seeded(7);
     for (let i = 0; i < 25; i++) {
-      const board = generateAmidakujiState();
-      const holes = dragHole(board);
+      const board = generateAmidakujiState(rng);
+      const holes = dragHole(board, rng);
       const moved = holes.filter((h) => !board.holes.includes(h));
       expect(moved).toHaveLength(1);
       expect(

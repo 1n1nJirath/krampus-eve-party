@@ -116,7 +116,7 @@ export const LadderBargainStage: React.FC<Props> = ({ bargain, show, teams }) =>
         ? 'ขอไปเท่าไหร่ ให้มาเท่าไหร่ เปิดดูกัน~'
         : step === 'GIVE'
           ? `${label(safe[0])} ต้องให้ถึงที่ขอทุกแก๊ง ไม่งั้นโดนลากลงลาน`
-          : 'แอบเขียนขอเงินได้ไม่เกินครึ่งที่มี ข้าให้สูงสุด 1,000 ฿',
+          : `แอบเขียนขอเงิน ${label(safe[0])} ได้ไม่เกินครึ่งที่มี สูงสุด 1,000 ฿`,
     },
   }[kind];
 
@@ -131,6 +131,7 @@ export const LadderBargainStage: React.FC<Props> = ({ bargain, show, teams }) =>
         );
       }
       if (kind === 'BEG' && step === 'GIVE') return <b>กำลังนับเงิน...</b>;
+      if (dragger(tid)) return <b className="is-steal">โดนลาก!</b>;
       return <b className="is-trembling">{isDone ? 'ลุ้นอยู่...' : 'เสียว ๆ อยู่...'}</b>;
     }
     if (kind === 'BRIBE') {

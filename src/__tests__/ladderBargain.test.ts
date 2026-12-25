@@ -1,5 +1,11 @@
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { LadderBargainStage } from '../components/display/LadderBargainStage';
+import { BargainPhone } from '../components/play/BargainPhone';
 import { INITIAL_GAME_STATE, createInitialLastManState } from '../data/initialData';
+import { getBgmCue } from '../logic/bgmCues';
+import { getBargainShow, getGallowsShow } from '../logic/gallowsShow';
 import { enterGame4AutoMinigame, enterGame4MinigamePoster } from '../logic/game4';
 import {
   BARGAIN_SECONDS,
@@ -10,6 +16,9 @@ import {
   getNextBargain,
   startLadderBargain,
 } from '../logic/ladderBargain';
+import { getMcCue } from '../logic/mcCues';
+import { getPhoneCue } from '../logic/phoneCueLogic';
+import { getScreenSounds } from '../logic/screenSounds';
 import { sanitizeGameState } from '../logic/sanitizeState';
 import { applyPlayerAction, rehydrateStateFromLocal, stripStaticDataForSync } from '../logic/syncLogic';
 import type { KrampusGameState, TeamId } from '../types/game';
@@ -231,5 +240,56 @@ describe('the bargain on its way through the game', () => {
     expect(onFloor(ladder)).toHaveLength(4);
     expect(ladder.round.lastMan!.bargain).toBeNull();
     expect(ladder.round.lastMan!.amidakuji).toBeDefined();
+  });
+});
+
+describe('what everybody sees of the bargain', () => {
+  const bribed = (answer: 'TAKE' | 'REFUSE') => {
+    const state = startLadderBargain(revealed(['team1']), T0);
+    applyBargainAction(state, 'team1', { subType: 'BARGAIN_ANSWER', answer }, T0 + 1000);
+    return state;
+  };
+  const html = (node: React.ReactElement) => renderToStaticMarkup(node);
+
+  it('says on the big screen that the money was taken, even when it was not', () => {
+    const [taken, refused] = (['TAKE', 'REFUSE'] as const).map((answer) => {
+      const { round, teams } = bribed(answer);
+      return html(
+        createElement(LadderBargainStage, { bargain: round.lastMan!.bargain!, show: getBargainShow(round), teams })
+      );
+    });
+    expect(refused).toBe(taken);
+    const before = startLadderBargain(revealed(['team1']), T0);
+    expect(getScreenSounds(before, bribed('TAKE'))).toEqual(getScreenSounds(before, bribed('REFUSE')));
+    expect(refused).toContain('รับ 2,000 ฿ แล้วลากทุกคนมาด้วย');
+  });
+
+  it('tells the truth only to the gang itself, the GM and the MC', () => {
+    const state = bribed('REFUSE');
+    const phone = (teamId: TeamId) =>
+      html(
+        createElement(BargainPhone, {
+          bargain: bargainOf(state), teams: state.teams, teamId, isBusy: false, isShowRunning: false, onAct: () => {},
+        })
+      );
+    expect(phone('team1')).toContain('ไม่รับเหรอ');
+    expect(phone('team2')).toContain('รับเงินข้าไป 2,000 ฿');
+    expect(getMcCue(state).stress.join()).toContain('ไม่ได้รับเงิน');
+  });
+
+  it('keeps the GM and the music waiting until the big screen has told it', () => {
+    const { round } = bribed('TAKE');
+    const show = getBargainShow(round)!;
+    expect(getGallowsShow(round)?.resultMs).toBe(show.resultMs);
+    expect(getBgmCue(bribed('TAKE'), false, true).track).toBe('bargain-tense');
+    expect(getBgmCue(bribed('TAKE'), false).track).toBe('bargain-show');
+    expect(getBgmCue(startLadderBargain(revealed(['team1']), T0), false).track).toBe('bargain-tense');
+  });
+
+  it('buzzes the phones that have to decide, and no others', () => {
+    const before = revealed(['team1', 'team2']);
+    const after = startLadderBargain(before, T0);
+    expect(getPhoneCue(before, after, 'team1')).toBe('your-turn');
+    expect(getPhoneCue(before, after, 'team3')).toBeNull();
   });
 });

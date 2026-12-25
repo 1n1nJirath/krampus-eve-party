@@ -189,6 +189,8 @@ export function getScreenSounds(prev: KrampusGameState, next: KrampusGameState):
   } else if (isReveal && flavour !== 'doors' && flavour !== 'stairs') {
     // Somebody was right, or Krampus laughs at everybody
     sounds.push({ name: `${earned ? 'win' : 'lose'}-${flavour}`, delayMs: AFTER_REVEAL_MS });
+  } else if (phaseB === 'PART1_BARGAIN') {
+    // The sound of money would tell whether a gang really took it
   } else if (!judged && !next.showLeaderboardOverlay && !hasOwnReveal) {
     if (earned) {
       sounds.push({ name: 'coin-up', delayMs });
