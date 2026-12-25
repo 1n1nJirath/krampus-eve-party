@@ -28,7 +28,7 @@ import { MC_MINIGAMES } from '../../logic/mcCues';
 import { getKnocks } from '../../logic/mansionDoor';
 import { getStairsClimbers, getStairsPranks, getWaitingPullers } from '../../logic/stairsPranks';
 import { getCardHolders } from '../../logic/cardHolders';
-import { getToyFactoryTimerStage } from '../../logic/toyFactoryLogic';
+import { getSilentPranksters, getToyFactoryTimerStage } from '../../logic/toyFactoryLogic';
 import { GameStage } from '../../types/game';
 import { useDoorKnock } from '../../utils/useDoorKnock';
 import { useCinemaShow } from '../../utils/useCinemaShow';
@@ -428,6 +428,10 @@ export function useNextStep(report: (lines: string[]) => void): NextStep {
     const holdingId = tf.pairings[tf.roundIndex - 1]?.holdingTeamId;
     const missing = holdingId ? getCardHolders(state, holdingId).missing : 0;
     const short = missing ? `คนถือการ์ดยังขาด ${missing} คน กดอีกครั้งเพื่อไปต่อ` : null;
+    const pranksters = getSilentPranksters(state);
+    const silent = pranksters.length
+      ? `${pranksters.map((tid) => getDisplayTeamLabel(teams[tid])).join(' ')} ยังไม่ส่งลำดับ จะโดนปรับ กดอีกครั้งเพื่อไปตรวจ`
+      : null;
     if (round.briefingOpen) return { path, at: 0, ...closeRules };
     switch (tf.phase) {
       case 'ROLE_ANNOUNCE':
@@ -450,7 +454,7 @@ export function useNextStep(report: (lines: string[]) => void): NextStep {
               label: `เริ่มจับเวลาเรียง ${sorting} วินาที`,
               run: game.beginToyFactoryActionTimer,
             }
-          : { path, at: 4, label: 'ไปตรวจคำตอบ', run: game.enterToyFactoryRevealPhase, warning: running };
+          : { path, at: 4, label: 'ไปตรวจคำตอบ', run: game.enterToyFactoryRevealPhase, warning: silent ?? running };
       case 'REVEAL_JUDGE': {
         const left = tf.revealSlots.filter((s) => !s.verdict).length;
         return {
@@ -544,15 +548,7 @@ export function useNextStep(report: (lines: string[]) => void): NextStep {
           path,
           at: 0,
           label: 'เปิดคำถามบนจอ',
-          run: () =>
-            updateRoundConfig({
-              status: 'IDLE',
-              questionPreviewOpen: true,
-              isTimerRunning: false,
-              timerStartedAt: null,
-              timerEndAt: null,
-              lastMan: { ...lms, phase: 'PART1_TRIVIA' },
-            }),
+          run: () => game.prepareLastManPart1Round(),
         };
     }
   };
@@ -564,10 +560,10 @@ export function useNextStep(report: (lines: string[]) => void): NextStep {
     if (round.briefingOpen) return { path, at: 0, ...closeRules };
     switch (phase) {
       case 'PART2_STAIRCASE_PREVIEW':
-        return { path, at: 1, label: 'เปิดคำถาม เริ่มจับเวลา', run: game.openLastManPart2Question };
+        return { path, at: 1, label: 'เปิดคำถามบนจอ', run: game.previewLastManPart2Question };
       case 'PART2_QUESTION':
         if (round.status === 'IDLE') {
-          return { path, at: 2, label: 'เปิดคำถาม เริ่มจับเวลา', run: game.openLastManPart2Question };
+          return { path, at: 2, label: 'เปิดตัวเลือก เริ่มจับเวลา', run: game.openLastManPart2Question };
         }
         return {
           path,

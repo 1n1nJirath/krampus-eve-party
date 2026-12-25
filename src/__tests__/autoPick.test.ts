@@ -45,6 +45,7 @@ describe('Krampus chooses when time is up', () => {
       const door = waiting.round.autoPick!.picks.team1;
       expect(waiting.round.autoPick).toEqual({
         kind: 'DOOR',
+        fine: 300,
         picks: { team1: door },
         showAt: NOW + TIME_UP_SHOW_MS,
         applyAt: NOW + TIME_UP_SHOW_MS + AUTO_PICK_MS,

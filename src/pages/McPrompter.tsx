@@ -58,7 +58,7 @@ function getQuestion(state: KrampusGameState): { text: string; lines: string[]; 
       };
     }
     const isStairsReveal = lms?.phase === 'PART2_REVEAL';
-    if (lms && (isStairsReveal || (lms.phase === 'PART2_QUESTION' && round.status !== 'IDLE'))) {
+    if (lms && (isStairsReveal || lms.phase === 'PART2_QUESTION')) {
       const q = getPart2QuestionByIndex(
         state.lastManPart2Questions,
         lms.part2QuestionIndex,
@@ -66,7 +66,7 @@ function getQuestion(state: KrampusGameState): { text: string; lines: string[]; 
       );
       return {
         text: q.questionText,
-        lines: getPart2Statements(q).map(
+        lines: (round.status === 'IDLE' ? [] : getPart2Statements(q)).map(
           (s, i) =>
             `${'ABC'[i]} ${s.text}${isStairsReveal ? (s.isTrue ? ' (จริง)' : ' (ไม่จริง)') : ''}`
         ),

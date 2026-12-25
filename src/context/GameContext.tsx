@@ -1,7 +1,7 @@
 import { withGmNote } from '../logic/gmNote';
 import { trackMapStop } from '../logic/journey';
 import { takeCoins } from '../logic/money';
-import { chargeNoAnswer } from '../logic/noAnswer';
+import { chargeNoAnswer, trackNoAnswers } from '../logic/noAnswer';
 import { ELF_AUCTION_LABEL, FINALE, ROOM4, getRoom3Label, getRoom4Label, getStairsQuestionLabel } from '../logic/stageNames';
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createClient, RealtimeChannel } from '@supabase/supabase-js';
@@ -209,6 +209,7 @@ import {
   enterGame4MinigamePoster,
   enterGame4MinigameRules,
   enterGame4Part2StaircasePreview,
+  showStairsQuestion,
   generateHiddenStatementsMap,
   getDeathDiceReadiness,
   getCoinsTradedForSteps,
@@ -1091,6 +1092,7 @@ interface GameContextValue {
   triggerLastManFreezeWarning: () => void;
   startLastManPart2Escape: () => void;
   openLastManPart2StaircasePreview: () => void;
+  previewLastManPart2Question: () => void;
   openLastManPart2Question: () => void;
   revealLastManPart2Question: () => void;
   nextLastManPart2Question: () => void;
@@ -1700,7 +1702,10 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
           prev,
           trackElfPowers(
             prev,
-            trackExtraTimeWindow(prev, ensurePollMineTurnOrder(sanitizeGameState(rawNext)), now)
+            trackNoAnswers(
+              prev,
+              trackExtraTimeWindow(prev, ensurePollMineTurnOrder(sanitizeGameState(rawNext)), now)
+            )
           )
         ),
         now
@@ -4148,6 +4153,10 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
       }
 
+      for (const [tid, fine] of Object.entries(next.round.noAnswerFines ?? {})) {
+        reason += ` • ${nameOf(tid as TeamId)} (แก๊งแกล้งไม่ส่งลำดับ) -${fine} ฿`;
+      }
+
       const tx: CoinTransaction = {
         id: `tx-tf-${Date.now()}`,
         timestamp: Date.now(),
@@ -5785,50 +5794,19 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     });
   }, [commitState, getAuthoritativeNow]);
 
+  /** Puts a question on every screen without its statements; those come when the clock starts. */
+  const previewLastManPart2Question = useCallback(() => {
+    if (!acquireActionLock('host:previewLastManPart2Question', 450)) return;
+    const now = getAuthoritativeNow();
+    commitState((prev) => showStairsQuestion(prev, prev.round.lastMan?.part2QuestionIndex ?? 0, now));
+  }, [commitState, getAuthoritativeNow]);
+
   const nextLastManPart2Question = useCallback(() => {
     if (!acquireActionLock('host:nextLastManPart2Question', 500)) return;
     const now = getAuthoritativeNow();
     commitState((prev) => {
-      const next = structuredClone(prev);
-      const lms = next.round.lastMan;
-      if (!lms) return prev;
-      const p2List =
-        next.lastManPart2Questions ||
-        getQuestionsForMode(next.gameMode || 'live').lastManPart2Questions;
-      if (!lms.part2QuestionOrder || lms.part2QuestionOrder.length === 0) {
-        lms.part2QuestionOrder = buildBalancedPart2QuestionDeck(p2List);
-      }
-      const deckLen = Math.max(1, lms.part2QuestionOrder.length || p2List.length);
-      let nextIdx = (lms.part2QuestionIndex ?? 0) + 1;
-      if (nextIdx >= deckLen) {
-        // Completed a full balanced cycle -> reshuffle a fresh balanced deck
-        lms.part2QuestionOrder = buildBalancedPart2QuestionDeck(p2List);
-        nextIdx = 0;
-      }
-      const q = getPart2QuestionByIndex(p2List, nextIdx, lms.part2QuestionOrder);
-      lms.part2QuestionIndex = nextIdx;
-      lms.phase = 'PART2_QUESTION';
-      lms.part2RevealBreakdown = [];
-      lms.part2PossessionPairs = [];
-      lms.part2CollapsedCaughtTeams = [];
-      lms.part2HiddenStatementByTeam = generateHiddenStatementsMap();
-      next.submissions = {};
-      const durSec = q.durationSeconds || 90;
-      next.round = {
-        ...next.round,
-        id: `lms-p2-q${nextIdx}-${now}`,
-        title: getStairsQuestionLabel(nextIdx + 1),
-        subtitle: (q.clueText || '').replace(/^(?:💡\s*)?(?:คำใบ้|เบาะแส)\s*[:：]\s*/i, '').trim() || 'ข้อไหนจริง แตะเลย',
-        questionText: q.questionText,
-        choiceCount: 3,
-        durationSeconds: durSec,
-        isTimerRunning: false,
-        timerStartedAt: null,
-        timerEndAt: null,
-        timerRemainingMs: durSec * 1000,
-        status: 'IDLE',
-        rewardsApplied: false,
-      };
+      const next = showStairsQuestion(prev, (prev.round.lastMan?.part2QuestionIndex ?? 0) + 1, now);
+      if (next.round.lastMan) next.round.lastMan.part2HiddenStatementByTeam = generateHiddenStatementsMap();
       return next;
     });
   }, [commitState, getAuthoritativeNow]);
@@ -6981,6 +6959,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         triggerLastManFreezeWarning,
         startLastManPart2Escape,
         openLastManPart2StaircasePreview,
+        previewLastManPart2Question,
         openLastManPart2Question,
         revealLastManPart2Question,
         nextLastManPart2Question,

@@ -505,7 +505,7 @@ export interface Team {
   toyFactoryCurse?: boolean; // Curse from Game 3: -1 heart in Game 4
   elf?: ElfId;               // Sub-GM won in the auction before the castle
   elfUsedIn?: ElfGame[];     // Games in which the elf already gave its one-time help
-  noAnswers?: number;        // Questions of game 2 left without an answer so far; each one costs more
+  noAnswers?: number;        // Times the gang left something blank in this game; each one costs more
 }
 
 /** The four Sub-GMs that teams bid for: ไอ๊, ออมสิน, เรน, โต้. */
@@ -570,6 +570,8 @@ export interface AutoPick {
   kind: 'DOOR' | 'BOX' | 'CUP' | 'ROPE';
   /** A door letter, or the number of a box, cup or rope */
   picks: Partial<Record<TeamId, string>>;
+  /** What the silence costs the gang */
+  fine?: number;
   /** The time-up smash is over, and the page that tells the choice shows */
   showAt: number;
   /** The choice counts, and the game goes on */

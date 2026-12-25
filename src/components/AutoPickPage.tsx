@@ -100,7 +100,10 @@ export const AutoPickPage: React.FC<{ on: 'screen' | 'phone'; teamId?: TeamId | 
               </li>
             ))}
           </ul>
-          <p className="ap-line">{line}</p>
+          <p className="ap-line">
+            {line}
+            {autoPick.fine && <b> ริบ {autoPick.fine.toLocaleString()} ฿ ด้วย!</b>}
+          </p>
         </div>
       </div>
     </div>

@@ -343,6 +343,7 @@ function getDoorsStep(state: KrampusGameState): Step {
           'ไฟหมดต้องจ่าย 500 ฿ แลกไฟ 2 ดวง',
           'ทั้ง 1.1 และ 1.2 เดิมพัน 2 เท่าได้แก๊งละครั้งเดียว ถูกได้ 400 ฿ พลาดเสียไฟ 2 ดวง',
         ];
+  stress.push('ไม่เลือกจนหมดเวลา ครั้งแรกเสีย 300 ฿ ครั้งที่สอง 600 ฿ ครั้งที่สามขึ้นไป 1,000 ฿');
   stress.push(`แก๊งที่รอ ทายในมือถือว่ารอดหรือพลาด ถูกได้ ${DOOR_BET_REWARD} ฿ ผิดไม่เสีย`);
   if (round.pollMineTurnPhase === 'GAME1_SUMMARY') {
     return {
@@ -569,6 +570,7 @@ function getFactoryStep(state: KrampusGameState): Step {
   const pay = [
     `${sorting} มี 600 ฿ ผิดช่องละ 50 ฿ ถูกหมดได้ 800 ฿`,
     `${holding} ได้ 300 ฿ ถ้าผิดไม่เกิน 2 ช่อง ผิดเกิน 3 ช่องโดนสาป`,
+    'แก๊งแกล้งต้องส่งลำดับในมือถือ ไม่ส่งครั้งแรกเสีย 300 ฿ ครั้งที่สอง 600 ฿ ครั้งที่สามขึ้นไป 1,000 ฿',
   ];
   switch (tf.phase) {
     case 'ROLE_ANNOUNCE':
@@ -756,9 +758,9 @@ function getStairsStep(state: KrampusGameState): Step {
     case 'PART2_QUESTION':
       if (round.status === 'IDLE') {
         return {
-          now: 'เกริ่นเข้าข้อต่อไป โจทย์ยังไม่ขึ้นจอ',
-          stress: ['พอโจทย์ขึ้น จะจับเวลาทันที'],
-          next: 'เปิดโจทย์ แล้วเริ่มจับเวลา',
+          now: 'อ่านคำถามให้ทุกแก๊งฟัง ตัวเลือกยังไม่ขึ้น',
+          stress: ['พอตัวเลือกขึ้น จะจับเวลาทันที'],
+          next: 'เปิดตัวเลือก แล้วเริ่มจับเวลา',
         };
       }
       return {
@@ -804,7 +806,7 @@ function getStairsStep(state: KrampusGameState): Step {
       return {
         now: 'บอกว่าแต่ละแก๊งเริ่มที่ขั้นไหน',
         stress: [choose, ...steps],
-        next: 'คำถามข้อแรก จับเวลาทันที',
+        next: 'คำถามข้อแรก ตัวเลือกยังไม่ขึ้น',
       };
     default:
       return {

@@ -76,3 +76,5 @@
 @media (prefers-reduced-motion: reduce) {
   .ap-sheet, .ap-thing, .ap-krampus { animation: none; }
 }
+
+.ap-line b { color: #9c121e; white-space: nowrap; }

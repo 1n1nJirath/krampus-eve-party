@@ -1010,7 +1010,7 @@ export const ProjectorDisplay: React.FC = () => {
             return (
               <>
                 <GallowsHouse className={lms.phase === 'MINIGAME_RULES' ? 'gl-rules' : ''}>
-                  <CountdownTimer skin="gallows" />
+                  {lms.phase !== 'PART1_GREED_TAX' && <CountdownTimer skin="gallows" />}
                   {lms.phase === 'KRAMPUS_TWIST' && (
                     <GallowsIntro label={getRoom4Label(lms.part1Round)} />
                   )}

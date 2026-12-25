@@ -769,7 +769,7 @@
 .kp .kp-give h4 { font-size: 18px; font-weight: 900; color: var(--ink); }
 .kp-takers { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
 .kp-takers button { min-height: 84px; padding: 6px 2px; display: grid; justify-items: center; align-content: end; font-size: 14px; font-weight: 900; color: var(--ink); background: rgba(255, 252, 240, 0.35); border: 2px solid transparent; }
-.kp-takers button.is-on { background: #f3d98c; border-color: #9c1c1c; }
+.kp .kp-takers button.is-on { color: #2a1a10; background: #f3d98c; border-color: #9c1c1c; }
 .kp-takers img { height: 48px; object-fit: contain; }
 .kp-sum { display: flex; align-items: baseline; justify-content: center; gap: 8px; font-size: 24px; font-weight: 900; color: var(--ink); }
 .kp .kp-sum .kp-input { width: 150px; padding: 4px 6px; font-size: 30px; font-weight: 900; text-align: right; }

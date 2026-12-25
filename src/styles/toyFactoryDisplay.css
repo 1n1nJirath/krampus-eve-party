@@ -299,6 +299,12 @@
 .tf-rules dl div.is-bad { background: #571f17; border-color: #ff7a5c; }
 .tf-rules dt { font-size: calc(var(--u) * 1.45); line-height: 1.3; color: #d5dfd2; }
 .tf-rules dd { margin: 0; font-size: calc(var(--u) * 1.85); line-height: 1.3; white-space: nowrap; }
+/* A third row has to fit where two were */
+.tf-rules dl:has(> :nth-child(5)) { gap: calc(var(--u) * 0.45); }
+.tf-rules dl:has(> :nth-child(5)) > div { padding-block: calc(var(--u) * 0.15); }
+.tf-rules dl:has(> :nth-child(5)) dt { font-size: calc(var(--u) * 1.3); line-height: 1.25; }
+.tf-rules dl:has(> :nth-child(5)) dd { font-size: calc(var(--u) * 1.7); line-height: 1.25; }
+.tf-rules dl > :nth-child(5):last-child { grid-column: 1 / -1; }
 .tf-orders { position: absolute; left: calc(var(--u) * 52); top: calc(var(--u) * 2.4); width: calc(var(--u) * 45); min-height: calc(var(--u) * 33); padding: calc(var(--u) * 2.6) calc(var(--u) * 2) calc(var(--u) * 1.6); display: flex; align-items: center; color: var(--ink); background: var(--stripes) 0 0 / 100% calc(var(--u) * 1.2) no-repeat, var(--card); box-shadow: 0 calc(var(--u) * 0.6) 0 #0a100f; }
 .tf-orders ul { display: grid; gap: calc(var(--u) * 1.9); }
 .tf-orders li { display: flex; gap: calc(var(--u) * 0.8); font-size: calc(var(--u) * 1.6); line-height: 1.5; white-space: pre-line; text-wrap: pretty; }

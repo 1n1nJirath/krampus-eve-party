@@ -12,7 +12,8 @@ import {
   THRONE_KICKERS,
 } from './stairsPranks';
 import { walkStairs } from './stairsWalk';
-import { STAIRS_LABEL } from './stageNames';
+import { getQuestionsForMode } from './questionModeLogic';
+import { getStairsQuestionLabel, STAIRS_LABEL } from './stageNames';
 import { getActiveTeamIds, TEAM_ORDER } from '../data/initialData';
 import {
   KrampusGameState,
@@ -33,7 +34,7 @@ import {
   getCombinedAmidakujiRungs,
   traceAmidakujiPath,
 } from './amidakuji';
-import { cloneGameState } from './lobbyLogic';
+import { LMS_PART2_DURATION_SECONDS } from './lastManLogic';
 
 export const GAME4_STARTING_HEARTS = 3;
 export const GAME4_CURSED_HEARTS = 2;
@@ -153,7 +154,7 @@ export function spinDareVoteTieBreakerWheel(
   now: number = Date.now(),
   rng: () => number = Math.random
 ): KrampusGameState {
-  const next = cloneGameState(state);
+  const next = structuredClone(state);
   const lms = next.round.lastMan;
   if (!lms) return next;
   ensureGame4TeamStates(lms, next.teams);
@@ -533,7 +534,7 @@ export function applyGame4Part1TriviaReveal(
   now: number = Date.now(),
   rng: () => number = Math.random
 ): KrampusGameState {
-  const next = cloneGameState(state);
+  const next = structuredClone(state);
   const lms = next.round.lastMan;
   if (!lms) return next;
 
@@ -616,7 +617,7 @@ export function enterGame4MinigamePoster(
   state: KrampusGameState,
   now: number = Date.now()
 ): KrampusGameState {
-  const next = cloneGameState(state);
+  const next = structuredClone(state);
   const lms = next.round.lastMan;
   if (!lms || !lms.activeMinigame) return next;
   ensureGame4TeamStates(lms, next.teams);
@@ -639,7 +640,7 @@ export function enterGame4MinigameRules(
   state: KrampusGameState,
   now: number = Date.now()
 ): KrampusGameState {
-  const next = cloneGameState(state);
+  const next = structuredClone(state);
   const lms = next.round.lastMan;
   if (!lms || !lms.activeMinigame) return next;
   ensureGame4TeamStates(lms, next.teams);
@@ -666,7 +667,7 @@ export function enterGame4AutoMinigame(
   now: number = Date.now(),
   durationSec: number = MINIGAME_DURATION_SEC
 ): KrampusGameState {
-  const next = cloneGameState(state);
+  const next = structuredClone(state);
   const lms = next.round.lastMan;
   if (!lms || !lms.activeMinigame) return next;
   ensureGame4TeamStates(lms, next.teams);
@@ -749,7 +750,7 @@ export function resolveGame4Minigame(
   now: number = Date.now(),
   rng: () => number = Math.random
 ): KrampusGameState {
-  const next = cloneGameState(state);
+  const next = structuredClone(state);
   const lms = next.round.lastMan;
   if (!lms) return next;
   ensureGame4TeamStates(lms, next.teams);
@@ -957,7 +958,7 @@ export function openAmidakujiSummary(
   state: KrampusGameState,
   now: number = Date.now()
 ): KrampusGameState {
-  const next = cloneGameState(state);
+  const next = structuredClone(state);
   const lms = next.round.lastMan;
   if (!lms || !lms.amidakuji) return next;
   lms.amidakuji = {
@@ -1093,7 +1094,7 @@ export function startGame4Part2Escape(
   rng: () => number = Math.random,
   questionOrder?: string[]
 ): KrampusGameState {
-  const next = cloneGameState(state);
+  const next = structuredClone(state);
   const lms = next.round.lastMan;
   if (!lms) return next;
   ensureGame4TeamStates(lms, next.teams);
@@ -1221,7 +1222,7 @@ export function enterGame4Part2StaircasePreview(
   state: KrampusGameState,
   now: number = Date.now()
 ): KrampusGameState {
-  const next = cloneGameState(state);
+  const next = structuredClone(state);
   const lms = next.round.lastMan;
   if (!lms) return next;
   ensureGame4TeamStates(lms, next.teams);
@@ -1246,6 +1247,50 @@ export function enterGame4Part2StaircasePreview(
   return next;
 }
 
+/** Shows a question alone. Its statements stay hidden until the GM starts the clock. */
+export function showStairsQuestion(
+  state: KrampusGameState,
+  index: number,
+  now: number = Date.now()
+): KrampusGameState {
+  const next = structuredClone(state);
+  const lms = next.round.lastMan;
+  if (!lms) return next;
+  const list = next.lastManPart2Questions?.length
+    ? next.lastManPart2Questions
+    : getQuestionsForMode(next.gameMode || 'live').lastManPart2Questions;
+  let position = index;
+  if (!lms.part2QuestionOrder?.length || position >= lms.part2QuestionOrder.length) {
+    // Every question has been asked, so the deck is shuffled again
+    position = lms.part2QuestionOrder?.length ? 0 : position;
+    lms.part2QuestionOrder = buildBalancedPart2QuestionDeck(list);
+  }
+  const question = getPart2QuestionByIndex(list, position, lms.part2QuestionOrder);
+  const durationSeconds = question.durationSeconds || LMS_PART2_DURATION_SECONDS;
+  lms.part2QuestionIndex = position;
+  lms.phase = 'PART2_QUESTION';
+  lms.part2RevealBreakdown = [];
+  lms.part2PossessionPairs = [];
+  lms.part2CollapsedCaughtTeams = [];
+  next.submissions = {};
+  next.round = {
+    ...next.round,
+    id: `lms-p2-q${position}-${now}`,
+    title: getStairsQuestionLabel(position + 1),
+    subtitle: 'อ่านไปก่อน เดี๋ยวข้าเปิดตัวเลือกให้',
+    questionText: question.questionText,
+    durationSeconds,
+    isTimerRunning: false,
+    timerStartedAt: null,
+    timerEndAt: null,
+    timerRemainingMs: durationSeconds * 1000,
+    status: 'IDLE',
+    questionPreviewOpen: true,
+    rewardsApplied: false,
+  };
+  return next;
+}
+
 /**
  * Resolves a Part 2 Asymmetric True/False question:
  * 1. Evaluates visible statements (Living & Dark-Fogged Ghosts = 2; Clear Ghosts = 3)
@@ -1263,7 +1308,7 @@ export function resolveGame4Part2Round(
   now: number = Date.now(),
   rng: () => number = Math.random
 ): KrampusGameState {
-  const next = cloneGameState(state);
+  const next = structuredClone(state);
   const lms = next.round.lastMan;
   if (!lms) return next;
   ensureGame4TeamStates(lms, next.teams);

@@ -162,6 +162,7 @@ const Answer: React.FC<Props> = ({ tid }) => {
     }
     if (lms.phase !== 'PART1_TRIVIA') return <Hint>ตอนนี้แก๊งไม่ต้องกดอะไร</Hint>;
     if (lms.teamStates[tid]?.isGhost) return <Hint>เป็นวิญญาณแล้ว ไม่ต้องตอบข้อนี้</Hint>;
+    if (round.status === 'IDLE') return <Hint>ตัวเลือกยังไม่ขึ้น กดเริ่มจับเวลาก่อน</Hint>;
   }
   if (round.inputMode === 'MODE_B_YEAR') return <Year tid={tid} />;
   const mine = submissions[tid]?.value;
@@ -239,6 +240,7 @@ const StairsQuestion: React.FC<Props> = ({ tid }) => {
   if (getStairsPranks(state.round.lastMan).throne === tid) {
     return <Hint>นั่งบัลลังก์อยู่ ไม่ต้องตอบข้อนี้</Hint>;
   }
+  if (state.round.status === 'IDLE') return <Hint>ตัวเลือกยังไม่ขึ้น กดเริ่มจับเวลาก่อน</Hint>;
   const targets = getHauntTargets(state, tid, getAuthoritativeNow());
   return (
     <>

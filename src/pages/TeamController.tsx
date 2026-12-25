@@ -100,6 +100,7 @@ import { hideCinemaAnswer } from '../logic/cinemaShow';
 import { HauntedFrame } from '../components/display/HauntedFrame';
 import { useCinemaShow } from '../utils/useCinemaShow';
 import { useGallowsShow } from '../utils/useGallowsShow';
+import { getNoAnswerFine } from '../logic/noAnswer';
 import { GreedTaxPhone } from '../components/play/GreedTaxPhone';
 import { useJoinedLate } from '../utils/useJoinedLate';
 import { useGiftShow } from '../utils/useGiftShow';
@@ -1370,7 +1371,7 @@ export const TeamController: React.FC = () => {
                   >
                     ??
                   </span>
-                ) : (
+                ) : round.lastMan?.phase === 'PART1_GREED_TAX' ? null : (
                   <CountdownTimer skin="room" />
                 )}
               </div>
@@ -1870,6 +1871,7 @@ export const TeamController: React.FC = () => {
                   {subRound === 'SUB3_POLARITY'
                     ? `🎯 ตาพวกเจ้าแล้ว! หาอันดับ ${expectedQ3Rank} ให้เจอ`
                     : `🎯 ตาพวกเจ้าแล้ว! ${getPollMineTargetText(subRound)}`}
+                  <div>ไม่ยอมเลือก เสีย {getNoAnswerFine(teams[selectedTeamId].noAnswers).toLocaleString()} ฿</div>
                 </div>
                 {round.doorCurse?.isRunning && (
                   <div className="kp-tag px-3 py-2 text-center text-sm font-black">
@@ -3102,6 +3104,12 @@ export const TeamController: React.FC = () => {
                             </SafeActionButton>
 
                             {tf.phase === 'ACTION' && (
+                              <>
+                              {!mySaboteurSubmission && (
+                                <p className="text-sm font-black kp-hl text-center">
+                                  ไม่กดส่ง เสีย {getNoAnswerFine(teams[selectedTeamId].noAnswers).toLocaleString()} ฿ นะ~
+                                </p>
+                              )}
                               <Game3SaboteurSortBoard
                                 key={saboteurDraftKey}
                                 storageKey={saboteurDraftKey}
@@ -3113,6 +3121,7 @@ export const TeamController: React.FC = () => {
                                   submitToyFactorySaboteurSort(selectedTeamId, order)
                                 }
                               />
+                              </>
                             )}
                           </div>
                         )}
@@ -3151,7 +3160,7 @@ export const TeamController: React.FC = () => {
                           <p className="text-sm font-bold kp-ink">
                             {mySaboteurSubmission
                               ? `พวกเจ้าเรียงในมือถือถูก ${mySaboteurSubmission.correctCount ?? 0} จาก 12 ช่อง`
-                              : 'พวกเจ้าไม่ได้ส่งลำดับมาให้ข้า'}
+                              : `พวกเจ้าไม่ได้ส่งลำดับมา ข้าริบ ${(round.noAnswerFines?.[selectedTeamId] ?? 0).toLocaleString()} ฿`}
                           </p>
                         )}
                         {isRevealed && isSorting && (
@@ -3206,6 +3215,7 @@ export const TeamController: React.FC = () => {
         {round.gameStage === 'TRIVIA_MURDER' &&
           round.lastMan &&
           (round.status !== 'IDLE' ||
+            round.questionPreviewOpen ||
             round.lastMan.phase === 'KRAMPUS_TWIST' ||
             round.lastMan.phase === 'PART2_INTRO' ||
             round.lastMan.phase === 'PART2_STAIRCASE_PREVIEW' ||
@@ -4239,6 +4249,7 @@ export const TeamController: React.FC = () => {
                       .sort((a, b) => a - b);
                   })();
                   const confirmed1BasedNums = confirmedIndices.map((idx) => idx + 1);
+                  const areClaimsHidden = lms.phase === 'PART2_QUESTION' && round.status === 'IDLE';
                   const isLockedPhase = Boolean(confirmedSub) || Boolean(pendingSubmission) || !unlocked;
 
                   return (
@@ -4332,7 +4343,9 @@ export const TeamController: React.FC = () => {
                         <HauntedPhone teamId={selectedTeamId} />
                         <HauntPhone teamId={selectedTeamId} />
                         <p className="kp-h text-base kp-hl text-center">
-                          {getStairsPranks(lms).runs.includes(selectedTeamId)
+                          {areClaimsHidden
+                            ? 'ข้อไหนจริง ข้อไหนข้าโกหก? เดี๋ยวก็รู้~'
+                            : getStairsPranks(lms).runs.includes(selectedTeamId)
                             ? 'ข้อนี้พวกเจ้าวิ่ง! พลาดข้อเดียวร่วงนะ~'
                             : isGhostRole
                             ? 'แตะข้อที่จริง วิญญาณได้ตอบ 3 ข้อ'
@@ -4342,7 +4355,15 @@ export const TeamController: React.FC = () => {
                     )}
 
                     {/* ZONE 3 — Large Tactile Toggle Choice Tiles OR Champion / Locked Receipt */}
-                    {lms.phase === 'CHAMPION' ? (
+                    {areClaimsHidden ? (
+                      <div className="kp-board flex-1 flex flex-col items-center justify-center p-6 text-center gap-3">
+                        <RoomIcon name="hourglass" />
+                        <h3 className="kp-h text-lg kp-hl">คิดไว้ก่อนเลย</h3>
+                        <p className="text-xs kp-dim font-semibold">
+                          เดี๋ยวข้าเปิดตัวเลือกให้ เปิดปุ๊บ เวลาเดินปั๊บนะ~
+                        </p>
+                      </div>
+                    ) : lms.phase === 'CHAMPION' ? (
                       <div className="relative z-10 flex-1 flex flex-col items-center justify-center py-10 text-center space-y-3">
                         <RoomIcon name="crown" className="kp-hl" />
                         <h3 className="kp-h text-2xl kp-hl">
@@ -4401,6 +4422,7 @@ export const TeamController: React.FC = () => {
                       lms.phase !== 'PART2_INTRO' &&
                       lms.phase !== 'PART2_STAIRCASE_PREVIEW' &&
                       lms.phase !== 'PART2_CLUE' &&
+                      !areClaimsHidden &&
                       !confirmedSub &&
                       !(pendingSubmission && lms.phase === 'PART2_QUESTION') && (
                       <div className="kp-foot fixed inset-x-0 bottom-0 z-30 px-4 pt-2.5 pb-3.5">

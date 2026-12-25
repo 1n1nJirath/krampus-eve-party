@@ -1,3 +1,5 @@
+import { chargeNoAnswer } from './noAnswer';
+import { getActiveTeamIds } from '../data/initialData';
 import { getRoom3Label } from './stageNames';
 import { getCardHolders } from './cardHolders';
 import { getToyFactoryElfHelp } from './elfPowers';
@@ -554,6 +556,17 @@ export function applySaboteurCoSortRewards(
   return paid;
 }
 
+/** The prank gangs that have not handed in their own order this round. */
+export function getSilentPranksters(state: Pick<KrampusGameState, 'teams' | 'round'>): TeamId[] {
+  const tf = state.round.toyFactory;
+  const pair = tf?.pairings[tf.roundIndex - 1];
+  if (!tf || !pair) return [];
+  return getActiveTeamIds(state.teams).filter(
+    (tid) =>
+      tid !== pair.sortingTeamId && tid !== pair.holdingTeamId && !tf.saboteurSubmissions?.[tid]
+  );
+}
+
 export type ToyFactoryTimerStage = 'NOT_STARTED' | 'RUNNING' | 'PAUSED' | 'EXPIRED';
 
 /**
@@ -673,6 +686,8 @@ export function applyToyFactoryFinalize(next: KrampusGameState): boolean {
   next.teams[currentPair.holdingTeamId].coins += score.holdingReward;
   if (score.isHoldingCursed) next.teams[currentPair.holdingTeamId].toyFactoryCurse = true;
   applySaboteurCoSortRewards(next.teams, tf);
+  next.round.noAnswerFines = {};
+  for (const tid of getSilentPranksters(next)) chargeNoAnswer(next, tid);
 
   tf.phase = 'ROUND_SUMMARY';
   next.round.status = 'REVEALED';

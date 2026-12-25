@@ -2,6 +2,7 @@ import type { AutoPick, KrampusGameState, LastManStandingState, TeamId } from '.
 import { getActiveTeamIds } from '../data/initialData';
 import { getCombinedAmidakujiRungs, traceAmidakujiPath } from './amidakuji';
 import { resolveGame4Minigame } from './game4';
+import { chargeNoAnswer, getNoAnswerFine } from './noAnswer';
 import { resolveGame1TurnTimeout } from './pollMine';
 import { resolveToyFactoryTopicTimeout } from './toyFactoryLogic';
 
@@ -10,7 +11,7 @@ export const TIME_UP_SHOW_MS = 3000;
 /** How long that page stays before the game goes on as if the gang had chosen. */
 export const AUTO_PICK_MS = 3000;
 
-type Choice = Pick<AutoPick, 'kind' | 'picks'>;
+type Choice = Pick<AutoPick, 'kind' | 'picks' | 'fine'>;
 
 /** The choice of every gang on the floor that has made none, in the minigames where it needs one. */
 function pickInMinigame(lms: LastManStandingState, floor: TeamId[], rng: () => number): Choice | null {
@@ -63,7 +64,10 @@ export function startAutoPick(
   if (round.gameStage === 'POLL_MINE' && round.inputMode === 'MODE_A_CHOICE') {
     const { applied, nextState } = resolveGame1TurnTimeout(trial(), now);
     const pick = nextState.round.snakeDraftPicks?.at(-1);
-    if (applied && pick) choice = { kind: 'DOOR', picks: { [pick.teamId]: pick.doorKey } };
+    if (applied && pick) {
+      const fine = getNoAnswerFine(state.teams[pick.teamId].noAnswers);
+      choice = { kind: 'DOOR', picks: { [pick.teamId]: pick.doorKey }, fine };
+    }
   } else if (round.gameStage === 'QUIXORT') {
     const { applied, nextState } = resolveToyFactoryTopicTimeout(trial(), now, rng);
     const tf = nextState.round.toyFactory;
@@ -103,11 +107,16 @@ export function finishAutoPick(state: KrampusGameState, now: number): KrampusGam
   if (!autoPick) return state;
   const { kind, picks } = autoPick;
   const [pick] = Object.values(picks);
+  const [silent] = Object.keys(picks) as TeamId[];
   const open: KrampusGameState = { ...state, round: structuredClone({ ...round, status: 'ACTIVE' }) };
 
   if (kind === 'DOOR') {
     const res = resolveGame1TurnTimeout(open, now, pick);
-    if (res.applied) return res.nextState;
+    if (res.applied) {
+      const next = structuredClone(res.nextState);
+      chargeNoAnswer(next, silent);
+      return next;
+    }
   } else if (kind === 'BOX') {
     const res = resolveToyFactoryTopicTimeout(open, now, Math.random, Number(pick));
     if (res.applied) return res.nextState;

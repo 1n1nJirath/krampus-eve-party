@@ -168,6 +168,7 @@ describe('Game 4 Forensic Matrix (RTDB Round-Trip, Spoilers, Poisoned Wine, Race
     expect(p2ClueHtml).toContain('จุดเริ่มของแต่ละแก๊ง');
 
     p2State.round.lastMan!.phase = 'PART2_QUESTION';
+    p2State.round.status = 'ACTIVE';
     const rtdbP2Q = simulateRtdbRoundTrip(p2State);
     const p2QHtml = renderToStaticMarkup(
       React.createElement(Game4Part2StaircaseDisplay, {

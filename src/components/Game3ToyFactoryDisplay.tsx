@@ -232,7 +232,12 @@ export const Game3ToyFactoryDisplay: React.FC<Game3ToyFactoryDisplayProps> = ({
         : { text: 'รอดคำสาปไปได้นะ~', tone: '' };
     }
     const sent = tf.saboteurSubmissions?.[teamId];
-    if (!sent) return { text: 'แอบเรียง\nแต่ไม่ได้ส่ง', tone: '' };
+    const fine = round.noAnswerFines?.[teamId];
+    if (!sent) {
+      return fine
+        ? { text: `ไม่ส่งลำดับมา\nเสีย ${fine.toLocaleString()} ฿`, tone: 'is-bad' }
+        : { text: 'แอบเรียง\nแต่ไม่ได้ส่ง', tone: '' };
+    }
     const reward = sent.rewardCoins ?? 0;
     return reward > 0
       ? { text: `เรียงถูกหมด\nได้เพิ่ม ${reward} ฿`, tone: 'is-good' }

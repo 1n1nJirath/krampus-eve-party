@@ -180,7 +180,7 @@ export const Game3SaboteurSortBoard: React.FC<Game3SaboteurSortBoardProps> = ({
     );
   }
   if (timerStage === 'EXPIRED') {
-    return <Notice title="ช้าไปแล้ว!" detail="พวกเจ้ายังไม่ได้ส่งให้ข้าเลย รอบนี้อดเงินนะ~" />;
+    return <Notice title="ช้าไปแล้ว!" detail="พวกเจ้ายังไม่ได้ส่งให้ข้าเลย อดเงินแล้วยังโดนปรับด้วยนะ~" />;
   }
   if (!isDraftValid || items.length === 0) return null;
 

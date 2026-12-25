@@ -50,6 +50,7 @@ export const SLIDE_SPECS: Record<
       { label: 'เจอกับดัก', value: 'เสียไฟ 1 ดวง', tone: 'crimson' },
       { label: 'กับดักครบ 7 บาน', value: 'เสียแก๊งละ 200 ฿', tone: 'crimson' },
       { label: 'ไฟหมด', value: 'จ่าย 500 ฿ แลกไฟ 2 ดวง', tone: 'crimson' },
+      { label: 'ไม่ยอมเลือก', value: 'เสีย 300, 600, 1,000 ฿', tone: 'crimson' },
     ],
   },
   'POLL_MINE:SUB2_SNAKE_DRAFT': {
@@ -69,6 +70,7 @@ export const SLIDE_SPECS: Record<
       { label: 'เจอกับดัก', value: 'เสียไฟ 1 ดวง', tone: 'crimson' },
       { label: 'กับดักครบ 7 บาน', value: 'เสียแก๊งละ 200 ฿', tone: 'crimson' },
       { label: 'ไฟหมด', value: 'จ่าย 500 ฿ แลกไฟ 2 ดวง', tone: 'crimson' },
+      { label: 'ไม่ยอมเลือก', value: 'เสีย 300, 600, 1,000 ฿', tone: 'crimson' },
     ],
   },
   'POLL_MINE:SUB3_POLARITY': {
@@ -88,6 +90,7 @@ export const SLIDE_SPECS: Record<
       { label: 'เปิดผิด', value: 'เสียไฟ 1 ดวง', tone: 'crimson' },
       { label: 'จบเมื่อ', value: 'ครบ 2 รอบ', tone: 'gold' },
       { label: 'ไฟหมด', value: 'ตายทันที!', tone: 'crimson' },
+      { label: 'ไม่ยอมเลือก', value: 'เสีย 300, 600, 1,000 ฿', tone: 'crimson' },
     ],
   },
   'TIMEJINX:CHRONO_SUB1_CLASSIC': {
@@ -147,7 +150,7 @@ export const SLIDE_SPECS: Record<
     bullets: [
       'แก๊งถือคำตอบ มีเวลาจำแค่ 60 วิ\nใบไหนเป็นตัวป่วน ข้าให้เห็นแค่ตัวเลข ชื่อเดาเอาเอง~',
       'แก๊งเรียง ถามเพื่อนแล้วไปเรียง 12 ช่องหน้าเวที\nข้ามีให้ 600 ฿ ผิดช่องหนึ่งข้าหัก 50 ฿',
-      'แก๊งแกล้ง ดับไฟนาฬิกาได้แก๊งละครั้ง ถ้าไม่มีใครดับ ข้าดับเอง~\nแอบเรียงในมือถือไปด้วยก็ได้ ถูกครบข้าให้ 400 ฿',
+      'แก๊งแกล้ง ดับไฟนาฬิกาได้แก๊งละครั้ง ถ้าไม่มีใครดับ ข้าดับเอง~\nแอบเรียงในมือถือแล้วส่งให้ข้าด้วย ถูกครบข้าให้ 400 ฿',
       'ผิดไม่เกิน 2 ช่อง ข้าให้แก๊งถือคำตอบ 300 ฿\nแต่ผิดเกิน 3 ช่อง โดนข้าสาป ห้องสุดท้ายเหลือหัวใจ 2 ดวง!',
     ],
     bottomStrip: [
@@ -155,6 +158,7 @@ export const SLIDE_SPECS: Record<
       { label: 'แก๊งถือคำตอบ', value: 'ผิดไม่เกิน 2 ช่อง ได้ 300 ฿', tone: 'gold' },
       { label: 'แก๊งแกล้ง', value: 'ถูกครบได้ 400 ฿', tone: 'gold' },
       { label: 'ผิดเกิน 3 ช่อง', value: 'แก๊งถือคำตอบโดนสาป', tone: 'crimson' },
+      { label: 'แก๊งแกล้งไม่ส่งลำดับ', value: 'เสีย 300, 600, 1,000 ฿', tone: 'crimson' },
     ],
   },
 };
