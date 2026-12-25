@@ -4,7 +4,6 @@ import {
   AMIDAKUJI_LANES,
   AMIDAKUJI_MIN_TURNS,
   AMIDAKUJI_ROWS,
-  AMIDAKUJI_SPECTATOR_COLS,
   AMIDAKUJI_TRICKS,
   canPlaceAmidakujiRung,
   AMIDAKUJI_MIN_SETBACKS,
@@ -28,10 +27,6 @@ describe('Krampus Amidakuji Pure Logic', () => {
       expect(rungs.filter((r) => r.kind === kind)).toHaveLength(count);
     }
     expect(rungs.filter((r) => !r.kind).length).toBeGreaterThanOrEqual(28);
-    // A crossing never reaches into a place kept for the gangs
-    for (const { row } of rungs.filter((r) => r.kind === 'CROSS')) {
-      for (const col of AMIDAKUJI_SPECTATOR_COLS) expect(Math.abs(row - col)).toBeGreaterThan(1);
-    }
     for (const pair of [0, 1, 2, 3, 4, 5]) {
       const [a, b] = holes.filter((h) => h.pair === pair);
       expect(Math.abs(a.lane - b.lane)).toBeGreaterThanOrEqual(2);
@@ -67,7 +62,7 @@ describe('Krampus Amidakuji Pure Logic', () => {
   });
 
   it('arrives whole after it was packed to be sent', () => {
-    const board = { ...generateAmidakujiState(), lanePicks: {}, teamRungs: {} };
+    const board = { ...generateAmidakujiState(), lanePicks: {} };
     expect(unpackAmidakuji(JSON.parse(JSON.stringify(packAmidakuji(board))))).toEqual(board);
     expect(unpackAmidakuji(board)).toEqual(board);
   });

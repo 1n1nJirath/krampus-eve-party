@@ -91,7 +91,7 @@ import { DareVoteStage } from '../components/display/DareVoteStage';
 import { FinaleStage } from '../components/display/NaughtyLedger';
 import { MoneyRace } from '../components/display/MoneyRace';
 import { PoisonedWineTable } from '../components/PoisonedWineTable';
-import { getLadderBlowAt } from '../logic/ladderPranks';
+import { getNextLadderMove } from '../logic/ladderPranks';
 import { AmidakujiBoard } from '../components/AmidakujiBoard';
 import { KRAMPUS_SPRITES, KrampusPose, resolveKrampusWithUrgency } from '../utils/krampusSprites';
 import { useScreenWakeLock } from '../utils/useScreenWakeLock';
@@ -1081,7 +1081,7 @@ export const ProjectorDisplay: React.FC = () => {
                       endsAt={
                         !isMinigameRevealed && round.isTimerRunning ? round.timerEndAt ?? null : null
                       }
-                      blowAt={getLadderBlowAt(round)}
+                      nextMove={getNextLadderMove(round)}
                       getNow={getAuthoritativeNow}
                       teams={teams}
                       elfBlockedTeamId={lms.elfBlockedTeamId}

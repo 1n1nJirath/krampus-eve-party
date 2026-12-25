@@ -208,86 +208,26 @@
 @keyframes gl-stamp { from { transform: scale(1.5); opacity: 0; } }
 
 /* ---------- Ghost ladder ---------- */
-.gl-secret { position: absolute; right: calc(var(--u) * 18); top: calc(var(--u) * 3.2); padding: calc(var(--u) * 0.5) calc(var(--u) * 1.4); text-align: center; font-size: calc(var(--u) * 1.9); line-height: 1.4; background: #120e0d; border: calc(var(--u) * 0.2) solid var(--iron-edge); }
-.gl-secret b { color: var(--gold); }
 .gl-paths { position: absolute; inset: calc(var(--u) * 17.4) calc(var(--u) * 2.4) auto; height: calc(var(--u) * 37.4); display: grid; grid-template-columns: calc(var(--u) * 12) calc(var(--u) * 68) 1fr; grid-template-rows: minmax(0, 1fr); }
 .gl-paths::before { content: ''; position: absolute; inset: calc(var(--u) * -2.2) calc(var(--u) * 14.8) calc(var(--u) * -0.4) calc(var(--u) * 11); background: rgba(10, 6, 6, 0.55); }
 .gl-lanes, .gl-ends { position: relative; display: grid; grid-template-rows: repeat(8, minmax(0, 1fr)); }
 .gl-lanes > div { display: flex; align-items: center; justify-content: flex-end; gap: calc(var(--u) * 0.5); }
 .gl-lanes b { width: calc(var(--u) * 3.6); height: calc(var(--u) * 3.8); display: grid; place-items: center; flex: none; font-size: calc(var(--u) * 2.6); line-height: 1; color: var(--ink); background: var(--paper); }
+.gl-lanes b.is-moved { background: #ffc94d; animation: gl-end-moved 1s 1.1s 7 both; }
 .gl-lanes b.is-walked { background: var(--gold); animation: gl-reached 0.4s; }
 .gl-lanes figure { margin: 0; display: flex; align-items: center; gap: calc(var(--u) * 0.3); }
 .gl-lanes img { height: calc(var(--u) * 4.8); object-fit: contain; }
 .gl-lanes figcaption { padding: 0 calc(var(--u) * 0.5); font-size: calc(var(--u) * 1.5); line-height: 1.45; color: #17100d; white-space: nowrap; }
-.gl-ropes { position: relative; z-index: 1; }
-.gl-ropes svg { width: 100%; height: 100%; overflow: visible; }
-.gl-ropes em { position: absolute; top: calc(var(--u) * -2.2); translate: -50% 0; font-style: normal; font-size: calc(var(--u) * 1.9); line-height: 1.5; color: var(--gold); }
-.gl-friend-bridges { animation: gl-drop-in 0.4s 0.7s cubic-bezier(0.4, 0, 0.9, 0.6) both; }
-@keyframes gl-drop-in { from { transform: translateY(-30%); opacity: 0; } }
-.gl-ropes i { position: absolute; z-index: 1; width: calc(var(--u) * 4); height: calc(var(--u) * 4); margin: calc(var(--u) * -2); overflow: hidden; background: #171211; border: calc(var(--u) * 0.35) solid; border-radius: 50%; }
-.gl-ropes i img { width: 100%; height: 100%; object-fit: contain; }
-.gl-ropes i.is-running img { animation: gl-jog 0.32s ease-in-out infinite; }
-@keyframes gl-jog { 25% { transform: translateY(-9%) rotate(-7deg); } 75% { transform: translateY(-9%) rotate(7deg); } }
-/* Krampus runs across the board and leaves smoke behind */
-.gl-prank { position: absolute; z-index: 1; left: 0; right: 0; height: 0; pointer-events: none; }
-.gl-prank[data-back] { transform: scaleX(-1); }
-.gl-prank img { position: absolute; left: 0; height: calc(var(--u) * 13); margin: calc(var(--u) * -7) 0 0 calc(var(--u) * -7); animation: gl-dash 2.6s linear both; }
-@keyframes gl-dash {
-  0% { left: -14%; opacity: 0; }
-  6%, 94% { opacity: 1; }
-  12%, 36%, 60%, 84% { transform: translateY(-14%) rotate(-6deg); }
-  24%, 48%, 72% { transform: rotate(6deg); }
-  100% { left: 112%; opacity: 0; }
-}
-.gl-prank span { position: absolute; width: calc(var(--u) * 17); height: calc(var(--u) * 17); margin: calc(var(--u) * -8.5); background: radial-gradient(closest-side, #3b3431 45%, rgba(59, 52, 49, 0.85) 65%, transparent); animation: gl-smoke 4.6s ease-out both; }
-@keyframes gl-smoke {
-  0% { transform: scale(0.2); opacity: 0; }
-  12% { transform: scale(0.8); opacity: 1; }
-  60% { transform: scale(1); opacity: 0.95; }
-  100% { transform: scale(1.25) translateY(-12%); opacity: 0; }
-}
-/* No light but the lantern he carries along the ropes */
-.gl-dark { position: absolute; z-index: 1; inset: calc(var(--u) * -2.2) calc(var(--u) * -0.4) calc(var(--u) * -0.4); overflow: hidden; animation: gl-lights-out 4.4s both; }
-@keyframes gl-lights-out { 0%, 100% { opacity: 0; } 5%, 93% { opacity: 1; } }
-.gl-dark span, .gl-dark img { position: absolute; animation: gl-lantern 4.4s linear both; }
-.gl-dark span { inset: -150%; background: radial-gradient(circle calc(var(--u) * 13) at center, transparent 55%, rgba(9, 5, 4, 0.7) 78%, #090504); }
-.gl-dark img { left: 50%; top: 50%; height: calc(var(--u) * 9); margin: calc(var(--u) * -4.5) 0 0 calc(var(--u) * -3.5); }
-@keyframes gl-lantern {
-  0% { transform: translate(calc(var(--u) * -34), calc(var(--u) * 9)); }
-  25% { transform: translate(calc(var(--u) * -17), calc(var(--u) * -9)); }
-  50% { transform: translate(0, calc(var(--u) * 9)); }
-  75% { transform: translate(calc(var(--u) * 17), calc(var(--u) * -9)); }
-  100% { transform: translate(calc(var(--u) * 34), calc(var(--u) * 9)); }
-}
-/* The whole board upside down for a while */
-.gl-paths.is-flipped em { opacity: 0; }
-.gl-paths.is-flipped { animation: gl-flip 4.6s cubic-bezier(0.5, 0, 0.3, 1) both; }
-@keyframes gl-flip { 0%, 100% { rotate: 0deg; } 16%, 84% { rotate: 180deg; } }
-/* The board rocks like a ship */
-.gl-paths.is-swaying { animation: gl-sway 7s ease-in-out both; }
-@keyframes gl-sway {
-  0%, 100% { transform: none; }
-  14%, 42%, 70% { transform: rotate(3.4deg) skewX(-7deg) translateY(4%) scale(0.95); }
-  28%, 56%, 84% { transform: rotate(-3.4deg) skewX(7deg) translateY(-2%) scale(0.95); }
-}
-.gl-paths.is-flipped.is-swaying { animation: gl-flip 4.6s cubic-bezier(0.5, 0, 0.3, 1) both, gl-sway 7s ease-in-out both; }
-/* A crowd of him along the ropes, both ways */
-.gl-swarm { position: absolute; z-index: 1; inset: 0; pointer-events: none; }
-.gl-swarm span { position: absolute; inset: 0 calc(var(--u) * -8); height: 0; animation: gl-swarm 2.4s linear both; }
-.gl-swarm span[data-back] { rotate: y 180deg; }
-.gl-swarm img { position: absolute; right: 100%; height: calc(var(--u) * 7.4); margin-top: calc(var(--u) * -4.6); animation: gl-jog 0.3s ease-in-out infinite; }
-@keyframes gl-swarm { 0% { transform: none; opacity: 0; } 5%, 95% { opacity: 1; } 100% { transform: translateX(calc(100% + var(--u) * 12)); opacity: 0; } }
-/* He runs off with the whole board, and comes back with it from the other side */
-.gl-paths.is-stolen { animation: gl-steal 4.8s both; }
-@keyframes gl-steal {
-  0% { translate: 0 0; animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.5); }
-  5%, 11% { translate: calc(var(--u) * 1.5) 0; }
-  8% { translate: calc(var(--u) * -1) 0; }
-  34% { translate: calc(var(--u) * 125) 0; animation-timing-function: step-end; }
-  62% { translate: calc(var(--u) * -125) 0; animation-timing-function: cubic-bezier(0.1, 0.5, 0.4, 1); }
-  92%, 100% { translate: 0 0; }
-}
-.gl-thief { position: absolute; z-index: 3; right: calc(var(--u) * -4); top: 18%; height: calc(var(--u) * 24); animation: gl-jog 0.32s ease-in-out infinite; }
+/* The canvas reaches a little beyond the ropes, for what flies past them: BOARD_MARGIN */
+.gl-field { position: absolute; z-index: 1; left: calc(var(--u) * 9); top: calc(var(--u) * -7); width: calc(var(--u) * 74); height: calc(var(--u) * 46.4); pointer-events: none; }
+/* Krampus beside what he is about to change */
+.gl-culprit { position: absolute; z-index: 3; height: calc(var(--u) * 15); animation: gl-peep 0.45s cubic-bezier(0.3, 1.5, 0.5, 1) both, gl-tug 0.24s 0.45s ease-in-out infinite alternate; }
+.gl-culprit.is-ropes { left: calc(var(--u) * 11); top: calc(var(--u) * 11); }
+.gl-culprit.is-ends { left: calc(var(--u) * 68); top: calc(var(--u) * 11); }
+.gl-culprit.is-hole { left: calc(var(--u) * 40); top: calc(var(--u) * 11); }
+.gl-culprit.is-busy { animation: gl-tug 0.12s ease-in-out infinite alternate; }
+@keyframes gl-peep { from { transform: translateY(35%) scale(0.5); opacity: 0; } }
+@keyframes gl-tug { from { transform: rotate(-4deg); } to { transform: rotate(4deg); } }
 /* The joke is over */
 .gl-tease { position: absolute; z-index: 4; left: calc(var(--u) * 34); bottom: calc(var(--u) * -3); margin: 0; animation: gl-tease 2.2s both; }
 .gl-tease img { height: calc(var(--u) * 34); }
@@ -304,18 +244,13 @@
   55% { transform: translateY(75%) scale(1.75); opacity: 1; }
   100% { transform: translateY(-160%); opacity: 0.6; }
 }
-.gl-gone { animation: gl-fall 0.8s cubic-bezier(0.5, 0, 0.9, 0.6) both; }
-@keyframes gl-fall { to { transform: translateY(45%); opacity: 0; } }
-.gl-hung { animation: gl-drop-in 0.45s 0.45s cubic-bezier(0.4, 0, 0.9, 0.6) both; }
-.gl-glow { fill: none; stroke: #ffc94d; animation: gl-glow 7s 0.8s both; }
-@keyframes gl-glow { 0%, 100% { opacity: 0; } 6%, 24%, 42%, 75% { opacity: 0.9; } 15%, 33% { opacity: 0.35; } }
-.gl-ends { gap: calc(var(--u) * 0.6); padding: calc(var(--u) * 0.3) 0; }
+.gl-ends { grid-column: 3; gap: calc(var(--u) * 0.6); padding: calc(var(--u) * 0.3) 0; }
 .gl-ends > div { display: flex; align-items: center; justify-content: center; gap: calc(var(--u) * 0.7); font-size: calc(var(--u) * 2.3); white-space: nowrap; background: #2b4a27; }
 .gl-ends svg { font-size: 1.6em; }
 .gl-ends .is-skull { background: #6d0f18; }
 .gl-ends .is-crown { color: var(--ink); background: #d9a63a; }
 .gl-ends .is-lying { animation: gl-reached 0.4s cubic-bezier(0.3, 1.8, 0.5, 1) both; }
-.gl-ends .is-moved { animation: gl-end-moved 1s 0.45s 7 both; }
+.gl-ends .is-moved { animation: gl-end-moved 1s 1.1s 7 both; }
 @keyframes gl-end-moved { 0%, 100% { box-shadow: 0 0 0 calc(var(--u) * 0.1) #ffc94d; } 50% { box-shadow: 0 0 0 calc(var(--u) * 0.6) #ffc94d; } }
 .gl-ends .is-reached { z-index: 1; transform-origin: 100% 50%; outline: calc(var(--u) * 0.45) solid #fff; animation: gl-reached 0.5s cubic-bezier(0.3, 1.8, 0.5, 1); }
 @keyframes gl-reached { from { transform: scale(1.28); } }

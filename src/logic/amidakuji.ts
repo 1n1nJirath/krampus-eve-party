@@ -3,11 +3,7 @@ import { AmidakujiHole, AmidakujiOutcome, AmidakujiRung, AmidakujiState, TeamId 
 export const AMIDAKUJI_LANES = 8; // Lanes 1..8
 export const AMIDAKUJI_ROWS = 32; // Places along the ropes, from the start (0) to the end (31)
 export const AMIDAKUJI_GAPS = 7; // Gaps 0..6 (gap g connects lane g+1 and g+2)
-/** Three places are left free of everything Krampus hangs, so the gangs always find room for their bridges. */
-export const AMIDAKUJI_SPECTATOR_COLS = [7, 16, 25] as const;
-export const AMIDAKUJI_KRAMPUS_COLS = Array.from({ length: AMIDAKUJI_ROWS }, (_, row) => row).filter(
-  (row) => !(AMIDAKUJI_SPECTATOR_COLS as readonly number[]).includes(row)
-);
+const ALL_ROWS = Array.from({ length: AMIDAKUJI_ROWS }, (_, row) => row);
 export const AMIDAKUJI_HOLE_PAIRS = 6;
 /** The holes of so many pairs lie far apart, so one of them leads a long way back. */
 const FAR_HOLE_PAIRS = 3;
@@ -102,7 +98,7 @@ function digHoles(rng: () => number): AmidakujiHole[] {
   const farPairs = shuffled([0, 1, 2, 3, 4, 5], rng).slice(0, FAR_HOLE_PAIRS);
   for (let pair = 0; pair < AMIDAKUJI_HOLE_PAIRS; pair++) {
     const spots = shuffled(
-      AMIDAKUJI_KRAMPUS_COLS.filter((row) => row > 0 && row < AMIDAKUJI_ROWS - 1).flatMap((row) =>
+      ALL_ROWS.filter((row) => row > 0 && row < AMIDAKUJI_ROWS - 1).flatMap((row) =>
         Array.from({ length: AMIDAKUJI_LANES }, (_, i) => ({ row, lane: i + 1 }))
       ),
       rng
@@ -136,8 +132,8 @@ function hang(
   rng: () => number,
   isTaboo: (rung: AmidakujiRung) => boolean = () => false
 ): boolean {
-  // A crossing stays off the ends and off the gangs' places
-  if (kind === 'CROSS' && ![row - 1, row + 1].every((r) => AMIDAKUJI_KRAMPUS_COLS.includes(r))) return false;
+  // A crossing stays off the ends
+  if (kind === 'CROSS' && (row < 1 || row > AMIDAKUJI_ROWS - 2)) return false;
   const gaps = Array.from({ length: AMIDAKUJI_GAPS }, (_, gap) => gap).filter((gap) => {
     const [low, high] = getAmidakujiEnds({ gap, kind });
     return (
@@ -163,20 +159,21 @@ function hangRungs(holes: AmidakujiHole[], rng: () => number): AmidakujiRung[] {
   const rungs: AmidakujiRung[] = [];
   for (const kind of ['LONG_CHAIN', 'CROSS', 'CHAIN'] as const) {
     let missing: number = AMIDAKUJI_TRICKS[kind];
-    for (const row of shuffled(AMIDAKUJI_KRAMPUS_COLS, rng)) {
+    for (const row of shuffled(ALL_ROWS, rng)) {
       if (missing === 0) break;
       if (hang(rungs, holes, row, kind, rng)) missing--;
     }
   }
   // The first pass gives every place a bridge, the second fills up
-  for (const row of [...AMIDAKUJI_KRAMPUS_COLS, ...shuffled(AMIDAKUJI_KRAMPUS_COLS, rng)]) {
+  for (const row of [...ALL_ROWS, ...shuffled(ALL_ROWS, rng)]) {
     hang(rungs, holes, row, undefined, rng);
   }
   return rungs;
 }
 
+const LANES = Array.from({ length: AMIDAKUJI_LANES }, (_, i) => i + 1);
 const traceAll = (rungs: AmidakujiRung[], holes: AmidakujiHole[]) =>
-  Array.from({ length: AMIDAKUJI_LANES }, (_, i) => traceAmidakujiPath(i + 1, rungs, [], holes));
+  LANES.map((lane) => traceAmidakujiPath(lane, rungs, [], holes));
 
 /** What comes off with one blow, the biggest first; everything else stays where it is. */
 export const AMIDAKUJI_BLOW = { LONG_CHAIN: 1, CROSS: 2, CHAIN: 1, BRIDGE: 5 } as const;
@@ -184,8 +181,8 @@ export const AMIDAKUJI_BLOW = { LONG_CHAIN: 1, CROSS: 2, CHAIN: 1, BRIDGE: 5 } a
 export const AMIDAKUJI_BLOW_REROUTES = 5;
 
 /**
- * Krampus hits the board: a few pieces come off and hang somewhere else, so most ropes end elsewhere. The holes,
- * the ends and the places kept for the gangs stay as they were.
+ * Krampus hits the board: a few pieces come off and hang somewhere else, so most ropes end elsewhere. The holes
+ * and the ends stay as they were.
  */
 export function knockAmidakuji(
   { rungs, holes = [] }: Pick<AmidakujiState, 'rungs' | 'holes'>,
@@ -204,7 +201,7 @@ export function knockAmidakuji(
     const next = rungs.filter((r) => !loose.includes(r));
     const isTaboo = (rung: AmidakujiRung) => loose.some((r) => isSameSpot(r, rung));
     const isWhole = loose.every(({ kind }) =>
-      shuffled(AMIDAKUJI_KRAMPUS_COLS, rng).some((row) => hang(next, holes, row, kind, rng, isTaboo))
+      shuffled(ALL_ROWS, rng).some((row) => hang(next, holes, row, kind, rng, isTaboo))
     );
     if (!isWhole) continue;
     const after = traceAll(next, holes);
@@ -217,6 +214,83 @@ export function knockAmidakuji(
     }
   }
   return best;
+}
+
+/** So many ropes at least lead to another end after a hole was dragged away. */
+const AMIDAKUJI_DRAG_REROUTES = 3;
+
+/** Krampus drags one hole to another place, so whoever comes by falls in, or comes out, somewhere else. */
+export function dragHole(
+  { rungs, holes = [] }: Pick<AmidakujiState, 'rungs' | 'holes'>,
+  rng: () => number = Math.random
+): AmidakujiHole[] {
+  const before = traceAll(rungs, holes);
+  const spots = ALL_ROWS.slice(2, -2).flatMap((row) => LANES.map((lane) => ({ row, lane })));
+  let best = holes;
+  let bestScore = 0;
+  for (const hole of shuffled(holes, rng)) {
+    const others = holes.filter((h) => h !== hole);
+    for (const { row, lane } of shuffled(spots, rng)) {
+      const isFree =
+        // Far enough to be seen moving, and nowhere near the other holes
+        Math.abs(row - hole.row) + 2 * Math.abs(lane - hole.lane) >= 8 &&
+        others.every((h) => Math.abs(h.row - row) + 2 * Math.abs(h.lane - lane) >= 4) &&
+        !rungs.some((r) => {
+          const [low, high] = getAmidakujiEnds(r);
+          return Math.abs(r.row - row) <= 1 && low <= lane && lane <= high;
+        });
+      if (!isFree) continue;
+      const next = holes.map((h) => (h === hole ? { ...h, row, lane } : h));
+      const after = traceAll(rungs, next);
+      if (after.some((path) => countAmidakujiTurns(path) < AMIDAKUJI_MIN_TURNS - 2)) continue;
+      const rerouted = after.filter((path, i) => path.endLane !== before[i].endLane).length;
+      if (rerouted >= AMIDAKUJI_DRAG_REROUTES) return next;
+      if (rerouted > bestScore) {
+        best = next;
+        bestScore = rerouted;
+      }
+    }
+  }
+  return best;
+}
+
+/** Two of `items` that differ, as indexes; `isWanted` ones come first. Null when all are the same. */
+function pickDifferentPair<T>(
+  items: readonly T[],
+  rng: () => number,
+  isWanted: (index: number) => boolean = () => false
+): [number, number] | null {
+  const pairs = items.flatMap((a, i) =>
+    items.flatMap((b, j): Array<[number, number]> => (i < j && a !== b ? [[i, j]] : []))
+  );
+  const wanted = pairs.filter((pair) => pair.some(isWanted));
+  return shuffled(wanted.length > 0 ? wanted : pairs, rng)[0] ?? null;
+}
+
+function swapped<T>(items: readonly T[], [i, j]: [number, number]): T[] {
+  const next = [...items];
+  [next[i], next[j]] = [next[j], next[i]];
+  return next;
+}
+
+/**
+ * Krampus takes the heads of two ropes and swaps them. The numbers stay with whoever chose them, but now they
+ * lead the other way; at least one of them is a gang's, and what waits at their ends differs.
+ */
+export function swapRopes(board: AmidakujiState, rng: () => number = Math.random): number[] {
+  const starts = board.starts ?? LANES;
+  const pair = pickDifferentPair(
+    LANES.map((lane) => traceRope(lane, board).outcome),
+    rng,
+    (i) => getRopeOwner(board.lanePicks, i + 1) !== undefined
+  );
+  return pair ? swapped(starts, pair) : [...starts];
+}
+
+/** Two different ends change places. */
+export function swapEnds(outcomes: AmidakujiOutcome[], rng: () => number = Math.random): AmidakujiOutcome[] {
+  const pair = pickDifferentPair(outcomes, rng);
+  return pair ? swapped(outcomes, pair) : [...outcomes];
 }
 
 /** The crown changes places with one of the skulls. */
@@ -330,19 +404,12 @@ export function traceAmidakujiPath(
   };
 }
 
-export function getCombinedAmidakujiRungs(
-  baseRungs: AmidakujiRung[],
-  teamRungs?: Partial<Record<TeamId, AmidakujiRung>>
-): AmidakujiRung[] {
-  const combined = [...baseRungs];
-  if (teamRungs) {
-    for (const r of Object.values(teamRungs)) {
-      if (r && canPlaceAmidakujiRung(combined, r.row, r.gap)) {
-        combined.push(r);
-      }
-    }
-  }
-  return combined;
+/** The way of the rope with this number on the board as it is now. */
+export function traceRope(
+  lane: number,
+  { rungs, outcomes, holes, starts }: Pick<AmidakujiState, 'rungs' | 'outcomes' | 'holes' | 'starts'>
+): AmidakujiTraceResult {
+  return { ...traceAmidakujiPath(starts?.[lane - 1] ?? lane, rungs, outcomes, holes), startLane: lane };
 }
 
 /** The board as it is sent: one number for everything on it, or it would outgrow a sync message. */

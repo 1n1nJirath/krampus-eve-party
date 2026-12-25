@@ -89,11 +89,8 @@ function sanitizeLastManState(
         srcAm?.lanePicks && typeof srcAm.lanePicks === 'object'
           ? { ...srcAm.lanePicks }
           : {},
-      teamRungs:
-        srcAm?.teamRungs && typeof srcAm.teamRungs === 'object'
-          ? { ...srcAm.teamRungs }
-          : {},
-      ...(typeof srcAm?.lastBlow === 'number' && { lastBlow: srcAm.lastBlow }),
+      ...(Array.isArray(srcAm?.starts) && srcAm.starts.length > 0 && { starts: srcAm.starts }),
+      ...(typeof srcAm?.lastMove === 'number' && { lastMove: srcAm.lastMove }),
       showSummary: Boolean(srcAm?.showSummary),
     };
   }

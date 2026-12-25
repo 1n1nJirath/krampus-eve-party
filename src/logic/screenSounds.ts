@@ -63,7 +63,6 @@ function countMinigameMoves({ lastMan: lms }: RoundConfig): number {
     lms?.splitStealPredictions,
     lms?.deathDiceSpectatorVotes,
     lms?.amidakuji?.lanePicks,
-    lms?.amidakuji?.teamRungs,
   ].reduce((sum, moves) => sum + Object.keys(moves ?? {}).length, 0);
 }
 

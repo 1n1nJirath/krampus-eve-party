@@ -1,84 +1,130 @@
 import type { RoundConfig } from '../types/game';
-import { knockAmidakuji, moveCrown } from './amidakuji';
+import { dragHole, knockAmidakuji, moveCrown, swapEnds, swapRopes } from './amidakuji';
 import { AMIDAKUJI_LANE_LOCK_SECONDS } from './game4';
 
 /*
  * What Krampus does to the ghost ladder while the gangs choose. All of it follows the clock on the screen, so
- * it stops with it. The blows move pieces for real; the pranks only get in the way of looking.
+ * it stops with it. The moves change where the ropes lead; the pranks only get in the way of looking.
  */
 
-/** Every so many seconds Krampus hits the board: pieces of it hang somewhere else, and so does the crown. */
-export const LADDER_BLOW_EVERY_SECONDS = 30;
-/** He lifts his mallet so long before. */
-export const LADDER_BLOW_WARNING_MS = 3500;
+/**
+ * HOLE: drags a hole somewhere else. ROPES: swaps the heads of two ropes. BLOW: hits the board, and pieces hang
+ * elsewhere, the crown too. ENDS: swaps what waits at two ends.
+ */
+export type LadderMove = 'HOLE' | 'ROPES' | 'BLOW' | 'ENDS';
 
-/** When Krampus hits the board next. Never once the gangs can no longer change their rope. */
-export function getLadderBlowAt(round: RoundConfig): number | null {
-  const lms = round.lastMan;
-  if (round.gameStage !== 'TRIVIA_MURDER' || lms?.phase !== 'PART1_MINIGAME') return null;
-  if (lms.activeMinigame !== 'AMIDAKUJI' || !lms.amidakuji) return null;
-  if (round.status !== 'ACTIVE' || !round.isTimerRunning || !round.timerEndAt) return null;
-  const from = Math.min(round.durationSeconds, lms.amidakuji.lastBlow ?? Infinity);
-  const secondsLeft = (Math.ceil(from / LADDER_BLOW_EVERY_SECONDS) - 1) * LADDER_BLOW_EVERY_SECONDS;
-  if (secondsLeft <= AMIDAKUJI_LANE_LOCK_SECONDS) return null;
-  return round.timerEndAt - secondsLeft * 1000;
+/** Seconds left on the clock at each move. The last ones leave just enough time to run to another rope. */
+export const LADDER_MOVES: ReadonlyArray<{ secondsLeft: number; move: LadderMove }> = [
+  { secondsLeft: 75, move: 'HOLE' },
+  { secondsLeft: 67, move: 'ROPES' },
+  { secondsLeft: 60, move: 'BLOW' },
+  { secondsLeft: 45, move: 'ROPES' },
+  { secondsLeft: 30, move: 'BLOW' },
+  { secondsLeft: 20, move: 'ENDS' },
+  { secondsLeft: 14, move: 'ENDS' },
+  { secondsLeft: 8, move: 'ENDS' },
+];
+/** Krampus turns up so long before he does it. */
+export const LADDER_WARNING_MS: Record<LadderMove, number> = {
+  HOLE: 1500,
+  ROPES: 1500,
+  BLOW: 3500,
+  ENDS: 1200,
+};
+/** So long the screen shows a move; every rope is whole again afterwards. */
+export const LADDER_MOVE_MS: Record<LadderMove, number> = { HOLE: 2400, ROPES: 1700, BLOW: 2600, ENDS: 1700 };
+
+export interface NextLadderMove {
+  move: LadderMove;
+  secondsLeft: number;
+  atMs: number;
 }
 
-/** Hits the board if it is time. A clock that was cut short past two blows gets only one. */
-export function applyLadderBlow(
-  round: RoundConfig,
-  now: number,
-  rng: () => number = Math.random
-): boolean {
-  const dueAt = getLadderBlowAt(round);
+/** What Krampus does to the board next, or null while its clock stands still. */
+export function getNextLadderMove(round: RoundConfig): NextLadderMove | null {
+  const lms = round.lastMan;
+  const { timerEndAt } = round;
+  if (round.gameStage !== 'TRIVIA_MURDER' || lms?.phase !== 'PART1_MINIGAME') return null;
+  if (lms.activeMinigame !== 'AMIDAKUJI' || !lms.amidakuji) return null;
+  if (round.status !== 'ACTIVE' || !round.isTimerRunning || !timerEndAt) return null;
+  const from = Math.min(round.durationSeconds, lms.amidakuji.lastMove ?? Infinity);
+  const next = LADDER_MOVES.find(({ secondsLeft }) => secondsLeft < from);
+  return next ? { ...next, atMs: timerEndAt - next.secondsLeft * 1000 } : null;
+}
+
+/** Changes the board if it is time. A clock that was cut short past several moves gets only the last one. */
+export function applyLadderMove(round: RoundConfig, now: number, rng: () => number = Math.random): boolean {
   const board = round.lastMan?.amidakuji;
-  if (!board || dueAt === null || now < dueAt) return false;
-  const secondsLeft = ((round.timerEndAt as number) - now) / 1000;
-  if (secondsLeft <= AMIDAKUJI_LANE_LOCK_SECONDS) return false;
-  board.rungs = knockAmidakuji(board, rng);
-  board.outcomes = moveCrown(board.outcomes, rng);
-  board.lastBlow = Math.ceil(secondsLeft / LADDER_BLOW_EVERY_SECONDS) * LADDER_BLOW_EVERY_SECONDS;
+  const next = getNextLadderMove(round);
+  if (!board || !next || now < next.atMs) return false;
+  const left = ((round.timerEndAt as number) - now) / 1000;
+  if (left <= AMIDAKUJI_LANE_LOCK_SECONDS) return false;
+  const due = LADDER_MOVES.filter(({ secondsLeft }) => secondsLeft >= left);
+  const { move, secondsLeft } = due[due.length - 1];
+  switch (move) {
+    case 'HOLE':
+      board.holes = dragHole(board, rng);
+      break;
+    case 'ROPES':
+      board.starts = swapRopes(board, rng);
+      break;
+    case 'BLOW':
+      board.rungs = knockAmidakuji(board, rng);
+      board.outcomes = moveCrown(board.outcomes, rng);
+      break;
+    case 'ENDS':
+      board.outcomes = swapEnds(board.outcomes, rng);
+  }
+  board.lastMove = secondsLeft;
   return true;
 }
 
 /**
- * smoke: over a few ropes. flip: the board upside down. dark: no light but his lantern. sway: it rocks like a
- * ship. swarm: a crowd of him runs along the ropes. steal: he carries the board off and brings it back.
+ * wave: every rope heaves in turn. tangle: ropes creep over each other. bridges: some grow that aren't there,
+ * and melt. swarm: a crowd of him runs along the ropes. smoke: over a few ropes. dark: no light but his lantern.
  * lies: every end promises the crown. feint: the mallet goes up for nothing. tease: he owns up to the last two.
  */
-export type LadderPrank = 'smoke' | 'flip' | 'dark' | 'sway' | 'swarm' | 'steal' | 'lies' | 'feint' | 'tease';
+export type LadderPrank =
+  | 'wave'
+  | 'tangle'
+  | 'bridges'
+  | 'swarm'
+  | 'smoke'
+  | 'dark'
+  | 'lies'
+  | 'feint'
+  | 'tease';
 export const LADDER_PRANK_MS: Record<LadderPrank, number> = {
-  smoke: 6000,
-  flip: 4600,
-  dark: 4400,
-  sway: 7000,
-  swarm: 5000,
-  steal: 4800,
-  lies: 4500,
+  wave: 3400,
+  tangle: 5200,
+  bridges: 5000,
+  swarm: 4000,
+  smoke: 5000,
+  dark: 4000,
+  lies: 4000,
   feint: 3000,
   tease: 2200,
 };
 /**
- * Seconds left on the clock when each begins. Two of them may go on at once, but none when he really lifts his
- * mallet, and nothing hides the ropes for the first seconds after a blow, while the moved pieces shine.
+ * Seconds left on the clock when each begins. Some go on at once, but none when he really lifts his mallet, and
+ * nothing hides the ropes for the first seconds after a blow, while the moved pieces shine.
  */
 export const LADDER_PRANKS: ReadonlyArray<{ secondsLeft: number; prank: LadderPrank }> = [
-  { secondsLeft: 88, prank: 'sway' },
-  { secondsLeft: 86, prank: 'smoke' },
-  { secondsLeft: 80, prank: 'lies' },
-  { secondsLeft: 75.5, prank: 'tease' },
-  { secondsLeft: 73, prank: 'flip' },
-  { secondsLeft: 68.6, prank: 'swarm' },
-  { secondsLeft: 57, prank: 'sway' },
-  { secondsLeft: 55, prank: 'smoke' },
-  { secondsLeft: 54, prank: 'smoke' },
-  { secondsLeft: 48.5, prank: 'feint' },
-  { secondsLeft: 45.5, prank: 'tease' },
-  { secondsLeft: 43, prank: 'steal' },
-  { secondsLeft: 38, prank: 'dark' },
-  { secondsLeft: 26, prank: 'swarm' },
-  { secondsLeft: 22, prank: 'sway' },
-  { secondsLeft: 20, prank: 'flip' },
-  { secondsLeft: 13, prank: 'lies' },
-  { secondsLeft: 8.5, prank: 'tease' },
+  { secondsLeft: 88.5, prank: 'wave' },
+  { secondsLeft: 85.5, prank: 'lies' },
+  { secondsLeft: 82.5, prank: 'bridges' },
+  { secondsLeft: 81.5, prank: 'tease' },
+  { secondsLeft: 72.5, prank: 'swarm' },
+  { secondsLeft: 56.5, prank: 'feint' },
+  { secondsLeft: 53.5, prank: 'tease' },
+  { secondsLeft: 52.5, prank: 'smoke' },
+  { secondsLeft: 51.7, prank: 'smoke' },
+  { secondsLeft: 42.8, prank: 'tangle' },
+  { secondsLeft: 37.8, prank: 'dark' },
+  { secondsLeft: 27.4, prank: 'lies' },
+  { secondsLeft: 26.8, prank: 'tangle' },
+  { secondsLeft: 23.4, prank: 'tease' },
+  // Only waves near the end: they hide nothing, and the ends are swapped again and again
+  { secondsLeft: 18.2, prank: 'wave' },
+  { secondsLeft: 12.2, prank: 'wave' },
 ];

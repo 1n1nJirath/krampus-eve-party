@@ -114,7 +114,7 @@ const SAMPLE_P2_Q2: LastManPart2Question = {
 
 describe('Game 4 Forensic Matrix (RTDB Round-Trip, Spoilers, Poisoned Wine, Race & Part 2)', () => {
   it('Case 1: Firebase RTDB empty-object/array stripping round-trip never crashes Game 4 display components', () => {
-    // 1A. Amidakuji with empty lanePicks / teamRungs stripped by RTDB
+    // 1A. Amidakuji with empty lanePicks stripped by RTDB
     let amidakujiState = makeGame4Base();
     amidakujiState.round.lastMan!.activeMinigame = 'AMIDAKUJI';
     amidakujiState.round.lastMan!.teamStates.team1.inKillingFloor = true;
@@ -122,7 +122,6 @@ describe('Game 4 Forensic Matrix (RTDB Round-Trip, Spoilers, Poisoned Wine, Race
     const rtdbAmidakuji = simulateRtdbRoundTrip(amidakujiState);
 
     expect(rtdbAmidakuji.round.lastMan?.amidakuji?.lanePicks).toEqual({});
-    expect(rtdbAmidakuji.round.lastMan?.amidakuji?.teamRungs).toEqual({});
     const amidakujiHtml = renderToStaticMarkup(
       React.createElement(AmidakujiBoard, {
         amidakuji: rtdbAmidakuji.round.lastMan!.amidakuji!,
@@ -130,7 +129,7 @@ describe('Game 4 Forensic Matrix (RTDB Round-Trip, Spoilers, Poisoned Wine, Race
         isRevealed: false,
         teams: rtdbAmidakuji.teams,
         endsAt: null,
-        blowAt: null,
+        nextMove: null,
         getNow: Date.now,
       })
     );
@@ -631,7 +630,7 @@ describe('Game 4 Forensic Matrix (RTDB Round-Trip, Spoilers, Poisoned Wine, Race
         isRevealed: true,
         teams: revealed.teams,
         endsAt: null,
-        blowAt: null,
+        nextMove: null,
         getNow: Date.now,
       })
     );
@@ -654,7 +653,7 @@ describe('Game 4 Forensic Matrix (RTDB Round-Trip, Spoilers, Poisoned Wine, Race
         isRevealed: true,
         teams: syncedSummary.teams,
         endsAt: null,
-        blowAt: null,
+        nextMove: null,
         getNow: Date.now,
       })
     );
@@ -840,7 +839,7 @@ describe('Game 4 Forensic Matrix (RTDB Round-Trip, Spoilers, Poisoned Wine, Race
     expect(previewHtml).toContain('ขั้น 2');
   });
 
-  it('Game 4.1 Minigames default to 60s, Amidakuji to 90s, and it allows lane switching > 15s then locks strictly <= 15s', () => {
+  it('Game 4.1 Minigames default to 60s, Amidakuji to 90s, and it allows lane switching > 5s then locks strictly <= 5s', () => {
     expect(MINIGAME_DURATION_SEC).toBe(60);
     const base = makeGame4Base();
     base.teamSessionTokens = { team1: 'T1', team2: 'T2', team3: 'T3', team4: 'T4' };
@@ -856,7 +855,7 @@ describe('Game 4 Forensic Matrix (RTDB Round-Trip, Spoilers, Poisoned Wine, Race
     expect(state.round.durationSeconds).toBe(90);
     expect(state.round.timerEndAt).toBe(100_000);
 
-    // At t = 20_000 (80s left > 15s): team1 picks lane #2
+    // At t = 20_000 (80s left > 5s): team1 picks lane #2
     const pick1 = applyPlayerAction(
       state,
       {
@@ -873,36 +872,36 @@ describe('Game 4 Forensic Matrix (RTDB Round-Trip, Spoilers, Poisoned Wine, Race
     expect(pick1.status).toBe('APPLIED');
     expect(pick1.nextState.round.lastMan!.amidakuji?.lanePicks?.team1).toBe(2);
 
-    // At t = 84_000 (16s left > 15s): team1 switches freely from lane #2 -> lane #5
+    // At t = 94_000 (6s left > 5s): team1 switches freely from lane #2 -> lane #5
     const pick2 = applyPlayerAction(
       pick1.nextState,
       {
         type: 'LMS_MINIGAME_ACTION',
         teamId: 'team1',
         payload: { subType: 'AMIDAKUJI_PICK_LANE', lane: 5 },
-        clientTimestamp: 84_000,
+        clientTimestamp: 94_000,
         actionId: 'ami-pick-2',
         roundId: getCanonicalRoundId(pick1.nextState),
         teamToken: 'T1',
       },
-      84_000
+      94_000
     );
     expect(pick2.status).toBe('APPLIED');
     expect(pick2.nextState.round.lastMan!.amidakuji?.lanePicks?.team1).toBe(5);
 
-    // At t = 85_000 (exactly 15s left <= 15s): lane switching is STRICTLY LOCKED
+    // At t = 95_000 (exactly 5s left <= 5s): lane switching is STRICTLY LOCKED
     const pickLocked = applyPlayerAction(
       pick2.nextState,
       {
         type: 'LMS_MINIGAME_ACTION',
         teamId: 'team1',
         payload: { subType: 'AMIDAKUJI_PICK_LANE', lane: 1 },
-        clientTimestamp: 85_000,
+        clientTimestamp: 95_000,
         actionId: 'ami-pick-3',
         roundId: getCanonicalRoundId(pick2.nextState),
         teamToken: 'T1',
       },
-      85_000
+      95_000
     );
     expect(pickLocked.status).toBe('REJECTED');
     expect(pick2.nextState.round.lastMan!.amidakuji?.lanePicks?.team1).toBe(5);

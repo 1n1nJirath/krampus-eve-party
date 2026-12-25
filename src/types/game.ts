@@ -206,10 +206,11 @@ export interface AmidakujiState {
   rungs: AmidakujiRung[];
   holes?: AmidakujiHole[];
   outcomes: AmidakujiOutcome[];
+  /** Where each number begins, once Krampus has swapped the heads of two ropes: `starts[number - 1]`. */
+  starts?: number[];
   lanePicks: Partial<Record<TeamId, number>>;
-  teamRungs: Partial<Record<TeamId, AmidakujiRung>>;
-  /** Seconds that were left on the clock when Krampus last knocked pieces to other places. */
-  lastBlow?: number;
+  /** Seconds left on the clock at the last change that Krampus made to the board. */
+  lastMove?: number;
   /** Strictly manual Admin-triggered summary screen flag (NEVER auto-advances) */
   showSummary?: boolean;
 }

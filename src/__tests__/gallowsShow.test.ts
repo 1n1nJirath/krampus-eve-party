@@ -1,14 +1,14 @@
 import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { INITIAL_GAME_STATE, createInitialLastManState } from '../data/initialData';
-import { AMIDAKUJI_LANES, generateAmidakujiState } from '../logic/amidakuji';
+import { AMIDAKUJI_ROWS, generateAmidakujiState } from '../logic/amidakuji';
 import { getBgmCue } from '../logic/bgmCues';
 import {
   DICE_ROLL_MS,
   DICE_SCRIPT,
   getAnswerShow,
   getGallowsShow,
-  getLadderSpot,
+  getLadderLeg,
   getLadderSteps,
   getRoundLadderShow,
   isThrownBack,
@@ -95,13 +95,13 @@ describe('Minigames of the killing floor', () => {
       const show = getRoundLadderShow(
         result({
           activeMinigame: 'AMIDAKUJI',
-          amidakuji: { ...generateAmidakujiState(), lanePicks: { team1: 5, team2: 4, team3: 8, team4: 2 }, teamRungs: {} },
+          amidakuji: { ...generateAmidakujiState(), lanePicks: { team1: 5, team2: 4, team3: 8, team4: 2 } },
         })
       )!;
       expect(show.resultMs).toBeLessThan(57_000);
       for (const { stops, startLane, endLane } of show.runners) {
-        expect(getLadderSpot(stops, 0)).toMatchObject({ x: 0, y: (startLane - 0.5) / AMIDAKUJI_LANES });
-        expect(getLadderSpot(stops, show.resultMs)).toMatchObject({ x: 1, y: (endLane - 0.5) / AMIDAKUJI_LANES });
+        expect(getLadderLeg(stops, 0)).toMatchObject({ from: { row: -1, lane: startLane }, t: 0 });
+        expect(getLadderLeg(stops, show.resultMs)).toMatchObject({ to: { row: AMIDAKUJI_ROWS, lane: endLane }, t: 1 });
         const times = stops.map((stop) => stop.atMs);
         expect(times).toEqual([...times].sort((a, b) => a - b));
       }
@@ -112,7 +112,7 @@ describe('Minigames of the killing floor', () => {
     const { runners } = getRoundLadderShow(
       result({
         activeMinigame: 'AMIDAKUJI',
-        amidakuji: { ...generateAmidakujiState(), lanePicks: { team1: 7, team2: 3, team3: 5 }, teamRungs: {} },
+        amidakuji: { ...generateAmidakujiState(), lanePicks: { team1: 7, team2: 3, team3: 5 } },
       })
     )!;
     expect(runners.map((r) => r.teamId)).toEqual(['team2', 'team3', 'team1']);

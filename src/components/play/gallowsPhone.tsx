@@ -2,9 +2,7 @@ import React from 'react';
 import type { AmidakujiState, Team, TeamId } from '../../types/game';
 import { getDisplayTeamLabel } from '../../logic/adminFlowLogic';
 import {
-  AMIDAKUJI_GAPS,
   AMIDAKUJI_LANES,
-  AMIDAKUJI_SPECTATOR_COLS,
   getRopeOwner,
 } from '../../logic/amidakuji';
 import { KRAMPUS_SPRITES } from '../../utils/krampusSprites';
@@ -81,46 +79,6 @@ export const RopePicker: React.FC<{
         </button>
       );
     })}
-  </div>
-);
-
-const PLACE_NAMES = ['ต้นทาง', 'กลางทาง', 'ปลายทาง'];
-
-/** Where to hang a bridge: which part of the way, named as on the big screen, and between which ropes. */
-export const BridgePicker: React.FC<{
-  picked: { row: number; gap: number } | null;
-  canPlace: (row: number, gap: number) => boolean;
-  isLocked: boolean;
-  onPick: (spot: { row: number; gap: number }) => void;
-}> = ({ picked, canPlace, isLocked, onPick }) => (
-  <div className="lp-bridges">
-    <span>เส้น</span>
-    {PLACE_NAMES.map((name) => (
-      <span key={name}>{name}</span>
-    ))}
-    {Array.from({ length: AMIDAKUJI_GAPS }, (_, gap) => (
-      <React.Fragment key={gap}>
-        <b>
-          {gap + 1} กับ {gap + 2}
-        </b>
-        {AMIDAKUJI_SPECTATOR_COLS.map((row, i) => {
-          const isPicked = picked?.row === row && picked.gap === gap;
-          const isFree = canPlace(row, gap);
-          return (
-            <button
-              key={row}
-              type="button"
-              disabled={isLocked || !isFree}
-              aria-pressed={isPicked}
-              aria-label={`วางสะพานเชื่อมเส้น ${gap + 1} กับ ${gap + 2} ช่วง${PLACE_NAMES[i]}`}
-              onClick={() => onPick({ row, gap })}
-            >
-              {isPicked ? 'ตรงนี้' : isFree ? '+' : 'วางไม่ได้'}
-            </button>
-          );
-        })}
-      </React.Fragment>
-    ))}
   </div>
 );
 

@@ -216,7 +216,7 @@ import {
   startLadderBargain,
   type BargainAction,
 } from '../logic/ladderBargain';
-import { applyLadderBlow, getLadderBlowAt } from '../logic/ladderPranks';
+import { applyLadderMove, getNextLadderMove } from '../logic/ladderPranks';
 import {
   applyLmsGreedTax,
   applyLmsPart1TriviaReveal,
@@ -229,7 +229,6 @@ import {
 } from '../logic/lastManLogic';
 import {
   generateAmidakujiState,
-  getCombinedAmidakujiRungs,
   traceAmidakujiPath,
 } from '../logic/amidakuji';
 import {
@@ -1109,8 +1108,7 @@ interface GameContextValue {
         | 'DARE_TIE_SPIN'
         | 'DEATH_DICE'
         | 'DEATH_DICE_VOTE'
-        | 'AMIDAKUJI_PICK_LANE'
-        | 'AMIDAKUJI_PLACE_RUNG';
+        | 'AMIDAKUJI_PICK_LANE';
       chalices?: number[];
       chalice?: number;
       choice?: 'SPLIT' | 'STEAL';
@@ -3926,18 +3924,18 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return () => clearTimeout(timer);
   }, [krampusBlackoutAt, commitState, getAuthoritativeNow]);
 
-  // Host lets Krampus hit the ghost ladder every half minute
-  const ladderBlowAt = isHost ? getLadderBlowAt(state.round) : null;
+  // Host lets Krampus change the ghost ladder while its clock runs
+  const ladderMoveAt = isHost ? getNextLadderMove(state.round)?.atMs ?? null : null;
   useEffect(() => {
-    if (ladderBlowAt === null) return;
+    if (ladderMoveAt === null) return;
     const timer = setTimeout(() => {
       commitState((prev) => {
         const next = structuredClone(prev);
-        return applyLadderBlow(next.round, getAuthoritativeNow()) ? next : prev;
+        return applyLadderMove(next.round, getAuthoritativeNow()) ? next : prev;
       });
-    }, Math.max(0, ladderBlowAt - getAuthoritativeNow()) + 50);
+    }, Math.max(0, ladderMoveAt - getAuthoritativeNow()) + 50);
     return () => clearTimeout(timer);
-  }, [ladderBlowAt, commitState, getAuthoritativeNow]);
+  }, [ladderMoveAt, commitState, getAuthoritativeNow]);
 
   const submitToyFactorySaboteurSort = useCallback(
     (saboteurTeamId: TeamId, orderedItemIds: string[]) => {
@@ -5930,8 +5928,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
           | 'DARE_TIE_SPIN'
           | 'DEATH_DICE'
           | 'DEATH_DICE_VOTE'
-          | 'AMIDAKUJI_PICK_LANE'
-          | 'AMIDAKUJI_PLACE_RUNG';
+          | 'AMIDAKUJI_PICK_LANE';
         chalices?: number[];
         chalice?: number;
         choice?: 'SPLIT' | 'STEAL';

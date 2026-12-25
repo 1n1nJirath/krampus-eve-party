@@ -4,9 +4,7 @@ import { TEAM_ORDER } from '../../data/initialData';
 import {
   AMIDAKUJI_GAPS,
   AMIDAKUJI_LANES,
-  AMIDAKUJI_SPECTATOR_COLS,
   canPlaceAmidakujiRung,
-  getCombinedAmidakujiRungs,
   getRopeOwner,
 } from '../../logic/amidakuji';
 import { getPart2EligibleIndices, getPart2Statements, isTeamTwoChoiceRestricted } from '../../logic/game4';
@@ -236,7 +234,6 @@ const Toys: React.FC<Props> = ({ tid }) => {
 
 const Minigame: React.FC<Props> = ({ tid }) => {
   const { state, lmsMinigameAction } = useGame();
-  const [row, setRow] = useState<number>(AMIDAKUJI_SPECTATOR_COLS[0]);
   const lms = state.round.lastMan!;
   const me = lms.teamStates[tid];
   const isOnFloor = Boolean(me?.inKillingFloor && !me.isGhost);
@@ -306,55 +303,20 @@ const Minigame: React.FC<Props> = ({ tid }) => {
       );
     }
     case 'AMIDAKUJI': {
-      if (isOnFloor) {
-        return (
-          <div className="gm-row">
-            <span>เลือกเส้น</span>
-            {Array.from({ length: AMIDAKUJI_LANES }, (_, i) => (
-              <Btn
-                key={i}
-                on={lms.amidakuji?.lanePicks?.[tid] === i + 1}
-                disabled={(getRopeOwner(lms.amidakuji?.lanePicks, i + 1) ?? tid) !== tid}
-                onClick={() => lmsMinigameAction(tid, { subType: 'AMIDAKUJI_PICK_LANE', lane: i + 1 })}
-              >
-                {i + 1}
-              </Btn>
-            ))}
-          </div>
-        );
-      }
-      const others = { ...(lms.amidakuji?.teamRungs ?? {}) };
-      const mine = others[tid];
-      delete others[tid];
-      const rungs = getCombinedAmidakujiRungs(lms.amidakuji?.rungs ?? [], others);
+      if (!isOnFloor) return <Hint>ไม่ได้ลงลาน รอดูบนจอใหญ่</Hint>;
       return (
-        <div className="gm-stack">
-          <Seg
-            label="ช่วงที่จะวางสะพาน"
-            value={row}
-            options={AMIDAKUJI_SPECTATOR_COLS.map(
-              (r, i) => [r, ['ต้นทาง', 'กลางทาง', 'ปลายทาง'][i]] as const
-            )}
-            onChange={setRow}
-          />
-          <div className="gm-row">
-            <span>วางสะพานระหว่างเส้น</span>
-            {Array.from({ length: AMIDAKUJI_GAPS }, (_, gap) => {
-              const isMine = mine?.row === row && mine?.gap === gap;
-              return (
-                <Btn
-                  key={gap}
-                  on={isMine}
-                  disabled={!isMine && !canPlaceAmidakujiRung(rungs, row, gap, lms.amidakuji?.holes)}
-                  onClick={() =>
-                    lmsMinigameAction(tid, { subType: 'AMIDAKUJI_PLACE_RUNG', row, gap })
-                  }
-                >
-                  {gap + 1}-{gap + 2}
-                </Btn>
-              );
-            })}
-          </div>
+        <div className="gm-row">
+          <span>เลือกเส้น</span>
+          {Array.from({ length: AMIDAKUJI_LANES }, (_, i) => (
+            <Btn
+              key={i}
+              on={lms.amidakuji?.lanePicks?.[tid] === i + 1}
+              disabled={(getRopeOwner(lms.amidakuji?.lanePicks, i + 1) ?? tid) !== tid}
+              onClick={() => lmsMinigameAction(tid, { subType: 'AMIDAKUJI_PICK_LANE', lane: i + 1 })}
+            >
+              {i + 1}
+            </Btn>
+          ))}
         </div>
       );
     }

@@ -3,9 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import {
   AMIDAKUJI_GAPS,
-  AMIDAKUJI_KRAMPUS_COLS,
   AMIDAKUJI_LANES,
-  AMIDAKUJI_SPECTATOR_COLS,
   canPlaceAmidakujiRung,
   generateAmidakujiState,
   traceAmidakujiPath,
@@ -30,7 +28,7 @@ describe('4-Layer Live-Event Crash-Immunity & Game 4 UX Overhaul', () => {
         lastMan: {
           phase: 'PART2_QUESTION',
           teamStates: { team1: { hearts: 2 } },
-          amidakuji: { rungs: undefined, outcomes: undefined, lanePicks: undefined, teamRungs: undefined },
+          amidakuji: { rungs: undefined, outcomes: undefined, lanePicks: undefined },
           part2StartSteps: undefined,
           chalicePicks: undefined,
           teamDiceRolls: undefined,
@@ -52,7 +50,6 @@ describe('4-Layer Live-Event Crash-Immunity & Game 4 UX Overhaul', () => {
     }
 
     expect(clean.round.lastMan?.amidakuji?.lanePicks).toEqual({});
-    expect(clean.round.lastMan?.amidakuji?.teamRungs).toEqual({});
     expect(clean.round.lastMan?.chalicePicks).toEqual({});
     expect(clean.round.lastMan?.teamDiceRolls).toEqual({});
     expect(getTeamRecord(undefined, 'team2', 99)).toBe(99);
@@ -67,43 +64,14 @@ describe('4-Layer Live-Event Crash-Immunity & Game 4 UX Overhaul', () => {
     }
   });
 
-  it('Amidakuji guarantees 21 initial open + slots across the spectator columns and strict 1-to-1 bijection', () => {
+  it('Amidakuji guarantees strict 1-to-1 bijection', () => {
     for (let trial = 0; trial < 20; trial++) {
       const board = generateAmidakujiState();
-
-      // Zero Krampus bridges in spectator columns
-      for (const rung of board.rungs) {
-        expect(AMIDAKUJI_KRAMPUS_COLS).toContain(rung.row);
-        expect(AMIDAKUJI_SPECTATOR_COLS).not.toContain(rung.row);
-      }
-
-      // Count open slots across dedicated spectator columns x 7 gaps = exactly 21
-      let openCount = 0;
-      for (const col of AMIDAKUJI_SPECTATOR_COLS) {
-        for (let gap = 0; gap < AMIDAKUJI_GAPS; gap++) {
-          if (canPlaceAmidakujiRung(board.rungs, col, gap, board.holes)) {
-            openCount++;
-          }
-        }
-      }
-      expect(openCount).toBe(21);
-
-      // After 1 spectator places a bridge at (col=7, gap=2), at least 18 diverse slots remain open
-      const withOneSpectator = [...board.rungs, { row: 7, gap: 2, placedBy: 'team2' as const }];
-      let remainingOpen = 0;
-      for (const col of AMIDAKUJI_SPECTATOR_COLS) {
-        for (let gap = 0; gap < AMIDAKUJI_GAPS; gap++) {
-          if (canPlaceAmidakujiRung(withOneSpectator, col, gap, board.holes)) {
-            remainingOpen++;
-          }
-        }
-      }
-      expect(remainingOpen).toBeGreaterThanOrEqual(18);
 
       // Strict 1-to-1 bijection across all lanes
       const endLanes = new Set<number>();
       for (let lane = 1; lane <= AMIDAKUJI_LANES; lane++) {
-        const traced = traceAmidakujiPath(lane, withOneSpectator, board.outcomes, board.holes);
+        const traced = traceAmidakujiPath(lane, board.rungs, board.outcomes, board.holes);
         endLanes.add(traced.endLane);
       }
       expect(endLanes.size).toBe(AMIDAKUJI_LANES);

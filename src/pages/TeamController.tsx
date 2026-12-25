@@ -78,13 +78,11 @@ import {
 } from '../logic/memberRules';
 import { formatMemberYearBadge, normalizeTeamMembers } from '../logic/rosterLogic';
 import {
-  canPlaceAmidakujiRung,
-  getCombinedAmidakujiRungs,
   getRopeOwner,
-  traceAmidakujiPath,
+  traceRope,
 } from '../logic/amidakuji';
 import { getRoundForTeam } from '../logic/extraTime';
-import { cleanPart2ClueText, getPart2EligibleIndices, getPart2QuestionByIndex, getPart2Statements } from '../logic/game4';
+import { AMIDAKUJI_LANE_LOCK_SECONDS, cleanPart2ClueText, getPart2EligibleIndices, getPart2QuestionByIndex, getPart2Statements } from '../logic/game4';
 import { getQuestionsForMode } from '../logic/questionModeLogic';
 import { KRAMPUS_SPRITES, KrampusPose, resolveKrampusWithUrgency } from '../utils/krampusSprites';
 import { LastManShopItemId, TeamId, TeamMember } from '../types/game';
@@ -104,7 +102,6 @@ import { ChairPlan } from '../components/play/ChairPlan';
 import { GuessReel, Loot, TrapSeats } from '../components/play/cinemaPhone';
 import { AnswerTags, CrewCards, GiftShelf, LeverArt } from '../components/play/factoryPhone';
 import {
-  BridgePicker,
   ChaseStrip,
   CupTable,
   LadderLesson,
@@ -388,7 +385,6 @@ export const TeamController: React.FC = () => {
   const [lmsPoisonPicks, setLmsPoisonPicks] = useState<number[]>([]);
   const [pendingChalicePick, setPendingChalicePick] = useState<number | null>(null);
   const [pendingAmidakujiLane, setPendingAmidakujiLane] = useState<number | null>(null);
-  const [pendingAmidakujiRung, setPendingAmidakujiRung] = useState<{ row: number; gap: number } | null>(null);
   const [g4TriviaDraft, setG4TriviaDraft] = useState<string | null>(null);
   const [deathDiceVoteDraft, setDeathDiceVoteDraft] = useState<1 | -1 | null>(null);
   const [splitStealDraft, setSplitStealDraft] = useState<'SPLIT' | 'STEAL' | null>(null);
@@ -403,7 +399,6 @@ export const TeamController: React.FC = () => {
     setLmsPoisonPicks([]);
     setPendingChalicePick(null);
     setPendingAmidakujiLane(null);
-    setPendingAmidakujiRung(null);
     setSplitStealDraft(null);
     setSplitStealPredictDraft(null);
     setPart2Answers({});
@@ -1369,7 +1364,7 @@ export const TeamController: React.FC = () => {
                   mgTitle = 'บันไดผี 8 เส้น';
                   mgObjective = isKf
                     ? 'จะเริ่มจากเส้นไหนดี?'
-                    : 'วางสะพานช่วยเพื่อน หรือแกล้งเพื่อนดี~';
+                    : 'ดูซิว่าเพื่อนจะไปโผล่ตรงไหน~';
                 } else if (mg === 'DEATH_DICE') {
                   mgTitle = 'ลูกเต๋ามรณะ';
                   mgObjective = isKf
@@ -3721,7 +3716,7 @@ export const TeamController: React.FC = () => {
                       );
                     })()}
 
-                    {/* Ghost ladder, on the floor: pick a rope, switchable until the last 15 s */}
+                    {/* Ghost ladder, on the floor: pick a rope, switchable until the last seconds */}
                     {lms.activeMinigame === 'AMIDAKUJI' && lms.amidakuji && myState.inKillingFloor && !myState.isGhost && (() => {
                       const pickedLane = lms.amidakuji.lanePicks?.[selectedTeamId];
                       // Another gang may take the rope before this one has sent its choice
@@ -3731,21 +3726,21 @@ export const TeamController: React.FC = () => {
                           selectedTeamId;
                       const pendingLane = isPendingTaken ? null : pendingAmidakujiLane;
                       const isAmidakujiLaneLocked =
-                        isG4TimerExpired || (urgentSecLeft !== null && urgentSecLeft <= 15);
+                        isG4TimerExpired || (urgentSecLeft !== null && urgentSecLeft <= AMIDAKUJI_LANE_LOCK_SECONDS);
                       return (
                         <div className="lp-stage">
                           <LadderLesson />
                           <p className="text-sm font-bold kp-dim">
-                            เส้นจริงอยู่บนจอใหญ่ ข้าทุบให้ย้ายที่ทุก 30 วินาที
+                            เส้นจริงอยู่บนจอใหญ่ ข้าจะแวะไปป่วนเรื่อย ๆ นะ
                             <br />
                             เส้นละแก๊งเดียว ใครกดก่อนได้ก่อน
                             <br />
-                            เปลี่ยนใจได้จนกว่าจะเหลือ 15 วินาทีนะ
+                            เปลี่ยนใจได้จนกว่าจะเหลือ {AMIDAKUJI_LANE_LOCK_SECONDS} วินาทีนะ
                           </p>
 
                           {isAmidakujiLaneLocked && (
                             <div className="kp-inset kp-bad px-3 py-2 text-center text-xs font-black kp-no">
-                              15 วินาทีสุดท้ายแล้ว เปลี่ยนไม่ได้แล้วนะ~
+                              {AMIDAKUJI_LANE_LOCK_SECONDS} วินาทีสุดท้ายแล้ว เปลี่ยนไม่ได้แล้วนะ~
                             </div>
                           )}
 
@@ -3812,81 +3807,16 @@ export const TeamController: React.FC = () => {
                       );
                     })()}
 
-                    {/* Ghost ladder, everyone else: hang one bridge between two ropes */}
-                    {lms.activeMinigame === 'AMIDAKUJI' && lms.amidakuji && (!myState.inKillingFloor || myState.isGhost) && (() => {
-                      const lockedRung = lms.amidakuji.teamRungs?.[selectedTeamId];
-                      const otherTeamRungs = { ...(lms.amidakuji.teamRungs || {}) };
-                      delete otherTeamRungs[selectedTeamId];
-                      const existing = getCombinedAmidakujiRungs(lms.amidakuji.rungs, otherTeamRungs);
-
-                      return (
-                        <div className="lp-stage">
-                          <LadderLesson />
-                          <p className="text-sm font-bold kp-dim">
-                            ดูเส้นจริงบนจอใหญ่ แล้วแอบวางสะพานได้อันเดียว
-                            <br />
-                            จะช่วยหรือแกล้งก็แล้วแต่
-                          </p>
-                          {!lockedRung && (
-                            <BridgePicker
-                              picked={pendingAmidakujiRung}
-                              canPlace={(row, gap) =>
-                                canPlaceAmidakujiRung(existing, row, gap, lms.amidakuji?.holes)
-                              }
-                              isLocked={isG4TimerExpired || isAnyActionPending}
-                              onPick={setPendingAmidakujiRung}
-                            />
-                          )}
-
-                          {/* Plain-Thai Readout + Sticky Confirm */}
-                          {lockedRung ? (
-                            <div className="kp-inset kp-good p-3 text-center space-y-0.5">
-                              <div className="text-sm font-black kp-ok">
-                                เชื่อมเส้น {lockedRung.gap + 1} กับ {lockedRung.gap + 2} แล้ว~
-                              </div>
-                              <div className="text-xs kp-ink">
-                                รอดูบนจอใหญ่ว่าใครจะโดน
-                              </div>
-                            </div>
-                          ) : (
-                            <div className="space-y-2 lp-confirm">
-                              <div className="text-center text-xs font-black kp-hl">
-                                {pendingAmidakujiRung
-                                  ? `เชื่อมเส้น ${pendingAmidakujiRung.gap + 1} กับ ${pendingAmidakujiRung.gap + 2}`
-                                  : 'แตะช่องที่อยากวางได้เลย'}
-                              </div>
-                              <div className="pt-1">
-                                <SafeActionButton
-                                  type="button"
-                                  disabled={
-                                    !pendingAmidakujiRung ||
-                                    isG4TimerExpired ||
-                                    isAnyActionPending
-                                  }
-                                  loadingText="กำลังวางสะพาน..."
-                                  onClick={() => {
-                                    if (!pendingAmidakujiRung || isG4TimerExpired) return;
-                                    const { row, gap } = pendingAmidakujiRung;
-                                    lmsMinigameAction(selectedTeamId, {
-                                      subType: 'AMIDAKUJI_PLACE_RUNG',
-                                      row,
-                                      gap,
-                                    });
-                                  }}
-                                  className="kp-cta w-full min-h-[54px] py-3 font-black text-base"
-                                >
-                                  {isG4TimerExpired
-                                    ? 'หมดเวลาแล้ว~!'
-                                    : pendingAmidakujiRung
-                                    ? 'วางตรงนี้แหละ!'
-                                    : 'เลือกที่วางมาก่อนสิ~'}
-                                </SafeActionButton>
-                              </div>
-                            </div>
-                          )}
+                    {/* Ghost ladder, everyone else: just watch */}
+                    {lms.activeMinigame === 'AMIDAKUJI' && lms.amidakuji && (!myState.inKillingFloor || myState.isGhost) && (
+                      <div className="lp-stage">
+                        <LadderLesson />
+                        <div className="kp-inset kp-good p-3.5 text-center space-y-1">
+                          <div className="text-base font-black kp-ok">รอบนี้ไม่ต้องลงลาน</div>
+                          <div className="text-xs kp-ink">นั่งดูเพื่อนบนจอใหญ่ได้เลย~</div>
                         </div>
-                      );
-                    })()}
+                      </div>
+                    )}
 
                     {lms.activeMinigame === 'DARE_VOTE' && dareVotePhone}
 
@@ -4017,19 +3947,8 @@ export const TeamController: React.FC = () => {
                     lms.amidakuji?.showSummary
                   ) {
                     const myLane = lms.amidakuji.lanePicks?.[selectedTeamId];
-                    const allRungs = getCombinedAmidakujiRungs(
-                      lms.amidakuji.rungs,
-                      lms.amidakuji.teamRungs
-                    );
                     const traced =
-                      typeof myLane === 'number'
-                        ? traceAmidakujiPath(
-                            myLane,
-                            allRungs,
-                            lms.amidakuji.outcomes,
-                            lms.amidakuji.holes
-                          )
-                        : null;
+                      typeof myLane === 'number' ? traceRope(myLane, lms.amidakuji) : null;
                     return (
                       <div className="kp-board flex-1 flex flex-col items-center justify-center p-6 text-center gap-3">
                         <div className="text-xs font-black kp-hl">

@@ -9,11 +9,14 @@ import {
 import { hasElfPower, markElfUsed } from './elfPowers';
 import { applyBargainAction, type BargainAction } from './ladderBargain';
 import { getQuestionsForMode } from './questionModeLogic';
-import { buildBalancedPart2QuestionDeck, getPart2QuestionByIndex } from './game4';
+import {
+  AMIDAKUJI_LANE_LOCK_SECONDS,
+  buildBalancedPart2QuestionDeck,
+  getPart2QuestionByIndex,
+} from './game4';
 import {
   AMIDAKUJI_LANES,
   canPlaceAmidakujiRung,
-  getCombinedAmidakujiRungs,
   getRopeOwner,
 } from './amidakuji';
 import {
@@ -309,12 +312,11 @@ export function applyLmsMinigameAction(
     if (lane < 1 || lane > AMIDAKUJI_LANES || !lms.amidakuji) return false;
     const ts = lms.teamStates?.[teamId];
     if (!ts || ts.isGhost || !ts.inKillingFloor) return false;
-    // Allow free lane selection & switching while remainingSec > 15; lock strictly at <= 15s!
     const remainingSec =
       typeof next.round.timerEndAt === 'number'
         ? Math.max(0, Math.ceil((next.round.timerEndAt - now) / 1000))
         : next.round.durationSeconds || 90;
-    if (!force && remainingSec <= 15) return false;
+    if (!force && remainingSec <= AMIDAKUJI_LANE_LOCK_SECONDS) return false;
     // First come, first served, for the GM as well
     if ((getRopeOwner(lms.amidakuji.lanePicks, lane) ?? teamId) !== teamId) return false;
     lms.amidakuji.lanePicks = {
@@ -323,30 +325,6 @@ export function applyLmsMinigameAction(
     };
     const teamNum = next.teams[teamId]?.number || 1;
     pushLmsFeed(next, now, '🪜', `แก๊ง ${teamNum} ➔ เลือกบันไดช่องที่ ${lane}`);
-  } else if (
-    payload.subType === 'AMIDAKUJI_PLACE_RUNG' &&
-    typeof payload.row === 'number' &&
-    typeof payload.gap === 'number'
-  ) {
-    if (!lms.amidakuji) return false;
-    const ts = lms.teamStates?.[teamId];
-    if (!ts || (ts.inKillingFloor && !ts.isGhost)) return false;
-    if (!force && lms.amidakuji.teamRungs?.[teamId] !== undefined) return false;
-    const otherTeamRungs = { ...(lms.amidakuji.teamRungs || {}) };
-    delete otherTeamRungs[teamId];
-    const existing = getCombinedAmidakujiRungs(lms.amidakuji.rungs, otherTeamRungs);
-    if (!canPlaceAmidakujiRung(existing, payload.row, payload.gap, lms.amidakuji.holes)) return false;
-    lms.amidakuji.teamRungs = {
-      ...otherTeamRungs,
-      [teamId]: { row: payload.row, gap: payload.gap, placedBy: teamId },
-    };
-    const teamNum = next.teams[teamId]?.number || 1;
-    pushLmsFeed(
-      next,
-      now,
-      '🌉',
-      `แก๊ง ${teamNum} ➔ วางสะพานเชื่อมเส้น ${payload.gap + 1} กับ ${payload.gap + 2}`
-    );
   } else if (
     payload.subType === 'DEATH_DICE_VOTE' &&
     (payload.modifier === 1 || payload.modifier === -1)

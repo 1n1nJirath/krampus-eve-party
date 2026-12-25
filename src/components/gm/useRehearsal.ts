@@ -1,6 +1,5 @@
 import { useGame } from '../../context/GameContext';
 import { getActiveTeamIds } from '../../data/initialData';
-import { AMIDAKUJI_SPECTATOR_COLS } from '../../logic/amidakuji';
 import { getPart2EligibleIndices, getPart2Statements, isTeamTwoChoiceRestricted } from '../../logic/game4';
 import { getKnocks } from '../../logic/mansionDoor';
 import { getPollMinePickBlockReason } from '../../logic/pollMine';
@@ -101,15 +100,8 @@ export function useRehearsal(): () => void {
                   : { subType: 'POISON_SET', chalices: [i + 1] }
               );
             case 'AMIDAKUJI':
-              return act(
-                isOnFloor
-                  ? { subType: 'AMIDAKUJI_PICK_LANE', lane: i + 1 }
-                  : {
-                      subType: 'AMIDAKUJI_PLACE_RUNG',
-                      row: AMIDAKUJI_SPECTATOR_COLS[i % AMIDAKUJI_SPECTATOR_COLS.length],
-                      gap: i,
-                    }
-              );
+              if (isOnFloor) act({ subType: 'AMIDAKUJI_PICK_LANE', lane: i + 1 });
+              return;
             case 'DARE_VOTE':
               if (!isOnFloor) act({ subType: 'DARE_VOTE', vote: i % 2 ? 'SPARE' : 'EXECUTE' });
               return;

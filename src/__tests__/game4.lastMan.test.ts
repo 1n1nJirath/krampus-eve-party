@@ -147,9 +147,6 @@ describe('Suite 5: Game 4 — THE LAST MAN STANDING (4 กลุ่ม 48 คน
     expect(
       applyLmsMinigameAction(state, 'team1', { subType: 'AMIDAKUJI_PICK_LANE', lane: 3 }, 2100)
     ).toBe(true);
-    expect(
-      applyLmsMinigameAction(state, 'team2', { subType: 'AMIDAKUJI_PLACE_RUNG', row: 2, gap: 0 }, 2200)
-    ).toBe(true);
 
     const compact = stripStaticDataForSync(state);
     expect(new TextEncoder().encode(JSON.stringify(compact)).length).toBeLessThan(3072);

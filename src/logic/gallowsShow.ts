@@ -3,8 +3,7 @@ import {
   AMIDAKUJI_LANES,
   getAmidakujiX,
   getAmidakujiY,
-  getCombinedAmidakujiRungs,
-  traceAmidakujiPath,
+  traceRope,
   type AmidakujiTraceResult,
   type AmidakujiWaypoint,
 } from './amidakuji';
@@ -166,9 +165,7 @@ function getSplitShow(lms: LastManStandingState): SplitShow {
 
 // ---------- Ghost ladder ----------
 
-/** The friends' bridges drop in first. */
-export const LADDER_BRIDGES_MS = 700;
-const LADDER_START_MS = 2200;
+const LADDER_START_MS = 1500;
 /** Length of the board in ropes-apart units, so turns take as long as they look. */
 const LADDER_LENGTH = 14;
 const LADDER_MS_PER_UNIT = 480;
@@ -217,11 +214,10 @@ export function timeLadderPath(waypoints: AmidakujiWaypoint[], startMs: number, 
 function getLadderShow(lms: LastManStandingState): LadderShow | null {
   const board = lms.amidakuji;
   if (!board) return null;
-  const rungs = getCombinedAmidakujiRungs(board.rungs, board.teamRungs);
   const picks = Object.entries(board.lanePicks ?? {}) as Array<[TeamId, number | undefined]>;
   const walks = picks
     .flatMap(([teamId, lane]) =>
-      lane ? [{ teamId, path: traceAmidakujiPath(lane, rungs, board.outcomes, board.holes) }] : []
+      lane ? [{ teamId, path: traceRope(lane, board) }] : []
     )
     .sort((a, b) => a.path.startLane - b.path.startLane);
   const lastStop = (stops: LadderStop[]) => stops[stops.length - 1].atMs;
@@ -273,19 +269,16 @@ export const isThrownBack = (stops: LadderStop[], ms: number): boolean =>
     (to, i) => to.isJump && to.row < stops[i - 1].row && ms >= to.atMs && ms < to.atMs + LADDER_SETBACK_MS
   );
 
-/** Where a runner is at `ms`: on the ropes, or inside a hole (`depth` 1 is out of sight). */
-export function getLadderSpot(stops: LadderStop[], ms: number): { x: number; y: number; depth: number } {
-  const at = ({ row, lane }: AmidakujiWaypoint) => ({ x: getAmidakujiX(row), y: getAmidakujiY(lane) });
+/** Between which two turns of its path a runner is at `ms`, and how far along, 0 to 1. */
+export function getLadderLeg(
+  stops: LadderStop[],
+  ms: number
+): { from: LadderStop; to: LadderStop; t: number } {
   const next = stops.findIndex((stop) => stop.atMs > ms);
-  if (next === 0) return { ...at(stops[0]), depth: 0 };
-  if (next === -1) return { ...at(stops[stops.length - 1]), depth: 0 };
-  const from = stops[next - 1];
-  const to = stops[next];
-  const t = (ms - from.atMs) / (to.atMs - from.atMs);
-  if (to.isJump) return { ...at(t < 0.5 ? from : to), depth: 1 - Math.abs(t - 0.5) * 2 };
-  const a = at(from);
-  const b = at(to);
-  return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, depth: 0 };
+  if (next === 0) return { from: stops[0], to: stops[0], t: 0 };
+  const to = stops[next === -1 ? stops.length - 1 : next];
+  const from = stops[next === -1 ? stops.length - 2 : next - 1];
+  return { from, to, t: Math.min(1, (ms - from.atMs) / (to.atMs - from.atMs)) };
 }
 
 // ---------- All of them ----------

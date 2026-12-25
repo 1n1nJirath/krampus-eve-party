@@ -28,6 +28,8 @@ const LOOP_SECONDS = {
   'wine-tense': 32.727,
   'ladder-calm': 33.103,
   'ladder-tense': 35.122,
+  'bargain-tense': 30.476,
+  'bargain-show': 24.828,
   'dare-calm': 22.857,
   'dare-tense': 26.667,
   'split-calm': 27.692,
