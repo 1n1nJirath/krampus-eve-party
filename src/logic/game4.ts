@@ -24,7 +24,6 @@ import {
   Part2RevealBreakdownEntry,
   SplitStealOutcome,
   StairsShowExtras,
-  Team,
   TeamId,
 } from '../types/game';
 import {
@@ -215,13 +214,6 @@ function loseMinigameHeart(next: KrampusGameState, tid: TeamId): void {
 
 export const GAME4_HEADSTART_COINS_PER_STEP = 1000;
 export const GAME4_HEADSTART_MAX_STEPS = 5;
-/** Elf Omsin gets the first step for half the price. */
-const GAME4_HEADSTART_ELF_DISCOUNT = 500;
-
-/** What the gang paid for its first steps on the stairs. */
-export const getHeadStartPrice = (team: Pick<Team, 'elfSpent'>, steps: number): number =>
-  steps * GAME4_HEADSTART_COINS_PER_STEP -
-  (steps > 0 && team.elfSpent?.includes('STEP_HALF') ? GAME4_HEADSTART_ELF_DISCOUNT : 0);
 
 /**
  * Escalating Krampus staircase speed:
@@ -1146,16 +1138,14 @@ export function startGame4Part2Escape(
       ts.step = 0;
       startingStepBreakdown[tid] = { moneyBefore, bonusSteps: 0 };
     } else {
-      const elfDiscount = hasElfPower(next.teams[tid], 'STEP_HALF', 4) ? GAME4_HEADSTART_ELF_DISCOUNT : 0;
       const bonusSteps = Math.min(
         GAME4_HEADSTART_MAX_STEPS,
-        Math.floor((moneyBefore + elfDiscount) / GAME4_HEADSTART_COINS_PER_STEP)
+        Math.floor(moneyBefore / GAME4_HEADSTART_COINS_PER_STEP)
       );
       ts.step = bonusSteps;
       startingStepBreakdown[tid] = { moneyBefore, bonusSteps };
       if (next.teams[tid]) {
-        if (elfDiscount && bonusSteps > 0) spendElfPower(next.teams[tid], 'STEP_HALF');
-        next.teams[tid].coins = moneyBefore - getHeadStartPrice(next.teams[tid], bonusSteps);
+        next.teams[tid].coins = moneyBefore - bonusSteps * GAME4_HEADSTART_COINS_PER_STEP;
       }
     }
     startSteps[tid] = ts.step;
@@ -1210,7 +1200,7 @@ export function startGame4Part2Escape(
 export function getCoinsTradedForSteps(state: KrampusGameState, tid: TeamId): number {
   const lms = state.round.lastMan;
   const steps = lms?.part2Initialized ? lms.startingStepBreakdown?.[tid]?.bonusSteps ?? 0 : 0;
-  return getHeadStartPrice(state.teams[tid], steps);
+  return steps * GAME4_HEADSTART_COINS_PER_STEP;
 }
 
 /**

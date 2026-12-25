@@ -14,7 +14,7 @@ export const ELF_POWERS: Record<ElfId, Record<ElfGame, string>> = {
     1: 'กดก่อนเปิดประตู ถ้าถูก ได้เงิน\u00a02\u00a0เท่า ใช้ได้\u00a01\u00a0ครั้ง',
     2: 'กดก่อนตอบ ถ้าข้อนั้นได้เงิน แถมให้อีก 200\u00a0฿ ใช้ได้\u00a02\u00a0ครั้ง',
     3: 'ตอนเรียงหรือถือคำตอบ กดไว้ก่อนตรวจ ผิดไม่เกิน 2\u00a0ช่อง แถมให้ 200\u00a0฿ ใช้ได้\u00a01\u00a0ครั้ง',
-    4: 'ภาษีคนงก จ่ายแค่ครึ่งเดียว บันไดขั้นแรก ซื้อได้ครึ่งราคา',
+    4: 'ภาษีคนงก จ่ายแค่ครึ่งเดียว',
   },
   RAIN: {
     1: 'เจอกับดักครั้งแรก ได้เปิดอีกบาน',
@@ -38,7 +38,7 @@ export const ELF_POWERS: Record<ElfId, Record<ElfGame, string>> = {
 
 /** How often each power works, per game. The count starts again in every game. */
 const ELF_KITS: Record<ElfId, Record<ElfGame, Partial<Record<ElfPowerId, number>>>> = {
-  OMSIN: { 1: { DOOR_DOUBLE: 1 }, 2: { GUESS_BONUS: 2 }, 3: { SORT_BONUS: 1 }, 4: { TAX_HALF: 1, STEP_HALF: 1 } },
+  OMSIN: { 1: { DOOR_DOUBLE: 1 }, 2: { GUESS_BONUS: 2 }, 3: { SORT_BONUS: 1 }, 4: { TAX_HALF: 1 } },
   RAIN: { 1: { DOOR_AGAIN: 1 }, 2: { FREE_TIME: 2 }, 3: { FREE_TIME: 1 }, 4: { FREE_TIME: 2 } },
   TO: {
     1: { DOOR_GUARD: 1 },

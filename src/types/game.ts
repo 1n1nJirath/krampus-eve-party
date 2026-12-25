@@ -553,7 +553,7 @@ export type ElfId = 'AI' | 'OMSIN' | 'RAIN' | 'TO';
 
 /** One thing an elf can do. Money, time, protection and knowledge each belong to one elf. */
 export type ElfPowerId =
-  | 'DOOR_DOUBLE' | 'GUESS_BONUS' | 'SORT_BONUS' | 'TAX_HALF' | 'STEP_HALF'
+  | 'DOOR_DOUBLE' | 'GUESS_BONUS' | 'SORT_BONUS' | 'TAX_HALF'
   | 'DOOR_AGAIN' | 'FREE_TIME'
   | 'DOOR_GUARD' | 'TRAP_GUARD' | 'GUESS_GUARD' | 'DARK_GUARD' | 'CURSE_GUARD' | 'HEART_GUARD' | 'PULL_GUARD'
   | 'DOOR_PEEK' | 'HALF' | 'SLOT' | 'CROSS_OUT' | 'TRUTH';

@@ -185,9 +185,7 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
                       {ts?.isGhost
                         ? 'วิญญาณ เริ่มที่พื้นนะ'
                         : moneyBefore > 0
-                        ? `เอา ${moneyBefore.toLocaleString()} ฿ มาแลก${
-                            teams[tid].elfSpent?.includes('STEP_HALF') ? ' เอลฟ์ออมสินต่อขั้นแรกครึ่งราคา' : ''
-                          }`
+                        ? `เอา ${moneyBefore.toLocaleString()} ฿ มาแลก`
                         : 'ไม่มีเงินเลย เริ่มที่พื้นนะ'}
                     </small>
                   </div>

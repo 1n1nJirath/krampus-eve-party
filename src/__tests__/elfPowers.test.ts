@@ -257,7 +257,7 @@ describe('elf powers in games 2 to 4', () => {
     expect(state.round.timerEndAt).toBeLessThan(end);
   });
 
-  it('Omsin gets the first step for half, and restarting gives back what was paid', () => {
+  it('Omsin pays full price for the steps, and restarting gives back what was paid', () => {
     const climb = (elf: ElfId | undefined, coins: number) => {
       const state = withElves({ team1: elf });
       state.teams.team1.coins = coins;
@@ -267,7 +267,7 @@ describe('elf powers in games 2 to 4', () => {
       return [next.round.lastMan!.teamStates.team1.step, next.teams.team1.coins];
     };
     expect(climb(undefined, 2_500)).toEqual([2, 500]);
-    expect(climb('OMSIN', 2_500)).toEqual([3, 0]);
+    expect(climb('OMSIN', 2_500)).toEqual([2, 500]);
     expect(climb('OMSIN', 400)).toEqual([0, 400]);
     expect(climb('OMSIN', 9_000)).toEqual([5, 4_500]);
   });
