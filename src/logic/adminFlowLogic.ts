@@ -1,3 +1,4 @@
+import { takeCoins } from './money';
 import { chargeNoAnswer, forgetNoAnswers, NO_ANSWER_RULE } from './noAnswer';
 import { ROOM2_PART_NAMES, ROOM3, ROOM4, ROOM4_MINIGAME, STAIRS_LABEL, getRoom1Label } from './stageNames';
 import {
@@ -456,7 +457,7 @@ export function getPlayerRulesForRound(round: RoundConfig): PlayerRulesSpec {
           'อ่านคำถามบนจอใหญ่ก่อน เดี๋ยวข้าเปิดเลขบนเก้าอี้ทั้ง 10 ตัวให้',
           'เก้าอี้หน้าห้องเรียงจากซ้ายไปขวาเหมือนบนจอ รีบไปนั่งให้ทันเวลาล่ะ',
         ],
-        penalty: `พลาดตั้งแต่ 3 ขึ้นไป ข้าริบหน่วยละ 100 ฿ แต่ไม่เกิน 1,000 ฿ ไม่ส่งใครมานั่งก็โดนนะ นับรวมทั้งห้องนี้ ${NO_ANSWER_RULE}`,
+        penalty: `พลาดตั้งแต่ 3 ขึ้นไป ข้าริบหน่วยละ 50 ฿ แต่ไม่เกิน 300 ฿ ไม่ส่งใครมานั่งก็โดนนะ นับรวมทั้งห้องนี้ ${NO_ANSWER_RULE}`,
       };
     }
     if (sub === 'CHRONO_SUB2_TRAP') {
@@ -470,7 +471,7 @@ export function getPlayerRulesForRound(round: RoundConfig): PlayerRulesSpec {
           'โดนกับดัก 1 ลูก ทายได้แค่เลขคู่หรือเลขคี่ โดน 2 ลูก ทายได้ทีละ 5 โดน 3 ลูกขึ้นไป ทายได้ทีละ 10',
           'โดนกับดักแล้วยังทายตรงเป๊ะ หรือพลาดแค่ 1 ข้าจ่ายให้ 2 เท่าเลย',
         ],
-        penalty: `พลาดตั้งแต่ 3 ขึ้นไป ข้าริบหน่วยละ 100 ฿ แต่ไม่เกิน 1,000 ฿ ถ้าข้อนั้นข้าจับได้คืนเลือดเดือด คนที่โดนกับดักเสีย 2 เท่า ${NO_ANSWER_RULE}`,
+        penalty: `พลาดตั้งแต่ 3 ขึ้นไป ข้าริบหน่วยละ 50 ฿ แต่ไม่เกิน 300 ฿ ถ้าข้อนั้นข้าจับได้คืนเลือดเดือด คนที่โดนกับดักเสีย 2 เท่า ${NO_ANSWER_RULE}`,
       };
     }
     return {
@@ -481,7 +482,7 @@ export function getPlayerRulesForRound(round: RoundConfig): PlayerRulesSpec {
         'อ่านโจทย์ให้จบก่อน พอข้าเริ่มจับเวลา ค่อยเลื่อนเลือกคำตอบ มีเวลาให้คิด 90 วินาที',
         'พลาดไป 1 ปี ข้ายังให้ 300 ฿ พลาดไป 2 ปี ไม่ได้ไม่เสีย',
       ],
-      penalty: `พลาดตั้งแต่ 3 ปีขึ้นไป ข้าริบปีละ 100 ฿ ยิ่งมั่วยิ่งจน แต่ไม่เกิน 1,000 ฿ หรอก เงียบก็ไม่รอดนะ ${NO_ANSWER_RULE}`,
+      penalty: `พลาดตั้งแต่ 3 ปีขึ้นไป ข้าริบปีละ 50 ฿ แต่ไม่เกิน 300 ฿ หมดตัวเมื่อไหร่ข้าก็ไม่ริบต่อหรอก เงียบก็ไม่รอดนะ ${NO_ANSWER_RULE}`,
     };
   }
 
@@ -1053,15 +1054,19 @@ export function applyOfflineChairRewardsToState(
       ? scoreGame23ChairAssignment(r, tid)
       : { teamId: tid, chairs: [], chairCount: 0, delta: 0, reason: '0 ฿' };
     entries.push(entry);
+    const before = next.teams[tid].coins;
     if (isGame23 && entry.chairCount === 0 && r.chairAbsent?.includes(tid)) {
       const fine = chargeNoAnswer(next, tid);
       entry.delta = -fine;
       entry.reason = `ไม่ได้นั่ง เสีย ${fine.toLocaleString()} ฿`;
       summary.push(`${next.teams[tid].name}: ${entry.reason}`);
+    } else if (entry.delta < 0) {
+      takeCoins(next.teams[tid], -entry.delta);
     } else {
       next.teams[tid].coins += entry.delta;
     }
-    newAwardedDelta[tid] = entry.delta;
+    // A recount gives back what was really paid
+    newAwardedDelta[tid] = next.teams[tid].coins - before;
     if (entry.chairs.length > 0) {
       next.submissions[tid] = {
         teamId: tid,

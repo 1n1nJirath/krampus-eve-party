@@ -1,3 +1,4 @@
+import { takeCoins } from '../logic/money';
 import { chargeNoAnswer } from '../logic/noAnswer';
 import { ELF_AUCTION_LABEL, FINALE, ROOM4, getRoom3Label, getRoom4Label, getStairsQuestionLabel } from '../logic/stageNames';
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
@@ -744,7 +745,8 @@ export function computeRoundScoring(
         markElfUsed(nextTeams[tid], 2);
         res = scoreChronoTeam({ ...r, elfHalfLossTeamId }, tid, year, maxDiff);
       }
-      nextTeams[tid].coins += res.delta;
+      if (res.delta < 0) takeCoins(nextTeams[tid], -res.delta);
+      else nextTeams[tid].coins += res.delta;
       const unitLabel = (r.yearMax ?? 2026) < 1000 ? '' : r.yearUnit === 'BE' ? 'พ.ศ.' : 'ค.ศ.';
       summary.push(`${nextTeams[tid].name}: ตอบ ${unitLabel} ${year} — ${res.label}`);
     }

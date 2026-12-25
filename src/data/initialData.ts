@@ -1,3 +1,4 @@
+import { getChronoLoss } from '../logic/money';
 import { getRoom1Label, getRoom2Label } from '../logic/stageNames';
 import {
   ChronoSubRound,
@@ -100,7 +101,7 @@ function scoreChronoGuess(
     if (diff <= 2) {
       return { diff, delta: 400, label: `✨ พลาดไป ${diff} ได้ 400 ฿`, netTraps: 0 };
     }
-    const penalty = Math.min(1000, diff * 100);
+    const penalty = getChronoLoss(diff);
     return {
       diff,
       delta: -penalty,
@@ -148,7 +149,7 @@ function scoreChronoGuess(
       netTraps,
     };
   }
-  const basePenalty = Math.min(1000, diff * 100);
+  const basePenalty = getChronoLoss(diff);
   const penalty = basePenalty * penaltyMult;
   return {
     diff,
@@ -364,7 +365,7 @@ export const DEFAULT_PRESETS: QuestionPreset[] = [
     yearMin: 1960,
     yearMax: 2026,
     title: getRoom2Label('CHRONO_SUB1_CLASSIC', 1),
-    subtitle: 'ตรงเป๊ะได้ 600 ฿ พลาด 1 ปีได้ 300 ฿ พลาด 3 ปีขึ้นไปเสียปีละ 100 ฿',
+    subtitle: 'ตรงเป๊ะได้ 600 ฿ พลาด 1 ปีได้ 300 ฿ พลาด 3 ปีขึ้นไปเสียปีละ 50 ฿',
     questionText: 'iPhone รุ่นแรกของโลก ถูกเปิดตัวโดย Steve Jobs บนเวที Macworld ในปี ค.ศ. ใด?',
     targetYear: 2007,
     yearPenaltyPerDiff: 100,
@@ -384,7 +385,7 @@ export const DEFAULT_PRESETS: QuestionPreset[] = [
     yearMin: 0,
     yearMax: 60,
     title: getRoom2Label('CHRONO_SUB1_CLASSIC', 2),
-    subtitle: 'เดาว่าห่างกันกี่ปี ตรงเป๊ะได้ 600 ฿ พลาด 1 ปีได้ 300 ฿ พลาด 3 ปีขึ้นไปเสียปีละ 100 ฿',
+    subtitle: 'เดาว่าห่างกันกี่ปี ตรงเป๊ะได้ 600 ฿ พลาด 1 ปีได้ 300 ฿ พลาด 3 ปีขึ้นไปเสียปีละ 50 ฿',
     questionText: 'การเปิดตัว "iPhone รุ่นแรกของโลก" กับ "iPad รุ่นแรกของโลก" เปิดตัวห่างกันกี่ปี?',
     targetYear: 3,
     yearPenaltyPerDiff: 100,
@@ -404,7 +405,7 @@ export const DEFAULT_PRESETS: QuestionPreset[] = [
     yearMin: 0,
     yearMax: 80,
     title: getRoom2Label('CHRONO_SUB1_CLASSIC', 3),
-    subtitle: 'ตอบเป็นหลักร้อยล้านเครื่อง ตรงเป๊ะได้ 600 ฿ พลาดไป 1 ได้ 300 ฿ พลาด 3 ขึ้นไปเสียเลขละ 100 ฿',
+    subtitle: 'ตอบเป็นหลักร้อยล้านเครื่อง ตรงเป๊ะได้ 600 ฿ พลาดไป 1 ได้ 300 ฿ พลาด 3 ขึ้นไปเสียเลขละ 50 ฿',
     questionText: 'นับตั้งแต่รุ่นแรกจนถึงเดือน ธ.ค. 2569 (2026) iPhone ทำยอดขายสะสมทั่วโลกรวมกันประมาณ "กี่ร้อยล้านเครื่อง"?',
     targetYear: 30,
     yearPenaltyPerDiff: 100,
@@ -484,7 +485,7 @@ export const DEFAULT_PRESETS: QuestionPreset[] = [
     yearMin: 1990,
     yearMax: 1999,
     title: getRoom2Label('CHRONO_SUB3_FAST_FINGER', 1),
-    subtitle: 'ตรงเป๊ะได้ 1,000 ฿ พลาดไม่เกิน 2 ปีได้ 400 ฿ พลาดกว่านั้นเสียปีละ 100 ฿',
+    subtitle: 'ตรงเป๊ะได้ 1,000 ฿ พลาดไม่เกิน 2 ปีได้ 400 ฿ พลาดกว่านั้นเสียปีละ 50 ฿',
     questionText: 'เพลง "All I Want for Christmas Is You" ของ Mariah Carey เปิดตัวครั้งแรกในปี ค.ศ. ใด?',
     targetYear: 1994,
     yearPenaltyPerDiff: 100,
@@ -504,7 +505,7 @@ export const DEFAULT_PRESETS: QuestionPreset[] = [
     yearMin: 0,
     yearMax: 9,
     title: getRoom2Label('CHRONO_SUB3_FAST_FINGER', 2),
-    subtitle: 'ตรงเป๊ะได้ 1,000 ฿ พลาดไม่เกิน 2 ปีได้ 400 ฿ พลาดกว่านั้นเสียปีละ 100 ฿',
+    subtitle: 'ตรงเป๊ะได้ 1,000 ฿ พลาดไม่เกิน 2 ปีได้ 400 ฿ พลาดกว่านั้นเสียปีละ 50 ฿',
     questionText: 'ปีที่ปล่อยเพลงไวรัล "Gangnam Style - PSY" กับ ปีที่ก่อตั้ง "กังนัมคลินิก (Gangnam Clinic)" ในไทย ห่างกันกี่ปี?',
     targetYear: 2,
     yearPenaltyPerDiff: 100,
@@ -524,7 +525,7 @@ export const DEFAULT_PRESETS: QuestionPreset[] = [
     yearMin: 38,
     yearMax: 47,
     title: getRoom2Label('CHRONO_SUB3_FAST_FINGER', 3),
-    subtitle: 'ตรงเป๊ะได้ 1,000 ฿ พลาดไม่เกิน 2 สาขาได้ 400 ฿ พลาดกว่านั้นเสียสาขาละ 100 ฿',
+    subtitle: 'ตรงเป๊ะได้ 1,000 ฿ พลาดไม่เกิน 2 สาขาได้ 400 ฿ พลาดกว่านั้นเสียสาขาละ 50 ฿',
     questionText: 'ปัจจุบัน "กังนัมคลินิก (Gangnam Clinic)" มีสาขาเปิดให้บริการทั่วประเทศไทยทั้งหมดกี่สาขา?',
     targetYear: 44,
     yearPenaltyPerDiff: 100,
