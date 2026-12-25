@@ -16,10 +16,19 @@ export type AnswerTrick = 'blow' | 'chains' | 'axe' | 'fire' | 'mallet';
  */
 export type AnswerJoke = 'cough' | 'return' | 'swap' | 'fake' | 'feint';
 
-/** For every round: how far apart the turns are, and how long Krampus winds up before he strikes. */
-const ACTS: Array<{ trick: AnswerTrick; joke: AnswerJoke; every: number; windUp: number }> = [
-  { trick: 'blow', joke: 'cough', every: 2500, windUp: 1150 },
+/**
+ * For every round: how far apart the turns are, and how long Krampus winds up before he strikes. The second
+ * question, about a chat in the wrong keyboard layout, is the one where he also blows the right choice away.
+ */
+const ACTS: Array<{
+  trick: AnswerTrick;
+  joke: AnswerJoke;
+  every: number;
+  windUp: number;
+  takesRight?: boolean;
+}> = [
   { trick: 'chains', joke: 'return', every: 2500, windUp: 1150 },
+  { trick: 'blow', joke: 'cough', every: 2500, windUp: 1150, takesRight: true },
   { trick: 'axe', joke: 'swap', every: 2300, windUp: 1000 },
   { trick: 'fire', joke: 'fake', every: 2600, windUp: 950 },
   { trick: 'mallet', joke: 'feint', every: 2300, windUp: 1050 },
@@ -41,6 +50,9 @@ const LIGHT_HOLD_MS = 1000;
 const FAKE_WIN_MS = 1500;
 const FAKE_REGRET_MS = 1500;
 const DARK_MS = 650;
+/** When he took the right choice, he has to get it back in the dark first. */
+const FETCH_AFTER_MS = 800;
+const FETCH_MS = 1500;
 /** The wrong one comes off its nail a moment after the right one is out. */
 const DROP_AFTER_MS = 650;
 /** The right choice shines before the gangs' fate shows. */
@@ -59,9 +71,9 @@ export interface AnswerShow {
   key: string;
   trick: AnswerTrick;
   joke: AnswerJoke;
-  /** Two wrong choices go, and there may be a joke in between. */
+  /** Two choices go, and there may be a joke in between. */
   turns: AnswerTurn[];
-  /** The right choice and the last wrong one, in the order of the board. */
+  /** The last two in the order of the board: the right one is among them, unless Krampus took it. */
   finalists: [string, string];
   rightKey: string;
   duelMs: number;
@@ -70,6 +82,8 @@ export interface AnswerShow {
   /** The wrong finalist wins, and then it doesn't. */
   fake: { atMs: number; endMs: number } | null;
   darkMs: number;
+  /** The right choice was gone, and comes back in the dark from here on. */
+  fetchMs: number | null;
   rightMs: number;
   dropMs: number;
   resultMs: number;
@@ -92,7 +106,8 @@ export function getAnswerShow(round: RoundConfig): AnswerShow | null {
   const right = choices.find((c) => isRight(c.key));
   if (!right || choices.length < 2) return null;
 
-  const { trick, joke, every, windUp } = ACTS[(Math.max(1, lms.part1Round) - 1) % ACTS.length];
+  const act = ACTS[(Math.max(1, lms.part1Round) - 1) % ACTS.length];
+  const { trick, joke, every, windUp } = act;
   // The same on every screen, and different for every question
   const seed = `${lms.part1Round}${right.key}${right.label}`;
   const wrong = choices
@@ -100,15 +115,13 @@ export function getAnswerShow(round: RoundConfig): AnswerShow | null {
     .filter((key) => !isRight(key))
     .sort((a, b) => hashText(seed + a) - hashText(seed + b));
   const survivor = wrong[wrong.length - 1];
-  const finalists = choices
-    .map((c) => c.key)
-    .filter((key) => key === right.key || key === survivor) as [string, string];
+  const isRightTaken = Boolean(act.takesRight) && wrong.length > 2;
+  const taken = isRightTaken ? [wrong[0], right.key] : wrong.slice(0, -1);
+  const finalists = choices.map((c) => c.key).filter((key) => !taken.includes(key)) as [string, string];
   /** Tells nothing about the answer. */
   const either = finalists[hashText(`${seed}light`) % 2];
 
-  const plan: Array<Pick<AnswerTurn, 'key' | 'kind'>> = wrong
-    .slice(0, -1)
-    .map((key) => ({ key, kind: 'hit' }));
+  const plan: Array<Pick<AnswerTurn, 'key' | 'kind'>> = taken.map((key) => ({ key, kind: 'hit' }));
   if (plan.length > 0) {
     if (joke === 'cough') plan.unshift({ key: plan[0].key, kind: 'cough' });
     if (joke === 'return') plan.push({ key: plan[0].key, kind: 'return' });
@@ -139,7 +152,8 @@ export function getAnswerShow(round: RoundConfig): AnswerShow | null {
     fake = { atMs: ms, endMs: ms + FAKE_WIN_MS };
     ms = fake.endMs + FAKE_REGRET_MS;
   }
-  const rightMs = ms + DARK_MS;
+  const fetchMs = isRightTaken ? ms + FETCH_AFTER_MS : null;
+  const rightMs = fetchMs === null ? ms + DARK_MS : fetchMs + FETCH_MS;
   return {
     key: `answer-${lms.part1Round}`,
     trick,
@@ -152,6 +166,7 @@ export function getAnswerShow(round: RoundConfig): AnswerShow | null {
     lights,
     fake,
     darkMs: ms,
+    fetchMs,
     rightMs,
     dropMs: rightMs + DROP_AFTER_MS,
     resultMs: rightMs + BEFORE_FATE_MS,

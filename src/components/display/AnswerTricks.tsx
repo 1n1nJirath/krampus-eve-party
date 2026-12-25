@@ -37,6 +37,7 @@ export const getAnswerBeats = (show: AnswerShow): number[] => [
   ...show.lights.map((light) => light.atMs),
   ...(show.fake ? [show.fake.atMs, show.fake.endMs] : []),
   show.darkMs,
+  ...(show.fetchMs === null ? [] : [show.fetchMs]),
   show.rightMs,
   show.dropMs,
   show.resultMs,
@@ -53,6 +54,8 @@ export interface AnswerMoment {
   /** The wrong one has won, or has just lost again. */
   fake: 'on' | 'off' | null;
   isDark: boolean;
+  /** The right choice was taken as well, and stands between the last two now. */
+  isFetched: boolean;
   isRightShown: boolean;
   isDropped: boolean;
 }
@@ -65,9 +68,11 @@ export function getAnswerMoment(show: AnswerShow, ms: number): AnswerMoment {
   const isHit = current !== null && ms >= current.hitMs;
   const isBack = current?.kind === 'return' && !isHit;
   const isDark = ms >= show.darkMs && ms < show.rightMs;
+  const isFetched = show.fetchMs !== null && ms >= show.fetchMs;
   return {
     gone: show.turns
       .filter((t) => t.kind === 'hit' && t.hitMs <= ms && !(isBack && t.key === current?.key))
+      .filter((t) => !(isFetched && t.key === show.rightKey))
       .map((t) => t.key),
     target: current && { ...current, turn, isHit },
     isDuel,
@@ -77,6 +82,7 @@ export function getAnswerMoment(show: AnswerShow, ms: number): AnswerMoment {
     fake:
       show.fake && ms >= show.fake.atMs && ms < show.darkMs ? (ms < show.fake.endMs ? 'on' : 'off') : null,
     isDark,
+    isFetched,
     isRightShown: ms >= show.rightMs,
     isDropped: ms >= show.dropMs,
   };
@@ -94,6 +100,7 @@ function getSoundsAt(show: AnswerShow, ms: number, hasSurvivor: boolean): SfxNam
   if (ms === show.fake?.atMs) return ['choice-right'];
   if (ms === show.fake?.endMs) return ['trick-scratch', 'elf-giggle'];
   if (ms === show.darkMs) return ['blackout-hit'];
+  if (ms === show.fetchMs) return ['trick-slide', 'elf-giggle'];
   if (ms === show.rightMs) return ['choice-right'];
   if (ms === show.dropMs) return ['slam-light'];
   if (ms === show.resultMs) return [hasSurvivor ? 'win-gallows' : 'lose-gallows'];
@@ -118,8 +125,8 @@ function getSpeech(show: AnswerShow, moment: AnswerMoment): string | null {
   }
   if (!moment.isDuel) return null;
   if (moment.fake) return moment.fake === 'on' ? 'ข้อนี้แหละ ถูกต้อง!' : 'ข้าล้อเล่น~';
-  if (moment.isDark) return null;
-  if (moment.isRightShown) return show.fake ? 'อันนี้ต่างหาก!' : 'อันนี้แหละ ถูก!';
+  if (moment.isDark) return moment.isFetched ? 'อุ๊ย เป่าผิดอัน~' : null;
+  if (moment.isRightShown) return show.fake || moment.isFetched ? 'อันนี้ต่างหาก!' : 'อันนี้แหละ ถูก!';
   if (moment.litKey) return 'อันไหนดีน้า~';
   return moment.swaps > 0 ? 'ตามทันไหมล่ะ~' : 'เหลือแค่สองอันแล้วนะ~';
 }
@@ -299,14 +306,22 @@ const Tool: React.FC<{ trick: AnswerTrick; isHit: boolean; kind: AnswerTurn['kin
 
 /** Where the last two stand, one above the other: the middle of each board in u from the top. */
 const SLOT_Y = [25.6, 35.4];
+/** Slot 0.5 is between them, for the right choice when it had been taken; they make room for it. */
+const BETWEEN = 0.5;
+const ROOM = 0.29;
+const getSlotY = (slot: number) => SLOT_Y[0] + (SLOT_Y[1] - SLOT_Y[0]) * slot;
 /** Top of the choices, and the way from either column to the middle. Both follow `.gl-choices`. */
 const CHOICES_TOP = 21.4;
 const CHOICES_WIDTH = 94;
 const TO_MIDDLE = 23.75;
 
 const getSlot = (show: AnswerShow, moment: AnswerMoment, key: string) => {
+  if (!moment.isDuel) return null;
+  if (moment.isFetched && key === show.rightKey) return BETWEEN;
   const place = show.finalists.indexOf(key);
-  return !moment.isDuel || place < 0 ? null : (place + moment.swaps) % 2;
+  if (place < 0) return null;
+  const slot = (place + moment.swaps) % 2;
+  return moment.isFetched ? (slot === 0 ? -ROOM : 1 + ROOM) : slot;
 };
 
 /** One choice, whatever happens to it. */
@@ -332,7 +347,7 @@ export const Choice: React.FC<{
       return;
     }
     const u = list.offsetWidth / CHOICES_WIDTH;
-    const down = (SLOT_Y[slot] - CHOICES_TOP) * u - li.offsetTop - li.offsetHeight / 2;
+    const down = (getSlotY(slot) - CHOICES_TOP) * u - li.offsetTop - li.offsetHeight / 2;
     li.style.translate = `${(isInRightColumn ? -TO_MIDDLE : TO_MIDDLE) * u}px ${down}px`;
     if (swaps === 0) return;
     // One passes in front, the other behind
@@ -368,6 +383,8 @@ export const Choice: React.FC<{
     target && !target.isHit && target.kind !== 'return' ? 'is-threatened' : '',
     target?.kind === 'return' && !target.isHit ? 'is-back' : '',
     slot !== null ? 'is-finalist' : '',
+    slot === BETWEEN ? 'is-fetched' : '',
+    slot !== null && slot !== BETWEEN && moment.isFetched ? 'is-aside' : '',
     isWaiting && swaps > 0 && moment.litKey === null ? 'is-swapping' : '',
     isWaiting && moment.litKey !== null && !moment.fake ? (moment.litKey === choiceKey ? 'is-lit' : 'is-dim') : '',
     isWaiting && moment.isDark ? 'is-dark' : '',
@@ -419,7 +436,7 @@ export const AnswerScenery: React.FC<{
   const speech = getSpeech(show, moment);
   // He speaks from the choice he is at, or from his place next to the question
   const place = !isWatching && moment.target ? choiceKeys.indexOf(moment.target.key) : -1;
-  const seat = place < 0 ? 'is-seated' : `is-row-${Math.floor(place / 2)} ${place % 2 ? 'is-from-right' : ''}`;
+  const seat = moment.isDark ? 'is-in-the-dark' : place < 0 ? 'is-seated' : `is-row-${Math.floor(place / 2)} ${place % 2 ? 'is-from-right' : ''}`;
   const gloom = [
     'as-gloom',
     moment.isDuel ? 'is-on' : '',
@@ -432,7 +449,7 @@ export const AnswerScenery: React.FC<{
       {slot !== null && (
         <div
           className={`as-light ${winner ? 'is-winner' : ''}`}
-          style={{ '--y': SLOT_Y[slot] } as Css}
+          style={{ '--y': getSlotY(slot) } as Css}
           aria-hidden="true"
         >
           {winner && <i key={winner} />}

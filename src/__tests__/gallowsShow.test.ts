@@ -34,7 +34,7 @@ describe('Answers of the killing floor', () => {
     expect(new Set([1, 2, 3, 4, 5].map((n) => answer(n).trick)).size).toBe(5);
   });
 
-  it.each([1, 2, 3, 4, 5])('takes two wrong choices in round %i and leaves the right one and one more', (n) => {
+  it.each([1, 3, 4, 5])('takes two wrong choices in round %i and leaves the right one and one more', (n) => {
     const show = answer(n);
     const hits = show.turns.filter((t) => t.kind === 'hit').map((t) => t.key);
     expect(new Set(hits).size).toBe(2);
@@ -50,7 +50,7 @@ describe('Answers of the killing floor', () => {
   it('plays another joke in every round, and none of them twice', () => {
     const jokes = [1, 2, 3, 4, 5].map((n) => answer(n).joke);
     expect(new Set(jokes).size).toBe(5);
-    const [cough, comeback, , , feint] = [1, 2, 3, 4, 5].map((n) => answer(n).turns);
+    const [comeback, cough, , , feint] = [1, 2, 3, 4, 5].map((n) => answer(n).turns);
     expect(cough.map((t) => t.kind)).toEqual(['cough', 'hit', 'hit']);
     expect(comeback[2]).toMatchObject({ kind: 'return', key: comeback[0].key });
     expect(feint[1].kind).toBe('feint');
@@ -58,7 +58,7 @@ describe('Answers of the killing floor', () => {
   });
 
   it('brings a choice back for a moment, and lets the wrong one win for a moment', () => {
-    const back = answer(2);
+    const back = answer(1);
     const { key, atMs, hitMs } = back.turns[2];
     expect(getAnswerMoment(back, atMs - 1).gone).toContain(key);
     expect(getAnswerMoment(back, atMs).gone).not.toContain(key);
@@ -69,6 +69,22 @@ describe('Answers of the killing floor', () => {
     expect(moment.fake).toBe('on');
     expect(moment.isRightShown).toBe(false);
     expect(moment.litKey).toBe(fooled.finalists.find((k) => k !== 'C'));
+  });
+
+  it('blows the right choice of round 2 away as well, and gets it back in the dark', () => {
+    const show = answer(2);
+    const hits = show.turns.filter((t) => t.kind === 'hit').map((t) => t.key);
+    expect(hits).toHaveLength(2);
+    expect(hits[1]).toBe('C');
+    expect(show.finalists).not.toContain('C');
+    expect(show.lights.every((light) => light.key !== 'C')).toBe(true);
+    expect(getAnswerMoment(show, show.darkMs)).toMatchObject({ isDark: true, isFetched: false });
+    expect(getAnswerMoment(show, show.darkMs).gone).toContain('C');
+    expect(getAnswerMoment(show, show.fetchMs!)).toMatchObject({ isDark: true, isRightShown: false });
+    expect(getAnswerMoment(show, show.rightMs).gone).toEqual([hits[0]]);
+    const times = getAnswerBeats(show);
+    expect(times).toEqual([...times].sort((a, b) => a - b));
+    expect(show.resultMs).toBeLessThan(20_000);
   });
 
   it('shows only the right one and what is left once the show is over', () => {
