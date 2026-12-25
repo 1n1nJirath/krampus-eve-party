@@ -2586,7 +2586,7 @@ export const TeamController: React.FC = () => {
                     </div>
                   )}
 
-                  <GuessPay round={round} />
+                  <GuessPay round={round} team={team} />
                   <GuessReel
                     value={clampedSliderYear}
                     min={sliderMin}

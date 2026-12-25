@@ -44,6 +44,27 @@ describe('What a gang can lose in room 2', () => {
     });
   });
 
+  it('tells a trapped gang what it really wins and loses', () => {
+    const round = {
+      ...INITIAL_GAME_STATE.round,
+      chronoSubRound: 'CHRONO_SUB2_TRAP' as const,
+      chronoActiveEvent: 'DOUBLE_BLOOD' as const,
+      chronoTrapsPlaced: { team2: { team1: 1 } },
+      nearMiss: 5,
+      lossEvery: 1,
+      targetYear: 2000,
+    };
+    const trapped = describeGuessPay(round, 'team1');
+    expect(trapped.trapped).toContain('2 เท่า');
+    expect([trapped.far, trapped.more].join()).toMatch(/เสีย 100 ฿.*ทีละ 100 ฿.*ไม่เกิน 600 ฿/);
+    expect(scoreChronoTeam(round, 'team1', 2006, 6).delta).toBe(-100);
+    expect(scoreChronoTeam(round, 'team1', 2050, 50).delta).toBe(-600);
+    const free = describeGuessPay(round, 'team3');
+    expect(free.trapped).toBeUndefined();
+    expect(free.more).toContain('ไม่เกิน 300 ฿');
+    expect(scoreChronoTeam(round, 'team3', 2050, 50).delta).toBe(-300);
+  });
+
   it('never lets a blind guess on the built-in questions pay more often than one time in seven', () => {
     const guesses = DEFAULT_PRESETS.filter(
       (p) => p.gameStage === 'TIMEJINX' && p.chronoSubRound !== 'CHRONO_SUB3_FAST_FINGER'

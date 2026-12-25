@@ -1,4 +1,10 @@
-import { getChronoLoss, getGuessRule, takeCoins } from './money';
+import {
+  CHRONO_LOSS_MAX,
+  CHRONO_LOSS_PER_UNIT,
+  getChronoLoss,
+  getGuessRule,
+  takeCoins,
+} from './money';
 import {
   getActiveTeamIds,
   getChronoNetTraps,
@@ -117,14 +123,33 @@ export function getChronoShortUnit(
   return resolveChronoUnitMeta(round).shortUnit;
 }
 
-/** What a near miss earns and a far one costs in 2.1 and 2.2. Every question has its own distance. */
-export function describeGuessPay(round: RoundConfig): { near: string; far: string; more: string } {
+/** What traps and shields do in 2.2. */
+export const TRAP_RULES = [
+  'โล่ 1 ใบ กันกับดักได้ 1 ลูก',
+  'โดน 1 ลูก ทายได้แค่เลขคู่หรือเลขคี่ โดน 2 ลูก ทายได้ทีละ 5 โดน 3 ลูกขึ้นไป ทายได้ทีละ 10',
+];
+
+/**
+ * What a near miss earns and a far one costs in 2.1 and 2.2. Every question has its own distance. For a gang
+ * that a trap hit, it says what the trap changes.
+ */
+export function describeGuessPay(
+  round: RoundConfig,
+  teamId?: TeamId
+): { near: string; far: string; more: string; trapped?: string } {
   const { nearMiss, lossEvery } = getGuessRule(round);
   const unit = getChronoShortUnit(round);
+  const isTrapped =
+    teamId !== undefined &&
+    round.chronoSubRound === 'CHRONO_SUB2_TRAP' &&
+    getChronoNetTraps(round, teamId) > 0;
+  const times = isTrapped && round.chronoActiveEvent === 'DOUBLE_BLOOD' ? 2 : 1;
+  const step = CHRONO_LOSS_PER_UNIT * times;
   return {
+    ...(isTrapped && { trapped: 'โดนกับดักอยู่ ถ้าตรงเป๊ะหรือพลาดแค่ 1 ได้ 2 เท่า' }),
     near: `พลาดไม่เกิน ${nearMiss} ${unit} ได้ 300 ฿`,
-    far: `พลาดตั้งแต่ ${nearMiss + 1} เสีย 50 ฿`,
-    more: `เพิ่มทีละ 50 ฿ ทุก ${lossEvery} ${unit} ไม่เกิน 300 ฿`,
+    far: `พลาดตั้งแต่ ${nearMiss + 1} เสีย ${step} ฿`,
+    more: `เพิ่มทีละ ${step} ฿ ทุก ${lossEvery} ${unit} ไม่เกิน ${CHRONO_LOSS_MAX * times} ฿`,
   };
 }
 

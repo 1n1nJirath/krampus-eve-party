@@ -5,6 +5,7 @@ import { TEAM_ORDER } from '../data/initialData';
 import { getPhaseBriefingKey, SLIDE_SPECS } from '../components/PhaseBriefingModal';
 import { GAME4_RULE_SLIDES, resolveInitialGame4RuleSlide } from '../components/Game4RulesOverlay';
 import { getDisplayTeamLabel, shouldShowQuestionOnPlayerScreen } from '../logic/adminFlowLogic';
+import { TRAP_RULES } from '../logic/chronoLogic';
 import { ELVES, getShownMoney } from '../logic/elfAuction';
 import { getExtraTimeWindowMs } from '../logic/extraTime';
 import { getPart2QuestionByIndex, getPart2Statements } from '../logic/game4';
@@ -34,7 +35,9 @@ function getRules(round: RoundConfig): McRules | null {
     );
   }
   const spec = SLIDE_SPECS[key];
-  return { ...spec, bullets: spec.bullets.map((b) => getPollMineRuleText(b, round)) };
+  const bullets = spec.bullets.map((b) => getPollMineRuleText(b, round));
+  // On the big screen the slide draws these as a picture
+  return { ...spec, bullets: key === 'TIMEJINX:CHRONO_SUB2_TRAP' ? [...bullets, ...TRAP_RULES] : bullets };
 }
 
 /** What the audience can read on the big screen now, so the MC can read it out from the phone. */

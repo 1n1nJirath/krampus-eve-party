@@ -100,7 +100,11 @@ export const Game2CinemaDisplay: React.FC<Game2CinemaDisplayProps> = ({
       <Marquee label={getRoom2Label(part, getReelNumber(round))}>
         <span>ตรงเป๊ะ ได้ 600 ฿</span>
         <span>{pay.near}</span>
-        <span>เกินนั้นเสีย 50 ถึง 300 ฿</span>
+        <span>
+          {round.chronoActiveEvent === 'DOUBLE_BLOOD'
+            ? 'เกินนั้นเสีย คนโดนปาเสีย 2 เท่า'
+            : 'เกินนั้นเสีย 50 ถึง 300 ฿'}
+        </span>
         {event && <mark>{event.title}</mark>}
       </Marquee>
       {!isRevealed && <LeaderClock seconds={secondsLeft} isUrgent={isUrgent} />}

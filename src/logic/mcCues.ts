@@ -14,6 +14,7 @@ import {
   formatChronoRevealAnswer,
   getChronoBrutalEventMeta,
   getChronoShortUnit,
+  TRAP_RULES,
 } from './chronoLogic';
 import {
   ELF_BUDGET,
@@ -30,6 +31,7 @@ import { EXTRA_TIME_PRICE, getExtraTimeRunningTeam } from './extraTime';
 import { getGame2SubRoundPhases, resolveCurrentGame2Phase } from './game2Phases';
 import { GREED_TAX_AFTER_ROUND } from './lastManLogic';
 import { getKnocks } from './mansionDoor';
+import { getNoAnswerFine } from './noAnswer';
 import { isPollMineWaitMode } from './pollMine';
 import {
   ELF_AUCTION_LABEL,
@@ -239,10 +241,11 @@ function getDoorsStep(state: KrampusGameState): Step {
         ]
       : [
           sub === 'SUB2_SNAKE_DRAFT'
-            ? 'หาอันดับ 3 ถึง 7 อันดับ 1 กับ 2 เป็นกับดัก'
+            ? 'หาอันดับ 3 ถึง 7 ที่เหลือเป็นกับดักหมด อันดับ 1 กับ 2 ก็ด้วย'
             : 'หา 5 อันดับแรก',
           'เจอได้ 200 ฿ กับไฟ 1 ดวง',
           'เจอกับดักเสียไฟ 1 ดวง ครบ 7 บานเสียแก๊งละ 200 ฿',
+          'ไฟหมดต้องจ่าย 500 ฿ แลกไฟ 2 ดวง',
         ];
   if (round.pollMineTurnPhase === 'GAME1_SUMMARY') {
     return {
@@ -314,10 +317,19 @@ function getCinemaStep(state: KrampusGameState): Step {
         `ข้อนี้ตรงเป๊ะได้ 600 ฿ ${guess.near}`,
         `${guess.far} ${guess.more} เงินไม่ติดลบ`,
         ...(isTrap ? ['โดนกับดักแล้วยังตรงเป๊ะหรือพลาดแค่ 1 ได้ 2 เท่า'] : []),
+        ...(isTrap && round.chronoActiveEvent === 'DOUBLE_BLOOD'
+          ? ['โดนกับดักแล้วพลาดเกินระยะ เสีย 2 เท่า มากสุด 600 ฿']
+          : []),
       ];
   if (phase === 'ANSWERING' || phase === 'QUESTION_PREVIEW' || phase === 'CHOICES_REVEALED') {
     pay.push(
-      `${isChairs ? 'ไม่มานั่ง' : 'ไม่ตอบ'} ครั้งแรกเสีย 100 ฿ ครั้งที่สอง 500 ฿ ครั้งที่สามขึ้นไป 1,000 ฿`
+      `${isChairs ? 'ไม่มานั่ง' : 'ไม่ตอบ'} ครั้งแรกเสีย 100 ฿ ครั้งที่สอง 500 ฿ ครั้งที่สามขึ้นไป 1,000 ฿`,
+      ...active
+        .filter((tid) => state.teams[tid].noAnswers)
+        .map((tid) => {
+          const fine = getNoAnswerFine(state.teams[tid].noAnswers).toLocaleString();
+          return `${gang(state, tid)} เคยเงียบมาแล้ว รอบนี้เสีย ${fine} ฿`;
+        })
     );
   }
   const isDrawingEvent = phase === 'EVENT_SPIN' || phase === 'EVENT_REVEAL';
@@ -364,7 +376,7 @@ function getCinemaStep(state: KrampusGameState): Step {
           : 'บอกว่าข้อสุดท้ายสลับลำดับ ปาก่อน แล้วค่อยจับฉลากกติกาพิเศษ',
         stress: [
           ...(isEventFirst ? [] : ['ปาไปแล้วแก้ไม่ได้ สรุปว่าใครโดนหลังจับฉลาก']),
-          'มีเวลา 60 วินาที', 'เลือกว่าจะปาใส่ใคร กับจะยกโล่กี่ใบ', ...eventRule],
+          'มีเวลา 60 วินาที', 'เลือกว่าจะปาใส่ใคร กับจะยกโล่กี่ใบ', ...TRAP_RULES, ...eventRule],
         next: 'เริ่มจับเวลาปากับดัก',
       };
     case 'TRAP_PLACEMENT':
@@ -376,7 +388,7 @@ function getCinemaStep(state: KrampusGameState): Step {
     case 'KILL_FEED':
       return {
         now: 'พากย์ว่าใครโดนใครปาใส่บ้าง',
-        stress: ['โดนกับดักแล้วยังทายแม่น ได้ 2 เท่า'],
+        stress: [TRAP_RULES[1], 'โดนกับดักแล้วยังตรงเป๊ะหรือพลาดแค่ 1 ได้ 2 เท่า'],
         next: 'เข้าหน้าคำถาม',
       };
     case 'QUESTION_ONLY':
@@ -483,6 +495,7 @@ function getFactoryStep(state: KrampusGameState): Step {
           ...topic,
           ...pay,
           `${gangs(state, pranksters)} ดับไฟนาฬิกาได้แก๊งละครั้ง แอบเรียงในมือถือถูกครบได้ 400 ฿`,
+          'นาทีสุดท้ายกดดับไฟไม่ได้แล้ว ถ้าไม่มีใครดับ ครามปุสดับเอง',
           'ถ้านาฬิกาดับ อย่าบอกเวลาที่เหลือ',
         ],
         next: isWaitingForClock ? 'เริ่มจับเวลาเรียง' : 'ตรวจคำตอบ',
