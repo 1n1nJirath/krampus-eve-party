@@ -119,6 +119,9 @@ class BgmManager {
   private displayMounted = false;
   private duckTimer: ReturnType<typeof setTimeout> | null = null;
   private duckLevel = 1;
+  /** Something else plays instead, such as the GM's own video */
+  private isReplaced = false;
+  private levelListeners = new Set<(level: number) => void>();
   private listeners = new Set<(info: BgmInfo) => void>();
 
   constructor() {
@@ -214,12 +217,31 @@ class BgmManager {
     this.ctx?.resume().catch(() => {});
   }
 
+  /** 0.3, the volume everybody starts with, should sit clearly under a voice but still be heard. */
+  public getLevel(): number {
+    return Math.min(1, this.volume * 1.8) * this.duckLevel;
+  }
+
+  /** Lets music that isn't played here go up and down with the rest. */
+  public followLevel(listener: (level: number) => void): () => void {
+    this.levelListeners.add(listener);
+    return () => this.levelListeners.delete(listener);
+  }
+
+  /** Holds the game's own music back while something else plays, and brings it back afterwards. */
+  public setReplaced(isReplaced: boolean) {
+    if (this.isReplaced === isReplaced) return;
+    this.isReplaced = isReplaced;
+    if (isReplaced) this.fadeOut(FADE_SEC);
+    else this.refresh();
+  }
+
   private applyVolume(rampSec: number) {
+    const target = this.getLevel();
+    this.levelListeners.forEach((listener) => listener(target));
     if (!this.ctx || !this.master) return;
     const now = this.ctx.currentTime;
     const gain = this.master.gain;
-    // 0.3, the volume everybody starts with, should sit clearly under a voice but still be heard
-    const target = Math.min(1, this.volume * 1.8) * this.duckLevel;
     gain.cancelScheduledValues(now);
     gain.setValueAtTime(gain.value, now);
     gain.linearRampToValueAtTime(target, now + rampSec);
@@ -261,7 +283,7 @@ class BgmManager {
    */
   public async playTrack(track: BgmTrack, { peakAt = null }: { peakAt?: number | null } = {}) {
     this.wanted = { track, peakAt };
-    if (!this.isAllowed() || this.playing?.track === track) return;
+    if (!this.isAllowed() || this.isReplaced || this.playing?.track === track) return;
     let loop: Loop | undefined;
     try {
       loop = await this.load(track)?.then((l) => l);
@@ -269,7 +291,7 @@ class BgmManager {
       console.warn(`[BGM] Could not load ${track}`);
     }
     // Another track may have been asked for, or the music switched off, while this one loaded
-    if (this.wanted?.track !== track || !this.isAllowed()) return;
+    if (this.wanted?.track !== track || !this.isAllowed() || this.isReplaced) return;
     if (this.playing?.track === track) return;
     this.fadeOut(FADE_SEC);
     if (!loop || !this.ctx || !this.master) return;

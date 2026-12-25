@@ -3,7 +3,7 @@ import { trackMapStop } from '../logic/journey';
 import { takeCoins } from '../logic/money';
 import { chargeNoAnswer } from '../logic/noAnswer';
 import { ELF_AUCTION_LABEL, FINALE, ROOM4, getRoom3Label, getRoom4Label, getStairsQuestionLabel } from '../logic/stageNames';
-import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createClient, RealtimeChannel } from '@supabase/supabase-js';
 import { deleteApp, FirebaseApp, initializeApp } from 'firebase/app';
 import {
@@ -170,12 +170,14 @@ import { trackExtraTimeWindow } from '../logic/extraTime';
 import {
   applyPlannedMinigame,
   getGmPlan,
+  subscribeGmPlan,
   getPlanMoment,
   getPlannedEvent,
   getPlannedRoundPatch,
   withPlannedWheelStyle,
 } from '../logic/gmPlan';
 import { clearTeamsForNewGame, markPlayed } from '../logic/newGame';
+import { getPlannedMusic } from '../logic/questionMusic';
 import { applyPresetEditToRound, normalizeEditedPreset } from '../logic/presetEdit';
 import {
   drawNextElf,
@@ -3583,6 +3585,18 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       { skipUndo: true }
     );
   }, [isHost, planMoment, commitState]);
+
+  // The link stays with the GM; the screens only learn which video belongs to the question that is up
+  const plan = useSyncExternalStore(subscribeGmPlan, getGmPlan, getGmPlan);
+  const plannedMusic = isHost ? getPlannedMusic(state, plan) : null;
+  const music = plannedMusic ? `${plannedMusic.id}|${plannedMusic.start}` : '';
+  const shownMusic = state.musicVideo ? `${state.musicVideo.id}|${state.musicVideo.start}` : '';
+  useEffect(() => {
+    if (!isHost || music === shownMusic) return;
+    commitState((prev) => ({ ...prev, musicVideo: getPlannedMusic(prev, getGmPlan()) }), {
+      skipUndo: true,
+    });
+  }, [isHost, music, shownMusic, commitState]);
 
   // Question edits outlive a reload and a reset
   useEffect(() => {

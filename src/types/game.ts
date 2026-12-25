@@ -839,6 +839,12 @@ export interface CoinTransaction {
   prevShields?: Record<TeamId, number>;
 }
 
+/** A YouTube video and the second it starts at. */
+export interface MusicVideo {
+  id: string;
+  start: number;
+}
+
 export interface QuestionPreset {
   id: string;
   gameStage: GameStage;
@@ -942,6 +948,8 @@ export interface KrampusGameState {
   imageOverlayUrl?: string | null;
   /** Optional title/caption for the full-screen image overlay on /display */
   imageOverlayCaption?: string | null;
+  /** The GM's own music for the question that is up, instead of the game's */
+  musicVideo?: MusicVideo | null;
   /** Ephemeral soundboard cue triggered by Host from /admin so /display plays it once */
   soundboardCue?: SoundboardCue | null;
   krampusAlertMessage: string | null;

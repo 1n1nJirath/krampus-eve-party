@@ -24,6 +24,7 @@ import {
 import { useGame } from '../context/GameContext';
 import { getPart2QuestionByIndex } from '../logic/game4';
 import { soundFX } from '../utils/sound';
+import { VideoMusic } from '../components/display/VideoMusic';
 import { bgmEngine } from '../utils/bgm';
 import { getBgmCue } from '../logic/bgmCues';
 import { getRoundSplitShow, getRoundWineShow } from '../logic/gallowsShow';
@@ -811,6 +812,7 @@ export const ProjectorDisplay: React.FC = () => {
       )}
 
       {/* Full-Screen Visual Clue / Answer Image Lightbox Overlay (Triggered from /admin) */}
+      <VideoMusic video={state.musicVideo} />
       {state.imageOverlayUrl && (
         <PictureOnWall src={state.imageOverlayUrl} caption={state.imageOverlayCaption}>
           {round.status === 'ACTIVE' && (
