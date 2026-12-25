@@ -12,7 +12,7 @@ import { KRAMPUS_SPRITES } from '../../utils/krampusSprites';
 import { getAnswerShow } from '../../logic/gallowsShow';
 import { useBeats } from '../../utils/useBeats';
 import {
-  AnswerSpectator,
+  AnswerScenery,
   Choice,
   getAnswerBeats,
   getAnswerMoment,
@@ -55,77 +55,85 @@ export const GallowsTriviaStage: React.FC<{
   const show = getAnswerShow(round);
   const beats = show ? getAnswerBeats(show) : [];
   const passed = useBeats(show?.key ?? null, beats);
-  const moment = show && getAnswerMoment(show, passed);
+  const ms = passed === Infinity ? Infinity : (beats[passed - 1] ?? -1);
+  const moment = show && getAnswerMoment(show, ms);
   const isShowRunning = show !== null && passed < beats.length;
   const isAnswerShown = lms.phase !== 'PART1_TRIVIA' && !isShowRunning;
   const areChoicesHidden = lms.phase === 'PART1_TRIVIA' && round.status === 'IDLE';
-  const isSmashed =
-    show?.trick === 'mallet' && Boolean(moment?.target?.isHit && !moment.target.isFeint);
+  const isShaken = show?.trick === 'snap' && Boolean(moment?.target?.isHit);
   const safeTeams = activeTeams.filter((tid) => {
     const ts = lms.teamStates?.[tid];
     return !ts?.isGhost && !ts?.inKillingFloor;
   });
   const reward = (safeTeams.length === 1 ? 500 : 250) + (lms.part1RoundBonusAll ?? 0);
-  useAnswerSounds(show, passed, safeTeams.length > 0);
+  useAnswerSounds(show, ms, safeTeams.length > 0);
   const longestChoice = Math.max(...question.choices.map((c) => c.label.length));
 
   return (
     <>
       <GallowsKicker label={getRoom4Label(lms.part1Round)} />
-      <div className={`gl-notice gl-question ${question.imageUrl ? 'has-image' : ''}`}>
-        {question.imageUrl && <img src={question.imageUrl} alt="" />}
-        <h1 className={question.questionText.length > 90 ? 'is-long' : undefined}>
-          {question.questionText}
-        </h1>
-      </div>
+      <div className={`as-scene ${moment?.isDuel ? 'is-close' : ''} ${isShaken ? 'is-hit' : ''}`}>
+        <div className={`gl-notice gl-question ${question.imageUrl ? 'has-image' : ''}`}>
+          {question.imageUrl && <img src={question.imageUrl} alt="" />}
+          <h1 className={question.questionText.length > 90 ? 'is-long' : undefined}>
+            {question.questionText}
+          </h1>
+        </div>
 
-      {areChoicesHidden ? (
-        <p className="gl-wait">คิดไว้ก่อนเลย เดี๋ยวข้าเปิดตัวเลือกให้~</p>
-      ) : (
-        <ol
-          className={`gl-choices ${longestChoice > 34 ? 'is-long' : ''} ${isSmashed ? 'is-hit' : ''}`}
-        >
-          {question.choices.map((c, i) => (
-            <Choice
-              key={c.key}
-              choiceKey={c.key}
-              label={c.label}
-              isInRightColumn={i % 2 === 1}
-              isRightWithoutShow={isAnswerShown && c.key === question.correctKey}
-              show={show}
-              moment={moment}
-            />
-          ))}
-        </ol>
-      )}
+        {areChoicesHidden ? (
+          <p className="gl-wait">คิดไว้ก่อนเลย เดี๋ยวข้าเปิดตัวเลือกให้~</p>
+        ) : (
+          <ol
+            className={`gl-choices ${longestChoice > 34 ? 'is-long' : ''} ${moment?.isDuel ? 'is-duel' : ''}`}
+          >
+            {question.choices.map((c, i) => (
+              <Choice
+                key={c.key}
+                choiceKey={c.key}
+                label={c.label}
+                isInRightColumn={i % 2 === 1}
+                isRightWithoutShow={isAnswerShown && c.key === question.correctKey}
+                show={show}
+                moment={moment}
+              />
+            ))}
+          </ol>
+        )}
 
-      {show && moment && isShowRunning && <AnswerSpectator show={show} moment={moment} />}
-
-      <div className="gl-floor">
-        {activeTeams.map((tid) => {
-          const ts = lms.teamStates?.[tid];
-          const isGhost = Boolean(ts?.isGhost);
-          const isCaught = isAnswerShown && Boolean(ts?.inKillingFloor);
-          const look = isGhost ? 'ghost' : !isAnswerShown ? 'plain' : isCaught ? 'caught' : 'safe';
-          return (
-            <Prisoner key={tid} teamId={tid} team={teams[tid]} look={look}>
-              {isGhost ? <span>เป็นวิญญาณ</span> : <Hearts count={ts?.hearts ?? 3} />}
-              <span className="gl-status">
-                {isGhost
-                  ? 'ลอยดูอยู่~'
-                  : isCaught
-                    ? 'ลงมาหาข้าเลย~'
-                    : isAnswerShown
-                      ? `รอด ได้ ${reward} ฿`
-                      : isShowRunning
-                        ? 'ลุ้นอยู่...'
-                        : submissions[tid]
-                          ? 'ตอบแล้ว'
-                          : 'คิดอยู่...'}
-              </span>
-            </Prisoner>
-          );
-        })}
+        <div className="gl-floor">
+          {activeTeams.map((tid) => {
+            const ts = lms.teamStates?.[tid];
+            const isGhost = Boolean(ts?.isGhost);
+            const isCaught = isAnswerShown && Boolean(ts?.inKillingFloor);
+            const look = isGhost ? 'ghost' : !isAnswerShown ? 'plain' : isCaught ? 'caught' : 'safe';
+            return (
+              <Prisoner key={tid} teamId={tid} team={teams[tid]} look={look}>
+                {isGhost ? <span>เป็นวิญญาณ</span> : <Hearts count={ts?.hearts ?? 3} />}
+                <span className="gl-status">
+                  {isGhost
+                    ? 'ลอยดูอยู่~'
+                    : isCaught
+                      ? 'ลงมาหาข้าเลย~'
+                      : isAnswerShown
+                        ? `รอด ได้ ${reward} ฿`
+                        : isShowRunning
+                          ? 'ลุ้นอยู่...'
+                          : submissions[tid]
+                            ? 'ตอบแล้ว'
+                            : 'คิดอยู่...'}
+                </span>
+              </Prisoner>
+            );
+          })}
+        </div>
+        {show && moment && isShowRunning && (
+          <AnswerScenery
+            show={show}
+            moment={moment}
+            ms={ms}
+            choiceKeys={question.choices.map((c) => c.key)}
+          />
+        )}
       </div>
     </>
   );

@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { getAnswerBeats, getAnswerMoment } from '../components/display/AnswerTricks';
 import { INITIAL_GAME_STATE, createInitialLastManState } from '../data/initialData';
 import { getBgmCue } from '../logic/bgmCues';
 import {
@@ -33,14 +34,82 @@ describe('Answers of the killing floor', () => {
     expect(new Set([1, 2, 3, 4, 5].map((n) => answer(n).trick)).size).toBe(5);
   });
 
-  it.each([1, 2, 3, 4, 5])('hits every wrong choice of round %i once, and never the right one', (n) => {
+  it.each([1, 3, 4])('takes two wrong choices in round %i and leaves the right one and one more', (n) => {
     const show = answer(n);
-    const hits = show.turns.filter((t) => !t.isFeint).map((t) => t.key);
-    expect([...hits].sort()).toEqual(['A', 'B', 'D']);
-    show.turns.filter((t) => t.isFeint).forEach((t) => expect(t.key).toBe('C'));
-    const times = [...show.turns.flatMap((t) => [t.atMs, t.hitMs]), show.rightMs, show.resultMs];
+    const hits = show.turns.filter((t) => t.kind === 'hit').map((t) => t.key);
+    expect(new Set(hits).size).toBe(2);
+    expect(hits).not.toContain('C');
+    expect(show.finalists).toContain('C');
+    expect([...hits, ...show.finalists].sort()).toEqual(['A', 'B', 'C', 'D']);
+    const times = getAnswerBeats(show);
     expect(times).toEqual([...times].sort((a, b) => a - b));
-    expect(show.resultMs).toBeLessThan(16_000);
+    expect(new Set(times).size).toBe(times.length);
+    expect(show.resultMs).toBeLessThan(18_000);
+  });
+
+  it('plays another joke in every round, and none of them twice', () => {
+    const jokes = [1, 2, 3, 4, 5].map((n) => answer(n).joke);
+    expect(new Set(jokes).size).toBe(5);
+    const [comeback, cough] = [1, 2, 3, 4, 5].map((n) => answer(n).turns);
+    expect(cough.map((t) => t.kind)).toEqual(['cough', 'hit', 'hit']);
+    expect(comeback[2]).toMatchObject({ kind: 'return', key: comeback[0].key });
+  });
+
+  it('brings a choice back for a moment, and lets the wrong one win for a moment', () => {
+    const back = answer(1);
+    const { key, atMs, hitMs } = back.turns[2];
+    expect(getAnswerMoment(back, atMs - 1).gone).toContain(key);
+    expect(getAnswerMoment(back, atMs).gone).not.toContain(key);
+    expect(getAnswerMoment(back, hitMs).gone).toContain(key);
+
+    const fooled = answer(4);
+    const moment = getAnswerMoment(fooled, fooled.fake!.atMs);
+    expect(moment.fake).toBe('on');
+    expect(moment.isRightShown).toBe(false);
+    expect(moment.litKey).toBe(fooled.finalists.find((k) => k !== 'C'));
+  });
+
+  it('blows the right choice of round 2 away as well, and gets it back in the dark', () => {
+    const show = answer(2);
+    const hits = show.turns.filter((t) => t.kind === 'hit').map((t) => t.key);
+    expect(hits).toHaveLength(2);
+    expect(hits[1]).toBe('C');
+    expect(show.finalists).not.toContain('C');
+    expect(show.lights.every((light) => light.key !== 'C')).toBe(true);
+    expect(getAnswerMoment(show, show.darkMs)).toMatchObject({ isDark: true, isFetched: false });
+    expect(getAnswerMoment(show, show.darkMs).gone).toContain('C');
+    expect(getAnswerMoment(show, show.fetchMs!)).toMatchObject({ isDark: true, isRightShown: false });
+    expect(getAnswerMoment(show, show.rightMs).gone).toEqual([hits[0]]);
+    const times = getAnswerBeats(show);
+    expect(times).toEqual([...times].sort((a, b) => a - b));
+    expect(show.resultMs).toBeLessThan(20_000);
+  });
+
+  it('snaps one choice away, another, brings everything back, and then takes two at once in round 5', () => {
+    const show = answer(5);
+    const [first, second, undo, last] = show.turns;
+    expect(show.turns.map((t) => t.kind)).toEqual(['hit', 'hit', 'undo', 'hit']);
+    expect(getAnswerMoment(show, first.hitMs).gone).toEqual([first.key]);
+    expect(getAnswerMoment(show, second.hitMs).gone).toEqual([first.key, second.key]);
+    expect(first.key).toBe('C');
+    expect(second.key).not.toBe('C');
+    const back = getAnswerMoment(show, undo.hitMs);
+    expect(back.gone).toEqual([]);
+    expect(back.restored).toEqual([first.key, second.key]);
+    const { gone } = getAnswerMoment(show, last.hitMs);
+    expect(gone).toHaveLength(2);
+    expect(gone).not.toContain('C');
+    expect([...gone, ...show.finalists].sort()).toEqual(['A', 'B', 'C', 'D']);
+    const times = getAnswerBeats(show);
+    expect(times).toEqual([...times].sort((a, b) => a - b));
+    expect(new Set(times).size).toBe(times.length);
+    expect(show.resultMs).toBeLessThan(22_000);
+  });
+
+  it('shows only the right one and what is left once the show is over', () => {
+    const moment = getAnswerMoment(answer(3), Infinity);
+    expect(moment).toMatchObject({ isDuel: false, isRightShown: true, target: null, litKey: null });
+    expect(moment.gone).toHaveLength(2);
   });
 
   it('stays quiet about the answer until the show is over', () => {
@@ -95,7 +164,7 @@ describe('Minigames of the killing floor', () => {
   it('has every sound it plays', () => {
     for (const name of [
       'axe-air', 'axe-swing', 'chain-yank', 'choice-right', 'choice-scatter', 'dice-land', 'dice-roll',
-      'dice-toss', 'fire-burst', 'hole-in', 'hole-out', 'mallet-feint', 'mallet-smash', 'pot-burst',
+      'dice-toss', 'fire-burst', 'finger-snap', 'hole-in', 'hole-out', 'pot-burst', 'snap-ready', 'snap-return', 'snap-rewind',
       'pot-grab', 'rope-turn', 'wine-poison', 'wine-safe', 'wine-sip',
     ]) {
       expect(existsSync(`public/audio/sfx/${name}.mp3`)).toBe(true);

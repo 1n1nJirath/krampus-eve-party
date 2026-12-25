@@ -24,6 +24,7 @@ import { ELF_POWERS, getElfGame } from './elfPowers';
 import { EXTRA_TIME_PRICE, getExtraTimeRunningTeam } from './extraTime';
 import { getGame2SubRoundPhases, resolveCurrentGame2Phase } from './game2Phases';
 import { GREED_TAX_AFTER_ROUND } from './lastManLogic';
+import { getAnswerShow } from './gallowsShow';
 import { getKnocks } from './mansionDoor';
 import { isPollMineWaitMode } from './pollMine';
 import {
@@ -531,10 +532,16 @@ function getGallowsStep(state: KrampusGameState): Step {
       };
     case 'PART1_TRIVIA_REVEAL': {
       const right = round.choices?.find((c) => c.isCorrect || round.correctChoices?.includes(c.key));
+      const show = getAnswerShow(round);
+      const tease = show?.fetchMs
+        ? 'ชวนลุ้น รอบนี้ข้อถูกโดนเป่าทิ้งด้วย อย่าเพิ่งเฉลย รอไฟดับแล้วค่อยกลับมา'
+        : show?.joke === 'undo'
+          ? 'ครามปุสดีดข้อถูกทิ้งเป็นข้อแรก ทำเนียนไปก่อน ถ้าโดนโวยว่าหาข้อมูลมาจริงเหรอ อย่าเพิ่งเฉลย เดี๋ยวดีดกลับมาหมด'
+          : 'ชวนลุ้น ครามปุสตัดทิ้งแค่ 2 อัน แล้วแกล้งก่อนเฉลย';
       return {
         now: onFloor.length
-          ? `ลุ้นตัวเลือกที่หายไปทีละอัน แล้วเรียก ${gangs(state, onFloor)} ลงลานประหาร`
-          : 'ลุ้นตัวเลือกที่หายไปทีละอัน แล้วปรบมือ ทุกแก๊งรอด',
+          ? `${tease} จากนั้นเรียก ${gangs(state, onFloor)} ลงลานประหาร`
+          : `${tease} จากนั้นปรบมือ ทุกแก๊งรอด`,
         stress: onFloor.length ? [] : ['ตอบถูกทุกแก๊ง ได้เพิ่มอีกแก๊งละ 100 ฿'],
         answer: right ? `${right.key} ${right.label}` : undefined,
         next: minigame ? 'เปิดตัวมินิเกม' : afterRound,
