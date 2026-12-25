@@ -10,7 +10,7 @@ const HOST_SPRITES = {
   3: KRAMPUS_SPRITES.chase,
 } as const;
 
-/** Example for 2.1: what each guess pays when the answer is 2007. */
+/** Example for 2.1: what each guess pays when the answer is 2012. Not the year of a real question. */
 const YearStrip: React.FC = () => (
   <div className="cn-strip">
     {Array.from({ length: 9 }, (_, i) => {
@@ -21,7 +21,7 @@ const YearStrip: React.FC = () => (
           <i style={{ '--amount': Math.abs(money) } as React.CSSProperties}>
             <span>{money === 0 ? 'เสมอตัว' : money > 0 ? money : `เสีย\n${-money}`}</span>
           </i>
-          <b>{2003 + i}</b>
+          <b>{2008 + i}</b>
         </div>
       );
     })}
