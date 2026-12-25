@@ -204,13 +204,13 @@ import {
   getDeathDiceReadiness,
   getCoinsTradedForSteps,
   getPart2QuestionByIndex,
-  MINIGAME_DURATION_SEC,
   openAmidakujiSummary,
   resolveGame4Minigame,
   resolveGame4Part2Round,
   startGame4Part2Escape,
   triggerKrampusDeathDiceRoll,
 } from '../logic/game4';
+import { applyLadderBlow, getLadderBlowAt } from '../logic/ladderPranks';
 import {
   applyLmsGreedTax,
   applyLmsPart1TriviaReveal,
@@ -3914,6 +3914,19 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return () => clearTimeout(timer);
   }, [krampusBlackoutAt, commitState, getAuthoritativeNow]);
 
+  // Host lets Krampus hit the ghost ladder every half minute
+  const ladderBlowAt = isHost ? getLadderBlowAt(state.round) : null;
+  useEffect(() => {
+    if (ladderBlowAt === null) return;
+    const timer = setTimeout(() => {
+      commitState((prev) => {
+        const next = structuredClone(prev);
+        return applyLadderBlow(next.round, getAuthoritativeNow()) ? next : prev;
+      });
+    }, Math.max(0, ladderBlowAt - getAuthoritativeNow()) + 50);
+    return () => clearTimeout(timer);
+  }, [ladderBlowAt, commitState, getAuthoritativeNow]);
+
   const submitToyFactorySaboteurSort = useCallback(
     (saboteurTeamId: TeamId, orderedItemIds: string[]) => {
       dispatchPlayerAction('TOY_SABOTEUR_SORT', saboteurTeamId, {
@@ -5499,7 +5512,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     commitState((prev) => {
       const lms = prev.round.lastMan;
       if (!lms || !lms.activeMinigame) return prev;
-      return enterGame4AutoMinigame(prev, now, MINIGAME_DURATION_SEC);
+      return enterGame4AutoMinigame(prev, now);
     });
   }, [commitState, getAuthoritativeNow]);
 

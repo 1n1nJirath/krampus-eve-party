@@ -173,7 +173,12 @@ const LADDER_START_MS = 2200;
 const LADDER_LENGTH = 14;
 const LADDER_MS_PER_UNIT = 480;
 const LADDER_HOLE_MS = 650;
-const LADDER_MAX_WALK_MS = 24_000;
+/** The longest walk, by how many ropes are walked one after the other. */
+const LADDER_MAX_WALK_MS = [20_000, 16_000, 13_000, 12_000];
+/** What waited at the end sinks in before the next rope is walked. */
+const LADDER_PAUSE_MS = 1700;
+/** From one foot to the next. */
+const LADDER_STEP_MS = 270;
 
 export interface LadderStop extends AmidakujiWaypoint {
   /** Reached at this time. */
@@ -206,28 +211,59 @@ export function timeLadderPath(waypoints: AmidakujiWaypoint[], startMs: number, 
   });
 }
 
+/** One rope at a time from the first to the last; gangs that chose the same one walk it together. */
 function getLadderShow(lms: LastManStandingState): LadderShow | null {
   const board = lms.amidakuji;
   if (!board) return null;
   const rungs = getCombinedAmidakujiRungs(board.rungs, board.teamRungs);
-  const paths = (Object.entries(board.lanePicks ?? {}) as Array<[TeamId, number | undefined]>).flatMap(
-    ([teamId, lane]) =>
-      typeof lane === 'number'
-        ? [{ teamId, ...traceAmidakujiPath(lane, rungs, board.outcomes, board.holes) }]
-        : []
-  );
+  const picks = Object.entries(board.lanePicks ?? {}) as Array<[TeamId, number | undefined]>;
+  const walks = Array.from({ length: AMIDAKUJI_LANES }, (_, i) => i + 1)
+    .map((lane) => ({
+      teamIds: picks.filter(([, pick]) => pick === lane).map(([teamId]) => teamId),
+      path: traceAmidakujiPath(lane, rungs, board.outcomes, board.holes),
+    }))
+    .filter(({ teamIds }) => teamIds.length > 0);
   const lastStop = (stops: LadderStop[]) => stops[stops.length - 1].atMs;
-  const longest = Math.max(0, ...paths.map((p) => lastStop(timeLadderPath(p.waypoints, 0))));
-  const pace = Math.min(1, LADDER_MAX_WALK_MS / Math.max(1, longest));
-  const runners = paths.map(({ waypoints, ...path }) => ({
-    ...path,
-    stops: timeLadderPath(waypoints, LADDER_START_MS, pace),
-  }));
+  const longest = Math.max(1, ...walks.map(({ path }) => lastStop(timeLadderPath(path.waypoints, 0))));
+  const maxWalk = LADDER_MAX_WALK_MS[Math.min(walks.length, LADDER_MAX_WALK_MS.length) - 1] ?? 0;
+  const pace = Math.min(1, maxWalk / longest);
+
+  let startMs = LADDER_START_MS;
+  const runners = walks.flatMap(({ teamIds, path: { waypoints, ...path } }) => {
+    const stops = timeLadderPath(waypoints, startMs, pace);
+    startMs = lastStop(stops) + LADDER_PAUSE_MS;
+    return teamIds.map((teamId) => ({ ...path, teamId, stops }));
+  });
   return {
     key: `ladder-${lms.part1Round}`,
     runners,
-    resultMs: LADDER_START_MS + longest * pace + 900,
+    resultMs: Math.max(LADDER_START_MS, ...runners.map(({ stops }) => lastStop(stops))) + 900,
   };
+}
+
+export interface LadderStep {
+  atMs: number;
+  /** What the foot lands on. */
+  on: 'rope' | 'bridge' | 'chain';
+}
+
+/** Every footstep of a walk; there are none inside a hole. */
+export function getLadderSteps(stops: LadderStop[]): LadderStep[] {
+  const steps: LadderStep[] = [];
+  let nextMs = stops[0].atMs;
+  stops.slice(1).forEach((to, i) => {
+    const from = stops[i];
+    if (to.isJump) {
+      nextMs = to.atMs;
+      return;
+    }
+    const isAcross = to.row === from.row;
+    const on = !isAcross ? 'rope' : Math.abs(to.lane - from.lane) > 1 ? 'chain' : 'bridge';
+    // The first foot on something new is always heard
+    if (isAcross) nextMs = from.atMs;
+    for (; nextMs < to.atMs; nextMs += LADDER_STEP_MS) steps.push({ atMs: nextMs, on });
+  });
+  return steps;
 }
 
 /** Where a runner is at `ms`: on the ropes, or inside a hole (`depth` 1 is out of sight). */

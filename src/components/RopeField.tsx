@@ -143,7 +143,10 @@ export const RopeField: React.FC<{
   holes: AmidakujiHole[];
   /** The gangs' own bridges fall into place */
   friends?: Array<AmidakujiRung & { placedBy?: TeamId }>;
-}> = React.memo(({ width, height, size, rungs, holes, friends = [] }) => {
+  /** Pieces that Krampus knocked off, and the ones that hang somewhere new since; those shine for a while. */
+  gone?: AmidakujiRung[];
+  moved?: AmidakujiRung[];
+}> = React.memo(({ width, height, size, rungs, holes, friends = [], gone = [], moved = [] }) => {
   const place = (r: AmidakujiRung) => {
     const [low, high] = getAmidakujiEnds(r);
     return {
@@ -153,18 +156,33 @@ export const RopeField: React.FC<{
       size,
     };
   };
+  const cross = (r: AmidakujiRung) => ({
+    ...place(r),
+    x1: getAmidakujiX(r.row - AMIDAKUJI_CROSS_REACH) * width,
+    x2: getAmidakujiX(r.row + AMIDAKUJI_CROSS_REACH) * width,
+  });
+  const drawPiece = (r: AmidakujiRung) =>
+    r.kind === 'CROSS' ? (
+      <Crossing {...cross(r)} />
+    ) : r.kind ? (
+      <Chain {...place(r)} apart={height / AMIDAKUJI_LANES} />
+    ) : (
+      <Bridge {...place(r)} />
+    );
+  const isMoved = (r: AmidakujiRung) => moved.some((m) => m.row === r.row && m.gap === r.gap);
   const crossings = rungs
     .filter((r) => r.kind === 'CROSS')
     .sort((a, b) => a.row - b.row)
-    .map((r) => ({
-      ...place(r),
-      key: `${r.row}-${r.gap}`,
-      lanes: getAmidakujiEnds(r),
-      x1: getAmidakujiX(r.row - AMIDAKUJI_CROSS_REACH) * width,
-      x2: getAmidakujiX(r.row + AMIDAKUJI_CROSS_REACH) * width,
-    }));
+    .map((r) => ({ ...cross(r), key: `${r.row}-${r.gap}`, lanes: getAmidakujiEnds(r) }));
   return (
     <>
+      {moved.map((r) => {
+        const { x, x1, x2, y1, y2 } = cross(r);
+        const d = r.kind === 'CROSS' ? `M${x1} ${y1}L${x2} ${y2}M${x1} ${y2}L${x2} ${y1}` : `M${x} ${y1}V${y2}`;
+        return (
+          <path key={`${r.row}-${r.gap}`} className="gl-glow" d={d} strokeWidth={size * 2.8} strokeLinecap="round" />
+        );
+      })}
       {Array.from({ length: AMIDAKUJI_LANES }, (_, i) => {
         // The rope runs straight from one crossing to the next
         const own = crossings.filter((c) => c.lanes.includes(i + 1));
@@ -182,12 +200,11 @@ export const RopeField: React.FC<{
         <Crossing key={key} x1={x1} x2={x2} y1={y1} y2={y2} size={size} />
       ))}
       {rungs.map((r) => {
-        const key = `${r.row}-${r.gap}`;
         if (r.kind === 'CROSS') return null;
-        return r.kind ? (
-          <Chain key={key} {...place(r)} apart={height / AMIDAKUJI_LANES} />
-        ) : (
-          <Bridge key={key} {...place(r)} />
+        return (
+          <g key={`${r.row}-${r.gap}`} className={isMoved(r) ? 'gl-hung' : undefined}>
+            {drawPiece(r)}
+          </g>
         );
       })}
       <g className="gl-friend-bridges">
@@ -203,6 +220,11 @@ export const RopeField: React.FC<{
           y={getAmidakujiY(h.lane) * height}
           size={size * 1.25}
         />
+      ))}
+      {gone.map((r) => (
+        <g key={`${r.row}-${r.gap}`} className="gl-gone">
+          {drawPiece(r)}
+        </g>
       ))}
     </>
   );

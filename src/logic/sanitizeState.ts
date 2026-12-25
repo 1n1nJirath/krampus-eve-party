@@ -93,6 +93,7 @@ function sanitizeLastManState(
         srcAm?.teamRungs && typeof srcAm.teamRungs === 'object'
           ? { ...srcAm.teamRungs }
           : {},
+      ...(typeof srcAm?.lastBlow === 'number' && { lastBlow: srcAm.lastBlow }),
       showSummary: Boolean(srcAm?.showSummary),
     };
   }

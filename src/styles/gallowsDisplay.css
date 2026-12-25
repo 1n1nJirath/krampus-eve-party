@@ -215,6 +215,7 @@
 .gl-lanes, .gl-ends { position: relative; display: grid; grid-template-rows: repeat(8, minmax(0, 1fr)); }
 .gl-lanes > div { display: flex; align-items: center; justify-content: flex-end; gap: calc(var(--u) * 0.5); }
 .gl-lanes b { width: calc(var(--u) * 3.6); height: calc(var(--u) * 3.8); display: grid; place-items: center; flex: none; font-size: calc(var(--u) * 2.6); line-height: 1; color: var(--ink); background: var(--paper); }
+.gl-lanes b.is-walked { background: var(--gold); animation: gl-reached 0.4s; }
 .gl-lanes figure { margin: 0; display: flex; align-items: center; gap: calc(var(--u) * 0.3); }
 .gl-lanes img { height: calc(var(--u) * 4.8); object-fit: contain; }
 .gl-lanes figcaption { padding: 0 calc(var(--u) * 0.5); font-size: calc(var(--u) * 1.5); line-height: 1.45; color: #17100d; white-space: nowrap; }
@@ -246,12 +247,45 @@
   60% { transform: scale(1); opacity: 0.95; }
   100% { transform: scale(1.25) translateY(-12%); opacity: 0; }
 }
+/* No light but the lantern he carries along the ropes */
+.gl-dark { position: absolute; z-index: 1; inset: calc(var(--u) * -2.2) calc(var(--u) * -0.4) calc(var(--u) * -0.4); overflow: hidden; animation: gl-lights-out 5.4s both; }
+@keyframes gl-lights-out { 0%, 100% { opacity: 0; } 5%, 93% { opacity: 1; } }
+.gl-dark span, .gl-dark img { position: absolute; animation: gl-lantern 5.4s linear both; }
+.gl-dark span { inset: -150%; background: radial-gradient(circle calc(var(--u) * 13) at center, transparent 55%, rgba(9, 5, 4, 0.7) 78%, #090504); }
+.gl-dark img { left: 50%; top: 50%; height: calc(var(--u) * 9); margin: calc(var(--u) * -4.5) 0 0 calc(var(--u) * -3.5); }
+@keyframes gl-lantern {
+  0% { transform: translate(calc(var(--u) * -34), calc(var(--u) * 9)); }
+  25% { transform: translate(calc(var(--u) * -17), calc(var(--u) * -9)); }
+  50% { transform: translate(0, calc(var(--u) * 9)); }
+  75% { transform: translate(calc(var(--u) * 17), calc(var(--u) * -9)); }
+  100% { transform: translate(calc(var(--u) * 34), calc(var(--u) * 9)); }
+}
+/* The whole board upside down for a while */
+.gl-paths.is-flipped em { opacity: 0; }
+.gl-paths.is-flipped { animation: gl-flip 4.6s cubic-bezier(0.5, 0, 0.3, 1) both; }
+@keyframes gl-flip { 0%, 100% { rotate: 0deg; } 16%, 84% { rotate: 180deg; } }
+/* He hits the board: pieces come off and hang elsewhere, where they shine for a while */
+.gl-smasher { position: absolute; z-index: 3; left: calc(var(--u) * 39); top: calc(var(--u) * 3.4); height: calc(var(--u) * 14); transform-origin: 50% 90%; animation: gl-lift 0.5s cubic-bezier(0.3, 1.6, 0.5, 1) both, gl-aim 0.7s 0.5s ease-in-out infinite alternate; }
+@keyframes gl-lift { from { transform: translateY(-160%); } }
+@keyframes gl-aim { from { transform: rotate(-5deg); } to { transform: rotate(7deg) scale(1.06); } }
+.gl-smasher.is-hitting { animation: gl-hit 1.3s both; }
+@keyframes gl-hit {
+  0% { transform: scale(1.1) rotate(10deg); }
+  9% { transform: translateY(75%) scale(1.75) rotate(-8deg); }
+  55% { transform: translateY(75%) scale(1.75); opacity: 1; }
+  100% { transform: translateY(-160%); opacity: 0.6; }
+}
+.gl-gone { animation: gl-fall 0.8s cubic-bezier(0.5, 0, 0.9, 0.6) both; }
+@keyframes gl-fall { to { transform: translateY(45%); opacity: 0; } }
+.gl-hung { animation: gl-drop-in 0.45s 0.45s cubic-bezier(0.4, 0, 0.9, 0.6) both; }
+.gl-glow { fill: none; stroke: #ffc94d; animation: gl-glow 7s 0.8s both; }
+@keyframes gl-glow { 0%, 100% { opacity: 0; } 6%, 24%, 42%, 75% { opacity: 0.9; } 15%, 33% { opacity: 0.35; } }
 .gl-ends { gap: calc(var(--u) * 0.6); padding: calc(var(--u) * 0.3) 0; }
 .gl-ends > div { display: flex; align-items: center; justify-content: center; gap: calc(var(--u) * 0.7); font-size: calc(var(--u) * 2.3); white-space: nowrap; background: #2b4a27; }
 .gl-ends svg { font-size: 1.6em; }
 .gl-ends .is-skull { background: #6d0f18; }
 .gl-ends .is-crown { color: var(--ink); background: #d9a63a; }
-.gl-ends .is-reached { z-index: 1; outline: calc(var(--u) * 0.45) solid #fff; animation: gl-reached 0.5s cubic-bezier(0.3, 1.8, 0.5, 1); }
+.gl-ends .is-reached { z-index: 1; transform-origin: 100% 50%; outline: calc(var(--u) * 0.45) solid #fff; animation: gl-reached 0.5s cubic-bezier(0.3, 1.8, 0.5, 1); }
 @keyframes gl-reached { from { transform: scale(1.28); } }
 .gl-found { position: absolute; inset: calc(var(--u) * 15) calc(var(--u) * 8) auto; display: grid; gap: calc(var(--u) * 0.9); }
 .gl-found li { display: flex; align-items: center; gap: calc(var(--u) * 2); height: calc(var(--u) * 8.9); padding: 0 calc(var(--u) * 2.4); color: var(--ink); background: var(--paper); }

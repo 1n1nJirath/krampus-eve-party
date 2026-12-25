@@ -3730,7 +3730,7 @@ export const TeamController: React.FC = () => {
                         <div className="lp-stage">
                           <LadderLesson />
                           <p className="text-sm font-bold kp-dim">
-                            เส้นจริงอยู่บนจอใหญ่ ไล่ดูให้ดีแล้วค่อยเลือก
+                            เส้นจริงอยู่บนจอใหญ่ ข้าทุบให้ย้ายที่ทุก 30 วินาที
                             <br />
                             เปลี่ยนใจได้จนกว่าจะเหลือ 15 วินาทีนะ
                           </p>

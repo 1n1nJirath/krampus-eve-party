@@ -647,12 +647,16 @@ export function enterGame4MinigameRules(
  * Transitions into the auto-matched Killing Floor minigame (or prepares Amidakuji/Dice state).
  */
 export const MINIGAME_DURATION_SEC = 60;
+/** The ghost ladder takes longer to follow, and Krampus moves it about while the clock runs. */
+export const AMIDAKUJI_DURATION_SEC = 90;
 export const AMIDAKUJI_LANE_LOCK_SECONDS = 15;
 
 export function enterGame4AutoMinigame(
   state: KrampusGameState,
   now: number = Date.now(),
-  durationSec: number = MINIGAME_DURATION_SEC
+  durationSec: number = state.round.lastMan?.activeMinigame === 'AMIDAKUJI'
+    ? AMIDAKUJI_DURATION_SEC
+    : MINIGAME_DURATION_SEC
 ): KrampusGameState {
   const next = cloneGameState(state);
   const lms = next.round.lastMan;
