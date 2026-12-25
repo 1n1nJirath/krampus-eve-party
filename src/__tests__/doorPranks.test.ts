@@ -55,7 +55,7 @@ describe('Bets of the waiting gangs', () => {
     state = act(state, 'DOOR_BET', 'team3', { bet: 'SAFE' }).nextState;
     state = pick(state, 'team1', 'L');
     expect(state.round.pollMineLastTurnOutcome?.betWinners).toEqual(['team2']);
-    expect([state.teams.team2.coins, state.teams.team3.coins, state.teams.team4.coins]).toEqual([1050, 1000, 1000]);
+    expect([state.teams.team2.coins, state.teams.team3.coins, state.teams.team4.coins]).toEqual([2050, 2000, 2000]);
     expect(canBetOnDoor(state.round, 'team3')).toBe(false);
     expect(advancePollMineNextTurn(state, 3000).round.doorBets).toEqual({});
   });
@@ -66,21 +66,21 @@ describe('Bets of the waiting gangs', () => {
     state = advancePollMineNextTurn(pick(state, 'team1', 'A'), 3000);
     expect(state.round.pollMineEliminatedTeams).toEqual(['team1']);
     state = act(state, 'DOOR_BET', 'team1', { bet: 'SAFE' }).nextState;
-    expect(pick(state, 'team2', 'L').teams.team1.coins).toBe(1050);
+    expect(pick(state, 'team2', 'L').teams.team1.coins).toBe(2_050);
   });
 
   it('settles bets and doubles when all doors open together', () => {
     let state = start(1, 'after_all');
     state = act(state, 'DOOR_BET', 'team2', { bet: 'SAFE' }).nextState;
     state = pick(state, 'team1', 'A', true);
-    expect(state.teams.team2.coins).toBe(1000);
+    expect(state.teams.team2.coins).toBe(2_000);
     for (const [tid, key] of [['team2', 'F'], ['team3', 'G'], ['team4', 'H'], ['team1', 'I'], ['team2', 'J'], ['team3', 'K'], ['team4', 'B']] as const) {
       state = pick(state, tid, key);
       expect(getCurseTargets(state.round, tid)).toEqual([]);
     }
     state = advancePollMineNextTurn(state, 9000);
     expect(state.round.status).toBe('REVEALED');
-    expect([state.teams.team1.coins, state.teams.team2.coins]).toEqual([1400, 1050]);
+    expect([state.teams.team1.coins, state.teams.team2.coins]).toEqual([2_400, 2_050]);
   });
 });
 
@@ -88,25 +88,25 @@ describe('Double or nothing', () => {
   it('pays 400 or costs 2 torches, once per gang', () => {
     const state = start(1);
     const won = pick(state, 'team1', 'A', true);
-    expect([won.teams.team1.coins, won.teams.team1.shields]).toEqual([1400, 4]);
+    expect([won.teams.team1.coins, won.teams.team1.shields]).toEqual([2_400, 4]);
     const lost = pick(state, 'team1', 'L', true);
-    expect([lost.teams.team1.coins, lost.teams.team1.shields]).toEqual([1000, 1]);
+    expect([lost.teams.team1.coins, lost.teams.team1.shields]).toEqual([2_000, 1]);
     won.round.snakeDraftOrder = ['team1', 'team1'];
     const again = pick(advancePollMineNextTurn(won, 3000), 'team1', 'B', true);
-    expect(again.teams.team1.coins).toBe(1600);
+    expect(again.teams.team1.coins).toBe(2_600);
   });
 
   it('keeps the doubling of elf Omsin for another turn', () => {
     const state = start(1);
     state.teams.team1.elf = 'OMSIN';
     const won = pick(state, 'team1', 'A', true);
-    expect(won.teams.team1.coins).toBe(1400);
+    expect(won.teams.team1.coins).toBe(2_400);
     won.round.snakeDraftOrder = ['team1', 'team1'];
-    expect(pick(advancePollMineNextTurn(won, 3000), 'team1', 'B').teams.team1.coins).toBe(1800);
+    expect(pick(advancePollMineNextTurn(won, 3000), 'team1', 'B').teams.team1.coins).toBe(2_800);
   });
 
   it('is not there in the last question', () => {
-    expect(pick(start(3), 'team1', 'L', true).teams.team1.coins).toBe(1100);
+    expect(pick(start(3), 'team1', 'L', true).teams.team1.coins).toBe(2_100);
   });
 });
 
@@ -191,7 +191,7 @@ it('undoes a door together with its bets and its double', () => {
   let state = act(start(1), 'DOOR_BET', 'team2', { bet: 'SAFE' }).nextState;
   state = pick(state, 'team1', 'A', true);
   expect(undoLastTeamSnakePick(state, 'team1')).toBe(true);
-  expect([state.teams.team1.coins, state.teams.team1.shields, state.teams.team2.coins]).toEqual([1000, 3, 1000]);
+  expect([state.teams.team1.coins, state.teams.team1.shields, state.teams.team2.coins]).toEqual([2_000, 3, 2_000]);
   expect(state.round.doorDoublesUsed).toEqual([]);
 });
 
