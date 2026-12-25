@@ -11,6 +11,7 @@ import {
   buildRosterCsvTemplate,
   formatMemberTag,
   formatMemberYearBadge,
+  normalizeTeamMembers,
   parseRosterBulkText,
 } from '../logic/rosterLogic';
 import {
@@ -43,6 +44,25 @@ describe('Roster Name+Dept+Year & Compact Sync', () => {
     expect(parsedCsv).toHaveLength(5);
     expect(parsedCsv[0].teamId).toBe('team1');
     expect(parsedCsv[0].name).toBe('สมชาย');
+  });
+
+  it('lists years 1 to 4, then graduates, then unknown, and ก to ฮ within a year', () => {
+    const members = [
+      ['วิน', 'บัณฑิต'],
+      ['โอปอล์', '4'],
+      ['ใครสักคน', ''],
+      ['โซ่', '4'],
+      ['แสตมป์', '1'],
+      ['กอล์ฟ', 'บัณฑิต'],
+      ['เดียว', '1'],
+      ['ฮ้อ', '2'],
+      ['ภีภี', '4'],
+      ['ตะวัน', '2'],
+    ].map(([name, year], i) => ({ id: `m${i}`, name, dept: '', year }));
+    const listed = normalizeTeamMembers({ id: 'team1', members });
+    expect(listed.map((m) => m.name)).toEqual(
+      ['เดียว', 'แสตมป์', 'ตะวัน', 'ฮ้อ', 'โซ่', 'ภีภี', 'โอปอล์', 'กอล์ฟ', 'วิน', 'ใครสักคน']
+    );
   });
 
   it('formats member tag as Name (Dept Year)', () => {

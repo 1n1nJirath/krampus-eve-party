@@ -2,6 +2,7 @@ import React from 'react';
 import type { KrampusGameState } from '../../types/game';
 import { computeFinaleSharedRanking } from '../../logic/adminFlowLogic';
 import { ELVES } from '../../logic/elfAuction';
+import { normalizeTeamMembers } from '../../logic/rosterLogic';
 import { FINALE } from '../../logic/stageNames';
 import { KRAMPUS_SPRITES } from '../../utils/krampusSprites';
 import { getTeamCharSrc } from '../../utils/teamCharacter';
@@ -17,7 +18,7 @@ export const FinaleStage: React.FC<{ state: KrampusGameState }> = ({ state }) =>
 
   if (revealStep >= 4 && champion) {
     const step = round.lastMan?.teamStates?.[champion.id]?.step ?? 0;
-    const members = champion.members?.map((m) => m.name).filter(Boolean) ?? [];
+    const members = normalizeTeamMembers(champion).map((m) => m.name).filter(Boolean);
     const leader = champion.elf
       ? ELVES[champion.elf].name
       : champion.subGm?.name && `หัวหน้าแก๊ง: ${champion.subGm.name}`;

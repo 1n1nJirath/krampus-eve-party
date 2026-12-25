@@ -78,7 +78,7 @@ import {
   MEMBER_YEARS,
   NICKNAME_MAX,
 } from '../logic/memberRules';
-import { formatMemberYearBadge, normalizeTeamMembers } from '../logic/rosterLogic';
+import { formatMemberYearBadge, normalizeTeamMembers, sortMembers } from '../logic/rosterLogic';
 import {
   AMIDAKUJI_SPECTATOR_COLS,
   canPlaceAmidakujiRung,
@@ -964,7 +964,7 @@ export const TeamController: React.FC = () => {
                       year: newMemberYear,
                     };
                     hasLocalMemberEditsRef.current = true;
-                    setRegTeamMembers((prev) => [...prev, newMember]);
+                    setRegTeamMembers((prev) => sortMembers([...prev, newMember]));
                     setNewMemberName('');
                     setNewMemberDept('');
                     setNewMemberYear('');
