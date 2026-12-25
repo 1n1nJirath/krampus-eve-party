@@ -45,7 +45,7 @@ const OUTCOMES: Record<AmidakujiOutcome, { Icon: typeof SkullIcon; text: string;
 };
 
 const FIELD_W = 254;
-const FIELD_H = 300;
+const FIELD_H = 372;
 
 /** The six ropes of the big screen, left to right, with everything Krampus hung on them. */
 export const RopeBoard: React.FC<{
@@ -101,7 +101,7 @@ export const RopeBoard: React.FC<{
         <RopeField
           width={FIELD_W}
           height={FIELD_H}
-          size={6.4}
+          size={5.2}
           rungs={board.rungs}
           holes={board.holes ?? []}
           lit={lit}

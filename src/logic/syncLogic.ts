@@ -61,6 +61,7 @@ import {
   applyLmsSoulSacrifice,
   applyLmsUseJetpack,
 } from './lastManLogic';
+import { packAmidakuji, unpackAmidakuji } from './amidakuji';
 import { knockMansionDoor } from './mansionDoor';
 import {
   applyToyDatasetSelection,
@@ -1040,7 +1041,7 @@ export function stripStaticDataForSync(state: KrampusGameState): CompactSyncStat
             ...(lms.dareTieBreakResults && Object.keys(lms.dareTieBreakResults).length
               ? { dareTieBreakResults: lms.dareTieBreakResults }
               : {}),
-            ...(lms.amidakuji ? { amidakuji: lms.amidakuji } : {}),
+            ...(lms.amidakuji ? { amidakuji: packAmidakuji(lms.amidakuji) as unknown as typeof lms.amidakuji } : {}),
             ...(lms.part2RevealBreakdown?.length
               ? { part2RevealBreakdown: lms.part2RevealBreakdown }
               : {}),
@@ -1746,6 +1747,7 @@ export function rehydrateStateFromLocal(
               lastMan: {
                 ...baseLms,
                 ...inLms,
+                ...(inLms.amidakuji && { amidakuji: unpackAmidakuji(inLms.amidakuji) }),
                 part2StartSteps: inLms.part2StartSteps || baseLms.part2StartSteps || {},
                 part2HiddenStatementByTeam:
                   inLms.part2HiddenStatementByTeam ||

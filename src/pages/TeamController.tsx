@@ -3722,7 +3722,9 @@ export const TeamController: React.FC = () => {
                       return (
                         <div className="lp-stage">
                           <p className="text-sm font-bold kp-dim">
-                            เจอสะพานต้องข้าม เจอหลุมไปโผล่หลุมสีเดียวกัน
+                            เจอสะพานต้องข้าม เจอโซ่ข้ามไป 2 เส้น
+                            <br />
+                            เจอหลุมไปโผล่หลุมสีเดียวกัน
                             <br />
                             เปลี่ยนใจได้จนกว่าจะเหลือ 15 วินาทีนะ
                           </p>

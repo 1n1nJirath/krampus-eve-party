@@ -1,12 +1,18 @@
-import { AmidakujiHole, AmidakujiOutcome, AmidakujiRung, TeamId } from '../types/game';
+import { AmidakujiHole, AmidakujiOutcome, AmidakujiRung, AmidakujiState, TeamId } from '../types/game';
 
 export const AMIDAKUJI_LANES = 6; // Lanes 1..6
-export const AMIDAKUJI_ROWS = 18; // Places along the ropes, from the start (0) to the end (17)
+export const AMIDAKUJI_ROWS = 26; // Places along the ropes, from the start (0) to the end (25)
 export const AMIDAKUJI_GAPS = 5; // Gaps 0..4 (gap g connects lane g+1 and g+2)
 /** Three places are left free of Krampus's bridges and holes, so the gangs always find room for theirs. */
-export const AMIDAKUJI_SPECTATOR_COLS = [4, 9, 14] as const;
-export const AMIDAKUJI_KRAMPUS_COLS = [0, 1, 2, 3, 5, 6, 7, 8, 10, 11, 12, 13, 15, 16, 17] as const;
-export const AMIDAKUJI_HOLE_PAIRS = 3;
+export const AMIDAKUJI_SPECTATOR_COLS = [6, 13, 20] as const;
+export const AMIDAKUJI_KRAMPUS_COLS = [
+  0, 1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 14, 15, 16, 17, 18, 19, 21, 22, 23, 24, 25,
+] as const;
+export const AMIDAKUJI_HOLE_PAIRS = 5;
+export const AMIDAKUJI_CHAINS = 6;
+const MIN_BRIDGES = 24;
+/** Turns every rope takes at least: bridges, chains and holes together. */
+export const AMIDAKUJI_MIN_TURNS = 9;
 
 /** Spectator places get this much more room than the others, so a finger can hit them. */
 const WIDE_COL = 2.4;
@@ -43,22 +49,29 @@ export interface AmidakujiTraceResult {
   waypoints: AmidakujiWaypoint[];
 }
 
+/** The lowest and the highest rope a bridge or a chain touches. */
+export function getAmidakujiEnds(rung: Pick<AmidakujiRung, 'gap' | 'isChain'>): [number, number] {
+  return [rung.gap + 1, rung.gap + (rung.isChain ? 3 : 2)];
+}
+
 /**
- * Checks whether a bridge fits at `(row, gap)`: no other bridge at the same place may touch either of
- * its ropes, and neither may a hole.
+ * Checks whether a bridge fits at `(row, gap)`: nothing else at the same place may touch the ropes from
+ * one of its ends to the other, neither a bridge, a chain nor a hole.
  */
 export function canPlaceAmidakujiRung(
   existingRungs: AmidakujiRung[],
   row: number,
   gap: number,
-  holes: AmidakujiHole[] = []
+  holes: AmidakujiHole[] = [],
+  isChain = false
 ): boolean {
-  if (row < 0 || row >= AMIDAKUJI_ROWS || gap < 0 || gap >= AMIDAKUJI_GAPS) {
-    return false;
-  }
+  const [low, high] = getAmidakujiEnds({ gap, isChain });
+  if (row < 0 || row >= AMIDAKUJI_ROWS || low < 1 || high > AMIDAKUJI_LANES) return false;
   return (
-    !existingRungs.some((r) => r.row === row && Math.abs(r.gap - gap) <= 1) &&
-    !holes.some((h) => h.row === row && (h.lane === gap + 1 || h.lane === gap + 2))
+    !existingRungs.some((r) => {
+      const [otherLow, otherHigh] = getAmidakujiEnds(r);
+      return r.row === row && otherLow <= high && low <= otherHigh;
+    }) && !holes.some((h) => h.row === row && h.lane >= low && h.lane <= high)
   );
 }
 
@@ -71,32 +84,66 @@ function shuffled<T>(items: readonly T[], rng: () => number): T[] {
   return result;
 }
 
-/** Two holes per colour, at least two ropes apart, no two of them close enough to be mixed up. */
+/** Two holes per colour, two ropes apart or more, no two of them close enough to be mixed up. */
 function digHoles(rng: () => number): AmidakujiHole[] {
   const holes: AmidakujiHole[] = [];
   const isFree = (row: number, lane: number) =>
-    holes.every((h) => Math.abs(h.row - row) + Math.abs(h.lane - lane) >= 3);
-  // One pair in each third of the board
+    holes.every((h) => Math.abs(h.row - row) + 2 * Math.abs(h.lane - lane) >= 5);
+  // Each colour begins in its own fifth of the board; its other end may lie well before or after it
+  const colsPerPair = AMIDAKUJI_ROWS / AMIDAKUJI_HOLE_PAIRS;
   for (let pair = 0; pair < AMIDAKUJI_HOLE_PAIRS; pair++) {
-    const rows = AMIDAKUJI_KRAMPUS_COLS.filter((row) => Math.floor(row / 6) === pair && row > 0);
     const spots = shuffled(
-      rows.flatMap((row) => Array.from({ length: AMIDAKUJI_LANES }, (_, i) => ({ row, lane: i + 1 }))),
+      AMIDAKUJI_KRAMPUS_COLS.filter((row) => row > 0 && row < AMIDAKUJI_ROWS - 1).flatMap((row) =>
+        Array.from({ length: AMIDAKUJI_LANES }, (_, i) => ({ row, lane: i + 1 }))
+      ),
       rng
     );
-    const first = spots.find((s) => isFree(s.row, s.lane));
+    const first = spots.find(
+      (s) => Math.floor(s.row / colsPerPair) === pair && isFree(s.row, s.lane)
+    );
     const second =
       first &&
       spots.find(
-        (s) => isFree(s.row, s.lane) && Math.abs(s.lane - first.lane) >= 2 && Math.abs(s.row - first.row) <= 2
+        (s) =>
+          isFree(s.row, s.lane) && Math.abs(s.lane - first.lane) >= 2 && Math.abs(s.row - first.row) <= 7
       );
     if (first && second) holes.push({ pair, ...first }, { pair, ...second });
   }
   return holes;
 }
 
+/** Hangs the chains first, because they need the most room, then as many bridges as fit. */
+function hangRungs(holes: AmidakujiHole[], rng: () => number): AmidakujiRung[] {
+  const rungs: AmidakujiRung[] = [];
+  const hang = (row: number, isChain: boolean) => {
+    const gaps = Array.from({ length: AMIDAKUJI_GAPS }, (_, gap) => gap).filter((gap) => {
+      const [low, high] = getAmidakujiEnds({ gap, isChain });
+      return (
+        canPlaceAmidakujiRung(rungs, row, gap, holes, isChain) &&
+        // A hole keeps a free place on either side, so it can be seen
+        !holes.some((h) => Math.abs(h.row - row) === 1 && h.lane >= low && h.lane <= high) &&
+        // Two of the same in a row would only lead back
+        !rungs.some((r) => r.gap === gap && !r.isChain === !isChain && Math.abs(r.row - row) <= 2)
+      );
+    });
+    if (gaps.length === 0) return;
+    const gap = gaps[Math.floor(rng() * gaps.length)];
+    rungs.push(isChain ? { row, gap, isChain } : { row, gap });
+  };
+  for (const row of shuffled(AMIDAKUJI_KRAMPUS_COLS, rng)) {
+    if (rungs.length === AMIDAKUJI_CHAINS) break;
+    hang(row, true);
+  }
+  // The first pass gives every place a bridge, the second fills up
+  for (const row of [...AMIDAKUJI_KRAMPUS_COLS, ...shuffled(AMIDAKUJI_KRAMPUS_COLS, rng)]) {
+    hang(row, false);
+  }
+  return rungs;
+}
+
 /**
- * Hangs 19 to 23 bridges, digs three pairs of holes, and shuffles what waits at the ends. Every rope
- * takes at least three turns, and at least two ropes lead into a hole.
+ * Hangs bridges and chains, digs five pairs of holes, and shuffles what waits at the ends. No rope is an
+ * easy one: each takes many turns, and at least four of them lead into a hole.
  */
 export function generateAmidakujiState(rng: () => number = Math.random): {
   rungs: AmidakujiRung[];
@@ -110,29 +157,18 @@ export function generateAmidakujiState(rng: () => number = Math.random): {
   let rungs: AmidakujiRung[] = [];
   let holes: AmidakujiHole[] = [];
 
-  for (let attempt = 0; attempt < 60; attempt++) {
+  for (let attempt = 0; attempt < 1000; attempt++) {
     holes = digHoles(rng);
-    rungs = [];
-    const targetCount = 19 + Math.floor(rng() * 5);
-    // The first pass gives every place a bridge, the second fills up
-    for (const row of [...AMIDAKUJI_KRAMPUS_COLS, ...shuffled(AMIDAKUJI_KRAMPUS_COLS, rng)]) {
-      if (rungs.length >= targetCount) break;
-      // Two bridges in a row between the same ropes would only lead back
-      const gaps = Array.from({ length: AMIDAKUJI_GAPS }, (_, gap) => gap).filter(
-        (gap) =>
-          canPlaceAmidakujiRung(rungs, row, gap, holes) &&
-          !rungs.some((r) => r.gap === gap && Math.abs(r.row - row) <= 2)
-      );
-      if (gaps.length > 0) rungs.push({ row, gap: gaps[Math.floor(rng() * gaps.length)] });
-    }
+    rungs = hangRungs(holes, rng);
     const paths = Array.from({ length: AMIDAKUJI_LANES }, (_, i) =>
       traceAmidakujiPath(i + 1, rungs, outcomes, holes)
     );
     if (
-      rungs.length >= 19 &&
       holes.length === AMIDAKUJI_HOLE_PAIRS * 2 &&
-      paths.every((path) => path.waypoints.length >= 8) &&
-      paths.filter((path) => path.waypoints.some((p) => p.isJump)).length >= 2
+      rungs.filter((r) => r.isChain).length === AMIDAKUJI_CHAINS &&
+      rungs.length >= AMIDAKUJI_CHAINS + MIN_BRIDGES &&
+      paths.every((path) => countAmidakujiTurns(path) >= AMIDAKUJI_MIN_TURNS) &&
+      paths.filter((path) => path.waypoints.some((p) => p.isJump)).length >= 4
     ) {
       break;
     }
@@ -141,8 +177,13 @@ export function generateAmidakujiState(rng: () => number = Math.random): {
   return { rungs, holes, outcomes };
 }
 
+/** Bridges, chains and holes a rope leads through; each is entered and left once. */
+export function countAmidakujiTurns({ waypoints }: AmidakujiTraceResult): number {
+  return (waypoints.length - 2) / 2;
+}
+
 /**
- * Follows a rope from its start: a bridge must be crossed, and a hole leads to the hole of the same
+ * Follows a rope from its start: a bridge or a chain must be crossed, and a hole leads to the hole of the same
  * colour. Every place has one way in and one way out, so no two ropes share an end.
  */
 export function traceAmidakujiPath(
@@ -158,11 +199,11 @@ export function traceAmidakujiPath(
   // A hole may lead back, but never twice to the same place; the cap is for broken data only
   let steps = AMIDAKUJI_ROWS * AMIDAKUJI_LANES;
   for (let row = 0; row < AMIDAKUJI_ROWS && steps > 0; row++, steps--) {
-    const isRight = rungs.some((r) => r.row === row && r.gap === lane - 1);
-    const isLeft = !isRight && rungs.some((r) => r.row === row && r.gap === lane - 2);
-    if (isRight || isLeft) {
+    const crossing = rungs.find((r) => r.row === row && getAmidakujiEnds(r).includes(lane));
+    if (crossing) {
+      const [low, high] = getAmidakujiEnds(crossing);
       waypoints.push({ row, lane });
-      lane += isRight ? 1 : -1;
+      lane = lane === low ? high : low;
       waypoints.push({ row, lane });
       continue;
     }
@@ -198,4 +239,35 @@ export function getCombinedAmidakujiRungs(
     }
   }
   return combined;
+}
+
+/** The board as it is sent: one number per bridge, chain or hole, or it would outgrow a sync message. */
+export type PackedAmidakuji = Omit<AmidakujiState, 'rungs' | 'holes'> & { rungs: number[]; holes: number[] };
+
+const CHAIN_FLAG = 1000;
+
+export function packAmidakuji(board: AmidakujiState): PackedAmidakuji {
+  return {
+    ...board,
+    rungs: board.rungs.map((r) => r.row * 10 + r.gap + (r.isChain ? CHAIN_FLAG : 0)),
+    holes: (board.holes ?? []).map((h) => h.pair * 1000 + h.row * 10 + h.lane),
+  };
+}
+
+/** Undoes `packAmidakuji`; a board that was never packed stays as it is. */
+export function unpackAmidakuji(board: AmidakujiState | PackedAmidakuji): AmidakujiState {
+  return {
+    ...board,
+    rungs: (board.rungs ?? []).map((r) => {
+      if (typeof r !== 'number') return r;
+      const place = r % CHAIN_FLAG;
+      const rung = { row: Math.floor(place / 10), gap: place % 10 };
+      return r >= CHAIN_FLAG ? { ...rung, isChain: true } : rung;
+    }),
+    holes: (board.holes ?? []).map((h) =>
+      typeof h === 'number'
+        ? { pair: Math.floor(h / 1000), row: Math.floor((h % 1000) / 10), lane: h % 10 }
+        : h
+    ),
+  };
 }

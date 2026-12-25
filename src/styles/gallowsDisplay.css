@@ -292,19 +292,21 @@
 .gl-rules-paths text:nth-of-type(2) { animation-name: gl-tell-2; }
 .gl-rules-paths text:nth-of-type(3) { animation-name: gl-tell-3; }
 @keyframes gl-tell-1 { 12%, 34% { opacity: 1; fill: var(--gold); } 8%, 38% { opacity: 0.4; } }
-@keyframes gl-tell-2 { 42%, 60% { opacity: 1; fill: var(--gold); } 38%, 62% { opacity: 0.4; } }
-@keyframes gl-tell-3 { 64%, 86% { opacity: 1; fill: var(--gold); } 61%, 90% { opacity: 0.4; } }
-/* One gang runs the example again and again: a bridge, a hole, out of the other one */
+@keyframes gl-tell-2 { 38%, 54% { opacity: 1; fill: var(--gold); } 34%, 58% { opacity: 0.4; } }
+@keyframes gl-tell-3 { 62%, 82% { opacity: 1; fill: var(--gold); } 58%, 86% { opacity: 0.4; } }
+/* One gang runs the example again and again: a bridge, a hole, out of the other one, a chain */
 .gl-demo-runner { animation: gl-demo 7.5s linear infinite; }
 @keyframes gl-demo {
   0%, 4% { transform: translate(1px, 10.5px); }
   20% { transform: translate(12px, 10.5px); }
   30% { transform: translate(12px, 4px); }
-  50% { transform: translate(25px, 4px); }
-  55% { transform: translate(25px, 4px) rotate(240deg) scale(0); }
-  55.1% { transform: translate(28px, 17px) rotate(-240deg) scale(0); }
-  61% { transform: translate(28px, 17px); }
-  82%, 100% { transform: translate(43px, 17px); }
+  42% { transform: translate(21px, 4px); }
+  47% { transform: translate(21px, 4px) rotate(240deg) scale(0); }
+  47.1% { transform: translate(25px, 17px) rotate(-240deg) scale(0); }
+  52% { transform: translate(25px, 17px); }
+  64% { transform: translate(34px, 17px); }
+  78% { transform: translate(34px, 4px); }
+  88%, 100% { transform: translate(43px, 4px); }
 }
 .gl-rules-stairs { align-self: end; display: flex; align-items: flex-end; width: 100%; }
 .gl-rules-stairs figure { margin: 0; flex: 1; display: grid; justify-items: center; }

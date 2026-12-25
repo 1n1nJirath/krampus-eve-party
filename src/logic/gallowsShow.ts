@@ -172,7 +172,7 @@ const LADDER_START_MS = 2200;
 const LADDER_LENGTH = 12;
 const LADDER_MS_PER_UNIT = 480;
 const LADDER_HOLE_MS = 650;
-const LADDER_MAX_WALK_MS = 15_000;
+const LADDER_MAX_WALK_MS = 20_000;
 
 export interface LadderStop extends AmidakujiWaypoint {
   /** Reached at this time. */

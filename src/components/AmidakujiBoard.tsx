@@ -127,7 +127,7 @@ function getTrail(stops: LadderStop[], now: number, spot: { x: number; y: number
 }
 
 /**
- * Six ropes from left to right with Krampus's bridges and holes in plain sight; only the bridges the
+ * Six ropes from left to right with Krampus's bridges, chains and holes in plain sight; only the bridges the
  * gangs added stay secret until the reveal. The admin opens the summary by hand.
  */
 export const AmidakujiBoard: React.FC<AmidakujiBoardProps> = ({
@@ -195,7 +195,7 @@ export const AmidakujiBoard: React.FC<AmidakujiBoardProps> = ({
         title="บันไดผี 6 เส้น"
         line={
           !isRevealed
-            ? 'เจอสะพานต้องข้าม เจอหลุมไปโผล่หลุมสีเดียวกัน~'
+            ? 'เจอสะพานต้องข้าม เจอโซ่ข้ามไป 2 เส้น เจอหลุมโผล่หลุมสีเดียวกัน~'
             : isRunning
               ? 'จะไปโผล่ตรงไหนน้า...'
               : 'ถึงปลายทางกันหมดแล้ว~'
@@ -233,7 +233,7 @@ export const AmidakujiBoard: React.FC<AmidakujiBoardProps> = ({
             <RopeField
               width={BOARD_W}
               height={BOARD_H}
-              size={0.95}
+              size={0.8}
               rungs={amidakuji.rungs}
               holes={holes}
               friends={isRevealed ? friends : NO_HOLES}

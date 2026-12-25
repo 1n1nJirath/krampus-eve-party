@@ -88,8 +88,8 @@ describe('4-Layer Live-Event Crash-Immunity & Game 4 UX Overhaul', () => {
       }
       expect(openCount).toBe(15);
 
-      // After 1 spectator places a bridge at (col=4, gap=2), at least 12 diverse slots remain open
-      const withOneSpectator = [...board.rungs, { row: 4, gap: 2, placedBy: 'team2' as const }];
+      // After 1 spectator places a bridge at (col=6, gap=2), at least 12 diverse slots remain open
+      const withOneSpectator = [...board.rungs, { row: 6, gap: 2, placedBy: 'team2' as const }];
       let remainingOpen = 0;
       for (const col of AMIDAKUJI_SPECTATOR_COLS) {
         for (let gap = 0; gap < AMIDAKUJI_GAPS; gap++) {

@@ -221,7 +221,7 @@
 .kp .lp-table .is-on { transform: translateY(-12px); filter: drop-shadow(0 0 12px rgba(255, 200, 90, 0.8)); }
 .kp .lp-table .is-on b { color: #2a1605; background: #ffcb57; }
 .kp .lp-table .is-faded { filter: brightness(0.6); }
-.kp .lp-ropes { position: relative; height: 300px; font-family: var(--font-heading); }
+.kp .lp-ropes { position: relative; height: 372px; font-family: var(--font-heading); }
 .kp .lp-rows { display: grid; height: 100%; grid-template-rows: repeat(6, minmax(0, 1fr)); }
 .kp .lp-rows > * { position: relative; display: flex; align-items: center; justify-content: space-between; border-radius: 4px; }
 .kp .lp-rows > .is-on { background: rgba(255, 203, 87, 0.16); }

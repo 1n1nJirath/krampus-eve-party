@@ -96,7 +96,7 @@ describe('Minigames of the killing floor', () => {
           amidakuji: { ...generateAmidakujiState(), lanePicks: { team1: 1, team2: 4 }, teamRungs: {} },
         })
       )!;
-      expect(show.resultMs).toBeLessThan(19_000);
+      expect(show.resultMs).toBeLessThan(24_000);
       for (const { stops, startLane, endLane } of show.runners) {
         expect(getLadderSpot(stops, 0)).toMatchObject({ x: 0, y: (startLane - 0.5) / 6 });
         expect(getLadderSpot(stops, show.resultMs)).toMatchObject({ x: 1, y: (endLane - 0.5) / 6 });
