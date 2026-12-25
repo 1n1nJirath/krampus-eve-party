@@ -6,14 +6,20 @@ import { getDisplayTeamLabel } from '../logic/adminFlowLogic';
 import { ELVES } from '../logic/elfAuction';
 import { ELF_POWERS, getElfGame } from '../logic/elfPowers';
 import { ROOM_NAMES } from '../logic/stageNames';
+import { useHeldValue } from '../utils/useDoorKnock';
 import { ElfPortrait } from './ElfPortrait';
 
 /** Team phone: every elf's power when a game starts, then a reminder of the team's own. */
-export const ElfPowerCard: React.FC<{ teamId: TeamId }> = ({ teamId }) => {
+export const ElfPowerCard: React.FC<{
+  teamId: TeamId;
+  /** The big screen is still telling a result, so the card may not say yet that the elf stepped in. */
+  isWaiting: boolean;
+}> = ({ teamId, isWaiting }) => {
   const { state } = useGame();
   const { round, teams } = state;
   const game = getElfGame(round);
-  const { elf, elfUsedIn } = teams[teamId];
+  const { elf } = teams[teamId];
+  const elfUsedIn = useHeldValue(teams[teamId].elfUsedIn, isWaiting);
   if (!game) return null;
 
   if (round.elfIntro) {

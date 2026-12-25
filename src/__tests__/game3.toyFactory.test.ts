@@ -422,6 +422,8 @@ describe('Suite 4: Game 3 — THE TOY FACTORY (Blind Box + 60s Memorize + Clock 
     // Saboteur cannot submit before Admin starts the 120s timer
     const exactOrder = ds.items.map((it) => it.id);
     expect(applyToyFactorySaboteurSort(state, 'team3', exactOrder, 5500)).toBe(false);
+    // The GM may type it in for a gang without a phone, also when the clock stands still
+    expect(applyToyFactorySaboteurSort(structuredClone(state), 'team3', exactOrder, 5500, true)).toBe(true);
 
     // Admin starts 120s Sorting timer
     expect(startToyFactorySortingTimer(state, 10000)).toBe(true);

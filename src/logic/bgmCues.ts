@@ -81,7 +81,7 @@ function getMomentTrack(round: RoundConfig, isSecret: boolean): BgmTrack | null 
             return 'attack';
         }
       }
-      if (round.status === 'REVEALED') return 'cinema-result';
+      if (round.status === 'REVEALED') return isSecret ? null : 'cinema-result';
       return isReading ? 'cinema-think' : null;
     }
     case 'QUIXORT':
@@ -111,6 +111,8 @@ function getMomentTrack(round: RoundConfig, isSecret: boolean): BgmTrack | null 
           return 'minigame-draw';
         case 'PART1_MINIGAME_REVEAL':
           return lms.activeMinigame ? `${MINIGAMES[lms.activeMinigame]}-show` : null;
+        case 'PART1_GREED_TAX':
+          return isSecret ? 'split-show' : 'gallows-result';
         case 'PART2_INTRO':
         case 'PART2_STAIRCASE_PREVIEW':
           return 'stairs-intro';
@@ -190,7 +192,8 @@ export function getBgmCue(
     return { track: 'finale', deadline: null };
   }
   if (round.gameStage === 'WORLD_MAP' && round.introStep === 'AUCTION' && state.elfAuction) {
-    const { phase } = state.elfAuction;
+    const { phase, opening } = state.elfAuction;
+    if (opening) return { track: 'money', next: 'guests', deadline: null };
     if (phase === 'DRAWING') return { track: 'elf-draw', next: 'auction', deadline: null };
     return { track: phase === 'BIDDING' ? 'auction' : 'elf', next: 'elf-draw', deadline: null };
   }

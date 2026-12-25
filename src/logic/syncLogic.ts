@@ -610,7 +610,7 @@ export function applyPlayerAction(
       const ordered = Array.isArray(payload.orderedItemIds)
         ? payload.orderedItemIds.map(String)
         : [];
-      ok = applyToyFactorySaboteurSort(next, teamId, ordered, hostNow);
+      ok = applyToyFactorySaboteurSort(next, teamId, ordered, hostNow, Boolean(payload.force));
       break;
     }
 
@@ -1038,6 +1038,7 @@ export function stripStaticDataForSync(state: KrampusGameState): CompactSyncStat
             ...(lms.dareVotes && Object.keys(lms.dareVotes).length
               ? { dareVotes: lms.dareVotes }
               : {}),
+            ...(lms.dareGifts?.length ? { dareGifts: lms.dareGifts } : {}),
             ...(lms.krampusDiceRoll !== null && lms.krampusDiceRoll !== undefined
               ? { krampusDiceRoll: lms.krampusDiceRoll }
               : {}),
@@ -1479,8 +1480,11 @@ export function stripStaticDataForSync(state: KrampusGameState): CompactSyncStat
     ...(state.showQrOverlay ? { showQrOverlay: state.showQrOverlay } : {}),
     ...(state.imageOverlayUrl ? { imageOverlayUrl: state.imageOverlayUrl } : {}),
     ...(state.imageOverlayCaption ? { imageOverlayCaption: state.imageOverlayCaption } : {}),
+    ...(state.musicVideo ? { musicVideo: state.musicVideo } : {}),
     ...(state.soundboardCue ? { soundboardCue: state.soundboardCue } : {}),
     krampusAlertMessage: state.krampusAlertMessage,
+    ...(state.gmNote ? { gmNote: state.gmNote } : {}),
+    ...(state.mapStop ? { mapStop: state.mapStop } : {}),
     teams: compactTeams,
     // Kept after the auction too: entering Game 1 adds each team's leftover money back from it.
     ...(state.elfAuction ? { elfAuction: state.elfAuction } : {}),
@@ -1702,8 +1706,11 @@ export function rehydrateStateFromLocal(
     showQrOverlay: Boolean(raw.showQrOverlay),
     imageOverlayUrl: raw.imageOverlayUrl ?? null,
     imageOverlayCaption: raw.imageOverlayCaption ?? null,
+    musicVideo: raw.musicVideo ?? null,
     soundboardCue: raw.soundboardCue ?? null,
     krampusAlertMessage: raw.krampusAlertMessage ?? null,
+    gmNote: raw.gmNote ?? null,
+    mapStop: raw.mapStop,
     elfAuction: raw.elfAuction ?? null,
     teams: nextTeams,
     submissions: raw.submissions || {},
@@ -1801,6 +1808,7 @@ export function rehydrateStateFromLocal(
                 chalicePicks: inLms.chalicePicks || {},
                 splitStealPicks: inLms.splitStealPicks || {},
                 dareVotes: inLms.dareVotes || {},
+                dareGifts: inLms.dareGifts || [],
                 krampusDiceRoll: inLms.krampusDiceRoll ?? null,
                 teamDiceRolls: inLms.teamDiceRolls || {},
                 usedMinigames: inLms.usedMinigames || [],

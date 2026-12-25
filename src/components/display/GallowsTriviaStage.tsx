@@ -18,6 +18,7 @@ import {
   getAnswerMoment,
   useAnswerSounds,
 } from './AnswerTricks';
+import { HauntedFrame } from './HauntedFrame';
 import { GallowsKicker, Hearts, Prisoner } from './gallowsArt';
 
 export const GallowsIntro: React.FC<{ label: string }> = ({ label }) => (
@@ -74,7 +75,7 @@ export const GallowsTriviaStage: React.FC<{
       <GallowsKicker label={getRoom4Label(lms.part1Round)} />
       <div className={`as-scene ${moment?.isDuel ? 'is-close' : ''} ${isShaken ? 'is-hit' : ''}`}>
         <div className={`gl-notice gl-question ${question.imageUrl ? 'has-image' : ''}`}>
-          {question.imageUrl && <img src={question.imageUrl} alt="" />}
+          {question.imageUrl && <HauntedFrame src={question.imageUrl} alt="" />}
           <h1 className={question.questionText.length > 90 ? 'is-long' : undefined}>
             {question.questionText}
           </h1>

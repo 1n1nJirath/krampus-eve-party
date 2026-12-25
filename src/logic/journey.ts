@@ -1,4 +1,4 @@
-import type { GameStage } from '../types/game';
+import type { GameStage, KrampusGameState } from '../types/game';
 import { ROOM_NAMES, STAIRS } from './stageNames';
 
 /** Places on Krampus's map, in the order they are visited. The gangs set out from the mansion. */
@@ -28,9 +28,17 @@ export interface Journey {
 export const stopOf = (stage: GameStage): number =>
   JOURNEY_STAGES.indexOf(stage as JourneyStage) + 1;
 
-/** Where the red line ends: at the furthest place already played. */
-export function getCurrentStop(clearedStages: GameStage[] = []): number {
-  return Math.max(0, ...clearedStages.map(stopOf));
+/** Where the red line ends: at the furthest place the gangs have been to, even if they left it early. */
+export function getCurrentStop(clearedStages: GameStage[] = [], mapStop = 0): number {
+  return Math.max(0, mapStop, ...clearedStages.map(stopOf));
+}
+
+/** Remembers which place the gangs come from, so that the next ride goes on from there. */
+export function trackMapStop(prev: KrampusGameState, next: KrampusGameState): KrampusGameState {
+  const left = stopOf(prev.round.gameStage);
+  return left > 0 && next.round.gameStage !== prev.round.gameStage && next.round.gameStage !== 'LOBBY'
+    ? { ...next, mapStop: left }
+    : next;
 }
 
 /** The next place to play, or null when all are done. */
@@ -42,8 +50,11 @@ export function getNextPlace(clearedStages: GameStage[] = []): JourneyStage | nu
 export function getJourney(
   before: GameStage,
   after: GameStage,
-  clearedStages: GameStage[] = []
+  clearedStages: GameStage[] = [],
+  mapStop = 0
 ): Journey | null {
   const to = stopOf(after);
-  return before === 'WORLD_MAP' && to > 0 ? { from: getCurrentStop(clearedStages), to } : null;
+  if (before !== 'WORLD_MAP' || to === 0) return null;
+  // Places that the GM skips are not visited on the way
+  return { from: Math.max(getCurrentStop(clearedStages, mapStop), to - 1), to };
 }

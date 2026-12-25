@@ -36,3 +36,6 @@ export function takeCoins(team: Pick<Team, 'coins'>, amount: number): number {
   team.coins -= paid;
   return paid;
 }
+
+/** Krampus leaves this much alone when he taxes the rich. */
+export const GREED_TAX_FREE_COINS = 2000;

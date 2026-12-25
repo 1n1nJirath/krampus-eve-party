@@ -1,5 +1,6 @@
 import { ElfAuctionState, ElfId, ElfSale, KrampusGameState, Team, TeamId } from '../types/game';
 import { TEAM_ORDER } from '../data/initialData';
+import { getOpeningBonus } from './openingMoney';
 
 export const ELF_BUDGET = 300;
 export const ELF_START_PRICE = 100;
@@ -10,12 +11,44 @@ export const ELF_DRAW_MS = 4_500;
 
 export const ELF_ORDER: ElfId[] = ['AI', 'OMSIN', 'RAIN', 'TO'];
 
-/** `verse` only hints at what the elf is good at; the power itself is shown when each game starts. */
-export const ELVES: Record<ElfId, { name: string; verse: [string, string] }> = {
-  AI: { name: 'เอลฟ์ไอ๊', verse: ['ราตรีมืดมิด', 'สะกิดให้เห็น'] },
-  OMSIN: { name: 'เอลฟ์ออมสิน', verse: ['เศษทองร่วงหล่น', 'มีคนคอยเก็บ'] },
-  RAIN: { name: 'เอลฟ์เรน', verse: ['ทรายร่วงเกือบหมด', 'ยังอดใจรอ'] },
-  TO: { name: 'เอลฟ์โต้', verse: ['คมเขี้ยวพุ่งมา', 'เอาบ่าเข้ารับ'] },
+/** `verse` is a riddle in four lines. It only hints at what the elf is good at; the power itself is shown when each game starts. */
+export const ELVES: Record<ElfId, { name: string; verse: string[] }> = {
+  AI: {
+    name: 'เอลฟ์ไอ๊',
+    verse: [
+      'ยามฟ้ามืดคนหลับเธอกลับตื่น',
+      'พลิกทั้งคืนแผ่นบางอย่างสงสัย',
+      'ใครหลงทางตรงไหนอยู่ไม่ไกล',
+      'เห็นแสงไฟแล้วเงี่ยหูจะรู้เอง',
+    ],
+  },
+  OMSIN: {
+    name: 'เอลฟ์ออมสิน',
+    verse: [
+      'เสียงกรุ๊งกริ๊งกลิ้งไกลเขาได้ยิน',
+      'เก็บทุกชิ้นใส่ถุงจนตุงหนา',
+      'ของกลมกลมก้มหยิบเพียงพริบตา',
+      'ยิ่งนานมาถุงยิ่งหนักน่ารักจัง',
+    ],
+  },
+  RAIN: {
+    name: 'เอลฟ์เรน',
+    verse: [
+      'เม็ดละเอียดร่วงรินไม่สิ้นสาย',
+      'ใครวุ่นวายเขาเอนนอนผ่อนใจเฉย',
+      'เพื่อนร้องว่าช้าไปแล้วไม่ทันเลย',
+      'เขาก็เอ่ยว่ายังอีกตั้งนาน',
+    ],
+  },
+  TO: {
+    name: 'เอลฟ์โต้',
+    verse: [
+      'ยืนขวางหน้าตาขวางอยู่กลางฝน',
+      'ลมพัดจนคนวิ่งเขานิ่งเฉย',
+      'เขี้ยวก็มาเล็บก็มาไม่ว่าเลย',
+      'แผลที่เคยเป็นของเราเขาเอาไป',
+    ],
+  },
 };
 
 export const ELF_BLOCKED_HEART_TEXT = '🛡️ เอลฟ์โต้รับแทน! หัวใจอยู่ครบ';
@@ -59,8 +92,9 @@ export function getElfLeftover(
 }
 
 /**
- * Money the team's phone shows. The starting 2,000 ฿ is only introduced once the mansion opens, so
- * until then the phone shows what is left from the auction, or nothing (null) when there was none.
+ * Money the team's phone shows. The starting 2,000 ฿ is introduced on the money page after the
+ * auction. Before that the phone shows what is left from the auction, or nothing (null) when there
+ * was none; without an auction the money stays hidden until the mansion opens.
  */
 export function getShownMoney(state: KrampusGameState, teamId: TeamId): number | null {
   const { round, teams, clearedStages } = state;
@@ -69,11 +103,11 @@ export function getShownMoney(state: KrampusGameState, teamId: TeamId): number |
     (round.gameStage === 'LOBBY' ||
       (round.gameStage === 'WORLD_MAP' &&
         (round.introStep === 'AUCTION' || round.introStep === 'MANSION')));
-  if (!isIntro) return teams[teamId].coins ?? 0;
+  if (!isIntro || state.elfAuction?.opening) return teams[teamId].coins ?? 0;
   return teams[teamId].elf ? getElfLeftover(state, teamId) : null;
 }
 
-/** Entering Game 1 resets every team, so what the auction gave them is added back here. */
+/** Entering Game 1 resets every team, so what the auction and the announcements gave is added back. */
 export function withElfStart(
   state: Pick<KrampusGameState, 'elfAuction'>,
   team: Team,
@@ -82,7 +116,10 @@ export function withElfStart(
   const torches = base.torches + (team.elf === 'AI' ? 1 : 0);
   return {
     ...team,
-    coins: base.coins + getElfLeftover(state, team.id),
+    coins:
+      base.coins +
+      getElfLeftover(state, team.id) +
+      getOpeningBonus(state.elfAuction, team.id),
     shields: torches,
     candles: torches,
     elfUsedIn: [],
@@ -110,7 +147,7 @@ export function clearElfAuction(prev: KrampusGameState): KrampusGameState {
   const next = structuredClone(prev);
   for (const tid of TEAM_ORDER) {
     const team = next.teams[tid];
-    team.coins -= getElfLeftover(prev, tid);
+    team.coins -= getElfLeftover(prev, tid) + getOpeningBonus(prev.elfAuction, tid);
     delete team.elf;
     delete team.elfUsedIn;
   }

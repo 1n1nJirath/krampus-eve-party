@@ -63,6 +63,10 @@ const ACCUSED_WIDTH = 7.4;
 export const getGallowsHalf = (accusedCount: number) =>
   Math.max(1, accusedCount) * (ACCUSED_WIDTH / 2) + 2;
 
+/** Where the accused with this number stands under a gallows at `x`. */
+export const getAccusedX = (x: number, index: number, count: number) =>
+  x + (index - (count - 1) / 2) * ACCUSED_WIDTH;
+
 interface GallowsProps {
   x: number;
   top: number;
@@ -91,7 +95,7 @@ export const Gallows: React.FC<GallowsProps> = ({ x, top, accused, teams, drop, 
         <div
           key={tid}
           className="ex-gang is-accused"
-          style={spot(x + (i - (accused.length - 1) / 2) * ACCUSED_WIDTH, PLATFORM.stand)}
+          style={spot(getAccusedX(x, i, accused.length), PLATFORM.stand)}
         >
           <img src={getTeamCharSrc(teams[tid], tid)} alt="" />
         </div>

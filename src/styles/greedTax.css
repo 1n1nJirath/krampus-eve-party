@@ -1,0 +1,57 @@
+/* Krampus takes his share of what sticks out above the rope. Sizes in stage units, see gallowsDisplay.css */
+.tx { position: absolute; inset: 0; }
+.tx-gang { position: absolute; margin: 0; left: calc(var(--x) * var(--u)); top: 0; width: calc(var(--u) * 17.5); height: 100%; transition: filter 0.4s; }
+.tx-pile { position: absolute; left: 50%; bottom: calc(var(--u) * 10.25); width: calc(var(--u) * 11.4); height: calc(var(--h) * var(--u)); transform: translateX(-50%); transition: height 0.9s cubic-bezier(0.5, 0, 0.3, 1.25); }
+.tx-pile i {
+  position: absolute;
+  bottom: 0;
+  width: calc(var(--u) * 4.2);
+  border-radius: calc(var(--u) * 2.1) / calc(var(--u) * 0.7);
+  background:
+    radial-gradient(ellipse at 45% 40%, #fff0b4 0 30%, #f4c144 62%, #a8700f 100%) top / 100% calc(var(--u) * 1.4) no-repeat,
+    repeating-linear-gradient(0deg, #7a4c08 0 calc(var(--u) * 0.16), #d9992a calc(var(--u) * 0.16) calc(var(--u) * 0.55), #f6c950 calc(var(--u) * 0.55) calc(var(--u) * 0.95));
+  box-shadow: inset calc(var(--u) * -0.7) 0 calc(var(--u) * 0.7) #6b3d0588, inset calc(var(--u) * 0.4) 0 calc(var(--u) * 0.4) #fff2b855;
+}
+.tx-pile i:nth-child(1) { left: 0; height: 90%; }
+.tx-pile i:nth-child(2) { right: 0; height: 95%; }
+.tx-pile i:nth-child(3) { left: calc(var(--u) * 3.6); height: 100%; bottom: calc(var(--u) * -0.5); }
+.tx-gang > img { position: absolute; left: 50%; bottom: calc((9.4 + var(--h)) * var(--u)); height: calc(var(--u) * 9.4); object-fit: contain; transform: translateX(-50%); transition: bottom 0.9s cubic-bezier(0.5, 0, 0.3, 1.25); }
+.tx-gang figcaption { position: absolute; inset: auto 0 calc(var(--u) * 1); height: calc(var(--u) * 8.4); display: grid; align-content: start; justify-items: center; line-height: 1.25; white-space: nowrap; }
+.tx-gang figcaption strong { font-size: calc(var(--u) * 2.2); }
+.tx-gang figcaption span { font-size: calc(var(--u) * 3); color: var(--gold); font-variant-numeric: tabular-nums; }
+.tx-gang figcaption small { font-size: calc(var(--u) * 1.5); color: var(--light-green); }
+.tx-gang.is-taxed figcaption span { color: var(--light-red); }
+.tx-gang::before { content: ''; position: absolute; inset: calc(var(--u) * -20) calc(var(--u) * -1) calc(var(--u) * 6); background: linear-gradient(#ffe4a000, #ffe4a03d 70%, #ffe4a000); clip-path: polygon(38% 0, 62% 0, 100% 100%, 0 100%); opacity: 0; transition: opacity 0.35s; }
+.tx-gang.is-current::before { opacity: 1; }
+.tx-gang.is-current:not(.is-taxed, .is-spared) > img { animation: tx-shiver 0.12s linear infinite alternate; }
+@keyframes tx-shiver { from { transform: translateX(-52%); } to { transform: translateX(-48%); } }
+.tx-gang em { position: absolute; z-index: 3; left: 50%; bottom: calc((19.6 + var(--h)) * var(--u)); padding: 0 calc(var(--u) * 1.1); font-style: normal; font-size: calc(var(--u) * 2.6); line-height: 1.5; white-space: nowrap; color: #14210f; background: #b9dca4; transform: translateX(-50%) rotate(-4deg); animation: tx-stamp 0.3s cubic-bezier(0.3, 0, 0.4, 1.6) both; }
+.tx-gang.is-taxed em { color: #fff; background: #9c121e; }
+@keyframes tx-stamp { from { transform: translateX(-50%) rotate(-14deg) scale(2.4); opacity: 0; } }
+
+.tx-rope { position: absolute; z-index: 2; left: calc(var(--u) * 2); width: calc(var(--u) * 72); bottom: calc((10.25 + var(--h)) * var(--u)); height: calc(var(--u) * 0.45); background: repeating-linear-gradient(115deg, #d4202f 0 calc(var(--u) * 0.7), #7d0f19 calc(var(--u) * 0.7) calc(var(--u) * 1.1)); box-shadow: 0 calc(var(--u) * 0.3) calc(var(--u) * 0.4) #000a; transform-origin: left; animation: tx-rope 0.7s 0.9s cubic-bezier(0.3, 0, 0.3, 1.1) both; }
+.tx-rope b { position: absolute; left: 100%; top: 50%; transform: translateY(-50%); padding: 0 calc(var(--u) * 0.8); font-size: calc(var(--u) * 2); line-height: 1.5; white-space: nowrap; color: #fff; background: #9c121e; }
+@keyframes tx-rope { from { transform: scaleX(0); } }
+
+.tx-boss { position: absolute; right: calc(var(--u) * 1.5); bottom: calc(var(--u) * 1.5); width: calc(var(--u) * 20); display: grid; justify-items: center; }
+.tx-boss img { height: calc(var(--u) * 24); object-fit: contain; filter: drop-shadow(0 calc(var(--u) * 0.6) calc(var(--u) * 1) #000); transform-origin: 50% 100%; animation: tx-breathe 2.6s ease-in-out infinite; }
+.is-grabbing .tx-boss img { animation: tx-gulp 0.26s ease-in-out 6; }
+@keyframes tx-breathe { 50% { transform: scale(1.02, 0.985); } }
+@keyframes tx-gulp { 50% { transform: scale(1.09, 0.94); } }
+.tx-boss p { display: grid; justify-items: center; min-width: calc(var(--u) * 17); padding: calc(var(--u) * 0.4) calc(var(--u) * 1); line-height: 1.25; color: var(--ink); background: var(--paper); }
+.tx-boss small { font-size: calc(var(--u) * 1.8); }
+.tx-boss strong { font-size: calc(var(--u) * 3.4); color: #8d0f17; font-variant-numeric: tabular-nums; }
+
+/* The outer coin goes across and the inner one up and down, so together they fly in a bow */
+.tx-coins { position: absolute; z-index: 5; left: 50%; bottom: calc((10.25 + var(--h)) * var(--u)); }
+.tx-coins > i { position: absolute; animation: tx-across 0.8s linear both; }
+.tx-coins > i > i { position: absolute; width: calc(var(--u) * 2.2); height: calc(var(--u) * 2.2); margin: calc(var(--u) * -1.1); border-radius: 50%; background: radial-gradient(circle at 40% 35%, #ffe9a0, #f2b933 55%, #a8700f); border: calc(var(--u) * 0.18) solid #5a3606; animation: tx-bow 0.8s both; animation-delay: inherit; }
+@keyframes tx-across { from { transform: none; opacity: 1; } 96% { opacity: 1; } to { transform: translateX(calc(var(--dx) * var(--u))); opacity: 0; } }
+@keyframes tx-bow { from { transform: none; animation-timing-function: cubic-bezier(0.2, 0.6, 0.5, 1); } 40% { transform: translateY(calc(var(--u) * -8)) rotateY(360deg); animation-timing-function: cubic-bezier(0.5, 0, 0.8, 0.6); } to { transform: translateY(calc(var(--dy) * var(--u))) rotateY(1080deg) scale(0.7); } }
+
+/* Phone: the gang's coins slip away under its nose */
+.tx-phone { position: relative; height: 74px; width: 150px; }
+.tx-phone i { position: absolute; left: 50%; bottom: 0; width: 30px; height: 30px; margin-left: -15px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #ffe9a0, #f2b933 55%, #a8700f); border: 2px solid #5a3606; transform: translate(var(--x), var(--y)); }
+.tx-phone.is-taken i:nth-child(even) { animation: tx-slip 0.7s cubic-bezier(0.5, -0.3, 0.8, 0.6) both; }
+@keyframes tx-slip { from { transform: translate(var(--x), var(--y)); opacity: 1; } to { transform: translate(var(--x), -220px) rotateY(900deg) scale(0.6); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .tx *, .tx-phone i { animation-duration: 0.01s !important; animation-delay: 0s !important; } }

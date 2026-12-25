@@ -29,6 +29,9 @@ vi.mock('../pages/AdminControl', () => ({
   AdminControl: () => <div data-route="ADMIN">AdminControl</div>,
 }));
 
+vi.mock('../components/SceneTransition', () => ({
+  SceneTransition: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+}));
 vi.mock('../components/AccessGuard', () => ({
   AccessGuard: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));

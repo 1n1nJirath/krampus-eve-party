@@ -1,0 +1,80 @@
+/* Krampus chooses for a gang whose time ran out (AutoPickPage.tsx). Under the time-up smash, over every room. */
+.ap {
+  --ink: #2e1a10;
+  --red-ink: #9c1c1c;
+  position: fixed;
+  inset: 0;
+  z-index: 59;
+  container-type: size;
+  overflow: hidden;
+  pointer-events: none;
+  color: var(--ink);
+  font-family: var(--font-heading);
+  text-align: center;
+  background: radial-gradient(circle, #5a1018, #16040a 78%);
+}
+.ap * { font-weight: 400; }
+.ap-stage { --u: min(1cqw, 1.7778cqh); position: absolute; inset: 0; }
+
+.ap-sheet {
+  position: absolute;
+  z-index: 0;
+  left: calc(50cqw - var(--u) * 24);
+  top: calc(50cqh - var(--u) * 23);
+  width: calc(var(--u) * 62);
+  height: calc(var(--u) * 46);
+  padding: calc(var(--u) * 2.4) calc(var(--u) * 3);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  animation: ap-drop 0.5s cubic-bezier(0.3, 1.3, 0.5, 1) backwards;
+}
+.ap-sheet p { font-size: calc(var(--u) * 2.8); line-height: 1.4; }
+.ap-sheet h1 { font-size: calc(var(--u) * 6.6); line-height: 1.25; color: var(--red-ink); }
+.ap-sheet ul { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; gap: calc(var(--u) * 4); }
+.ap-sheet li { display: grid; grid-template-columns: auto auto; align-items: end; justify-content: center; column-gap: calc(var(--u) * 1.4); }
+.ap-sheet li > img { height: calc(var(--u) * 13); width: auto; max-width: none; }
+.ap-sheet li strong { grid-column: 1 / -1; font-size: calc(var(--u) * 2.9); line-height: 1.5; white-space: nowrap; }
+
+.ap-thing { height: calc(var(--u) * 16); display: grid; place-items: center; animation: ap-stamp 0.35s 0.75s cubic-bezier(0.3, 0, 0.6, 1.3) backwards; }
+.ap-thing svg { height: calc(var(--u) * 16); width: auto; max-width: none; overflow: visible; }
+.ap-thing > * { grid-area: 1 / 1; }
+.ap-thing .dr-svg { position: static; }
+.ap-thing b {
+  z-index: 1;
+  margin-top: calc(var(--u) * 2);
+  font-size: calc(var(--u) * 5);
+  line-height: 1.2;
+  color: #fff1d6;
+  -webkit-text-stroke: calc(var(--u) * 0.7) #2c0207;
+  paint-order: stroke fill;
+}
+.ap-sheet ul:not([data-count='1']) { gap: calc(var(--u) * 2.6); }
+.ap-sheet ul:not([data-count='1']) li > img { height: calc(var(--u) * 9); }
+.ap-sheet ul:not([data-count='1']) :is(.ap-thing, .ap-thing svg) { height: calc(var(--u) * 12); }
+.ap-sheet ul:not([data-count='1']) strong { font-size: calc(var(--u) * 2.2); }
+
+.ap-krampus {
+  position: absolute;
+  z-index: 1;
+  left: calc(50cqw - var(--u) * 45);
+  bottom: calc(50cqh - var(--u) * 25);
+  height: calc(var(--u) * 36);
+  width: auto;
+  max-width: none;
+  animation: ap-lean 0.45s 0.15s cubic-bezier(0.2, 1.4, 0.5, 1) backwards;
+}
+
+/* A phone is tall: Krampus stands behind the top of the sheet */
+.ap.is-phone .ap-stage { --u: min(1.45cqw, 0.95cqh); }
+.ap.is-phone .ap-sheet { left: calc(50cqw - var(--u) * 31); top: calc(50cqh - var(--u) * 14); }
+.ap.is-phone .ap-krampus { z-index: 0; left: calc(50cqw - var(--u) * 14); bottom: calc(50cqh + var(--u) * 11); height: calc(var(--u) * 28); }
+
+@keyframes ap-drop { from { transform: translateY(-120%) rotate(-5deg); } }
+@keyframes ap-stamp { from { transform: scale(2.4) rotate(-8deg); opacity: 0; } }
+@keyframes ap-lean { from { transform: translateX(-60%) rotate(-14deg); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .ap-sheet, .ap-thing, .ap-krampus { animation: none; }
+}
+
+.ap-line b { color: #9c121e; white-space: nowrap; }

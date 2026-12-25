@@ -9,7 +9,7 @@ import {
   STAIRS_THRONE_RULE,
 } from './stairsPranks';
 import { EXTRA_TIME_PRICE, EXTRA_TIME_SECONDS } from './extraTime';
-import { chargeNoAnswer, forgetNoAnswers, NO_ANSWER_RULE } from './noAnswer';
+import { chargeNoAnswer, forgetNoAnswers, NO_ANSWER_RULE, NO_DOOR_RULE, NO_ORDER_RULE } from './noAnswer';
 import { ROOM2_PART_NAMES, ROOM3, ROOM4, ROOM4_MINIGAME, STAIRS_LABEL, getRoom1Label } from './stageNames';
 import {
   DOOR_LABELS,
@@ -424,13 +424,12 @@ export function getPlayerRulesForRound(round: RoundConfig): PlayerRulesSpec {
         goal: 'เปิดอันดับ 12 ให้เจอก่อน แล้วค่อยหา 11, 10, 9 ต่อไปเรื่อย ๆ ห้ามข้าม',
         howToPlay: [
           'ทุกรอบข้าสลับคิวใหม่ ใครเปิดก่อน ดูบนจอใหญ่เอา ส่วนเงินกับคบเพลิงที่เหลือ ใช้ต่อได้เลย',
-          'เล่นครบ 3 รอบ หรือเหลือประตูแค่ 2 บาน ก็จบ',
+          'เล่นครบ 2 รอบก็จบ',
           'เปิดถูก ข้าให้ 100 ฿ แล้วเปิดประตูค้างไว้ให้ ไปหาอันดับต่อไปได้เลย',
           DOOR_BET_RULE,
           DOOR_CURSE_RULE,
         ],
-        penalty:
-          'เปิดผิด ข้าดับไฟ 1 ดวงแล้วปิดประตูคืน บานนั้นอันดับไหน ข้าไม่บอก~ ไฟหมดเมื่อไหร่ ตายทันที รอบนี้มีเงินก็ช่วยไม่ได้',
+        penalty: `เปิดผิด ข้าดับไฟ 1 ดวงแล้วปิดประตูคืน บานนั้นอันดับไหน ข้าไม่บอก~ ไฟหมดเมื่อไหร่ ตายทันที รอบนี้มีเงินก็ช่วยไม่ได้ ${NO_DOOR_RULE}`,
       };
     }
     if (sub === 'SUB2_SNAKE_DRAFT' || sub === 'SUB2_AUCTION' || sub === 'SUB2_DOOR_AND_BET') {
@@ -447,7 +446,7 @@ export function getPlayerRulesForRound(round: RoundConfig): PlayerRulesSpec {
           ...(isPollMineWaitMode(round) ? [] : [DOOR_CURSE_RULE]),
         ],
         penalty:
-          'เจอกับดัก ข้าดับไฟ 1 ดวง ถ้าเปิดโดนกับดักครบ 7 บาน ข้าริบทุกแก๊ง แก๊งละ 200 ฿ ส่วนใครไฟหมด ต้องจ่ายข้า 500 ฿ แลกไฟ 2 ดวง',
+          'เจอกับดัก ข้าดับไฟ 1 ดวง ถ้าเปิดโดนกับดักครบ 7 บาน ข้าริบทุกแก๊ง แก๊งละ 200 ฿ ส่วนใครไฟหมด ต้องจ่ายข้า 500 ฿ แลกไฟ 2 ดวง ' + NO_DOOR_RULE,
       };
     }
     return {
@@ -463,7 +462,7 @@ export function getPlayerRulesForRound(round: RoundConfig): PlayerRulesSpec {
         ...(isPollMineWaitMode(round) ? [] : [DOOR_CURSE_RULE]),
       ],
       penalty:
-        'เจอกับดัก ข้าดับไฟ 1 ดวง ถ้าเปิดโดนกับดักครบ 7 บาน ข้าริบทุกแก๊ง แก๊งละ 200 ฿ ส่วนใครไฟหมด ต้องจ่ายข้า 500 ฿ แลกไฟ 2 ดวง',
+        'เจอกับดัก ข้าดับไฟ 1 ดวง ถ้าเปิดโดนกับดักครบ 7 บาน ข้าริบทุกแก๊ง แก๊งละ 200 ฿ ส่วนใครไฟหมด ต้องจ่ายข้า 500 ฿ แลกไฟ 2 ดวง ' + NO_DOOR_RULE,
     };
   }
 
@@ -516,11 +515,11 @@ export function getPlayerRulesForRound(round: RoundConfig): PlayerRulesSpec {
       goal: 'เรียงของ 12 ชิ้นให้ถูกลำดับ ข้ามีให้ 600 ฿ ผิดช่องหนึ่งข้าหัก 50 ฿ ไม่ผิดเลย ข้าแถมให้อีก 200 ฿',
       howToPlay: [
         '🧩 แก๊งเรียง เลือกของขวัญมาหนึ่งกล่อง แล้วไปเรียงหน้าเวทีให้เสร็จก่อนหมดเวลา',
-        '🃏 แก๊งถือคำตอบ มีเวลาจำ 60 วิ แล้วคอยบอกแก๊งเรียง ใบไหนเป็นตัวป่วน ข้าให้เห็นแค่ตัวเลข ชื่อต้องเดาเอาเอง~',
+        '🃏 แก๊งถือคำตอบ มีเวลาจำ 60 วิ แล้วคอยบอกแก๊งเรียง ใบไหนเป็นตัวป่วน ข้าให้เห็นแค่ตัวเลข ชื่อต้องเดาเอาเอง~ คนไม่ครบ 12 เอลฟ์ลงไปช่วยถือได้',
         '😈 แก๊งแกล้ง ดับไฟนาฬิกาได้แก๊งละครั้ง แต่นาทีสุดท้ายข้าไม่ให้กดแล้ว ถ้าไม่มีใครดับ ข้าดับเอง~',
-        '📱 แก๊งแกล้งแอบเรียงในมือถือไปด้วยได้ เห็นตัวเลือกเหมือนแก๊งถือคำตอบเลย ถูกครบ 12 ช่อง ข้าให้ 400 ฿ ผิดแม้แต่ช่องเดียวก็อด~',
+        '📱 แก๊งแกล้งต้องแอบเรียงในมือถือไปด้วย เห็นตัวเลือกเหมือนแก๊งถือคำตอบเลย ถูกครบ 12 ช่อง ข้าให้ 400 ฿ ผิดแม้แต่ช่องเดียวก็อด แต่อย่าลืมกดส่งล่ะ~',
       ],
-      penalty: 'แก๊งถือคำตอบไม่โดนหักเงิน ถ้าแก๊งเรียงผิดไม่เกิน 2 ช่อง ข้าให้ 300 ฿ แต่ถ้าผิดเกิน 3 ช่อง โดนข้าสาป เริ่มห้องสุดท้ายด้วยหัวใจแค่ 2 ดวง!',
+      penalty: `แก๊งถือคำตอบไม่โดนหักเงิน ถ้าแก๊งเรียงผิดไม่เกิน 2 ช่อง ข้าให้ 300 ฿ แต่ถ้าผิดเกิน 3 ช่อง โดนข้าสาป เริ่มห้องสุดท้ายด้วยหัวใจแค่ 2 ดวง! ${NO_ORDER_RULE}`,
     };
   }
 
@@ -723,7 +722,7 @@ export function computeTeamRoundCoinDelta(
     const score = getToyFactoryRoundScore(tf.revealSlots, getToyFactoryElfHelp(state.teams, pair));
     if (teamId === pair.sortingTeamId) return score.sortingReward;
     if (teamId === pair.holdingTeamId) return score.holdingReward;
-    return tf.saboteurSubmissions?.[teamId]?.rewardCoins ?? 0;
+    return tf.saboteurSubmissions?.[teamId]?.rewardCoins ?? -(r.noAnswerFines?.[teamId] ?? 0);
   }
 
   // Game 4: The Last Man Standing
@@ -1038,16 +1037,8 @@ export function applyOfflineChairRewardsToState(
     team4: prev.teams.team4.coins,
   };
 
-  const unconfirmed = isGame23 ? getUnconfirmedChairTeams(prev) : [];
-  if (unconfirmed.length > 0) {
-    return {
-      nextState: prev,
-      entries: [],
-      summary: [
-        `ยังไม่ได้ยืนยันเก้าอี้ของ ${unconfirmed.map((tid) => getDisplayTeamLabel(prev.teams[tid])).join(', ')}`,
-      ],
-    };
-  }
+  // A gang without a chair did not sit, whether the Host said so or not
+  if (isGame23) r.chairAbsent = [...(r.chairAbsent ?? []), ...getUnconfirmedChairTeams(prev)];
 
   // If Host recounts the chairs, revert previously awarded deltas for this question first
   if (r.offlineChairsAwarded && options?.allowReaward && r.offlineChairsAwardedDelta) {

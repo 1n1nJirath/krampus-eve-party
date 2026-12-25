@@ -8,6 +8,7 @@ import {
   sayToyFactoryDirection,
 } from '../../../logic/toyFactoryLogic';
 import { Btn } from '../kit';
+import { CardHolders } from './CardHolders';
 
 /** Room 3: who does what, the boxes, the secret cards, and checking the order. */
 export const ToysPanel: React.FC = () => {
@@ -46,6 +47,12 @@ export const ToysPanel: React.FC = () => {
           </span>
         )}
       </div>
+
+      {(tf.phase === 'ROLE_ANNOUNCE' ||
+        tf.phase === 'TOPIC_SELECT' ||
+        tf.phase === 'TOPIC_REVEAL') && (
+        <CardHolders holdingId={pair.holdingTeamId} sortingId={pair.sortingTeamId} />
+      )}
 
       {tf.phase === 'TOPIC_SELECT' && (
         <div className="gm-doors">

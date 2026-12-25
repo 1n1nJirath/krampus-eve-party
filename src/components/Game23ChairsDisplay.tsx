@@ -4,6 +4,7 @@ import { TEAM_ORDER } from '../data/initialData';
 import { getDisplayTeamLabel } from '../logic/adminFlowLogic';
 import { areChairYearsShown, getChairMoney, getShownChairs } from '../logic/chairShow';
 import { formatChronoRevealAnswer, getChronoShortUnit } from '../logic/chronoLogic';
+import { getChairHunt, getReelNumber, hideCinemaAnswer } from '../logic/cinemaShow';
 import { getRoom2Label } from '../logic/stageNames';
 import { resolveKrampusWithUrgency } from '../utils/krampusSprites';
 import { getTeamCharSrc } from '../utils/teamCharacter';
@@ -13,10 +14,15 @@ import {
   CinemaHouse,
   CinemaSeat,
   FilmScreen,
-  getReelNumber,
   LeaderClock,
   Marquee,
 } from './display/cinemaArt';
+import {
+  ChairTrick,
+  getChairTrickClass,
+  TrickScreen,
+  useCinemaMoment,
+} from './display/CinemaTricks';
 
 interface Game23ChairsDisplayProps {
   round: RoundConfig;
@@ -26,11 +32,26 @@ interface Game23ChairsDisplayProps {
 
 /** Big screen of 2.3: the question above ten numbered chairs that match the real ones. */
 export const Game23ChairsDisplay: React.FC<Game23ChairsDisplayProps> = ({
-  round,
+  round: liveRound,
   teams,
   getAuthoritativeNow,
 }) => {
-  const { secondsLeft, isUrgent } = useRoundCountdown(round, getAuthoritativeNow);
+  const { secondsLeft, isUrgent } = useRoundCountdown(liveRound, getAuthoritativeNow);
+  const hunt = useMemo(() => getChairHunt(liveRound), [liveRound]);
+  const hasWinner = useMemo(
+    () =>
+      getShownChairs(liveRound).some((chair) =>
+        chair.seated.some((tid) => getChairMoney(liveRound, chair, tid) > 0)
+      ),
+    [liveRound]
+  );
+  const moment = useCinemaMoment(liveRound, hasWinner);
+  // The chairs keep the secret until the joke is told
+  const isSecret = moment.isRunning && !moment.areTicketsOut;
+  const round = useMemo(
+    () => (isSecret ? hideCinemaAnswer(liveRound) : liveRound),
+    [liveRound, isSecret]
+  );
 
   const isRevealed = round.status === 'REVEALED';
   const isActive = round.status === 'ACTIVE';
@@ -42,17 +63,19 @@ export const Game23ChairsDisplay: React.FC<Game23ChairsDisplayProps> = ({
   const absent = TEAM_ORDER.filter((tid) => round.noAnswerFines?.[tid]);
   const questionText = round.questionText || round.title || 'เรื่องนี้เกิดปีไหนนะ?';
 
-  const speech = isRevealed
-    ? 'นั่งผิดตัว ข้าเก็บเงินนะ~'
-    : isUrgent
-    ? 'เร็วเข้า! ใกล้หมดเวลาแล้ว~'
-    : isActive
-    ? 'วิ่งสิ วิ่ง! ข้านับอยู่นะ~'
-    : areNumbersShown
-    ? 'เล็งตัวไหนไว้ล่ะ~'
-    : isQuestionShown
-    ? 'อย่าเพิ่งวิ่งนะ~'
-    : 'ยืดขาไว้เลย~';
+  const speech = moment.line
+    ? moment.line
+    : isRevealed
+      ? 'นั่งผิดตัว ข้าเก็บเงินนะ~'
+      : isUrgent
+        ? 'เร็วเข้า! ใกล้หมดเวลาแล้ว~'
+        : isActive
+          ? 'วิ่งสิ วิ่ง! ข้านับอยู่นะ~'
+          : areNumbersShown
+            ? 'เล็งตัวไหนไว้ล่ะ~'
+            : isQuestionShown
+              ? 'อย่าเพิ่งวิ่งนะ~'
+              : 'ยืดขาไว้เลย~';
 
   return (
     <CinemaHouse isUrgent={isUrgent} className={`cn-chairs ${isRevealed ? 'is-revealed' : ''}`}>
@@ -61,18 +84,22 @@ export const Game23ChairsDisplay: React.FC<Game23ChairsDisplayProps> = ({
         <span>พลาดไม่เกิน 2 {unit} ได้ 400 ฿</span>
         <span>ยิ่งมั่วยิ่งเสียเยอะ</span>
       </Marquee>
-      {!isRevealed && <LeaderClock seconds={secondsLeft} isUrgent={isUrgent} />}
+      {!moment.show && <LeaderClock seconds={secondsLeft} isUrgent={isUrgent} />}
 
-      <FilmScreen className={isQuestionShown ? '' : 'is-dark'}>
-        {isQuestionShown && (
-          <>
-            <h1 className={questionText.length > 60 ? 'is-long' : undefined}>{questionText}</h1>
-            {isRevealed && (
-              <div className="cn-answer">{formatChronoRevealAnswer(round.targetYear, round)}</div>
-            )}
-          </>
-        )}
-      </FilmScreen>
+      {isSecret ? (
+        <TrickScreen round={liveRound} moment={moment} questionText={questionText} fake={0} />
+      ) : (
+        <FilmScreen className={isQuestionShown ? '' : 'is-dark'}>
+          {isQuestionShown && (
+            <>
+              <h1 className={questionText.length > 60 ? 'is-long' : undefined}>{questionText}</h1>
+              {isRevealed && (
+                <div className="cn-answer">{formatChronoRevealAnswer(round.targetYear, round)}</div>
+              )}
+            </>
+          )}
+        </FilmScreen>
+      )}
       <CinemaHost
         src={resolveKrampusWithUrgency(isActive && areNumbersShown ? 'chase' : 'cinema', {
           isUrgentOrTimeout: isUrgent,
@@ -90,7 +117,7 @@ export const Game23ChairsDisplay: React.FC<Game23ChairsDisplayProps> = ({
           ))}
         </p>
       )}
-      {areNumbersShown && !isRevealed && (
+      {areNumbersShown && !isRevealed && !moment.isRunning && (
         <div className="cn-ends">
           <span className={first.seated.length ? 'is-gone' : ''}>ซ้ายสุด {first.year}</span>
           <span className={last.seated.length ? 'is-gone' : ''}>ขวาสุด {last.year}</span>
@@ -101,7 +128,10 @@ export const Game23ChairsDisplay: React.FC<Game23ChairsDisplayProps> = ({
         {chairs.map((chair) => {
           const { number, year, isYearShown, seated, miss, look } = chair;
           return (
-            <div key={year} className={`cn-chair ${look} ${seated.length ? 'is-taken' : ''}`}>
+            <div
+              key={year}
+              className={`cn-chair ${look} ${seated.length ? 'is-taken' : ''} ${getChairTrickClass(moment, hunt, number - 1)}`}
+            >
               {seated.length > 0 && (
                 <div className="cn-tags" data-count={seated.length}>
                   {seated.map((tid) => {
@@ -137,6 +167,7 @@ export const Game23ChairsDisplay: React.FC<Game23ChairsDisplayProps> = ({
           );
         })}
       </footer>
+      {isSecret && <ChairTrick moment={moment} hunt={hunt} />}
     </CinemaHouse>
   );
 };

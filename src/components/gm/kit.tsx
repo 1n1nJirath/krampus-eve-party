@@ -220,3 +220,36 @@ export const Section: React.FC<{ title: string; children: React.ReactNode }> = (
     <div className="gm-stack">{children}</div>
   </section>
 );
+
+/** A list to pick from where the first line means "leave it to the game". */
+export function Pick<T extends string | number>({
+  label,
+  auto,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  auto: string;
+  value: T | undefined;
+  options: ReadonlyArray<readonly [T, string]>;
+  onChange: (value: T | undefined) => void;
+}) {
+  return (
+    <label className="gm-field">
+      <span>{label}</span>
+      <select
+        className="gm-input"
+        value={value ?? ''}
+        onChange={(e) => onChange(options.find(([id]) => String(id) === e.target.value)?.[0])}
+      >
+        <option value="">{auto}</option>
+        {options.map(([id, text]) => (
+          <option key={id} value={id}>
+            {text}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}

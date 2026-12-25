@@ -87,15 +87,15 @@ function getSoftPainting(src: string): HTMLCanvasElement | null {
 type Point = readonly [number, number];
 
 /** The red line. A second, thinner pass gives it the uneven weight of a brush. */
-function drawLine(c: CanvasRenderingContext2D, points: Point[]) {
+function drawLine(c: CanvasRenderingContext2D, points: Point[], strength = 1) {
   if (points.length < 2) return;
   c.beginPath();
   points.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
   c.strokeStyle = RED;
-  c.globalAlpha = 0.82;
+  c.globalAlpha = 0.82 * strength;
   c.lineWidth = 13;
   c.stroke();
-  c.globalAlpha = 0.5;
+  c.globalAlpha = 0.5 * strength;
   c.lineWidth = 5;
   c.strokeStyle = '#5f0a0f';
   c.stroke();
@@ -103,7 +103,7 @@ function drawLine(c: CanvasRenderingContext2D, points: Point[]) {
 }
 
 /** The X on a stop, stroke by stroke. */
-function drawCross(c: CanvasRenderingContext2D, [x, y]: Point, share: number) {
+function drawCross(c: CanvasRenderingContext2D, [x, y]: Point, share: number, strength = 1) {
   const r = 34;
   const strokes: Array<[number, number, number, number]> = [
     [x - r, y - r * 0.8, x + r, y + r * 0.85],
@@ -112,10 +112,14 @@ function drawCross(c: CanvasRenderingContext2D, [x, y]: Point, share: number) {
   strokes.forEach(([x1, y1, x2, y2], i) => {
     const t = Math.min(1, Math.max(0, share * 2 - i));
     if (t === 0) return;
-    drawLine(c, [
-      [x1, y1],
-      [x1 + (x2 - x1) * t, y1 + (y2 - y1) * t],
-    ]);
+    drawLine(
+      c,
+      [
+        [x1, y1],
+        [x1 + (x2 - x1) * t, y1 + (y2 - y1) * t],
+      ],
+      strength
+    );
   });
 }
 
@@ -166,6 +170,8 @@ function drawWords(
 
 interface Scene {
   stop: number;
+  /** The stop where the red line ended when the map was last at rest */
+  reached: number;
   target: number;
   cleared: number[];
   journey: Journey | null;
@@ -174,7 +180,7 @@ interface Scene {
 
 function drawFrame(c: CanvasRenderingContext2D, scene: Scene, ms: number, now: number) {
   const { width, height } = c.canvas;
-  const { journey, stop, target, cleared } = scene;
+  const { journey, stop, reached, target, cleared } = scene;
   const road = journey ? getRideRoad(journey) : null;
   const aspect = width / height;
   const view: View =
@@ -211,9 +217,12 @@ function drawFrame(c: CanvasRenderingContext2D, scene: Scene, ms: number, now: n
   c.globalAlpha = 1;
 
   c.globalCompositeOperation = 'multiply';
-  ROADS.slice(0, stop).forEach((points) => drawLine(c, points));
-  drawCross(c, STOPS[0], 1);
-  cleared.forEach((n) => drawCross(c, STOPS[n], 1));
+  // Places that the GM skipped come up softly; everything travelled before is simply there
+  const strengthOf = (n: number) => (n > reached ? ease(ms / 600) : 1);
+  ROADS.slice(0, stop).forEach((points, i) => drawLine(c, points, strengthOf(i + 1)));
+  STOPS.forEach((at, n) => {
+    if (n <= stop || cleared.includes(n)) drawCross(c, at, 1, strengthOf(n));
+  });
   if (road && journey) {
     if (share > 0) drawLine(c, [...road.slice(0, tip + 1), pointOn(road, share)]);
     drawCross(c, STOPS[journey.to], crossShare(ms));
@@ -273,6 +282,7 @@ function drawFrame(c: CanvasRenderingContext2D, scene: Scene, ms: number, now: n
 
 interface JourneyMapProps {
   clearedStages: GameStage[];
+  mapStop?: number;
   journey?: Journey | null;
   hasTitle?: boolean;
 }
@@ -280,16 +290,18 @@ interface JourneyMapProps {
 /** Krampus's old map. On a ride a red line runs to the next X, as in old adventure films. */
 export const JourneyMap: React.FC<JourneyMapProps> = ({
   clearedStages,
+  mapStop,
   journey = null,
   hasTitle = false,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const next = getNextPlace(clearedStages);
-  const stop = journey?.from ?? getCurrentStop(clearedStages);
+  const reached = getCurrentStop(clearedStages, mapStop);
+  const stop = journey?.from ?? reached;
   const target = journey?.to ?? (next ? stopOf(next) : stop);
   const cleared = clearedStages.map(stopOf).filter((n) => n > 0);
-  const scene = useRef<Scene>({ stop, target, cleared, journey, hasTitle });
-  scene.current = { stop, target, cleared, journey, hasTitle };
+  const scene = useRef<Scene>({ stop, reached, target, cleared, journey, hasTitle });
+  scene.current = { stop, reached, target, cleared, journey, hasTitle };
 
   useEffect(() => {
     loadImage(MAP_SRC);

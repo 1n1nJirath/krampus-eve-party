@@ -78,7 +78,7 @@ import {
   MEMBER_YEARS,
   NICKNAME_MAX,
 } from '../logic/memberRules';
-import { formatMemberYearBadge, normalizeTeamMembers } from '../logic/rosterLogic';
+import { formatMemberYearBadge, normalizeTeamMembers, sortMembers } from '../logic/rosterLogic';
 import {
   AMIDAKUJI_SPECTATOR_COLS,
   canPlaceAmidakujiRung,
@@ -91,10 +91,18 @@ import { getQuestionsForMode } from '../logic/questionModeLogic';
 import { KRAMPUS_SPRITES, KrampusPose, resolveKrampusWithUrgency } from '../utils/krampusSprites';
 import { LastManShopItemId, TeamId, TeamMember } from '../types/game';
 import { CountdownTimer } from '../components/CountdownTimer';
+import { AutoPickPage } from '../components/AutoPickPage';
+import { GmNotePop } from '../components/GmNotePop';
 import { TimeAlarm } from '../components/TimeAlarm';
 import { TeamSouthParkAvatar } from '../components/SouthParkArt';
 import { SafeActionButton, useSafeClick } from '../components/SafeActionButton';
+import { hideCinemaAnswer } from '../logic/cinemaShow';
+import { HauntedFrame } from '../components/display/HauntedFrame';
+import { useCinemaShow } from '../utils/useCinemaShow';
 import { useGallowsShow } from '../utils/useGallowsShow';
+import { getNoAnswerFine } from '../logic/noAnswer';
+import { GreedTaxPhone } from '../components/play/GreedTaxPhone';
+import { useJoinedLate } from '../utils/useJoinedLate';
 import { useGiftShow } from '../utils/useGiftShow';
 import { usePhoneCues } from '../utils/usePhoneCues';
 import { useStairsShow } from '../utils/useStairsShow';
@@ -128,6 +136,8 @@ import { MobileMansionDoorButton } from '../components/MansionDoorCard';
 import { GiftBox } from '../components/display/toyFactoryArt';
 import { ElfPowerCard } from '../components/ElfPowerCard';
 import { getToyFactoryElfHelp } from '../logic/elfPowers';
+import { getCardHolders, sayElfHelpers } from '../logic/cardHolders';
+import { OpeningPhoneBill, useOpeningBeats } from '../components/openingBill';
 import { ELF_BLOCKED_HEART_TEXT, getShownMoney } from '../logic/elfAuction';
 import { ExtraTimeBuyCard } from '../components/ExtraTimeBuyCard';
 import { Game3PayoutTable } from '../components/Game3PayoutTable';
@@ -192,7 +202,12 @@ export const TeamController: React.FC = () => {
   });
 
   const { teams, submissions = {}, buzzerQueue = [] } = state;
-  const round = getRoundForTeam(state.round, selectedTeamId);
+  // The phone still waits for the answer while the big screen is telling it
+  const isCinemaShow = useCinemaShow(state.round);
+  const round = useMemo(() => {
+    const mine = getRoundForTeam(state.round, selectedTeamId);
+    return isCinemaShow ? hideCinemaAnswer(mine) : mine;
+  }, [state.round, selectedTeamId, isCinemaShow]);
   const room = getPlayRoom(round);
 
   const [, setUrgentTick] = useState<number>(0);
@@ -269,25 +284,28 @@ export const TeamController: React.FC = () => {
   // Money, torches and hearts must not give away a result before the big screen shows it
   const isDoorKnock = useDoorKnock(round);
   const journey = useJourney(state);
-  const isGallowsShow = useGallowsShow(round);
+  const isGallowsShow = useGallowsShow(round, selectedTeamId);
   const isStairsShow = Boolean(useStairsShow(round, teams)?.isRunning);
   const shownLms = useHeldValue(
     round.lastMan?.teamStates?.[selectedTeamId as TeamId],
     isGallowsShow || isStairsShow
   );
+  const isResultWaiting = isDoorKnock || isGallowsShow || isStairsShow || isCinemaShow;
+  const isJoinedLate = useJoinedLate(state.round) && isResultWaiting;
   const purse = useHeldValue(
     {
       money: selectedTeamId ? getShownMoney(state, selectedTeamId) : null,
       torches: (selectedTeamId && teams?.[selectedTeamId]?.shields) || 0,
       isOut: Boolean(selectedTeamId && round.pollMineEliminatedTeams?.includes(selectedTeamId)),
     },
-    isDoorKnock || isGallowsShow || isStairsShow
+    isResultWaiting
   );
+  const openingBeat = useOpeningBeats(state.elfAuction?.opening);
   const giftShow = useGiftShow(round);
   usePhoneCues(
     state,
     (selectedTeamId as TeamId) || null,
-    isDoorKnock || isGallowsShow || isStairsShow
+    isResultWaiting
   );
   const [confirmDoorKey, setConfirmDoorKey] = useState<string | null>(null);
   const [wantsDouble, setWantsDouble] = useState(false);
@@ -667,10 +685,23 @@ export const TeamController: React.FC = () => {
         <RoomWall />
         <div className="kp-board max-w-md w-full p-7 space-y-4">
           <RoomIcon name="gift" />
-          <h1 className="font-manor-display text-2xl font-black kp-hl">เอลฟ์ เก็บมือถือก่อน~</h1>
+          <h1 className="font-manor-display text-2xl font-black kp-hl">
+            {state.elfAuction?.opening ? 'เงยหน้าดูจอใหญ่ก่อน~' : 'เอลฟ์ เก็บมือถือก่อน~'}
+          </h1>
           <p className="text-sm font-bold kp-ink leading-relaxed">
-            ข้ากำลังเปิดประมูลพวกเจ้าอยู่บนจอใหญ่ ได้แก๊งแล้วค่อยหยิบขึ้นมาใหม่
+            {state.elfAuction?.opening
+              ? 'ข้ากำลังนับเงินให้แก๊งเจ้าอยู่ ฟังประกาศดี ๆ ล่ะ'
+              : 'ข้ากำลังเปิดประมูลพวกเจ้าอยู่บนจอใหญ่ ได้แก๊งแล้วค่อยหยิบขึ้นมาใหม่'}
           </p>
+          {state.elfAuction?.opening && (
+            <OpeningPhoneBill
+              state={state}
+              opening={state.elfAuction.opening}
+              tid={(selectedTeamId as TeamId) || null}
+              tids={TEAM_ORDER}
+              passed={openingBeat}
+            />
+          )}
         </div>
       </div>
     );
@@ -960,7 +991,7 @@ export const TeamController: React.FC = () => {
                       year: newMemberYear,
                     };
                     hasLocalMemberEditsRef.current = true;
-                    setRegTeamMembers((prev) => [...prev, newMember]);
+                    setRegTeamMembers((prev) => sortMembers([...prev, newMember]));
                     setNewMemberName('');
                     setNewMemberDept('');
                     setNewMemberYear('');
@@ -1105,7 +1136,7 @@ export const TeamController: React.FC = () => {
     return (
       <div data-room="gate" className="kp min-h-[100dvh] w-full flex flex-col p-4 select-none">
         <RoomWall />
-        <JourneyPhone clearedStages={state.clearedStages || []} journey={journey} />
+        <JourneyPhone clearedStages={state.clearedStages || []} mapStop={state.mapStop} journey={journey} />
       </div>
     );
   }
@@ -1130,7 +1161,7 @@ export const TeamController: React.FC = () => {
   return (
     <div
       data-room={room}
-      data-ghost={(room === 'stairs' && round.lastMan?.teamStates?.[selectedTeamId]?.isGhost) || undefined}
+      data-ghost={(room === 'stairs' && !isJoinedLate && shownLms?.isGhost) || undefined}
       className="kp play-scroll-viewport min-h-[100dvh] w-full overflow-y-auto overscroll-y-contain flex flex-col justify-between select-none pb-28 relative"
     >
       <RoomWall />
@@ -1141,13 +1172,13 @@ export const TeamController: React.FC = () => {
             ? team.name
             : getDisplayTeamLabel(team, selectedTeamId)
         }
-        money={shownMoney}
+        money={isJoinedLate ? null : shownMoney}
         rank={round.gameStage === 'LOBBY' || round.gameStage === 'FINALE' ? teamRank : null}
         isConnected={isConnected}
         torches={round.gameStage === 'POLL_MINE' ? purse.torches : undefined}
         isOut={round.gameStage === 'POLL_MINE' && purse.isOut}
         life={
-          round.gameStage === 'TRIVIA_MURDER' && round.lastMan
+          round.gameStage === 'TRIVIA_MURDER' && round.lastMan && !isJoinedLate
             ? {
                 hearts: shownLms?.hearts ?? 3,
                 isGhost: Boolean(shownLms?.isGhost),
@@ -1167,7 +1198,7 @@ export const TeamController: React.FC = () => {
           MAIN CONTROLLER BODY
       ============================================================ */}
       <main className="relative z-10 flex-1 max-w-lg w-full mx-auto px-4 pt-3 pb-8 flex flex-col justify-between gap-4">
-        <ElfPowerCard teamId={selectedTeamId} />
+        {!isJoinedLate && <ElfPowerCard teamId={selectedTeamId} isWaiting={isResultWaiting} />}
         <ExtraTimeBuyCard teamId={selectedTeamId} />
         {/* Synced 3-Slide Story / Tutorial on Mobile */}
         {typeof state.storySlideIndex === 'number' &&
@@ -1340,7 +1371,7 @@ export const TeamController: React.FC = () => {
                   >
                     ??
                   </span>
-                ) : (
+                ) : round.lastMan?.phase === 'PART1_GREED_TAX' ? null : (
                   <CountdownTimer skin="room" />
                 )}
               </div>
@@ -1364,7 +1395,11 @@ export const TeamController: React.FC = () => {
                   mgObjective = 'เงยหน้าดูจอใหญ่ ข้ามีเรื่องจะบอก';
                 } else if (lms.phase === 'PART1_TRIVIA_REVEAL') {
                   mgTitle = 'ใครรอด ใครไม่รอด~';
-                  mgObjective = isKf ? 'พวกเจ้าต้องลงลานประหาร' : 'รอบนี้ข้าปล่อยไปก่อน';
+                  mgObjective = isGallowsShow
+                    ? 'เงยหน้าดูจอใหญ่ก่อน~'
+                    : isKf
+                    ? 'พวกเจ้าต้องลงลานประหาร'
+                    : 'รอบนี้ข้าปล่อยไปก่อน';
                 } else if (lms.phase === 'PART1_MINIGAME_POSTER') {
                   mgTitle = 'รอบนี้เล่นอะไรดีน้า~';
                   mgObjective = 'เงยหน้าดูจอใหญ่เลย';
@@ -1450,7 +1485,7 @@ export const TeamController: React.FC = () => {
           />
         )}
         {round.gameStage === 'WORLD_MAP' && !isAtMansionDoor(round) && (
-          <JourneyPhone clearedStages={state.clearedStages || []} journey={null} />
+          <JourneyPhone clearedStages={state.clearedStages || []} mapStop={state.mapStop} journey={null} />
         )}
         {round.gameStage === 'LOBBY' && (
           <div className="kp-board flex-1 flex flex-col items-center justify-center kp-ink p-6 text-center my-2 space-y-4">
@@ -1836,6 +1871,7 @@ export const TeamController: React.FC = () => {
                   {subRound === 'SUB3_POLARITY'
                     ? `🎯 ตาพวกเจ้าแล้ว! หาอันดับ ${expectedQ3Rank} ให้เจอ`
                     : `🎯 ตาพวกเจ้าแล้ว! ${getPollMineTargetText(subRound)}`}
+                  <div>ไม่ยอมเลือก เสีย {getNoAnswerFine(teams[selectedTeamId].noAnswers).toLocaleString()} ฿</div>
                 </div>
                 {round.doorCurse?.isRunning && (
                   <div className="kp-tag px-3 py-2 text-center text-sm font-black">
@@ -2756,6 +2792,7 @@ export const TeamController: React.FC = () => {
             const holdingTeamId = activePairing?.holdingTeamId || 'team2';
             const isSorting = selectedTeamId === sortingTeamId;
             const isHolding = selectedTeamId === holdingTeamId;
+            const cardHelpers = sayElfHelpers(getCardHolders(state, holdingTeamId));
             const isSpectator = !isSorting && !isHolding;
 
             const prepRemainingSec = getToyFactoryPrepSeconds(round, toyNowMs);
@@ -2818,28 +2855,17 @@ export const TeamController: React.FC = () => {
 
                 {/* Simple Full-Screen Image Modal for Optional Game 3 Category Image (Leaves Sort State Untouched) */}
                 {showGame3ImageModal && activeDataset?.imageUrl && (
-                  <div
-                    role="dialog"
-                    aria-modal="true"
-                    className="fixed inset-0 z-50 kp-shade flex flex-col items-center justify-center p-4 gap-3"
-                  >
-                    <div className="w-full max-w-lg flex items-center justify-between gap-2">
-                      <span className="text-sm font-black kp-hl truncate">
-                        รูปโผ #1–#12
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setShowGame3ImageModal(false)}
-                        className="kp-btn px-3.5 py-1.5 font-black text-xs"
-                      >
-                        ✕ ปิดรูป
-                      </button>
+                  <div className="hf-wall is-phone" role="dialog" aria-modal="true" aria-label="รูปประกอบ">
+                    <button
+                      type="button"
+                      onClick={() => setShowGame3ImageModal(false)}
+                      className="kp-btn absolute top-3 right-3 z-10 px-3.5 py-1.5 font-black text-sm"
+                    >
+                      ปิดรูป
+                    </button>
+                    <div className="relative z-10 max-w-full">
+                      <HauntedFrame src={activeDataset.imageUrl} alt={activeDataset.title} className="is-phone" />
                     </div>
-                    <img
-                      src={activeDataset.imageUrl}
-                      alt={activeDataset.title}
-                      className="max-h-[82dvh] max-w-full w-auto object-contain"
-                    />
                   </div>
                 )}
 
@@ -2861,6 +2887,9 @@ export const TeamController: React.FC = () => {
                         ? 'ข้าให้ดูคำตอบแค่ 60 วิ จำให้ดี แก๊งเรียงต้องพึ่งพวกเจ้านะ~'
                         : 'พอแก๊งเรียงเริ่มเรียงเมื่อไหร่ ดับไฟแกล้งพวกมันเลย~'}
                     </p>
+                    {isHolding && cardHelpers && (
+                      <p className="text-sm font-bold kp-good">{cardHelpers} มาช่วยถือด้วย~</p>
+                    )}
                     {!isSpectator && <Game3PayoutTable />}
                   </div>
                 )}
@@ -2875,7 +2904,7 @@ export const TeamController: React.FC = () => {
                             .slice(0, 6)
                             .map((ds) => ({ id: ds.id, isUsed: tf.usedDatasetIds.includes(ds.id) }))}
                           chosenId={confirmedDatasetId}
-                          isDisabled={isAnyActionPending}
+                          isDisabled={isAnyActionPending || Boolean(round.autoPick)}
                           onChoose={setConfirmedDatasetId}
                         />
 
@@ -2886,7 +2915,7 @@ export const TeamController: React.FC = () => {
                           return (
                             <SafeActionButton
                               type="button"
-                              disabled={!ready || isAnyActionPending}
+                              disabled={!ready || isAnyActionPending || Boolean(round.autoPick)}
                               loadingText="กำลังเปิดกล่อง..."
                               onClick={() => {
                                 if (!ready || !confirmedDatasetId) return;
@@ -3075,6 +3104,12 @@ export const TeamController: React.FC = () => {
                             </SafeActionButton>
 
                             {tf.phase === 'ACTION' && (
+                              <>
+                              {!mySaboteurSubmission && (
+                                <p className="text-sm font-black kp-hl text-center">
+                                  ไม่กดส่ง เสีย {getNoAnswerFine(teams[selectedTeamId].noAnswers).toLocaleString()} ฿ นะ~
+                                </p>
+                              )}
                               <Game3SaboteurSortBoard
                                 key={saboteurDraftKey}
                                 storageKey={saboteurDraftKey}
@@ -3086,6 +3121,7 @@ export const TeamController: React.FC = () => {
                                   submitToyFactorySaboteurSort(selectedTeamId, order)
                                 }
                               />
+                              </>
                             )}
                           </div>
                         )}
@@ -3124,7 +3160,7 @@ export const TeamController: React.FC = () => {
                           <p className="text-sm font-bold kp-ink">
                             {mySaboteurSubmission
                               ? `พวกเจ้าเรียงในมือถือถูก ${mySaboteurSubmission.correctCount ?? 0} จาก 12 ช่อง`
-                              : 'พวกเจ้าไม่ได้ส่งลำดับมาให้ข้า'}
+                              : `พวกเจ้าไม่ได้ส่งลำดับมา ข้าริบ ${(round.noAnswerFines?.[selectedTeamId] ?? 0).toLocaleString()} ฿`}
                           </p>
                         )}
                         {isRevealed && isSorting && (
@@ -3179,6 +3215,7 @@ export const TeamController: React.FC = () => {
         {round.gameStage === 'TRIVIA_MURDER' &&
           round.lastMan &&
           (round.status !== 'IDLE' ||
+            round.questionPreviewOpen ||
             round.lastMan.phase === 'KRAMPUS_TWIST' ||
             round.lastMan.phase === 'PART2_INTRO' ||
             round.lastMan.phase === 'PART2_STAIRCASE_PREVIEW' ||
@@ -3209,6 +3246,9 @@ export const TeamController: React.FC = () => {
                 isTimeUp={isG4TimerExpired}
                 onVote={(vote) =>
                   lmsMinigameAction(selectedTeamId, { subType: 'DARE_VOTE', vote })
+                }
+                onGive={(toTeamId, amount) =>
+                  lmsMinigameAction(selectedTeamId, { subType: 'DARE_GIFT', toTeamId, amount })
                 }
               />
             );
@@ -3334,6 +3374,14 @@ export const TeamController: React.FC = () => {
 
                 {/* PART1_TRIVIA_REVEAL (With Universal Outcome Border & Badge) */}
                 {lms.phase === 'PART1_TRIVIA_REVEAL' && (() => {
+                  if (isGallowsShow) {
+                    return (
+                      <div className="kp-board flex-1 flex flex-col items-center justify-center p-6 text-center gap-2.5">
+                        <RoomIcon name="scales" />
+                        <h3 className="kp-h text-xl kp-ink">ข้ากำลังเฉลยอยู่ ดูจอใหญ่เลย~</h3>
+                      </div>
+                    );
+                  }
                   const lmsDelta = computeTeamRoundCoinDelta(state, selectedTeamId);
                   const lmsOutcome = getAnswerOutcomeFeedbackStyle(lmsDelta);
                   return (
@@ -4130,29 +4178,24 @@ export const TeamController: React.FC = () => {
                   ) {
                     return dareVotePhone;
                   }
+                  if (lms.phase === 'PART1_GREED_TAX') {
+                    return (
+                      <GreedTaxPhone
+                        tax={lms.greedTaxReport.find((r) => r.teamId === selectedTeamId)}
+                        isWaiting={isGallowsShow}
+                      />
+                    );
+                  }
                   return (
                   <div className="kp-board flex-1 flex flex-col items-center justify-center p-6 text-center gap-2">
                     <RoomIcon name="scales" />
                     <h3 className="kp-h text-xl kp-hl">
-                      {lms.phase === 'PART1_GREED_TAX'
-                        ? 'ไหนดูซิ ใครตุนเงินไว้บ้าง~'
-                        : lms.elfBlockedTeamId === selectedTeamId &&
+                      {!isGallowsShow &&
+                          lms.elfBlockedTeamId === selectedTeamId &&
                           lms.activeMinigame !== 'AMIDAKUJI'
                         ? ELF_BLOCKED_HEART_TEXT
                         : 'ใครรอด ใครเจ็บ ดูบนจอใหญ่~'}
                     </h3>
-                    {lms.phase === 'PART1_GREED_TAX' && (() => {
-                      const myTax = lms.greedTaxReport?.find((r) => r.teamId === selectedTeamId);
-                      return (
-                        <div
-                          className={`kp-inset px-4 py-2 text-base font-black ${myTax ? 'kp-bad' : 'kp-good'}`}
-                        >
-                          {myTax
-                            ? `ข้าเก็บไป ${myTax.lost.toLocaleString()} ฿${myTax.elfHelped ? ' เอลฟ์ออมสินช่วยลดให้ครึ่งนึงแล้ว' : ''}`
-                            : 'เงินไม่เกิน รอดตัวไปนะ~'}
-                        </div>
-                      );
-                    })()}
                   </div>
                   );
                 })()}
@@ -4206,6 +4249,7 @@ export const TeamController: React.FC = () => {
                       .sort((a, b) => a - b);
                   })();
                   const confirmed1BasedNums = confirmedIndices.map((idx) => idx + 1);
+                  const areClaimsHidden = lms.phase === 'PART2_QUESTION' && round.status === 'IDLE';
                   const isLockedPhase = Boolean(confirmedSub) || Boolean(pendingSubmission) || !unlocked;
 
                   return (
@@ -4299,7 +4343,9 @@ export const TeamController: React.FC = () => {
                         <HauntedPhone teamId={selectedTeamId} />
                         <HauntPhone teamId={selectedTeamId} />
                         <p className="kp-h text-base kp-hl text-center">
-                          {getStairsPranks(lms).runs.includes(selectedTeamId)
+                          {areClaimsHidden
+                            ? 'ข้อไหนจริง ข้อไหนข้าโกหก? เดี๋ยวก็รู้~'
+                            : getStairsPranks(lms).runs.includes(selectedTeamId)
                             ? 'ข้อนี้พวกเจ้าวิ่ง! พลาดข้อเดียวร่วงนะ~'
                             : isGhostRole
                             ? 'แตะข้อที่จริง วิญญาณได้ตอบ 3 ข้อ'
@@ -4309,7 +4355,15 @@ export const TeamController: React.FC = () => {
                     )}
 
                     {/* ZONE 3 — Large Tactile Toggle Choice Tiles OR Champion / Locked Receipt */}
-                    {lms.phase === 'CHAMPION' ? (
+                    {areClaimsHidden ? (
+                      <div className="kp-board flex-1 flex flex-col items-center justify-center p-6 text-center gap-3">
+                        <RoomIcon name="hourglass" />
+                        <h3 className="kp-h text-lg kp-hl">คิดไว้ก่อนเลย</h3>
+                        <p className="text-xs kp-dim font-semibold">
+                          เดี๋ยวข้าเปิดตัวเลือกให้ เปิดปุ๊บ เวลาเดินปั๊บนะ~
+                        </p>
+                      </div>
+                    ) : lms.phase === 'CHAMPION' ? (
                       <div className="relative z-10 flex-1 flex flex-col items-center justify-center py-10 text-center space-y-3">
                         <RoomIcon name="crown" className="kp-hl" />
                         <h3 className="kp-h text-2xl kp-hl">
@@ -4368,6 +4422,7 @@ export const TeamController: React.FC = () => {
                       lms.phase !== 'PART2_INTRO' &&
                       lms.phase !== 'PART2_STAIRCASE_PREVIEW' &&
                       lms.phase !== 'PART2_CLUE' &&
+                      !areClaimsHidden &&
                       !confirmedSub &&
                       !(pendingSubmission && lms.phase === 'PART2_QUESTION') && (
                       <div className="kp-foot fixed inset-x-0 bottom-0 z-30 px-4 pt-2.5 pb-3.5">
@@ -4739,6 +4794,8 @@ export const TeamController: React.FC = () => {
         </div>
       )}
 
+      <GmNotePop on="phone" teamId={(selectedTeamId as TeamId) || null} />
+      <AutoPickPage on="phone" teamId={(selectedTeamId as TeamId) || null} />
       <TimeAlarm
         on="phone"
         isDone={!selectedTeamId || isDoneForNow(state, selectedTeamId as TeamId)}

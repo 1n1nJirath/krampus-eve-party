@@ -9,6 +9,7 @@ import {
   getAnswerShow,
   getGallowsShow,
   getRoundSplitShow,
+  getRoundTaxShow,
   getRoundWineShow,
 } from '../logic/gallowsShow';
 import { getScreenSounds } from '../logic/screenSounds';
@@ -154,11 +155,24 @@ describe('Minigames of the killing floor', () => {
     expect(show.hands.map((h) => h.teamId)).toEqual(['team2', 'team1']);
   });
 
-  it('tells the ghost ladder at once, with its sound', () => {
+  it('starts the ghost ladder with its sound, and tells who fell where after the walk', () => {
     const before = gallows({ activeMinigame: 'AMIDAKUJI', phase: 'PART1_MINIGAME' });
     const after = gallows({ activeMinigame: 'AMIDAKUJI', phase: 'PART1_MINIGAME_REVEAL' });
-    expect(getGallowsShow(after.round)).toBeNull();
+    expect(getGallowsShow(after.round)?.resultMs).toBeGreaterThan(3000);
     expect(getScreenSounds(before, after).map((s) => s.name)).toEqual(['reveal']);
+  });
+
+  it('collects the tax from the richest gang last, and tells each phone at its own turn', () => {
+    const state = gallows({ phase: 'PART1_GREED_TAX', part1Round: 5 });
+    state.round.lastMan!.greedTaxReport = [
+      { teamId: 'team1', before: 3500, after: 2750, lost: 750 },
+      { teamId: 'team3', before: 2400, after: 2200, lost: 200 },
+    ];
+    const { turns, resultMs } = getRoundTaxShow(state.round)!;
+    expect(turns.map((t) => t.teamId)).toEqual(['team2', 'team4', 'team3', 'team1']);
+    expect(getGallowsShow(state.round, 'team3')?.resultMs).toBe(turns[2].tellMs);
+    expect(getGallowsShow(state.round)?.resultMs).toBe(resultMs);
+    expect(getScreenSounds(gallows({ phase: 'PART1_MINIGAME_REVEAL' }), state)).toEqual([]);
   });
 
   it('has every sound it plays', () => {

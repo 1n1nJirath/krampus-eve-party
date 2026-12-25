@@ -140,7 +140,7 @@ function getAnswerLine(
 
 /** The four gangs, next to every page. Press one to change anything about it. */
 export const GangRail: React.FC<{ onOpen: (tid: TeamId) => void }> = ({ onOpen }) => {
-  const { state } = useGame();
+  const { state, teamHeartbeats } = useGame();
   const { round, teams } = state;
   const isConnected = useConnected();
   const pranks = getStairsPranks(round.gameStage === 'TRIVIA_MURDER' ? round.lastMan : undefined);
@@ -188,6 +188,10 @@ export const GangRail: React.FC<{ onOpen: (tid: TeamId) => void }> = ({ onOpen }
                 {answer && (
                   <span className={answer.isDone ? 'gm-good' : 'gm-warn'}>{answer.text}</span>
                 )}
+                {/* It was here a moment ago, so its battery may be empty */}
+                {answer && !answer.isDone && teamHeartbeats[tid] && !isConnected(tid) && (
+                  <span className="gm-bad"> มือถือหลุด กดตรงนี้เพื่อตอบแทน</span>
+                )}
               </span>
               <ChevronRight size={16} className="gm-muted" aria-hidden />
             </span>
@@ -207,14 +211,25 @@ export const GangSheet: React.FC<{ tid: TeamId; onClose: () => void }> = ({ tid,
   const isConnected = useConnected();
   const me = round.gameStage === 'TRIVIA_MURDER' ? round.lastMan?.teamStates[tid] : undefined;
   const [draft, setDraft] = useState<string | null>(null);
-  useEffect(() => setDraft(null), [tid]);
+  const [change, setChange] = useState('');
+  useEffect(() => {
+    setDraft(null);
+    setChange('');
+  }, [tid]);
+  const changeBy = Math.round(Math.abs(Number(change)));
+  const canChange = Number.isFinite(changeBy) && changeBy > 0;
+  const applyChange = (sign: 1 | -1) => {
+    const text = `${sign > 0 ? '+' : '-'}${changeBy.toLocaleString()}`;
+    game.adjustCoins(tid, sign * changeBy, `GM ปรับ ${text} ฿ (${team.name})`);
+    setChange('');
+  };
   const amount = Math.round(Number(draft));
   const canSet = draft !== null && draft.trim() !== '' && Number.isFinite(amount);
 
   return (
     <Sheet title={`แก๊ง ${team.number} ${team.name}`} onClose={onClose}>
       <p className={`gm-small ${isConnected(tid) ? 'gm-good' : 'gm-muted'}`}>
-        {isConnected(tid) ? 'มือถือต่ออยู่' : 'มือถือไม่ได้ต่ออยู่ตอนนี้'}
+        {isConnected(tid) ? 'มือถือต่ออยู่' : 'มือถือไม่ได้ต่ออยู่ตอนนี้ กดแทนแก๊งนี้ได้ด้านล่าง'}
       </p>
       <Section title="ตอบแทน">
         <AnswerFor key={tid} tid={tid} />
@@ -237,6 +252,25 @@ export const GangSheet: React.FC<{ tid: TeamId; onClose: () => void }> = ({ tid,
               −{n}
             </Btn>
           ))}
+        </div>
+        <div className="gm-row" style={{ flexWrap: 'nowrap', alignItems: 'flex-end' }}>
+          <Field label="บวกหรือลบเท่าไหร่ก็ได้">
+            <input
+              className="gm-input"
+              type="number"
+              inputMode="numeric"
+              min={1}
+              placeholder="เช่น 250"
+              value={change}
+              onChange={(e) => setChange(e.target.value)}
+            />
+          </Field>
+          <Btn disabled={!canChange} onClick={() => applyChange(1)}>
+            + บวก
+          </Btn>
+          <Btn disabled={!canChange} onClick={() => applyChange(-1)}>
+            − ลบ
+          </Btn>
         </div>
         <form
           className="gm-row"

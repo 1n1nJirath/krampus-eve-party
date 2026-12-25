@@ -1,0 +1,33 @@
+/* How one scene gives way to the next. The names come from logic/sceneMove.ts. */
+::view-transition { background: #07060a; pointer-events: none; }
+::view-transition-old(root),
+::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+
+/* Another page of the same place: the new page comes in over the old one, so nothing dims */
+[data-scene-move='FADE']::view-transition-new(root) { animation: scene-in 0.42s ease-out both; }
+[data-scene-move='PHONE']::view-transition-new(root) { animation: scene-in 0.24s ease-out both; }
+
+/* Through the dark to another place */
+[data-scene-move='WALK']::view-transition-old(root) { animation: scene-away 0.45s ease-in both; }
+[data-scene-move='WALK']::view-transition-new(root) { animation: scene-arrive 0.6s 0.4s ease-out both; }
+
+/* Through the front door, which stands a little below the middle of the picture */
+[data-scene-move='ENTER']::view-transition-old(root) { transform-origin: 50% 62%; animation: scene-door 1.15s cubic-bezier(0.6, 0, 0.9, 0.5) both; }
+[data-scene-move='ENTER']::view-transition-new(root) { animation: scene-arrive 0.75s 0.95s ease-out both; }
+
+/* One floor up */
+[data-scene-move='RISE']::view-transition-old(root) { animation: scene-below 1s cubic-bezier(0.65, 0, 0.3, 1) both; }
+[data-scene-move='RISE']::view-transition-new(root) { animation: scene-above 1s cubic-bezier(0.65, 0, 0.3, 1) both; }
+
+/* The lamp goes out, and on again */
+[data-scene-move='LAMP']::view-transition-old(root) { animation: scene-lamp-out 0.6s cubic-bezier(0.5, 0, 0.8, 0.5) both; }
+[data-scene-move='LAMP']::view-transition-new(root) { animation: scene-lamp-on 0.75s 0.65s cubic-bezier(0.2, 0.6, 0.4, 1) both; }
+
+@keyframes scene-in { from { opacity: 0; } }
+@keyframes scene-away { to { opacity: 0; transform: scale(1.06); } }
+@keyframes scene-arrive { from { opacity: 0; transform: scale(0.97); } }
+@keyframes scene-door { 70% { opacity: 1; } to { opacity: 0; transform: scale(3.4); } }
+@keyframes scene-below { to { transform: translateY(100%); } }
+@keyframes scene-above { from { transform: translateY(-100%); } }
+@keyframes scene-lamp-out { from { clip-path: circle(75%); } to { clip-path: circle(0%); } }
+@keyframes scene-lamp-on { from { clip-path: circle(0%); } to { clip-path: circle(75%); } }

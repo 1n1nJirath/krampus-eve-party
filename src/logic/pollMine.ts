@@ -38,7 +38,7 @@ export const POLL_MINE_REVIVAL_TORCHES = 2;
 export const POLL_MINE_Q1_Q2_ROUNDS = 2;
 /** Coins for each door opened in the right order in 1.3. */
 export const POLL_MINE_Q3_CORRECT_REWARD = 100;
-export const POLL_MINE_Q3_MAX_ROUNDS = 3;
+export const POLL_MINE_Q3_MAX_ROUNDS = 2;
 
 export function getPollMineActiveTeams(teams: Record<TeamId, Team>): TeamId[] {
   const reg = TEAM_ORDER.filter((tid) => teams[tid]?.isRegistered);
@@ -59,7 +59,7 @@ function shuffle<T>(items: T[]): T[] {
  * team that closes a round never opens the next one.
  */
 function buildShuffledRounds(active: TeamId[], roundCount: number): TeamId[] {
-  // With two teams those rules can't both hold for three rounds, so they simply alternate
+  // With two teams those rules can't both hold, so they simply alternate
   if (active.length < 3) {
     const first = shuffle(active);
     return Array.from({ length: roundCount }, () => first).flat();
@@ -413,7 +413,9 @@ export function applyPollMinePick(
   teamId: TeamId,
   doorKey: string | null,
   now: number = Date.now(),
-  wantsDouble = false
+  wantsDouble = false,
+  /** The door that Krampus has already said he takes at a timeout */
+  krampusDoor?: string
 ): { applied: boolean; nextState: KrampusGameState } {
   const r = state.round;
   if (r.gameStage !== 'POLL_MINE' || r.status !== 'ACTIVE') {
@@ -468,7 +470,7 @@ export function applyPollMinePick(
         .filter(({ c }) => !c.isOpened);
       const pool = wrongDoors.length > 0 ? wrongDoors : anyUnopened;
       if (pool.length > 0) {
-        doorIdx = pool[Math.floor(Math.random() * pool.length)].i;
+        doorIdx = (pool.find(({ c }) => c.key === krampusDoor) ?? pool[Math.floor(Math.random() * pool.length)]).i;
       }
     }
 
@@ -640,7 +642,7 @@ export function applyPollMinePick(
       .filter(({ c }) => isFree(c));
     const pool = trapPool.length > 0 ? trapPool : anyUnopened;
     if (pool.length > 0) {
-      doorIdx = pool[Math.floor(Math.random() * pool.length)].i;
+      doorIdx = (pool.find(({ c }) => c.key === krampusDoor) ?? pool[Math.floor(Math.random() * pool.length)]).i;
     }
   }
 
@@ -767,7 +769,8 @@ export const submitGame1DoorPick = applyPollMinePick;
  */
 export function resolveGame1TurnTimeout(
   state: KrampusGameState,
-  now: number = Date.now()
+  now: number = Date.now(),
+  krampusDoor?: string
 ): { applied: boolean; nextState: KrampusGameState } {
   const r = state.round;
   if (r.gameStage !== 'POLL_MINE' || r.inputMode !== 'MODE_A_CHOICE') {
@@ -794,7 +797,7 @@ export function resolveGame1TurnTimeout(
   if (!activeTid) {
     return { applied: false, nextState: state };
   }
-  return applyPollMinePick(state, activeTid, null, now);
+  return applyPollMinePick(state, activeTid, null, now, false, krampusDoor);
 }
 
 /**

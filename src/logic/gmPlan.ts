@@ -26,6 +26,8 @@ export interface GmPlan {
   doorReveal: Partial<Record<string, DoorRevealMode>>;
   /** By gallows round, 1 to 5 */
   minigames: Partial<Record<number, LastManMinigameId>>;
+  /** YouTube links, by the keys of `getMusicKey` */
+  music: Partial<Record<string, string>>;
 }
 
 export const EMPTY_GM_PLAN: GmPlan = {
@@ -34,6 +36,7 @@ export const EMPTY_GM_PLAN: GmPlan = {
   seconds: {},
   doorReveal: {},
   minigames: {},
+  music: {},
 };
 
 /** `seconds` key for sorting in room 3, which has one length for all four rounds. */
@@ -95,7 +98,7 @@ export function withPlanValue<T extends object, K extends keyof T>(
 
 export function countPlanned(plan: GmPlan): number {
   return (
-    [plan.wheelStyle, plan.events, plan.seconds, plan.doorReveal, plan.minigames].reduce(
+    [plan.wheelStyle, plan.events, plan.seconds, plan.doorReveal, plan.minigames, plan.music].reduce(
       (sum, map) => sum + Object.keys(map).length,
       0
     ) + (plan.spinSpeed ? 1 : 0)

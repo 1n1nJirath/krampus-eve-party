@@ -235,7 +235,7 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
           <b>{secondsLeft}</b>
         </div>
         <div className="gl-notice st-question">
-          <h1 className={question.questionText?.length > 60 ? 'is-long' : undefined}>
+          <h1 className={question.questionText?.length > 44 ? 'is-long' : undefined}>
             {question.questionText}
           </h1>
           {clue && <p>ข้าใบ้ให้: {clue}</p>}
@@ -245,17 +245,21 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
             ? `${labelOf(pranks.throne)} นั่งบัลลังก์อยู่! แก๊งอื่นตอบถูกหมด ${THRONE_KICKERS} แก๊ง ถีบลงมาได้เลย~`
             : 'ข้อไหนจริง ข้อไหนข้าโกหก? อาจจริงหมด หรือโกหกหมดเลยก็ได้~'}
         </p>
-        <ul className="st-claims">
-          {statements.map((st, idx) => (
-            <li key={st.index} className={idx === 2 ? 'is-ghost' : undefined}>
-              <b>{STATEMENT_LETTERS[idx] ?? idx + 1}</b>
-              <div>
-                {idx === 2 && <small>ของวิญญาณเท่านั้น</small>}
-                <span>{st.text}</span>
-              </div>
-            </li>
-          ))}
-        </ul>
+        {round.status === 'IDLE' ? (
+          <p className="gl-wait">คิดไว้ก่อนเลย เดี๋ยวข้าเปิดตัวเลือกให้~</p>
+        ) : (
+          <ul className="st-claims">
+            {statements.map((st, idx) => (
+              <li key={st.index} className={idx === 2 ? 'is-ghost' : undefined}>
+                <b>{STATEMENT_LETTERS[idx] ?? idx + 1}</b>
+                <div>
+                  {idx === 2 && <small>ของวิญญาณเท่านั้น</small>}
+                  <span>{st.text}</span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
 
         <div className="st-ledge">
           <div className="st-chaser">
@@ -400,37 +404,39 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
       ) : (
         <>
           {kicker}
-          <h1 className="st-asked">{question.questionText}</h1>
-          <ul className="st-truths">
-            {statements.map((st, idx) => {
-              const isTrue = isStatementTrue(st);
-              return (
-                <li key={st.index} className={isTrue ? 'is-true' : 'is-lie'}>
-                  <b>{STATEMENT_LETTERS[idx] ?? idx + 1}</b>
-                  <div>
-                    <strong>{isTrue ? 'จริง' : 'ไม่จริง'}</strong>
-                    <span>{st.text}</span>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-          <div className="st-news">
-            <p>{news}</p>
-            {pranks.throne && (
-              <p>{labelOf(pranks.throne)} นั่งบัลลังก์อยู่ อีกข้อเดียวชนะ~</p>
-            )}
-            {pranks.pulls.map((pull) => (
-              <p key={pull.by} className="is-pull">
-                {labelOf(pull.by)} ดึงขา {labelOf(pull.target)} ลง 1 ขั้น!
-              </p>
-            ))}
-            {possessions.map((pair) => (
-              <p key={pair.ghostTeamId}>
-                {labelOf(pair.ghostTeamId)} สิงร่าง {labelOf(pair.humanTeamId)} ไปแล้ว~
-              </p>
-            ))}
-          </div>
+          <section className="st-verdict">
+            <h1 className="st-asked">{question.questionText}</h1>
+            <ul className="st-truths">
+              {statements.map((st, idx) => {
+                const isTrue = isStatementTrue(st);
+                return (
+                  <li key={st.index} className={isTrue ? 'is-true' : 'is-lie'}>
+                    <b>{STATEMENT_LETTERS[idx] ?? idx + 1}</b>
+                    <div>
+                      <strong>{isTrue ? 'จริง' : 'ไม่จริง'}</strong>
+                      <span>{st.text}</span>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+            <div className="st-news">
+              <p>{news}</p>
+              {pranks.throne && (
+                <p>{labelOf(pranks.throne)} นั่งบัลลังก์อยู่ อีกข้อเดียวชนะ~</p>
+              )}
+              {pranks.pulls.map((pull) => (
+                <p key={pull.by} className="is-pull">
+                  {labelOf(pull.by)} ดึงขา {labelOf(pull.target)} ลง 1 ขั้น!
+                </p>
+              ))}
+              {possessions.map((pair) => (
+                <p key={pair.ghostTeamId}>
+                  {labelOf(pair.ghostTeamId)} สิงร่าง {labelOf(pair.humanTeamId)} ไปแล้ว~
+                </p>
+              ))}
+            </div>
+          </section>
         </>
       )}
       <p className="st-turn">{turn}</p>

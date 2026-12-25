@@ -1,3 +1,4 @@
+import { DARE_GIFT_RULE } from '../logic/dareGifts';
 import { ROOM4_MINIGAME } from '../logic/stageNames';
 import React from 'react';
 import { LastManMinigameId } from '../types/game';
@@ -56,8 +57,8 @@ const MINIGAME_RULE_SPECS: Record<LastManMinigameId, Omit<GallowsRulesText, 'bre
     krampusQuote: 'เพื่อนรักกันแค่ไหน เดี๋ยวก็รู้~',
     bullets: [
       'แก๊งที่รอดกับวิญญาณ แอบโหวตในมือถือ\nจะ ไว้ชีวิต หรือ ประหาร',
-      'ฝั่งไหนเสียงมากกว่า ก็เอาตามนั้น',
-      'ถ้าเสียงเท่ากัน ข้าหมุนวงล้อตัดสินให้เอง~',
+      'ฝั่งไหนเสียงมากกว่า ก็เอาตามนั้น เสียงเท่ากัน ข้าหมุนวงล้อเอง~',
+      DARE_GIFT_RULE,
     ],
     bottomStrip: [
       { label: 'ได้ไว้ชีวิต', value: 'ได้ 150 ฿', tone: 'emerald' },

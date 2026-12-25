@@ -1,4 +1,5 @@
 import type { LastManStandingState, RoundConfig, TeamId } from '../types/game';
+import { TEAM_ORDER } from '../data/initialData';
 import { getDareShow } from './dareShow';
 
 /*
@@ -253,6 +254,43 @@ function getSplitShow(lms: LastManStandingState): SplitShow {
   return { key: `split-${lms.part1Round}`, hands, potMs, resultMs: potMs + 1500 };
 }
 
+// ---------- Ghost ladder ----------
+
+/** Every gang walks its rope for this long. */
+export const LADDER_WALK_MS = 3200;
+
+// ---------- Tax ----------
+
+const TAX_FIRST_MS = 2800;
+/** Krampus looks at a gang for this long, then tells; the rich get a longer look. */
+const TAX_LOOK_MS = { spared: 1000, taxed: 1700 };
+const TAX_AFTER_MS = { spared: 900, taxed: 2300 };
+
+export interface TaxShow {
+  key: string;
+  /** The gangs he leaves alone come first, then the others, the richest last. */
+  turns: Array<{ teamId: TeamId; isTaxed: boolean; atMs: number; tellMs: number }>;
+  resultMs: number;
+}
+
+export function getRoundTaxShow(round: RoundConfig): TaxShow | null {
+  const lms = round.lastMan;
+  if (round.gameStage !== 'TRIVIA_MURDER' || lms?.phase !== 'PART1_GREED_TAX') return null;
+  const moneyOf = (tid: TeamId) => lms.greedTaxReport.find((r) => r.teamId === tid)?.before ?? 0;
+  let ms = TAX_FIRST_MS;
+  const turns = TEAM_ORDER.filter((tid) => lms.teamStates[tid])
+    .sort((a, b) => moneyOf(a) - moneyOf(b))
+    .map((teamId) => {
+      const isTaxed = moneyOf(teamId) > 0;
+      const kind = isTaxed ? 'taxed' : 'spared';
+      const atMs = ms;
+      const tellMs = atMs + TAX_LOOK_MS[kind];
+      ms = tellMs + TAX_AFTER_MS[kind];
+      return { teamId, isTaxed, atMs, tellMs };
+    });
+  return { key: `tax-${lms.part1Round}`, turns, resultMs: ms };
+}
+
 // ---------- All of them ----------
 
 const isResultOf = (round: RoundConfig, minigame: LastManStandingState['activeMinigame']) =>
@@ -265,13 +303,24 @@ export const getRoundWineShow = (round: RoundConfig): WineShow | null =>
 export const getRoundSplitShow = (round: RoundConfig): SplitShow | null =>
   isResultOf(round, 'SPLIT_OR_STEAL') ? getSplitShow(round.lastMan!) : null;
 
-/** The show for the answer or the minigame that was just revealed, and when its result is out. */
-export function getGallowsShow(round: RoundConfig): { key: string; resultMs: number } | null {
+/**
+ * The show for the answer, the minigame or the tax that was just revealed, and when its result is out.
+ * A gang's own phone need not wait for the tax of the others.
+ */
+export function getGallowsShow(round: RoundConfig, teamId?: TeamId | null): { key: string; resultMs: number } | null {
   if (isResultOf(round, 'DEATH_DICE')) {
     return {
       key: `dice-${round.lastMan!.krampusRollStartedAt ?? round.lastMan!.part1Round}`,
       resultMs: DICE_SCRIPT.verdict,
     };
+  }
+  if (isResultOf(round, 'AMIDAKUJI') && !round.lastMan!.amidakuji?.showSummary) {
+    return { key: `ladder-${round.lastMan!.part1Round}`, resultMs: LADDER_WALK_MS };
+  }
+  const tax = getRoundTaxShow(round);
+  if (tax) {
+    const mine = tax.turns.find((turn) => turn.teamId === teamId);
+    return { key: tax.key, resultMs: mine?.tellMs ?? tax.resultMs };
   }
   return (
     getAnswerShow(round) ??

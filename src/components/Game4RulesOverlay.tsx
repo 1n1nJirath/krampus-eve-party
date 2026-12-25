@@ -1,3 +1,4 @@
+import { DARE_GIFT_RULE } from '../logic/dareGifts';
 import { ROOM4, ROOM4_MINIGAME, STAIRS, STAIRS_TAUNT } from '../logic/stageNames';
 import React, { useEffect, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
@@ -108,8 +109,8 @@ export const GAME4_RULE_SLIDES: Game4RuleSlideSpec[] = [
     krampusQuote: 'จะไว้ชีวิต หรือจะประหารดี~',
     bullets: [
       'แก๊งที่รอดกับวิญญาณ โหวตในมือถือว่าจะไว้ชีวิต หรือจะประหาร',
-      'ฝั่งไหนเสียงมากกว่า ก็เอาตามนั้น',
-      'ถ้าเสียงเท่ากัน ข้าหมุนวงล้อตัดสินให้เอง~',
+      'ฝั่งไหนเสียงมากกว่า ก็เอาตามนั้น เสียงเท่ากัน ข้าหมุนวงล้อเอง~',
+      DARE_GIFT_RULE,
     ],
     bottomStrip: [
       { label: 'ได้ไว้ชีวิต', value: 'ได้ 150 ฿', tone: 'emerald' },
