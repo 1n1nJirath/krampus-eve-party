@@ -181,15 +181,24 @@ vi.mock('../context/GameContext', () => ({
   }),
 }));
 
-import { AdminTopBar } from '../components/admin/AdminTopBar';
-import { FinaleWorkspace } from '../components/admin/FinaleWorkspace';
-import { Game1DoorsWorkspace } from '../components/admin/Game1DoorsWorkspace';
-import { Game2ChronoWorkspace } from '../components/admin/Game2ChronoWorkspace';
-import { Game3ToyFactoryWorkspace } from '../components/admin/Game3ToyFactoryWorkspace';
-import { Game4LmsWorkspace } from '../components/admin/Game4LmsWorkspace';
-import { LobbyWorkspace } from '../components/admin/LobbyWorkspace';
-import { MonitorSidebar } from '../components/admin/MonitorSidebar';
+import { Deck } from '../components/gm/Deck';
+import { GangRail, GangSheet } from '../components/gm/GangRail';
+import { LiveView } from '../components/gm/LiveView';
+import { PrepareView } from '../components/gm/prepare/PrepareView';
+import { useNextStep } from '../components/gm/useNextStep';
 import { ProjectorDisplay } from '../pages/ProjectorDisplay';
+
+/** The GM's live page as `/admin` puts it together. */
+const GmLive = () => {
+  const step = useNextStep(noop);
+  return (
+    <>
+      <LiveView step={step} report={noop} />
+      <GangRail onOpen={noop} />
+      <Deck step={step} />
+    </>
+  );
+};
 
 beforeAll(() => {
   if (typeof globalThis.window === 'undefined') {
@@ -217,64 +226,40 @@ beforeEach(() => {
 });
 
 describe('TDZ & Render Smoke Test across /admin and /display', () => {
-  it('renders all /admin workspaces and chrome without ReferenceError / TDZ crash', () => {
-    // 1. Lobby
-    mockState.round.gameStage = 'LOBBY';
-    expect(
-      renderToStaticMarkup(
-        <AdminTopBar
-          activeTab="LOBBY"
-          onSelectTab={noop}
-          onOpenQr={noop}
-          onOpenManual={noop}
-          onOpenSettings={noop}
-          onLockAdmin={noop}
-        />
-      )
-    ).toContain('เปิดงาน');
-    expect(renderToStaticMarkup(<LobbyWorkspace onEnterGame1={noop} />)).toBeTruthy();
-    expect(renderToStaticMarkup(<MonitorSidebar />)).toBeTruthy();
+  it('renders the GM pages in every room without crashing', () => {
+    const live = () => renderToStaticMarkup(<GmLive />);
+    for (const stage of ['LOBBY', 'WORLD_MAP', 'FINALE'] as const) {
+      mockState.round.gameStage = stage;
+      expect(live()).toBeTruthy();
+    }
 
-    // 2. Game 1 (POLL_MINE)
     mockState.round.gameStage = 'POLL_MINE';
     mockState.round.inputMode = 'MODE_A_CHOICE';
     mockState.round.eightDoorsSubRound = 'SUB1_SURVIVAL';
-    expect(
-      renderToStaticMarkup(
-        <Game1DoorsWorkspace onShowFeedback={noop} onAdvanceToGame2={noop} />
-      )
-    ).toContain('เกมที่ 1');
+    expect(live()).toBeTruthy();
 
-    // 3. Game 2 (TIMEJINX)
     mockState.round.gameStage = 'TIMEJINX';
-    mockState.round.chronoSubRound = 'CHRONO_SUB2_TRAP';
-    mockState.round.chronoPhase = 'SPIN_WHEEL';
-    expect(
-      renderToStaticMarkup(<Game2ChronoWorkspace onShowFeedback={noop} />)
-    ).toContain('เกมที่ 2');
+    for (const sub of ['CHRONO_SUB1_CLASSIC', 'CHRONO_SUB2_TRAP', 'CHRONO_SUB3_FAST_FINGER'] as const) {
+      mockState.round.chronoSubRound = sub;
+      mockState.round.chronoPhase = 'SPIN_WHEEL';
+      expect(live()).toBeTruthy();
+    }
 
-    // 4. Game 3 (QUIXORT)
     mockState.round.gameStage = 'QUIXORT';
     mockState.round.toyFactory = makeSmokeToyFactory();
-    expect(
-      renderToStaticMarkup(
-        <Game3ToyFactoryWorkspace onAdvanceToGame4={noop} onOpenTeamsSettings={noop} />
-      )
-    ).toContain('เกมที่ 3');
+    expect(live()).toBeTruthy();
 
-    // 5. Game 4 (TRIVIA_MURDER) — Part 1 Trivia, Death Dice, and Part 2
     mockState.round.gameStage = 'TRIVIA_MURDER';
     mockState.round.lastMan = createInitialLastManState(mockState.teams);
-    expect(renderToStaticMarkup(<Game4LmsWorkspace onGoToFinale={noop} />)).toContain('เกมที่ 4');
+    expect(live()).toBeTruthy();
     mockState.round.lastMan.phase = 'PART1_MINIGAME';
     mockState.round.lastMan.activeMinigame = 'DEATH_DICE';
-    expect(renderToStaticMarkup(<Game4LmsWorkspace onGoToFinale={noop} />)).toBeTruthy();
+    expect(live()).toBeTruthy();
     mockState.round.lastMan.phase = 'PART2_QUESTION';
-    expect(renderToStaticMarkup(<Game4LmsWorkspace onGoToFinale={noop} />)).toBeTruthy();
+    expect(live()).toBeTruthy();
 
-    // 6. Finale
-    mockState.round.gameStage = 'FINALE';
-    expect(renderToStaticMarkup(<FinaleWorkspace />)).toBeTruthy();
+    expect(renderToStaticMarkup(<PrepareView onOpened={noop} />)).toContain('เตรียมล่วงหน้า');
+    expect(renderToStaticMarkup(<GangSheet tid="team1" onClose={noop} />)).toBeTruthy();
   });
 
   it('renders all /display game stages without ReferenceError / TDZ crash', () => {
@@ -391,10 +376,9 @@ describe('TDZ & Render Smoke Test across /admin and /display', () => {
     expect(renderToStaticMarkup(<TeamController />)).toBeTruthy();
   });
 
-  it('renders ProjectorDisplay, TeamController, and MonitorSidebar across RTDB-stripped AMIDAKUJI & PART2 phases without TypeError', async () => {
+  it('renders ProjectorDisplay, TeamController, and the GM page across RTDB-stripped AMIDAKUJI & PART2 phases without TypeError', async () => {
     const { ProjectorDisplay } = await import('../pages/ProjectorDisplay');
     const { TeamController } = await import('../pages/TeamController');
-    const { MonitorSidebar } = await import('../components/admin/MonitorSidebar');
     const { sanitizeGameState } = await import('../logic/sanitizeState');
     const { stripStaticDataForSync, rehydrateStateFromLocal } = await import('../logic/syncLogic');
     const { enterGame4AutoMinigame } = await import('../logic/game4');
@@ -436,7 +420,7 @@ describe('TDZ & Render Smoke Test across /admin and /display', () => {
 
     expect(renderToStaticMarkup(<ProjectorDisplay />)).toBeTruthy();
     expect(renderToStaticMarkup(<TeamController />)).toBeTruthy();
-    expect(renderToStaticMarkup(<MonitorSidebar />)).toBeTruthy();
+    expect(renderToStaticMarkup(<GmLive />)).toBeTruthy();
 
     // 2. PART2_CLUE -> PART2_QUESTION -> PART2_REVEAL -> CHAMPION rendered separately as team1, team2, team3, team4
     for (const phase of ['PART2_CLUE', 'PART2_QUESTION', 'PART2_REVEAL', 'CHAMPION'] as const) {
@@ -452,7 +436,7 @@ describe('TDZ & Render Smoke Test across /admin and /display', () => {
       mockState = rtP2;
 
       expect(renderToStaticMarkup(<ProjectorDisplay />)).toBeTruthy();
-      expect(renderToStaticMarkup(<MonitorSidebar />)).toBeTruthy();
+      expect(renderToStaticMarkup(<GmLive />)).toBeTruthy();
 
       for (const teamNum of [1, 2, 3, 4] as const) {
         (globalThis as unknown as { window?: unknown }).window = {
@@ -494,7 +478,10 @@ describe('TDZ & Render Smoke Test across /admin and /display', () => {
     };
     const g1Html = renderToStaticMarkup(<TeamController />);
     expect(g1Html).toContain('1,400 ฿');
-    expect(g1Html).toContain('🔥 2 ดวง');
-    expect(g1Html).toContain('💀 ไม่รอด');
+    expect(g1Html).toContain('ไม่รอด');
+    g1.round.pollMineEliminatedTeams = [];
+    const g1InPlayHtml = renderToStaticMarkup(<TeamController />);
+    expect(g1InPlayHtml).toContain('ไฟ 2 ดวง');
+    expect(g1InPlayHtml).not.toContain('ไม่รอด');
   });
 });

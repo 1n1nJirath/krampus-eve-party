@@ -162,9 +162,9 @@ describe('Game 1: The Poll Mine (12 Doors / 4 Teams / Inflation Control)', () =>
     expect(state.teams.team1.shields).toBe(4);
     expect(state.round.pollMineLastTurnOutcome?.isCorrect).toBe(true);
 
-    // Phase A sync hides rank on opened Q1 door before full reveal
-    const compactPhaseA = stripStaticDataForSync(state);
-    expect(compactPhaseA.round.choices.find((c) => c.key === 'A')?.rank).toBeUndefined();
+    // Phones and the big screen learn the rank of the opened door, and of no other
+    const phone = rehydrateStateFromLocal(stripStaticDataForSync(state));
+    expect(phone.round.choices.filter((c) => c.rank !== undefined).map((c) => c.key)).toEqual(['A']);
 
     // Q2: always starts at team4 -> picks rank #1 (A) -> TRAP in Q2! (-1 Torch, 0 Coins)
     state = advancePollMineNextTurn(state, 1200);
@@ -466,5 +466,24 @@ describe('Game 1: Host proxy pick', () => {
       // An existing queue is never rebuilt mid-question
       expect(ensurePollMineTurnOrder(res.nextState)).toBe(res.nextState);
     });
+  });
+});
+
+describe('Game 1 opened doors on the other screens', () => {
+  it.each([
+    [1, 5],
+    [2, 7],
+  ] as const)('question %i shows rank %i, the last good one, as soon as its door is open', (question, rank) => {
+    const preset = DEFAULT_PRESETS.filter((p) => p.gameStage === 'POLL_MINE')[question - 1];
+    const door = preset.choices!.find((c) => c.rank === rank)!;
+    let state = startPollMineQuestion(makeReadyState(), question, preset.choices!, 25, 1000, {
+      presetId: preset.id,
+      title: preset.title,
+      questionText: preset.questionText,
+    });
+    state = applyPollMinePick(state, state.round.snakeDraftOrder![0], door.key, 1100).nextState;
+    const { round } = rehydrateStateFromLocal(stripStaticDataForSync(state));
+    const seen = round.choices.find((c) => c.key === door.key)!;
+    expect([seen.isOpened, seen.rank]).toEqual([true, rank]);
   });
 });

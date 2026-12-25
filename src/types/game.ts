@@ -445,6 +445,7 @@ export interface Team {
   toyFactoryCurse?: boolean; // Curse from Game 3: -1 heart in Game 4
   elf?: ElfId;               // Sub-GM won in the auction before the castle
   elfUsedIn?: ElfGame[];     // Games in which the elf already gave its one-time help
+  noAnswers?: number;        // Questions of game 2 left without an answer so far; each one costs more
 }
 
 /** The four Sub-GMs that teams bid for: ไอ๊, ออมสิน, เรน, โต้. */
@@ -623,6 +624,10 @@ export interface RoundConfig {
   chairAssignments?: Record<number, TeamId[]>;
   /** Tracks whether offline chair scores have been awarded for the current question */
   offlineChairsAwarded?: boolean;
+  /** Game 2.3: gangs that the Host marked as not sitting anywhere */
+  chairAbsent?: TeamId[];
+  /** Game 2: what each gang paid for not answering this question */
+  noAnswerFines?: Partial<Record<TeamId, number>>;
   /** Host-only snapshot of last awarded offline chair deltas per team so "แก้เก้าอี้" recalculates without double-awarding */
   offlineChairsAwardedDelta?: Partial<Record<TeamId, number>>;
   /** Game 2.2: Non-repeating gacha animations already used in the current Game 2.2 round */
@@ -652,6 +657,8 @@ export interface RoundConfig {
   finaleRevealStep?: number;
   /** Post-Registration Intro Sequence: Slide 1 ('MANSION') -> Slide 2 Single Game Hub ('HALL') */
   introStep?: 'AUCTION' | 'MANSION' | 'HALL';
+  /** How many times each gang has knocked on the mansion's front door */
+  doorKnocks?: Partial<Record<TeamId, number>>;
   /** Game 2: the team whose loss on this question Elf Omsin halved. */
   elfHalfLossTeamId?: TeamId | null;
   /** The page with every team's elf power for this game is up */
@@ -894,6 +901,7 @@ export type PlayerActionType =
   | 'LMS_MINIGAME_ACTION'
   | 'LMS_USE_JETPACK'
   | 'BUY_EXTRA_TIME'
+  | 'KNOCK_MANSION_DOOR'
   | 'PLAYER_HEARTBEAT';
 
 export interface PlayerActionEvent {

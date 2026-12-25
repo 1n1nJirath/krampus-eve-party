@@ -1,0 +1,184 @@
+import type { LastManStandingState, RoundConfig, TeamId } from '../types/game';
+import { getDareShow } from './dareShow';
+
+/*
+ * What the big screen plays in the killing floor before a result may show anywhere else. All times
+ * are in ms from the moment the GM reveals it.
+ */
+
+// ---------- Answer to the question ----------
+
+/** How Krampus gets rid of the wrong choices: another way in every round. */
+export type AnswerTrick = 'blow' | 'chains' | 'axe' | 'fire' | 'mallet';
+const ANSWER_TRICKS: AnswerTrick[] = ['blow', 'chains', 'axe', 'fire', 'mallet'];
+
+const FIRST_TURN_MS = 1300;
+/** From one choice to the next, and how long Krampus winds up before he strikes. */
+const TURN_MS: Record<AnswerTrick, { every: number; windUp: number }> = {
+  blow: { every: 2500, windUp: 1150 },
+  chains: { every: 2600, windUp: 1200 },
+  axe: { every: 2300, windUp: 1000 },
+  fire: { every: 2700, windUp: 950 },
+  mallet: { every: 2300, windUp: 1050 },
+};
+const BEFORE_RIGHT_MS = 700;
+/** The right choice shines alone before the gangs' fate shows. */
+const BEFORE_FATE_MS = 1900;
+
+export interface AnswerTurn {
+  key: string;
+  /** Krampus turns to this choice. */
+  atMs: number;
+  /** It is hit. */
+  hitMs: number;
+  /** He only pretends, and lets it live. */
+  isFeint: boolean;
+}
+
+export interface AnswerShow {
+  key: string;
+  trick: AnswerTrick;
+  turns: AnswerTurn[];
+  rightMs: number;
+  resultMs: number;
+}
+
+/** The same order on every screen, and another one for every question. */
+function shuffleBySeed(keys: string[], seed: string): string[] {
+  const weigh = (key: string) => {
+    let hash = 2166136261;
+    for (const char of seed + key) hash = Math.imul(hash ^ char.charCodeAt(0), 16777619);
+    // The last letters alone would hardly change the order
+    hash = Math.imul(hash ^ (hash >>> 15), 2246822507);
+    return (hash ^ (hash >>> 13)) >>> 0;
+  };
+  return [...keys].sort((a, b) => weigh(a) - weigh(b));
+}
+
+export function getAnswerShow(round: RoundConfig): AnswerShow | null {
+  const lms = round.lastMan;
+  if (round.gameStage !== 'TRIVIA_MURDER' || lms?.phase !== 'PART1_TRIVIA_REVEAL') return null;
+  const choices = (round.choices ?? []).slice(0, round.choiceCount || undefined);
+  const isRight = (key: string) =>
+    Boolean(round.correctChoices?.includes(key) || choices.find((c) => c.key === key)?.isCorrect);
+  const right = choices.find((c) => isRight(c.key));
+  if (!right || choices.length < 2) return null;
+
+  const trick = ANSWER_TRICKS[(Math.max(1, lms.part1Round) - 1) % ANSWER_TRICKS.length];
+  const { every, windUp } = TURN_MS[trick];
+  const order = shuffleBySeed(
+    choices.filter((c) => !isRight(c.key)).map((c) => c.key),
+    `${lms.part1Round}${right.key}${right.label}`
+  ).map((key) => ({ key, isFeint: false }));
+  // In the last round the mallet hangs over the right one first
+  if (trick === 'mallet') order.splice(-1, 0, { key: right.key, isFeint: true });
+
+  const turns = order.map((turn, i) => {
+    const atMs = FIRST_TURN_MS + i * every;
+    return { ...turn, atMs, hitMs: atMs + windUp };
+  });
+  const rightMs = FIRST_TURN_MS + turns.length * every + BEFORE_RIGHT_MS;
+  return {
+    key: `answer-${lms.part1Round}`,
+    trick,
+    turns,
+    rightMs,
+    resultMs: rightMs + BEFORE_FATE_MS,
+  };
+}
+
+// ---------- Death dice ----------
+
+/** How long a die tumbles before it shows its face; `dice-roll.mp3` is made for it. */
+export const DICE_ROLL_MS = 2800;
+
+export const DICE_SCRIPT = {
+  teamsRoll: 0,
+  teamsLanded: DICE_ROLL_MS,
+  bloodRolls: 4100,
+  bloodLanded: 4100 + DICE_ROLL_MS,
+  illusionRolls: 7700,
+  illusionLanded: 7700 + DICE_ROLL_MS,
+  illusionResolves: 11900,
+  total: 12900,
+  votes: 13800,
+  verdict: 15500,
+} as const;
+
+// ---------- Poisoned wine ----------
+
+const WINE_FIRST_MS = 1500;
+const WINE_TURN_MS = 3000;
+/** The cup is at their lips for this long before it tells. */
+export const WINE_SIP_MS = 1700;
+
+export interface WineShow {
+  key: string;
+  /** Cups that somebody drinks from, in the order they are drunk. */
+  cups: Array<{ cup: number; drinkMs: number; tellMs: number }>;
+  /** The cups nobody took show what was in them. */
+  restMs: number;
+  resultMs: number;
+}
+
+function getWineShow(lms: LastManStandingState): WineShow {
+  const taken = [1, 2, 3, 4].filter((cup) => Object.values(lms.chalicePicks ?? {}).includes(cup));
+  const cups = taken.map((cup, i) => {
+    const drinkMs = WINE_FIRST_MS + i * WINE_TURN_MS;
+    return { cup, drinkMs, tellMs: drinkMs + WINE_SIP_MS };
+  });
+  const restMs = WINE_FIRST_MS + cups.length * WINE_TURN_MS;
+  return { key: `wine-${lms.part1Round}`, cups, restMs, resultMs: restMs + 500 };
+}
+
+// ---------- Split or steal ----------
+
+const SPLIT_FIRST_MS = 1500;
+const SPLIT_TURN_MS = 2300;
+
+export interface SplitShow {
+  key: string;
+  /** Whoever steals opens their hand last. */
+  hands: Array<{ teamId: TeamId; openMs: number }>;
+  /** The pot is shared out, grabbed, or blows up. */
+  potMs: number;
+  resultMs: number;
+}
+
+function getSplitShow(lms: LastManStandingState): SplitShow {
+  const picks = Object.entries(lms.splitStealPicks ?? {}) as Array<[TeamId, string | undefined]>;
+  const hands = [
+    ...picks.filter(([, pick]) => pick === 'SPLIT'),
+    ...picks.filter(([, pick]) => pick === 'STEAL'),
+  ].map(([teamId], i) => ({ teamId, openMs: SPLIT_FIRST_MS + i * SPLIT_TURN_MS }));
+  const potMs = SPLIT_FIRST_MS + hands.length * SPLIT_TURN_MS;
+  return { key: `split-${lms.part1Round}`, hands, potMs, resultMs: potMs + 1500 };
+}
+
+// ---------- All of them ----------
+
+const isResultOf = (round: RoundConfig, minigame: LastManStandingState['activeMinigame']) =>
+  round.gameStage === 'TRIVIA_MURDER' &&
+  round.lastMan?.phase === 'PART1_MINIGAME_REVEAL' &&
+  round.lastMan.activeMinigame === minigame;
+
+export const getRoundWineShow = (round: RoundConfig): WineShow | null =>
+  isResultOf(round, 'POISONED_WINE') ? getWineShow(round.lastMan!) : null;
+export const getRoundSplitShow = (round: RoundConfig): SplitShow | null =>
+  isResultOf(round, 'SPLIT_OR_STEAL') ? getSplitShow(round.lastMan!) : null;
+
+/** The show for the answer or the minigame that was just revealed, and when its result is out. */
+export function getGallowsShow(round: RoundConfig): { key: string; resultMs: number } | null {
+  if (isResultOf(round, 'DEATH_DICE')) {
+    return {
+      key: `dice-${round.lastMan!.krampusRollStartedAt ?? round.lastMan!.part1Round}`,
+      resultMs: DICE_SCRIPT.verdict,
+    };
+  }
+  return (
+    getAnswerShow(round) ??
+    getDareShow(round) ??
+    getRoundWineShow(round) ??
+    getRoundSplitShow(round)
+  );
+}

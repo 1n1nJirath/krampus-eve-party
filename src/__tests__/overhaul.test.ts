@@ -197,7 +197,7 @@ describe('Suite: Overhaul Mechanics, Anonymization, Profile Lock & Low-Egress', 
       'YEAR_GUESS',
     ]);
     expect(getInitialContinuingSub2Phase({ ...state.round, presetId: 'tj-5' })).toBe('GAME2_2_EVENT');
-    expect(getInitialContinuingSub2Phase({ ...state.round, presetId: 'tj-6' })).toBe('GAME2_2_TACTICAL_ALLOCATE');
+    expect(getInitialContinuingSub2Phase({ ...state.round, presetId: 'tj-6' })).toBe('PRE_TRAP_WARNING');
   });
 
   it('allows up to 2 chairs per team in Game 1.3 Polarity and scores both answers', () => {

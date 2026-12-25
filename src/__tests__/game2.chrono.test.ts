@@ -244,7 +244,7 @@ describe('Suite 3: Game 2 — THE CHRONO CRUSH (12-Wedge Wheel + 11 Gacha Effect
     expect(applyChronoClaimToState(state, 'team2', 2025, 2200)).toBe(false);
   });
 
-  it('scoreChronoTeam applies +600 / +-1 (+300) / +-2 (0) / -100 per yr (max 1,000) and x2 when trapped', () => {
+  it('scoreChronoTeam applies +600 / +-1 (+300) / +-2 (0) / -50 per yr (max 300) and x2 when trapped', () => {
     const state = makeChronoState();
     state.round.chronoSubRound = 'CHRONO_SUB1_CLASSIC';
     state.round.targetYear = 2005;
@@ -252,13 +252,13 @@ describe('Suite 3: Game 2 — THE CHRONO CRUSH (12-Wedge Wheel + 11 Gacha Effect
     expect(scoreChronoTeam(state.round, 'team1', 2005, 10).delta).toBe(600);
     expect(scoreChronoTeam(state.round, 'team1', 2004, 10).delta).toBe(300);
     expect(scoreChronoTeam(state.round, 'team1', 2007, 10).delta).toBe(0);
-    expect(scoreChronoTeam(state.round, 'team1', 2000, 10).delta).toBe(-500);
-    expect(scoreChronoTeam(state.round, 'team1', 1996, 25).delta).toBe(-900);
-    expect(scoreChronoTeam(state.round, 'team1', 1980, 25).delta).toBe(-1000);
+    expect(scoreChronoTeam(state.round, 'team1', 2000, 10).delta).toBe(-250);
+    expect(scoreChronoTeam(state.round, 'team1', 1996, 25).delta).toBe(-300);
+    expect(scoreChronoTeam(state.round, 'team1', 1980, 25).delta).toBe(-300);
 
     // Sub 2 Trap Breaker x2
     state.round.chronoSubRound = 'CHRONO_SUB2_TRAP';
-    expect(scoreChronoTeam(state.round, 'team1', 1980, 25).delta).toBe(-1000);
+    expect(scoreChronoTeam(state.round, 'team1', 1980, 25).delta).toBe(-300);
     state.round.chronoTrapsPlaced = { team2: { team1: 1 } };
     expect(scoreChronoTeam(state.round, 'team1', 2005, 5).delta).toBe(1200);
     expect(scoreChronoTeam(state.round, 'team1', 2006, 5).delta).toBe(600);
@@ -531,8 +531,8 @@ describe('Suite 3: Game 2 — THE CHRONO CRUSH (12-Wedge Wheel + 11 Gacha Effect
     s7.round.chronoTrapsPlaced = { team2: { team1: 1 } };
     s7.round.chronoShields = { team1: 0, team2: 0 };
     s7.round.targetYear = 2005;
-    expect(scoreChronoTeam(s7.round, 'team1', 2000, 8).delta).toBe(-1000);
-    expect(scoreChronoTeam(s7.round, 'team2', 2000, 8).delta).toBe(-500);
+    expect(scoreChronoTeam(s7.round, 'team1', 2000, 8).delta).toBe(-500);
+    expect(scoreChronoTeam(s7.round, 'team2', 2000, 8).delta).toBe(-250);
   });
 
   it('enforces Global Resource Rule: Coins ONLY persist across games while Traps, Shields, Doors, and Curses are cleared', () => {
@@ -683,25 +683,25 @@ describe('Suite 3: Game 2 — THE CHRONO CRUSH (12-Wedge Wheel + 11 Gacha Effect
     // startYear = 2012..2021 (10 chairs: indices 0..9), correctYear = 2016 (chairIndex 4)
     expect(calculateSingleChronoChairDelta(2016, 2016)).toMatchObject({ diff: 0, delta: 1000 });
     expect(calculateSingleChronoChairDelta(2018, 2016)).toMatchObject({ diff: 2, delta: 400 });
-    expect(calculateSingleChronoChairDelta(2012, 2016)).toMatchObject({ diff: 4, delta: -400 });
-    expect(calculateSingleChronoChairDelta(2000, 2016)).toMatchObject({ diff: 16, delta: -1000 }); // capped at -1000
+    expect(calculateSingleChronoChairDelta(2012, 2016)).toMatchObject({ diff: 4, delta: -200 });
+    expect(calculateSingleChronoChairDelta(2000, 2016)).toMatchObject({ diff: 16, delta: -300 }); // capped at -300
 
-    // Team 1 occupies 3 chairs: 2016 (+1000), 2018 (+400), and 2012 (-400) -> net +1000
+    // Team 1 occupies 3 chairs: 2016 (+1000), 2018 (+400), and 2012 (-200) -> net +1200
     // Team 2 shares 2016 (+1000) AND sits on 2017 (+400) -> net +1400
-    // Team 3 occupies 2 losing chairs: 2012 (-400) and 2021 (-500) -> net -900
+    // Team 3 occupies 2 losing chairs: 2012 (-200) and 2021 (-250) -> net -450
     // Team 4 occupies 0 chairs -> 0 ฿
     const chairAssignments = {
-      0: ['team1', 'team3'] as ('team1' | 'team2' | 'team3' | 'team4')[], // 2012 -> -400
+      0: ['team1', 'team3'] as ('team1' | 'team2' | 'team3' | 'team4')[], // 2012 -> -200
       4: ['team1', 'team2'] as ('team1' | 'team2' | 'team3' | 'team4')[], // 2016 -> +1000
       5: ['team2'] as ('team1' | 'team2' | 'team3' | 'team4')[],          // 2017 -> +400
       6: ['team1'] as ('team1' | 'team2' | 'team3' | 'team4')[],          // 2018 -> +400
-      9: ['team3'] as ('team1' | 'team2' | 'team3' | 'team4')[],          // 2021 -> -500
+      9: ['team3'] as ('team1' | 'team2' | 'team3' | 'team4')[],          // 2021 -> -250
     };
 
     const scores = calculateOfflineChronoScores(chairAssignments, 2012, 2016);
     expect(scores.team1.chairCount).toBe(3);
     expect(scores.team1.years).toEqual([2012, 2016, 2018]);
-    expect(scores.team1.coinDelta).toBe(1000); // -400 + 1000 + 400
+    expect(scores.team1.coinDelta).toBe(1200); // -200 + 1000 + 400
 
     expect(scores.team2.chairCount).toBe(2);
     expect(scores.team2.years).toEqual([2016, 2017]);
@@ -709,7 +709,7 @@ describe('Suite 3: Game 2 — THE CHRONO CRUSH (12-Wedge Wheel + 11 Gacha Effect
 
     expect(scores.team3.chairCount).toBe(2);
     expect(scores.team3.years).toEqual([2012, 2021]);
-    expect(scores.team3.coinDelta).toBe(-900); // -400 + -500
+    expect(scores.team3.coinDelta).toBe(-450); // -200 + -250
 
     expect(scores.team4.chairCount).toBe(0);
     expect(scores.team4.years).toEqual([]);
@@ -725,18 +725,19 @@ describe('Suite 3: Game 2 — THE CHRONO CRUSH (12-Wedge Wheel + 11 Gacha Effect
     s23.round.rewardsApplied = true;
     s23.round.offlineChairsAwarded = false;
     s23.round.chairAssignments = chairAssignments;
+    s23.round.chairAbsent = ['team4'];
 
-    expect(scoreGame23ChairAssignment(s23.round, 'team1').delta).toBe(1000);
+    expect(scoreGame23ChairAssignment(s23.round, 'team1').delta).toBe(1200);
     expect(scoreGame23ChairAssignment(s23.round, 'team2').delta).toBe(1400);
-    expect(scoreGame23ChairAssignment(s23.round, 'team3').delta).toBe(-900);
+    expect(scoreGame23ChairAssignment(s23.round, 'team3').delta).toBe(-450);
     expect(scoreGame23ChairAssignment(s23.round, 'team4').delta).toBe(0);
 
     const first = applyOfflineChairRewardsToState(s23, 8000);
     expect(first.entries).toHaveLength(4);
-    expect(first.nextState.teams.team1.coins).toBe(2000);
+    expect(first.nextState.teams.team1.coins).toBe(2200);
     expect(first.nextState.teams.team2.coins).toBe(2400);
-    expect(first.nextState.teams.team3.coins).toBe(100);
-    expect(first.nextState.teams.team4.coins).toBe(1000);
+    expect(first.nextState.teams.team3.coins).toBe(550);
+    expect(first.nextState.teams.team4.coins).toBe(900);
 
     // Double-award guard blocks accidental second click
     const second = applyOfflineChairRewardsToState(first.nextState, 8500);
@@ -748,9 +749,9 @@ describe('Suite 3: Game 2 — THE CHRONO CRUSH (12-Wedge Wheel + 11 Gacha Effect
     edited.round.chairAssignments = toggleTeamOnChair(edited.round.chairAssignments, 4, 'team4');
     const reaward = applyOfflineChairRewardsToState(edited, 9000, { allowReaward: true });
     expect(reaward.entries).toHaveLength(4);
-    expect(reaward.nextState.teams.team1.coins).toBe(2000);
+    expect(reaward.nextState.teams.team1.coins).toBe(2200);
     expect(reaward.nextState.teams.team2.coins).toBe(2400);
-    expect(reaward.nextState.teams.team3.coins).toBe(100);
+    expect(reaward.nextState.teams.team3.coins).toBe(550);
     expect(reaward.nextState.teams.team4.coins).toBe(2000);
 
     // Even if all 10 chairs have all 4 teams assigned, STATE_SYNC payload stays strictly < 3 KB (< 3072 bytes)

@@ -110,7 +110,6 @@
 .gl-choices span { padding: 0 calc(var(--u) * 1.6); text-wrap: balance; }
 .gl-choices .is-right { color: #14210f; background: #b9dca4; border-color: #e3f5d5; }
 .gl-choices .is-right b { color: #fff; background: var(--green); }
-.gl-choices .is-wrong { opacity: 0.42; }
 .gl-floor { position: absolute; inset: auto calc(var(--u) * -40) calc(var(--u) * -20); height: calc(var(--u) * 38); padding: 0 calc(var(--u) * 43) calc(var(--u) * 20.6); display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: end; background: linear-gradient(transparent calc(var(--u) * 8.4), #0a0707 0, #14100f); }
 .gl-floor .gl-cell img { height: calc(var(--u) * 8.8); }
 .gl-floor figcaption > span { font-size: calc(var(--u) * 1.8); line-height: 1.4; white-space: nowrap; }
@@ -143,6 +142,9 @@
 /* ---------- Death dice ---------- */
 .gl-altar { position: absolute; inset: calc(var(--u) * 15.4) 0 auto; height: calc(var(--u) * 16.6); display: flex; align-items: center; justify-content: center; gap: calc(var(--u) * 4); }
 .gl-altar > img { height: 100%; object-fit: contain; }
+/* Krampus leans in while his dice roll */
+.gl-altar > img.is-throwing { transform-origin: 50% 100%; animation: gl-throw 0.7s ease-in-out infinite; }
+@keyframes gl-throw { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(5deg) scale(1.04); } }
 .gl-altar figure { margin: 0; display: grid; justify-items: center; gap: calc(var(--u) * 2.4); }
 .gl-altar figcaption { font-size: calc(var(--u) * 2.1); line-height: 1.3; white-space: nowrap; }
 .gl-altar > b { font-size: calc(var(--u) * 5); color: var(--gold); }
@@ -177,6 +179,33 @@
 .gl-goblets p { margin-top: calc(var(--u) * 5.8); display: flex; align-items: center; gap: calc(var(--u) * 0.5); padding: 0 calc(var(--u) * 0.8); font-size: calc(var(--u) * 1.75); line-height: 1.7; white-space: nowrap; background: #120e0d; }
 .gl-goblets p.is-drunk { font-size: calc(var(--u) * 1.95); color: #fff; background: var(--green); }
 .gl-goblets .is-poison p.is-drunk { background: var(--red); }
+/* The gangs drink one cup after another */
+.gl-drinkers figure { animation: gl-arrive 0.55s cubic-bezier(0.2, 1.5, 0.5, 1) both; }
+@keyframes gl-arrive { from { transform: translateY(calc(var(--u) * 5)); opacity: 0; } }
+.gl-goblets > div { transition: opacity 0.4s; }
+.gl-goblets > .is-waiting { opacity: 0.4; }
+.gl-glass { height: 100%; transform-origin: 50% 90%; }
+.is-drinking .gl-glass { animation: gl-tip 1.7s ease-in-out both; }
+@keyframes gl-tip { 0% { transform: none; } 28% { transform: translate(calc(var(--u) * 1), calc(var(--u) * -7)); } 36%, 52%, 68% { transform: translate(calc(var(--u) * 3), calc(var(--u) * -8.5)) rotate(-34deg); } 44%, 60%, 78% { transform: translate(calc(var(--u) * 3), calc(var(--u) * -8.5)) rotate(-46deg); } 100% { transform: none; } }
+.is-drinking .gl-drinkers img { animation: gl-gulp 1.7s ease-in-out both; }
+@keyframes gl-gulp { 30%, 44%, 60%, 78% { transform: rotate(-7deg); } 37%, 52%, 68% { transform: rotate(-7deg) scaleY(1.07); } }
+.is-poison .gl-drinkers img { animation: gl-choke 0.14s linear 9 alternate; }
+@keyframes gl-choke { from { transform: translateX(calc(var(--u) * -0.35)) rotate(-4deg); } to { transform: translateX(calc(var(--u) * 0.35)) rotate(4deg); } }
+.is-clean .gl-drinkers img { animation: gl-cheer 0.42s ease-in-out 3; }
+@keyframes gl-cheer { 50% { transform: translateY(calc(var(--u) * -1.8)); } }
+.gl-fumes { position: absolute; left: 50%; top: 18%; }
+.gl-fumes i { position: absolute; width: calc(var(--u) * 3.4); height: calc(var(--u) * 3.4); margin: calc(var(--u) * -1.7); border-radius: 50%; background: radial-gradient(circle at 40% 35%, #d2ffb0, #4f9b2e 60%, transparent 72%); animation: gl-fume 1.5s ease-out both; }
+.is-clean .gl-fumes i { width: calc(var(--u) * 1); height: calc(var(--u) * 1); margin: calc(var(--u) * -0.5); background: #ffe28a; box-shadow: 0 0 calc(var(--u) * 1) #ffcb57; }
+@keyframes gl-fume { from { transform: scale(0.2); opacity: 1; } to { transform: translate(calc(var(--fx) * var(--u)), calc(var(--fy) * var(--u))) scale(1.7); opacity: 0; } }
+.gl-fumes i:nth-child(1) { --fx: -7; --fy: -9; }
+.gl-fumes i:nth-child(2) { --fx: 6; --fy: -11; animation-delay: 0.08s; }
+.gl-fumes i:nth-child(3) { --fx: -2; --fy: -14; animation-delay: 0.16s; }
+.gl-fumes i:nth-child(4) { --fx: 9; --fy: -5; animation-delay: 0.05s; }
+.gl-fumes i:nth-child(5) { --fx: -10; --fy: -4; animation-delay: 0.13s; }
+.gl-fumes i:nth-child(6) { --fx: 3; --fy: -8; animation-delay: 0.26s; }
+.gl-fumes i:nth-child(7) { --fx: -5; --fy: -12; animation-delay: 0.3s; }
+.gl-goblets p { animation: gl-stamp 0.3s cubic-bezier(0.3, 1.6, 0.5, 1); }
+@keyframes gl-stamp { from { transform: scale(1.5); opacity: 0; } }
 
 /* ---------- Six ropes ---------- */
 .gl-paths { position: absolute; inset: calc(var(--u) * 15.9) calc(var(--u) * 3) calc(var(--u) * 1); padding: 0 calc(var(--u) * 3); }
@@ -223,6 +252,21 @@
 .gl-pot svg { font-size: calc(var(--u) * 5); }
 .gl-pot strong { font-size: calc(var(--u) * 4.4); }
 .gl-pot p { font-size: calc(var(--u) * 2.6); }
+/* Hands open one by one, then the pot */
+.gl-players b.is-open { animation: gl-open 0.45s cubic-bezier(0.3, 1.5, 0.5, 1); }
+@keyframes gl-open { from { transform: rotateX(90deg) scale(1.3); } }
+.gl-players b.is-steal.is-open { color: #fff; background: var(--red); }
+.gl-players b.is-trembling { animation: gl-tremble 0.13s linear infinite alternate; }
+@keyframes gl-tremble { from { transform: translateX(calc(var(--u) * -0.15)); } to { transform: translateX(calc(var(--u) * 0.15)); } }
+.gl-coins { position: absolute; left: 50%; top: 20%; }
+.gl-coins i { position: absolute; width: calc(var(--u) * 2); height: calc(var(--u) * 2); margin: calc(var(--u) * -1); border-radius: 50%; background: radial-gradient(circle at 40% 35%, #ffe9a0, #f2b933 55%, #a8700f); border: calc(var(--u) * 0.18) solid #5a3606; animation: gl-coin 1.25s linear both; }
+.gl-coins i.is-caught { animation: gl-coin-caught 0.75s cubic-bezier(0.3, 0, 0.6, 1) both; }
+@keyframes gl-coin-caught { 85% { opacity: 1; } to { transform: translate(calc(var(--x) * var(--u)), calc(var(--y) * var(--u))) rotateY(900deg) scale(0.6); opacity: 0; } }
+@keyframes gl-coin { 45% { transform: translate(calc(var(--x) * 0.6 * var(--u)), calc(var(--y) * var(--u))) rotateY(540deg); animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6); } 100% { transform: translate(calc(var(--x) * 1.1 * var(--u)), calc(var(--u) * 14)) rotateY(1080deg); } }
+.gl-pot.is-grabbed svg, .gl-pot.is-burst svg { animation: gl-pot-gone 0.5s ease-in both; }
+@keyframes gl-pot-gone { 40% { transform: scale(1.35); } to { transform: scale(0); } }
+.gl-pot.is-burst { color: #fff; background: #84101a; animation: gl-pot-shake 0.1s linear 6 alternate; }
+@keyframes gl-pot-shake { from { transform: translateX(calc(var(--u) * -0.6)); } to { transform: translateX(calc(var(--u) * 0.6)); } }
 
 /* ---------- Rules ---------- */
 .gl-rules-page header { position: absolute; left: calc(var(--u) * 3); top: calc(var(--u) * 3); }

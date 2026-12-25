@@ -1,3 +1,4 @@
+import { getUnconfirmedChairTeams } from './adminFlowLogic';
 import {
   ElfGame,
   GameStage,
@@ -14,6 +15,7 @@ import {
   ELF_START_PRICE,
   ELVES,
   getElfLeftover,
+  getLastElfPrice,
   getNextElfBid,
   getTeamsWithoutElf,
   getUnsoldElves,
@@ -22,6 +24,7 @@ import { ELF_POWERS, getElfGame } from './elfPowers';
 import { EXTRA_TIME_PRICE, getExtraTimeRunningTeam } from './extraTime';
 import { getGame2SubRoundPhases, resolveCurrentGame2Phase } from './game2Phases';
 import { GREED_TAX_AFTER_ROUND } from './lastManLogic';
+import { getKnocks } from './mansionDoor';
 import { isPollMineWaitMode } from './pollMine';
 import {
   ELF_AUCTION_LABEL,
@@ -116,6 +119,10 @@ function getAuctionStep(state: KrampusGameState): Step {
     case 'DRAWING':
       return {
         now: 'ลุ้นด้วยกันว่าเอลฟ์ตัวไหนจะได้ขึ้นแท่น',
+        stress:
+          getTeamsWithoutElf(state).length === 1
+            ? [`ตัวสุดท้ายไม่ต้องบิด จ่าย ${getLastElfPrice(auction)} ฿ เท่าตัวที่แพงสุด`]
+            : [],
         next:
           getTeamsWithoutElf(state).length === 1
             ? 'ยกเอลฟ์ตัวนี้ให้แก๊งสุดท้าย'
@@ -168,6 +175,7 @@ function getAuctionStep(state: KrampusGameState): Step {
           `ทุกแก๊งมีเงินประมูล ${ELF_BUDGET} ฿`,
           `เริ่มที่ ${ELF_START_PRICE} ฿ เพิ่มทีละ 10 ฿ จะกระโดดเท่าไหร่ก็ได้`,
           'เงินที่เหลือเก็บไว้เล่นต่อ',
+          'ตัวสุดท้ายไม่ต้องบิด แต่จ่ายเท่าตัวที่แพงสุด รอไปก็ไม่ถูกกว่า',
           'กลอนใต้ชื่อเป็นแค่คำใบ้ อย่าเพิ่งบอกพลังจริง',
         ],
         next: 'สุ่มเอลฟ์ตัวแรก',
@@ -199,8 +207,10 @@ function getMapStep(state: KrampusGameState): Step {
       stress: [
         '3 ด่านแรก เก็บเงินให้ได้มากที่สุด',
         'ด่านสุดท้าย ใช้เงินแลกขั้นบันได ใครรวยได้เริ่มสูงกว่า',
+        'ให้เอลฟ์ของทุกแก๊งกดเคาะประตูบนมือถือ',
       ],
-      next: 'เปิดประตูคฤหาสน์ เข้าแผนที่',
+      waitingFor: TEAM_ORDER.filter((tid) => !getKnocks(state.round, tid)),
+      next: 'เปิดประตูคฤหาสน์ ไปดูแผนที่',
     };
   }
   const nextRoom = ROOM_OF_STAGE.find(([stage]) => !state.clearedStages?.includes(stage));
@@ -292,13 +302,18 @@ function getCinemaStep(state: KrampusGameState): Step {
     ? [
         'ตรงเป๊ะได้ 1,000 ฿',
         `พลาดไม่เกิน 2 ${unit} ได้ 400 ฿`,
-        `พลาด 3 ขึ้นไป เสีย${unit}ละ 100 ฿ มากสุด 1,000 ฿`,
+        `พลาด 3 ขึ้นไป เสีย${unit}ละ 50 ฿ มากสุด 300 ฿ เงินไม่ติดลบ`,
       ]
     : [
         `ตรงเป๊ะได้ 600 ฿ พลาด 1 ${unit} ได้ 300 ฿`,
-        `พลาด 3 ขึ้นไป เสีย${unit}ละ 100 ฿ มากสุด 1,000 ฿`,
+        `พลาด 3 ขึ้นไป เสีย${unit}ละ 50 ฿ มากสุด 300 ฿ เงินไม่ติดลบ`,
         ...(isTrap ? ['โดนกับดักแล้วยังแม่น ได้ 2 เท่า'] : []),
       ];
+  if (phase === 'ANSWERING' || phase === 'QUESTION_PREVIEW' || phase === 'CHOICES_REVEALED') {
+    pay.push(
+      `${isChairs ? 'ไม่มานั่ง' : 'ไม่ตอบ'} ครั้งแรกเสีย 100 ฿ ครั้งที่สอง 500 ฿ ครั้งที่สามขึ้นไป 1,000 ฿`
+    );
+  }
   const isDrawingEvent = phase === 'EVENT_SPIN' || phase === 'EVENT_REVEAL';
   const event = round.chronoEventRevealedOnDisplay || !isDrawingEvent
     ? getChronoBrutalEventMeta(round.chronoActiveEvent)
@@ -338,8 +353,12 @@ function getCinemaStep(state: KrampusGameState): Step {
       };
     case 'PRE_TRAP_WARNING':
       return {
-        now: 'เตือนทุกแก๊งให้ปรึกษากัน กำลังจะได้ปากับดัก',
-        stress: ['มีเวลา 60 วินาที', 'เลือกว่าจะปาใส่ใคร กับจะยกโล่กี่ใบ', ...eventRule],
+        now: isEventFirst
+          ? 'เตือนทุกแก๊งให้ปรึกษากัน กำลังจะได้ปากับดัก'
+          : 'บอกว่าข้อสุดท้ายสลับลำดับ ปาก่อน แล้วค่อยจับฉลากกติกาพิเศษ',
+        stress: [
+          ...(isEventFirst ? [] : ['ปาไปแล้วแก้ไม่ได้ สรุปว่าใครโดนหลังจับฉลาก']),
+          'มีเวลา 60 วินาที', 'เลือกว่าจะปาใส่ใคร กับจะยกโล่กี่ใบ', ...eventRule],
         next: 'เริ่มจับเวลาปากับดัก',
       };
     case 'TRAP_PLACEMENT':
@@ -383,7 +402,7 @@ function getCinemaStep(state: KrampusGameState): Step {
           ? 'หมดเวลา ชวนลุ้นคำตอบ'
           : 'ให้ทุกแก๊งส่งคำตอบในมือถือ',
         stress: isChairs ? pay : [...eventRule, ...pay, BUY_TIME],
-        waitingFor: isChairs ? undefined : notAnswered(state, active),
+        waitingFor: isChairs ? getUnconfirmedChairTeams(state) : notAnswered(state, active),
         next: 'เฉลยคำตอบ',
       };
     }
@@ -513,7 +532,9 @@ function getGallowsStep(state: KrampusGameState): Step {
     case 'PART1_TRIVIA_REVEAL': {
       const right = round.choices?.find((c) => c.isCorrect || round.correctChoices?.includes(c.key));
       return {
-        now: onFloor.length ? `เรียก ${gangs(state, onFloor)} ลงลานประหาร` : 'ทุกแก๊งรอด ปรบมือหน่อย',
+        now: onFloor.length
+          ? `ลุ้นตัวเลือกที่หายไปทีละอัน แล้วเรียก ${gangs(state, onFloor)} ลงลานประหาร`
+          : 'ลุ้นตัวเลือกที่หายไปทีละอัน แล้วปรบมือ ทุกแก๊งรอด',
         stress: onFloor.length ? [] : ['ตอบถูกทุกแก๊ง ได้เพิ่มอีกแก๊งละ 100 ฿'],
         answer: right ? `${right.key} ${right.label}` : undefined,
         next: minigame ? 'เปิดตัวมินิเกม' : afterRound,
@@ -662,7 +683,7 @@ function getPlace(state: KrampusGameState): Pick<McCue, 'stop' | 'place' | 'prog
       if (round.introStep === 'AUCTION') return { stop: 0, place: ELF_AUCTION_LABEL };
       return {
         stop: Math.min(4, 1 + (state.clearedStages?.length ?? 0)),
-        place: round.introStep === 'MANSION' ? 'หน้าคฤหาสน์' : 'แผนที่คฤหาสน์',
+        place: round.introStep === 'MANSION' ? 'หน้าคฤหาสน์' : 'แผนที่ดินแดนครามปุส',
       };
     case 'POLL_MINE': {
       const n =

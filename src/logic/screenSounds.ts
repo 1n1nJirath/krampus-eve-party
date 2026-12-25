@@ -2,6 +2,8 @@ import type { KrampusGameState, RoundConfig, TeamId } from '../types/game';
 import type { PlayOptions, SfxName } from '../utils/sound';
 import { TEAM_ORDER } from '../data/initialData';
 import { shouldShowQuestionOnPlayerScreen } from './adminFlowLogic';
+import { getJourney } from './journey';
+import { DOOR_AJAR_MS, getKnocks, haveAllKnocked, isAtMansionDoor } from './mansionDoor';
 
 export interface ScreenSound extends PlayOptions {
   name: SfxName;
@@ -11,6 +13,12 @@ export interface ScreenSound extends PlayOptions {
 const AFTER_REVEAL_MS = 1700;
 /** Steps are climbed after everybody has heard who was right. */
 const AFTER_RESULT_MS = AFTER_REVEAL_MS + 1900;
+
+/** Every gang has its own fist. */
+const KNOCK_RATES: Record<TeamId, number> = { team1: 1, team2: 1.08, team3: 0.94, team4: 0.88 };
+
+/** Footsteps in the snow while the line is drawn, and what is heard on arrival, by place. */
+const JOURNEY_SOUNDS = ['journey-doors', 'journey-cinema', 'journey-toys', 'journey-gallows'] as const;
 
 export type RoomFlavour = 'doors' | 'cinema' | 'toys' | 'gallows' | 'stairs';
 
@@ -43,9 +51,25 @@ function getGuestSounds(prev: KrampusGameState, next: KrampusGameState): ScreenS
     : [];
 }
 
+const countDiceRolls = ({ lastMan }: RoundConfig) => Object.keys(lastMan?.teamDiceRolls ?? {}).length;
+
+/** What the gangs have sent in so far in a minigame of the killing floor. */
+function countMinigameMoves({ lastMan: lms }: RoundConfig): number {
+  return [
+    lms?.dareVotes,
+    lms?.chalicePicks,
+    lms?.poisonConfirmedTeams,
+    lms?.splitStealPicks,
+    lms?.splitStealPredictions,
+    lms?.deathDiceSpectatorVotes,
+    lms?.amidakuji?.lanePicks,
+    lms?.amidakuji?.teamRungs,
+  ].reduce((sum, moves) => sum + Object.keys(moves ?? {}).length, 0);
+}
+
 /**
  * Sounds for what changed on the big screen between two states. Screens with a show of their own
- * (doors, wheels, dice, money page, countdown) play their sounds themselves.
+ * (doors, wheels, killing floor, money page, countdown) play their sounds themselves.
  */
 export function getScreenSounds(prev: KrampusGameState, next: KrampusGameState): ScreenSound[] {
   const a = prev.round;
@@ -57,7 +81,18 @@ export function getScreenSounds(prev: KrampusGameState, next: KrampusGameState):
       if (b.introStep === 'MANSION') return [{ name: 'mansion-gate' }];
       if (a.gameStage === 'WORLD_MAP') return [{ name: 'mansion-enter' }];
     }
+    const journey = getJourney(a.gameStage, b.gameStage);
+    if (journey) return [{ name: JOURNEY_SOUNDS[journey.to - 1] }];
     if (a.gameStage !== b.gameStage) return [{ name: 'scene' }];
+  }
+  if (isAtMansionDoor(b)) {
+    const gang = TEAM_ORDER.find((tid) => getKnocks(b, tid) > getKnocks(a, tid));
+    if (gang) {
+      const knock: ScreenSound = { name: 'mansion-knock', rate: KNOCK_RATES[gang] };
+      return haveAllKnocked(b) && !haveAllKnocked(a)
+        ? [knock, { name: 'mansion-ajar', delayMs: DOOR_AJAR_MS }]
+        : [knock];
+    }
   }
   if (!a.isIntermission && b.isIntermission) return [{ name: 'bell' }];
 
@@ -89,26 +124,28 @@ export function getScreenSounds(prev: KrampusGameState, next: KrampusGameState):
     // Every gang that locks in sounds a little higher than the last
     sounds.push({ name: 'lock', rate: 1 + (answered - 1) * 0.12 });
   }
-  const countVotes = (round: typeof a) => Object.keys(round.lastMan?.dareVotes ?? {}).length;
-  if (phaseB === 'PART1_MINIGAME' && countVotes(b) > countVotes(a)) {
-    sounds.push({ name: 'lock', rate: 1 + (countVotes(b) - 1) * 0.12 });
+  if (phaseA === 'PART1_MINIGAME' && phaseB === 'PART1_MINIGAME') {
+    if (countDiceRolls(b) > countDiceRolls(a)) sounds.push({ name: 'dice-toss' });
+    else if (countMinigameMoves(b) > countMinigameMoves(a)) {
+      sounds.push({ name: 'lock', rate: 1 + (countMinigameMoves(b) - 1) * 0.12 });
+    }
   }
   if (!a.lastMan?.dareTieBreakerActive && b.lastMan?.dareTieBreakerActive) {
     sounds.push({ name: 'laugh' });
   }
   if (next.buzzerQueue.length > prev.buzzerQueue.length) sounds.push({ name: 'buzzer' });
 
+  // The killing floor plays a show for every answer and every minigame but the ghost ladder
+  const isLadderRevealed =
+    isNewPhase && phaseB === 'PART1_MINIGAME_REVEAL' && b.lastMan?.activeMinigame === 'AMIDAKUJI';
   const hasOwnReveal =
     b.gameStage === 'POLL_MINE' ||
-    b.lastMan?.activeMinigame === 'DEATH_DICE' ||
-    b.lastMan?.activeMinigame === 'DARE_VOTE';
+    (isNewPhase && (phaseB === 'PART1_TRIVIA_REVEAL' || phaseB === 'PART1_MINIGAME_REVEAL') && !isLadderRevealed);
   const isAnswerRevealed = a.status !== 'REVEALED' && b.status === 'REVEALED';
-  const isMinigameRevealed = isNewPhase && phaseB === 'PART1_MINIGAME_REVEAL';
-  const isReveal = (isAnswerRevealed || isMinigameRevealed) && !hasOwnReveal;
+  const isReveal = isAnswerRevealed && !hasOwnReveal && !isLadderRevealed;
   const flavour = getRoomFlavour(b);
-  const isQuestionAnswered = isReveal && !isMinigameRevealed;
-  if (isQuestionAnswered && flavour !== 'doors') sounds.push({ name: `answer-${flavour}` });
-  else if (isReveal) sounds.push({ name: 'reveal' });
+  if (isReveal && flavour !== 'doors') sounds.push({ name: `answer-${flavour}` });
+  if (isLadderRevealed) sounds.push({ name: 'reveal' });
 
   if (a.chronoPhase !== b.chronoPhase && b.chronoPhase === 'GAME2_2_TACTICAL_REVEAL') {
     const kinds = new Set((b.chronoKillFeed ?? []).map((entry) => entry.kind));
@@ -126,8 +163,8 @@ export function getScreenSounds(prev: KrampusGameState, next: KrampusGameState):
 
   // What the gangs own
   // After an answer on the stairs, every step is heard when it is climbed
-  const isStairsAnswer = isQuestionAnswered && flavour === 'stairs';
-  const delayMs = isQuestionAnswered ? AFTER_RESULT_MS : isReveal ? AFTER_REVEAL_MS : 0;
+  const isStairsAnswer = isReveal && flavour === 'stairs';
+  const delayMs = isReveal ? AFTER_RESULT_MS : isLadderRevealed ? AFTER_REVEAL_MS : 0;
   const teamsA = a.lastMan?.teamStates;
   const teamsB = b.lastMan?.teamStates;
   const some = (test: (tid: (typeof TEAM_ORDER)[number]) => boolean) => TEAM_ORDER.some(test);
@@ -135,7 +172,7 @@ export function getScreenSounds(prev: KrampusGameState, next: KrampusGameState):
     teamsA && teamsB && some((tid) => (teamsB[tid]?.hearts ?? 0) < (teamsA[tid]?.hearts ?? 0));
   const climbed =
     teamsA && teamsB && some((tid) => (teamsB[tid]?.step ?? 0) > (teamsA[tid]?.step ?? 0));
-  // The dice and the execution vote show it themselves, after their own suspense
+  // The killing floor shows it itself, after its own suspense
   if (lostHeart && !hasOwnReveal && !isStairsAnswer) {
     sounds.push({ name: 'heart-lost', delayMs });
   }
@@ -143,7 +180,7 @@ export function getScreenSounds(prev: KrampusGameState, next: KrampusGameState):
   const earned = some((tid) => next.teams[tid].coins > prev.teams[tid].coins);
   if (isStairsAnswer) {
     // `StairsCaption` plays the climb
-  } else if (isQuestionAnswered && flavour !== 'doors' && flavour !== 'stairs') {
+  } else if (isReveal && flavour !== 'doors' && flavour !== 'stairs') {
     // Somebody was right, or Krampus laughs at everybody
     sounds.push({ name: `${earned ? 'win' : 'lose'}-${flavour}`, delayMs: AFTER_REVEAL_MS });
   } else if (!judged && !next.showLeaderboardOverlay && !hasOwnReveal) {

@@ -1,3 +1,5 @@
+import { takeCoins } from '../logic/money';
+import { chargeNoAnswer } from '../logic/noAnswer';
 import { ELF_AUCTION_LABEL, FINALE, ROOM4, getRoom3Label, getRoom4Label, getStairsQuestionLabel } from '../logic/stageNames';
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { createClient, RealtimeChannel } from '@supabase/supabase-js';
@@ -101,6 +103,8 @@ import {
 } from '../logic/doorsLogic';
 import {
   applyOfflineChairRewardsToState,
+  confirmChair,
+  getUnconfirmedChairTeams,
   clearSingleChair,
   closeLeaderboardOverlay,
   expireRoundTimerState,
@@ -162,6 +166,15 @@ import {
   ensurePollMineTurnOrder,
 } from '../logic/pollMine';
 import { trackExtraTimeWindow } from '../logic/extraTime';
+import {
+  applyPlannedMinigame,
+  getGmPlan,
+  getPlanMoment,
+  getPlannedEvent,
+  getPlannedRoundPatch,
+  withPlannedWheelStyle,
+} from '../logic/gmPlan';
+import { applyPresetEditToRound, normalizeEditedPreset } from '../logic/presetEdit';
 import {
   drawNextElf,
   finishElfAuction,
@@ -364,7 +377,8 @@ function normalizeGameState(raw: KrampusGameState): KrampusGameState {
       ? raw.serverTimestamp
       : Date.now();
   const activeMode: GameMode = raw.gameMode === 'demo' ? 'demo' : 'live';
-  const modeBank = getQuestionsForMode(activeMode);
+  const modeBank =
+    activeMode === 'live' ? getEditedLiveQuestions() : getQuestionsForMode(activeMode);
   const customG1Map = activeMode === 'live' ? loadCustomGame1Presets() : {};
   const mergedPresets = mergeGame1CustomPresets(modeBank.presets, customG1Map);
   const isSameModeId = (id: string) =>
@@ -479,6 +493,7 @@ export function computeRoundScoring(
   };
   const nextTeams = structuredClone(prev.teams);
   let elfHalfLossTeamId: TeamId | null = null;
+  let noAnswerFines = prev.round.noAnswerFines;
   const r = prev.round;
   let subs = prev.submissions;
   let nextChoices = [...r.choices];
@@ -664,14 +679,14 @@ export function computeRoundScoring(
     }
   } else if (r.inputMode === 'MODE_B_YEAR') {
     if (r.chronoSubRound === 'CHRONO_SUB3_FAST_FINGER') {
-      const normalizedChairs = getNormalizedChairAssignments(r);
-      if (Object.keys(normalizedChairs).length > 0 && !r.offlineChairsAwarded) {
+      const unconfirmed = getUnconfirmedChairTeams(prev);
+      if (unconfirmed.length === 0 && !r.offlineChairsAwarded) {
         const chairRes = applyOfflineChairRewardsToState(prev, Date.now());
         return { nextState: chairRes.nextState, summary: chairRes.summary };
       }
-      if (Object.keys(subs).length === 0) {
+      if (unconfirmed.length > 0 || Object.keys(subs).length === 0) {
         return {
-          summary: ['เปิดเฉลยปีบนจอใหญ่แล้ว — เลือกแก๊งบนเก้าอี้ 1–10 แล้วกดคำนวณคะแนนได้ทันที'],
+          summary: ['เปิดเฉลยบนจอใหญ่แล้ว ยังไม่ได้แจกเงิน ยืนยันเก้าอี้ให้ครบทุกแก๊งก่อน'],
           nextState: {
             ...prev,
             round: {
@@ -687,6 +702,7 @@ export function computeRoundScoring(
       }
     }
     const nextSubs = { ...subs };
+    const charged = { teams: nextTeams, round: { ...r, noAnswerFines: {} } };
     const resolvedYears: Partial<Record<TeamId, number>> = {};
     let maxDiff = 0;
     const activeChronoTeams = getActiveTeamIds(prev.teams);
@@ -711,25 +727,8 @@ export function computeRoundScoring(
         }
       }
       if (year === undefined && shouldAutoTimeoutChrono) {
-        const minY = r.yearMin ?? r.targetYear - 10;
-        const maxY = r.yearMax ?? r.targetYear + 10;
-        const farYear =
-          r.targetYear + 4 <= maxY
-            ? r.targetYear + 4
-            : r.targetYear - 4 >= minY
-            ? r.targetYear - 4
-            : Math.abs(maxY - r.targetYear) >= Math.abs(r.targetYear - minY)
-            ? maxY
-            : minY;
-        year = farYear;
-        nextSubs[tid] = {
-          teamId: tid,
-          value: farYear,
-          submittedAt: Date.now(),
-          elapsedMs: (r.durationSeconds || 30) * 1000,
-          locked: true,
-          isAutoTimeout: true,
-        };
+        const fine = chargeNoAnswer(charged, tid);
+        summary.push(`${nextTeams[tid].name}: ไม่ตอบ เสีย ${fine.toLocaleString()} ฿`);
       }
       if (year === undefined) continue;
       resolvedYears[tid] = year;
@@ -746,11 +745,12 @@ export function computeRoundScoring(
         markElfUsed(nextTeams[tid], 2);
         res = scoreChronoTeam({ ...r, elfHalfLossTeamId }, tid, year, maxDiff);
       }
-      nextTeams[tid].coins += res.delta;
+      if (res.delta < 0) takeCoins(nextTeams[tid], -res.delta);
+      else nextTeams[tid].coins += res.delta;
       const unitLabel = (r.yearMax ?? 2026) < 1000 ? '' : r.yearUnit === 'BE' ? 'พ.ศ.' : 'ค.ศ.';
-      const timeoutTag = nextSubs[tid]?.isAutoTimeout ? ' (หมดเวลา)' : '';
-      summary.push(`${nextTeams[tid].name}: ตอบ ${unitLabel} ${year}${timeoutTag} — ${res.label}`);
+      summary.push(`${nextTeams[tid].name}: ตอบ ${unitLabel} ${year} — ${res.label}`);
     }
+    noAnswerFines = charged.round.noAnswerFines;
     subs = nextSubs;
   } else if (r.inputMode === 'MODE_C_BUZZER') {
     if (prev.buzzerQueue.length > 0) {
@@ -872,6 +872,7 @@ export function computeRoundScoring(
         ...prev.round,
         choices: nextChoices,
         elfHalfLossTeamId,
+        noAnswerFines,
         lastOpenedDoorKey,
         status: 'REVEALED',
         rewardsApplied: true,
@@ -897,6 +898,7 @@ function toCastleFront(prev: KrampusGameState): KrampusGameState {
       ...prev.round,
       gameStage: 'WORLD_MAP',
       introStep: 'MANSION',
+      doorKnocks: undefined,
       status: 'IDLE',
       title: 'บทนำ · คืนคริสต์มาสอีฟ',
       subtitle: 'เด็กดื้อ 4 แก๊ง หลงมาเจอคฤหาสน์กลางหิมะ',
@@ -960,13 +962,14 @@ interface GameContextValue {
     options?: { force?: boolean }
   ) => void;
   clearTeamSubmission: (teamId: TeamId) => void;
+  knockMansionDoor: (teamId: TeamId) => void;
   pressTeamBuzzer: (teamId: TeamId) => void;
 
   // GM Round Actions
   startMansionGame: () => void;
   openMansionHall: () => void;
   loadPreset: (preset: QuestionPreset) => void;
-  saveCustomPreset: (preset: QuestionPreset) => void;
+  updatePreset: (id: string, patch: Partial<QuestionPreset>) => void;
   launchFreestyle: (params: {
     gameStage?: GameStage;
     inputMode: InputMode;
@@ -1029,6 +1032,8 @@ interface GameContextValue {
   setChronoDemoOpen: (open: boolean) => void;
   assignOfflineChair: (chairKey: string, teamId: TeamId | null) => void;
   toggleOfflineChairTeam: (chairIndex: number, teamId: TeamId | null) => void;
+  /** Game 2.3: which chair (from 0) a gang really sits on, or that it is not sitting */
+  confirmGangChair: (teamId: TeamId, chair: number | 'ABSENT') => void;
   clearAllOfflineChairs: () => void;
   calculateAndAwardOfflineChairs: (options?: { allowReaward?: boolean }) => { summary: string[] };
   // Game 3: THE TOY FACTORY CHAOS
@@ -1814,15 +1819,19 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
       if (clientRoleRef.current === 'HOST') {
         const actionId = createActionId(teamId, type, now);
-        const event: PlayerActionEvent = {
-          type,
-          teamId,
-          payload,
-          clientTimestamp: now,
-          actionId,
-          roundId: getCanonicalRoundId(stateRef.current),
-          teamToken: stateRef.current.teamSessionTokens?.[teamId],
-        };
+        const event = withPlannedWheelStyle(
+          {
+            type,
+            teamId,
+            payload,
+            clientTimestamp: now,
+            actionId,
+            roundId: getCanonicalRoundId(stateRef.current),
+            teamToken: stateRef.current.teamSessionTokens?.[teamId],
+          },
+          stateRef.current.round.presetId,
+          getGmPlan()
+        );
         commitState((prev) => {
           const res = applyPlayerAction(prev, event, now);
           return res.status === 'APPLIED' ? res.nextState : prev;
@@ -1924,13 +1933,14 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (clientRoleRef.current !== 'HOST') return;
       const hostNow = getAuthoritativeNow();
       const prev = stateRef.current;
-      const event = sanitizeRemotePlayerEvent(incoming, prev);
-      if (!event) {
+      const sanitized = sanitizeRemotePlayerEvent(incoming, prev);
+      if (!sanitized) {
         if (incoming?.actionId) {
           emitActionRejected(incoming.actionId, incoming.teamId, 'ACTION_REJECTED');
         }
         return;
       }
+      const event = withPlannedWheelStyle(sanitized, prev.round.presetId, getGmPlan());
       const res = applyPlayerAction(prev, event, hostNow);
 
       if (res.status === 'APPLIED') {
@@ -2883,6 +2893,11 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     [commitState]
   );
 
+  const knockMansionDoor = useCallback(
+    (teamId: TeamId) => dispatchPlayerAction('KNOCK_MANSION_DOOR', teamId),
+    [dispatchPlayerAction]
+  );
+
   const pressTeamBuzzer = useCallback(
     (teamId: TeamId) => {
       const isHostCall = clientRoleRef.current === 'HOST';
@@ -2934,19 +2949,23 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     [commitState]
   );
 
-  const saveCustomPreset = useCallback(
-    (preset: QuestionPreset) => {
+  /**
+   * Edits a question in the list. The big screen changes only if that question is on it and has not
+   * been started, so the GM can prepare later questions while a gang is playing.
+   */
+  const updatePreset = useCallback(
+    (id: string, patch: Partial<QuestionPreset>) => {
       commitState((prev) => {
-        const exists = prev.presets.some((p) => p.id === preset.id);
-        const nextPresets = exists
-          ? prev.presets.map((p) => (p.id === preset.id ? preset : p))
-          : [...prev.presets, preset];
+        const preset = prev.presets.find((p) => p.id === id);
+        if (!preset) return prev;
+        const edited = normalizeEditedPreset({ ...preset, ...patch });
+        if (edited.gameStage === 'POLL_MINE' && prev.gameMode !== 'demo') {
+          saveCustomGame1Preset(edited);
+        }
         return {
           ...prev,
-          presets: nextPresets,
-          round: createRoundFromPreset(preset),
-          submissions: {},
-          buzzerQueue: [],
+          presets: prev.presets.map((p) => (p.id === id ? edited : p)),
+          round: applyPresetEditToRound(prev.round, edited),
         };
       });
     },
@@ -3348,8 +3367,17 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
           isContinuingSub2 &&
           (phase === 'GAME2_2_TACTICAL_ALLOCATE' || phase === 'TRAP_PLACEMENT');
 
+        // A new run of game 2 starts counting unanswered questions from zero
+        const isNewRun =
+          prev.round.gameStage !== 'TIMEJINX' &&
+          subRound === 'CHRONO_SUB1_CLASSIC' &&
+          (!targetPreset || targetPreset.id === subGroupPresets[0]?.id);
+        const teams = structuredClone(prev.teams);
+        if (isNewRun) TEAM_ORDER.forEach((tid) => delete teams[tid].noAnswers);
+
         const nextState: KrampusGameState = {
           ...prev,
+          teams,
           showLeaderboardOverlay: false,
           submissions: {},
           buzzerQueue: [],
@@ -3390,6 +3418,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
             offlineChairsAwarded: false,
             elfHalfLossTeamId: null,
             offlineChairsAwardedDelta: {},
+            chairAbsent: undefined,
+            noAnswerFines: undefined,
             isDemoOpen: false,
             questionPreviewOpen: false,
             game23ChoicesRevealed: false,
@@ -3487,6 +3517,30 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     settleChronoWheelSpin,
   ]);
 
+  // What the GM set ahead goes onto each question as it comes up. The GM can still change it live.
+  const planMoment = getPlanMoment(state.round);
+  useEffect(() => {
+    if (!isHost) return;
+    commitState(
+      (prev) => {
+        const patch = getPlannedRoundPatch(prev.round, getGmPlan());
+        return patch ? { ...prev, round: { ...prev.round, ...patch } } : prev;
+      },
+      { skipUndo: true }
+    );
+  }, [isHost, planMoment, commitState]);
+
+  // Question edits outlive a reload and a reset
+  useEffect(() => {
+    if (isHost && stateRef.current.gameMode !== 'demo') saveLiveQuestionEdits(stateRef.current);
+  }, [
+    isHost,
+    state.presets,
+    state.toyFactoryDatasets,
+    state.lastManPart1Questions,
+    state.lastManPart2Questions,
+  ]);
+
   const setChronoForcedGachaEffect = useCallback(
     (effect: ChronoGachaEffectId | 'AUTO' | null) => {
       commitState((prev) => ({
@@ -3535,6 +3589,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         next.round.chronoPhase = 'GAME2_2_EVENT';
         const evId =
           forcedEventId ??
+          getPlannedEvent(next, getGmPlan()) ??
           drawUnusedBrutalEvent(next.round.chronoUsedEvents || [], Math.random(), next);
         applyBrutalPreTacticalEvent(next, evId);
         next.round.chronoEventDrawnAt = Date.now();
@@ -4273,6 +4328,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
             offlineChairsAwarded: false,
             elfHalfLossTeamId: null,
             offlineChairsAwardedDelta: {},
+            chairAbsent: undefined,
+            noAnswerFines: undefined,
             doorZoomPaused: false,
             questionPreviewOpen: false,
             doorRevealMode:
@@ -4657,6 +4714,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         offlineChairsAwarded: false,
         elfHalfLossTeamId: null,
         offlineChairsAwardedDelta: {},
+            chairAbsent: undefined,
+            noAnswerFines: undefined,
         timerStartedAt: null,
         timerEndAt: null,
         timerRemainingMs: prev.round.durationSeconds * 1000,
@@ -5051,6 +5110,13 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     [commitState]
   );
 
+  const confirmGangChair = useCallback(
+    (teamId: TeamId, chair: number | 'ABSENT') => {
+      commitState((prev) => ({ ...prev, round: confirmChair(prev.round, teamId, chair) }));
+    },
+    [commitState]
+  );
+
   const clearAllOfflineChairs = useCallback(() => {
     commitState((prev) => ({
       ...prev,
@@ -5060,6 +5126,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         offlineChairAssignments: {},
         polarityChairs: {},
         chronoFastFingerClaims: {},
+        chairAbsent: undefined,
       },
     }));
   }, [commitState]);
@@ -5131,6 +5198,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         ...prev.round,
         gameStage: 'WORLD_MAP',
         introStep: 'HALL',
+        doorKnocks: undefined,
         status: 'IDLE',
         title: 'บทนำ · ห้องโถงใหญ่',
         subtitle: 'ยินดีต้อนรับสู่คฤหาสน์ของข้า~',
@@ -5341,7 +5409,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         prev.lastManPart1Questions ||
         getQuestionsForMode(prev.gameMode || 'live').lastManPart1Questions;
       const q = p1List[(lms.part1Round - 1) % p1List.length];
-      return applyGame4Part1TriviaReveal(prev, q, now);
+      return applyPlannedMinigame(applyGame4Part1TriviaReveal(prev, q, now), getGmPlan());
     });
   }, [commitState, getAuthoritativeNow]);
 
@@ -5787,12 +5855,17 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const elfCountdownEndsAt = state.elfAuction?.countdownEndsAt ?? null;
   useEffect(() => {
     if (!isHost || elfCountdownEndsAt === null) return;
-    const wait = elfCountdownEndsAt - getAuthoritativeNow();
-    const timer = setTimeout(
-      () =>
-        commitState((prev) => settleElfCountdown(prev, getAuthoritativeNow()), { skipUndo: true }),
-      Math.max(0, wait)
-    );
+    let timer: ReturnType<typeof setTimeout>;
+    const settleWhenOver = () => {
+      const left = elfCountdownEndsAt - getAuthoritativeNow();
+      // A timer can fire early, or the shared clock can shift; settling then would do nothing, for good
+      if (left > 0) {
+        timer = setTimeout(settleWhenOver, left + 20);
+        return;
+      }
+      commitState((prev) => settleElfCountdown(prev, getAuthoritativeNow()), { skipUndo: true });
+    };
+    settleWhenOver();
     return () => clearTimeout(timer);
   }, [isHost, elfCountdownEndsAt, commitState, getAuthoritativeNow]);
 
@@ -6538,7 +6611,9 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const resetAllGameData = useCallback(() => {
     const prev = stateRef.current;
     const activeMode: GameMode = prev.gameMode === 'demo' ? 'demo' : 'live';
-    const bank = getQuestionsForMode(activeMode);
+    // A reset clears what was played, not the questions the GM prepared
+    if (activeMode === 'live') saveLiveQuestionEdits(prev);
+    const bank = activeMode === 'live' ? getEditedLiveQuestions() : getQuestionsForMode('demo');
     const preservedTeams = structuredClone(INITIAL_TEAMS);
     for (const tid of TEAM_ORDER) {
       const prevTeam = prev.teams?.[tid];
@@ -6736,11 +6811,12 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         registerTeam,
         submitTeamAnswer,
         clearTeamSubmission,
+        knockMansionDoor,
         pressTeamBuzzer,
         startMansionGame,
         openMansionHall,
         loadPreset,
-        saveCustomPreset,
+        updatePreset,
         launchFreestyle,
         updateRoundConfig,
         updateChoiceOption,
@@ -6775,6 +6851,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setChronoDemoOpen,
         assignOfflineChair,
         toggleOfflineChairTeam,
+        confirmGangChair,
         clearAllOfflineChairs,
         calculateAndAwardOfflineChairs,
         startToyFactoryGame,

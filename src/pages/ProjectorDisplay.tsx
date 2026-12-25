@@ -26,6 +26,7 @@ import { getPart2QuestionByIndex } from '../logic/game4';
 import { soundFX } from '../utils/sound';
 import { bgmEngine } from '../utils/bgm';
 import { getBgmCue } from '../logic/bgmCues';
+import { getRoundSplitShow, getRoundWineShow } from '../logic/gallowsShow';
 import { useScreenSounds } from '../utils/useScreenSounds';
 import {
   BLACK_MARKET_ITEMS,
@@ -58,6 +59,9 @@ import { MansionIntroHubDisplay } from '../components/MansionIntroHubDisplay';
 import { SafeActionButton } from '../components/SafeActionButton';
 import { PollMineDoorRevealOverlay } from '../components/PollMineDoorRevealOverlay';
 import { useDoorKnock } from '../utils/useDoorKnock';
+import { useGallowsShow } from '../utils/useGallowsShow';
+import { useJourney } from '../utils/useJourney';
+import { JourneyRide } from '../components/display/JourneyRide';
 import { useStairsShow } from '../utils/useStairsShow';
 import { getStairsMusic } from '../logic/stairsShow';
 import { DoorsRoomDisplay } from '../components/display/DoorsRoomDisplay';
@@ -165,11 +169,13 @@ export const ProjectorDisplay: React.FC = () => {
   useScreenSounds(state);
 
   const isDoorKnock = useDoorKnock(round);
+  const isGallowsShow = useGallowsShow(round);
+  const journey = useJourney(state);
   const stairsShow = useStairsShow(round, teams);
   const bgmCue = getBgmCue(
     state,
     showPhaseBriefing,
-    isDoorKnock,
+    isDoorKnock || isGallowsShow,
     stairsShow?.isRunning ? getStairsMusic(stairsShow.frame) : null
   );
   useEffect(() => {
@@ -601,6 +607,7 @@ export const ProjectorDisplay: React.FC = () => {
       style={{ '--display-root-size': zoomCssScale } as React.CSSProperties}
       className="display-4k-stage w-screen h-screen bg-[#2B2238] text-[#FFF6EA] relative overflow-hidden select-none flex items-center justify-center"
     >
+      {journey && <JourneyRide journey={journey} clearedStages={state.clearedStages || []} />}
     <div
       className={`w-full h-full max-w-[177.78vh] max-h-[56.25vw] aspect-video flex flex-col justify-between bg-[#2B2238] text-[#FFF6EA] relative overflow-hidden border-x border-[#4A3D5E]/60 ${
         effectiveDisplayMode === 'tv' ? 'display-overscan-safe' : ''
@@ -1051,6 +1058,7 @@ export const ProjectorDisplay: React.FC = () => {
                   )}
                   {isMinigame && lms.activeMinigame === 'POISONED_WINE' && (
                     <PoisonedWineTable
+                      show={getRoundWineShow(round)}
                       isRevealed={isMinigameRevealed}
                       poisonedChalices={lms.poisonedChalices || []}
                       chalicePicks={lms.chalicePicks || {}}
@@ -1076,7 +1084,7 @@ export const ProjectorDisplay: React.FC = () => {
                     <DareVoteStage {...stageProps} round={round} />
                   )}
                   {isMinigame && lms.activeMinigame === 'SPLIT_OR_STEAL' && (
-                    <SplitOrStealStage {...stageProps} />
+                    <SplitOrStealStage {...stageProps} show={getRoundSplitShow(round)} />
                   )}
                   {lms.phase === 'PART1_GREED_TAX' && <GreedTaxStage lms={lms} teams={teams} />}
                 </GallowsHouse>

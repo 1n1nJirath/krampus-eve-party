@@ -4,6 +4,7 @@ import App from './App';
 import { StageErrorBoundary } from './components/StageErrorBoundary';
 import './index.css';
 import './styles/playRooms.css';
+import './styles/phoneRooms.css';
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

@@ -1,6 +1,7 @@
 import { getTeamSeals } from './deviceLock';
 import {
   ChoiceOption,
+  ChronoGachaEffectId,
   ClientRole,
   CoinTransaction,
   GameMode,
@@ -22,6 +23,7 @@ import {
   hydrateMembersFromWire,
   WireTeamMember,
 } from './rosterLogic';
+import { isMemberAllowed, toDepartmentName } from './memberRules';
 import {
   createInitialLastManState,
   createRoundFromPreset,
@@ -59,6 +61,7 @@ import {
   applyLmsSoulSacrifice,
   applyLmsUseJetpack,
 } from './lastManLogic';
+import { knockMansionDoor } from './mansionDoor';
 import {
   applyToyDatasetSelection,
   applyToyFactoryBlackout,
@@ -77,6 +80,7 @@ const ROUND_SCOPED_ACTIONS = new Set<PlayerActionEvent['type']>([
   'TOY_BLACKOUT',
   'TOY_SABOTEUR_SORT',
   'BUY_EXTRA_TIME',
+  'KNOCK_MANSION_DOOR',
 ]);
 
 /** Single canonical urgency threshold (seconds) shared by red urgency borders & countdown warning ticks. */
@@ -233,9 +237,11 @@ export function sanitizeRemotePlayerEvent(
     force: _force,
     fromDisplay,
     forcedWedgeIndex: _forcedWedgeIndex,
+    forcedEffect: _forcedEffect,
     ...payload
   } = event.payload || {};
   void _force;
+  void _forcedEffect;
   void _forcedWedgeIndex;
 
   if (event.type === 'LMS_MINIGAME_ACTION') {
@@ -436,9 +442,9 @@ export function applyPlayerAction(
         ? (payload.members as TeamMember[]).map((m, idx) => ({
             id: m.id || `${teamId}-m-${idx + 1}`,
             name: String(m.name || '').trim(),
-            dept: String(m.dept || '').trim(),
+            dept: toDepartmentName(m.dept),
             year: String(m.year || '').trim(),
-          })).filter((m) => Boolean(m.name))
+          })).filter((m) => Boolean(m.name) && isMemberAllowed(m, currentTeam.members ?? []))
         : currentTeam.members;
       const incomingRoster =
         incomingMembers && incomingMembers.length > 0
@@ -459,6 +465,12 @@ export function applyPlayerAction(
         next.rosterVersion = (next.rosterVersion || 0) + 1;
       }
       ok = true;
+      break;
+    }
+
+    case 'KNOCK_MANSION_DOOR': {
+      ok = knockMansionDoor(next, teamId);
+      if (!ok) rejectReason = 'ROUND_NOT_ACTIVE';
       break;
     }
 
@@ -525,6 +537,7 @@ export function applyPlayerAction(
         deferSettle: Boolean(payload.deferSettle),
         forcedWedgeIndex:
           typeof payload.forcedWedgeIndex === 'number' ? payload.forcedWedgeIndex : undefined,
+        forcedEffect: payload.forcedEffect as ChronoGachaEffectId | undefined,
       });
       ok = spinRes.ok;
       break;
@@ -839,13 +852,10 @@ function choicesMatchPresetStatic(
 
 function sanitizeChoiceForSync(
   choice: ChoiceOption,
-  isRevealed: boolean,
-  hideRankWhenOpened: boolean = false
+  isRevealed: boolean
 ): ChoiceOption {
-  if (isRevealed) {
-    return choice;
-  }
-  if (choice.isOpened && !hideRankWhenOpened) {
+  // What is behind an opened door is on the big screen already
+  if (isRevealed || choice.isOpened) {
     return choice;
   }
   const { rank: _r, votes: _v, isCorrect: _c, isTrap: _t, ...publicChoice } = choice;
@@ -1122,15 +1132,8 @@ export function stripStaticDataForSync(state: KrampusGameState): CompactSyncStat
     delete compactRound.safeRankMax;
     delete compactRound.targetYear;
 
-    const hideOpenedRankInPollMineQ12 =
-      state.round.gameStage === 'POLL_MINE' &&
-      (state.round.eightDoorsSubRound === 'SUB1_SURVIVAL' ||
-        state.round.eightDoorsSubRound === 'SUB2_SNAKE_DRAFT');
-
     if (compactRound.choices) {
-      compactRound.choices = compactRound.choices.map((c) =>
-        sanitizeChoiceForSync(c, false, hideOpenedRankInPollMineQ12)
-      );
+      compactRound.choices = compactRound.choices.map((c) => sanitizeChoiceForSync(c, false));
     }
 
     if (compactRound.snakeDraftPicks) {
@@ -1263,6 +1266,8 @@ export function stripStaticDataForSync(state: KrampusGameState): CompactSyncStat
       delete compactRound.offlineChairAssignments;
     }
   }
+  if (!compactRound.chairAbsent?.length) delete compactRound.chairAbsent;
+  if (!Object.keys(compactRound.noAnswerFines ?? {}).length) delete compactRound.noAnswerFines;
   if (!compactRound.offlineChairsAwarded) {
     delete compactRound.offlineChairsAwarded;
   }
@@ -1397,6 +1402,7 @@ export function stripStaticDataForSync(state: KrampusGameState): CompactSyncStat
       ...(t.toyFactoryCurse ? { toyFactoryCurse: true } : {}),
       ...(t.elf ? { elf: t.elf } : {}),
       ...(t.elfUsedIn?.length ? { elfUsedIn: t.elfUsedIn } : {}),
+      ...(t.noAnswers ? { noAnswers: t.noAnswers } : {}),
     };
   }
 

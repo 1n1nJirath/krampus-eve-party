@@ -2,7 +2,7 @@ import { ROOM2_PART_NAMES } from '../logic/stageNames';
 import React, { useEffect, useRef, useState } from 'react';
 import { getActiveTeamIds } from '../data/initialData';
 import { RoundConfig, Team, TeamId, TeamSubmission } from '../types/game';
-import { getChronoBrutalEventMeta } from '../logic/chronoLogic';
+import { getChronoBrutalEventMeta, shouldSpinChronoEventBeforeQuestion } from '../logic/chronoLogic';
 import { computeSecondsLeft } from '../logic/syncLogic';
 import { KRAMPUS_SPRITES, resolveKrampusWithUrgency } from '../utils/krampusSprites';
 import { soundFX } from '../utils/sound';
@@ -120,6 +120,7 @@ export const Game22PreThrowDisplay: React.FC<{
   teams: Record<TeamId, Team>;
 }> = ({ round, teams }) => {
   const activeEvent = getChronoBrutalEventMeta(round.chronoActiveEvent);
+  const isEventLast = !shouldSpinChronoEventBeforeQuestion(round);
   return (
     <CinemaHouse>
       <Marquee label={ROOM2_PART_NAMES.CHRONO_SUB2_TRAP}>
@@ -127,12 +128,34 @@ export const Game22PreThrowDisplay: React.FC<{
         {activeEvent && <span>{activeEvent.ruleSummary}</span>}
       </Marquee>
       <FilmScreen>
-        <h1>เล็งไว้หรือยัง ว่าจะปาใส่ใคร?</h1>
-        <p>
-          จะปาหรือจะยกโล่ ตกลงกันให้ดี เวลามีไม่มากนะ
-          <br />
-          เดี๋ยวข้าให้สัญญาณ แล้วกดบนมือถือได้เลย
-        </p>
+        {isEventLast ? (
+          <>
+            <h1>ข้อสุดท้าย ข้าสลับลำดับ!</h1>
+            <ol className="cn-order">
+              <li>
+                <strong>ปากับดัก</strong>
+                <span>เลือกให้ดี ยังไม่รู้กติกาพิเศษนะ</span>
+              </li>
+              <li>
+                <strong>จับฉลาก</strong>
+                <span>กติกาพิเศษเพิ่งโผล่ แก้อะไรไม่ได้แล้ว</span>
+              </li>
+              <li>
+                <strong>สรุปผล</strong>
+                <span>มาดูกันว่าใครโดนไปเท่าไหร่</span>
+              </li>
+            </ol>
+          </>
+        ) : (
+          <>
+            <h1>เล็งไว้หรือยัง ว่าจะปาใส่ใคร?</h1>
+            <p>
+              จะปาหรือจะยกโล่ ตกลงกันให้ดี เวลามีไม่มากนะ
+              <br />
+              เดี๋ยวข้าให้สัญญาณ แล้วกดบนมือถือได้เลย
+            </p>
+          </>
+        )}
       </FilmScreen>
       <CinemaHost src={KRAMPUS_SPRITES.hourglass} speech="เดี๋ยวได้ปากันแล้ว~" />
       <FrontRow teams={teams} isLit={() => true} />
