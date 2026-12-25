@@ -682,6 +682,7 @@ export function enterGame4AutoMinigame(
   lms.splitStealPredictions = {};
   lms.splitStealOutcome = null;
   lms.dareVotes = {};
+  lms.dareGifts = [];
   lms.dareTieBreakerActive = false;
   lms.dareTieBreakResults = {};
   lms.activeDareWheelSliceId = null;

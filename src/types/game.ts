@@ -313,6 +313,13 @@ export interface StairsPranks {
   show: StairsShowExtras | null;
 }
 
+export interface DareGift {
+  id: number;
+  from: TeamId;
+  to: TeamId;
+  amount: number;
+}
+
 export interface LastManStandingState {
   phase: LastManPhase;
   part1Round: number; // 1..4
@@ -336,6 +343,8 @@ export interface LastManStandingState {
   chalicePicks: Partial<Record<TeamId, number>>;
   splitStealPicks: Partial<Record<TeamId, 'SPLIT' | 'STEAL'>>;
   dareVotes: Partial<Record<TeamId, 'SPARE' | 'EXECUTE'>>;
+  /** Money that a gang under the blade handed to others while they vote, oldest first. */
+  dareGifts?: DareGift[];
   krampusDiceRoll: number | null;
   teamDiceRolls: Partial<Record<TeamId, number>>;
   greedTaxReport: Array<{
@@ -779,6 +788,8 @@ export interface RoundConfig {
   /** The page with every team's elf power for this game is up */
   elfIntro?: boolean;
   /** What an elf whispers to its own team; `removedKey` is a choice it crossed out */
+  /** When the big screen began to tell the result that is on it now. */
+  showStart?: { key: string; at: number } | null;
   elfHint?: { teamId: TeamId; text: string; removedKey?: string } | null;
   yearPenaltyPerDiff: number; // Coins lost per 1 year off (e.g. 50 or 150)
   yearFastestBonus: number;   // Bonus coins for closest/fastest

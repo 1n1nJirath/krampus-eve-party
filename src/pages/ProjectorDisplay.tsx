@@ -89,10 +89,8 @@ import { DeathDiceRitualStage } from '../components/DeathDiceRitualStage';
 import { PictureOnWall } from '../components/display/HauntedFrame';
 import { GallowsHouse } from '../components/display/gallowsArt';
 import { GallowsIntro, GallowsTriviaStage } from '../components/display/GallowsTriviaStage';
-import {
-    GreedTaxStage,
-  SplitOrStealStage,
-} from '../components/display/GallowsVerdicts';
+import { GreedTaxStage } from '../components/display/GreedTaxStage';
+import { SplitOrStealStage } from '../components/display/GallowsVerdicts';
 import { DareVoteStage } from '../components/display/DareVoteStage';
 import { FinaleStage } from '../components/display/NaughtyLedger';
 import { MoneyRace } from '../components/display/MoneyRace';
@@ -1062,7 +1060,7 @@ export const ProjectorDisplay: React.FC = () => {
                   {isMinigame && lms.activeMinigame === 'SPLIT_OR_STEAL' && (
                     <SplitOrStealStage {...stageProps} show={getRoundSplitShow(round)} />
                   )}
-                  {lms.phase === 'PART1_GREED_TAX' && <GreedTaxStage lms={lms} teams={teams} />}
+                  {lms.phase === 'PART1_GREED_TAX' && <GreedTaxStage round={round} teams={teams} />}
                 </GallowsHouse>
 
                 {lms.phase === 'PART1_MINIGAME_POSTER' && lms.activeMinigame && (

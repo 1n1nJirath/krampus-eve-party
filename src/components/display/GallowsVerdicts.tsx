@@ -160,38 +160,3 @@ const PotCoins: React.FC<{ catchers: number[] }> = ({ catchers }) => (
     ))}
   </span>
 );
-
-export const GreedTaxStage: React.FC<Omit<StageProps, 'activeTeams'>> = ({ lms, teams }) => (
-  <div className="gl-intro">
-    <img src={KRAMPUS_SPRITES.gold} alt="" />
-    <div className="gl-notice gl-tax">
-      <h1>ภาษีคนงก</h1>
-      <p>
-        ใครมีเงินเกิน 2,000 ฿
-        <br />
-        ส่วนที่เกิน ข้าขอครึ่งนึงนะ~
-      </p>
-      {lms.greedTaxReport.length === 0 ? (
-        <p>
-          <em>ไม่มีใครเกินเลยเหรอ... รอดไปทุกแก๊ง</em>
-        </p>
-      ) : (
-        <ul>
-          {lms.greedTaxReport.map((r) => (
-            <li key={r.teamId}>
-              <img src={getTeamCharSrc(teams[r.teamId], r.teamId)} alt="" />
-              <span>{getDisplayTeamLabel(teams[r.teamId])}</span>
-              <div>
-                <strong>สุทธิ {r.after.toLocaleString()} ฿</strong>
-                <small>
-                  หักไป {(r.before - r.after).toLocaleString()} ฿
-                  {r.elfHelped && ' เอลฟ์ออมสินช่วยจ่าย'}
-                </small>
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  </div>
-);

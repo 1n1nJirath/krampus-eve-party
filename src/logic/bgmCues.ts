@@ -111,6 +111,8 @@ function getMomentTrack(round: RoundConfig, isSecret: boolean): BgmTrack | null 
           return 'minigame-draw';
         case 'PART1_MINIGAME_REVEAL':
           return lms.activeMinigame ? `${MINIGAMES[lms.activeMinigame]}-show` : null;
+        case 'PART1_GREED_TAX':
+          return isSecret ? 'split-show' : 'gallows-result';
         case 'PART2_INTRO':
         case 'PART2_STAIRCASE_PREVIEW':
           return 'stairs-intro';

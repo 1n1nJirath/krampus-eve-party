@@ -143,7 +143,11 @@ export function getScreenSounds(prev: KrampusGameState, next: KrampusGameState):
   const hasOwnReveal =
     b.gameStage === 'POLL_MINE' ||
     getCinemaShow(b) !== null ||
-    (isNewPhase && (phaseB === 'PART1_TRIVIA_REVEAL' || phaseB === 'PART1_MINIGAME_REVEAL') && !isLadderRevealed);
+    (isNewPhase &&
+      (phaseB === 'PART1_TRIVIA_REVEAL' ||
+        phaseB === 'PART1_MINIGAME_REVEAL' ||
+        phaseB === 'PART1_GREED_TAX') &&
+      !isLadderRevealed);
   const isAnswerRevealed = a.status !== 'REVEALED' && b.status === 'REVEALED';
   const isReveal = isAnswerRevealed && !hasOwnReveal && !isLadderRevealed;
   const flavour = getRoomFlavour(b);
@@ -180,13 +184,15 @@ export function getScreenSounds(prev: KrampusGameState, next: KrampusGameState):
     sounds.push({ name: 'heart-lost', delayMs });
   }
   if (climbed && !isStairsAnswer) sounds.push({ name: 'climb', delayMs });
+  // The coins that fly over the scales have sounds of their own
+  const isGift = (b.lastMan?.dareGifts?.length ?? 0) > (a.lastMan?.dareGifts?.length ?? 0);
   const earned = some((tid) => next.teams[tid].coins > prev.teams[tid].coins);
   if (isStairsAnswer) {
     // `StairsCaption` plays the climb
   } else if (isReveal && flavour !== 'doors' && flavour !== 'stairs') {
     // Somebody was right, or Krampus laughs at everybody
     sounds.push({ name: `${earned ? 'win' : 'lose'}-${flavour}`, delayMs: AFTER_REVEAL_MS });
-  } else if (!judged && !next.showLeaderboardOverlay && !hasOwnReveal) {
+  } else if (!judged && !next.showLeaderboardOverlay && !hasOwnReveal && !isGift) {
     if (earned) {
       sounds.push({ name: 'coin-up', delayMs });
     } else if (some((tid) => next.teams[tid].coins < prev.teams[tid].coins)) {

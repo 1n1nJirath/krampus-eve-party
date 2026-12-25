@@ -30,6 +30,7 @@ import {
 import { ELF_POWERS, getElfGame } from './elfPowers';
 import { EXTRA_TIME_PRICE, getExtraTimeRunningTeam } from './extraTime';
 import { getGame2SubRoundPhases, resolveCurrentGame2Phase } from './game2Phases';
+import { sumDareGifts } from './dareGifts';
 import { GREED_TAX_AFTER_ROUND } from './lastManLogic';
 import { AUTO_PICK_THINGS } from './autoPick';
 import { getCinemaShow, type CinemaTrick } from './cinemaShow';
@@ -116,7 +117,7 @@ export const MC_MINIGAMES: Record<LastManMinigameId, { name: string; play: strin
   },
   DARE_VOTE: {
     name: 'โหวตประหาร',
-    play: 'แก๊งที่ไม่ได้ลงลานโหวตในมือถือ ว่าจะไว้ชีวิตหรือประหาร',
+    play: 'แก๊งที่ไม่ได้ลงลานโหวตในมือถือ ว่าจะไว้ชีวิตหรือประหาร แก๊งที่โดนโอนเงินให้แก๊งอื่นได้ ให้เจรจากันเอง',
   },
 };
 
@@ -696,7 +697,13 @@ function getGallowsStep(state: KrampusGameState): Step {
       }
       return {
         now: minigame?.play ?? 'ให้ทุกแก๊งเล่นในมือถือ',
-        stress: [`อยู่บนลาน ${gangs(state, onFloor)}`, 'แพ้เสียหัวใจ 1 ดวง'],
+        stress: [
+          `อยู่บนลาน ${gangs(state, onFloor)}`,
+          'แพ้เสียหัวใจ 1 ดวง',
+          ...sumDareGifts(lms.dareGifts).map(
+            (g) => `${gang(state, g.from)} โอนให้ ${gang(state, g.to)} แล้ว ${g.amount.toLocaleString()} ฿`
+          ),
+        ],
         next: lms.activeMinigame === 'DEATH_DICE' ? 'ครามปุสทอยเต๋า' : 'เฉลยผลมินิเกม',
       };
     case 'PART1_MINIGAME_REVEAL':
@@ -710,7 +717,7 @@ function getGallowsStep(state: KrampusGameState): Step {
       };
     case 'PART1_GREED_TAX':
       return {
-        now: 'ครามปุสมาเก็บภาษีคนงก แซวแก๊งที่ตุนเงินไว้เยอะ',
+        now: 'จบ 5 รอบแล้ว ครามปุสเดินเก็บภาษีคนงกทีละแก๊ง คนรวยสุดโดนท้ายสุด',
         stress: [
           'แก๊งที่มีเกิน 2,000 ฿ เสียครึ่งนึงของส่วนที่เกิน',
           ...(lms.greedTaxReport.length

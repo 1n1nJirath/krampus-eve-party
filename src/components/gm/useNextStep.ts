@@ -479,12 +479,13 @@ export function useNextStep(report: (lines: string[]) => void): NextStep {
 
     if (isGallowsShow) {
       const at = lms.phase === 'PART1_TRIVIA_REVEAL' ? 1 : 5;
-      return { path, at, label: 'รอดูผลบนจอใหญ่ก่อน', disabled: true, run: () => {} };
+      const isTax = lms.phase === 'PART1_GREED_TAX';
+      return { path, at, label: isTax ? 'รอครามปุสเก็บภาษีให้ครบก่อน' : 'รอดูผลบนจอใหญ่ก่อน', disabled: true, run: () => {} };
     }
 
     const goOn = (at: number): NextStep => {
       if (lms.part1Round === GREED_TAX_AFTER_ROUND && lms.phase !== 'PART1_GREED_TAX') {
-        return { path, at, label: 'เก็บภาษีคนรวย', run: game.collectLastManGreedTax };
+        return { path, at, label: 'เก็บภาษีคนงก', run: game.collectLastManGreedTax };
       }
       return lms.part1Round < 5
         ? { path, at, label: `ไปรอบ ${lms.part1Round + 1}`, run: game.advanceFromLastManMinigame }

@@ -99,13 +99,13 @@ describe('MC prompter cues', () => {
     expect(textOf(inGame4('PART1_MINIGAME_POSTER', extra))).toContain(name);
   });
 
-  it('announces the rich tax after round 2, and what each gang pays', () => {
-    expect(getMcCue(inGame4('PART1_MINIGAME_REVEAL', { part1Round: 2 })).next).toContain('ภาษี');
+  it('announces the rich tax after the last round, and what each gang pays', () => {
+    expect(getMcCue(inGame4('PART1_MINIGAME_REVEAL', { part1Round: 5 })).next).toContain('ภาษี');
     expect(getMcCue(inGame4('PART1_MINIGAME_REVEAL', { part1Round: 3 })).next).not.toContain('ภาษี');
     const greedTaxReport = [{ teamId: 'team1', before: 3000, after: 2000, lost: 1000 }];
-    const cue = getMcCue(inGame4('PART1_GREED_TAX', { part1Round: 2, greedTaxReport }));
+    const cue = getMcCue(inGame4('PART1_GREED_TAX', { part1Round: 5, greedTaxReport }));
     expect(cue.stress.join()).toContain('1,000 ฿');
-    expect(cue.next).toContain('รอบที่ 3');
+    expect(cue.next).toContain('ขึ้นบันได');
   });
 
   it('never carries the answer before the reveal', () => {

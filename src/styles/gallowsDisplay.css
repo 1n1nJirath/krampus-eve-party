@@ -118,19 +118,13 @@
 .gl-floor .is-safe .gl-status { color: var(--light-green); }
 .gl-floor .is-caught .gl-status { color: var(--light-red); }
 
-/* ---------- Intro and tax ---------- */
+/* ---------- Intro ---------- */
 .gl-intro { position: absolute; inset: calc(var(--u) * 8) calc(var(--u) * 6) calc(var(--u) * 4); display: flex; align-items: center; justify-content: center; gap: calc(var(--u) * 4); }
 .gl-intro > img { height: calc(var(--u) * 36); object-fit: contain; filter: drop-shadow(0 calc(var(--u) * 0.6) calc(var(--u) * 1) #000); }
 .gl-intro .gl-notice { flex: 1; padding: calc(var(--u) * 4) calc(var(--u) * 3); text-align: center; }
 .gl-intro h1 { font-size: calc(var(--u) * 4.7); line-height: 1.35; white-space: nowrap; color: #8d0f17; }
 .gl-intro p { margin-top: calc(var(--u) * 1.6); font-size: calc(var(--u) * 3); line-height: 1.45; }
 .gl-intro em { color: #8d0f17; }
-.gl-tax ul { margin-top: calc(var(--u) * 1.6); display: grid; gap: calc(var(--u) * 0.8); }
-.gl-tax li { display: flex; align-items: center; gap: calc(var(--u) * 1.4); padding: calc(var(--u) * 0.3) calc(var(--u) * 1); text-align: left; font-size: calc(var(--u) * 2.4); border-top: calc(var(--u) * 0.15) dashed #8a765a; }
-.gl-tax li img { width: calc(var(--u) * 4); height: calc(var(--u) * 5); object-fit: contain; }
-.gl-tax li div { margin-left: auto; text-align: right; white-space: nowrap; }
-.gl-tax li strong { display: block; font-size: calc(var(--u) * 2.7); line-height: 1.3; }
-.gl-tax li small { font-size: calc(var(--u) * 1.8); line-height: 1.3; color: var(--red); }
 
 /* ---------- Shared by the minigames ---------- */
 .gl-bottom-line { position: absolute; left: 50%; bottom: calc(var(--u) * 1.6); padding: calc(var(--u) * 0.4) calc(var(--u) * 2.4); font-size: calc(var(--u) * 2.6); line-height: 1.4; white-space: nowrap; background: #120e0d; border: calc(var(--u) * 0.25) solid var(--iron-edge); transform: translateX(-50%); }

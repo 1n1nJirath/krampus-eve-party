@@ -9,6 +9,7 @@ import { TEAM_ORDER } from '../data/initialData';
 import { getDisplayTeamLabel } from '../logic/adminFlowLogic';
 import { AmidakujiState, Team, TeamId } from '../types/game';
 import { getTeamCharSrc } from '../utils/teamCharacter';
+import { LADDER_WALK_MS } from '../logic/gallowsShow';
 import { ELF_SAVED_HEART, MinigameHeader } from './display/gallowsArt';
 import { CandleIcon, CrownIcon, SkullIcon } from './display/gallowsIcons';
 
@@ -48,7 +49,6 @@ const OUTCOME_META = {
   },
 } as const;
 
-const REVEAL_DURATION_MS = 3200;
 const LANES = [1, 2, 3, 4, 5, 6];
 /** The board is drawn 88 x 25 units, so lines keep the same thickness both ways. */
 const BOARD_W = 88;
@@ -101,7 +101,7 @@ export const AmidakujiBoard: React.FC<AmidakujiBoardProps> = ({
     const start = performance.now();
     const step = (now: number) => {
       const elapsed = now - start;
-      const p = Math.min(1, elapsed / REVEAL_DURATION_MS);
+      const p = Math.min(1, elapsed / LADDER_WALK_MS);
       setTraceProgress(p);
       if (p < 1) {
         rafId = window.requestAnimationFrame(step);

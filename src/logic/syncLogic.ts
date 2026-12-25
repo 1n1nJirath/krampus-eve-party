@@ -1038,6 +1038,7 @@ export function stripStaticDataForSync(state: KrampusGameState): CompactSyncStat
             ...(lms.dareVotes && Object.keys(lms.dareVotes).length
               ? { dareVotes: lms.dareVotes }
               : {}),
+            ...(lms.dareGifts?.length ? { dareGifts: lms.dareGifts } : {}),
             ...(lms.krampusDiceRoll !== null && lms.krampusDiceRoll !== undefined
               ? { krampusDiceRoll: lms.krampusDiceRoll }
               : {}),
@@ -1807,6 +1808,7 @@ export function rehydrateStateFromLocal(
                 chalicePicks: inLms.chalicePicks || {},
                 splitStealPicks: inLms.splitStealPicks || {},
                 dareVotes: inLms.dareVotes || {},
+                dareGifts: inLms.dareGifts || [],
                 krampusDiceRoll: inLms.krampusDiceRoll ?? null,
                 teamDiceRolls: inLms.teamDiceRolls || {},
                 usedMinigames: inLms.usedMinigames || [],

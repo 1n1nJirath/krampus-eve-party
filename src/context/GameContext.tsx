@@ -167,6 +167,8 @@ import {
   ensurePollMineTurnOrder,
 } from '../logic/pollMine';
 import { trackExtraTimeWindow } from '../logic/extraTime';
+import { trackShowStart } from '../logic/showStart';
+import { setServerClock } from '../utils/serverClock';
 import {
   applyPlannedMinigame,
   getGmPlan,
@@ -1116,6 +1118,7 @@ interface GameContextValue {
         | 'SPLIT_STEAL'
         | 'SPLIT_STEAL_PREDICT'
         | 'DARE_VOTE'
+        | 'DARE_GIFT'
         | 'DARE_TIE_SPIN'
         | 'DEATH_DICE'
         | 'DEATH_DICE_VOTE'
@@ -1133,6 +1136,8 @@ interface GameContextValue {
       lane?: number;
       row?: number;
       gap?: number;
+      toTeamId?: TeamId;
+      amount?: number;
     }
   ) => void;
   lmsUseJetpack: (teamId: TeamId) => void;
@@ -1358,6 +1363,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
     return Date.now() + clockOffsetRef.current;
   }, []);
+  useEffect(() => setServerClock(getAuthoritativeNow), [getAuthoritativeNow]);
 
   // Synchronous action locks to drop duplicate/rapid clicks before React re-renders
   const actionLocksRef = useRef<Map<string, number>>(new Map());
@@ -1687,16 +1693,17 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const prev = stateRef.current;
       const rawNext = updater(prev);
       if (!rawNext || rawNext === prev) return;
-      const next = trackMapStop(
+      const now = getAuthoritativeNow();
+      const next = trackShowStart(
         prev,
-        trackElfPowers(
+        trackMapStop(
           prev,
-          trackExtraTimeWindow(
+          trackElfPowers(
             prev,
-            ensurePollMineTurnOrder(sanitizeGameState(rawNext)),
-            getAuthoritativeNow()
+            trackExtraTimeWindow(prev, ensurePollMineTurnOrder(sanitizeGameState(rawNext)), now)
           )
-        )
+        ),
+        now
       );
       if (!options?.skipUndo) markPlayed();
       // A burst of +/- clicks on money, torches, hearts or steps is one undo step of its own
@@ -5359,6 +5366,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         lms.chalicePicks = {};
         lms.splitStealPicks = {};
         lms.dareVotes = {};
+        lms.dareGifts = [];
         lms.dareTieBreakerActive = false;
         lms.dareTieBreakResults = {};
         lms.krampusDiceRoll = null;
@@ -5431,6 +5439,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         lms.chalicePicks = {};
         lms.splitStealPicks = {};
         lms.dareVotes = {};
+        lms.dareGifts = [];
         lms.dareTieBreakerActive = false;
         lms.dareTieBreakResults = {};
         lms.krampusDiceRoll = null;
@@ -5986,6 +5995,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
           | 'SPLIT_STEAL'
           | 'SPLIT_STEAL_PREDICT'
           | 'DARE_VOTE'
+          | 'DARE_GIFT'
           | 'DARE_TIE_SPIN'
           | 'DEATH_DICE'
           | 'DEATH_DICE_VOTE'
@@ -6003,6 +6013,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         lane?: number;
         row?: number;
         gap?: number;
+        toTeamId?: TeamId;
+        amount?: number;
       }
     ) => {
       // The Host may correct a pick that is already locked, or fill one in after time runs out.

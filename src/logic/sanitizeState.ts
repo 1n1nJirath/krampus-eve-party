@@ -132,6 +132,7 @@ function sanitizeLastManState(
       rawLms.chalicePicks && typeof rawLms.chalicePicks === 'object' ? { ...rawLms.chalicePicks } : {},
     splitStealPicks:
       rawLms.splitStealPicks && typeof rawLms.splitStealPicks === 'object' ? { ...rawLms.splitStealPicks } : {},
+    dareGifts: Array.isArray(rawLms.dareGifts) ? rawLms.dareGifts : [],
     dareVotes:
       rawLms.dareVotes && typeof rawLms.dareVotes === 'object' ? { ...rawLms.dareVotes } : {},
     krampusDiceRoll: rawLms.krampusDiceRoll ?? null,

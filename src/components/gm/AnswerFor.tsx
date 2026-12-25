@@ -10,6 +10,7 @@ import {
   getCombinedAmidakujiRungs,
 } from '../../logic/amidakuji';
 import { getPart2EligibleIndices, getPart2Statements, isTeamTwoChoiceRestricted } from '../../logic/game4';
+import { canGiveDareMoney } from '../../logic/dareGifts';
 import { getKnocks } from '../../logic/mansionDoor';
 import { canBetOnDoor, canDoubleDoor, getCurseTargets } from '../../logic/doorPranks';
 import { ELVES } from '../../logic/elfAuction';
@@ -39,6 +40,44 @@ interface Props {
 const Hint: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <p className="gm-muted gm-small">{children}</p>
 );
+
+/** The execution vote: money from the gang under the blade to another one. */
+const GiveMoney: React.FC<Props> = ({ tid }) => {
+  const { state, lmsMinigameAction } = useGame();
+  const { teams } = state;
+  const [text, setText] = useState('');
+  const amount = Number(text);
+  const isOk = Number.isInteger(amount) && amount >= 1 && amount <= teams[tid].coins;
+  return (
+    <div className="gm-stack">
+      <Hint>โอนเงินให้แก๊งอื่น มีอยู่ {teams[tid].coins.toLocaleString()} ฿</Hint>
+      <input
+        className="gm-input"
+        inputMode="numeric"
+        placeholder="จำนวนเงิน"
+        aria-label="จำนวนเงินที่จะโอน"
+        value={text}
+        onChange={(e) => setText(e.target.value.replace(/\D/g, ''))}
+      />
+      <div className="gm-row">
+        {getActiveTeamIds(teams)
+          .filter((to) => to !== tid)
+          .map((to) => (
+            <Btn
+              key={to}
+              disabled={!isOk}
+              onClick={() => {
+                lmsMinigameAction(tid, { subType: 'DARE_GIFT', toTeamId: to, amount });
+                setText('');
+              }}
+            >
+              โอนให้ {getDisplayTeamLabel(teams[to])}
+            </Btn>
+          ))}
+      </div>
+    </div>
+  );
+};
 
 /** Everything a gang could see or press on its own phone right now, for when the phone fails. */
 export const AnswerFor: React.FC<Props> = ({ tid }) => {
@@ -583,7 +622,13 @@ const Minigame: React.FC<Props> = ({ tid }) => {
       );
     }
     case 'DARE_VOTE':
-      if (isOnFloor) return <Hint>อยู่บนลานประหาร รอแก๊งอื่นโหวต</Hint>;
+      if (isOnFloor) {
+        return canGiveDareMoney(lms, tid) ? (
+          <GiveMoney tid={tid} />
+        ) : (
+          <Hint>อยู่บนลานประหาร รอแก๊งอื่นโหวต</Hint>
+        );
+      }
       return (
         <div className="gm-row">
           {(['SPARE', 'EXECUTE'] as const).map((vote) => (
