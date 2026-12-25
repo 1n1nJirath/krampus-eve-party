@@ -1,6 +1,12 @@
 import React from 'react';
-import type { Team, TeamId } from '../../types/game';
-import { AMIDAKUJI_GAPS, AMIDAKUJI_LANES, AMIDAKUJI_SPECTATOR_COLS } from '../../logic/amidakuji';
+import type { AmidakujiState, Team, TeamId } from '../../types/game';
+import { getDisplayTeamLabel } from '../../logic/adminFlowLogic';
+import {
+  AMIDAKUJI_GAPS,
+  AMIDAKUJI_LANES,
+  AMIDAKUJI_SPECTATOR_COLS,
+  getRopeOwner,
+} from '../../logic/amidakuji';
 import { KRAMPUS_SPRITES } from '../../utils/krampusSprites';
 import { getTeamCharSrc } from '../../utils/teamCharacter';
 import { GothicWineChalice } from '../GothicWineChalice';
@@ -45,28 +51,36 @@ export const LadderLesson: React.FC = () => (
   </figure>
 );
 
-/** Which rope to start on. */
+/** Which rope to start on. A rope that another gang holds shows who has it. */
 export const RopePicker: React.FC<{
   picked?: number;
-  team: Team;
+  lanePicks: AmidakujiState['lanePicks'];
+  teams: Record<TeamId, Team>;
   teamId: TeamId;
   isLocked: boolean;
   onPick: (lane: number) => void;
-}> = ({ picked, team, teamId, isLocked, onPick }) => (
+}> = ({ picked, lanePicks, teams, teamId, isLocked, onPick }) => (
   <div className="lp-lanes">
-    {LANES.map((lane) => (
-      <button
-        key={lane}
-        type="button"
-        disabled={isLocked}
-        aria-pressed={picked === lane}
-        aria-label={`เส้น ${lane}`}
-        onClick={() => onPick(lane)}
-      >
-        <b>{lane}</b>
-        {picked === lane && <img src={getTeamCharSrc(team, teamId)} alt="" />}
-      </button>
-    ))}
+    {LANES.map((lane) => {
+      const owner = getRopeOwner(lanePicks, lane);
+      const isTaken = owner !== undefined && owner !== teamId;
+      const shown = isTaken ? owner : picked === lane ? teamId : null;
+      return (
+        <button
+          key={lane}
+          type="button"
+          disabled={isLocked || isTaken}
+          aria-pressed={picked === lane}
+          aria-label={isTaken ? `เส้น ${lane} ${getDisplayTeamLabel(teams[owner])} เอาไปแล้ว` : `เส้น ${lane}`}
+          className={isTaken ? 'is-taken' : undefined}
+          onClick={() => onPick(lane)}
+        >
+          <b>{lane}</b>
+          {shown && <img src={getTeamCharSrc(teams[shown], shown)} alt="" />}
+          {isTaken && <small>โดนชิงแล้ว</small>}
+        </button>
+      );
+    })}
   </div>
 );
 

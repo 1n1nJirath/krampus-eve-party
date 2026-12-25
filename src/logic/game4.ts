@@ -19,6 +19,7 @@ import {
   canPlaceAmidakujiRung,
   generateAmidakujiState,
   getCombinedAmidakujiRungs,
+  getRopeOwner,
   traceAmidakujiPath,
 } from './amidakuji';
 import { cloneGameState } from './lobbyLogic';
@@ -823,19 +824,18 @@ export function resolveGame4Minigame(
     });
   } else if (mg === 'AMIDAKUJI' && lms.amidakuji) {
     const allRungs = getCombinedAmidakujiRungs(lms.amidakuji.rungs, lms.amidakuji.teamRungs);
-    const used = new Set(
-      Object.values(lms.amidakuji.lanePicks || {}).filter((n): n is number => typeof n === 'number')
-    );
     kfTeams.forEach((tid) => {
       let lane = lms.amidakuji!.lanePicks?.[tid];
       if (!lane) {
-        const executeLanes = Array.from({ length: AMIDAKUJI_LANES }, (_, i) => i + 1).filter(
+        // Krampus picks for it: a rope to a skull if one is left, but never one that another gang holds
+        const freeLanes = Array.from({ length: AMIDAKUJI_LANES }, (_, i) => i + 1).filter(
+          (l) => !getRopeOwner(lms.amidakuji!.lanePicks, l)
+        );
+        const executeLanes = freeLanes.filter(
           (l) => traceAmidakujiPath(l, allRungs, lms.amidakuji!.outcomes, lms.amidakuji!.holes).outcome === 'EXECUTE'
         );
-        const unusedExec = executeLanes.filter((l) => !used.has(l));
-        const pool = unusedExec.length > 0 ? unusedExec : executeLanes.length > 0 ? executeLanes : [1];
+        const pool = executeLanes.length > 0 ? executeLanes : freeLanes;
         lane = pool[Math.floor(rng() * pool.length)];
-        used.add(lane);
         lms.amidakuji!.lanePicks = { ...(lms.amidakuji!.lanePicks || {}), [tid]: lane };
       }
       const traced = traceAmidakujiPath(lane, allRungs, lms.amidakuji!.outcomes, lms.amidakuji!.holes);

@@ -82,13 +82,37 @@ describe('Krampus hits the ghost ladder', () => {
     expect(sanitizeGameState(state).round.lastMan!.amidakuji!.lastBlow).toBe(60);
   });
 
-  it('plays one prank at a time, and none while he lifts his mallet', () => {
-    const spans = LADDER_PRANKS.map(({ secondsLeft, prank }) => [
-      -secondsLeft * 1000,
-      -secondsLeft * 1000 + LADDER_PRANK_MS[prank],
-    ]);
-    for (const blowAt of [-60_000, -30_000]) spans.push([blowAt - LADDER_BLOW_WARNING_MS, blowAt]);
-    spans.sort((a, b) => a[0] - b[0]);
-    spans.slice(1).forEach(([from], i) => expect(from).toBeGreaterThanOrEqual(spans[i][1]));
+  it('moves the crown to where a skull was, and leaves the other ends alone', () => {
+    const round = start();
+    const before = round.lastMan!.amidakuji!.outcomes;
+    applyLadderBlow(round, T0 + 30_050);
+    const after = round.lastMan!.amidakuji!.outcomes;
+    const changed = before.flatMap((outcome, i) => (outcome === after[i] ? [] : [`${outcome} ${after[i]}`]));
+    expect(changed.sort()).toEqual(['EXECUTE JACKPOT_300', 'JACKPOT_300 EXECUTE']);
+  });
+
+  it('never pranks while he really lifts his mallet, and hides nothing right after a blow', () => {
+    const spans = LADDER_PRANKS.map(({ secondsLeft, prank }) => ({
+      prank,
+      from: secondsLeft * 1000,
+      to: secondsLeft * 1000 - LADDER_PRANK_MS[prank],
+    }));
+    for (const blow of [60_000, 30_000]) {
+      for (const { from, to } of spans) {
+        expect(to >= blow + LADDER_BLOW_WARNING_MS || from <= blow - 3000).toBe(true);
+      }
+    }
+    // He owns up as soon as a trick with words or the mallet is over
+    for (const { to } of spans.filter(({ prank }) => prank === 'lies' || prank === 'feint')) {
+      expect(spans.some(({ prank, from }) => prank === 'tease' && from === to)).toBe(true);
+    }
+    // The same one never overlaps itself, but for the smoke from both sides
+    for (const a of spans) {
+      for (const b of spans) {
+        if (a !== b && a.prank === b.prank && a.prank !== 'smoke') {
+          expect(a.to >= b.from || b.to >= a.from).toBe(true);
+        }
+      }
+    }
   });
 });

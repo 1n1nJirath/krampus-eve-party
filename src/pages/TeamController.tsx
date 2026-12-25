@@ -80,6 +80,7 @@ import { formatMemberYearBadge, normalizeTeamMembers } from '../logic/rosterLogi
 import {
   canPlaceAmidakujiRung,
   getCombinedAmidakujiRungs,
+  getRopeOwner,
   traceAmidakujiPath,
 } from '../logic/amidakuji';
 import { getRoundForTeam } from '../logic/extraTime';
@@ -3723,7 +3724,12 @@ export const TeamController: React.FC = () => {
                     {/* Ghost ladder, on the floor: pick a rope, switchable until the last 15 s */}
                     {lms.activeMinigame === 'AMIDAKUJI' && lms.amidakuji && myState.inKillingFloor && !myState.isGhost && (() => {
                       const pickedLane = lms.amidakuji.lanePicks?.[selectedTeamId];
-                      const activeLane = pendingAmidakujiLane ?? pickedLane;
+                      // Another gang may take the rope before this one has sent its choice
+                      const isPendingTaken =
+                        pendingAmidakujiLane !== null &&
+                        (getRopeOwner(lms.amidakuji.lanePicks, pendingAmidakujiLane) ?? selectedTeamId) !==
+                          selectedTeamId;
+                      const pendingLane = isPendingTaken ? null : pendingAmidakujiLane;
                       const isAmidakujiLaneLocked =
                         isG4TimerExpired || (urgentSecLeft !== null && urgentSecLeft <= 15);
                       return (
@@ -3732,7 +3738,7 @@ export const TeamController: React.FC = () => {
                           <p className="text-sm font-bold kp-dim">
                             เส้นจริงอยู่บนจอใหญ่ ข้าทุบให้ย้ายที่ทุก 30 วินาที
                             <br />
-                            เปลี่ยนใจได้จนกว่าจะเหลือ 15 วินาทีนะ
+                            เส้นละแก๊งเดียว ใครกดก่อนได้ก่อน เปลี่ยนใจได้จนเหลือ 15 วินาที
                           </p>
 
                           {isAmidakujiLaneLocked && (
@@ -3742,8 +3748,9 @@ export const TeamController: React.FC = () => {
                           )}
 
                           <RopePicker
-                            picked={activeLane}
-                            team={team}
+                            picked={pendingLane ?? pickedLane}
+                            lanePicks={lms.amidakuji.lanePicks}
+                            teams={teams}
                             teamId={selectedTeamId}
                             isLocked={isAmidakujiLaneLocked || isAnyActionPending}
                             onPick={setPendingAmidakujiLane}
@@ -3770,15 +3777,15 @@ export const TeamController: React.FC = () => {
                               <SafeActionButton
                                 type="button"
                                 disabled={
-                                  pendingAmidakujiLane === null ||
-                                  pendingAmidakujiLane === pickedLane ||
+                                  pendingLane === null ||
+                                  pendingLane === pickedLane ||
                                   isAmidakujiLaneLocked ||
                                   isAnyActionPending
                                 }
                                 loadingText="กำลังส่งให้ข้า..."
                                 onClick={() => {
-                                  if (pendingAmidakujiLane === null || isAmidakujiLaneLocked) return;
-                                  const lane = pendingAmidakujiLane;
+                                  if (pendingLane === null || isAmidakujiLaneLocked) return;
+                                  const lane = pendingLane;
                                   setPendingAmidakujiLane(null);
                                   lmsMinigameAction(selectedTeamId, {
                                     subType: 'AMIDAKUJI_PICK_LANE',
@@ -3787,12 +3794,14 @@ export const TeamController: React.FC = () => {
                                 }}
                                 className="kp-cta w-full min-h-[54px] py-3.5 font-black text-base"
                               >
-                                {pendingAmidakujiLane !== null && pendingAmidakujiLane !== pickedLane
+                                {pendingLane !== null && pendingLane !== pickedLane
                                   ? pickedLane
-                                    ? `ย้ายไปเส้น ${pendingAmidakujiLane}!`
-                                    : `เอาเส้น ${pendingAmidakujiLane}!`
+                                    ? `ย้ายไปเส้น ${pendingLane}!`
+                                    : `เอาเส้น ${pendingLane}!`
                                   : pickedLane
                                   ? `เลือกเส้น ${pickedLane} แล้ว`
+                                  : isPendingTaken
+                                  ? 'โดนชิงไปแล้ว เลือกเส้นอื่น~'
                                   : 'เลือกเส้นมาก่อนสิ~'}
                               </SafeActionButton>
                             </div>

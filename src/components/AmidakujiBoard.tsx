@@ -5,11 +5,13 @@ import {
   getAmidakujiX,
   getAmidakujiY,
   getCombinedAmidakujiRungs,
+  getRopeOwner,
 } from '../logic/amidakuji';
 import {
   LADDER_BRIDGES_MS,
   getLadderSpot,
   getLadderSteps,
+  isThrownBack,
   type LadderShow,
   type LadderStop,
 } from '../logic/gallowsShow';
@@ -111,19 +113,17 @@ function useLadderSounds(show: LadderShow | null, isRunning: boolean, friendCoun
     if (friendCount > 0) {
       cues.push([LADDER_BRIDGES_MS + 350, () => soundFX.play('slam-light')]);
     }
-    show.runners.forEach(({ teamId, startLane, stops, outcome }) => {
-      const together = show.runners.filter((r) => r.startLane === startLane).map((r) => r.teamId);
-      // Side by side, but never quite in step
-      const lag = together.indexOf(teamId) * 70;
+    show.runners.forEach(({ teamId, stops, outcome }) => {
       getLadderSteps(stops).forEach(({ atMs, on }, i) => {
         const rate = FEET[teamId] * (i % 2 ? 1.07 : 0.97);
-        cues.push([atMs + lag, () => soundFX.play(`${on}-step`, { rate })]);
+        cues.push([atMs, () => soundFX.play(`${on}-step`, { rate })]);
       });
-      if (lag > 0) return;
       stops.forEach((stop, k) => {
         if (!stop.isJump) return;
         cues.push([stops[k - 1].atMs, () => soundFX.play('hole-in')]);
         cues.push([stop.atMs - 180, () => soundFX.play('hole-out')]);
+        // Krampus laughs at whoever has to run a part again
+        if (stop.row < stops[k - 1].row) cues.push([stop.atMs + 120, () => soundFX.play('trick-snigger')]);
       });
       cues.push([
         stops[stops.length - 1].atMs,
@@ -135,11 +135,35 @@ function useLadderSounds(show: LadderShow | null, isRunning: boolean, friendCoun
   }, [show?.key, isRunning]);
 }
 
-const PRANK_SOUNDS = { smoke: 'trick-snigger', flip: 'trick-slide', dark: 'trick-tiptoe' } as const;
+const PRANK_SOUNDS: Record<LadderPrank, Parameters<typeof soundFX.play>[0]> = {
+  smoke: 'trick-snigger',
+  flip: 'trick-slide',
+  dark: 'trick-tiptoe',
+  sway: 'trick-gale',
+  swarm: 'elf-giggle',
+  steal: 'trick-chase',
+  lies: 'trick-tada',
+  // Exactly what the real one sounds like
+  feint: 'trick-wind-up',
+  tease: 'laugh',
+};
 
-/** The prank that is going on, by the clock on the screen. */
-function useLadderPrank(endsAt: number | null, getNow: () => number) {
-  const [now, setNow] = useState<{ prank: LadderPrank; secondsLeft: number } | null>(null);
+/** What he says over the board meanwhile; the feint says what he says before a real blow. */
+const PRANK_LINES: Partial<Record<LadderPrank, string>> = {
+  steal: 'ขอยืมกระดานแป๊บนะ~',
+  lies: 'วันนี้ข้าใจดี แจก 300 ฿ ทุกเส้นเลย~',
+  feint: 'ข้าจะทุบแล้วนะ~',
+  tease: 'ล้อเล่น~ เชื่อด้วยเหรอ',
+};
+
+interface PrankNow {
+  prank: LadderPrank;
+  secondsLeft: number;
+}
+
+/** The pranks that are going on, by the clock on the screen. */
+function useLadderPranks(endsAt: number | null, getNow: () => number): PrankNow[] {
+  const [now, setNow] = useState<PrankNow[]>(NOTHING);
   useEffect(() => {
     if (endsAt === null) return;
     const timers = LADDER_PRANKS.flatMap(({ prank, secondsLeft }) => {
@@ -147,15 +171,18 @@ function useLadderPrank(endsAt: number | null, getNow: () => number) {
       if (startsIn < 0) return [];
       return [
         window.setTimeout(() => {
-          setNow({ prank, secondsLeft });
+          setNow((others) => [...others, { prank, secondsLeft }]);
           soundFX.play(PRANK_SOUNDS[prank]);
         }, startsIn),
-        window.setTimeout(() => setNow(null), startsIn + LADDER_PRANK_MS[prank]),
+        window.setTimeout(
+          () => setNow((all) => all.filter((p) => p.secondsLeft !== secondsLeft)),
+          startsIn + LADDER_PRANK_MS[prank]
+        ),
       ];
     });
     return () => {
       timers.forEach((id) => window.clearTimeout(id));
-      setNow(null);
+      setNow(NOTHING);
     };
   }, [endsAt, getNow]);
   return now;
@@ -182,21 +209,34 @@ const isSamePiece = (a: AmidakujiRung) => (b: AmidakujiRung) =>
 const BLOW_SHINE_MS = 7800;
 
 /** What the last blow changed, seen on this screen: pieces that came off, and pieces that hang somewhere new. */
-interface Blow extends Pick<AmidakujiState, 'rungs' | 'lastBlow'> {
+interface Blow extends Pick<AmidakujiState, 'rungs' | 'outcomes' | 'lastBlow'> {
   gone: AmidakujiRung[];
   moved: AmidakujiRung[];
+  /** Ends where something else waits now, counted from 0. */
+  movedEnds: number[];
   /** It has only just happened. */
   isFresh: boolean;
 }
 
-function useBlow({ rungs, lastBlow }: AmidakujiState): Blow {
-  const [seen, setSeen] = useState<Blow>({ lastBlow, rungs, gone: NOTHING, moved: NOTHING, isFresh: false });
+function useBlow({ rungs, outcomes, lastBlow }: AmidakujiState): Blow {
+  const [seen, setSeen] = useState<Blow>({
+    lastBlow,
+    rungs,
+    outcomes,
+    gone: NOTHING,
+    moved: NOTHING,
+    movedEnds: NOTHING,
+    isFresh: false,
+  });
   if (lastBlow !== seen.lastBlow) {
     setSeen({
       lastBlow,
       rungs,
+      outcomes,
       gone: lastBlow === undefined ? NOTHING : seen.rungs.filter((r) => !rungs.some(isSamePiece(r))),
       moved: lastBlow === undefined ? NOTHING : rungs.filter((r) => !seen.rungs.some(isSamePiece(r))),
+      movedEnds:
+        lastBlow === undefined ? NOTHING : outcomes.flatMap((o, i) => (o === seen.outcomes[i] ? [] : [i])),
       isFresh: lastBlow !== undefined,
     });
   }
@@ -207,19 +247,28 @@ function useBlow({ rungs, lastBlow }: AmidakujiState): Blow {
     return () => window.clearTimeout(timer);
   }, [seen.lastBlow, seen.isFresh]);
   useEffect(() => {
-    const timer = window.setTimeout(() => setSeen((was) => ({ ...was, moved: NOTHING })), BLOW_SHINE_MS);
+    const timer = window.setTimeout(() => setSeen((was) => ({ ...was, moved: NOTHING, movedEnds: NOTHING })), BLOW_SHINE_MS);
     return () => window.clearTimeout(timer);
   }, [seen.lastBlow]);
   return seen;
 }
 
 const SMOKE_PUFFS = [4, 20, 36, 52, 68, 84];
+/** Two for every rope, never quite together. */
+const SWARM = LANES.flatMap((lane) => [
+  { lane, delay: (lane * 0.37) % 1.1, seconds: 2 + ((lane * 0.61) % 1) },
+  { lane, delay: 1.2 + ((lane * 0.53) % 1.1), seconds: 1.8 + ((lane * 0.43) % 0.9) },
+]);
 
-/** He runs across the ropes and leaves smoke behind, or carries the only light along them. */
-const PrankOnRopes: React.FC<{ prank: LadderPrank; secondsLeft: number }> = ({ prank, secondsLeft }) => {
+/** He runs across the ropes and leaves smoke behind, carries the only light along them, or comes as a crowd. */
+const PrankOnRopes: React.FC<PrankNow> = ({ prank, secondsLeft }) => {
   if (prank === 'smoke') {
     return (
-      <div className="gl-prank" data-back={secondsLeft < 50 || undefined} style={{ top: `${20 + (secondsLeft % 7) * 10}%` }}>
+      <div
+        className="gl-prank"
+        data-back={secondsLeft % 2 === 0 || undefined}
+        style={{ top: `${20 + (secondsLeft % 7) * 10}%` }}
+      >
         {SMOKE_PUFFS.map((x, i) => (
           <span key={x} style={{ left: `${x}%`, animationDelay: `${0.35 + i * 0.33}s` }} />
         ))}
@@ -232,6 +281,21 @@ const PrankOnRopes: React.FC<{ prank: LadderPrank; secondsLeft: number }> = ({ p
       <div className="gl-dark">
         <span />
         <img src={KRAMPUS_SPRITES.lantern} alt="" />
+      </div>
+    );
+  }
+  if (prank === 'swarm') {
+    return (
+      <div className="gl-swarm">
+        {SWARM.map(({ lane, delay, seconds }, i) => (
+          <span
+            key={i}
+            data-back={(lane + i) % 2 === 0 || undefined}
+            style={{ top: `${getAmidakujiY(lane) * 100}%`, animationDelay: `${delay}s`, animationDuration: `${seconds}s` }}
+          >
+            <img src={KRAMPUS_SPRITES.chase} alt="" />
+          </span>
+        ))}
       </div>
     );
   }
@@ -250,7 +314,8 @@ function getTrail(stops: LadderStop[], now: number, spot: { x: number; y: number
 
 /**
  * Eight ropes from left to right with everything Krampus hung on them. While the gangs choose he gets in the way,
- * and every half minute he knocks pieces of the board to other places; only the bridges the gangs added stay secret until the reveal. The admin opens the summary by hand.
+ * and every half minute he knocks pieces of the board to other places; only the bridges the gangs added stay
+ * secret until the reveal. The admin opens the summary by hand.
  */
 export const AmidakujiBoard: React.FC<AmidakujiBoardProps> = ({
   amidakuji,
@@ -271,7 +336,8 @@ export const AmidakujiBoard: React.FC<AmidakujiBoardProps> = ({
   useLadderSounds(show, isRunning, friends.length);
   const blow = useBlow(amidakuji);
   const isWarned = useBlowWarning(blowAt, getNow);
-  const prank = useLadderPrank(endsAt, getNow);
+  const pranks = useLadderPranks(endsAt, getNow);
+  const isOn = (prank: LadderPrank) => !isRevealed && pranks.some((p) => p.prank === prank);
   const paths = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!blow.isFresh) return;
@@ -324,15 +390,10 @@ export const AmidakujiBoard: React.FC<AmidakujiBoardProps> = ({
   }
 
   // The rope being walked, or the one walked last
-  const walkedLane = runners.filter(({ stops }) => now >= stops[0].atMs).at(-1)?.startLane;
+  const walker = runners.filter(({ stops }) => now >= stops[0].atMs).at(-1);
+  const walkedLane = walker?.startLane;
   const placedCount = Object.keys(amidakuji.teamRungs || {}).length;
-  /** Gangs on the same rope walk side by side; an offset of 0 is in the middle. */
-  const getPlaceInRow = (teamId: TeamId) => {
-    const lane = runners.find((r) => r.teamId === teamId)?.startLane;
-    const together = runners.filter((r) => r.startLane === lane);
-    const index = together.findIndex((r) => r.teamId === teamId);
-    return { index, count: together.length, offset: index - (together.length - 1) / 2 };
-  };
+  const prankLine = pranks.map(({ prank }) => PRANK_LINES[prank]).find(Boolean);
   const hasArrived = (stops: LadderStop[]) => isRevealed && now >= stops[stops.length - 1].atMs;
   return (
     <>
@@ -342,11 +403,15 @@ export const AmidakujiBoard: React.FC<AmidakujiBoardProps> = ({
           !isRevealed
             ? isWarned
               ? 'ข้าจะทุบแล้วนะ~'
-              : blow.moved.length > 0
-                ? 'ย้ายที่หมดแล้ว ไล่ใหม่ล่ะ~'
-                : 'ข้ามสะพาน ไต่โซ่ มุดหลุม ตามเส้นไขว้ ไล่ให้ทันล่ะ~'
+: prankLine
+                ? prankLine
+                : blow.moved.length > 0
+                  ? 'ย้ายที่หมดแล้ว มงกุฎก็ย้ายด้วย ไล่ใหม่ล่ะ~'
+                  : 'ข้ามสะพาน ไต่โซ่ มุดหลุม ตามเส้นไขว้ ไล่ให้ทันล่ะ~'
             : !isRunning
               ? 'ถึงปลายทางกันหมดแล้ว~'
+              : walker && isThrownBack(walker.stops, now)
+                ? 'อ้าว ย้อนกลับมาซะงั้น~'
               : walkedLane
                 ? `เส้น ${walkedLane} ออกเดินแล้ว จะไปโผล่ตรงไหนน้า~`
                 : 'ใครจะไปโผล่ตรงไหนน้า...'
@@ -359,23 +424,40 @@ export const AmidakujiBoard: React.FC<AmidakujiBoardProps> = ({
           ตรงไหนข้าไม่บอกหรอก~
         </p>
       )}
-      {!isRevealed && (isWarned || blow.isFresh) && (
+      {!isRevealed && (isWarned || blow.isFresh || isOn('feint')) && (
         <img className={`gl-smasher ${blow.isFresh ? 'is-hitting' : ''}`} src={KRAMPUS_SPRITES.gavel} alt="" />
       )}
-      <div ref={paths} className={`gl-paths ${!isRevealed && prank?.prank === 'flip' ? 'is-flipped' : ''}`}>
+      {isOn('tease') && (
+        <figure className="gl-tease">
+          <img src={KRAMPUS_SPRITES.gift} alt="" />
+          <figcaption>ล้อเล่น~</figcaption>
+        </figure>
+      )}
+      <div
+        ref={paths}
+        className={[
+          'gl-paths',
+          isOn('flip') && 'is-flipped',
+          isOn('sway') && 'is-swaying',
+          isOn('steal') && 'is-stolen',
+        ]
+          .filter(Boolean)
+          .join(' ')}
+      >
+        {isOn('steal') && <img className="gl-thief" src={KRAMPUS_SPRITES.chase} alt="" />}
         <div className="gl-lanes">
           {LANES.map((lane) => {
-            const starters = TEAM_ORDER.filter((tid) => amidakuji.lanePicks?.[tid] === lane);
+            const owner = getRopeOwner(amidakuji.lanePicks, lane);
             return (
-              <div key={lane} className={starters.length > 1 ? 'is-shared' : ''}>
-                {starters.map((tid) => (
-                  <figure key={tid}>
-                    <img src={getTeamCharSrc(teams?.[tid], tid)} alt="" />
-                    <figcaption style={{ background: TEAM_COLORS[tid] }}>
-                      {getDisplayTeamLabel(teams?.[tid])}
+              <div key={lane}>
+                {owner && (
+                  <figure>
+                    <img src={getTeamCharSrc(teams?.[owner], owner)} alt="" />
+                    <figcaption style={{ background: TEAM_COLORS[owner] }}>
+                      {getDisplayTeamLabel(teams?.[owner])}
                     </figcaption>
                   </figure>
-                ))}
+                )}
                 <b className={isRunning && lane === walkedLane ? 'is-walked' : ''}>{lane}</b>
               </div>
             );
@@ -405,7 +487,6 @@ export const AmidakujiBoard: React.FC<AmidakujiBoardProps> = ({
                 <path
                   key={teamId}
                   opacity={isRunning && startLane !== walkedLane ? 0.4 : 1}
-                  transform={`translate(${getPlaceInRow(teamId).offset * 0.7} ${getPlaceInRow(teamId).offset * 0.7})`}
                   d={getTrail(stops, now, getLadderSpot(stops, now))}
                   fill="none"
                   stroke={TEAM_COLORS[teamId]}
@@ -415,18 +496,17 @@ export const AmidakujiBoard: React.FC<AmidakujiBoardProps> = ({
                 />
               ))}
           </svg>
-          {!isRevealed && prank && <PrankOnRopes key={prank.secondsLeft} {...prank} />}
+          {!isRevealed && pranks.map((p) => <PrankOnRopes key={p.secondsLeft} {...p} />)}
           {isRevealed &&
             runners.map(({ teamId, stops, startLane }) => {
               const { x, y, depth } = getLadderSpot(stops, now);
-              const { index, count, offset } = getPlaceInRow(teamId);
               return (
                 <i
                   key={teamId}
                   className={isRunning && startLane === walkedLane && !hasArrived(stops) ? 'is-running' : ''}
                   style={{
                     // Beside the number and its end, never over them
-                    left: `clamp(var(--u) * ${2.1 + index * 2.6}, ${x * 100}% + var(--u) * ${offset * 2.6}, 100% - var(--u) * ${2.1 + (count - 1 - index) * 2.6})`,
+                    left: `clamp(var(--u) * 2.1, ${x * 100}%, 100% - var(--u) * 2.1)`,
                     top: `${y * 100}%`,
                     borderColor: TEAM_COLORS[teamId],
                     scale: `${1 - depth}`,
@@ -441,10 +521,20 @@ export const AmidakujiBoard: React.FC<AmidakujiBoardProps> = ({
 
         <div className="gl-ends">
           {amidakuji.outcomes.map((outcome, i) => {
-            const meta = OUTCOME_META[outcome] || OUTCOME_META.EXECUTE;
+            const meta = OUTCOME_META[isOn('lies') ? 'JACKPOT_300' : outcome] || OUTCOME_META.EXECUTE;
             const isReached = runners.some((r) => r.endLane === i + 1 && hasArrived(r.stops));
             return (
-              <div key={i} className={`${meta.className} ${isReached ? 'is-reached' : ''}`}>
+              <div
+                key={i}
+                className={[
+                  meta.className,
+                  isReached && 'is-reached',
+                  !isRevealed && blow.movedEnds.includes(i) && 'is-moved',
+                  isOn('lies') && 'is-lying',
+                ]
+                  .filter(Boolean)
+                  .join(' ')}
+              >
                 {meta.icon}
                 <span>{meta.label}</span>
               </div>

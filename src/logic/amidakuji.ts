@@ -9,11 +9,17 @@ export const AMIDAKUJI_KRAMPUS_COLS = Array.from({ length: AMIDAKUJI_ROWS }, (_,
   (row) => !(AMIDAKUJI_SPECTATOR_COLS as readonly number[]).includes(row)
 );
 export const AMIDAKUJI_HOLE_PAIRS = 6;
+/** The holes of so many pairs lie far apart, so one of them leads a long way back. */
+const FAR_HOLE_PAIRS = 3;
+/** A hole that leads back this many places or more is a real setback. */
+export const AMIDAKUJI_SETBACK = 6;
+/** So many ropes at least are thrown back like that on their way. */
+export const AMIDAKUJI_MIN_SETBACKS = 3;
 /** What Krampus hangs besides bridges, the biggest first because they need the most room. */
 export const AMIDAKUJI_TRICKS = { LONG_CHAIN: 3, CROSS: 7, CHAIN: 4 } as const;
 const MIN_BRIDGES = 28;
 /** Turns every rope takes at least: bridges, chains, crossings and holes together. */
-export const AMIDAKUJI_MIN_TURNS = 11;
+export const AMIDAKUJI_MIN_TURNS = 10;
 /** Half the length of a crossing, in places. */
 export const AMIDAKUJI_CROSS_REACH = 0.9;
 
@@ -83,13 +89,17 @@ function shuffled<T>(items: readonly T[], rng: () => number): T[] {
   return result;
 }
 
-/** Two holes per colour, two ropes apart or more, no two of them close enough to be mixed up. */
+/**
+ * Two holes per colour, two ropes apart or more, no two of them close enough to be mixed up. Whoever falls into
+ * the one further along comes out at the earlier one and has to run that part again.
+ */
 function digHoles(rng: () => number): AmidakujiHole[] {
   const holes: AmidakujiHole[] = [];
   const isFree = (row: number, lane: number) =>
     holes.every((h) => Math.abs(h.row - row) + 2 * Math.abs(h.lane - lane) >= 5);
   // Each colour begins in its own part of the board; its other end may lie well before or after it
   const colsPerPair = AMIDAKUJI_ROWS / AMIDAKUJI_HOLE_PAIRS;
+  const farPairs = shuffled([0, 1, 2, 3, 4, 5], rng).slice(0, FAR_HOLE_PAIRS);
   for (let pair = 0; pair < AMIDAKUJI_HOLE_PAIRS; pair++) {
     const spots = shuffled(
       AMIDAKUJI_KRAMPUS_COLS.filter((row) => row > 0 && row < AMIDAKUJI_ROWS - 1).flatMap((row) =>
@@ -100,12 +110,15 @@ function digHoles(rng: () => number): AmidakujiHole[] {
     const first = spots.find(
       (s) => Math.floor(s.row / colsPerPair) === pair && isFree(s.row, s.lane)
     );
+    const [nearest, furthest] = farPairs.includes(pair) ? [8, 14] : [0, 7];
     const second =
       first &&
-      spots.find(
-        (s) =>
-          isFree(s.row, s.lane) && Math.abs(s.lane - first.lane) >= 2 && Math.abs(s.row - first.row) <= 7
-      );
+      spots.find((s) => {
+        const apart = Math.abs(s.row - first.row);
+        return (
+          isFree(s.row, s.lane) && Math.abs(s.lane - first.lane) >= 2 && apart >= nearest && apart <= furthest
+        );
+      });
     if (first && second) holes.push({ pair, ...first }, { pair, ...second });
   }
   return holes;
@@ -206,9 +219,20 @@ export function knockAmidakuji(
   return best;
 }
 
+/** The crown changes places with one of the skulls. */
+export function moveCrown(outcomes: AmidakujiOutcome[], rng: () => number = Math.random): AmidakujiOutcome[] {
+  const next = [...outcomes];
+  const crown = next.indexOf('JACKPOT_300');
+  const skulls = next.flatMap((outcome, i) => (outcome === 'EXECUTE' ? [i] : []));
+  if (crown < 0 || skulls.length === 0) return next;
+  const skull = skulls[Math.floor(rng() * skulls.length)];
+  [next[crown], next[skull]] = [next[skull], next[crown]];
+  return next;
+}
+
 /**
  * Hangs bridges and chains, crosses ropes, digs six pairs of holes, and shuffles what waits at the ends. No
- * rope is an easy one: each takes many turns, and at least five of them lead into a hole.
+ * rope is an easy one: each takes many turns, five or more lead into a hole, and three or more a long way back.
  */
 export function generateAmidakujiState(rng: () => number = Math.random): {
   rungs: AmidakujiRung[];
@@ -233,7 +257,8 @@ export function generateAmidakujiState(rng: () => number = Math.random): {
       tricks === LONG_CHAIN + CROSS + CHAIN &&
       rungs.length - tricks >= MIN_BRIDGES &&
       paths.every((path) => countAmidakujiTurns(path) >= AMIDAKUJI_MIN_TURNS) &&
-      paths.filter((path) => path.waypoints.some((p) => p.isJump)).length >= 5
+      paths.filter((path) => path.waypoints.some((p) => p.isJump)).length >= 5 &&
+      paths.filter((path) => getLongestSetback(path) >= AMIDAKUJI_SETBACK).length >= AMIDAKUJI_MIN_SETBACKS
     ) {
       break;
     }
@@ -245,6 +270,19 @@ export function generateAmidakujiState(rng: () => number = Math.random): {
 /** Bridges, chains, crossings and holes a rope leads through; each is entered and left once. */
 export function countAmidakujiTurns({ waypoints }: AmidakujiTraceResult): number {
   return (waypoints.length - 2) / 2;
+}
+
+/** How many places the worst hole on the way leads back; 0 when none does. */
+export function getLongestSetback({ waypoints }: AmidakujiTraceResult): number {
+  return Math.max(0, ...waypoints.map((to, i) => (to.isJump ? waypoints[i - 1].row - to.row : 0)));
+}
+
+/** The gang that starts on a rope already. Every rope is for one gang only. */
+export function getRopeOwner(
+  lanePicks: AmidakujiState['lanePicks'] | undefined,
+  lane: number
+): TeamId | undefined {
+  return (Object.keys(lanePicks ?? {}) as TeamId[]).find((tid) => lanePicks?.[tid] === lane);
 }
 
 /**

@@ -13,6 +13,7 @@ import {
   AMIDAKUJI_LANES,
   canPlaceAmidakujiRung,
   getCombinedAmidakujiRungs,
+  getRopeOwner,
 } from './amidakuji';
 import {
   KrampusGameState,
@@ -310,6 +311,8 @@ export function applyLmsMinigameAction(
         ? Math.max(0, Math.ceil((next.round.timerEndAt - now) / 1000))
         : next.round.durationSeconds || 90;
     if (!force && remainingSec <= 15) return false;
+    // First come, first served, for the GM as well
+    if ((getRopeOwner(lms.amidakuji.lanePicks, lane) ?? teamId) !== teamId) return false;
     lms.amidakuji.lanePicks = {
       ...(lms.amidakuji.lanePicks || {}),
       [teamId]: lane,

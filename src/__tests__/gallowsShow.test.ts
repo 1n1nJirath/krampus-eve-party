@@ -11,6 +11,7 @@ import {
   getLadderSpot,
   getLadderSteps,
   getRoundLadderShow,
+  isThrownBack,
   getRoundSplitShow,
   getRoundWineShow,
 } from '../logic/gallowsShow';
@@ -107,17 +108,17 @@ describe('Minigames of the killing floor', () => {
     }
   });
 
-  it('walks one rope after the other, and gangs on the same rope together', () => {
+  it('walks one rope after the other', () => {
     const { runners } = getRoundLadderShow(
       result({
         activeMinigame: 'AMIDAKUJI',
-        amidakuji: { ...generateAmidakujiState(), lanePicks: { team1: 7, team2: 3, team3: 7 }, teamRungs: {} },
+        amidakuji: { ...generateAmidakujiState(), lanePicks: { team1: 7, team2: 3, team3: 5 }, teamRungs: {} },
       })
     )!;
-    expect(runners.map((r) => r.teamId)).toEqual(['team2', 'team1', 'team3']);
+    expect(runners.map((r) => r.teamId)).toEqual(['team2', 'team3', 'team1']);
     const [first, second, third] = runners;
     expect(second.stops[0].atMs).toBeGreaterThan(first.stops.at(-1)!.atMs);
-    expect(third.stops).toEqual(second.stops);
+    expect(third.stops[0].atMs).toBeGreaterThan(second.stops.at(-1)!.atMs);
   });
 
   it('sets a foot on every bridge and chain, and none inside a hole', () => {
@@ -135,6 +136,18 @@ describe('Minigames of the killing floor', () => {
     expect(steps.find((s) => s.atMs === 1300)?.on).toBe('chain');
     expect(steps.some((s) => s.atMs >= 2600 && s.atMs < 3200)).toBe(false);
     expect(steps.at(-1)).toMatchObject({ on: 'rope' });
+  });
+
+  it('gloats right after a hole that led back, and only then', () => {
+    const stops = [
+      { row: -1, lane: 1, atMs: 0 },
+      { row: 4, lane: 1, atMs: 1000 },
+      { row: 9, lane: 4, atMs: 1600, isJump: true },
+      { row: 20, lane: 4, atMs: 4000 },
+      { row: 8, lane: 2, atMs: 4600, isJump: true },
+      { row: 32, lane: 2, atMs: 9000 },
+    ];
+    expect([1700, 4500, 4700, 8000].map((ms) => isThrownBack(stops, ms))).toEqual([false, false, true, false]);
   });
 
   it('has every sound it plays', () => {

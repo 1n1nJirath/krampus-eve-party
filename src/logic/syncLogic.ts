@@ -61,7 +61,7 @@ import {
   applyLmsSoulSacrifice,
   applyLmsUseJetpack,
 } from './lastManLogic';
-import { packAmidakuji, unpackAmidakuji } from './amidakuji';
+import { getRopeOwner, packAmidakuji, unpackAmidakuji } from './amidakuji';
 import { knockMansionDoor } from './mansionDoor';
 import {
   applyToyDatasetSelection,
@@ -637,7 +637,10 @@ export function applyPlayerAction(
         hostNow
       );
       if (!ok) {
-        rejectReason = 'ALREADY_LOCKED';
+        const owner =
+          payload.subType === 'AMIDAKUJI_PICK_LANE' &&
+          getRopeOwner(next.round.lastMan?.amidakuji?.lanePicks, Number(payload.lane));
+        rejectReason = owner && owner !== teamId ? 'ROPE_TAKEN' : 'ALREADY_LOCKED';
       }
       break;
     }
