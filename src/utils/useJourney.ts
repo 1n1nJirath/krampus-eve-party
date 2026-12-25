@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { KrampusGameState } from '../types/game';
+import { playSceneMove } from './playSceneMove';
 import { getJourney, JOURNEY_MS, type Journey } from '../logic/journey';
 
 /**
@@ -20,7 +21,10 @@ export function useJourney({ round, clearedStages }: KrampusGameState): Journey 
   useEffect(() => {
     if (!journey) return;
     const timer = window.setTimeout(
-      () => setSeen((now) => (now.journey === journey ? { ...now, journey: null } : now)),
+      () =>
+        playSceneMove('FADE', () =>
+          setSeen((now) => (now.journey === journey ? { ...now, journey: null } : now))
+        ),
       JOURNEY_MS
     );
     return () => window.clearTimeout(timer);

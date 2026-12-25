@@ -1207,7 +1207,7 @@ interface GameContextValue {
   takeOverHost: () => void;
 }
 
-const GameContext = createContext<GameContextValue | null>(null);
+export const GameContext = createContext<GameContextValue | null>(null);
 
 const PLAYER_ACTION_RETRY_MS = 2000;
 const ECONOMY_UNDO_BURST_MS = 3000;

@@ -5,6 +5,7 @@ import { AdminControl } from './pages/AdminControl';
 import { TeamController } from './pages/TeamController';
 import { PortalHome } from './pages/PortalHome';
 import { McPrompter } from './pages/McPrompter';
+import { SceneTransition } from './components/SceneTransition';
 import { StageErrorBoundary } from './components/StageErrorBoundary';
 import { preloadKrampusSprites } from './utils/krampusSprites';
 import { AccessGuard } from './components/AccessGuard';
@@ -58,9 +59,17 @@ export const App: React.FC = () => {
     <GameProvider>
       <StageErrorBoundary label={route}>
         <AccessGuard route={route}>
-          {route === 'DISPLAY' && <ProjectorDisplay />}
+          {route === 'DISPLAY' && (
+            <SceneTransition screen="big">
+              <ProjectorDisplay />
+            </SceneTransition>
+          )}
           {route === 'ADMIN' && <AdminControl />}
-          {route === 'PLAY' && <TeamController />}
+          {route === 'PLAY' && (
+            <SceneTransition screen="phone">
+              <TeamController />
+            </SceneTransition>
+          )}
           {route === 'MC' && <McPrompter />}
           {route === 'HOME' && <PortalHome />}
         </AccessGuard>
