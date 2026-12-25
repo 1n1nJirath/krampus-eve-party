@@ -158,7 +158,7 @@ describe('Suite 5: Game 4 — THE LAST MAN STANDING (4 กลุ่ม 48 คน
     expect(hydrated.round.lastMan!.amidakuji).toBeDefined();
   });
 
-  it('Part 2 Head Start: 500 ฿ = +1 step (max +5 at 2,500 ฿), resets cash to 0, and All-Ghost fail-safe revives at Step 0', () => {
+  it('Part 2 Head Start: 500 ฿ = +1 step (max +5 at 2,500 ฿), keeps the rest of the cash, and All-Ghost fail-safe revives at Step 0', () => {
     let rich = makeLastManState();
     rich.teams.team1.coins = 2800; // capped at +5 (2,500 ฿)
     rich.teams.team2.coins = 1200; // +2
@@ -171,8 +171,8 @@ describe('Suite 5: Game 4 — THE LAST MAN STANDING (4 กลุ่ม 48 คน
     expect(rich.round.lastMan!.teamStates.team2.step).toBe(2);
     expect(rich.round.lastMan!.teamStates.team3.step).toBe(0);
     expect(rich.round.lastMan!.teamStates.team4.step).toBe(0);
-    expect(rich.teams.team1.coins).toBe(0);
-    expect(rich.teams.team2.coins).toBe(0);
+    expect(rich.teams.team1.coins).toBe(300);
+    expect(rich.teams.team2.coins).toBe(200);
 
     // Pre-Part 2 All-Ghost Fail-Safe -> all revive as Living (1 ❤️) at Step 0
     let allDead = makeLastManState();
@@ -283,10 +283,11 @@ describe('Suite 5: Game 4 — THE LAST MAN STANDING (4 กลุ่ม 48 คน
     };
 
     state = resolveGame4Part2Round(state, q, 3000, () => 0);
-    // Ghost team1 caps at 24.5 (cannot win while ghost); team2 & team3 both hit 26, team3 faster (150ms < 300ms) -> CHAMPION!
+    // Ghost team1 caps at 24.5 (cannot win while ghost); team2 & team3 both hit 26, team3 faster (150ms < 300ms) -> takes the throne
     expect(state.round.lastMan!.teamStates.team1.step).toBeLessThanOrEqual(24.5);
-    expect(state.round.lastMan!.phase).toBe('CHAMPION');
-    expect(state.round.lastMan!.winnerTeamId).toBe('team3');
+    // but it still has to stay there for one more question
+    expect(state.round.lastMan!.phase).toBe('PART2_REVEAL');
+    expect(state.round.lastMan!.stairs!.throne).toBe('team3');
   });
 
   it('Strict no-repeat minigames across 5 rounds under all kfCount edge cases (0, 1, 2-3, 4)', () => {

@@ -63,6 +63,7 @@ import {
 } from './lastManLogic';
 import { castDoorCurse, placeDoorBet } from './doorPranks';
 import { knockMansionDoor } from './mansionDoor';
+import { hauntOnStairs, pullOnStairs, setStairsBribe, setStairsRun } from './stairsPranks';
 import {
   applyToyDatasetSelection,
   applyToyFactoryBlackout,
@@ -84,6 +85,10 @@ const ROUND_SCOPED_ACTIONS = new Set<PlayerActionEvent['type']>([
   'KNOCK_MANSION_DOOR',
   'DOOR_BET',
   'DOOR_CURSE',
+  'STAIRS_RUN',
+  'STAIRS_BRIBE',
+  'STAIRS_HAUNT',
+  'STAIRS_PULL',
 ]);
 
 /** Single canonical urgency threshold (seconds) shared by red urgency borders & countdown warning ticks. */
@@ -659,6 +664,20 @@ export function applyPlayerAction(
       break;
     }
 
+    case 'STAIRS_RUN':
+    case 'STAIRS_BRIBE':
+    case 'STAIRS_HAUNT':
+    case 'STAIRS_PULL': {
+      const lms = next.round.lastMan;
+      if (!lms) ok = false;
+      else if (type === 'STAIRS_RUN') ok = setStairsRun(lms, teamId, payload.isRunning);
+      else if (type === 'STAIRS_BRIBE') {
+        ok = setStairsBribe(lms, teamId, next.teams[teamId].coins, payload.amount);
+      } else if (type === 'STAIRS_HAUNT') ok = hauntOnStairs(next, teamId, payload.target, hostNow);
+      else ok = pullOnStairs(lms, getActiveTeamIds(next.teams), teamId, payload.target, hostNow);
+      break;
+    }
+
     case 'BUY_EXTRA_TIME': {
       const block = applyBuyExtraTime(next, teamId, hostNow);
       ok = !block;
@@ -1030,6 +1049,7 @@ export function stripStaticDataForSync(state: KrampusGameState): CompactSyncStat
               ? { part2StartSteps: lms.part2StartSteps }
               : {}),
             ...(lms.part2Initialized ? { part2Initialized: true } : {}),
+            ...(lms.stairs ? { stairs: lms.stairs } : {}),
             ...(lms.startingStepBreakdown &&
             Object.keys(lms.startingStepBreakdown).length &&
             (lms.phase === 'PART2_INTRO' ||

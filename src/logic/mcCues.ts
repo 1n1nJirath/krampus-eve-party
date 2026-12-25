@@ -36,6 +36,18 @@ import { getNoAnswerFine } from './noAnswer';
 import { DOOR_BET_REWARD, DOOR_CURSE_SECONDS, getCurseTargets } from './doorPranks';
 import { isPollMineWaitMode } from './pollMine';
 import {
+  getStairsClimbers,
+  getStairsPranks,
+  STAIRS_HAUNT_RULE,
+  STAIRS_MYSTERY_RULE,
+  STAIRS_PULL_RULE,
+  STAIRS_PULL_SECONDS,
+  STAIRS_RUN_RULE,
+  STAIRS_THRONE_RULE,
+  THRONE_FALL_STEP,
+  THRONE_KICKERS,
+} from './stairsPranks';
+import {
   ELF_AUCTION_LABEL,
   FINALE,
   getRoom1Label,
@@ -659,6 +671,9 @@ function getStairsStep(state: KrampusGameState): Step {
   const lms = round.lastMan!;
   const active = getActiveTeamIds(state.teams);
   const steps = active.map((tid) => `${gang(state, tid)} ขั้น ${lms.teamStates?.[tid]?.step ?? 0}`);
+  const pranks = getStairsPranks(lms);
+  const seated = pranks.throne;
+  const choose = 'ให้ทุกแก๊งเลือกในมือถือว่าข้อหน้าจะเดินหรือวิ่ง และจะแอบยัดเงินไหม';
   switch (lms.phase) {
     case 'PART2_QUESTION':
       if (round.status === 'IDLE') {
@@ -674,28 +689,43 @@ function getStairsStep(state: KrampusGameState): Step {
             ? 'หมดเวลา ชวนลุ้นว่าใครได้ขึ้น'
             : 'อ่านทีละข้อ ข้อไหนจริงให้แตะ ข้อไหนไม่จริงปล่อยไว้',
         stress: [
+          ...(seated
+            ? [`${gang(state, seated)} นั่งบัลลังก์อยู่ แก๊งอื่นถูกหมด ${THRONE_KICKERS} แก๊ง ถีบลงขั้น ${THRONE_FALL_STEP}`]
+            : []),
+          ...(pranks.runs.length ? [`ข้อนี้ ${gangs(state, pranks.runs)} วิ่ง พลาดข้อเดียวร่วง`] : []),
+          'ยุให้วิญญาณหลอกแก๊งที่รอด บังจอมือถือได้ 10 วิ',
           'อาจจริงหมด หรือไม่จริงหมดเลยก็ได้',
           'ตัดสินถูกข้อละ 1 ขั้น ไม่กดตอบถอย 1 ขั้น',
           'ข้อสุดท้ายเป็นของวิญญาณเท่านั้น',
         ],
-        waitingFor: notAnswered(state, active),
+        waitingFor: notAnswered(state, getStairsClimbers(lms, active)),
         next: 'เฉลย แล้วขยับทุกแก๊ง',
       };
     case 'PART2_REVEAL':
       return {
         now: 'จอเฉลยทีละข้อ แก๊งที่ตอบถูกวิ่งขึ้นพร้อมกัน พากย์ตาม ใครขึ้น ใครโดนสิง ครามปุสไล่ถึงไหน',
-        stress: [...steps, `ครามปุส ขั้น ${lms.krampusStep}`],
+        stress: [
+          ...(pranks.show?.flip !== undefined ? ['ข้อนี้จอจะเฉลยผิดก่อนแล้วกลับคำ ทำเนียนไว้'] : []),
+          ...(pranks.show?.dark !== undefined ? ['ข้อนี้ไฟจะดับตอนวิ่ง ชวนทายว่าใครขึ้นใครตก'] : []),
+          ...(pranks.show?.isTired ? ['ครามปุสจะแกล้งหมดแรง ชวนทุกคนดีใจเก้อ'] : []),
+          ...(pranks.pullers.length
+            ? [`พอวิ่งจบ ${gangs(state, pranks.pullers)} ถูกหมด มีเวลา ${STAIRS_PULL_SECONDS} วิ เลือกดึงขาแก๊งอื่น`]
+            : []),
+          choose,
+          ...steps,
+          `ครามปุส ขั้น ${lms.krampusStep}`,
+        ],
         next: 'เข้าข้อต่อไป',
       };
     case 'CHAMPION':
       return {
-        now: lms.winnerTeamId ? `${gang(state, lms.winnerTeamId)} ถึงบัลลังก์แล้ว!` : 'มีผู้ชนะแล้ว!',
+        now: lms.winnerTeamId ? `${gang(state, lms.winnerTeamId)} ครองบัลลังก์แล้ว!` : 'มีผู้ชนะแล้ว!',
         next: 'ประกาศอันดับ',
       };
     case 'PART2_STAIRCASE_PREVIEW':
       return {
         now: 'บอกว่าแต่ละแก๊งเริ่มที่ขั้นไหน',
-        stress: steps,
+        stress: [choose, ...steps],
         next: 'คำถามข้อแรก จับเวลาทันที',
       };
     default:
@@ -706,7 +736,12 @@ function getStairsStep(state: KrampusGameState): Step {
           'ตัดสินถูกข้อละ 1 ขั้น ไม่กดตอบถอย 1 ขั้น',
           'ครามปุสไล่ขึ้นมาทุกข้อ โดนทันกลายเป็นวิญญาณ',
           'วิญญาณเจอแก๊งที่รอดบนขั้นเดียวกัน สิงร่างได้ทันที',
-          'ถึงขั้น 25 ก่อนและยังมีชีวิต ชนะ',
+          STAIRS_RUN_RULE,
+          STAIRS_PULL_RULE,
+          STAIRS_HAUNT_RULE,
+          'แอบยัดเงินให้ครามปุสได้ก่อนขึ้นคำถาม จ่ายหนักสุดไม่โดนจับ แต่เสียเงินทุกแก๊ง',
+          STAIRS_MYSTERY_RULE,
+          STAIRS_THRONE_RULE,
         ],
         next: 'ดูจุดเริ่มของแต่ละแก๊ง',
       };

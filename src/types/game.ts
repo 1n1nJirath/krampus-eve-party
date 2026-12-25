@@ -223,6 +223,8 @@ export interface Part2RevealBreakdownEntry {
   stepsClimbed: number;
   /** One character for each statement it saw: 1 if it judged it right, else 0. Missing if it didn't answer. */
   hits?: string;
+  /** It ran for double or nothing. */
+  isRun?: boolean;
   prevStep?: number;
   wasGhostBefore?: boolean;
 }
@@ -263,6 +265,52 @@ export interface LastManKillFeedEntry {
   timestamp: number;
   icon: string;
   message: string;
+}
+
+/** What happened to a gang that stopped on a mystery step. */
+export interface StairsMystery {
+  teamId: TeamId;
+  step: number;
+  effect: 'UP' | 'DOWN' | 'SWAP';
+  to: number;
+  withTeamId?: TeamId;
+}
+
+/** What the show after an answer has to know beyond where everybody ends up. */
+export interface StairsShowExtras {
+  krampusFrom: number;
+  /** The statement that is called true before Krampus owns up. */
+  flip?: number;
+  /** The statement during whose climb the lights go out. */
+  dark?: number;
+  isTired?: boolean;
+  mysteries?: StairsMystery[];
+  /** Who sat on the throne before the question, and who threw it off. */
+  throneBefore?: TeamId;
+  kickedBy?: TeamId[];
+  bribes?: Partial<Record<TeamId, number>>;
+  /** The gang that paid the most. null: several did. */
+  briber?: TeamId | null;
+  /** Krampus had the briber and let it go. */
+  isBriberSpared?: boolean;
+}
+
+/** Pranks on the stairs to the throne. */
+export interface StairsPranks {
+  /** Gangs that run in the coming question. */
+  runs: TeamId[];
+  runsUsed: Partial<Record<TeamId, number>>;
+  bribes: Partial<Record<TeamId, number>>;
+  haunts: Array<{ by: TeamId; target: TeamId; endsAt: number }>;
+  /** Gangs with every statement right, who may each pull another one down. */
+  pullers: TeamId[];
+  pulls: Array<{ by: TeamId; target: TeamId }>;
+  pullEndsAt: number | null;
+  /** The gang on the throne, which has to stay there for one more question. */
+  throne: TeamId | null;
+  hasFlipped: boolean;
+  hasDarkened: boolean;
+  show: StairsShowExtras | null;
 }
 
 export interface LastManStandingState {
@@ -335,6 +383,7 @@ export interface LastManStandingState {
   part2HiddenStatementByTeam?: Partial<Record<TeamId, 0 | 1 | 2>>;
   part2PossessionPairs?: Array<{ ghostTeamId: TeamId; humanTeamId: TeamId; atStep: number }>;
   part2CollapsedCaughtTeams?: TeamId[];
+  stairs?: StairsPranks;
 }
 
 export interface ToyFactoryItem {
@@ -913,6 +962,10 @@ export type DoorBet = 'SAFE' | 'TRAP';
 export type ClientRole = 'HOST' | 'DISPLAY' | 'PLAYER' | 'HOME';
 
 export type PlayerActionType =
+  | 'STAIRS_RUN'
+  | 'STAIRS_BRIBE'
+  | 'STAIRS_HAUNT'
+  | 'STAIRS_PULL'
   | 'REGISTER_TEAM'
   | 'SUBMIT_ANSWER'
   | 'CLEAR_TEAM_SUBMISSION'

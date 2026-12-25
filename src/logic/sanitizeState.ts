@@ -5,6 +5,7 @@ import {
   TEAM_ORDER,
 } from '../data/initialData';
 import { buildDefaultTeamMembers, buildDefaultTeamSubGm } from '../data/defaultRoster';
+import { getStairsPranks } from './stairsPranks';
 import {
   AmidakujiState,
   KrampusGameState,
@@ -230,6 +231,7 @@ function sanitizeLastManState(
     part2CollapsedCaughtTeams: Array.isArray(rawLms.part2CollapsedCaughtTeams)
       ? rawLms.part2CollapsedCaughtTeams
       : [],
+    ...(rawLms.stairs ? { stairs: getStairsPranks(rawLms as LastManStandingState) } : {}),
   };
 }
 
