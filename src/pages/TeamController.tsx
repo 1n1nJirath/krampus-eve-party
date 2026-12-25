@@ -5,6 +5,8 @@ import {
   isPollMineTargetRank,
   isPollMineWaitMode,
 } from '../logic/pollMine';
+import { DOOR_CURSE_SECONDS, canBetOnDoor, canDoubleDoor, getCurseTargets } from '../logic/doorPranks';
+import { DoorBetPhone, DoorCursePhone } from '../components/play/DoorPranksPhone';
 import { FUNNY_TEAM_NAMES } from '../data/teamNames';
 import { findTeamUsingName, rollTeamName } from '../logic/teamName';
 import { createPortal } from 'react-dom';
@@ -149,6 +151,8 @@ export const TeamController: React.FC = () => {
     bailoutNiceShield,
     submitSnakeDraftPick,
     submitPollMinePick,
+    betOnDoor,
+    castDoorCurse,
     spinChronoWheel,
     placeChronoTraps,
     claimChronoYear,
@@ -271,6 +275,7 @@ export const TeamController: React.FC = () => {
     isDoorKnock || isGallowsShow || isStairsShow
   );
   const [confirmDoorKey, setConfirmDoorKey] = useState<string | null>(null);
+  const [wantsDouble, setWantsDouble] = useState(false);
   const [confirmedDatasetId, setConfirmedDatasetId] = useState<string | null>(null);
   const [dismissedBrutalEventKey, setDismissedBrutalEventKey] = useState<string | null>(null);
   const [revealedBrutalEventKey, setRevealedBrutalEventKey] = useState<string | null>(null);
@@ -564,7 +569,8 @@ export const TeamController: React.FC = () => {
           p.type !== 'PLACE_CHRONO_TRAPS' &&
           p.type !== 'CLAIM_CHRONO_YEAR' &&
           p.type !== 'PRESS_BUZZER' &&
-          p.type !== 'KNOCK_MANSION_DOOR'
+          p.type !== 'KNOCK_MANSION_DOOR' &&
+          p.type !== 'DOOR_BET'
       ) || null,
     [teamPendingActions]
   );
@@ -1711,6 +1717,15 @@ export const TeamController: React.FC = () => {
           );
           const minNextBid = highestBid > 0 ? highestBid + 50 : 50;
           const cannotAffordBid = team.coins < minNextBid;
+          const curseTargets = isDoorKnock ? [] : getCurseTargets(round, selectedTeamId);
+          const doorBet = canBetOnDoor(round, selectedTeamId) && currentTurnTid && (
+            <DoorBetPhone
+              gang={getDisplayTeamLabel(teams[currentTurnTid])}
+              bet={round.doorBets?.[selectedTeamId]}
+              isLastQuestion={subRound === 'SUB3_POLARITY'}
+              onBet={(bet) => betOnDoor(selectedTeamId, bet)}
+            />
+          );
 
           return (
           <div className="flex-1 flex flex-col justify-between gap-3">
@@ -1750,6 +1765,12 @@ export const TeamController: React.FC = () => {
                     ดูที่จอใหญ่ เดี๋ยวแอดมินพาไปต่อ~
                   </p>
                 </div>
+              ) : curseTargets.length > 0 ? (
+                <DoorCursePhone
+                  targets={curseTargets}
+                  teams={teams}
+                  onCurse={(target) => castDoorCurse(selectedTeamId, target)}
+                />
               ) : round.pollMineTurnPhase === 'AWAITING_NEXT_TURN' || round.doorZoomPaused ? (
                 <div className="kp-board flex-1 flex flex-col items-center justify-center p-6 text-center gap-3">
                   <RoomIcon name="hourglass" />
@@ -1761,6 +1782,12 @@ export const TeamController: React.FC = () => {
                   <p className="text-sm kp-ink font-bold">
                     {isPollMineWaitMode(round) ? 'ลุ้นพร้อมกันบนจอใหญ่เลย' : '⏳ เดี๋ยวถึงตาแก๊งต่อไป...'}
                   </p>
+                  {!isDoorKnock && round.doorCurse?.target === selectedTeamId && !round.doorCurse.isRunning && (
+                    <p className="kp-tag px-3 py-1.5 font-black text-sm">
+                      โดน {getDisplayTeamLabel(teams[round.doorCurse.by])} สาป! ตาหน้าเหลือ{' '}
+                      {DOOR_CURSE_SECONDS} วิ
+                    </p>
+                  )}
                 </div>
               ) : isPollMineEliminated ? (
                 <div className="kp-board kp-bad flex-1 flex flex-col items-center justify-center p-6 text-center gap-3">
@@ -1771,6 +1798,7 @@ export const TeamController: React.FC = () => {
                   <p className="text-sm font-bold kp-ink">
                     ดูเพื่อนวิ่งหนีข้าต่อบนจอใหญ่ก็แล้วกัน~
                   </p>
+                  {doorBet}
                 </div>
               ) : !isMySnakeTurn ? (
                 <div className="kp-board flex-1 flex flex-col items-center justify-center p-6 text-center gap-3">
@@ -1785,6 +1813,7 @@ export const TeamController: React.FC = () => {
                       ? `ตอนนี้หาอันดับ ${expectedQ3Rank} กันอยู่`
                       : `คิวที่ ${Math.min(snakeIdx + 1, snakeOrder.length)} จาก ${snakeOrder.length} · ${getPollMineTargetText(subRound)}`}
                   </p>
+                  {doorBet}
                 </div>
               ) : (
               <>
@@ -1793,6 +1822,12 @@ export const TeamController: React.FC = () => {
                     ? `🎯 ตาพวกเจ้าแล้ว! หาอันดับ ${expectedQ3Rank} ให้เจอ`
                     : `🎯 ตาพวกเจ้าแล้ว! ${getPollMineTargetText(subRound)}`}
                 </div>
+                {round.doorCurse?.isRunning && (
+                  <div className="kp-tag px-3 py-2 text-center text-sm font-black">
+                    โดน {getDisplayTeamLabel(teams[round.doorCurse.by])} สาป! ตานี้มีแค่{' '}
+                    {DOOR_CURSE_SECONDS} วิ
+                  </div>
+                )}
                 {round.doorZoomPaused ? (
                   <div className="kp-inset p-6 text-center space-y-2 my-auto">
                     <div className="text-3xl">🔍</div>
@@ -1860,12 +1895,26 @@ export const TeamController: React.FC = () => {
                         </span>{' '}
                         อาจเป็นกับดักของข้าก็ได้~
                       </p>
+                      {canDoubleDoor(round, selectedTeamId) && (
+                        <button
+                          type="button"
+                          aria-pressed={wantsDouble}
+                          onClick={() => setWantsDouble(!wantsDouble)}
+                          className={`${wantsDouble ? 'kp-cta' : 'kp-btn'} w-full px-3 py-3 text-sm font-bold`}
+                        >
+                          <span className="block text-lg font-black">
+                            {wantsDouble ? 'เดิมพัน 2 เท่าอยู่!' : 'เดิมพัน 2 เท่าไหม~'}
+                          </span>
+                          ถูกได้ 400 ฿ พลาดเสียไฟ 2 ดวง ใช้ได้ครั้งเดียว
+                        </button>
+                      )}
                       <div className="grid grid-cols-2 gap-3 pt-1">
                         <button
                           type="button"
                           onClick={() => {
                             setConfirmDoorKey(null);
                             setDraftChoice(null);
+                            setWantsDouble(false);
                           }}
                           className="kp-btn min-h-[48px] py-3 font-black text-sm"
                         >
@@ -1877,7 +1926,8 @@ export const TeamController: React.FC = () => {
                             const chosen = confirmDoorKey;
                             setConfirmDoorKey(null);
                             if (chosen) {
-                              submitPollMinePick(selectedTeamId, chosen);
+                              submitPollMinePick(selectedTeamId, chosen, wantsDouble);
+                              setWantsDouble(false);
                               setDraftChoice(null);
                             }
                           }}

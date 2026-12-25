@@ -1,3 +1,4 @@
+import { DOOR_BET_RULE, DOOR_CURSE_RULE, DOOR_DOUBLE_RULE } from '../logic/doorPranks';
 import { NO_ANSWER_RULE } from '../logic/noAnswer';
 import { ROOM1_ROUNDS, ROOM2_PART_NAMES, ROOM_NAMES } from '../logic/stageNames';
 import React from 'react';
@@ -41,7 +42,8 @@ export const SLIDE_SPECS: Record<
       'ข้าใจดี แจกแก๊งละ 1,000 ฿ กับคบเพลิง 3 ดวงไว้ก่อน ใครได้ของจากลานประมูลก็บวกเพิ่มไป',
       'แก๊ง 1 เปิดก่อน แล้วไล่ไปถึงแก๊ง 4 วนสองรอบ\nเจอครบ 5 บานก็จบเลย',
       'เจอ 5 อันดับแรก บานละ 200 ฿ แถมไฟอีก 1 ดวง\nเปิดปุ๊บรู้ปั๊บว่าอยู่อันดับไหน~',
-      'เจอกับดัก ข้าดับไฟ 1 ดวง โดนครบ 7 บาน ข้าริบแก๊งละ 200 ฿\nใครไฟหมด ต้องจ่ายข้า 500 ฿ แลกไฟ 2 ดวง',
+      DOOR_DOUBLE_RULE,
+      `${DOOR_BET_RULE}\n${DOOR_CURSE_RULE}`,
     ],
     bottomStrip: [
       { label: 'เจอ 5 อันดับแรก', value: 'ได้ 200 ฿ กับไฟ 1 ดวง', tone: 'gold' },
@@ -59,7 +61,8 @@ export const SLIDE_SPECS: Record<
       'อันดับ 1 กับ 2 ข้าวางกับดักไว้แล้ว\nตั้งแต่อันดับ 8 ลงไปก็ด้วย',
       'แก๊ง 4 ได้เปิดก่อน แล้วไล่ลงมาถึงแก๊ง 1 วนสองรอบ\nเจอครบ 5 บานก็จบเลย',
       'เจออันดับ 3 ถึง 7 บานละ 200 ฿ แถมไฟอีก 1 ดวง\nเปิดปุ๊บรู้ปั๊บว่าอยู่อันดับไหน~',
-      'เจอกับดัก ข้าดับไฟ 1 ดวง โดนครบ 7 บาน ข้าริบแก๊งละ 200 ฿\nใครไฟหมด ต้องจ่ายข้า 500 ฿ แลกไฟ 2 ดวง',
+      DOOR_DOUBLE_RULE,
+      `${DOOR_BET_RULE}\n${DOOR_CURSE_RULE}`,
     ],
     bottomStrip: [
       { label: 'เจออันดับ 3 ถึง 7', value: 'ได้ 200 ฿ กับไฟ 1 ดวง', tone: 'gold' },
@@ -78,6 +81,7 @@ export const SLIDE_SPECS: Record<
       'ทุกรอบข้าสลับคิวใหม่\nเล่นครบ 3 รอบ หรือเหลือประตูแค่ 2 บาน ก็จบ',
       'เปิดผิด ข้าดับไฟ 1 ดวงแล้วปิดประตูคืน\nบานนั้นอันดับไหน ข้าไม่บอก~',
       'ไฟหมดเมื่อไหร่ ตายทันที มีเงินก็ช่วยไม่ได้',
+      `${DOOR_BET_RULE}\n${DOOR_CURSE_RULE}`,
     ],
     bottomStrip: [
       { label: 'เปิดถูก', value: 'ได้ 100 ฿', tone: 'emerald' },

@@ -10,6 +10,7 @@ import {
 } from '../../logic/amidakuji';
 import { getPart2EligibleIndices, getPart2Statements, isTeamTwoChoiceRestricted } from '../../logic/game4';
 import { getKnocks } from '../../logic/mansionDoor';
+import { canBetOnDoor, canDoubleDoor, getCurseTargets } from '../../logic/doorPranks';
 import { getPollMinePickBlockReason } from '../../logic/pollMine';
 import { TeamId } from '../../types/game';
 import { Btn, Seg } from './kit';
@@ -102,15 +103,35 @@ export const AnswerFor: React.FC<Props> = ({ tid }) => {
 };
 
 const DoorPick: React.FC<Props> = ({ tid }) => {
-  const { state, submitPollMinePick, undoTeamSnakePick, bailoutNiceShield } = useGame();
+  const { state, submitPollMinePick, betOnDoor, castDoorCurse, undoTeamSnakePick, bailoutNiceShield } = useGame();
+  const [isDouble, setIsDouble] = useState(false);
   const { round, teams } = state;
   const turn = round.snakeDraftOrder?.[round.snakeDraftIndex ?? 0];
   const block = getPollMinePickBlockReason(round);
   const picks = (round.snakeDraftPicks ?? []).filter((p) => p.teamId === tid);
   const isOut = round.pollMineEliminatedTeams?.includes(tid);
+  const curseTargets = getCurseTargets(round, tid);
+  const bet = round.doorBets?.[tid];
   return (
     <div className="gm-stack">
-      {turn !== tid ? (
+      {curseTargets.length > 0 ? (
+        <div className="gm-row">
+          {curseTargets.map((target) => (
+            <Btn key={target} onClick={() => castDoorCurse(tid, target)}>
+              สาปแก๊ง {teams[target].number}
+            </Btn>
+          ))}
+        </div>
+      ) : canBetOnDoor(round, tid) ? (
+        <div className="gm-row">
+          <Btn on={bet === 'SAFE'} onClick={() => betOnDoor(tid, 'SAFE')}>
+            ทายว่ารอด
+          </Btn>
+          <Btn on={bet === 'TRAP'} onClick={() => betOnDoor(tid, 'TRAP')}>
+            ทายว่าพลาด
+          </Btn>
+        </div>
+      ) : turn !== tid ? (
         <Hint>{turn ? `ตอนนี้ตาแก๊ง ${teams[turn].number}` : 'ยังไม่ถึงตาใคร'}</Hint>
       ) : block ? (
         <Hint>{block}</Hint>
@@ -121,11 +142,16 @@ const DoorPick: React.FC<Props> = ({ tid }) => {
               key={c.key}
               title={c.label}
               disabled={c.isOpened || (round.snakeDraftPicks ?? []).some((p) => p.doorKey === c.key && p.applied === false)}
-              onClick={() => submitPollMinePick(tid, c.key)}
+              onClick={() => submitPollMinePick(tid, c.key, isDouble)}
             >
               {c.key}
             </Btn>
           ))}
+          {canDoubleDoor(round, tid) && (
+            <Btn on={isDouble} onClick={() => setIsDouble(!isDouble)}>
+              เดิมพัน 2 เท่า
+            </Btn>
+          )}
         </div>
       )}
       <div className="gm-row">

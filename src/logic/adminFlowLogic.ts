@@ -11,7 +11,8 @@ import {
 } from '../data/initialData';
 import { calculateOfflineChronoScores } from './chronoLogic';
 import { getToyFactoryElfHelp, hasElfPower, markElfUsed, restoreElfPower } from './elfPowers';
-import { getPollMineRuleText } from './pollMine';
+import { DOOR_BET_RULE, DOOR_CURSE_RULE, DOOR_DOUBLE_RULE } from './doorPranks';
+import { getPollMineRuleText, isPollMineWaitMode } from './pollMine';
 import { getToyFactoryRoundScore } from './toyFactoryLogic';
 import {
   EightDoorsSubRound,
@@ -416,6 +417,8 @@ export function getPlayerRulesForRound(round: RoundConfig): PlayerRulesSpec {
           'ทุกรอบข้าสลับคิวใหม่ ใครเปิดก่อน ดูบนจอใหญ่เอา ส่วนเงินกับคบเพลิงที่เหลือ ใช้ต่อได้เลย',
           'เล่นครบ 3 รอบ หรือเหลือประตูแค่ 2 บาน ก็จบ',
           'เปิดถูก ข้าให้ 100 ฿ แล้วเปิดประตูค้างไว้ให้ ไปหาอันดับต่อไปได้เลย',
+          DOOR_BET_RULE,
+          DOOR_CURSE_RULE,
         ],
         penalty:
           'เปิดผิด ข้าดับไฟ 1 ดวงแล้วปิดประตูคืน บานนั้นอันดับไหน ข้าไม่บอก~ ไฟหมดเมื่อไหร่ ตายทันที รอบนี้มีเงินก็ช่วยไม่ได้',
@@ -430,6 +433,9 @@ export function getPlayerRulesForRound(round: RoundConfig): PlayerRulesSpec {
           getPollMineRuleText('แก๊ง 4 ได้เปิดก่อน แล้วไล่ลงมาถึงแก๊ง 1 วนสองรอบ เจอครบ 5 บานก็จบเลย', round),
           'อันดับ 1 กับ 2 ข้าวางกับดักไว้แล้ว ตั้งแต่อันดับ 8 ลงไปก็ด้วย',
           'เงินกับคบเพลิงที่เหลือจากข้อแรก ใช้ต่อได้เลย',
+          DOOR_DOUBLE_RULE,
+          DOOR_BET_RULE,
+          ...(isPollMineWaitMode(round) ? [] : [DOOR_CURSE_RULE]),
         ],
         penalty:
           'เจอกับดัก ข้าดับไฟ 1 ดวง ถ้าเปิดโดนกับดักครบ 7 บาน ข้าริบทุกแก๊ง แก๊งละ 200 ฿ ส่วนใครไฟหมด ต้องจ่ายข้า 500 ฿ แลกไฟ 2 ดวง',
@@ -443,6 +449,9 @@ export function getPlayerRulesForRound(round: RoundConfig): PlayerRulesSpec {
         'ข้าใจดี แจกแก๊งละ 1,000 ฿ กับคบเพลิง 3 ดวงไว้ก่อน ใครได้ของจากลานประมูลก็บวกเพิ่มไป',
         getPollMineRuleText('แก๊ง 1 เปิดก่อน แล้วไล่ไปถึงแก๊ง 4 วนสองรอบ เจอครบ 5 บานก็จบเลย', round),
         getPollMineRuleText('เปิดปุ๊บรู้ปั๊บว่าอยู่อันดับไหน~', round),
+        DOOR_DOUBLE_RULE,
+        DOOR_BET_RULE,
+        ...(isPollMineWaitMode(round) ? [] : [DOOR_CURSE_RULE]),
       ],
       penalty:
         'เจอกับดัก ข้าดับไฟ 1 ดวง ถ้าเปิดโดนกับดักครบ 7 บาน ข้าริบทุกแก๊ง แก๊งละ 200 ฿ ส่วนใครไฟหมด ต้องจ่ายข้า 500 ฿ แลกไฟ 2 ดวง',

@@ -32,6 +32,7 @@ import {
   DoorRevealMode,
   EightDoorsSubRound,
   GameMode,
+  DoorBet,
   GameStage,
   HostCheckpoint,
   InputMode,
@@ -987,7 +988,9 @@ interface GameContextValue {
   shuffleDoors: () => void;
   bailoutNiceShield: (teamId: TeamId) => void;
   submitSnakeDraftPick: (teamId: TeamId, doorKey: string) => void;
-  submitPollMinePick: (teamId: TeamId, doorKey: string | null) => void;
+  submitPollMinePick: (teamId: TeamId, doorKey: string | null, isDouble?: boolean) => void;
+  betOnDoor: (teamId: TeamId, bet: DoorBet) => void;
+  castDoorCurse: (teamId: TeamId, target: TeamId) => void;
   setGame1TurnDuration: (seconds: 20 | 25 | 30 | 60 | 90) => void;
   undoTeamSnakePick: (teamId: TeamId) => void;
   setGame1DoorRevealMode: (mode: DoorRevealMode) => void;
@@ -3250,9 +3253,19 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   );
 
   const submitPollMinePick = useCallback(
-    (teamId: TeamId, doorKey: string | null) => {
-      dispatchPlayerAction('POLL_MINE_PICK', teamId, { doorKey });
+    (teamId: TeamId, doorKey: string | null, isDouble = false) => {
+      dispatchPlayerAction('POLL_MINE_PICK', teamId, { doorKey, isDouble });
     },
+    [dispatchPlayerAction]
+  );
+
+  const betOnDoor = useCallback(
+    (teamId: TeamId, bet: DoorBet) => dispatchPlayerAction('DOOR_BET', teamId, { bet }),
+    [dispatchPlayerAction]
+  );
+
+  const castDoorCurse = useCallback(
+    (teamId: TeamId, target: TeamId) => dispatchPlayerAction('DOOR_CURSE', teamId, { target }),
     [dispatchPlayerAction]
   );
 
@@ -4324,6 +4337,11 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
             pollMineExpectedRank: subRound === 'SUB3_POLARITY' ? 12 : undefined,
             pollMineEliminatedTeams: subRound === 'SUB3_POLARITY' ? [] : undefined,
             pollMineTrapExhausted: false,
+            doorBets: {},
+            doorCurse: null,
+            doorWhisper: null,
+            doorDoublesUsed: isEnteringGame1 || subRound === 'SUB1_SURVIVAL' ? [] : prev.round.doorDoublesUsed,
+            doorFalseLights: isEnteringGame1 || subRound === 'SUB1_SURVIVAL' ? [] : prev.round.doorFalseLights,
             pollMineWinnerTeamIds: null,
             pollMineLastFeedback: null,
             pollMineLastTurnOutcome: null,
@@ -6806,6 +6824,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         bailoutNiceShield,
         submitSnakeDraftPick,
         submitPollMinePick,
+        betOnDoor,
+        castDoorCurse,
         setGame1TurnDuration,
         undoTeamSnakePick,
         setGame1DoorRevealMode,

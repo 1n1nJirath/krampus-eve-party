@@ -61,6 +61,7 @@ import {
   applyLmsSoulSacrifice,
   applyLmsUseJetpack,
 } from './lastManLogic';
+import { castDoorCurse, placeDoorBet } from './doorPranks';
 import { knockMansionDoor } from './mansionDoor';
 import {
   applyToyDatasetSelection,
@@ -81,6 +82,8 @@ const ROUND_SCOPED_ACTIONS = new Set<PlayerActionEvent['type']>([
   'TOY_SABOTEUR_SORT',
   'BUY_EXTRA_TIME',
   'KNOCK_MANSION_DOOR',
+  'DOOR_BET',
+  'DOOR_CURSE',
 ]);
 
 /** Single canonical urgency threshold (seconds) shared by red urgency borders & countdown warning ticks. */
@@ -517,12 +520,22 @@ export function applyPlayerAction(
         payload.doorKey === null || payload.doorKey === undefined
           ? null
           : String(payload.doorKey);
-      const res = applyPollMinePick(next, teamId, doorKey, hostNow);
+      const res = applyPollMinePick(next, teamId, doorKey, hostNow, payload.isDouble === true);
       ok = res.applied;
       if (res.applied) {
         next.teams = res.nextState.teams;
         next.round = res.nextState.round;
       }
+      break;
+    }
+
+    case 'DOOR_BET': {
+      ok = placeDoorBet(next.round, teamId, payload.bet);
+      break;
+    }
+
+    case 'DOOR_CURSE': {
+      ok = castDoorCurse(next.round, teamId, payload.target);
       break;
     }
 
@@ -1310,6 +1323,12 @@ export function stripStaticDataForSync(state: KrampusGameState): CompactSyncStat
   if (!compactRound.chronoEventEffects?.length) {
     delete compactRound.chronoEventEffects;
   }
+  if (!Object.keys(compactRound.doorBets ?? {}).length) delete compactRound.doorBets;
+  if (!compactRound.doorCurse) delete compactRound.doorCurse;
+  if (!compactRound.doorWhisper) delete compactRound.doorWhisper;
+  if (!compactRound.doorDoublesUsed?.length) delete compactRound.doorDoublesUsed;
+  // Only the Host needs to know how often the light has lied
+  delete compactRound.doorFalseLights;
   if (state.round.gameStage !== 'POLL_MINE') {
     delete compactRound.eightDoorsSubRound;
     delete compactRound.auctionIteration;

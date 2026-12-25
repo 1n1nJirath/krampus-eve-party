@@ -12,6 +12,15 @@ import {
   TeamId,
   ElfId,
 } from '../types/game';
+import {
+  beginDoorTurn,
+  canDoubleDoor,
+  DOOR_DOUBLE_REWARD,
+  DOOR_DOUBLE_TORCHES,
+  DOOR_BET_REWARD,
+  payDoorBets,
+  takeFalseLight,
+} from './doorPranks';
 import { cloneGameState } from './lobbyLogic';
 
 export const POLL_MINE_START_COINS = 1000;
@@ -244,6 +253,9 @@ export function startPollMineQuestion(
     pollMineExpectedRank: questionNumber === 3 ? 12 : undefined,
     pollMineEliminatedTeams: questionNumber === 3 ? [] : undefined,
     pollMineTrapExhausted: false,
+    doorBets: {},
+    doorCurse: null,
+    doorWhisper: null,
     pollMineWinnerTeamIds: null,
     pollMineLastFeedback: null,
     pollMineLastTurnOutcome: null,
@@ -317,26 +329,29 @@ function relightWithElf(team: Team): boolean {
 /** Pays a team for one opened door in 1.1 or 1.2, or takes its torch and sells it two when it runs out. */
 function scorePollMineDoor(
   team: Team,
-  isSafe: boolean
+  isSafe: boolean,
+  isDoubleOrNothing = false
 ): { deltaCoins: number; deltaTorches: number; revived: boolean; elfHelp?: ElfId } {
   if (isSafe) {
-    const isDouble = hasElfPower(team, 'OMSIN', 1);
+    // The elf saves its doubling for a turn that isn't doubled already
+    const isDouble = !isDoubleOrNothing && hasElfPower(team, 'OMSIN', 1);
     if (isDouble) markElfUsed(team, 1);
-    const deltaCoins = POLL_MINE_TARGET_REWARD * (isDouble ? 2 : 1);
+    const deltaCoins = isDoubleOrNothing ? DOOR_DOUBLE_REWARD : POLL_MINE_TARGET_REWARD * (isDouble ? 2 : 1);
     team.coins += deltaCoins;
     team.shields += 1;
     team.candles = team.shields;
     return { deltaCoins, deltaTorches: 1, revived: false, ...(isDouble ? { elfHelp: 'OMSIN' } : {}) };
   }
-  team.shields = Math.max(0, team.shields - 1);
-  if (relightWithElf(team)) return { deltaCoins: 0, deltaTorches: -1, revived: false, elfHelp: 'TO' };
+  const deltaTorches = -(isDoubleOrNothing ? DOOR_DOUBLE_TORCHES : 1);
+  team.shields = Math.max(0, team.shields + deltaTorches);
+  if (relightWithElf(team)) return { deltaCoins: 0, deltaTorches, revived: false, elfHelp: 'TO' };
   const revived = team.shields === 0;
   if (revived) {
     team.coins -= POLL_MINE_REVIVAL_COST;
     team.shields = POLL_MINE_REVIVAL_TORCHES;
   }
   team.candles = team.shields;
-  return { deltaCoins: 0, deltaTorches: -1, revived };
+  return { deltaCoins: 0, deltaTorches, revived };
 }
 
 /** All 7 traps of 1.1 or 1.2 are open: every team pays. Changes `state` in place. */
@@ -369,13 +384,19 @@ export function revealPollMineDeferredPicks(next: KrampusGameState): string[] {
     );
     r.lastOpenedDoorKey = pick.doorKey;
     const team = next.teams[pick.teamId] as Team;
-    const { deltaCoins, revived, elfHelp } = scorePollMineDoor(team, pick.isSafe);
+    const before = { coins: team.coins, torches: team.shields };
+    const { deltaCoins, deltaTorches, revived, elfHelp } = scorePollMineDoor(team, pick.isSafe, pick.isDouble);
+    const change = { coins: team.coins - before.coins, torches: team.shields - before.torches };
+    const betWinners = payDoorBets(next.teams, pick.bets, pick.isSafe);
     summary.push(
       pick.isSafe
         ? `${team.name} เปิดประตู ${pick.doorKey} (#${pick.rank}) +${deltaCoins} ฿ +1 🔥`
-        : `${team.name} เปิดประตู ${pick.doorKey} (#${pick.rank}) กับดัก -1 🔥${revived ? ' ไฟหมด -500 ฿ แลก 2 🔥' : elfHelp === 'TO' ? ' ไฟหมด เอลฟ์โต้จุดให้ใหม่ 1 🔥' : ''}`
+        : `${team.name} เปิดประตู ${pick.doorKey} (#${pick.rank}) กับดัก ${deltaTorches} 🔥${revived ? ' ไฟหมด -500 ฿ แลก 2 🔥' : elfHelp === 'TO' ? ' ไฟหมด เอลฟ์โต้จุดให้ใหม่ 1 🔥' : ''}`
     );
-    return { ...pick, applied: true };
+    if (betWinners.length > 0) {
+      summary.push(`${betWinners.map((tid) => next.teams[tid].name).join(', ')} ทายถูก +${DOOR_BET_REWARD} ฿`);
+    }
+    return { ...pick, applied: true, betWinners, ...change };
   });
   if (applyTrapExhaustion(next, subRound)) summary.push('เปิดโดนกับดักครบ 7 บาน ทุกแก๊ง -200 ฿');
   return summary;
@@ -390,7 +411,8 @@ export function applyPollMinePick(
   state: KrampusGameState,
   teamId: TeamId,
   doorKey: string | null,
-  now: number = Date.now()
+  now: number = Date.now(),
+  wantsDouble = false
 ): { applied: boolean; nextState: KrampusGameState } {
   const r = state.round;
   if (r.gameStage !== 'POLL_MINE' || r.status !== 'ACTIVE') {
@@ -412,6 +434,9 @@ export function applyPollMinePick(
   const nr = next.round;
   const team = next.teams[teamId] as unknown as Team;
   const turnSec = nr.durationSeconds || 90;
+  const bets = nr.doorBets ?? {};
+  nr.doorBets = {};
+  nr.doorWhisper = null;
 
   // -------------------------------------------------------------------------
   // QUESTION 3 (FINAL ROUND): Sequential #12 -> #1 (Online via /play)
@@ -448,15 +473,23 @@ export function applyPollMinePick(
 
     const door = doorIdx >= 0 ? nr.choices[doorIdx] : null;
     const isExactMatch = Boolean(door && door.rank === expectedRank);
-    const q3Picks = [...(nr.snakeDraftPicks || [])];
-    q3Picks.push({
-      teamId,
-      doorKey: door?.key || 'TIMEOUT',
-      rank: door?.rank ?? 0,
-      isSafe: isExactMatch,
-      applied: true,
-    });
-    nr.snakeDraftPicks = q3Picks;
+    const betWinners = payDoorBets(next.teams, bets, isExactMatch);
+    const isFalseLight = Boolean(door) && takeFalseLight(nr, isExactMatch);
+    const notePick = (coins: number, torches: number) => {
+      nr.snakeDraftPicks = [
+        ...(nr.snakeDraftPicks || []),
+        {
+          teamId,
+          doorKey: door?.key || 'TIMEOUT',
+          rank: door?.rank ?? 0,
+          isSafe: isExactMatch,
+          applied: true,
+          betWinners,
+          coins,
+          torches,
+        },
+      ];
+    };
 
     if (isExactMatch && door) {
       // Exact match: door stays open with big #rank & opening team avatar, pause in AWAITING_NEXT_TURN
@@ -465,6 +498,7 @@ export function applyPollMinePick(
       if (isDouble) markElfUsed(team, 1);
       const reward = POLL_MINE_Q3_CORRECT_REWARD * (isDouble ? 2 : 1);
       team.coins += reward;
+      notePick(reward, 0);
       nr.lastOpenedDoorKey = door.key;
       nr.pollMineExpectedRank = expectedRank - 1;
       nr.pollMineLastTurnOutcome = {
@@ -476,6 +510,8 @@ export function applyPollMinePick(
         torchDelta: 0,
         ...(isDouble ? { elfHelp: 'OMSIN' as const } : {}),
         revealedRank: door.rank,
+        betWinners,
+        isFalseLight,
         timestamp: now,
       };
       nr.pollMineLastFeedback = {
@@ -508,6 +544,7 @@ export function applyPollMinePick(
     }
 
     // Wrong rank or timeout: -1 torch immediately, door closes back (isOpened = false, NO rank revealed!)
+    const torchesBefore = team.shields;
     team.shields = Math.max(0, team.shields - 1);
     team.candles = team.shields;
 
@@ -524,6 +561,7 @@ export function applyPollMinePick(
       wasEliminated = true;
     }
 
+    notePick(0, team.shields - torchesBefore);
     const survivors = [...new Set(order)].filter((tid) => !eliminated.has(tid));
     if (!wasEliminated && survivors.length > 1 && hasElfPower(team, 'RAIN', 1)) {
       markElfUsed(team, 1);
@@ -542,6 +580,8 @@ export function applyPollMinePick(
       eliminated: wasEliminated,
       ...(elfHelp ? { elfHelp } : {}),
       isTimeout: doorKey === null,
+      betWinners,
+      isFalseLight,
       timestamp: now,
     };
     nr.pollMineLastFeedback = {
@@ -606,12 +646,14 @@ export function applyPollMinePick(
   const door = doorIdx >= 0 ? nr.choices[doorIdx] : null;
   const rank = door?.rank ?? 0;
   const isSafe = Boolean(door && isPollMineTargetRank(rank, subRound));
+  const isDouble = wantsDouble && doorKey !== null && canDoubleDoor(nr, teamId);
+  if (isDouble) nr.doorDoublesUsed = [...(nr.doorDoublesUsed ?? []), teamId];
 
   // Wait mode: note the pick, show nothing, and go to the next team. The Host reveals after the last one.
   if (isPollMineWaitMode(nr)) {
     nr.snakeDraftPicks = [
       ...(nr.snakeDraftPicks || []),
-      { teamId, doorKey: door?.key || 'TIMEOUT', rank, isSafe, applied: false },
+      { teamId, doorKey: door?.key || 'TIMEOUT', rank, isSafe, applied: false, bets, ...(isDouble ? { isDouble } : {}) },
     ];
     nr.pollMineLastFeedback = null;
     nr.pollMineLastTurnOutcome = null;
@@ -626,6 +668,7 @@ export function applyPollMinePick(
     nr.pollMineTurnPhase = allPicked ? 'AWAITING_NEXT_TURN' : 'PICKING';
     nr.pollMinePendingQuestionEnd = allPicked;
     if (!allPicked && !goesAgain) nr.snakeDraftIndex = idx + 1;
+    if (!allPicked) beginDoorTurn(nr, turnSec, (n) => isPollMineTargetRank(n, subRound));
     nr.isTimerRunning = !allPicked;
     nr.timerStartedAt = allPicked ? null : now;
     nr.timerEndAt = allPicked ? null : now + turnSec * 1000;
@@ -638,17 +681,25 @@ export function applyPollMinePick(
     nr.lastOpenedDoorKey = door.key;
   }
 
-  const picks = [...(nr.snakeDraftPicks || [])];
-  picks.push({
-    teamId,
-    doorKey: door?.key || 'TIMEOUT',
-    rank,
-    isSafe,
-    applied: true,
-  });
-  nr.snakeDraftPicks = picks;
+  const before = { coins: team.coins, torches: team.shields };
+  const score = scorePollMineDoor(team, isSafe, isDouble);
+  const change = { coins: team.coins - before.coins, torches: team.shields - before.torches };
+  const betWinners = payDoorBets(next.teams, bets, isSafe);
+  const isFalseLight = Boolean(door) && takeFalseLight(nr, isSafe);
+  nr.snakeDraftPicks = [
+    ...(nr.snakeDraftPicks || []),
+    {
+      teamId,
+      doorKey: door?.key || 'TIMEOUT',
+      rank,
+      isSafe,
+      applied: true,
+      betWinners,
+      ...change,
+      ...(isDouble ? { isDouble } : {}),
+    },
+  ];
 
-  const score = scorePollMineDoor(team, isSafe);
   const { deltaCoins, deltaTorches, revived } = score;
   const targetCount = nr.choices.filter(
     (c) => c.isOpened && isPollMineTargetRank(c.rank ?? 0, subRound)
@@ -671,8 +722,8 @@ export function applyPollMinePick(
     message: `${isSafe
       ? `✅ ชิ เจอจนได้! ได้ ${deltaCoins} ฿ กับไฟ 1 ดวง`
       : revived
-      ? `❌ ติดกับข้าแล้ว~ เสียไฟ 1 ดวง ไฟหมดเลยต้องจ่าย 500 ฿ แลกไฟ 2 ดวง`
-      : `❌ ติดกับข้าแล้ว~ เสียไฟ 1 ดวง`}${elfHelp ? ` ${ELF_DOOR_TEXT[elfHelp]}` : ''}`,
+      ? `❌ ติดกับข้าแล้ว~ เสียไฟ ${-deltaTorches} ดวง ไฟหมดเลยต้องจ่าย 500 ฿ แลกไฟ 2 ดวง`
+      : `❌ ติดกับข้าแล้ว~ เสียไฟ ${-deltaTorches} ดวง`}${elfHelp ? ` ${ELF_DOOR_TEXT[elfHelp]}` : ''}`,
   };
 
   nr.pollMineLastTurnOutcome = {
@@ -686,6 +737,9 @@ export function applyPollMinePick(
     allTrapsTriggered: trapExhausted,
     ...(elfHelp ? { elfHelp } : {}),
     isTimeout: doorKey === null,
+    ...(isDouble ? { isDouble } : {}),
+    betWinners,
+    isFalseLight,
     timestamp: now,
   };
 
@@ -788,12 +842,15 @@ export function advancePollMineNextTurn(
     nr.snakeDraftIndex = idx + 1;
   }
 
+  const seconds = beginDoorTurn(nr, turnSec, (rank) =>
+    subRound === 'SUB3_POLARITY' ? rank === nr.pollMineExpectedRank : isPollMineTargetRank(rank, subRound)
+  );
   nr.pollMineTurnPhase = 'PICKING';
   nr.status = 'ACTIVE';
   nr.isTimerRunning = true;
   nr.timerStartedAt = now;
-  nr.timerEndAt = now + turnSec * 1000;
-  nr.timerRemainingMs = turnSec * 1000;
+  nr.timerEndAt = now + seconds * 1000;
+  nr.timerRemainingMs = seconds * 1000;
   return next;
 }
 

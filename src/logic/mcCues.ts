@@ -33,6 +33,7 @@ import { GREED_TAX_AFTER_ROUND } from './lastManLogic';
 import { getAnswerShow } from './gallowsShow';
 import { getKnocks } from './mansionDoor';
 import { getNoAnswerFine } from './noAnswer';
+import { DOOR_BET_REWARD, DOOR_CURSE_SECONDS, getCurseTargets } from './doorPranks';
 import { isPollMineWaitMode } from './pollMine';
 import {
   ELF_AUCTION_LABEL,
@@ -227,6 +228,30 @@ function getMapStep(state: KrampusGameState): Step {
     : { now: 'เล่นครบทุกด่านแล้ว', next: 'ประกาศผล' };
 }
 
+/** What makes the turn that has just begun special. */
+function getTurnPranks(state: KrampusGameState): string[] {
+  const { doorCurse, doorWhisper } = state.round;
+  return [
+    ...(doorCurse?.isRunning ? [`ตานี้โดน ${gang(state, doorCurse.by)} สาป มีเวลาแค่ ${DOOR_CURSE_SECONDS} วิ`] : []),
+    ...(doorWhisper ? ['อีกแป๊บครามปุสจะกระซิบชื่อประตูบนจอ จริงบ้างหลอกบ้าง ยุให้เชื่อได้เลย'] : []),
+  ];
+}
+
+/** What the gangs may still do or have won at the door that is open. */
+function getDoorAftermath(state: KrampusGameState): string[] {
+  const { pollMineLastTurnOutcome: outcome, doorCurse } = state.round;
+  if (!outcome) return [];
+  const canCurse = getCurseTargets(state.round, outcome.teamId).length > 0;
+  return [
+    ...(outcome.isDouble ? ['บานนี้เดิมพัน 2 เท่า'] : []),
+    ...(doorCurse && !doorCurse.isRunning
+      ? [`${gang(state, doorCurse.by)} สาป ${gang(state, doorCurse.target)} ตาหน้าเหลือ ${DOOR_CURSE_SECONDS} วิ`]
+      : canCurse
+      ? [`พอประตูเปิดแล้ว ถาม ${gang(state, outcome.teamId)} ว่าจะสาปใคร รอกดในมือถือก่อนไปต่อ`]
+      : []),
+  ];
+}
+
 function getDoorsStep(state: KrampusGameState): Step {
   const { round } = state;
   const sub = round.eightDoorsSubRound;
@@ -247,7 +272,9 @@ function getDoorsStep(state: KrampusGameState): Step {
           'เจอได้ 200 ฿ กับไฟ 1 ดวง',
           'เจอกับดักเสียไฟ 1 ดวง ครบ 7 บานเสียแก๊งละ 200 ฿',
           'ไฟหมดต้องจ่าย 500 ฿ แลกไฟ 2 ดวง',
+          'ทั้ง 1.1 และ 1.2 เดิมพัน 2 เท่าได้แก๊งละครั้งเดียว ถูกได้ 400 ฿ พลาดเสียไฟ 2 ดวง',
         ];
+  stress.push(`แก๊งที่รอ ทายในมือถือว่ารอดหรือพลาด ถูกได้ ${DOOR_BET_REWARD} ฿ ผิดไม่เสีย`);
   if (round.pollMineTurnPhase === 'GAME1_SUMMARY') {
     return {
       now: 'สรุปไฟกับเงินของแต่ละแก๊ง',
@@ -257,7 +284,7 @@ function getDoorsStep(state: KrampusGameState): Step {
   if (round.pollMineTurnPhase === 'AWAITING_NEXT_TURN' || round.doorZoomPaused) {
     return round.pollMinePendingQuestionEnd
       ? { now: 'จบข้อนี้แล้ว ชวนลุ้นอันดับทั้งหมด', next: 'เฉลยอันดับทั้ง 12 บาน' }
-      : { now: `พากย์ผลประตูของ ${turnName}`, stress, next: 'คิวแก๊งถัดไป' };
+      : { now: `พากย์ผลประตูของ ${turnName}`, stress: [...getDoorAftermath(state), ...stress], next: 'คิวแก๊งถัดไป' };
   }
   if (round.status === 'REVEALED') {
     return { now: 'ไล่อ่านอันดับทั้ง 12 บาน', next: 'สรุปไฟกับเงิน' };
@@ -266,8 +293,8 @@ function getDoorsStep(state: KrampusGameState): Step {
     return {
       now: `ถึงคิว ${turnName} เลือกประตู 1 บาน`,
       stress: isPollMineWaitMode(round)
-        ? ['ข้อนี้ยังไม่เปิดผล จนกว่าจะเลือกครบ', ...stress]
-        : stress,
+        ? ['ข้อนี้ยังไม่เปิดผล จนกว่าจะเลือกครบ', ...getTurnPranks(state), ...stress]
+        : [...getTurnPranks(state), ...stress],
       next: isPollMineWaitMode(round) ? 'คิวแก๊งถัดไป' : `ผลประตูของ ${turnName}`,
     };
   }

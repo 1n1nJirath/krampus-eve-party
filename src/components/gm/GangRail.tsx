@@ -1,3 +1,4 @@
+import { canBetOnDoor, getCurseTargets, getDoorTurnTeam } from '../../logic/doorPranks';
 import React, { useEffect, useState } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { useGame } from '../../context/GameContext';
@@ -51,10 +52,17 @@ function getAnswerLine(
     case 'POLL_MINE': {
       if (!round.eightDoorsSubRound) break;
       const picks = (round.snakeDraftPicks ?? []).filter((p) => p.teamId === tid);
-      const isTurn =
-        round.status === 'ACTIVE' && round.snakeDraftOrder?.[round.snakeDraftIndex ?? 0] === tid;
+      if (getDoorTurnTeam(round) === tid) {
+        return { text: round.doorCurse?.isRunning ? 'ตาแก๊งนี้เลือก โดนสาป' : 'ตาแก๊งนี้เลือก', isDone: false };
+      }
+      if (getCurseTargets(round, tid).length > 0) return { text: 'เลือกว่าจะสาปใคร', isDone: false };
+      if (canBetOnDoor(round, tid)) {
+        const bet = round.doorBets?.[tid];
+        return bet
+          ? { text: bet === 'SAFE' ? 'ทายว่ารอด' : 'ทายว่าพลาด', isDone: true }
+          : { text: 'ยังไม่ทาย', isDone: false };
+      }
       if (round.pollMineEliminatedTeams?.includes(tid)) return { text: 'ไฟหมดแล้ว', isDone: false };
-      if (isTurn) return { text: 'ตาแก๊งนี้เลือก', isDone: false };
       return picks.length
         ? { text: `เลือก ${picks.map((p) => p.doorKey).join(', ')}`, isDone: true }
         : null;

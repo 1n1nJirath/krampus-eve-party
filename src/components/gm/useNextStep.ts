@@ -1,3 +1,4 @@
+import { getCurseTargets } from '../../logic/doorPranks';
 import { useEffect, useState } from 'react';
 import { useGame } from '../../context/GameContext';
 import { getActiveTeamIds, TEAM_ORDER } from '../../data/initialData';
@@ -217,6 +218,8 @@ export function useNextStep(report: (lines: string[]) => void): NextStep {
   };
 
   const doors = (): NextStep => {
+    const loser = round.pollMineLastTurnOutcome?.teamId;
+    const isCurseOpen = loser !== undefined && getCurseTargets(round, loser).length > 0;
     const path = ['พร้อม', 'อ่านคำถาม', 'ผลัดกันเปิด', 'เฉลยอันดับ', 'สรุปเงิน'];
     if (round.briefingOpen) return { path, at: 0, ...closeRules };
     if (round.pollMineTurnPhase === 'AWAITING_NEXT_TURN' || round.doorZoomPaused) {
@@ -225,7 +228,11 @@ export function useNextStep(report: (lines: string[]) => void): NextStep {
         at: 2,
         label: round.pollMinePendingQuestionEnd ? 'เฉลยอันดับทั้งหมด' : 'ให้แก๊งถัดไปเลือก',
         run: game.advanceGame1SnakeTurn,
-        warning: isDoorKnock ? 'ประตูบนจอยังไม่เปิด กดอีกครั้งเพื่อข้าม' : null,
+        warning: isDoorKnock
+          ? 'ประตูบนจอยังไม่เปิด กดอีกครั้งเพื่อข้าม'
+          : isCurseOpen
+          ? 'แก๊งที่พลาดยังเลือกอยู่ว่าจะสาปใคร กดอีกครั้งเพื่อข้าม'
+          : null,
       };
     }
     if (round.pollMineTurnPhase === 'GAME1_SUMMARY') {

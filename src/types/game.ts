@@ -508,7 +508,25 @@ export interface RoundConfig {
     rank: number;
     isSafe: boolean;
     applied?: boolean;
+    /** The gang went for double or nothing */
+    isDouble?: boolean;
+    /** Wait mode: what the others bet, paid when the door opens */
+    bets?: Partial<Record<TeamId, DoorBet>>;
+    /** What the door gave or took, to undo it */
+    coins?: number;
+    torches?: number;
+    betWinners?: TeamId[];
   }>;
+  /** Game 1: what the waiting gangs bet on the door of this turn */
+  doorBets?: Partial<Record<TeamId, DoorBet>>;
+  /** Game 1: gangs that have had their double or nothing */
+  doorDoublesUsed?: TeamId[];
+  /** Game 1: `target` has only 10 seconds for its next turn; `isRunning` during that turn */
+  doorCurse?: { by: TeamId; target: TeamId; isRunning?: boolean } | null;
+  /** Game 1: the door that Krampus whispers about this turn, true or not */
+  doorWhisper?: string | null;
+  /** Game 1: colours in which the light behind a door has already lied */
+  doorFalseLights?: DoorBet[];
   /** Game 1: Controls whether picked doors open immediately ('instant') or stay closed until Host clicks Reveal All ('after_all') */
   doorRevealMode?: DoorRevealMode;
   cowardFreePick?: boolean;               // true เมื่อประมูล 0 ฿ (Coward's Tax): เปิดฟรีแต่ไม่ได้เงินรางวัล
@@ -556,6 +574,11 @@ export interface RoundConfig {
     /** The elf that stepped in on this turn */
     elfHelp?: ElfId;
     isTimeout?: boolean;
+    isDouble?: boolean;
+    /** The light in the crack has the wrong colour */
+    isFalseLight?: boolean;
+    /** Gangs that bet right on this door */
+    betWinners?: TeamId[];
     timestamp: number;
   } | null;
 
@@ -884,6 +907,9 @@ export interface GameState {
 // Host-Authoritative Realtime Sync Protocol
 // ==========================================
 
+/** What a door turns out to be, as bet on in game 1. */
+export type DoorBet = 'SAFE' | 'TRAP';
+
 export type ClientRole = 'HOST' | 'DISPLAY' | 'PLAYER' | 'HOME';
 
 export type PlayerActionType =
@@ -894,6 +920,8 @@ export type PlayerActionType =
   | 'BAILOUT_SHIELD'
   | 'SNAKE_PICK'
   | 'POLL_MINE_PICK'
+  | 'DOOR_BET'
+  | 'DOOR_CURSE'
   | 'SPIN_WHEEL'
   | 'SETTLE_WHEEL_SPIN'
   | 'PLACE_CHRONO_TRAPS'

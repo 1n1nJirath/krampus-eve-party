@@ -358,6 +358,25 @@
 .dr-verdict-paper strong { display: block; margin-top: calc(var(--u) * 1); font-size: calc(var(--u) * 2.4); line-height: 1.35; color: #1c6440; }
 .dr-reveal.is-trap .dr-verdict-paper strong { color: var(--red-ink); }
 
+.dr-reveal.is-knocking.has-gold-light .is-ajar .dr-spill { background: radial-gradient(closest-side, rgba(255, 196, 90, 0.95), transparent); }
+.dr-reveal.is-knocking.has-red-light .is-ajar .dr-spill { background: radial-gradient(closest-side, rgba(226, 26, 38, 0.95), transparent); }
+.dr-crack { position: absolute; inset: calc(var(--u) * 7) 10% 0; background: linear-gradient(90deg, transparent 20%, rgba(255, 200, 84, 0.95)); animation: dr-crack 900ms ease-in both; }
+.has-red-light .dr-crack { background: linear-gradient(90deg, transparent 20%, rgba(232, 22, 34, 0.95)); }
+.dr-roll { padding: 0 calc(var(--u) * 3); font-size: calc(var(--u) * 5); line-height: 1.3; font-variant-numeric: tabular-nums; color: #ffe98f; background: #1c0f08; border: calc(var(--u) * 0.4) solid #8a5a1e; border-radius: calc(var(--u) * 0.6); }
+.dr-roll b { display: inline-block; min-width: 1.3em; font-size: calc(var(--u) * 9); line-height: 1.2; }
+.dr-roll.is-held b { color: #fff; animation: dr-held 180ms ease-out; }
+.dr-verdict > .dr-double, .dr-verdict > .dr-curse { padding: 0 calc(var(--u) * 1.6); font-size: calc(var(--u) * 2.8); color: #2a1605; background: #ffd566; border-radius: calc(var(--u) * 0.3); rotate: -2deg; }
+.dr-verdict > .dr-curse { font-size: calc(var(--u) * 2.5); white-space: nowrap; color: #fff; background: #6a2a8f; animation: dr-held 260ms ease-out; }
+
+/* ---------- Pranks in the hall ---------- */
+.dr-turn-sign em.is-cursed { font-size: calc(var(--u) * 1.45); white-space: nowrap; padding: 0 calc(var(--u) * 0.6); color: #fff; background: #6a2a8f; border-radius: calc(var(--u) * 0.25); }
+.dr-bet-tag { position: absolute; left: calc(var(--u) * 0.2); top: calc(var(--u) * -0.6); padding: 0 calc(var(--u) * 0.6); font-size: calc(var(--u) * 1.3); line-height: 1.5; white-space: nowrap; color: #fff; background: #1c6440; border-radius: calc(var(--u) * 0.25); rotate: -4deg; }
+.dr-whisper { position: absolute; z-index: 2; right: calc(var(--u) * 6); bottom: calc(var(--u) * 8.6); max-width: calc(var(--u) * 30); padding: calc(var(--u) * 0.5) calc(var(--u) * 1.4); font-size: calc(var(--u) * 1.9); line-height: 1.35; color: #2a1605; background: #fff6df; border-radius: calc(var(--u) * 1.2) calc(var(--u) * 1.2) 0 calc(var(--u) * 1.2); box-shadow: 0 calc(var(--u) * 0.3) calc(var(--u) * 0.8) rgba(0, 0, 0, 0.6); transform-origin: 100% 100%; animation: dr-whisper 260ms ease-out; }
+.dr-whisper strong { color: var(--red-ink); }
+
+@keyframes dr-crack { from { opacity: 0; } }
+@keyframes dr-held { from { transform: scale(1.4); } }
+@keyframes dr-whisper { from { opacity: 0; transform: scale(0.6); } }
 @keyframes dr-near { from { transform: scale(0.84); } }
 @keyframes dr-knock-shake {
   13.3% { transform: none; }
@@ -412,6 +431,7 @@
 @keyframes dr-flicker { from { opacity: 1; } to { opacity: 0.45; } }
 @media (prefers-reduced-motion: reduce) {
   .dr-torches.is-low svg { animation: none; }
+  .dr-roll.is-held b, .dr-curse, .dr-whisper { animation: none; }
   .dr.is-knocking .dr-stage, .dr-big-door, .dr-gang, .dr-dust i, .dr-eyes i, .dr-knock-word, .dr-knock-line { animation: none; }
   .dr.is-knocking .dr-big-leaf, .dr.is-knocking .dr-door > svg { animation: none; }
   .dr-big-leaf, .is-ajar .dr-big-leaf, .dr-spill { transition: none; }
