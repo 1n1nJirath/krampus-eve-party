@@ -556,6 +556,19 @@ export interface ChoiceOption {
   openedByTeamId?: TeamId; // Which team opened this door in Game 1 (1.1, 1.2, 1.3)
 }
 
+/** Time is up and Krampus chooses for these gangs. */
+export interface AutoPick {
+  kind: 'DOOR' | 'BOX' | 'CUP' | 'ROPE';
+  /** A door letter, or the number of a box, cup or rope */
+  picks: Partial<Record<TeamId, string>>;
+  /** The time-up smash is over, and the page that tells the choice shows */
+  showAt: number;
+  /** The choice counts, and the game goes on */
+  applyAt: number;
+  /** The GM asked for the result of the minigame, so it follows right away */
+  reveals?: boolean;
+}
+
 export interface RoundConfig {
   id: string;
   presetId?: string;
@@ -591,6 +604,7 @@ export interface RoundConfig {
   }>;
   /** Game 1: what the waiting gangs bet on the door of this turn */
   doorBets?: Partial<Record<TeamId, DoorBet>>;
+  autoPick?: AutoPick | null;
   /** Game 1: gangs that have had their double or nothing */
   doorDoublesUsed?: TeamId[];
   /** Game 1: `target` has only 10 seconds for its next turn; `isRunning` during that turn */

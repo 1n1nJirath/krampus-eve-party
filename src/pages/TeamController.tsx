@@ -91,6 +91,7 @@ import { getQuestionsForMode } from '../logic/questionModeLogic';
 import { KRAMPUS_SPRITES, KrampusPose, resolveKrampusWithUrgency } from '../utils/krampusSprites';
 import { LastManShopItemId, TeamId, TeamMember } from '../types/game';
 import { CountdownTimer } from '../components/CountdownTimer';
+import { AutoPickPage } from '../components/AutoPickPage';
 import { TimeAlarm } from '../components/TimeAlarm';
 import { TeamSouthParkAvatar } from '../components/SouthParkArt';
 import { SafeActionButton, useSafeClick } from '../components/SafeActionButton';
@@ -2895,7 +2896,7 @@ export const TeamController: React.FC = () => {
                             .slice(0, 6)
                             .map((ds) => ({ id: ds.id, isUsed: tf.usedDatasetIds.includes(ds.id) }))}
                           chosenId={confirmedDatasetId}
-                          isDisabled={isAnyActionPending}
+                          isDisabled={isAnyActionPending || Boolean(round.autoPick)}
                           onChoose={setConfirmedDatasetId}
                         />
 
@@ -2906,7 +2907,7 @@ export const TeamController: React.FC = () => {
                           return (
                             <SafeActionButton
                               type="button"
-                              disabled={!ready || isAnyActionPending}
+                              disabled={!ready || isAnyActionPending || Boolean(round.autoPick)}
                               loadingText="กำลังเปิดกล่อง..."
                               onClick={() => {
                                 if (!ready || !confirmedDatasetId) return;
@@ -4759,6 +4760,7 @@ export const TeamController: React.FC = () => {
         </div>
       )}
 
+      <AutoPickPage on="phone" teamId={(selectedTeamId as TeamId) || null} />
       <TimeAlarm
         on="phone"
         isDone={!selectedTeamId || isDoneForNow(state, selectedTeamId as TeamId)}

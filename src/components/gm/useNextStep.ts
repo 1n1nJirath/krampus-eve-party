@@ -635,6 +635,15 @@ export function useNextStep(report: (lines: string[]) => void): NextStep {
   };
 
   const step = inRoom();
+  if (round.autoPick) {
+    return {
+      ...step,
+      label: 'หมดเวลา ครามปุสกำลังเลือกให้',
+      run: game.finishAutoPick,
+      disabled: false,
+      warning: 'บนจอยังบอกไม่จบ กดอีกครั้งเพื่อข้าม',
+    };
+  }
   // These pages cover the big screen, so they close before anything else happens
   if (round.isIntermission) {
     return { ...step, label: 'จบพัก เล่นต่อ', run: game.toggleIntermission, disabled: false, warning: null };

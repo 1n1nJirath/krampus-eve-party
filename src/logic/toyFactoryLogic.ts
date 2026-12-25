@@ -210,7 +210,9 @@ export function applyToyDatasetSelection(
 export function resolveToyFactoryTopicTimeout(
   state: KrampusGameState,
   now: number = Date.now(),
-  rng: () => number = Math.random
+  rng: () => number = Math.random,
+  /** The box that Krampus has already said he takes */
+  krampusBox?: number
 ): { applied: boolean; nextState: KrampusGameState } {
   const tf = state.round.toyFactory;
   if (state.round.gameStage !== 'QUIXORT' || !tf || tf.phase !== 'TOPIC_SELECT') {
@@ -229,7 +231,9 @@ export function resolveToyFactoryTopicTimeout(
   if (available.length === 0) {
     return { applied: false, nextState: state };
   }
-  const picked = available[Math.floor(rng() * available.length)];
+  const picked =
+    available.find(({ boxIndex }) => boxIndex === krampusBox) ??
+    available[Math.floor(rng() * available.length)];
   const next = structuredClone(state);
   const ok = applyToyDatasetSelection(
     next,

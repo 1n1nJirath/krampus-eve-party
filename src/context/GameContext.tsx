@@ -143,7 +143,6 @@ import {
   isToyFactoryWildcard,
   applyKrampusBlackout,
   getKrampusBlackoutAt,
-  resolveToyFactoryTopicTimeout,
   startToyFactoryMemorizePhase,
   startToyFactoryMemorizeTimer,
   startToyFactorySortingTimer,
@@ -163,7 +162,6 @@ import {
   loadCustomGame1Presets,
   mergeGame1CustomPresets,
   POLL_MINE_START,
-  resolveGame1TurnTimeout,
   saveCustomGame1Preset,
   ensurePollMineTurnOrder,
 } from '../logic/pollMine';
@@ -189,6 +187,7 @@ import {
   startElfCountdown,
   withElfStart,
 } from '../logic/elfAuction';
+import { finishAutoPick as applyAutoPick, startAutoPick } from '../logic/autoPick';
 import { toggleElfHelper as applyElfHelper } from '../logic/cardHolders';
 import { advanceOpeningMoney, setOpeningCount } from '../logic/openingMoney';
 import {
@@ -1110,6 +1109,8 @@ interface GameContextValue {
   countOpeningChildren: (teamId: TeamId, count: number) => void;
   /** Sends an elf to hold cards for a gang of fewer than 12 in game 3, or takes it out again. */
   toggleElfHelper: (elf: ElfId) => void;
+  /** Skips the rest of the page that tells what Krampus chose for a gang. */
+  finishAutoPick: () => void;
   lmsMinigameAction: (
     teamId: TeamId,
     payload: {
@@ -4637,21 +4638,15 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const lockRound = useCallback(() => {
     const now = getAuthoritativeNow();
     commitState((prev) => {
-      if (prev.round.gameStage === 'POLL_MINE' && prev.round.inputMode === 'MODE_A_CHOICE') {
-        const timeoutRes = resolveGame1TurnTimeout(prev, now);
-        if (timeoutRes.applied) {
-          return timeoutRes.nextState;
-        }
-        // Never prematurely lock/end a Game 1 turn that is already awaiting next turn
-        if (prev.round.pollMineTurnPhase === 'AWAITING_NEXT_TURN') {
-          return prev;
-        }
-      }
-      if (prev.round.gameStage === 'QUIXORT' && prev.round.toyFactory?.phase === 'TOPIC_SELECT') {
-        const g3Timeout = resolveToyFactoryTopicTimeout(prev, now);
-        if (g3Timeout.applied) {
-          return g3Timeout.nextState;
-        }
+      const picking = startAutoPick(prev, now);
+      if (picking) return picking;
+      // Never prematurely lock/end a Game 1 turn that is already awaiting next turn
+      if (
+        prev.round.gameStage === 'POLL_MINE' &&
+        prev.round.inputMode === 'MODE_A_CHOICE' &&
+        prev.round.pollMineTurnPhase === 'AWAITING_NEXT_TURN'
+      ) {
+        return prev;
       }
       if (
         prev.round.status === 'LOCKED' &&
@@ -5590,7 +5585,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         if (!readiness.canRollKrampusDice) return prev;
         return triggerKrampusDeathDiceRoll(prev, now);
       }
-      return resolveGame4Minigame(prev, now);
+      return startAutoPick(prev, now, true) ?? resolveGame4Minigame(prev, now);
     });
   }, [commitState, getAuthoritativeNow]);
 
@@ -5943,6 +5938,24 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     settleWhenOver();
     return () => clearTimeout(timer);
   }, [isHost, elfCountdownEndsAt, commitState, getAuthoritativeNow]);
+
+  // Not an undo step: undoing goes back to before the clock ran out, not into the middle of a page.
+  const finishAutoPick = useCallback(
+    () => commitState((prev) => applyAutoPick(prev, getAuthoritativeNow()), { skipUndo: true }),
+    [commitState, getAuthoritativeNow]
+  );
+  const autoPickAt = state.round.isIntermission ? null : state.round.autoPick?.applyAt ?? null;
+  useEffect(() => {
+    if (!isHost || autoPickAt === null) return;
+    let timer: ReturnType<typeof setTimeout>;
+    const finishWhenTold = () => {
+      const left = autoPickAt - getAuthoritativeNow();
+      if (left > 0) timer = setTimeout(finishWhenTold, left + 20);
+      else finishAutoPick();
+    };
+    finishWhenTold();
+    return () => clearTimeout(timer);
+  }, [isHost, autoPickAt, finishAutoPick, getAuthoritativeNow]);
 
   const lmsMinigameAction = useCallback(
     (
@@ -6648,18 +6661,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const expireActiveTimerNow = useCallback(() => {
     const now = getAuthoritativeNow();
     commitState((prev) => {
-      if (prev.round.gameStage === 'POLL_MINE' && prev.round.inputMode === 'MODE_A_CHOICE') {
-        const timeoutRes = resolveGame1TurnTimeout(prev, now);
-        if (timeoutRes.applied) {
-          return timeoutRes.nextState;
-        }
-      }
-      if (prev.round.gameStage === 'QUIXORT' && prev.round.toyFactory?.phase === 'TOPIC_SELECT') {
-        const g3Timeout = resolveToyFactoryTopicTimeout(prev, now);
-        if (g3Timeout.applied) {
-          return g3Timeout.nextState;
-        }
-      }
+      const picking = startAutoPick(prev, now);
+      if (picking) return picking;
       return {
         ...prev,
         round: expireRoundTimerState(prev.round),
@@ -6961,6 +6964,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         runElfAuction,
         countOpeningChildren,
         toggleElfHelper,
+        finishAutoPick,
         lmsMinigameAction,
         lmsUseJetpack,
         finishLastManStandingGame,

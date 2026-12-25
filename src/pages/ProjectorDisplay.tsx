@@ -47,6 +47,7 @@ import { ExtraTimeBanner } from '../components/ExtraTimeBanner';
 import { ElfAuctionDisplay } from '../components/ElfAuctionDisplay';
 import { ElfPowersDisplay } from '../components/ElfPowersDisplay';
 import { CountdownTimer } from '../components/CountdownTimer';
+import { AutoPickPage } from '../components/AutoPickPage';
 import { TimeAlarm } from '../components/TimeAlarm';
 import { FullScreenPrompt } from '../components/display/FullScreenPrompt';
 import { SoundUnlock } from '../components/display/SoundUnlock';
@@ -1831,6 +1832,7 @@ export const ProjectorDisplay: React.FC = () => {
         <PollMineDoorRevealOverlay round={round} teams={teams} />
       )}
 
+      <AutoPickPage on="screen" />
       <TimeAlarm on="screen" />
       {effectiveSound && <SoundUnlock />}
       <FullScreenPrompt />

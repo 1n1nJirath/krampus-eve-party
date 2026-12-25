@@ -57,6 +57,8 @@ export const TimeAlarm: React.FC<{
   const { state, getAuthoritativeNow } = useGame();
   const deadline = getAlarmDeadline(state);
   const { gameStage } = state.round;
+  const { autoPick } = state.round;
+  const pickAt = autoPick && !autoPick.reveals ? autoPick.showAt : null;
   const room =
     gameStage === 'WORLD_MAP' || gameStage === 'LOBBY' ? null : getRoomFlavour(state.round);
   const isRevealed = state.round.status === 'REVEALED';
@@ -75,7 +77,9 @@ export const TimeAlarm: React.FC<{
     if (deadline === null) {
       setSecondsLeft(null);
       const counted = countingRef.current;
-      if (counted !== null && didClockRunOut(counted, getAuthoritativeNow())) finish(counted);
+      // The GM may end the clock early; if Krampus chooses for a gang then, it still starts with this
+      const isCutOff = pickAt !== null && pickAt > getAuthoritativeNow();
+      if (counted !== null && (isCutOff || didClockRunOut(counted, getAuthoritativeNow()))) finish(counted);
       countingRef.current = null;
       return;
     }
@@ -93,7 +97,7 @@ export const TimeAlarm: React.FC<{
     tick();
     const id = setInterval(tick, 100);
     return () => clearInterval(id);
-  }, [deadline, getAuthoritativeNow, on]);
+  }, [deadline, pickAt, getAuthoritativeNow, on]);
 
   useEffect(() => {
     if (on === 'screen') soundFX.preload();

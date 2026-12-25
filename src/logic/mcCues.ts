@@ -31,6 +31,7 @@ import { ELF_POWERS, getElfGame } from './elfPowers';
 import { EXTRA_TIME_PRICE, getExtraTimeRunningTeam } from './extraTime';
 import { getGame2SubRoundPhases, resolveCurrentGame2Phase } from './game2Phases';
 import { GREED_TAX_AFTER_ROUND } from './lastManLogic';
+import { AUTO_PICK_THINGS } from './autoPick';
 import { getAnswerShow } from './gallowsShow';
 import { getKnocks } from './mansionDoor';
 import { START_COINS } from './money';
@@ -926,5 +927,12 @@ function getStep(state: KrampusGameState): Step {
 
 /** Everything the MC's phone says about this moment, worked out from the synced state alone. */
 export function getMcCue(state: KrampusGameState): McCue {
-  return { ...getPlace(state), stress: [], ...getStep(state) };
+  const cue = { ...getPlace(state), stress: [], ...getStep(state) };
+  const { autoPick } = state.round;
+  if (!autoPick) return cue;
+  const chosen = Object.entries(autoPick.picks).map(
+    ([tid, pick]) =>
+      `${getDisplayTeamLabel(state.teams[tid as TeamId])} ได้${AUTO_PICK_THINGS[autoPick.kind].name} ${pick}`
+  );
+  return { ...cue, waitingFor: undefined, now: 'หมดเวลา ครามปุสเลือกให้', stress: chosen, next: 'เล่นต่อเองเมื่อหน้านี้จบ' };
 }
