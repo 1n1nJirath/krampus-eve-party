@@ -738,7 +738,7 @@ describe('Suite 3: Game 2 — THE CHRONO CRUSH (12-Wedge Wheel + 11 Gacha Effect
     expect(first.nextState.teams.team1.coins).toBe(3000);
     expect(first.nextState.teams.team2.coins).toBe(3400);
     expect(first.nextState.teams.team3.coins).toBe(1100);
-    expect(first.nextState.teams.team4.coins).toBe(1900);
+    expect(first.nextState.teams.team4.coins).toBe(1700);
 
     // Double-award guard blocks accidental second click
     const second = applyOfflineChairRewardsToState(first.nextState, 8500);

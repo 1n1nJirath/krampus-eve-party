@@ -336,7 +336,7 @@ function getCinemaStep(state: KrampusGameState): Step {
       ];
   if (phase === 'ANSWERING' || phase === 'QUESTION_PREVIEW' || phase === 'CHOICES_REVEALED') {
     pay.push(
-      `${isChairs ? 'ไม่มานั่ง' : 'ไม่ตอบ'} ครั้งแรกเสีย 100 ฿ ครั้งที่สอง 500 ฿ ครั้งที่สามขึ้นไป 1,000 ฿`,
+      `${isChairs ? 'ไม่มานั่ง' : 'ไม่ตอบ'} ครั้งแรกเสีย 300 ฿ ครั้งที่สอง 600 ฿ ครั้งที่สามขึ้นไป 1,000 ฿`,
       ...active
         .filter((tid) => state.teams[tid].noAnswers)
         .map((tid) => {

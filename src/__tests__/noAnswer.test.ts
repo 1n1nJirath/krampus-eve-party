@@ -38,7 +38,7 @@ const nextQuestion = (state: KrampusGameState): KrampusGameState => ({
 });
 
 describe('not answering in game 2', () => {
-  it('costs 100, then 500, then 1,000 every time', () => {
+  it('costs 300, then 600, then 1,000 every time', () => {
     let state = game('CHRONO_SUB1_CLASSIC');
     const paid: number[] = [];
     for (let i = 0; i < 4; i += 1) {
@@ -47,7 +47,7 @@ describe('not answering in game 2', () => {
       paid.push(before - state.teams.team1.coins);
       expect(computeTeamRoundCoinDelta(state, 'team1')).toBe(-paid[i]);
     }
-    expect(paid).toEqual([100, 500, 1_000, 1_000]);
+    expect(paid).toEqual([300, 600, 1_000, 1_000]);
   });
 
   it('counts each gang on its own and leaves those that answered alone', () => {
@@ -57,7 +57,7 @@ describe('not answering in game 2', () => {
       team1: { teamId: 'team1', value: 2005, submittedAt: 1, elapsedMs: 1, locked: true },
     };
     const { nextState } = computeRoundScoring(state);
-    expect(nextState.round.noAnswerFines).toEqual({ team2: 500, team3: 100, team4: 100 });
+    expect(nextState.round.noAnswerFines).toEqual({ team2: 600, team3: 300, team4: 300 });
     expect(nextState.teams.team1.coins).toBe(5_600);
     expect(nextState.teams.team1.noAnswers).toBeUndefined();
   });
@@ -99,7 +99,7 @@ describe('chairs in 2.3', () => {
     const state = seat(seated(), 'team4', 'ABSENT');
     state.teams.team4.noAnswers = 1;
     const { nextState: paid } = computeRoundScoring(state);
-    expect(paid.teams.team4).toMatchObject({ coins: 4_500, noAnswers: 2 });
+    expect(paid.teams.team4).toMatchObject({ coins: 4_400, noAnswers: 2 });
     expect(paid.teams.team1.coins).toBe(6_000);
 
     const fixed = applyOfflineChairRewardsToState(seat(paid, 'team4', 6), 1, { allowReaward: true }).nextState;

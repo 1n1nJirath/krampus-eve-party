@@ -86,7 +86,7 @@ describe('What a gang can lose in room 2', () => {
     const state = structuredClone(INITIAL_GAME_STATE);
     state.teams.team1.coins = 40;
     // The fine is told in full, though the gang had less
-    expect(chargeNoAnswer(state, 'team1')).toBe(100);
+    expect(chargeNoAnswer(state, 'team1')).toBe(300);
     expect(state.teams.team1.coins).toBe(0);
   });
 
