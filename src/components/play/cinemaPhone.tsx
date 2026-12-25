@@ -1,7 +1,9 @@
 import React from 'react';
-import type { Team, TeamId } from '../../types/game';
+import type { RoundConfig, Team, TeamId } from '../../types/game';
 import { TEAM_ORDER } from '../../data/initialData';
 import { getDisplayTeamLabel } from '../../logic/adminFlowLogic';
+import { describeGuessPay } from '../../logic/chronoLogic';
+import { getNoAnswerFine } from '../../logic/noAnswer';
 import { Bomb, CinemaSeat, Shield } from '../display/cinemaArt';
 import { getTeamCharSrc } from '../../utils/teamCharacter';
 
@@ -50,6 +52,20 @@ export const GuessReel: React.FC<{
         <span>{format(min)}</span>
         <span>{format(max)}</span>
       </div>
+    </div>
+  );
+};
+
+/** What this question pays and takes from this gang. */
+export const GuessPay: React.FC<{ round: RoundConfig; team: Team }> = ({ round, team }) => {
+  const pay = describeGuessPay(round, team.id);
+  return (
+    <div className="cp-pay">
+      <b>{pay.near}</b>
+      <span>{pay.far}</span>
+      <span>{pay.more}</span>
+      {pay.trapped && <b>{pay.trapped}</b>}
+      <span>ถ้าไม่ตอบ เสีย {getNoAnswerFine(team.noAnswers).toLocaleString()} ฿</span>
     </div>
   );
 };

@@ -244,16 +244,16 @@ describe('Suite 3: Game 2 — THE CHRONO CRUSH (12-Wedge Wheel + 11 Gacha Effect
     expect(applyChronoClaimToState(state, 'team2', 2025, 2200)).toBe(false);
   });
 
-  it('scoreChronoTeam applies +600 / +-1 (+300) / +-2 (0) / -50 per yr (max 300) and x2 when trapped', () => {
+  it('scoreChronoTeam applies +600 / up to 5 off (+300) / then -50 per yr (max 300) and x2 when trapped', () => {
     const state = makeChronoState();
     state.round.chronoSubRound = 'CHRONO_SUB1_CLASSIC';
     state.round.targetYear = 2005;
 
     expect(scoreChronoTeam(state.round, 'team1', 2005, 10).delta).toBe(600);
     expect(scoreChronoTeam(state.round, 'team1', 2004, 10).delta).toBe(300);
-    expect(scoreChronoTeam(state.round, 'team1', 2007, 10).delta).toBe(0);
-    expect(scoreChronoTeam(state.round, 'team1', 2000, 10).delta).toBe(-250);
-    expect(scoreChronoTeam(state.round, 'team1', 1996, 25).delta).toBe(-300);
+    expect(scoreChronoTeam(state.round, 'team1', 2000, 10).delta).toBe(300);
+    expect(scoreChronoTeam(state.round, 'team1', 1999, 10).delta).toBe(-50);
+    expect(scoreChronoTeam(state.round, 'team1', 1994, 25).delta).toBe(-300);
     expect(scoreChronoTeam(state.round, 'team1', 1980, 25).delta).toBe(-300);
 
     // Sub 2 Trap Breaker x2
@@ -262,6 +262,7 @@ describe('Suite 3: Game 2 — THE CHRONO CRUSH (12-Wedge Wheel + 11 Gacha Effect
     state.round.chronoTrapsPlaced = { team2: { team1: 1 } };
     expect(scoreChronoTeam(state.round, 'team1', 2005, 5).delta).toBe(1200);
     expect(scoreChronoTeam(state.round, 'team1', 2006, 5).delta).toBe(600);
+    expect(scoreChronoTeam(state.round, 'team1', 2008, 5).delta).toBe(300);
   });
 
   it('defines 12 exact wheel wedges and 10 weighted dramatic Gacha effects summing to 100% with Host override & non-repeating filter', () => {
@@ -531,8 +532,8 @@ describe('Suite 3: Game 2 — THE CHRONO CRUSH (12-Wedge Wheel + 11 Gacha Effect
     s7.round.chronoTrapsPlaced = { team2: { team1: 1 } };
     s7.round.chronoShields = { team1: 0, team2: 0 };
     s7.round.targetYear = 2005;
-    expect(scoreChronoTeam(s7.round, 'team1', 2000, 8).delta).toBe(-500);
-    expect(scoreChronoTeam(s7.round, 'team2', 2000, 8).delta).toBe(-250);
+    expect(scoreChronoTeam(s7.round, 'team1', 1997, 8).delta).toBe(-300); // 3 past the near 5, doubled
+    expect(scoreChronoTeam(s7.round, 'team2', 1997, 8).delta).toBe(-150);
   });
 
   it('enforces Global Resource Rule: Coins ONLY persist across games while Traps, Shields, Doors, and Curses are cleared', () => {

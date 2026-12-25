@@ -1,4 +1,5 @@
 import React from 'react';
+import { getGuessLoss } from '../../logic/money';
 import { KRAMPUS_SPRITES } from '../../utils/krampusSprites';
 import { KrampusHead } from '../FilmReel';
 import { CinemaHouse, CinemaSeat, FilmScreen, Shield, TrapEffects } from './cinemaArt';
@@ -13,15 +14,19 @@ const HOST_SPRITES = {
 /** Example for 2.1: what each guess pays when the answer is 2012. Not the year of a real question. */
 const YearStrip: React.FC = () => (
   <div className="cn-strip">
-    {Array.from({ length: 9 }, (_, i) => {
-      const miss = Math.abs(i - 4);
-      const money = [600, 300, 0, -150, -200][miss];
+    {Array.from({ length: 17 }, (_, i) => {
+      const miss = Math.abs(i - 8);
+      const loss = getGuessLoss({}, miss);
+      const money = loss ? -loss : miss === 0 ? 600 : 300;
+      // One amount speaks for all five bars on its side, and only some years fit under them
+      const hasAmount = loss > 0 || miss === 0 || miss === 3;
       return (
-        <div key={i} className={money > 0 ? 'is-good' : money < 0 ? 'is-bad' : 'is-even'}>
+        <div key={i} className={money > 0 ? 'is-good' : 'is-bad'}>
           <i style={{ '--amount': Math.abs(money) } as React.CSSProperties}>
-            <span>{money === 0 ? 'เสมอตัว' : money > 0 ? money : `เสีย\n${-money}`}</span>
+            {hasAmount && <span>{loss || money}</span>}
           </i>
-          <b>{2008 + i}</b>
+          {miss === 7 && <em>เสีย</em>}
+          <b>{[0, 5, 7].includes(miss) && 2004 + i}</b>
         </div>
       );
     })}

@@ -196,12 +196,12 @@ describe('elf powers', () => {
       rewardsApplied: false,
     });
     const guess = (value: number) => ({ value, elapsedMs: 1_000, submittedAt: 1, locked: true });
-    state.submissions = { team1: guess(1996), team2: guess(1996) } as never;
+    state.submissions = { team1: guess(1992), team2: guess(1992) } as never;
     const after = computeRoundScoring(state).nextState;
     const full = 1_000 - after.teams.team2.coins;
     expect(full).toBeGreaterThan(0);
     expect(1_000 - after.teams.team1.coins).toBe(full / 2);
-    expect(scoreChronoTeam(after.round, 'team1', 1996, 4).delta).toBe(-full / 2);
+    expect(scoreChronoTeam(after.round, 'team1', 1992, 8).delta).toBe(-full / 2);
 
     const again = computeRoundScoring({
       ...after,

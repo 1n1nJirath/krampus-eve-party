@@ -258,10 +258,10 @@ describe('Suite 7: Admin Flow & Strict Standby Gatekeeping', () => {
     s.round.targetYear = 2000;
     s.submissions.team1 = { teamId: 'team1', value: 2000, submittedAt: 1, elapsedMs: 1, locked: true };
     s.submissions.team2 = { teamId: 'team2', value: 2002, submittedAt: 1, elapsedMs: 1, locked: true };
-    s.submissions.team3 = { teamId: 'team3', value: 2005, submittedAt: 1, elapsedMs: 1, locked: true };
+    s.submissions.team3 = { teamId: 'team3', value: 2008, submittedAt: 1, elapsedMs: 1, locked: true };
     expect(computeTeamRoundCoinDelta(s, 'team1')).toBe(600);
-    expect(computeTeamRoundCoinDelta(s, 'team2')).toBe(0);
-    expect(computeTeamRoundCoinDelta(s, 'team3')).toBe(-250);
+    expect(computeTeamRoundCoinDelta(s, 'team2')).toBe(300);
+    expect(computeTeamRoundCoinDelta(s, 'team3')).toBe(-150);
   });
 
   it('closeLeaderboardToMansionMap closes leaderboard overlay and transitions to WORLD_MAP', () => {

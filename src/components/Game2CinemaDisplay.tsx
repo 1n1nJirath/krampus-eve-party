@@ -2,6 +2,7 @@ import React from 'react';
 import type { RoundConfig, Team, TeamId, TeamSubmission } from '../types/game';
 import { getActiveTeamIds, getChronoNetTraps, scoreChronoTeam } from '../data/initialData';
 import {
+  describeGuessPay,
   formatChronoRevealAnswer,
   formatChronoValue,
   getChronoBrutalEventMeta,
@@ -70,7 +71,7 @@ export const Game2CinemaDisplay: React.FC<Game2CinemaDisplayProps> = ({
     }
     const guess = Number(submission.value);
     const { delta } = scoreChronoTeam(round, tid, guess, maxDiff);
-    const isDoubled = isTrapPart && miss === 0 && getChronoNetTraps(round, tid) >= 1;
+    const isDoubled = isTrapPart && miss <= 1 && delta > 300 && getChronoNetTraps(round, tid) >= 1;
     return (
       <div className={`cn-ticket ${miss === 0 ? 'is-exact' : ''}`}>
         <strong>{formatChronoValue(guess, round)}</strong>
@@ -85,6 +86,7 @@ export const Game2CinemaDisplay: React.FC<Game2CinemaDisplayProps> = ({
     );
   };
 
+  const pay = describeGuessPay(round);
   const speech = isRevealed
     ? 'เฉลยแล้ว! ใครมั่วบ้าง~'
     : isActive
@@ -97,8 +99,12 @@ export const Game2CinemaDisplay: React.FC<Game2CinemaDisplayProps> = ({
     <CinemaHouse isUrgent={isUrgent} className={isRevealed ? 'is-revealed' : ''}>
       <Marquee label={getRoom2Label(part, getReelNumber(round))}>
         <span>ตรงเป๊ะ ได้ 600 ฿</span>
-        <span>พลาด 1 {unit} ได้ 300 ฿</span>
-        <span>ยิ่งมั่วยิ่งเสียเยอะ</span>
+        <span>{pay.near}</span>
+        <span>
+          {round.chronoActiveEvent === 'DOUBLE_BLOOD'
+            ? 'เกินนั้นเสีย คนโดนปาเสีย 2 เท่า'
+            : 'เกินนั้นเสีย 50 ถึง 300 ฿'}
+        </span>
         {event && <mark>{event.title}</mark>}
       </Marquee>
       {!isRevealed && <LeaderClock seconds={secondsLeft} isUrgent={isUrgent} />}

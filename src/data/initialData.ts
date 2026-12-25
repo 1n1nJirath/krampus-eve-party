@@ -1,4 +1,4 @@
-import { getChronoLoss } from '../logic/money';
+import { getChronoLoss, getGuessLoss, getGuessRule } from '../logic/money';
 import { getRoom1Label, getRoom2Label } from '../logic/stageNames';
 import {
   ChronoSubRound,
@@ -130,26 +130,17 @@ function scoreChronoGuess(
       netTraps,
     };
   }
-  if (diff === 1) {
-    const reward = 300 * mult;
+  if (diff <= getGuessRule(round).nearMiss) {
+    // A trapped gang is paid double only when it is as good as right
+    const isDoubled = hasTrapBonus && diff === 1;
     return {
       diff,
-      delta: reward,
-      label: hasTrapBonus
-        ? '⚡ โดนกับดักยังพลาดแค่ 1! ได้ 600 ฿'
-        : '✨ พลาดไป 1 ได้ 300 ฿',
+      delta: isDoubled ? 600 : 300,
+      label: isDoubled ? '⚡ โดนกับดักยังพลาดแค่ 1! ได้ 600 ฿' : `✨ พลาดไป ${diff} ได้ 300 ฿`,
       netTraps,
     };
   }
-  if (diff === 2) {
-    return {
-      diff,
-      delta: 0,
-      label: 'พลาดไป 2 ไม่ได้ไม่เสีย',
-      netTraps,
-    };
-  }
-  const basePenalty = getChronoLoss(diff);
+  const basePenalty = getGuessLoss(round, diff);
   const penalty = basePenalty * penaltyMult;
   return {
     diff,
@@ -362,10 +353,12 @@ export const DEFAULT_PRESETS: QuestionPreset[] = [
     yearUnit: 'AD',
     answerType: 'year',
     unitLabel: '',
-    yearMin: 1960,
+    yearMin: 1940,
     yearMax: 2026,
+    nearMiss: 5,
+    lossEvery: 1,
     title: getRoom2Label('CHRONO_SUB1_CLASSIC', 1),
-    subtitle: 'ตรงเป๊ะได้ 600 ฿ พลาด 1 ปีได้ 300 ฿ พลาด 3 ปีขึ้นไปเสียปีละ 50 ฿',
+    subtitle: 'เรื่องนี้เกิดปีไหนนะ? ยิ่งใกล้ยิ่งดี',
     questionText: 'iPhone รุ่นแรกของโลก ถูกเปิดตัวโดย Steve Jobs บนเวที Macworld ในปี ค.ศ. ใด?',
     targetYear: 2007,
     yearPenaltyPerDiff: 100,
@@ -383,9 +376,11 @@ export const DEFAULT_PRESETS: QuestionPreset[] = [
     answerType: 'year_diff',
     unitLabel: 'ปี',
     yearMin: 0,
-    yearMax: 60,
+    yearMax: 100,
+    nearMiss: 2,
+    lossEvery: 1,
     title: getRoom2Label('CHRONO_SUB1_CLASSIC', 2),
-    subtitle: 'เดาว่าห่างกันกี่ปี ตรงเป๊ะได้ 600 ฿ พลาด 1 ปีได้ 300 ฿ พลาด 3 ปีขึ้นไปเสียปีละ 50 ฿',
+    subtitle: 'เดาว่าห่างกันกี่ปี ยิ่งใกล้ยิ่งดี',
     questionText: 'การเปิดตัว "iPhone รุ่นแรกของโลก" กับ "iPad รุ่นแรกของโลก" เปิดตัวห่างกันกี่ปี?',
     targetYear: 3,
     yearPenaltyPerDiff: 100,
@@ -403,9 +398,11 @@ export const DEFAULT_PRESETS: QuestionPreset[] = [
     answerType: 'quantity',
     unitLabel: 'ร้อยล้านเครื่อง',
     yearMin: 0,
-    yearMax: 80,
+    yearMax: 200,
+    nearMiss: 10,
+    lossEvery: 5,
     title: getRoom2Label('CHRONO_SUB1_CLASSIC', 3),
-    subtitle: 'ตอบเป็นหลักร้อยล้านเครื่อง ตรงเป๊ะได้ 600 ฿ พลาดไป 1 ได้ 300 ฿ พลาด 3 ขึ้นไปเสียเลขละ 50 ฿',
+    subtitle: 'ตอบเป็นหลักร้อยล้านเครื่อง ยิ่งใกล้ยิ่งดี',
     questionText: 'นับตั้งแต่รุ่นแรกจนถึงเดือน ธ.ค. 2569 (2026) iPhone ทำยอดขายสะสมทั่วโลกรวมกันประมาณ "กี่ร้อยล้านเครื่อง"?',
     targetYear: 30,
     yearPenaltyPerDiff: 100,
@@ -422,8 +419,10 @@ export const DEFAULT_PRESETS: QuestionPreset[] = [
     yearUnit: 'BE',
     answerType: 'year',
     unitLabel: '',
-    yearMin: 2500,
+    yearMin: 2480,
     yearMax: 2569,
+    nearMiss: 5,
+    lossEvery: 1,
     title: getRoom2Label('CHRONO_SUB2_TRAP', 1),
     subtitle: 'เรื่องนี้เกิดปีไหนนะ? โดนกับดักแล้วยังแม่น ข้าจ่าย 2 เท่า',
     questionText: 'ห้าง "สยามพารากอน (Siam Paragon)" เปิดให้บริการอย่างเป็นทางการในปี พ.ศ. ใด?',
@@ -443,7 +442,9 @@ export const DEFAULT_PRESETS: QuestionPreset[] = [
     answerType: 'year_diff',
     unitLabel: 'ปี',
     yearMin: 0,
-    yearMax: 60,
+    yearMax: 100,
+    nearMiss: 3,
+    lossEvery: 1,
     title: getRoom2Label('CHRONO_SUB2_TRAP', 2),
     subtitle: 'ห่างกันกี่ปีนะ? โดนกับดักแล้วยังแม่น ข้าจ่าย 2 เท่า',
     questionText: 'การเปิดให้บริการวันแรกของ "รถไฟฟ้า BTS สายแรก" กับ การเปิดห้าง "สยามพารากอน" ห่างกันกี่ปี?',
@@ -462,8 +463,10 @@ export const DEFAULT_PRESETS: QuestionPreset[] = [
     yearUnit: 'AD',
     answerType: 'quantity',
     unitLabel: 'สถานี',
-    yearMin: 20,
-    yearMax: 100,
+    yearMin: 0,
+    yearMax: 200,
+    nearMiss: 5,
+    lossEvery: 2,
     title: getRoom2Label('CHRONO_SUB2_TRAP', 3),
     subtitle: 'มีกี่สถานีนะ? โดนกับดักแล้วยังแม่น ข้าจ่าย 2 เท่า',
     questionText: 'รถไฟฟ้า BTS สายสีเขียวในปัจจุบัน (รวมสายสุขุมวิท + สายสีลม) มีสถานีที่เปิดให้บริการทั้งหมดกี่สถานี?',
@@ -720,6 +723,8 @@ export function createRoundFromPreset(preset: QuestionPreset): RoundConfig {
     unitLabel: preset.unitLabel,
     yearMin: preset.yearMin ?? (preset.yearUnit === 'BE' ? 2500 : 1960),
     yearMax: preset.yearMax ?? (preset.yearUnit === 'BE' ? 2569 : 2026),
+    nearMiss: preset.nearMiss,
+    lossEvery: preset.lossEvery,
     chronoSubRound: preset.chronoSubRound ?? 'CHRONO_SUB1_CLASSIC',
     chronoPhase: preset.chronoSubRound === 'CHRONO_SUB2_TRAP' ? 'TRAP_PLACEMENT' : 'YEAR_GUESS',
     chronoTrapsPlaced: {},

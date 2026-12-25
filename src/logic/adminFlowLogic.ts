@@ -1,4 +1,5 @@
 import { takeCoins } from './money';
+import { EXTRA_TIME_PRICE, EXTRA_TIME_SECONDS } from './extraTime';
 import { chargeNoAnswer, forgetNoAnswers, NO_ANSWER_RULE } from './noAnswer';
 import { ROOM2_PART_NAMES, ROOM3, ROOM4, ROOM4_MINIGAME, STAIRS_LABEL, getRoom1Label } from './stageNames';
 import {
@@ -390,6 +391,8 @@ export function areAllActiveTeamsSubmitted(state: KrampusGameState): boolean {
   return active.every((tid) => Boolean(state.submissions?.[tid]));
 }
 
+const BUY_TIME_RULE = `หมดเวลาแล้วยังซื้อเพิ่มได้ ${EXTRA_TIME_SECONDS} วินาที จ่ายข้า ${EXTRA_TIME_PRICE} ฿ แก๊งที่กดก่อนได้ไปแก๊งเดียว`;
+
 export interface PlayerRulesSpec {
   badge: string;
   title: string;
@@ -464,14 +467,15 @@ export function getPlayerRulesForRound(round: RoundConfig): PlayerRulesSpec {
       return {
         badge: ROOM2_PART_NAMES.CHRONO_SUB2_TRAP,
         title: 'ใครเคยแค้นใคร เชิญเลย~',
-        goal: 'ปากับดักใส่แก๊งอื่นให้ทายยาก แล้วทายของตัวเองให้แม่น ตรงเป๊ะได้ 600 ฿ พลาด 1 ได้ 300 ฿',
+        goal: 'ปากับดักใส่แก๊งอื่นให้ทายยาก แล้วทายของตัวเองให้แม่น ตรงเป๊ะได้ 600 ฿ ใกล้พอได้ 300 ฿',
         howToPlay: [
           'หมุนวงล้อแก๊งละครั้ง ได้กับดักกับโล่เท่าไหร่ ใช้ให้พอทั้ง 3 ข้อนะ โล่ 1 ใบกันกับดักได้ 1 ลูก',
           'สองข้อแรกข้าจับฉลากกติกาพิเศษก่อนปา ข้อสุดท้ายสลับกัน ต้องปาก่อนแล้วข้าค่อยจับ',
           'โดนกับดัก 1 ลูก ทายได้แค่เลขคู่หรือเลขคี่ โดน 2 ลูก ทายได้ทีละ 5 โดน 3 ลูกขึ้นไป ทายได้ทีละ 10',
           'โดนกับดักแล้วยังทายตรงเป๊ะ หรือพลาดแค่ 1 ข้าจ่ายให้ 2 เท่าเลย',
+          BUY_TIME_RULE,
         ],
-        penalty: `พลาดตั้งแต่ 3 ขึ้นไป ข้าริบหน่วยละ 50 ฿ แต่ไม่เกิน 300 ฿ ถ้าข้อนั้นข้าจับได้คืนเลือดเดือด คนที่โดนกับดักเสีย 2 เท่า ${NO_ANSWER_RULE}`,
+        penalty: `ทายไกลเกินระยะ ข้าริบ 50 ฿ แล้วเพิ่มทีละ 50 ฿ แต่ไม่เกิน 300 ฿ ถ้าข้อนั้นข้าจับได้คืนเลือดเดือด คนที่โดนกับดักเสีย 2 เท่า ${NO_ANSWER_RULE}`,
       };
     }
     return {
@@ -479,10 +483,11 @@ export function getPlayerRulesForRound(round: RoundConfig): PlayerRulesSpec {
       title: 'จำได้ไหมว่าเรื่องนี้เกิดปีไหน?',
       goal: 'ดูเรื่องบนจอแล้วเดาคำตอบให้ใกล้ที่สุด ตรงเป๊ะ ข้าให้เลย 600 ฿',
       howToPlay: [
-        'อ่านโจทย์ให้จบก่อน พอข้าเริ่มจับเวลา ค่อยเลื่อนเลือกคำตอบ มีเวลาให้คิด 90 วินาที',
-        'พลาดไป 1 ปี ข้ายังให้ 300 ฿ พลาดไป 2 ปี ไม่ได้ไม่เสีย',
+        'อ่านโจทย์ให้จบก่อน พอข้าเริ่มจับเวลา ค่อยเลื่อนเลือกคำตอบ',
+        'ทายใกล้พอ ข้ายังให้ 300 ฿ ต้องใกล้แค่ไหนไม่เท่ากันทุกข้อ ข้าบอกไว้บนจอกับในมือถือ',
+        BUY_TIME_RULE,
       ],
-      penalty: `พลาดตั้งแต่ 3 ปีขึ้นไป ข้าริบปีละ 50 ฿ แต่ไม่เกิน 300 ฿ หมดตัวเมื่อไหร่ข้าก็ไม่ริบต่อหรอก เงียบก็ไม่รอดนะ ${NO_ANSWER_RULE}`,
+      penalty: `ทายไกลเกินระยะ ข้าริบ 50 ฿ แล้วเพิ่มทีละ 50 ฿ แต่ไม่เกิน 300 ฿ หมดตัวเมื่อไหร่ข้าก็ไม่ริบต่อหรอก เงียบก็ไม่รอดนะ ${NO_ANSWER_RULE}`,
     };
   }
 
