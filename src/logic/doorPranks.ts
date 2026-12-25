@@ -130,8 +130,24 @@ export function takeFalseLight(
 export const getCrackLight = (outcome: DoorOutcome): DoorBet =>
   outcome.isCorrect !== Boolean(outcome.isFalseLight) ? 'SAFE' : 'TRAP';
 
-/** The two ranks on either side of the border closest to a rank. */
-export function getBorderRanks(round: RoundConfig, rank: number): [number, number] {
-  if (round.eightDoorsSubRound !== 'SUB2_SNAKE_DRAFT') return [5, 6];
-  return rank <= 4 ? [2, 3] : [7, 8];
+/**
+ * The ranks that roll while a door is being knocked on: only those that were still shut when it was picked.
+ * `border` is a trap and a money rank as close to each other as there are left. It never depends on the door itself.
+ */
+export function getRollingRanks(
+  round: RoundConfig,
+  doorKey: string,
+  isGood: (rank: number) => boolean
+): { shut: number[]; border: number[] } {
+  // The screens aren't told the rank of a shut door, so take away the ones already seen
+  const opened = round.choices.filter((c) => c.isOpened && c.key !== doorKey).map((c) => c.rank);
+  const shut = round.choices.map((_, i) => i + 1).filter((rank) => !opened.includes(rank));
+  const pairs = shut
+    .slice(1)
+    .map((rank, i) => [shut[i], rank])
+    .filter(([a, b]) => isGood(a) !== isGood(b));
+  const gap = Math.min(...pairs.map(([a, b]) => b - a));
+  const closest = pairs.filter(([a, b]) => b - a === gap);
+  // 1.2 has two borders, which take turns
+  return { shut, border: closest[shut.length % closest.length] ?? shut };
 }

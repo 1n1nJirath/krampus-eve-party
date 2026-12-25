@@ -3,8 +3,8 @@ import { RoundConfig, Team, TeamId } from '../types/game';
 import { getDisplayTeamLabel } from '../logic/adminFlowLogic';
 import { KRAMPUS_SPRITES } from '../utils/krampusSprites';
 import { getTeamCharSrc } from '../utils/teamCharacter';
-import { DOOR_BET_REWARD, DOOR_CURSE_SECONDS, getBorderRanks, getCrackLight, getCurseTargets } from '../logic/doorPranks';
-import { ELF_DOOR_TEXT } from '../logic/pollMine';
+import { DOOR_BET_REWARD, DOOR_CURSE_SECONDS, getCrackLight, getCurseTargets, getRollingRanks } from '../logic/doorPranks';
+import { ELF_DOOR_TEXT, isPollMineTargetRank } from '../logic/pollMine';
 import { soundFX } from '../utils/sound';
 import { DOOR_CREAK_MS, DOOR_KNOCKS_MS, useDoorKnock } from '../utils/useDoorKnock';
 import { DoorDefs, DoorFrame, DoorInside, DoorLeaf, DoorSvg, HallWall } from './display/doorArt';
@@ -30,9 +30,11 @@ const DUST = Array.from({ length: 22 }, (_, i) => ({
 const ROLL_MS = 110;
 /** How long a knock holds the rolling rank still. */
 const HOLD_MS = 420;
+/** Jumps about instead of counting up, and still comes past every rank. */
+const getStride = (count: number) => (count % 5 === 0 ? 3 : 5);
 
-/** The rank rolls around the border between money and trap for every door, so it gives nothing away. */
-const RankRoll: React.FC<{ border: [number, number]; beat: number }> = ({ border, beat }) => {
+/** The rank rolls through those still shut, then between money and trap for every door, so it gives nothing away. */
+const RankRoll: React.FC<{ shut: number[]; border: number[]; beat: number }> = ({ shut, border, beat }) => {
   const [tick, setTick] = useState(0);
   useEffect(() => {
     setTick(0);
@@ -40,7 +42,7 @@ const RankRoll: React.FC<{ border: [number, number]; beat: number }> = ({ border
     return () => window.clearInterval(timer);
   }, [beat]);
   const isHeld = beat > 0 && tick * ROLL_MS < HOLD_MS;
-  const rank = beat === 0 ? ((tick * 5) % 12) + 1 : border[(isHeld ? beat : tick) % 2];
+  const rank = beat === 0 ? shut[(tick * getStride(shut.length)) % shut.length] : border[(isHeld ? beat : tick) % border.length];
   return (
     <div className={`dr-roll ${isHeld ? 'is-held' : ''}`}>
       ที่ <b>{rank}</b>
@@ -101,6 +103,7 @@ export const PollMineDoorRevealOverlay: React.FC<PollMineDoorRevealOverlayProps>
   // A wrong door in the last question closes again, and the rules promise its rank stays secret
   const rank = outcome.revealedRank || (isLastQuestion && !isCorrect ? 0 : door?.rank) || 0;
 
+  const isGood = (n: number) => isPollMineTargetRank(n, round.eightDoorsSubRound ?? 'SUB1_SURVIVAL');
   const gangs = (ids: TeamId[]) => ids.map((tid) => getDisplayTeamLabel(teams[tid])).join(', ');
   const betWinners = outcome.betWinners ?? [];
   const curse = round.doorCurse?.by === outcome.teamId && !round.doorCurse.isRunning ? round.doorCurse : null;
@@ -174,7 +177,7 @@ export const PollMineDoorRevealOverlay: React.FC<PollMineDoorRevealOverlayProps>
           {outcome.isTimeout && <p>มัวแต่คิด ข้าเปิดให้เองเลยละกัน~</p>}
           {isKnocking && outcome.isDouble && <p className="dr-double">เดิมพัน 2 เท่า!</p>}
           {isKnocking && !isLastQuestion && door && (
-            <RankRoll border={getBorderRanks(round, door.rank ?? 0)} beat={beat} />
+            <RankRoll {...getRollingRanks(round, door.key, isGood)} beat={beat} />
           )}
           {isKnocking && <p key={beat} className="dr-knock-line">{KNOCK_LINES[beat]}</p>}
           {doorOpen && (

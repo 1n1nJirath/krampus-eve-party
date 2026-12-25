@@ -4,9 +4,9 @@ import {
   DOOR_CURSE_SECONDS,
   beginDoorTurn,
   canBetOnDoor,
-  getBorderRanks,
   getCrackLight,
   getCurseTargets,
+  getRollingRanks,
   takeFalseLight,
 } from '../logic/doorPranks';
 import { undoLastTeamSnakePick } from '../logic/doorsLogic';
@@ -15,6 +15,7 @@ import {
   advancePollMineNextTurn,
   applyPollMinePick,
   initPollMineGame,
+  isPollMineTargetRank,
   startPollMineQuestion,
 } from '../logic/pollMine';
 import { applyPlayerAction, stripStaticDataForSync } from '../logic/syncLogic';
@@ -160,13 +161,21 @@ describe('What Krampus makes them believe', () => {
     expect(getCrackLight({ ...outcome, isCorrect: false, isFalseLight: true })).toBe('SAFE');
   });
 
-  it('rolls the rank around a border with money on one side and a trap on the other', () => {
-    expect(getBorderRanks(start(1).round, 1)).toEqual([5, 6]);
-    const { round } = start(2);
-    for (let rank = 1; rank <= 12; rank++) {
-      const safe = getBorderRanks(round, rank).filter((r) => r >= 3 && r <= 7);
-      expect(safe).toHaveLength(1);
-    }
+  it('rolls only ranks that were still shut, between money and a trap, whatever the door hides', () => {
+    const roll = (question: 1 | 2, opened: number[], picked: number) => {
+      const { round } = start(question);
+      round.choices = round.choices.map((c) => ({ ...c, isOpened: [...opened, picked].includes(c.rank!) }));
+      const key = round.choices.find((c) => c.rank === picked)!.key;
+      // As the big screen gets it
+      round.choices = round.choices.map((c) => (c.isOpened ? c : { ...c, rank: undefined }));
+      return getRollingRanks(round, key, (r) => isPollMineTargetRank(r, round.eightDoorsSubRound!));
+    };
+    expect(roll(1, [], 1)).toEqual({ shut: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], border: [5, 6] });
+    expect(roll(1, [5, 6, 7], 9)).toEqual({ shut: [1, 2, 3, 4, 8, 9, 10, 11, 12], border: [4, 8] });
+    expect(roll(1, [5, 6, 7], 2).border).toEqual([4, 8]);
+    expect(roll(2, [2, 3, 7], 5).border).toEqual([6, 8]);
+    expect([[2, 3], [7, 8]]).toContainEqual(roll(2, [], 5).border);
+    expect(roll(1, [1, 2, 3, 4, 5], 12).border).not.toContain(5);
   });
 
   it('tells the phones and the big screen about a turn, but not how often the light has lied', () => {
