@@ -48,6 +48,7 @@ import { ElfAuctionDisplay } from '../components/ElfAuctionDisplay';
 import { ElfPowersDisplay } from '../components/ElfPowersDisplay';
 import { CountdownTimer } from '../components/CountdownTimer';
 import { TimeAlarm } from '../components/TimeAlarm';
+import { FullScreenPrompt } from '../components/display/FullScreenPrompt';
 import { SoundUnlock } from '../components/display/SoundUnlock';
 import {
   SnowPineForestFrame,
@@ -445,24 +446,6 @@ export const ProjectorDisplay: React.FC = () => {
       winnerTeamId: uniqueTeams[0]?.teamId || null,
     };
   }, [submissions, round.uniqueRule]);
-
-  const [isFullscreen, setIsFullscreen] = useState<boolean>(() =>
-    typeof document !== 'undefined' ? Boolean(document.fullscreenElement) : false
-  );
-
-  useEffect(() => {
-    const onFsChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
-    document.addEventListener('fullscreenchange', onFsChange);
-    return () => document.removeEventListener('fullscreenchange', onFsChange);
-  }, []);
-
-  const toggleFullscreen = () => {
-    if (!document.fullscreenElement) {
-      document.documentElement.requestFullscreen().catch(() => {});
-    } else {
-      document.exitFullscreen().catch(() => {});
-    }
-  };
 
   const stageColor = STAGE_COLORS[round.gameStage] || STAGE_COLORS.POLL_MINE;
   const latestTx = state.transactions[0];
@@ -1850,6 +1833,7 @@ export const ProjectorDisplay: React.FC = () => {
 
       <TimeAlarm on="screen" />
       {effectiveSound && <SoundUnlock />}
+      <FullScreenPrompt />
     </div>
     </div>
   );

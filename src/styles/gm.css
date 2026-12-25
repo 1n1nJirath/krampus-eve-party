@@ -55,7 +55,7 @@
 .gm-btn[data-kind='plain'] { background: none; color: var(--gm-muted); padding-inline: 8px; }
 .gm-btn[data-kind='plain']:hover:not(:disabled) { color: var(--gm-text); background: var(--gm-raised); }
 .gm-btn[data-asking] { background: var(--gm-red) !important; color: #fff !important; }
-.gm-btn[aria-pressed='true'] { background: var(--gm-primary); color: var(--gm-ink); font-weight: 600; }
+.gm-btn[aria-pressed='true'], .gm-btn[aria-pressed='true']:hover:not(:disabled) { background: var(--gm-primary); color: var(--gm-ink); font-weight: 600; }
 .gm-btn[data-size='icon'] { width: 40px; padding: 0; }
 
 .gm-seg { display: inline-flex; background: var(--gm-bg); border-radius: 9px; padding: 3px; gap: 2px; flex-wrap: wrap; }

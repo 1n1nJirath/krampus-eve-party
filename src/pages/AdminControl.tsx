@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
+import { BigScreenButtons } from '../components/gm/BigScreenButtons';
 import { Deck } from '../components/gm/Deck';
 import { GangRail, GangSheet } from '../components/gm/GangRail';
 import { GangsView } from '../components/gm/GangsView';
@@ -231,9 +232,7 @@ const Console: React.FC<{ firstReport: string | null; onLock: () => void }> = ({
         <Btn kind="plain" onClick={() => setSheet('HELP')}>
           วิธีใช้
         </Btn>
-        <a className="gm-btn" data-kind="plain" href="/display" target="_blank" rel="noreferrer">
-          เปิดจอใหญ่
-        </a>
+        <BigScreenButtons report={report} />
       </header>
       <div className="gm-body">
         <main key={view} className="gm-main">
