@@ -41,6 +41,7 @@
 .ea-on-sale .ea-paper .ea-verse { font-size: calc(var(--u) * 1.8); }
 .ea-paper small { font-size: calc(var(--u) * 1.65); color: var(--ink-soft); }
 .ea-paper .ea-power { font-size: calc(var(--u) * 2.1); line-height: 1.45; color: var(--ink); }
+.ea-powers .ea-paper .ea-power { font-size: calc(var(--u) * 1.8); line-height: 1.4; }
 .ea-paper p span { display: inline-block; }
 .ea-paper .gt-seal { position: absolute; top: calc(var(--u) * -1.6); right: calc(var(--u) * 0.4); width: calc(var(--u) * 5.4); transform: rotate(10deg); }
 .ea-foot { position: absolute; inset: auto calc(var(--u) * 2) calc(var(--u) * 1.4); font-size: calc(var(--u) * 1.75); line-height: 1.45; color: #ffe9bd; text-shadow: 0 2px 6px #000; }

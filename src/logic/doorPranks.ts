@@ -60,7 +60,7 @@ export function payDoorBets(
 
 /** Double or nothing: once per gang in the first two questions. */
 export const canDoubleDoor = (round: RoundConfig, teamId: TeamId): boolean =>
-  !isLastRoom(round) && !round.doorDoublesUsed?.includes(teamId);
+  !isLastRoom(round) && !round.doorDoublesUsed?.includes(teamId) && round.elfArmed?.[teamId] !== 'DOOR_DOUBLE';
 
 /** Gangs that the one behind the last trap may curse: everybody who still gets a turn in this question. */
 export function getCurseTargets(round: RoundConfig, teamId: TeamId): TeamId[] {

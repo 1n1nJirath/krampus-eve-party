@@ -15,6 +15,7 @@ import {
   getLastElfPrice,
   getNextElfBid,
   getShownMoney,
+  getTeamsWithShownMoney,
   openElfBidding,
   placeElfBid,
   settleElfCountdown,
@@ -34,7 +35,6 @@ const first = () => 0;
 
 function opened(): KrampusGameState {
   const base = structuredClone(INITIAL_GAME_STATE);
-  for (const team of Object.values(base.teams)) team.coins = 1_000;
   const state = startElfAuction(base);
   state.round = { ...state.round, gameStage: 'WORLD_MAP', introStep: 'AUCTION' };
   return openElfBidding(drawNextElf(state, 0, first), 0);
@@ -96,13 +96,13 @@ describe('elf auction', () => {
     expect(settleElfCountdown(state, 6_000)).toBe(state);
     state = settleElfCountdown(state, 10_500);
     expect(state.elfAuction!.phase).toBe('SOLD');
-    expect(state.teams.team2).toMatchObject({ elf: 'AI', coins: 1_190 });
+    expect(state.teams.team2).toMatchObject({ elf: 'AI', coins: 2_190 });
     expect(bid(state, 'team3', 120, 1_000)).toBe(state);
   });
 
   it('sells at once at 300', () => {
     const state = sellAt(opened(), 'team3', 300);
-    expect(state.teams.team3).toMatchObject({ elf: 'AI', coins: 1_000 });
+    expect(state.teams.team3).toMatchObject({ elf: 'AI', coins: 2_000 });
   });
 
   it('lets the elf pick a team without one when nobody bids', () => {
@@ -121,14 +121,14 @@ describe('elf auction', () => {
     state = openElfBidding(drawNextElf(state, 0, first), 0);
     expect(state.elfAuction!.sales.TO).toEqual({ teamId: 'team4', price: 150, how: 'LAST' });
     expect(new Set(TEAM_ORDER.map((t) => state.teams[t].elf)).size).toBe(4);
-    expect(TEAM_ORDER.map((t) => state.teams[t].coins)).toEqual([1_200, 1_180, 1_150, 1_150]);
+    expect(TEAM_ORDER.map((t) => state.teams[t].coins)).toEqual([2_200, 2_180, 2_150, 2_150]);
 
     const game1 = initPollMineGame(finishElfAuction(state));
     expect(TEAM_ORDER.map((t) => game1.teams[t].coins)).toEqual([2_200, 2_180, 2_150, 2_150]);
-    expect(TEAM_ORDER.map((t) => game1.teams[t].shields)).toEqual([4, 3, 3, 3]);
+    expect(TEAM_ORDER.map((t) => game1.teams[t].shields)).toEqual([3, 3, 3, 3]);
 
     const cleared = clearElfAuction(state);
-    expect(TEAM_ORDER.map((t) => cleared.teams[t].coins)).toEqual([1_000, 1_000, 1_000, 1_000]);
+    expect(TEAM_ORDER.map((t) => cleared.teams[t].coins)).toEqual([2_000, 2_000, 2_000, 2_000]);
     expect(TEAM_ORDER.some((t) => cleared.teams[t].elf)).toBe(false);
   });
 
@@ -153,19 +153,33 @@ describe('elf auction', () => {
   it('can be skipped, leaving every team without an elf', () => {
     const state = skipElfAuction(sellAt(opened(), 'team1', 100));
     expect(state.elfAuction).toMatchObject({ phase: 'DONE', sales: {} });
-    expect(TEAM_ORDER.map((t) => state.teams[t].coins)).toEqual([1_000, 1_000, 1_000, 1_000]);
+    expect(TEAM_ORDER.map((t) => state.teams[t].coins)).toEqual([2_000, 2_000, 2_000, 2_000]);
     expect(TEAM_ORDER.some((t) => state.teams[t].elf)).toBe(false);
   });
 
-  it('keeps the starting 2,000 off the phones until the mansion opens', () => {
+  it('shows only the money the big screen has handed out', () => {
     const lobby = structuredClone(INITIAL_GAME_STATE);
     lobby.round = { ...lobby.round, gameStage: 'LOBBY' };
-    expect(getShownMoney(lobby, 'team1')).toBeNull();
+    expect(getShownMoney(lobby, 'team1')).toBe(0);
+    expect(getTeamsWithShownMoney(opened()).team4.coins).toBe(300);
     const sold = sellAt(opened(), 'team2', 120);
-    expect(getShownMoney(sold, 'team1')).toBeNull();
+    expect(getShownMoney(sold, 'team1')).toBe(300);
     expect(getShownMoney(sold, 'team2')).toBe(180);
     sold.round = { ...sold.round, introStep: 'HALL' };
-    expect(getShownMoney(sold, 'team2')).toBe(1_180);
+    expect(getShownMoney(sold, 'team2')).toBe(2_180);
+    expect(getShownMoney(skipElfAuction(opened()), 'team1')).toBe(2_000);
+  });
+
+  it('counts what the GM changes by hand at once, and takes it into game 1', () => {
+    const state = opened();
+    state.teams.team1.coins += 50;
+    expect(getShownMoney(state, 'team1')).toBe(350);
+    const sold = sellAt(state, 'team1', 100);
+    expect(getShownMoney(sold, 'team1')).toBe(250);
+    expect(initPollMineGame(sold).teams.team1.coins).toBe(2_250);
+    // Playing game 1 again starts afresh
+    sold.round = { ...sold.round, gameStage: 'POLL_MINE' };
+    expect(initPollMineGame(sold).teams.team1.coins).toBe(2_200);
   });
 
   it('reaches the other screens whole, even after Firebase drops empty values', () => {
@@ -184,34 +198,7 @@ describe('elf auction', () => {
 });
 
 describe('elf powers', () => {
-  it('Omsin halves only the first wrong guess', () => {
-    const state = withElf('team1', 'OMSIN');
-    Object.assign(state.round, {
-      gameStage: 'TIMEJINX',
-      inputMode: 'MODE_B_YEAR',
-      chronoSubRound: 'CHRONO_SUB1_CLASSIC',
-      targetYear: 2000,
-      yearUnit: 'CE',
-      status: 'LOCKED',
-      rewardsApplied: false,
-    });
-    const guess = (value: number) => ({ value, elapsedMs: 1_000, submittedAt: 1, locked: true });
-    state.submissions = { team1: guess(1992), team2: guess(1992) } as never;
-    const after = computeRoundScoring(state).nextState;
-    const full = 1_000 - after.teams.team2.coins;
-    expect(full).toBeGreaterThan(0);
-    expect(1_000 - after.teams.team1.coins).toBe(full / 2);
-    expect(scoreChronoTeam(after.round, 'team1', 1992, 8).delta).toBe(-full / 2);
-
-    const again = computeRoundScoring({
-      ...after,
-      submissions: state.submissions,
-      round: { ...after.round, status: 'LOCKED', rewardsApplied: false },
-    }).nextState;
-    expect(after.teams.team1.coins - again.teams.team1.coins).toBe(full);
-  });
-
-  it('Omsin halves a wrong chair, and recalculating does not use it up twice', () => {
+  it('counts Omsin and To on the chairs too, and a recount comes out the same', () => {
     const state = withElf('team1', 'OMSIN');
     Object.assign(state.round, {
       gameStage: 'TIMEJINX',
@@ -219,25 +206,19 @@ describe('elf powers', () => {
       yearMin: 2000,
       yearMax: 2009,
       targetYear: 2000,
-      chairAssignments: { 8: ['team1'], 9: ['team2'] },
+      chairAssignments: { 0: ['team1'], 9: ['team2'] },
       chairAbsent: ['team3', 'team4'],
-      elfHalfLossTeamId: 'team1',
+      elfArmed: { team1: 'GUESS_BONUS', team2: 'GUESS_GUARD' },
     });
-    state.teams.team1.elfUsedIn = [2];
-    const used = applyOfflineChairRewardsToState(state).nextState;
-    expect(used.teams.team1.coins).toBe(1_000 - 2 * (1_000 - fresh().teams.team1.coins));
-
-    const again = applyOfflineChairRewardsToState(fresh(), 1, { allowReaward: true }).nextState;
-    expect(again.teams.team1).toMatchObject({ coins: fresh().teams.team1.coins, elfUsedIn: [2] });
-
-    function fresh() {
-      const clean = structuredClone(state);
-      clean.teams.team1.elfUsedIn = [];
-      return applyOfflineChairRewardsToState(clean).nextState;
-    }
+    const once = applyOfflineChairRewardsToState(state).nextState;
+    expect(once.teams.team1.coins).toBe(state.teams.team1.coins + 1_200);
+    expect(once.teams.team2.coins).toBe(state.teams.team2.coins);
+    const again = applyOfflineChairRewardsToState(once, 1, { allowReaward: true }).nextState;
+    expect(again.teams.team1.coins).toBe(once.teams.team1.coins);
+    expect(again.teams.team2.coins).toBe(once.teams.team2.coins);
   });
 
-  it('Rain gets one free purchase, then pays', () => {
+  it('Rain gets two free purchases in game 2, then pays', () => {
     const state = withElf('team1', 'RAIN');
     const open = (s: KrampusGameState) => {
       Object.assign(s.round, {
@@ -248,6 +229,8 @@ describe('elf powers', () => {
       });
       return s;
     };
+    open(state);
+    expect(applyBuyExtraTime(state, 'team1', 2_000)).toBeNull();
     open(state);
     expect(applyBuyExtraTime(state, 'team1', 2_000)).toBeNull();
     expect(state.teams.team1.coins).toBe(1_000);
@@ -269,6 +252,6 @@ describe('elf powers', () => {
     expect(after.round.lastMan!.teamStates.team1.hearts).toBe(hearts);
     expect(after.round.lastMan!.teamStates.team2.hearts).toBe(hearts - 1);
     expect(after.round.lastMan!.elfBlockedTeamId).toBe('team1');
-    expect(after.teams.team1.elfUsedIn).toEqual([4]);
+    expect(after.teams.team1.elfSpent).toEqual(['HEART_GUARD']);
   });
 });

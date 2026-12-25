@@ -341,7 +341,7 @@ export interface StairsPranks {
   haunts: Array<{ by: TeamId; target: TeamId; endsAt: number }>;
   /** Gangs with every statement right, who may each pull another one down. */
   pullers: TeamId[];
-  pulls: Array<{ by: TeamId; target: TeamId }>;
+  pulls: Array<{ by: TeamId; target: TeamId; isBlocked?: boolean }>;
   pullEndsAt: number | null;
   /** The gang on the throne, which has to stay there for one more question. */
   throne: TeamId | null;
@@ -503,6 +503,8 @@ export interface ToyFactoryState {
   blackoutEndAt: number | null;
   /** Who cut the lights last: a saboteur team, or Krampus when no team did */
   lastBlackoutTeamId?: TeamId | 'KRAMPUS' | null;
+  /** The gang whose lights Elf To kept on, and when */
+  darkGuard?: { by: TeamId; at: number } | null;
   /** Parallel Saboteur Co-Sorting submissions (write-once per saboteur team, strictly separate from Active Team) */
   saboteurSubmissions?: Partial<Record<TeamId, ToyFactorySaboteurSubmission>>;
   revealSlots: ToyFactoryRevealSlot[];
@@ -542,12 +544,19 @@ export interface Team {
   subGm?: TeamMember;        // Non-playing Sub-GM staff for this team
   toyFactoryCurse?: boolean; // Curse from Game 3: -1 heart in Game 4
   elf?: ElfId;               // Sub-GM won in the auction before the castle
-  elfUsedIn?: ElfGame[];     // Games in which the elf already gave its one-time help
+  elfSpent?: ElfPowerId[];   // What the elf has done in this game, once per use
   noAnswers?: number;        // Times the gang left something blank in this game; each one costs more
 }
 
 /** The four Sub-GMs that teams bid for: ไอ๊, ออมสิน, เรน, โต้. */
 export type ElfId = 'AI' | 'OMSIN' | 'RAIN' | 'TO';
+
+/** One thing an elf can do. Money, time, protection and knowledge each belong to one elf. */
+export type ElfPowerId =
+  | 'DOOR_DOUBLE' | 'GUESS_BONUS' | 'SORT_BONUS' | 'TAX_HALF'
+  | 'DOOR_AGAIN' | 'FREE_TIME'
+  | 'DOOR_GUARD' | 'TRAP_GUARD' | 'GUESS_GUARD' | 'DARK_GUARD' | 'CURSE_GUARD' | 'HEART_GUARD' | 'PULL_GUARD'
+  | 'DOOR_PEEK' | 'HALF' | 'SLOT' | 'CROSS_OUT' | 'TRUTH';
 
 export interface ElfSale {
   teamId: TeamId;
@@ -644,6 +653,8 @@ export interface RoundConfig {
     applied?: boolean;
     /** The gang went for double or nothing */
     isDouble?: boolean;
+    /** The gang asked Elf Omsin to double this door */
+    isElfDouble?: boolean;
     /** Wait mode: what the others bet, paid when the door opens */
     bets?: Partial<Record<TeamId, DoorBet>>;
     /** What the door gave or took, to undo it */
@@ -823,13 +834,13 @@ export interface RoundConfig {
   introStep?: 'AUCTION' | 'MANSION' | 'HALL';
   /** How many times each gang has knocked on the mansion's front door */
   doorKnocks?: Partial<Record<TeamId, number>>;
-  /** Game 2: the team whose loss on this question Elf Omsin halved. */
-  elfHalfLossTeamId?: TeamId | null;
+  /** The gangs that asked their elf for help with this door, question or sorting round before it counts */
+  elfArmed?: Partial<Record<TeamId, ElfPowerId>>;
   /** The page with every team's elf power for this game is up */
   elfIntro?: boolean;
-  /** What an elf whispers to its own team; `removedKey` is a choice it crossed out */
   /** When the big screen began to tell the result that is on it now. */
   showStart?: { key: string; at: number } | null;
+  /** What an elf whispers to its own team; `removedKey` is a choice it crossed out */
   elfHint?: { teamId: TeamId; text: string; removedKey?: string } | null;
   yearPenaltyPerDiff: number; // Coins lost per 1 year off (e.g. 50 or 150)
   yearFastestBonus: number;   // Bonus coins for closest/fastest
@@ -1102,6 +1113,7 @@ export type PlayerActionType =
   | 'LMS_MINIGAME_ACTION'
   | 'LMS_USE_JETPACK'
   | 'BUY_EXTRA_TIME'
+  | 'USE_ELF'
   | 'KNOCK_MANSION_DOOR'
   | 'PLAYER_HEARTBEAT';
 

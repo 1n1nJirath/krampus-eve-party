@@ -8,7 +8,7 @@ import {
   getActiveTeamIds,
   TEAM_ORDER,
 } from '../data/initialData';
-import { hasElfPower, markElfUsed } from './elfPowers';
+import { hasElfPower, spendElfPower } from './elfPowers';
 import { applyBargainAction, type BargainAction } from './ladderBargain';
 import { getQuestionsForMode } from './questionModeLogic';
 import {
@@ -488,8 +488,8 @@ export function applyLmsGreedTax(next: KrampusGameState, now: number): boolean {
   TEAM_ORDER.forEach((tid) => {
     const before = next.teams[tid].coins;
     if (before > GREED_TAX_FREE_COINS) {
-      const elfHelped = hasElfPower(next.teams[tid], 'OMSIN', 4);
-      if (elfHelped) markElfUsed(next.teams[tid], 4);
+      const elfHelped = hasElfPower(next.teams[tid], 'TAX_HALF', 4);
+      if (elfHelped) spendElfPower(next.teams[tid], 'TAX_HALF');
       const lost = Math.floor((before - GREED_TAX_FREE_COINS) / (elfHelped ? 4 : 2));
       const after = before - lost;
       next.teams[tid].coins = after;

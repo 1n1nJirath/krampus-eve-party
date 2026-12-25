@@ -47,7 +47,7 @@ import {
 } from '../logic/adminFlowLogic';
 import { STORY_SLIDES } from '../data/storySlides';
 import {
-  GAME3_BASE_REWARD,
+  GAME3_MAX_WRONG_FOR_HOLDING_REWARD,
   GAME3_BLACKOUT_LOCKOUT_SECONDS,
   getToyFactoryPrepSeconds,
   getToyFactoryRoundScore,
@@ -141,6 +141,7 @@ import { DareVotePhone } from '../components/play/DareVotePhone';
 import { MobileMansionDoorButton } from '../components/MansionDoorCard';
 import { GiftBox } from '../components/display/toyFactoryArt';
 import { ElfPowerCard } from '../components/ElfPowerCard';
+import { ELF_BONUS } from '../logic/elfMoney';
 import { getToyFactoryElfHelp } from '../logic/elfPowers';
 import { getCardHolders, sayElfHelpers } from '../logic/cardHolders';
 import { OpeningPhoneBill, useOpeningBeats } from '../components/openingBill';
@@ -1659,8 +1660,11 @@ export const TeamController: React.FC = () => {
                   </div>
                 </div>
 
-                {isRevealed && round.elfHalfLossTeamId === selectedTeamId && (
-                  <p className="text-sm font-black kp-ok">🧝 เอลฟ์ออมสินช่วยจ่ายให้ครึ่งนึง~</p>
+                {isRevealed && round.elfArmed?.[selectedTeamId] === 'GUESS_BONUS' && roundDelta > 0 && (
+                  <p className="text-sm font-black kp-ok">เอลฟ์ออมสินแถมให้อีก {ELF_BONUS} ฿~</p>
+                )}
+                {isRevealed && round.elfArmed?.[selectedTeamId] === 'GUESS_GUARD' && roundDelta === 0 && (
+                  <p className="text-sm font-black kp-ok">เอลฟ์โต้กันไว้ให้ ไม่เสียเงินเลย~</p>
                 )}
                 <p className="text-xs kp-dim">
                   {isRevealed
@@ -3099,7 +3103,9 @@ export const TeamController: React.FC = () => {
                               <LeverArt isOff={isBlackoutRunning || usedBlackoutCharge} />
                               <span>
                                 {tf.phase === 'ACTION' && usedBlackoutCharge
-                                  ? 'ดับไฟไปแล้ว รอบนี้หมดสิทธิ์~'
+                                  ? tf.darkGuard && tf.lastBlackoutTeamId === selectedTeamId
+                                    ? 'เอลฟ์โต้กันไว้ ไฟเลยไม่ดับ~'
+                                    : 'ดับไฟไปแล้ว รอบนี้หมดสิทธิ์~'
                                   : isBlackoutRunning
                                   ? 'มืดอยู่เลย~'
                                   : isFinalMinuteLocked && tf.phase === 'ACTION'
@@ -3141,7 +3147,7 @@ export const TeamController: React.FC = () => {
                 {(tf.phase === 'REVEAL_JUDGE' || tf.phase === 'ROUND_SUMMARY') && (() => {
                   const tfDelta = isRevealed ? computeTeamRoundCoinDelta(state, selectedTeamId) : 0;
                   const tfOutcome = getAnswerOutcomeFeedbackStyle(tfDelta);
-                  const elfHelp = getToyFactoryElfHelp(teams, tf.pairings[tf.roundIndex - 1]);
+                  const elfHelp = getToyFactoryElfHelp(state, tf.pairings[tf.roundIndex - 1]);
                   const roundScore = getToyFactoryRoundScore(tf.revealSlots, elfHelp);
                   return (
                     <div className="flex-1 flex flex-col gap-3 overflow-y-auto">
@@ -3175,7 +3181,7 @@ export const TeamController: React.FC = () => {
                           <p className="text-sm font-bold kp-ink">
                             {roundScore.isPerfect
                               ? 'ถูกหมดเลยรึ... ชิ ข้าแถมให้อีก 200 ฿!'
-                              : `ผิด ${roundScore.wrongCount} ช่อง ข้าหักไป ${GAME3_BASE_REWARD - roundScore.sortingReward} ฿`}
+                              : `ผิด ${roundScore.wrongCount} ช่อง ข้าให้ ${roundScore.sortingReward} ฿`}
                           </p>
                         )}
                         {isRevealed && isHolding && (
@@ -3189,6 +3195,11 @@ export const TeamController: React.FC = () => {
                               : 'รอดคำสาปไปได้นะรอบนี้~'}
                           </p>
                         )}
+                        {isRevealed &&
+                          roundScore.wrongCount <= GAME3_MAX_WRONG_FOR_HOLDING_REWARD &&
+                          ((isSorting && elfHelp.sortBonus) || (isHolding && elfHelp.holdBonus)) && (
+                            <p className="text-sm font-black kp-ok">เอลฟ์ออมสินแถมให้อีก {ELF_BONUS} ฿~</p>
+                          )}
                         <p className="text-xs kp-dim">
                           ดูเฉลยบนจอใหญ่ได้เลย
                         </p>

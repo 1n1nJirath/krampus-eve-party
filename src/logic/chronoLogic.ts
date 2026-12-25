@@ -29,7 +29,8 @@ import {
   Team,
   TeamId,
 } from '../types/game';
-import { hasElfPower, markElfUsed } from './elfPowers';
+import { withElfMoney } from './elfMoney';
+import { hasElfPower, spendElfPower } from './elfPowers';
 import { cloneGameState } from './lobbyLogic';
 
 export const CHRONO_EXACT_MATCH_REWARD = 600;
@@ -1446,8 +1447,8 @@ export function resolveChronoTacticalPhase(next: KrampusGameState): {
     const rawIncomingTraps = placedIncoming + reflectedOntoTeam;
     const shieldsAct = Math.max(0, resolvedActivatedShields[tid] ?? 0);
     // Elf To catches the first trap that gets past the shields
-    if (placedIncoming > (effectiveShields[tid] ?? 0) && hasElfPower(next.teams[tid], 'TO', 2)) {
-      markElfUsed(next.teams[tid], 2);
+    if (placedIncoming > (effectiveShields[tid] ?? 0) && hasElfPower(next.teams[tid], 'TRAP_GUARD', 2)) {
+      spendElfPower(next.teams[tid], 'TRAP_GUARD');
       effectiveShields[tid] = Math.max(0, effectiveShields[tid] ?? 0) + 1;
       logs.push(`🧝 เอลฟ์โต้รับกับดักแทน ${next.teams[tid].name} 1 ลูก`);
       eventEffects.push({ type: 'ELF', teamId: tid, value: 1, label: '🧝 เอลฟ์โต้รับกับดักแทนให้ 1 ลูก' });
@@ -1822,7 +1823,7 @@ export function calculateOfflineChronoScores(
   chairAssignments: Record<number, string[]> | undefined,
   startYear: number,
   correctYear: number,
-  halfLossTeamId?: TeamId | null
+  elfArmed?: RoundConfig['elfArmed']
 ): Record<TeamId, OfflineChronoTeamScore> {
   const result: Record<TeamId, OfflineChronoTeamScore> = {
     team1: { teamId: 'team1', chairCount: 0, years: [], perChairBreakdown: [], coinDelta: 0 },
@@ -1859,8 +1860,8 @@ export function calculateOfflineChronoScores(
     }
   }
 
-  if (halfLossTeamId && result[halfLossTeamId].coinDelta < 0) {
-    result[halfLossTeamId].coinDelta /= 2;
+  for (const entry of Object.values(result)) {
+    entry.coinDelta = withElfMoney({ elfArmed }, entry.teamId, entry.coinDelta);
   }
   return result;
 }

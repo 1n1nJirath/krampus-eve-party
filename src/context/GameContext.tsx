@@ -51,6 +51,7 @@ import {
   SoundboardSfxType,
   Team,
   ElfId,
+  ElfPowerId,
   TeamId,
   TeamMember,
   ToyFactoryDataset,
@@ -178,7 +179,7 @@ import {
   getPlannedRoundPatch,
   withPlannedWheelStyle,
 } from '../logic/gmPlan';
-import { clearTeamsForNewGame, markPlayed } from '../logic/newGame';
+import { clearTeamsForNewGame, markPlayed, withTodaysStart } from '../logic/newGame';
 import { getPlannedMusic } from '../logic/questionMusic';
 import { applyPresetEditToRound, normalizeEditedPreset } from '../logic/presetEdit';
 import {
@@ -189,6 +190,7 @@ import {
   settleElfCountdown,
   skipElfAuction,
   startElfAuction,
+  getShownMoney,
   startElfCountdown,
   withElfStart,
 } from '../logic/elfAuction';
@@ -197,9 +199,6 @@ import { toggleElfHelper as applyElfHelper } from '../logic/cardHolders';
 import { advanceOpeningMoney, setOpeningCount } from '../logic/openingMoney';
 import {
   getToyFactoryElfHelp,
-  hasElfPower,
-  markElfUsed,
-  restoreElfPower,
   trackElfPowers,
 } from '../logic/elfPowers';
 import {
@@ -508,7 +507,6 @@ export function computeRoundScoring(
     team4: prev.teams.team4.shields,
   };
   const nextTeams = structuredClone(prev.teams);
-  let elfHalfLossTeamId: TeamId | null = null;
   let noAnswerFines = prev.round.noAnswerFines;
   const r = prev.round;
   let subs = prev.submissions;
@@ -748,12 +746,7 @@ export function computeRoundScoring(
     for (const tid of activeChronoTeams) {
       const year = resolvedYears[tid];
       if (year === undefined) continue;
-      let res = scoreChronoTeam({ ...r, elfHalfLossTeamId: null }, tid, year, maxDiff);
-      if (res.delta < 0 && hasElfPower(nextTeams[tid], 'OMSIN', 2)) {
-        elfHalfLossTeamId = tid;
-        markElfUsed(nextTeams[tid], 2);
-        res = scoreChronoTeam({ ...r, elfHalfLossTeamId }, tid, year, maxDiff);
-      }
+      const res = scoreChronoTeam(r, tid, year, maxDiff);
       if (res.delta < 0) takeCoins(nextTeams[tid], -res.delta);
       else nextTeams[tid].coins += res.delta;
       const unitLabel = (r.yearMax ?? 2026) < 1000 ? '' : r.yearUnit === 'BE' ? 'พ.ศ.' : 'ค.ศ.';
@@ -880,7 +873,6 @@ export function computeRoundScoring(
       round: {
         ...prev.round,
         choices: nextChoices,
-        elfHalfLossTeamId,
         noAnswerFines,
         lastOpenedDoorKey,
         status: 'REVEALED',
@@ -1111,6 +1103,8 @@ interface GameContextValue {
   lmsMiseryPull: (teamId: TeamId, targetTeamId: TeamId) => void;
   lmsBuyItem: (teamId: TeamId, itemId: LastManShopItemId, targetTeamId?: TeamId) => void;
   buyExtraTime: (teamId: TeamId) => void;
+  /** The gang asks its elf for help; `target` is the door or statement it is about. */
+  askElf: (teamId: TeamId, power: ElfPowerId, target?: string) => void;
   closeElfIntro: () => void;
   placeElfBid: (teamId: TeamId, price: number) => void;
   /** Moves the elf auction one Host step forward (START also restarts it). */
@@ -1266,7 +1260,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         if (saved) {
           const parsed = JSON.parse(saved);
           if (parsed && parsed.teams && parsed.round) {
-            const normalized = sanitizeGameState(normalizeGameState(parsed));
+            const normalized = withTodaysStart(sanitizeGameState(normalizeGameState(parsed)));
             const hasExpiredTimer =
               normalized.round.status === 'ACTIVE' &&
               typeof normalized.round.timerEndAt === 'number' &&
@@ -3495,7 +3489,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
             offlineChairAssignments: {},
             chairAssignments: {},
             offlineChairsAwarded: false,
-            elfHalfLossTeamId: null,
+            elfArmed: undefined,
             offlineChairsAwardedDelta: {},
             chairAbsent: undefined,
             noAnswerFines: undefined,
@@ -4162,7 +4156,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const next = structuredClone(prev);
       if (!applyToyFactoryFinalize(next)) return prev;
 
-      const score = getToyFactoryRoundScore(tf.revealSlots, getToyFactoryElfHelp(prev.teams, pair));
+      const score = getToyFactoryRoundScore(tf.revealSlots, getToyFactoryElfHelp(prev, pair));
       const nameOf = (tid: TeamId) => next.teams[tid].name;
       let reason = `เกม 3 รอบ ${tf.roundIndex}: ${nameOf(pair.sortingTeamId)} เรียงถูก ${score.correctCount}/${tf.revealSlots.length} ช่อง +${score.sortingReward} ฿`;
       if (score.holdingReward > 0) {
@@ -4445,7 +4439,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
             offlineChairAssignments: {},
             chairAssignments: {},
             offlineChairsAwarded: false,
-            elfHalfLossTeamId: null,
+            elfArmed: undefined,
             offlineChairsAwardedDelta: {},
             chairAbsent: undefined,
             noAnswerFines: undefined,
@@ -4825,7 +4819,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         polarityChairs: {},
         chronoFastFingerClaims: {},
         offlineChairsAwarded: false,
-        elfHalfLossTeamId: null,
+        elfArmed: undefined,
         offlineChairsAwardedDelta: {},
             chairAbsent: undefined,
             noAnswerFines: undefined,
@@ -4896,7 +4890,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
           team3: prev.teams.team3.coins,
           team4: prev.teams.team4.coins,
         };
-        const delta = amount - prev.teams[teamId].coins;
+        // The GM types what the screens should show, which is less than `coins` before the money page
+        const delta = amount - getShownMoney(prev, teamId);
         const tx: CoinTransaction = {
           id: `tx-${Date.now()}`,
           timestamp: Date.now(),
@@ -4911,7 +4906,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
             ...prev.teams,
             [teamId]: {
               ...prev.teams[teamId],
-              coins: amount,
+              coins: prev.teams[teamId].coins + delta,
             },
           },
           transactions: [tx, ...prev.transactions.slice(0, 49)],
@@ -5335,8 +5330,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
           ...nextTeams[tid],
           isInKillingFloor: false,
           coins: nextTeams[tid].coins + getCoinsTradedForSteps(prev, tid),
+          elfSpent: [],
         };
-        restoreElfPower(nextTeams[tid], 4);
       });
       const modeBank = getQuestionsForMode(prev.gameMode || 'live');
       return {
@@ -5930,6 +5925,12 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     [dispatchPlayerAction]
   );
 
+  const askElf = useCallback(
+    (teamId: TeamId, power: ElfPowerId, target?: string) =>
+      dispatchPlayerAction('USE_ELF', teamId, { power, ...(target ? { target } : {}) }),
+    [dispatchPlayerAction]
+  );
+
   const placeElfBid = useCallback(
     (teamId: TeamId, price: number) =>
       commitState((prev) => applyElfBid(prev, teamId, price, getAuthoritativeNow())),
@@ -6421,7 +6422,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
           timerEndAt: null,
           rewardsApplied: false,
           offlineChairsAwarded: false,
-          elfHalfLossTeamId: null,
+          elfArmed: undefined,
           offlineChairsAwardedDelta: undefined,
           chairAssignments: undefined,
         };
@@ -7028,6 +7029,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         lmsMiseryPull,
         lmsBuyItem,
         buyExtraTime,
+        askElf,
         closeElfIntro,
         placeElfBid,
         runElfAuction,

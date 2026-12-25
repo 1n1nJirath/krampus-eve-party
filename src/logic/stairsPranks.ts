@@ -4,9 +4,11 @@ import type {
   StairsMystery,
   StairsPranks,
   StairsShowExtras,
+  Team,
   TeamId,
 } from '../types/game';
 import { getActiveTeamIds } from '../data/initialData';
+import { hasElfPower, spendElfPower } from './elfPowers';
 import { LAST_STEP, OCCUPIED_LAST_STEP } from './stairsWalk';
 
 /*
@@ -163,12 +165,16 @@ export function pullOnStairs(
   active: TeamId[],
   by: TeamId,
   target: unknown,
-  now: number
+  now: number,
+  teams?: Record<TeamId, Team>
 ): boolean {
   if (!getPullTargets(lms, active, by, now).includes(target as TeamId)) return false;
   const tid = target as TeamId;
-  lms.teamStates[tid].step = stepDown(lms, tid);
-  update(lms, { pulls: [...getStairsPranks(lms).pulls, { by, target: tid }] });
+  // Elf To holds on to its gang once
+  const isBlocked = hasElfPower(teams?.[tid], 'PULL_GUARD', 4);
+  if (isBlocked) spendElfPower(teams![tid], 'PULL_GUARD');
+  else lms.teamStates[tid].step = stepDown(lms, tid);
+  update(lms, { pulls: [...getStairsPranks(lms).pulls, { by, target: tid, ...(isBlocked ? { isBlocked } : {}) }] });
   return true;
 }
 

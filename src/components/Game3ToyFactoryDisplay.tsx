@@ -2,7 +2,9 @@ import { HauntedFrame, PictureOnWall } from './display/HauntedFrame';
 import { GiftCrane, GiftRow } from './display/GiftDraw';
 import { getCardHolders, sayElfHelpers } from '../logic/cardHolders';
 import { useGiftShow } from '../utils/useGiftShow';
+import { ELF_BONUS } from '../logic/elfMoney';
 import { getToyFactoryElfHelp } from '../logic/elfPowers';
+import { ElfPortrait } from './ElfPortrait';
 import { getRoom3Label } from '../logic/stageNames';
 import React, { useEffect, useRef, useState } from 'react';
 import { RoundConfig, Team, TeamId, ToyFactoryDataset } from '../types/game';
@@ -11,6 +13,7 @@ import { getDisplayTeamLabel } from '../logic/adminFlowLogic';
 import {
   formatToyFactoryDirection,
   sayToyFactoryDirection,
+  GAME3_MAX_WRONG_FOR_HOLDING_REWARD,
   GAME3_PENALTY_PER_WRONG_SLOT,
   getToyFactoryPrepSeconds,
   getToyFactoryRoundScore,
@@ -43,6 +46,9 @@ interface Game3ToyFactoryDisplayProps {
   toyNowMs: number;
   getAuthoritativeNow: () => number;
 }
+
+/** How long the big screen says that Elf To kept the lights on. */
+const DARK_GUARD_SHOW_MS = 5000;
 
 const ROLE_JOBS: Record<FactoryRole, string> = {
   sort: 'เลือกของขวัญ แล้วไปเรียงหน้าเวที',
@@ -135,9 +141,9 @@ export const Game3ToyFactoryDisplay: React.FC<Game3ToyFactoryDisplayProps> = ({
   const isRoundSummary = tf.phase === 'ROUND_SUMMARY';
   const isRoleAnnounce = tf.phase === 'ROLE_ANNOUNCE';
   const slotCount = (tf.revealSlots || []).length;
-  const elfHelp = getToyFactoryElfHelp(teams, activePairing);
+  const elfHelp = getToyFactoryElfHelp({ teams, round }, activePairing);
   const score = getToyFactoryRoundScore(tf.revealSlots || [], elfHelp);
-  const penalty = GAME3_PENALTY_PER_WRONG_SLOT / (elfHelp.halfPenalty ? 2 : 1);
+  const isElfPaying = score.wrongCount <= GAME3_MAX_WRONG_FOR_HOLDING_REWARD;
   const allJudged = slotCount > 0 && score.unjudgedCount === 0;
 
   const sortingLabel = getDisplayTeamLabel(sortingTeam);
@@ -208,11 +214,12 @@ export const Game3ToyFactoryDisplay: React.FC<Game3ToyFactoryDisplayProps> = ({
           ...(score.isHoldingCursed ? [`ผิดเกิน 3 ช่อง ข้าสาป ${holdingLabel}!`] : []),
         ]
       : [
-          `ข้ามีให้ 600 ฿ ผิดช่องหนึ่งข้าหัก ${penalty} ฿`,
+          `ข้ามีให้ 600 ฿ ผิดช่องหนึ่งข้าหัก ${GAME3_PENALTY_PER_WRONG_SLOT} ฿`,
           'ไม่ผิดเลย ข้าแถมอีก 200 ฿',
           'ผิดเกิน 3 ช่อง ข้าสาปแก๊งถือคำตอบ!',
         ];
 
+  const elfNote = `เอลฟ์ออมสินแถมให้\n${ELF_BONUS} ฿ ในนี้`;
   const describePay = (teamId: TeamId, role: FactoryRole): { text: string; tone: string; note?: string } => {
     const gained = (money: number) => ({ text: `ได้เพิ่ม ${money} ฿`, tone: 'is-good' });
     if (role === 'sort') {
@@ -220,12 +227,12 @@ export const Game3ToyFactoryDisplay: React.FC<Game3ToyFactoryDisplayProps> = ({
         score.sortingReward > 0
           ? gained(score.sortingReward)
           : { text: 'ไม่ได้เงินเลย', tone: 'is-bad' };
-      return elfHelp.halfPenalty && score.wrongCount > 0
-        ? { ...pay, note: `เอลฟ์ออมสินต่อราคาให้\nผิดช่องละ ${penalty} ฿` }
-        : pay;
+      return elfHelp.sortBonus && isElfPaying ? { ...pay, note: elfNote } : pay;
     }
     if (role === 'hold') {
-      if (score.holdingReward > 0) return gained(score.holdingReward);
+      if (score.holdingReward > 0) {
+        return { ...gained(score.holdingReward), ...(elfHelp.holdBonus ? { note: elfNote } : {}) };
+      }
       if (score.isCurseBlocked) return { text: 'เอลฟ์โต้รับคำสาปแทน!', tone: 'is-good' };
       return score.isHoldingCursed
         ? { text: 'โดนข้าสาป! ห้องสุดท้าย\nเหลือหัวใจ 2 ดวง', tone: 'is-bad' }
@@ -369,7 +376,7 @@ export const Game3ToyFactoryDisplay: React.FC<Game3ToyFactoryDisplayProps> = ({
                         <b className={slot.verdict === 'CORRECT' ? 'is-good' : 'is-bad'}>
                           {slot.verdict === 'CORRECT'
                             ? 'ถูก'
-                            : `ผิด หัก ${penalty} ฿`}
+                            : `ผิด หัก ${GAME3_PENALTY_PER_WRONG_SLOT} ฿`}
                         </b>
                       )}
                     </div>
@@ -420,6 +427,16 @@ export const Game3ToyFactoryDisplay: React.FC<Game3ToyFactoryDisplayProps> = ({
             <ForemanNote lines={foremanLines} isAlone={hasClock} />
           </footer>
         )
+      )}
+
+      {tf.darkGuard && toyNowMs - tf.darkGuard.at < DARK_GUARD_SHOW_MS && saboteur && saboteur !== 'KRAMPUS' && (
+        <div className="tf-dark-guard" role="status">
+          <ElfPortrait elf="TO" />
+          <p>
+            {getDisplayTeamLabel(teams[saboteur])} ดับไฟ แต่เอลฟ์โต้ของ{' '}
+            {getDisplayTeamLabel(teams[tf.darkGuard.by])} กันไว้!
+          </p>
+        </div>
       )}
 
       {isBlackout && (

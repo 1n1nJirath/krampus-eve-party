@@ -1,4 +1,5 @@
 import React from 'react';
+import type { ToyFactoryHelp } from '../logic/elfPowers';
 import { getToyFactoryPayout } from '../logic/toyFactoryLogic';
 
 /** Wrong-slot counts with a row of their own; anything above shares the last row */
@@ -9,7 +10,7 @@ interface Game3PayoutTableProps {
   /** Marks the row of the round that was just scored */
   wrongCount?: number;
   /** What the elves of the round's two teams change */
-  help?: { halfPenalty: boolean; noCurse: boolean };
+  help?: ToyFactoryHelp;
 }
 
 export const Game3PayoutTable: React.FC<Game3PayoutTableProps> = ({ wrongCount, help }) => {

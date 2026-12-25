@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { INITIAL_GAME_STATE, TEAM_ORDER } from '../data/initialData';
 import { getShownMoney, startElfAuction } from '../logic/elfAuction';
+import { withTodaysStart } from '../logic/newGame';
 import { getMcCue } from '../logic/mcCues';
 import { advanceOpeningMoney, setOpeningCount } from '../logic/openingMoney';
 import { initPollMineGame } from '../logic/pollMine';
@@ -84,6 +85,13 @@ describe('the money page after the auction', () => {
     const state = announced();
     expect(coins(initPollMineGame(state))).toEqual(coins(state));
     expect(coins(startElfAuction(state))).toEqual([2000, 2000, 2000, 2000]);
+  });
+
+  it('starts every gang at 2,000 in a room saved by an older version', () => {
+    const old = structuredClone(INITIAL_GAME_STATE);
+    old.round = { ...old.round, gameStage: 'LOBBY' };
+    for (const team of Object.values(old.teams)) team.coins = 1000;
+    expect(coins(withTodaysStart(old))).toEqual([2000, 2000, 2000, 2000]);
   });
 
   it('reaches the other screens, even where Firebase drops what is empty', () => {

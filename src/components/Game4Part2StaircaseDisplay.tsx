@@ -427,7 +427,8 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
               )}
               {pranks.pulls.map((pull) => (
                 <p key={pull.by} className="is-pull">
-                  {labelOf(pull.by)} ดึงขา {labelOf(pull.target)} ลง 1 ขั้น!
+                  {labelOf(pull.by)} ดึงขา {labelOf(pull.target)}{' '}
+                  {pull.isBlocked ? 'แต่เอลฟ์โต้จับไว้ทัน!' : 'ลง 1 ขั้น!'}
                 </p>
               ))}
               {possessions.map((pair) => (

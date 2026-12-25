@@ -63,6 +63,7 @@ import {
 } from './lastManLogic';
 import { getRopeOwner, packAmidakuji, unpackAmidakuji } from './amidakuji';
 import { castDoorCurse, placeDoorBet } from './doorPranks';
+import { pressElf } from './elfPress';
 import { knockMansionDoor } from './mansionDoor';
 import { hauntOnStairs, pullOnStairs, setStairsBribe, setStairsRun } from './stairsPranks';
 import {
@@ -90,6 +91,7 @@ const ROUND_SCOPED_ACTIONS = new Set<PlayerActionEvent['type']>([
   'STAIRS_BRIBE',
   'STAIRS_HAUNT',
   'STAIRS_PULL',
+  'USE_ELF',
 ]);
 
 /** Single canonical urgency threshold (seconds) shared by red urgency borders & countdown warning ticks. */
@@ -678,9 +680,13 @@ export function applyPlayerAction(
       else if (type === 'STAIRS_BRIBE') {
         ok = setStairsBribe(lms, teamId, next.teams[teamId].coins, payload.amount);
       } else if (type === 'STAIRS_HAUNT') ok = hauntOnStairs(next, teamId, payload.target, hostNow);
-      else ok = pullOnStairs(lms, getActiveTeamIds(next.teams), teamId, payload.target, hostNow);
+      else ok = pullOnStairs(lms, getActiveTeamIds(next.teams), teamId, payload.target, hostNow, next.teams);
       break;
     }
+
+    case 'USE_ELF':
+      ok = pressElf(next, teamId, payload.power, payload.target);
+      break;
 
     case 'BUY_EXTRA_TIME': {
       const block = applyBuyExtraTime(next, teamId, hostNow);
@@ -1446,7 +1452,7 @@ export function stripStaticDataForSync(state: KrampusGameState): CompactSyncStat
         : {}),
       ...(t.toyFactoryCurse ? { toyFactoryCurse: true } : {}),
       ...(t.elf ? { elf: t.elf } : {}),
-      ...(t.elfUsedIn?.length ? { elfUsedIn: t.elfUsedIn } : {}),
+      ...(t.elfSpent?.length ? { elfSpent: t.elfSpent } : {}),
       ...(t.noAnswers ? { noAnswers: t.noAnswers } : {}),
     };
   }

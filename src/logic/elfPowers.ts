@@ -1,6 +1,5 @@
-import { ElfGame, ElfId, GameStage, KrampusGameState, RoundConfig, Team, TeamId } from '../types/game';
+import { ElfGame, ElfId, ElfPowerId, GameStage, KrampusGameState, RoundConfig, Team, TeamId } from '../types/game';
 import { TEAM_ORDER } from '../data/initialData';
-import { getQuestionsForMode } from './questionModeLogic';
 
 const GAME_OF_STAGE: Partial<Record<GameStage, ElfGame>> = {
   POLL_MINE: 1,
@@ -11,130 +10,132 @@ const GAME_OF_STAGE: Partial<Record<GameStage, ElfGame>> = {
 
 /** What each elf does in each game. Told only once that game starts. */
 export const ELF_POWERS: Record<ElfId, Record<ElfGame, string>> = {
-  AI: {
-    1: 'แถมไฟให้อีก 1\u00a0ดวงตั้งแต่เริ่ม',
-    2: 'ข้อแรก กระซิบว่า คำตอบอยู่ช่วงไหน',
-    3: 'ตอนเป็นแก๊งเรียง เฉลยช่องให้ 1\u00a0ใบ',
-    4: 'คำถามแรก ตัดข้อผิดทิ้งให้ 1\u00a0ข้อ',
-  },
   OMSIN: {
-    1: 'เจอประตูดีบานแรก ได้เงิน 2\u00a0เท่า',
-    2: 'ทายพลาดครั้งแรก เสียแค่ครึ่งเดียว',
-    3: 'ตอนเป็นแก๊งเรียง ผิดช่องนึงหักแค่ 25\u00a0฿',
-    4: 'ตอนข้าเก็บเงินคนรวย เสียน้อยลงครึ่งนึง',
+    1: 'กดก่อนเปิดประตู ถ้าถูก ได้เงิน\u00a02\u00a0เท่า ใช้ได้\u00a01\u00a0ครั้ง',
+    2: 'กดก่อนตอบ ถ้าข้อนั้นได้เงิน แถมให้อีก 200\u00a0฿ ใช้ได้\u00a02\u00a0ครั้ง',
+    3: 'ตอนเรียงหรือถือคำตอบ กดไว้ก่อนตรวจ ผิดไม่เกิน 2\u00a0ช่อง แถมให้ 200\u00a0฿ ใช้ได้\u00a01\u00a0ครั้ง',
+    4: 'ภาษีคนงก จ่ายแค่ครึ่งเดียว',
   },
   RAIN: {
     1: 'เจอกับดักครั้งแรก ได้เปิดอีกบาน',
-    2: 'ซื้อเวลาเพิ่มฟรี 1\u00a0ครั้ง',
-    3: 'ซื้อเวลาเพิ่มฟรี 1\u00a0ครั้ง',
-    4: 'ซื้อเวลาเพิ่มฟรี 1\u00a0ครั้ง',
+    2: 'ซื้อเวลาเพิ่มฟรี 2\u00a0ครั้ง',
+    3: 'ตอนเรียง ซื้อเวลาเพิ่มฟรี 1\u00a0ครั้ง',
+    4: 'ตอนตอบคำถามบนลานประหาร ซื้อเวลาเพิ่มฟรี 2\u00a0ครั้ง',
   },
   TO: {
-    1: 'ไฟหมดครั้งแรก จุดให้ใหม่ 1\u00a0ดวงฟรี',
-    2: 'รอบกับดัก กันลูกแรกที่โดนปาใส่',
-    3: 'ตอนเป็นแก๊งถือคำตอบ ข้าสาปไม่ได้',
-    4: 'แพ้มินิเกมครั้งแรก ไม่เสียหัวใจ',
+    1: 'เจอกับดักครั้งแรก ไฟไม่ดับ',
+    2: 'รับกับดักแทนให้ 1\u00a0ลูก แล้วถ้ากดก่อนตอบ ทายพลาดก็ไม่เสียเงิน 1\u00a0ครั้ง',
+    3: 'ตอนเรียง กันไฟดับให้ 1\u00a0ครั้ง ตอนถือคำตอบ ข้าสาปไม่ได้',
+    4: 'แพ้มินิเกมครั้งแรก ไม่เสียหัวใจ โดนดึงขาบนบันได ก็กันให้ 1\u00a0ครั้ง',
   },
+  AI: {
+    1: 'ส่องประตูให้ 1\u00a0บาน ว่ามีกับดักรึเปล่า',
+    2: 'กระซิบว่า คำตอบอยู่ครึ่งไหน ใช้ได้\u00a02\u00a0ข้อ',
+    3: 'ตอนเรียง บอกช่องที่ถูก ให้ทีละใบ ใช้ได้\u00a02\u00a0ครั้ง',
+    4: 'บนลานประหาร ตัดข้อผิดให้ 1\u00a0ข้อ บนบันได เช็คให้ 1\u00a0ข้อ ว่าจริงมั้ย',
+  },
+};
+
+/** How often each power works, per game. The count starts again in every game. */
+const ELF_KITS: Record<ElfId, Record<ElfGame, Partial<Record<ElfPowerId, number>>>> = {
+  OMSIN: { 1: { DOOR_DOUBLE: 1 }, 2: { GUESS_BONUS: 2 }, 3: { SORT_BONUS: 1 }, 4: { TAX_HALF: 1 } },
+  RAIN: { 1: { DOOR_AGAIN: 1 }, 2: { FREE_TIME: 2 }, 3: { FREE_TIME: 1 }, 4: { FREE_TIME: 2 } },
+  TO: {
+    1: { DOOR_GUARD: 1 },
+    2: { TRAP_GUARD: 1, GUESS_GUARD: 1 },
+    3: { DARK_GUARD: 1, CURSE_GUARD: 1 },
+    4: { HEART_GUARD: 1, PULL_GUARD: 1 },
+  },
+  AI: { 1: { DOOR_PEEK: 1 }, 2: { HALF: 2 }, 3: { SLOT: 2 }, 4: { CROSS_OUT: 1, TRUTH: 1 } },
+};
+
+/** What the button of each power says. The others work by themselves. */
+export const ELF_BUTTONS: Partial<Record<ElfPowerId, string>> = {
+  DOOR_DOUBLE: 'บานนี้ขอเงิน 2 เท่า',
+  GUESS_BONUS: 'ข้อนี้ขอแถม 200 ฿',
+  SORT_BONUS: 'รอบนี้ขอแถม 200 ฿',
+  GUESS_GUARD: 'ข้อนี้ขอกันเสียเงิน',
+  DOOR_PEEK: 'ส่องประตูบานไหนดี',
+  HALF: 'ขอรู้ว่าอยู่ครึ่งไหน',
+  SLOT: 'ขอรู้ช่องที่ถูก 1 ใบ',
+  CROSS_OUT: 'ตัดข้อผิดให้ที',
+  TRUTH: 'เช็คข้อไหนดี',
+};
+
+/** What the gang reads after it has asked for help with this question. */
+export const ELF_ARMED_TEXT: Partial<Record<ElfPowerId, string>> = {
+  DOOR_DOUBLE: 'บานนี้ถ้าถูก ได้เงิน 2 เท่า',
+  GUESS_BONUS: 'ข้อนี้ถ้าได้เงิน แถมอีก 200 ฿',
+  SORT_BONUS: 'รอบนี้ถ้าผิดไม่เกิน 2 ช่อง แถมอีก 200 ฿',
+  GUESS_GUARD: 'ข้อนี้ทายพลาดก็ไม่เสียเงิน แต่ต้องตอบนะ',
 };
 
 export function getElfGame(round: Pick<RoundConfig, 'gameStage'>): ElfGame | null {
   return GAME_OF_STAGE[round.gameStage] ?? null;
 }
 
-/** Whether the team's elf still has its help to give in this game. */
-export function hasElfPower(
-  team: Pick<Team, 'elf' | 'elfUsedIn'> | undefined,
-  elf: ElfId,
-  game: ElfGame | null
-): boolean {
-  return Boolean(team && game && team.elf === elf && !team.elfUsedIn?.includes(game));
+type Helped = Pick<Team, 'elf' | 'elfSpent'>;
+
+/** How often the gang's elf can still use this power in this game. */
+export function countElfPower(team: Helped | undefined, power: ElfPowerId, game: ElfGame | null): number {
+  if (!team?.elf || !game) return 0;
+  const spent = (team.elfSpent ?? []).filter((p) => p === power).length;
+  return Math.max(0, (ELF_KITS[team.elf][game][power] ?? 0) - spent);
 }
+
+export const hasElfPower = (team: Helped | undefined, power: ElfPowerId, game: ElfGame | null): boolean =>
+  countElfPower(team, power, game) > 0;
+
+/** Whether the elf has nothing left to give in this game. */
+export const isElfTired = (team: Helped, game: ElfGame): boolean =>
+  Boolean(team.elf) &&
+  (Object.keys(ELF_KITS[team.elf!][game]) as ElfPowerId[]).every((power) => !hasElfPower(team, power, game));
 
 /** Mutates `team`. */
-export function markElfUsed(team: Pick<Team, 'elfUsedIn'>, game: ElfGame): void {
-  team.elfUsedIn = [...(team.elfUsedIn ?? []).filter((g) => g !== game), game];
+export function spendElfPower(team: Pick<Team, 'elfSpent'>, power: ElfPowerId): void {
+  team.elfSpent = [...(team.elfSpent ?? []), power];
 }
 
-/** Gives the elf its help in this game back. Mutates `team`. */
-export function restoreElfPower(team: Pick<Team, 'elfUsedIn'>, game: ElfGame): void {
-  team.elfUsedIn = (team.elfUsedIn ?? []).filter((g) => g !== game);
+export interface ToyFactoryHelp {
+  sortBonus: boolean;
+  holdBonus: boolean;
+  noCurse: boolean;
 }
 
-/** The elf's help in a Game 3 round. Each team sorts once and holds once, so nothing is spent. */
+/** The elves' help in a Game 3 round. The curse needs no counting: each gang holds the cards once. */
 export function getToyFactoryElfHelp(
-  teams: Record<TeamId, Team>,
+  { teams, round }: Pick<KrampusGameState, 'teams' | 'round'>,
   pair: { sortingTeamId: TeamId; holdingTeamId: TeamId } | undefined
-): { halfPenalty: boolean; noCurse: boolean } {
+): ToyFactoryHelp {
+  const hasAsked = (tid: TeamId | undefined) => Boolean(tid && round.elfArmed?.[tid] === 'SORT_BONUS');
   return {
-    halfPenalty: Boolean(pair && teams[pair.sortingTeamId]?.elf === 'OMSIN'),
+    sortBonus: hasAsked(pair?.sortingTeamId),
+    holdBonus: hasAsked(pair?.holdingTeamId),
     noCurse: Boolean(pair && teams[pair.holdingTeamId]?.elf === 'TO'),
   };
 }
 
-/** Changes whenever a hint stops being about what is on screen. */
-function getHintScope(round: RoundConfig): string {
+/** Changes whenever the elves' help stops being about what is on screen. */
+function getElfScope(round: RoundConfig): string {
   return [
     round.gameStage,
     round.questionText,
+    round.eightDoorsSubRound,
+    round.chronoSubRound,
     round.snakeDraftIndex,
     round.toyFactory?.roundIndex,
     round.lastMan?.part1Round,
+    round.lastMan?.part2QuestionIndex,
   ].join('|');
 }
 
-/** Elf I's hint for the question that is open now, or null when there is nothing to tell. */
-function buildHint(
-  state: KrampusGameState,
-  teamId: TeamId,
-  rng: () => number
-): { text: string; removedKey?: string } | null {
-  const { round } = state;
-  const pick = <T,>(list: T[]): T | undefined => list[Math.floor(rng() * list.length)];
-
-  if (round.gameStage === 'TIMEJINX') {
-    const { yearMin, yearMax, targetYear } = round;
-    if (round.inputMode !== 'MODE_B_YEAR' || (round.chronoPhase ?? 'YEAR_GUESS') !== 'YEAR_GUESS') return null;
-    if (yearMin === undefined || yearMax === undefined || !targetYear || yearMax <= yearMin) return null;
-    const middle = Math.floor((yearMin + yearMax) / 2);
-    const [from, to] = targetYear <= middle ? [yearMin, middle] : [middle + 1, yearMax];
-    return { text: `คำตอบอยู่ระหว่าง ${from} ถึง ${to}` };
-  }
-
-  if (round.gameStage === 'QUIXORT') {
-    const tf = round.toyFactory;
-    if (tf?.phase !== 'ACTION' || tf.pairings[tf.roundIndex - 1]?.sortingTeamId !== teamId) return null;
-    const datasets = state.toyFactoryDatasets || getQuestionsForMode(state.gameMode || 'live').toyFactoryDatasets;
-    const items = datasets.find((d) => d.id === tf.selectedDatasetId)?.items ?? [];
-    // Items with the same name can't be told apart, and the mystery cards are the holders' to explain
-    const clear = items.filter(
-      (item) =>
-        !(item.isMysteryWildcard ?? item.isMystery) &&
-        items.filter((other) => other.label === item.label).length === 1
-    );
-    const item = pick(clear);
-    return item ? { text: `"${item.label}" อยู่ช่องที่ ${items.indexOf(item) + 1}` } : null;
-  }
-
-  if (round.gameStage === 'TRIVIA_MURDER') {
-    const lms = round.lastMan;
-    if (lms?.phase !== 'PART1_TRIVIA' || lms.teamStates[teamId]?.isGhost) return null;
-    const list = state.lastManPart1Questions || getQuestionsForMode(state.gameMode || 'live').lastManPart1Questions;
-    const question = list[(lms.part1Round - 1) % list.length];
-    const wrong = pick(question.choices.filter((c) => c.key !== question.correctKey));
-    return wrong ? { text: `ข้อ ${wrong.key} ผิดแน่ ๆ`, removedKey: wrong.key } : null;
-  }
-  return null;
-}
+const isSame = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 /**
  * Runs on every Host commit: shows the elves' powers on entering a game, takes the page away once
- * play starts, and lets Elf I whisper when its first question opens.
+ * play starts, and forgets what the elves were asked once the next question is up.
  */
-export function trackElfPowers(
-  prev: KrampusGameState,
-  next: KrampusGameState,
-  rng: () => number = Math.random
-): KrampusGameState {
+export function trackElfPowers(prev: KrampusGameState, next: KrampusGameState): KrampusGameState {
   if (!TEAM_ORDER.some((tid) => next.teams[tid]?.elf)) return next;
   const game = getElfGame(next.round);
   const isEntering = game !== null && game !== getElfGame(prev.round);
@@ -142,28 +143,15 @@ export function trackElfPowers(
 
   if (isEntering) {
     teams = { ...teams };
-    for (const tid of TEAM_ORDER) {
-      teams[tid] = { ...teams[tid] };
-      restoreElfPower(teams[tid], game);
-    }
-    round = { ...round, elfIntro: true, elfHint: null };
+    for (const tid of TEAM_ORDER) teams[tid] = { ...teams[tid], elfSpent: [] };
+    round = { ...round, elfIntro: true, elfHint: null, elfArmed: undefined };
   } else if (round.elfIntro && (game === null || round.status !== 'IDLE')) {
     round = { ...round, elfIntro: false };
   }
 
-  if (round.elfHint && getHintScope(prev.round) !== getHintScope(round) && round.elfHint === prev.round.elfHint) {
-    round = { ...round, elfHint: null };
-  }
-
-  if (round.status === 'ACTIVE' && game !== null && game !== 1) {
-    const teamId = TEAM_ORDER.find((tid) => hasElfPower(teams[tid], 'AI', game));
-    const hint = teamId && buildHint({ ...next, teams, round }, teamId, rng);
-    if (teamId && hint) {
-      const team = { ...teams[teamId] };
-      markElfUsed(team, game);
-      teams = { ...teams, [teamId]: team };
-      round = { ...round, elfHint: { teamId, ...hint } };
-    }
+  if (!isEntering && getElfScope(prev.round) !== getElfScope(round)) {
+    if (round.elfHint && isSame(round.elfHint, prev.round.elfHint)) round = { ...round, elfHint: null };
+    if (round.elfArmed && isSame(round.elfArmed, prev.round.elfArmed)) round = { ...round, elfArmed: undefined };
   }
 
   return round === next.round && teams === next.teams ? next : { ...next, round, teams };

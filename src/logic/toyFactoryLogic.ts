@@ -2,7 +2,8 @@ import { chargeNoAnswer } from './noAnswer';
 import { getActiveTeamIds } from '../data/initialData';
 import { getRoom3Label } from './stageNames';
 import { getCardHolders } from './cardHolders';
-import { getToyFactoryElfHelp } from './elfPowers';
+import { ELF_BONUS } from './elfMoney';
+import { getToyFactoryElfHelp, hasElfPower, spendElfPower, type ToyFactoryHelp } from './elfPowers';
 import { getQuestionsForMode } from './questionModeLogic';
 import {
   KrampusGameState,
@@ -470,7 +471,12 @@ export function applyToyFactoryBlackout(
     return false;
   }
 
-  cutToyFactoryLights(next.round, tf, remainingMs, now);
+  if (hasElfPower(next.teams[currentPair.sortingTeamId], 'DARK_GUARD', 3)) {
+    spendElfPower(next.teams[currentPair.sortingTeamId], 'DARK_GUARD');
+    tf.darkGuard = { by: currentPair.sortingTeamId, at: now };
+  } else {
+    cutToyFactoryLights(next.round, tf, remainingMs, now);
+  }
   tf.blackoutUsedByTeams = usedBy.includes(saboteurTeamId)
     ? usedBy
     : [...usedBy, saboteurTeamId];
@@ -610,20 +616,21 @@ export interface ToyFactoryRoundScore extends ToyFactoryPayout {
 /**
  * Game 3 pay-out for a number of wrong slots. The sorting team gets 600 less 50 per wrong slot,
  * plus a 200 bonus when nothing is wrong. The holding team is paid up to 2 wrong and never loses money.
- * Elf Omsin halves the sorting team's penalty; Elf To keeps the curse off the holding team.
+ * Elf Omsin adds to what its gang gets when at most 2 are wrong; Elf To keeps the curse off the holding team.
  */
 export function getToyFactoryPayout(
   wrongCount: number,
-  help = { halfPenalty: false, noCurse: false }
+  help: ToyFactoryHelp = { sortBonus: false, holdBonus: false, noCurse: false }
 ): ToyFactoryPayout {
-  const penalty = GAME3_PENALTY_PER_WRONG_SLOT / (help.halfPenalty ? 2 : 1);
+  const isGood = wrongCount <= GAME3_MAX_WRONG_FOR_HOLDING_REWARD;
   const isTooWrong = wrongCount > GAME3_MAX_WRONG_WITHOUT_CURSE;
   return {
     sortingReward:
-      wrongCount === 0
+      (wrongCount === 0
         ? GAME3_MAX_REWARD
-        : Math.max(0, GAME3_BASE_REWARD - wrongCount * penalty),
-    holdingReward: wrongCount <= GAME3_MAX_WRONG_FOR_HOLDING_REWARD ? GAME3_HOLDING_REWARD : 0,
+        : Math.max(0, GAME3_BASE_REWARD - wrongCount * GAME3_PENALTY_PER_WRONG_SLOT)) +
+      (isGood && help.sortBonus ? ELF_BONUS : 0),
+    holdingReward: isGood ? GAME3_HOLDING_REWARD + (help.holdBonus ? ELF_BONUS : 0) : 0,
     isHoldingCursed: isTooWrong && !help.noCurse,
     isCurseBlocked: isTooWrong && help.noCurse,
   };
@@ -632,7 +639,7 @@ export function getToyFactoryPayout(
 /** Counts the Host's marks. The pay-out is final only once `unjudgedCount` is 0. */
 export function getToyFactoryRoundScore(
   slots: ToyFactoryRevealSlot[],
-  help?: { halfPenalty: boolean; noCurse: boolean }
+  help?: ToyFactoryHelp
 ): ToyFactoryRoundScore {
   const correctCount = slots.filter((s) => s.verdict === 'CORRECT').length;
   const wrongCount = slots.filter((s) => s.verdict === 'WRONG').length;
@@ -665,6 +672,7 @@ export function createToyFactoryRound(tf: ToyFactoryState, roundIndex: number): 
     blackoutUsedByTeams: [],
     blackoutEndAt: null,
     lastBlackoutTeamId: null,
+    darkGuard: null,
     saboteurSubmissions: {},
     revealSlots: [],
     mysterySpotlightActive: false,
@@ -679,7 +687,7 @@ export function applyToyFactoryFinalize(next: KrampusGameState): boolean {
   if (!tf || next.round.rewardsApplied) return false;
   const currentPair = tf.pairings[tf.roundIndex - 1];
   if (!currentPair) return false;
-  const score = getToyFactoryRoundScore(tf.revealSlots, getToyFactoryElfHelp(next.teams, currentPair));
+  const score = getToyFactoryRoundScore(tf.revealSlots, getToyFactoryElfHelp(next, currentPair));
   if (tf.revealSlots.length === 0 || score.unjudgedCount > 0) return false;
 
   next.teams[currentPair.sortingTeamId].coins += score.sortingReward;

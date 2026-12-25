@@ -24,7 +24,7 @@ export const ToysPanel: React.FC = () => {
   const saboteurs = TEAM_ORDER.filter(
     (tid) => tid !== pair.sortingTeamId && tid !== pair.holdingTeamId
   );
-  const score = getToyFactoryRoundScore(tf.revealSlots, getToyFactoryElfHelp(teams, pair));
+  const score = getToyFactoryRoundScore(tf.revealSlots, getToyFactoryElfHelp(state, pair));
 
   return (
     <section className="gm-sub gm-stack">
@@ -43,7 +43,7 @@ export const ToysPanel: React.FC = () => {
             <span className="gm-muted">ดับไฟแล้ว</span>{' '}
             {tf.lastBlackoutTeamId === 'KRAMPUS'
               ? 'ครามปุสดับเอง'
-              : `${tf.blackoutUsedByTeams?.length ?? 0} จาก ${saboteurs.length} แก๊ง`}
+              : `${tf.blackoutUsedByTeams?.length ?? 0} จาก ${saboteurs.length} แก๊ง${tf.darkGuard ? ' เอลฟ์โต้กันไว้ 1 ครั้ง' : ''}`}
           </span>
         )}
       </div>

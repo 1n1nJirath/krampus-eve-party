@@ -318,3 +318,14 @@
 .kp .lp-gifts p { font-size: 1rem; line-height: 1.4; color: var(--dim); }
 .kp .lp-gifts strong { font-family: var(--font-heading); font-size: 1.25rem; font-weight: 400; color: var(--ink); margin-right: 6px; }
 .kp .lp-gifts .lp-amount { grid-column: 1 / -1; }
+
+/* What the gang can ask its elf; the second tap does it */
+.kp .ep-elf { width: auto; max-width: 78px; object-fit: contain; object-position: bottom; }
+.kp .ep-asks { display: grid; gap: 7px; margin-top: 8px; }
+.kp .ep-ask button { min-height: 44px; font-family: var(--font-heading); font-size: 1.05rem; line-height: 1.3; color: #2a1605; background: linear-gradient(#ffe39a, #efb94a); border-radius: 5px; box-shadow: 0 3px 0 #7a4f10; }
+.kp .ep-ask button:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a4f10; }
+.kp .ep-ask button:disabled { opacity: 0.6; }
+.kp .ep-ask > button { width: 100%; padding: 6px 10px; }
+.kp .ep-ask > button[data-open] { color: #fff6dc; background: linear-gradient(#b23a2a, #8a1f18); box-shadow: 0 3px 0 #3f0b08; }
+.kp .ep-ask small { margin-left: 8px; font-size: 0.85rem; opacity: 0.75; }
+.kp .ep-targets { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 7px; margin-top: 8px; }
