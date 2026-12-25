@@ -27,6 +27,7 @@ import {
   getNextElfBid,
   getTeamsWithoutElf,
   getUnsoldElves,
+  getShownMoney,
 } from './elfAuction';
 import { ELF_POWERS, getElfGame } from './elfPowers';
 import { EXTRA_TIME_PRICE, getExtraTimeRunningTeam } from './extraTime';
@@ -989,10 +990,10 @@ function getStep(state: KrampusGameState): Step {
     return { now: 'พักเบรก บอกทุกคนว่ากลับมากี่โมง', next: 'เล่นต่อจากเดิม' };
   }
   if (state.showLeaderboardOverlay && round.gameStage !== 'FINALE') {
-    const ranked = [...TEAM_ORDER].sort((a, b) => state.teams[b].coins - state.teams[a].coins);
+    const ranked = [...TEAM_ORDER].sort((a, b) => getShownMoney(state, b) - getShownMoney(state, a));
     return {
       now: 'ประกาศเงินของแต่ละแก๊ง',
-      stress: ranked.map((tid) => `${gang(state, tid)} มี ${state.teams[tid].coins.toLocaleString()} ฿`),
+      stress: ranked.map((tid) => `${gang(state, tid)} มี ${getShownMoney(state, tid).toLocaleString()} ฿`),
       next: 'กลับแผนที่',
     };
   }

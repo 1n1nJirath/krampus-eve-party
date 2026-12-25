@@ -179,7 +179,7 @@ import {
   getPlannedRoundPatch,
   withPlannedWheelStyle,
 } from '../logic/gmPlan';
-import { clearTeamsForNewGame, markPlayed } from '../logic/newGame';
+import { clearTeamsForNewGame, markPlayed, withTodaysStart } from '../logic/newGame';
 import { getPlannedMusic } from '../logic/questionMusic';
 import { applyPresetEditToRound, normalizeEditedPreset } from '../logic/presetEdit';
 import {
@@ -190,6 +190,7 @@ import {
   settleElfCountdown,
   skipElfAuction,
   startElfAuction,
+  getShownMoney,
   startElfCountdown,
   withElfStart,
 } from '../logic/elfAuction';
@@ -1259,7 +1260,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         if (saved) {
           const parsed = JSON.parse(saved);
           if (parsed && parsed.teams && parsed.round) {
-            const normalized = sanitizeGameState(normalizeGameState(parsed));
+            const normalized = withTodaysStart(sanitizeGameState(normalizeGameState(parsed)));
             const hasExpiredTimer =
               normalized.round.status === 'ACTIVE' &&
               typeof normalized.round.timerEndAt === 'number' &&
@@ -4889,7 +4890,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
           team3: prev.teams.team3.coins,
           team4: prev.teams.team4.coins,
         };
-        const delta = amount - prev.teams[teamId].coins;
+        // The GM types what the screens should show, which is less than `coins` before the money page
+        const delta = amount - getShownMoney(prev, teamId);
         const tx: CoinTransaction = {
           id: `tx-${Date.now()}`,
           timestamp: Date.now(),
@@ -4904,7 +4906,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
             ...prev.teams,
             [teamId]: {
               ...prev.teams[teamId],
-              coins: amount,
+              coins: prev.teams[teamId].coins + delta,
             },
           },
           transactions: [tx, ...prev.transactions.slice(0, 49)],

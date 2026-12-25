@@ -36,8 +36,8 @@ function useRace(): number {
 
 function getKrampusLine(ranked: RankedTeams): string {
   const leaders = ranked.filter((entry) => entry.rank === 1);
-  if (leaders.length === ranked.length) return 'เท่ากันหมดเลย ไม่สนุกเลยน้า~';
   if (leaders[0].team.coins <= 0) return 'จนกันทั้งคฤหาสน์เลยเหรอเนี่ย~';
+  if (leaders.length === ranked.length) return 'เท่ากันหมดเลย ไม่สนุกเลยน้า~';
   if (leaders.length > 1) return 'รวยเท่ากันเป๊ะ ตีกันเลยสิ~';
   return ranked[1].team.coins >= leaders[0].team.coins * 0.85
     ? 'หายใจรดต้นคอกันอยู่เลยนะ~'

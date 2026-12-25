@@ -262,7 +262,7 @@ export const McPrompter: React.FC = () => {
                   <span className="font-bold">{getDisplayTeamLabel(teams[tid])}</span>
                   <span className="text-slate-300">{getGangStatus(state, tid)}</span>
                   <span className="tabular-nums">
-                    {money === null ? '' : `${money.toLocaleString()} ฿`}
+                    {money.toLocaleString()} ฿
                   </span>
                 </li>
               );

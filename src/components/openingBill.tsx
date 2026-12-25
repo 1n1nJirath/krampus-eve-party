@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import type { KrampusGameState, OpeningMoney, OpeningMoneyStep, TeamId } from '../types/game';
-import { getElfLeftover } from '../logic/elfAuction';
+import { getElfLeftover, getGmOpeningChange } from '../logic/elfAuction';
 import { START_COINS } from '../logic/money';
 import { getOpeningLines, OpeningLine } from '../logic/openingMoney';
 import { useBeats } from '../utils/useBeats';
@@ -68,12 +68,17 @@ export function getBillLines(
   passed: number
 ): BillLine[] {
   const { step } = opening;
+  const byHand = getGmOpeningChange(state, tid);
   const lines: BillLine[] = [
     { id: 'LEFT', label: 'เหลือจากประมูล', delta: getElfLeftover(state, tid) },
+    ...(byHand ? [{ id: 'GM', label: 'ข้าปรับให้', delta: byHand }] : []),
     { id: 'BASE', label: 'เงินเริ่มต้น', delta: START_COINS },
     ...getOpeningLines(state.elfAuction, tid).map((line) => toBillLine(line, opening.lone[tid] ?? [])),
   ];
-  if (step === 'START') return lines.slice(0, Math.min(2, passed));
+  if (step === 'START') {
+    const isBaseIn = passed >= 2;
+    return passed ? lines.filter((line) => isBaseIn || line.id !== 'BASE') : [];
+  }
   return (BEATS_MS[step]?.length ?? 0) > passed ? lines.slice(0, -1) : lines;
 }
 

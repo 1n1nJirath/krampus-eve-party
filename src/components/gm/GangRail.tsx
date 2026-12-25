@@ -5,7 +5,7 @@ import { useGame } from '../../context/GameContext';
 import { getChronoNetTraps, TEAM_ORDER } from '../../data/initialData';
 import { getUnconfirmedChairTeams } from '../../logic/adminFlowLogic';
 import { isTrapPartOfRoom2 } from '../../logic/chronoLogic';
-import { ELVES } from '../../logic/elfAuction';
+import { ELVES, getShownMoney, isBeforeStartMoney } from '../../logic/elfAuction';
 import { getDragged, isBegMet } from '../../logic/ladderBargain';
 import { getKnocks } from '../../logic/mansionDoor';
 import { getStairsPranks } from '../../logic/stairsPranks';
@@ -205,7 +205,7 @@ export const GangRail: React.FC<{ onOpen: (tid: TeamId) => void }> = ({ onOpen }
                 </span>
               </span>
               <span className={`gm-num ${team.coins < 0 ? 'gm-bad' : ''}`}>
-                {team.coins.toLocaleString()} ฿
+                {getShownMoney(state, tid).toLocaleString()} ฿
               </span>
             </span>
             <span className="gm-between gm-small" style={{ flexWrap: 'nowrap' }}>
@@ -266,7 +266,12 @@ export const GangSheet: React.FC<{ tid: TeamId; onClose: () => void }> = ({ tid,
         )}
       </Section>
       <Section title="เงิน">
-        <div className="gm-say gm-num">{team.coins.toLocaleString()} ฿</div>
+        <div className="gm-say gm-num">{getShownMoney(state, tid).toLocaleString()} ฿</div>
+        {isBeforeStartMoney(state) && (
+          <p className="gm-small gm-muted">
+            เงินเริ่มต้นยังไม่เข้า จะเข้าที่หน้าสรุปเงินหลังประมูล ปรับเงินตอนนี้ได้เลย ยอดที่ปรับจะติดไปด้วย
+          </p>
+        )}
         <div className="gm-row">
           {COIN_STEPS.map((n) => (
             <Btn key={n} onClick={() => game.adjustCoins(tid, n, `GM ปรับ +${n} ฿ (${team.name})`)}>
@@ -313,7 +318,7 @@ export const GangSheet: React.FC<{ tid: TeamId; onClose: () => void }> = ({ tid,
               className="gm-input"
               type="number"
               step={50}
-              value={draft ?? team.coins}
+              value={draft ?? getShownMoney(state, tid)}
               onChange={(e) => setDraft(e.target.value)}
             />
           </Field>
