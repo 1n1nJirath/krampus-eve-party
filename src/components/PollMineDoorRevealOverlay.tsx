@@ -108,7 +108,8 @@ export const PollMineDoorRevealOverlay: React.FC<PollMineDoorRevealOverlayProps>
   const betWinners = outcome.betWinners ?? [];
   const curse = round.doorCurse?.by === outcome.teamId && !round.doorCurse.isRunning ? round.doorCurse : null;
   const canCurse = getCurseTargets(round, outcome.teamId).length > 0;
-  const fine = `เสียไฟ ${-outcome.torchDelta} ดวง`;
+  const isGuarded = !isCorrect && !outcome.torchDelta;
+  const fine = isGuarded ? '' : `เสียไฟ ${-outcome.torchDelta} ดวง`;
 
   return (
     <div
@@ -190,6 +191,8 @@ export const PollMineDoorRevealOverlay: React.FC<PollMineDoorRevealOverlayProps>
                 {isLastQuestion
                   ? isCorrect
                     ? `ถูกบาน! เอาไป ${outcome.coinDelta} ฿`
+                    : isGuarded
+                    ? 'ผิดบาน! ข้าปิดคืนละ~'
                     : 'ผิดบาน! ข้าดับไฟ 1 ดวง แล้วปิดคืน~'
                   : isCorrect
                   ? `ชิ เจอจนได้! เอาไป ${outcome.coinDelta} ฿ กับไฟ 1 ดวง`

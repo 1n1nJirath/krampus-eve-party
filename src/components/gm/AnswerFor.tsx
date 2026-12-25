@@ -322,6 +322,7 @@ const DoorPick: React.FC<Props> = ({ tid }) => {
         <Hint>{block}</Hint>
       ) : (
         <div className="gm-row">
+          <span>เปิดประตู</span>
           {round.choices.slice(0, round.choiceCount).map((c) => (
             <Btn
               key={c.key}
