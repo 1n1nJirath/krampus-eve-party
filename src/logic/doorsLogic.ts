@@ -1,3 +1,4 @@
+import { DOOR_BET_REWARD } from './doorPranks';
 import { getActiveTeamIds, getSuggestedSafeRange, TEAM_ORDER } from '../data/initialData';
 import { GameState, KrampusGameState, Team, TeamId } from '../types/game';
 import { cloneGameState } from './lobbyLogic';
@@ -503,6 +504,8 @@ export function undoLastTeamSnakePick(
   const removed = picks[lastPickIdx];
   picks.splice(lastPickIdx, 1);
   r.snakeDraftPicks = picks;
+  if (removed.isDouble) r.doorDoublesUsed = r.doorDoublesUsed?.filter((id) => id !== tid);
+  for (const winner of removed.betWinners ?? []) next.teams[winner].coins -= DOOR_BET_REWARD;
 
   // Wait mode: nothing was opened or paid, so the team just gets the next turn back
   if (removed.applied === false) {
@@ -528,12 +531,10 @@ export function undoLastTeamSnakePick(
   }
 
   const team = next.teams[tid];
-  if (removed.isSafe) {
-    team.coins -= 300;
-  } else {
-    team.shields = Math.min(5, team.shields + 1);
-    team.candles = team.shields;
-  }
+  // Doors that the GM opened out of turn carry no amounts and are worth what they always were
+  team.coins -= removed.coins ?? (removed.isSafe ? 300 : 0);
+  team.shields = Math.max(0, team.shields - (removed.torches ?? (removed.isSafe ? 0 : -1)));
+  team.candles = team.shields;
 
   const reverseStart = r.eightDoorsSubRound === 'SUB2_SNAKE_DRAFT';
   const order =

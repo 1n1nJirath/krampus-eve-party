@@ -6,6 +6,7 @@ import {
   getChronoShortUnit,
 } from '../logic/chronoLogic';
 import { getDisplayTeamLabel } from '../logic/adminFlowLogic';
+import { getReelNumber } from '../logic/cinemaShow';
 import { getRoom2Label } from '../logic/stageNames';
 import { KRAMPUS_SPRITES } from '../utils/krampusSprites';
 import { getTeamCharSrc } from '../utils/teamCharacter';
@@ -15,7 +16,6 @@ import {
   CinemaHouse,
   FilmScreen,
   FrontRow,
-  getReelNumber,
   Marquee,
   Shield,
 } from './display/cinemaArt';

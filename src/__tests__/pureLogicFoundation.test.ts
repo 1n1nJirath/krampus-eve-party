@@ -24,7 +24,7 @@ function deepFreeze<T extends object>(obj: T): T {
 }
 
 describe('QA Suite 1: System Setup & Initial State (Lobby)', () => {
-  it('1.1 initializes 4 default teams with 1,000 coins, 3 shields, 4 hearts, and isRegistered = false', () => {
+  it('1.1 initializes 4 default teams with 2,000 coins, 3 shields, 4 hearts, and isRegistered = false', () => {
     const state = createInitialGameState();
     expect(state.currentPhase).toBe('LOBBY');
     expect(Object.keys(state.teams)).toEqual(['team1', 'team2', 'team3', 'team4']);

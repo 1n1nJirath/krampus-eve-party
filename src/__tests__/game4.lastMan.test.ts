@@ -55,7 +55,7 @@ describe('Suite 5: Game 4 — THE LAST MAN STANDING (4 กลุ่ม 48 คน
     expect(lms.teamStates.team2.hearts).toBe(GAME4_STARTING_HEARTS);
     expect(lms.teamStates.team3.hearts).toBe(GAME4_CURSED_HEARTS);
     expect(lms.teamStates.team4.hearts).toBe(GAME4_STARTING_HEARTS);
-    expect(state.teams.team1.coins).toBe(1000);
+    expect(state.teams.team1.coins).toBe(2000);
   });
 
   it('Part 1 Trivia: +250 normal, +500 Sole Survivor, and 0 KF skips Killing Floor with +100 ฿ all', () => {
@@ -71,7 +71,7 @@ describe('Suite 5: Game 4 — THE LAST MAN STANDING (4 กลุ่ม 48 คน
       team4: { teamId: 'team4', value: wrongKey, submittedAt: 1000, elapsedMs: 100, locked: true },
     };
     s1 = applyGame4Part1TriviaReveal(s1, q1, 2000);
-    expect(s1.teams.team1.coins).toBe(1500); // +500 Sole Survivor
+    expect(s1.teams.team1.coins).toBe(2500); // +500 Sole Survivor
     expect(s1.round.lastMan!.teamStates.team1.inKillingFloor).toBe(false);
     expect(s1.round.lastMan!.teamStates.team2.inKillingFloor).toBe(true);
     expect(s1.round.lastMan!.phase).toBe('PART1_TRIVIA_REVEAL');
@@ -85,10 +85,10 @@ describe('Suite 5: Game 4 — THE LAST MAN STANDING (4 กลุ่ม 48 คน
       team4: { teamId: 'team4', value: correctKey, submittedAt: 1000, elapsedMs: 100, locked: true },
     };
     s2 = applyGame4Part1TriviaReveal(s2, q1, 2000);
-    expect(s2.teams.team1.coins).toBe(1350); // +250 trivia + 100 all-safe bonus
+    expect(s2.teams.team1.coins).toBe(2350); // +250 trivia + 100 all-safe bonus
     expect(s2.round.lastMan!.activeMinigame).toBeNull();
     expect(s2.round.lastMan!.part1RoundBonusAll).toBe(100);
-    expect(s2.teams.team4.coins).toBe(1350);
+    expect(s2.teams.team4.coins).toBe(2350);
   });
 
   it('Auto-Matched Minigame pools match KF count (0/1/2-3/4) and never repeat consecutively', () => {
@@ -115,7 +115,7 @@ describe('Suite 5: Game 4 — THE LAST MAN STANDING (4 กลุ่ม 48 คน
     state.round.lastMan!.splitStealPicks = { team1: 'SPLIT', team2: 'STEAL' };
     state = resolveGame4Minigame(state, 1000);
     expect(state.round.lastMan!.teamStates.team1.hearts).toBe(2);
-    expect(state.teams.team2.coins).toBe(1300);
+    expect(state.teams.team2.coins).toBe(2300);
 
     // 2) POISONED_WINE: team1 drinks poisoned #2 -> -1 heart; team2 drinks safe #1 -> +150
     state.round.lastMan!.phase = 'PART1_MINIGAME';
@@ -126,7 +126,7 @@ describe('Suite 5: Game 4 — THE LAST MAN STANDING (4 กลุ่ม 48 คน
     state.round.lastMan!.chalicePicks = { team1: 2, team2: 1 };
     state = resolveGame4Minigame(state, 2000);
     expect(state.round.lastMan!.teamStates.team1.hearts).toBe(1);
-    expect(state.teams.team2.coins).toBe(1450);
+    expect(state.teams.team2.coins).toBe(2450);
 
     // 3) AMIDAKUJI: 6 lanes x 5 columns, valid rung placement & < 3 KB sync
     const lms = state.round.lastMan!;
@@ -155,11 +155,11 @@ describe('Suite 5: Game 4 — THE LAST MAN STANDING (4 กลุ่ม 48 คน
     expect(hydrated.round.lastMan!.amidakuji).toBeDefined();
   });
 
-  it('Part 2 Head Start: 500 ฿ = +1 step (max +5 at 2,500 ฿), resets cash to 0, and All-Ghost fail-safe revives at Step 0', () => {
+  it('Part 2 Head Start: 1,000 ฿ = +1 step (max +5 at 5,000 ฿), keeps the rest of the cash, and All-Ghost fail-safe revives at Step 0', () => {
     let rich = makeLastManState();
-    rich.teams.team1.coins = 2800; // capped at +5 (2,500 ฿)
-    rich.teams.team2.coins = 1200; // +2
-    rich.teams.team3.coins = 499;  // +0
+    rich.teams.team1.coins = 5300; // capped at +5 (5,000 ฿)
+    rich.teams.team2.coins = 2200; // +2
+    rich.teams.team3.coins = 999;  // +0
     rich.round.lastMan!.teamStates.team4.isGhost = true;
     rich.round.lastMan!.teamStates.team4.hearts = 0;
 
@@ -168,8 +168,8 @@ describe('Suite 5: Game 4 — THE LAST MAN STANDING (4 กลุ่ม 48 คน
     expect(rich.round.lastMan!.teamStates.team2.step).toBe(2);
     expect(rich.round.lastMan!.teamStates.team3.step).toBe(0);
     expect(rich.round.lastMan!.teamStates.team4.step).toBe(0);
-    expect(rich.teams.team1.coins).toBe(0);
-    expect(rich.teams.team2.coins).toBe(0);
+    expect(rich.teams.team1.coins).toBe(300);
+    expect(rich.teams.team2.coins).toBe(200);
 
     // Pre-Part 2 All-Ghost Fail-Safe -> all revive as Living (1 ❤️) at Step 0
     let allDead = makeLastManState();
@@ -280,10 +280,11 @@ describe('Suite 5: Game 4 — THE LAST MAN STANDING (4 กลุ่ม 48 คน
     };
 
     state = resolveGame4Part2Round(state, q, 3000, () => 0);
-    // Ghost team1 caps at 24.5 (cannot win while ghost); team2 & team3 both hit 26, team3 faster (150ms < 300ms) -> CHAMPION!
+    // Ghost team1 caps at 24.5 (cannot win while ghost); team2 & team3 both hit 26, team3 faster (150ms < 300ms) -> takes the throne
     expect(state.round.lastMan!.teamStates.team1.step).toBeLessThanOrEqual(24.5);
-    expect(state.round.lastMan!.phase).toBe('CHAMPION');
-    expect(state.round.lastMan!.winnerTeamId).toBe('team3');
+    // but it still has to stay there for one more question
+    expect(state.round.lastMan!.phase).toBe('PART2_REVEAL');
+    expect(state.round.lastMan!.stairs!.throne).toBe('team3');
   });
 
   it('Strict no-repeat minigames across 5 rounds under all kfCount edge cases (0, 1, 2-3, 4)', () => {
@@ -351,8 +352,8 @@ describe('Suite 5: Game 4 — THE LAST MAN STANDING (4 กลุ่ม 48 คน
     applyLmsMinigameAction(ssState, 'team4', { subType: 'SPLIT_STEAL_PREDICT', prediction: 'ALL_SPLIT' }, 1400);
     ssState = resolveGame4Minigame(ssState, 2000, () => 0);
     expect(ssState.round.lastMan!.splitStealOutcome).toBe('MIXED');
-    expect(ssState.teams.team3.coins).toBe(1100); // exact match +100
-    expect(ssState.teams.team4.coins).toBe(1000); // miss +0
+    expect(ssState.teams.team3.coins).toBe(2100); // exact match +100
+    expect(ssState.teams.team4.coins).toBe(2000); // miss +0
   });
 
   it('Death Dice Overhaul: Roll-Last Lock Gate, Blood+Illusion Dice, Fake-Out decoys, and Uncapped 8 Critical', () => {

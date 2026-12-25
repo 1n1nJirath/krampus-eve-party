@@ -1,5 +1,7 @@
+import { chargeNoAnswer } from './noAnswer';
+import { getActiveTeamIds } from '../data/initialData';
 import { getRoom3Label } from './stageNames';
-import { getTeam12SortingMembers } from '../data/defaultRoster';
+import { getCardHolders } from './cardHolders';
 import { getToyFactoryElfHelp } from './elfPowers';
 import { getQuestionsForMode } from './questionModeLogic';
 import {
@@ -172,9 +174,8 @@ export function applyToyDatasetSelection(
   const ds = dsIdx >= 0 ? datasets[dsIdx] : null;
   if (!ds) return false;
 
-  const holdingTeam = next.teams[currentPair.holdingTeamId];
   const assignments = buildToyFactoryAssignments(
-    getTeam12SortingMembers(currentPair.holdingTeamId, holdingTeam),
+    getCardHolders(next, currentPair.holdingTeamId).names,
     ds.items
   );
 
@@ -211,7 +212,9 @@ export function applyToyDatasetSelection(
 export function resolveToyFactoryTopicTimeout(
   state: KrampusGameState,
   now: number = Date.now(),
-  rng: () => number = Math.random
+  rng: () => number = Math.random,
+  /** The box that Krampus has already said he takes */
+  krampusBox?: number
 ): { applied: boolean; nextState: KrampusGameState } {
   const tf = state.round.toyFactory;
   if (state.round.gameStage !== 'QUIXORT' || !tf || tf.phase !== 'TOPIC_SELECT') {
@@ -230,7 +233,9 @@ export function resolveToyFactoryTopicTimeout(
   if (available.length === 0) {
     return { applied: false, nextState: state };
   }
-  const picked = available[Math.floor(rng() * available.length)];
+  const picked =
+    available.find(({ boxIndex }) => boxIndex === krampusBox) ??
+    available[Math.floor(rng() * available.length)];
   const next = structuredClone(state);
   const ok = applyToyDatasetSelection(
     next,
@@ -373,12 +378,16 @@ export function applyToyFactorySaboteurSort(
   next: KrampusGameState,
   saboteurTeamId: TeamId,
   orderedItemIds: string[],
-  now: number = Date.now()
+  now: number = Date.now(),
+  /** Sent by the GM for a gang without a phone, who may still type it in after the clock stops */
+  force = false
 ): boolean {
   const tf = next.round.toyFactory;
-  if (!tf || tf.phase !== 'ACTION' || next.round.status !== 'ACTIVE') return false;
-  if (next.round.isTimerRunning === false) return false;
-  if (typeof next.round.timerEndAt === 'number' && now > next.round.timerEndAt) return false;
+  if (!tf || tf.phase !== 'ACTION') return false;
+  if (!force) {
+    if (next.round.status !== 'ACTIVE' || next.round.isTimerRunning === false) return false;
+    if (typeof next.round.timerEndAt === 'number' && now > next.round.timerEndAt) return false;
+  }
 
   const currentPair = tf.pairings[tf.roundIndex - 1];
   if (!currentPair) return false;
@@ -547,6 +556,17 @@ export function applySaboteurCoSortRewards(
   return paid;
 }
 
+/** The prank gangs that have not handed in their own order this round. */
+export function getSilentPranksters(state: Pick<KrampusGameState, 'teams' | 'round'>): TeamId[] {
+  const tf = state.round.toyFactory;
+  const pair = tf?.pairings[tf.roundIndex - 1];
+  if (!tf || !pair) return [];
+  return getActiveTeamIds(state.teams).filter(
+    (tid) =>
+      tid !== pair.sortingTeamId && tid !== pair.holdingTeamId && !tf.saboteurSubmissions?.[tid]
+  );
+}
+
 export type ToyFactoryTimerStage = 'NOT_STARTED' | 'RUNNING' | 'PAUSED' | 'EXPIRED';
 
 /**
@@ -666,6 +686,8 @@ export function applyToyFactoryFinalize(next: KrampusGameState): boolean {
   next.teams[currentPair.holdingTeamId].coins += score.holdingReward;
   if (score.isHoldingCursed) next.teams[currentPair.holdingTeamId].toyFactoryCurse = true;
   applySaboteurCoSortRewards(next.teams, tf);
+  next.round.noAnswerFines = {};
+  for (const tid of getSilentPranksters(next)) chargeNoAnswer(next, tid);
 
   tf.phase = 'ROUND_SUMMARY';
   next.round.status = 'REVEALED';

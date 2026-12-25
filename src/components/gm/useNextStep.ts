@@ -1,6 +1,8 @@
+import { getCurseTargets } from '../../logic/doorPranks';
 import { useEffect, useState } from 'react';
 import { useGame } from '../../context/GameContext';
 import { getActiveTeamIds, TEAM_ORDER } from '../../data/initialData';
+import { getDisplayTeamLabel } from '../../logic/adminFlowLogic';
 import {
   getNextChronoPreset,
   getNextGame1SubRound,
@@ -21,13 +23,18 @@ import {
 } from '../../logic/game2Phases';
 import { getDeathDiceReadiness } from '../../logic/game4';
 import { getBargainDeciders, getNextBargain, hasDecided } from '../../logic/ladderBargain';
+import { findLoneCampers, getOpenCounts, LONE_CAMPERS } from '../../logic/openingMoney';
 import { GREED_TAX_AFTER_ROUND } from '../../logic/lastManLogic';
 import { MC_MINIGAMES } from '../../logic/mcCues';
 import { getKnocks } from '../../logic/mansionDoor';
-import { getToyFactoryTimerStage } from '../../logic/toyFactoryLogic';
+import { getStairsClimbers, getStairsPranks, getWaitingPullers } from '../../logic/stairsPranks';
+import { getCardHolders } from '../../logic/cardHolders';
+import { getSilentPranksters, getToyFactoryTimerStage } from '../../logic/toyFactoryLogic';
 import { GameStage } from '../../types/game';
 import { useDoorKnock } from '../../utils/useDoorKnock';
+import { useCinemaShow } from '../../utils/useCinemaShow';
 import { useGallowsShow } from '../../utils/useGallowsShow';
+import { useSecondsLeft } from '../../utils/useSecondsLeft';
 import { useStairsShow } from '../../utils/useStairsShow';
 
 export interface NextStep {
@@ -108,10 +115,13 @@ export function useNextStep(report: (lines: string[]) => void): NextStep {
   const openEventPage = useOpenEventPage();
   const isDoorKnock = useDoorKnock(round);
   const isGallowsShow = useGallowsShow(round);
+  const isCinemaShow = useCinemaShow(round);
   const isStairsShow = Boolean(useStairsShow(round, teams)?.isRunning);
   const isElfShuffle = useElfShuffle();
 
   const active = getActiveTeamIds(teams);
+  // The button stops warning when the gangs' time to pull somebody down is over
+  useSecondsLeft(getStairsPranks(round.lastMan).pullEndsAt, game.getAuthoritativeNow);
   const isTicking = round.isTimerRunning !== false;
   const gang = (tid: keyof typeof teams) => `แก๊ง ${teams[tid].number}`;
   const reveal = () => {
@@ -139,8 +149,35 @@ export function useNextStep(report: (lines: string[]) => void): NextStep {
     }
   };
 
+  const getOpeningStep = (): Pick<NextStep, 'label' | 'warning'> => {
+    const opening = state.elfAuction?.opening;
+    const isUncounted = Object.values(getOpenCounts(opening) ?? {}).every((count) => count === 0);
+    const warning = isUncounted ? 'ยังไม่ได้ใส่จำนวนคน กดอีกครั้งถ้าไม่มีเลยสักคน' : null;
+    const found = Object.values(findLoneCampers(state)).flat();
+    const missing = LONE_CAMPERS.filter((name) => !found.includes(name));
+    switch (opening?.step) {
+      case undefined:
+        return { label: 'สรุปเงินของทุกแก๊ง' };
+      case 'START':
+        return { label: 'ประกาศ 1 ใครใส่สีแดงหรือสีเขียว' };
+      case 'BRIGHT_CALL':
+        return { label: 'บวกเงินตามจำนวนคน', warning };
+      case 'BRIGHT_PAID':
+        return { label: 'ประกาศ 2 ใครไม่ใส่เครื่องหัว' };
+      case 'BARE_CALL':
+        return { label: 'หักเงินตามจำนวนคน', warning };
+      default:
+        return {
+          label: 'ประกาศ 3 ลูกค่ายที่มาคนเดียวในภาค',
+          warning: missing.length
+            ? `ไม่เจอชื่อ ${missing.join(' ')} ในแก๊งไหนเลย กดอีกครั้งเพื่อประกาศต่อ`
+            : null,
+        };
+    }
+  };
+
   const beforeRooms = (): NextStep => {
-    const path = ['ประมูลเอลฟ์', 'ลงชื่อแก๊ง', 'หน้าคฤหาสน์', 'แผนที่'];
+    const path = ['ประมูลเอลฟ์', 'สรุปเงิน', 'ลงชื่อแก๊ง', 'หน้าคฤหาสน์', 'แผนที่'];
     const auction = state.elfAuction;
     const isOver = auction?.phase === 'DONE';
     if (round.gameStage === 'LOBBY') {
@@ -151,13 +188,13 @@ export function useNextStep(report: (lines: string[]) => void): NextStep {
         const signed = TEAM_ORDER.filter((tid) => teams[tid].isRegistered).length;
         return {
           path,
-          at: 1,
+          at: 2,
           label: 'ล็อกชื่อแก๊ง',
           run: () => game.setProfileLocked(true),
           warning: signed < 4 ? `ลงชื่อแล้วแค่ ${signed} จาก 4 แก๊ง กดอีกครั้งเพื่อล็อกเลย` : null,
         };
       }
-      return { path, at: 1, label: 'ขึ้นหน้าคฤหาสน์', run: game.startMansionGame };
+      return { path, at: 2, label: 'ขึ้นหน้าคฤหาสน์', run: game.startMansionGame };
     }
     if (round.introStep === 'AUCTION' && auction) {
       const elf = auction.current ? ELVES[auction.current].name : '';
@@ -181,7 +218,7 @@ export function useNextStep(report: (lines: string[]) => void): NextStep {
           return {
             path,
             at,
-            label: auction.countdownEndsAt === null ? 'นับถอยหลัง 5 วินาที' : 'กำลังนับถอยหลัง',
+            label: auction.countdownEndsAt === null ? 'นับถอยหลัง 5 วินาที' : 'กำลังนับ แก๊งอื่นยังบิดได้',
             disabled: auction.countdownEndsAt !== null,
             warning: auction.leader
               ? null
@@ -198,9 +235,12 @@ export function useNextStep(report: (lines: string[]) => void): NextStep {
           };
         }
         case 'DONE':
+          if (auction.opening?.step !== 'LONE') {
+            return { path, at: 1, ...getOpeningStep(), run: () => game.runElfAuction('MONEY') };
+          }
           return {
             path,
-            at,
+            at: 1,
             label: state.isProfileLocked ? 'ขึ้นหน้าคฤหาสน์' : 'ให้สแกน QR ลงชื่อแก๊ง',
             run: () => game.runElfAuction('LEAVE'),
           };
@@ -210,7 +250,7 @@ export function useNextStep(report: (lines: string[]) => void): NextStep {
       const quiet = active.filter((tid) => !getKnocks(round, tid));
       return {
         path,
-        at: 2,
+        at: 3,
         label: 'เปิดประตูคฤหาสน์ ไปแผนที่',
         run: game.openMansionHall,
         warning: quiet.length
@@ -219,11 +259,13 @@ export function useNextStep(report: (lines: string[]) => void): NextStep {
       };
     }
     const room = ROOMS.find((r) => !state.clearedStages?.includes(r.stage));
-    if (!room) return { path, at: 3, label: 'ไปหน้าประกาศผล', run: openFinale };
-    return { path, at: 3, label: `เข้า${room.name}`, run: () => openRoom(room.stage) };
+    if (!room) return { path, at: 4, label: 'ไปหน้าประกาศผล', run: openFinale };
+    return { path, at: 4, label: `เข้า${room.name}`, run: () => openRoom(room.stage) };
   };
 
   const doors = (): NextStep => {
+    const loser = round.pollMineLastTurnOutcome?.teamId;
+    const isCurseOpen = loser !== undefined && getCurseTargets(round, loser).length > 0;
     const path = ['พร้อม', 'อ่านคำถาม', 'ผลัดกันเปิด', 'เฉลยอันดับ', 'สรุปเงิน'];
     if (round.briefingOpen) return { path, at: 0, ...closeRules };
     if (round.pollMineTurnPhase === 'AWAITING_NEXT_TURN' || round.doorZoomPaused) {
@@ -232,7 +274,11 @@ export function useNextStep(report: (lines: string[]) => void): NextStep {
         at: 2,
         label: round.pollMinePendingQuestionEnd ? 'เฉลยอันดับทั้งหมด' : 'ให้แก๊งถัดไปเลือก',
         run: game.advanceGame1SnakeTurn,
-        warning: isDoorKnock ? 'ประตูบนจอยังไม่เปิด กดอีกครั้งเพื่อข้าม' : null,
+        warning: isDoorKnock
+          ? 'ประตูบนจอยังไม่เปิด กดอีกครั้งเพื่อข้าม'
+          : isCurseOpen
+          ? 'แก๊งที่พลาดยังเลือกอยู่ว่าจะสาปใคร กดอีกครั้งเพื่อข้าม'
+          : null,
       };
     }
     if (round.pollMineTurnPhase === 'GAME1_SUMMARY') {
@@ -274,6 +320,9 @@ export function useNextStep(report: (lines: string[]) => void): NextStep {
     });
     const phase = resolveCurrentGame2Phase(round);
     const base = { path: phases.map((p) => CINEMA_PATH[p]), at: phases.indexOf(phase) };
+    if (isCinemaShow) {
+      return { ...base, label: 'รอดูเฉลยบนจอใหญ่ก่อน', disabled: true, run: () => {} };
+    }
 
     switch (phase) {
       case 'PART_RULES':
@@ -339,17 +388,13 @@ export function useNextStep(report: (lines: string[]) => void): NextStep {
           run: () => startTimer(),
         };
       case 'ANSWERING': {
-        const unconfirmed = getUnconfirmedChairTeams(state);
-        if (sub === 'CHRONO_SUB3_FAST_FINGER' && unconfirmed.length) {
-          return {
-            ...base,
-            label: `ยืนยันเก้าอี้ของ${unconfirmed.map(gang).join(' ')} ก่อน`,
-            disabled: true,
-            run: () => {},
-          };
-        }
-        const warning =
-          sub !== 'CHRONO_SUB3_FAST_FINGER' && isTicking ? missingWarning(active) : null;
+        const isChairs = sub === 'CHRONO_SUB3_FAST_FINGER';
+        const silent = isChairs
+          ? getUnconfirmedChairTeams(state)
+          : active.filter((tid) => !state.submissions[tid] || state.submissions[tid]?.isAutoTimeout);
+        const warning = silent.length
+          ? `${silent.map(gang).join(' ')} ${isChairs ? 'ยังไม่มีเก้าอี้' : 'ยังไม่ตอบ'} จะโดนหักเงิน กดอีกครั้งเพื่อเฉลย`
+          : null;
         return { ...base, label: 'เฉลย', run: reveal, warning };
       }
       case 'REVEAL': {
@@ -387,6 +432,13 @@ export function useNextStep(report: (lines: string[]) => void): NextStep {
     const clock = getToyFactoryTimerStage(round);
     const sorting = tf.sortingDurationSec || 120;
     const running = clock === 'RUNNING' ? 'เวลายังเดินอยู่ กดอีกครั้งเพื่อข้าม' : null;
+    const holdingId = tf.pairings[tf.roundIndex - 1]?.holdingTeamId;
+    const missing = holdingId ? getCardHolders(state, holdingId).missing : 0;
+    const short = missing ? `คนถือการ์ดยังขาด ${missing} คน กดอีกครั้งเพื่อไปต่อ` : null;
+    const pranksters = getSilentPranksters(state);
+    const silent = pranksters.length
+      ? `${pranksters.map((tid) => getDisplayTeamLabel(teams[tid])).join(' ')} ยังไม่ส่งลำดับ จะโดนปรับ กดอีกครั้งเพื่อไปตรวจ`
+      : null;
     if (round.briefingOpen) return { path, at: 0, ...closeRules };
     switch (tf.phase) {
       case 'ROLE_ANNOUNCE':
@@ -396,7 +448,7 @@ export function useNextStep(report: (lines: string[]) => void): NextStep {
           ? { path, at: 1, label: 'ให้แก๊งเรียงเลือกกล่อง', run: () => startTimer() }
           : { path, at: 1, label: 'รอแก๊งเรียงเลือกกล่อง', disabled: true, run: () => {} };
       case 'TOPIC_REVEAL':
-        return { path, at: 2, label: 'ไปช่วงจำการ์ด', run: game.startToyFactoryMemorize };
+        return { path, at: 2, label: 'ไปช่วงจำการ์ด', run: game.startToyFactoryMemorize, warning: short };
       case 'PREP_10S':
         return clock === 'NOT_STARTED'
           ? { path, at: 3, label: 'เริ่มจับเวลาจำ 60 วินาที', run: game.beginToyFactoryMemorizeTimer }
@@ -409,7 +461,7 @@ export function useNextStep(report: (lines: string[]) => void): NextStep {
               label: `เริ่มจับเวลาเรียง ${sorting} วินาที`,
               run: game.beginToyFactoryActionTimer,
             }
-          : { path, at: 4, label: 'ไปตรวจคำตอบ', run: game.enterToyFactoryRevealPhase, warning: running };
+          : { path, at: 4, label: 'ไปตรวจคำตอบ', run: game.enterToyFactoryRevealPhase, warning: silent ?? running };
       case 'REVEAL_JUDGE': {
         const left = tf.revealSlots.filter((s) => !s.verdict).length;
         return {
@@ -438,12 +490,13 @@ export function useNextStep(report: (lines: string[]) => void): NextStep {
 
     if (isGallowsShow) {
       const at = lms.phase === 'PART1_TRIVIA_REVEAL' || lms.phase === 'PART1_BARGAIN' ? 1 : 5;
-      return { path, at, label: 'รอดูผลบนจอใหญ่ก่อน', disabled: true, run: () => {} };
+      const isTax = lms.phase === 'PART1_GREED_TAX';
+      return { path, at, label: isTax ? 'รอครามปุสเก็บภาษีให้ครบก่อน' : 'รอดูผลบนจอใหญ่ก่อน', disabled: true, run: () => {} };
     }
 
     const goOn = (at: number): NextStep => {
       if (lms.part1Round === GREED_TAX_AFTER_ROUND && lms.phase !== 'PART1_GREED_TAX') {
-        return { path, at, label: 'เก็บภาษีคนรวย', run: game.collectLastManGreedTax };
+        return { path, at, label: 'เก็บภาษีคนงก', run: game.collectLastManGreedTax };
       }
       return lms.part1Round < 5
         ? { path, at, label: `ไปรอบ ${lms.part1Round + 1}`, run: game.advanceFromLastManMinigame }
@@ -521,15 +574,7 @@ export function useNextStep(report: (lines: string[]) => void): NextStep {
           path,
           at: 0,
           label: 'เปิดคำถามบนจอ',
-          run: () =>
-            updateRoundConfig({
-              status: 'IDLE',
-              questionPreviewOpen: true,
-              isTimerRunning: false,
-              timerStartedAt: null,
-              timerEndAt: null,
-              lastMan: { ...lms, phase: 'PART1_TRIVIA' },
-            }),
+          run: () => game.prepareLastManPart1Round(),
         };
     }
   };
@@ -541,20 +586,31 @@ export function useNextStep(report: (lines: string[]) => void): NextStep {
     if (round.briefingOpen) return { path, at: 0, ...closeRules };
     switch (phase) {
       case 'PART2_STAIRCASE_PREVIEW':
-        return { path, at: 1, label: 'เปิดคำถาม เริ่มจับเวลา', run: game.openLastManPart2Question };
+        return { path, at: 1, label: 'เปิดคำถามบนจอ', run: game.previewLastManPart2Question };
       case 'PART2_QUESTION':
         if (round.status === 'IDLE') {
-          return { path, at: 2, label: 'เปิดคำถาม เริ่มจับเวลา', run: game.openLastManPart2Question };
+          return { path, at: 2, label: 'เปิดตัวเลือก เริ่มจับเวลา', run: game.openLastManPart2Question };
         }
         return {
           path,
           at: 2,
           label: 'เฉลย แล้วให้วิ่ง',
           run: game.revealLastManPart2Question,
-          warning: isTicking ? missingWarning(active) : null,
+          warning: isTicking ? missingWarning(getStairsClimbers(round.lastMan, active)) : null,
         };
-      case 'PART2_REVEAL':
-        return { path, at: 3, label: 'ไปข้อถัดไป', run: game.nextLastManPart2Question, warning: running };
+      case 'PART2_REVEAL': {
+        const pullers = getWaitingPullers(round.lastMan!, active, game.getAuthoritativeNow());
+        const warning = pullers.length
+          ? `${pullers.map((tid) => getDisplayTeamLabel(state.teams[tid])).join(' ')} ยังเลือกอยู่ว่าจะดึงใคร กดอีกครั้งเพื่อข้าม`
+          : null;
+        return {
+          path,
+          at: 3,
+          label: 'ไปข้อถัดไป',
+          run: game.nextLastManPart2Question,
+          warning: running ?? warning,
+        };
+      }
       case 'CHAMPION':
         return { path, at: 3, label: 'ไปหน้าประกาศผล', run: openFinale, warning: running };
       default:
@@ -603,6 +659,15 @@ export function useNextStep(report: (lines: string[]) => void): NextStep {
   };
 
   const step = inRoom();
+  if (round.autoPick) {
+    return {
+      ...step,
+      label: 'หมดเวลา ครามปุสกำลังเลือกให้',
+      run: game.finishAutoPick,
+      disabled: false,
+      warning: 'บนจอยังบอกไม่จบ กดอีกครั้งเพื่อข้าม',
+    };
+  }
   // These pages cover the big screen, so they close before anything else happens
   if (round.isIntermission) {
     return { ...step, label: 'จบพัก เล่นต่อ', run: game.toggleIntermission, disabled: false, warning: null };

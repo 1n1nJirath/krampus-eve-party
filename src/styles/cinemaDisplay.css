@@ -262,10 +262,22 @@
 .cn-arrows svg { width: 100%; }
 .cn-close { position: absolute; right: calc(var(--u) * 3); top: calc(var(--u) * 1.4); padding: calc(var(--u) * 0.3) calc(var(--u) * 1.2); display: flex; align-items: center; gap: calc(var(--u) * 0.4); font-size: calc(var(--u) * 1.5); color: #2a1605; background: #d9a441; border-radius: calc(var(--u) * 0.25); }
 .cn-close svg { width: 1em; height: 1em; }
-.cn-hit-teams, .cn-picker { position: absolute; inset: auto calc(var(--u) * 3) calc(var(--u) * 0.8); display: flex; justify-content: center; gap: calc(var(--u) * 3); }
-.cn-hit-teams > div { display: flex; align-items: center; gap: calc(var(--u) * 0.8); font-size: calc(var(--u) * 1.9); line-height: 1.4; }
-.cn-hit-teams img { height: calc(var(--u) * 8.6); }
-.cn-hit-teams span { display: block; }
+.cn-picker { position: absolute; inset: auto calc(var(--u) * 3) calc(var(--u) * 0.8); display: flex; justify-content: center; gap: calc(var(--u) * 3); }
+/* The gangs it hits sit in the front row with the light on them, and what they hold is on paper */
+.cn-event.has-hits .cn-screen { height: calc(var(--u) * 28.5); }
+.cn-event.has-hits .cn-picture { padding-block: calc(var(--u) * 0.6); gap: calc(var(--u) * 0.4); }
+.cn-event.has-hits .cn-side img { height: calc(var(--u) * 13.5); }
+.cn-event.has-hits .cn-host { top: calc(var(--u) * 13); }
+.cn-hit-teams { position: absolute; inset: auto calc(var(--u) * 1.5) 0; display: flex; justify-content: center; gap: calc(var(--u) * 5); }
+.cn-hit-teams[data-count='4'] { gap: calc(var(--u) * 1.4); }
+.cn-hit-teams::before { content: ''; position: absolute; inset: calc(var(--u) * -1) calc(var(--u) * -3) 0; background: radial-gradient(ellipse at 50% 100%, rgba(255, 214, 120, 0.42), transparent 72%); }
+.cn-hit-teams > div { position: relative; display: flex; align-items: center; }
+.cn-hit-teams .cn-seat { width: calc(var(--u) * 13); height: calc(var(--u) * 15.4); }
+.cn-hit-teams .cn-seat img { position: absolute; left: 50%; bottom: 14%; height: 98%; max-width: none; transform: translateX(-50%); }
+.cn-hit-teams .cn-ticket { width: auto; min-width: calc(var(--u) * 10); margin: 0 0 calc(var(--u) * 1) calc(var(--u) * -0.8); padding: calc(var(--u) * 0.8) calc(var(--u) * 1.3); }
+.cn-hit-teams .cn-ticket b { font-size: calc(var(--u) * 1.6); line-height: 1.5; white-space: nowrap; }
+.cn-hit-teams .cn-ticket strong { font-size: calc(var(--u) * 2.1); }
+.cn-hit-teams:not([data-count='4']) .cn-ticket strong { font-size: calc(var(--u) * 2.8); }
 .cn-picker { bottom: calc(var(--u) * 3.5); gap: calc(var(--u) * 0.5); }
 .cn-picker button { padding: calc(var(--u) * 0.4) calc(var(--u) * 0.8); font-size: calc(var(--u) * 1.4); white-space: nowrap; color: var(--cream); background: #2a1512; border-radius: calc(var(--u) * 0.25); }
 .cn-picker button.is-on { color: #2a1605; background: #ffd566; }
@@ -304,7 +316,7 @@
 .cn-strip i { position: absolute; inset-inline: 0; height: calc(var(--baht) * var(--amount)); font-style: normal; font-size: calc(var(--u) * 1.4); line-height: calc(var(--u) * 1.7); white-space: nowrap; }
 .cn-strip .is-good i { bottom: calc(100% - var(--u) * 10); background: #d9a020; }
 .cn-strip .is-good span { position: absolute; inset: auto 0 100%; }
-.cn-strip .is-bad i { top: calc(var(--u) * 12.6); background: var(--red); }
+.cn-strip .is-bad i { top: calc(var(--u) * 12.6); --baht: calc(var(--u) * 0.007); background: var(--red); }
 .cn-strip .is-bad span { position: absolute; inset: 100% 0 auto; color: var(--red); }
 .cn-demo-chairs { width: 100%; display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: calc(var(--u) * 0.2); align-items: end; }
 .cn-demo-chairs .cn-seat { height: calc(var(--u) * 11.5); }

@@ -1,7 +1,9 @@
+import { withGmNote } from '../logic/gmNote';
+import { trackMapStop } from '../logic/journey';
 import { takeCoins } from '../logic/money';
-import { chargeNoAnswer } from '../logic/noAnswer';
+import { chargeNoAnswer, trackNoAnswers } from '../logic/noAnswer';
 import { ELF_AUCTION_LABEL, FINALE, ROOM4, getRoom3Label, getRoom4Label, getStairsQuestionLabel } from '../logic/stageNames';
-import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createClient, RealtimeChannel } from '@supabase/supabase-js';
 import { deleteApp, FirebaseApp, initializeApp } from 'firebase/app';
 import {
@@ -32,6 +34,7 @@ import {
   DoorRevealMode,
   EightDoorsSubRound,
   GameMode,
+  DoorBet,
   GameStage,
   HostCheckpoint,
   InputMode,
@@ -47,6 +50,7 @@ import {
   RoundConfig,
   SoundboardSfxType,
   Team,
+  ElfId,
   TeamId,
   TeamMember,
   ToyFactoryDataset,
@@ -104,7 +108,6 @@ import {
 import {
   applyOfflineChairRewardsToState,
   confirmChair,
-  getUnconfirmedChairTeams,
   clearSingleChair,
   closeLeaderboardOverlay,
   expireRoundTimerState,
@@ -141,7 +144,6 @@ import {
   isToyFactoryWildcard,
   applyKrampusBlackout,
   getKrampusBlackoutAt,
-  resolveToyFactoryTopicTimeout,
   startToyFactoryMemorizePhase,
   startToyFactoryMemorizeTimer,
   startToyFactorySortingTimer,
@@ -161,20 +163,23 @@ import {
   loadCustomGame1Presets,
   mergeGame1CustomPresets,
   POLL_MINE_START,
-  resolveGame1TurnTimeout,
   saveCustomGame1Preset,
   ensurePollMineTurnOrder,
 } from '../logic/pollMine';
 import { trackExtraTimeWindow } from '../logic/extraTime';
+import { trackShowStart } from '../logic/showStart';
+import { setServerClock } from '../utils/serverClock';
 import {
   applyPlannedMinigame,
   getGmPlan,
+  subscribeGmPlan,
   getPlanMoment,
   getPlannedEvent,
   getPlannedRoundPatch,
   withPlannedWheelStyle,
 } from '../logic/gmPlan';
 import { clearTeamsForNewGame, markPlayed } from '../logic/newGame';
+import { getPlannedMusic } from '../logic/questionMusic';
 import { applyPresetEditToRound, normalizeEditedPreset } from '../logic/presetEdit';
 import {
   drawNextElf,
@@ -187,6 +192,9 @@ import {
   startElfCountdown,
   withElfStart,
 } from '../logic/elfAuction';
+import { finishAutoPick as applyAutoPick, startAutoPick, TIME_UP_SHOW_MS } from '../logic/autoPick';
+import { toggleElfHelper as applyElfHelper } from '../logic/cardHolders';
+import { advanceOpeningMoney, setOpeningCount } from '../logic/openingMoney';
 import {
   getToyFactoryElfHelp,
   hasElfPower,
@@ -201,6 +209,7 @@ import {
   enterGame4MinigamePoster,
   enterGame4MinigameRules,
   enterGame4Part2StaircasePreview,
+  showStairsQuestion,
   generateHiddenStatementsMap,
   getDeathDiceReadiness,
   getCoinsTradedForSteps,
@@ -214,6 +223,7 @@ import {
 import {
   closeBargainStep,
   getBargainDeadline,
+  isBargainOutOfTime,
   startLadderBargain,
   type BargainAction,
 } from '../logic/ladderBargain';
@@ -685,20 +695,15 @@ export function computeRoundScoring(
     }
   } else if (r.inputMode === 'MODE_B_YEAR') {
     if (r.chronoSubRound === 'CHRONO_SUB3_FAST_FINGER') {
-      const unconfirmed = getUnconfirmedChairTeams(prev);
-      if (unconfirmed.length === 0 && !r.offlineChairsAwarded) {
-        const chairRes = applyOfflineChairRewardsToState(prev, Date.now());
-        return { nextState: chairRes.nextState, summary: chairRes.summary };
-      }
-      if (unconfirmed.length > 0 || Object.keys(subs).length === 0) {
+      if (r.offlineChairsAwarded) {
         return {
-          summary: ['เปิดเฉลยบนจอใหญ่แล้ว ยังไม่ได้แจกเงิน ยืนยันเก้าอี้ให้ครบทุกแก๊งก่อน'],
+          summary: [],
           nextState: {
             ...prev,
             round: {
               ...prev.round,
               status: 'REVEALED',
-              rewardsApplied: Boolean(r.offlineChairsAwarded),
+              rewardsApplied: true,
               timerStartedAt: null,
               timerEndAt: null,
               briefingOpen: false,
@@ -706,17 +711,14 @@ export function computeRoundScoring(
           },
         };
       }
+      const chairRes = applyOfflineChairRewardsToState(prev, Date.now());
+      return { nextState: chairRes.nextState, summary: chairRes.summary };
     }
     const nextSubs = { ...subs };
     const charged = { teams: nextTeams, round: { ...r, noAnswerFines: {} } };
     const resolvedYears: Partial<Record<TeamId, number>> = {};
     let maxDiff = 0;
     const activeChronoTeams = getActiveTeamIds(prev.teams);
-    const shouldAutoTimeoutChrono =
-      r.chronoSubRound !== 'CHRONO_SUB3_FAST_FINGER' &&
-      (r.status === 'LOCKED' ||
-        r.isTimerRunning === false ||
-        (typeof r.timerEndAt === 'number' && Date.now() >= r.timerEndAt));
 
     for (const tid of activeChronoTeams) {
       const subVal = nextSubs[tid]?.value;
@@ -732,11 +734,12 @@ export function computeRoundScoring(
           year = Number(claimedEntry[0]);
         }
       }
-      if (year === undefined && shouldAutoTimeoutChrono) {
+      // Once the answer is out nobody can send one any more, however much time was left
+      if (year === undefined) {
         const fine = chargeNoAnswer(charged, tid);
         summary.push(`${nextTeams[tid].name}: ไม่ตอบ เสีย ${fine.toLocaleString()} ฿`);
+        continue;
       }
-      if (year === undefined) continue;
       resolvedYears[tid] = year;
       const d = Math.abs(year - r.targetYear);
       if (d > maxDiff) maxDiff = d;
@@ -891,7 +894,15 @@ export function computeRoundScoring(
   };
 }
 
-export type ElfAuctionStep = 'START' | 'DRAW' | 'OPEN' | 'COUNTDOWN' | 'FINISH' | 'SKIP' | 'LEAVE';
+export type ElfAuctionStep =
+  | 'START'
+  | 'DRAW'
+  | 'OPEN'
+  | 'COUNTDOWN'
+  | 'FINISH'
+  | 'MONEY'
+  | 'SKIP'
+  | 'LEAVE';
 
 /** The mansion exterior, where the story starts once teams (and elves) are settled. */
 function toCastleFront(prev: KrampusGameState): KrampusGameState {
@@ -992,7 +1003,13 @@ interface GameContextValue {
   shuffleDoors: () => void;
   bailoutNiceShield: (teamId: TeamId) => void;
   submitSnakeDraftPick: (teamId: TeamId, doorKey: string) => void;
-  submitPollMinePick: (teamId: TeamId, doorKey: string | null) => void;
+  submitPollMinePick: (teamId: TeamId, doorKey: string | null, isDouble?: boolean) => void;
+  betOnDoor: (teamId: TeamId, bet: DoorBet) => void;
+  castDoorCurse: (teamId: TeamId, target: TeamId) => void;
+  setStairsRun: (teamId: TeamId, isRunning: boolean) => void;
+  setStairsBribe: (teamId: TeamId, amount: number) => void;
+  hauntOnStairs: (teamId: TeamId, target: TeamId) => void;
+  pullOnStairs: (teamId: TeamId, target: TeamId) => void;
   setGame1TurnDuration: (seconds: 20 | 25 | 30 | 60 | 90) => void;
   undoTeamSnakePick: (teamId: TeamId) => void;
   setGame1DoorRevealMode: (mode: DoorRevealMode) => void;
@@ -1084,6 +1101,7 @@ interface GameContextValue {
   triggerLastManFreezeWarning: () => void;
   startLastManPart2Escape: () => void;
   openLastManPart2StaircasePreview: () => void;
+  previewLastManPart2Question: () => void;
   openLastManPart2Question: () => void;
   revealLastManPart2Question: () => void;
   nextLastManPart2Question: () => void;
@@ -1097,6 +1115,11 @@ interface GameContextValue {
   placeElfBid: (teamId: TeamId, price: number) => void;
   /** Moves the elf auction one Host step forward (START also restarts it). */
   runElfAuction: (step: ElfAuctionStep) => void;
+  countOpeningChildren: (teamId: TeamId, count: number) => void;
+  /** Sends an elf to hold cards for a gang of fewer than 12 in game 3, or takes it out again. */
+  toggleElfHelper: (elf: ElfId) => void;
+  /** Skips the rest of the page that tells what Krampus chose for a gang. */
+  finishAutoPick: () => void;
   lmsMinigameAction: (
     teamId: TeamId,
     payload: {
@@ -1106,6 +1129,7 @@ interface GameContextValue {
         | 'SPLIT_STEAL'
         | 'SPLIT_STEAL_PREDICT'
         | 'DARE_VOTE'
+        | 'DARE_GIFT'
         | 'DARE_TIE_SPIN'
         | 'DEATH_DICE'
         | 'DEATH_DICE_VOTE'
@@ -1122,6 +1146,8 @@ interface GameContextValue {
       lane?: number;
       row?: number;
       gap?: number;
+      toTeamId?: TeamId;
+      amount?: number;
     } | BargainAction
   ) => void;
   lmsUseJetpack: (teamId: TeamId) => void;
@@ -1197,7 +1223,7 @@ interface GameContextValue {
   takeOverHost: () => void;
 }
 
-const GameContext = createContext<GameContextValue | null>(null);
+export const GameContext = createContext<GameContextValue | null>(null);
 
 const PLAYER_ACTION_RETRY_MS = 2000;
 const ECONOMY_UNDO_BURST_MS = 3000;
@@ -1347,6 +1373,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
     return Date.now() + clockOffsetRef.current;
   }, []);
+  useEffect(() => setServerClock(getAuthoritativeNow), [getAuthoritativeNow]);
 
   // Synchronous action locks to drop duplicate/rapid clicks before React re-renders
   const actionLocksRef = useRef<Map<string, number>>(new Map());
@@ -1676,13 +1703,20 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const prev = stateRef.current;
       const rawNext = updater(prev);
       if (!rawNext || rawNext === prev) return;
-      const next = trackElfPowers(
+      const now = getAuthoritativeNow();
+      const next = trackShowStart(
         prev,
-        trackExtraTimeWindow(
+        trackMapStop(
           prev,
-          ensurePollMineTurnOrder(sanitizeGameState(rawNext)),
-          getAuthoritativeNow()
-        )
+          trackElfPowers(
+            prev,
+            trackNoAnswers(
+              prev,
+              trackExtraTimeWindow(prev, ensurePollMineTurnOrder(sanitizeGameState(rawNext)), now)
+            )
+          )
+        ),
+        now
       );
       if (!options?.skipUndo) markPlayed();
       // A burst of +/- clicks on money, torches, hearts or steps is one undo step of its own
@@ -3260,9 +3294,39 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   );
 
   const submitPollMinePick = useCallback(
-    (teamId: TeamId, doorKey: string | null) => {
-      dispatchPlayerAction('POLL_MINE_PICK', teamId, { doorKey });
+    (teamId: TeamId, doorKey: string | null, isDouble = false) => {
+      dispatchPlayerAction('POLL_MINE_PICK', teamId, { doorKey, isDouble });
     },
+    [dispatchPlayerAction]
+  );
+
+  const betOnDoor = useCallback(
+    (teamId: TeamId, bet: DoorBet) => dispatchPlayerAction('DOOR_BET', teamId, { bet }),
+    [dispatchPlayerAction]
+  );
+
+  const castDoorCurse = useCallback(
+    (teamId: TeamId, target: TeamId) => dispatchPlayerAction('DOOR_CURSE', teamId, { target }),
+    [dispatchPlayerAction]
+  );
+
+  const setStairsRun = useCallback(
+    (teamId: TeamId, isRunning: boolean) => dispatchPlayerAction('STAIRS_RUN', teamId, { isRunning }),
+    [dispatchPlayerAction]
+  );
+
+  const setStairsBribe = useCallback(
+    (teamId: TeamId, amount: number) => dispatchPlayerAction('STAIRS_BRIBE', teamId, { amount }),
+    [dispatchPlayerAction]
+  );
+
+  const hauntOnStairs = useCallback(
+    (teamId: TeamId, target: TeamId) => dispatchPlayerAction('STAIRS_HAUNT', teamId, { target }),
+    [dispatchPlayerAction]
+  );
+
+  const pullOnStairs = useCallback(
+    (teamId: TeamId, target: TeamId) => dispatchPlayerAction('STAIRS_PULL', teamId, { target }),
     [dispatchPlayerAction]
   );
 
@@ -3544,6 +3608,18 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       { skipUndo: true }
     );
   }, [isHost, planMoment, commitState]);
+
+  // The link stays with the GM; the screens only learn which video belongs to the question that is up
+  const plan = useSyncExternalStore(subscribeGmPlan, getGmPlan, getGmPlan);
+  const plannedMusic = isHost ? getPlannedMusic(state, plan) : null;
+  const music = plannedMusic ? `${plannedMusic.id}|${plannedMusic.start}` : '';
+  const shownMusic = state.musicVideo ? `${state.musicVideo.id}|${state.musicVideo.start}` : '';
+  useEffect(() => {
+    if (!isHost || music === shownMusic) return;
+    commitState((prev) => ({ ...prev, musicVideo: getPlannedMusic(prev, getGmPlan()) }), {
+      skipUndo: true,
+    });
+  }, [isHost, music, shownMusic, commitState]);
 
   // Question edits outlive a reload and a reset
   useEffect(() => {
@@ -3875,6 +3951,11 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     [dispatchPlayerAction]
   );
 
+  const toggleElfHelper = useCallback(
+    (elf: ElfId) => commitState((prev) => applyElfHelper(prev, elf)),
+    [commitState]
+  );
+
   const startToyFactoryMemorize = useCallback(() => {
     const now = getAuthoritativeNow();
     commitState((prev) => {
@@ -3946,6 +4027,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     (saboteurTeamId: TeamId, orderedItemIds: string[]) => {
       dispatchPlayerAction('TOY_SABOTEUR_SORT', saboteurTeamId, {
         orderedItemIds,
+        force: clientRoleRef.current === 'HOST',
       });
     },
     [dispatchPlayerAction]
@@ -4093,6 +4175,10 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         if (sub?.rewardCoins) {
           reason += ` • ${nameOf(tid as TeamId)} (แก๊งแกล้งเรียงถูกครบ) +${sub.rewardCoins} ฿`;
         }
+      }
+
+      for (const [tid, fine] of Object.entries(next.round.noAnswerFines ?? {})) {
+        reason += ` • ${nameOf(tid as TeamId)} (แก๊งแกล้งไม่ส่งลำดับ) -${fine} ฿`;
       }
 
       const tx: CoinTransaction = {
@@ -4306,7 +4392,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
             ? buildPollMineTurnOrder(prev.teams, 3)
             : [];
 
-        // Initialize 1,000 Coins & 3 Torches when entering Game 1 from another stage
+        // Initialize 2,000 Coins & 3 Torches when entering Game 1 from another stage
         const nextTeams = { ...prev.teams };
         if (isEnteringGame1) {
           TEAM_ORDER.forEach((tid) => {
@@ -4347,6 +4433,11 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
             pollMineExpectedRank: subRound === 'SUB3_POLARITY' ? 12 : undefined,
             pollMineEliminatedTeams: subRound === 'SUB3_POLARITY' ? [] : undefined,
             pollMineTrapExhausted: false,
+            doorBets: {},
+            doorCurse: null,
+            doorWhisper: null,
+            doorDoublesUsed: isEnteringGame1 || subRound === 'SUB1_SURVIVAL' ? [] : prev.round.doorDoublesUsed,
+            doorFalseLights: isEnteringGame1 || subRound === 'SUB1_SURVIVAL' ? [] : prev.round.doorFalseLights,
             pollMineWinnerTeamIds: null,
             pollMineLastFeedback: null,
             pollMineLastTurnOutcome: null,
@@ -4599,21 +4690,15 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const lockRound = useCallback(() => {
     const now = getAuthoritativeNow();
     commitState((prev) => {
-      if (prev.round.gameStage === 'POLL_MINE' && prev.round.inputMode === 'MODE_A_CHOICE') {
-        const timeoutRes = resolveGame1TurnTimeout(prev, now);
-        if (timeoutRes.applied) {
-          return timeoutRes.nextState;
-        }
-        // Never prematurely lock/end a Game 1 turn that is already awaiting next turn
-        if (prev.round.pollMineTurnPhase === 'AWAITING_NEXT_TURN') {
-          return prev;
-        }
-      }
-      if (prev.round.gameStage === 'QUIXORT' && prev.round.toyFactory?.phase === 'TOPIC_SELECT') {
-        const g3Timeout = resolveToyFactoryTopicTimeout(prev, now);
-        if (g3Timeout.applied) {
-          return g3Timeout.nextState;
-        }
+      const picking = startAutoPick(prev, now);
+      if (picking) return picking;
+      // Never prematurely lock/end a Game 1 turn that is already awaiting next turn
+      if (
+        prev.round.gameStage === 'POLL_MINE' &&
+        prev.round.inputMode === 'MODE_A_CHOICE' &&
+        prev.round.pollMineTurnPhase === 'AWAITING_NEXT_TURN'
+      ) {
+        return prev;
       }
       if (
         prev.round.status === 'LOCKED' &&
@@ -4757,10 +4842,19 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   // GM ECONOMY & SCOREBOARD ACTIONS
   // ==============================================================
 
+  /** A change made by the GM's own hand, which every screen shows with a small animation. */
+  const editByHand = useCallback(
+    (edit: (prev: KrampusGameState) => KrampusGameState) =>
+      commitState((prev) => withGmNote(prev, edit(prev), getAuthoritativeNow()), {
+        debounceBroadcastMs: HOST_ECONOMY_DEBOUNCE_MS,
+      }),
+    [commitState, getAuthoritativeNow]
+  );
+
   const adjustCoins = useCallback(
     (teamId: TeamId | 'ALL', delta: number, reason: string = 'ปรับยอดเหรียญโดย GM') => {
       if (delta === 0) return;
-      commitState((prev) => {
+      editByHand((prev) => {
         const prevBalances: Record<TeamId, number> = {
           team1: prev.teams.team1.coins,
           team2: prev.teams.team2.coins,
@@ -4788,14 +4882,14 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
           teams: nextTeams,
           transactions: [tx, ...prev.transactions.slice(0, 49)],
         };
-      }, { debounceBroadcastMs: HOST_ECONOMY_DEBOUNCE_MS });
+      });
     },
-    [commitState]
+    [editByHand]
   );
 
   const setExactCoins = useCallback(
     (teamId: TeamId, amount: number, reason: string = 'ตั้งค่าเหรียญโดย GM') => {
-      commitState((prev) => {
+      editByHand((prev) => {
         const prevBalances: Record<TeamId, number> = {
           team1: prev.teams.team1.coins,
           team2: prev.teams.team2.coins,
@@ -4822,14 +4916,14 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
           },
           transactions: [tx, ...prev.transactions.slice(0, 49)],
         };
-      }, { debounceBroadcastMs: HOST_ECONOMY_DEBOUNCE_MS });
+      });
     },
-    [commitState]
+    [editByHand]
   );
 
   const adjustShields = useCallback(
     (teamId: TeamId, delta: number) => {
-      commitState((prev) => {
+      editByHand((prev) => {
         const current = prev.teams[teamId].shields ?? prev.teams[teamId].candles ?? 3;
         const nextVal = Math.max(0, Math.min(5, current + delta));
         return {
@@ -4843,25 +4937,23 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
             },
           },
         };
-      }, { debounceBroadcastMs: HOST_ECONOMY_DEBOUNCE_MS });
+      });
     },
-    [commitState]
+    [editByHand]
   );
 
   const adjustCandles = adjustShields;
 
   const adjustChronoItem = useCallback(
     (teamId: TeamId, item: 'TRAP' | 'SHIELD', delta: number) => {
-      commitState((prev) => adjustChronoItemState(prev, teamId, item, delta), {
-        debounceBroadcastMs: HOST_ECONOMY_DEBOUNCE_MS,
-      });
+      editByHand((prev) => adjustChronoItemState(prev, teamId, item, delta));
     },
-    [commitState]
+    [editByHand]
   );
 
   const adjustLmsHearts = useCallback(
     (teamId: TeamId, delta: number) => {
-      commitState((prev) => {
+      editByHand((prev) => {
         const lms = prev.round.lastMan;
         if (!lms || !lms.teamStates[teamId]) return prev;
         const currentTs = lms.teamStates[teamId];
@@ -4884,14 +4976,14 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
             },
           },
         };
-      }, { debounceBroadcastMs: HOST_ECONOMY_DEBOUNCE_MS });
+      });
     },
-    [commitState]
+    [editByHand]
   );
 
   const adjustLmsStep = useCallback(
     (teamId: TeamId, delta: number) => {
-      commitState((prev) => {
+      editByHand((prev) => {
         const lms = prev.round.lastMan;
         if (!lms || !lms.teamStates[teamId]) return prev;
         const currentTs = lms.teamStates[teamId];
@@ -4913,9 +5005,9 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
             },
           },
         };
-      }, { debounceBroadcastMs: HOST_ECONOMY_DEBOUNCE_MS });
+      });
     },
-    [commitState]
+    [editByHand]
   );
 
   const toggleKillingFloor = useCallback(
@@ -5007,7 +5099,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   );
 
   const undoLastTransaction = useCallback(() => {
-    commitState((prev) => {
+    editByHand((prev) => {
       if (prev.transactions.length === 0) return prev;
       const [lastTx, ...rest] = prev.transactions;
       const restoredTeams = { ...prev.teams };
@@ -5032,7 +5124,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         transactions: rest,
       };
     });
-  }, [commitState]);
+  }, [editByHand]);
 
   // Smart 1-Click Auto Scoring for all 4 games & 3 sub-rounds of "The 8 Doors of Krampus"
   const autoApplyRoundScoring = useCallback(
@@ -5307,6 +5399,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         lms.chalicePicks = {};
         lms.splitStealPicks = {};
         lms.dareVotes = {};
+        lms.dareGifts = [];
         lms.dareTieBreakerActive = false;
         lms.dareTieBreakResults = {};
         lms.krampusDiceRoll = null;
@@ -5379,6 +5472,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         lms.chalicePicks = {};
         lms.splitStealPicks = {};
         lms.dareVotes = {};
+        lms.dareGifts = [];
         lms.dareTieBreakerActive = false;
         lms.dareTieBreakResults = {};
         lms.krampusDiceRoll = null;
@@ -5509,9 +5603,12 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [commitState, getAuthoritativeNow]);
 
   const closeLastManBargainStep = useCallback(() => {
+    const now = getAuthoritativeNow();
     commitState((prev) => {
+      const picking = startAutoPick(prev, now, true);
+      if (picking) return picking;
       const next = structuredClone(prev);
-      return closeBargainStep(next, getAuthoritativeNow()) ? next : prev;
+      return closeBargainStep(next, now) ? next : prev;
     });
   }, [commitState, getAuthoritativeNow]);
 
@@ -5519,13 +5616,20 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const bargainDeadline = isHost ? getBargainDeadline(state.round) : null;
   useEffect(() => {
     if (bargainDeadline === null) return;
-    // A decision sent at the last moment may still be on its way
+    // The time-up smash comes first, and a decision sent at the last moment may still be on its way
     const timer = setTimeout(
       closeLastManBargainStep,
-      Math.max(0, bargainDeadline - getAuthoritativeNow()) + 700
+      Math.max(0, bargainDeadline - getAuthoritativeNow()) + TIME_UP_SHOW_MS
     );
     return () => clearTimeout(timer);
   }, [bargainDeadline, closeLastManBargainStep, getAuthoritativeNow]);
+  // Usually the clock is locked as soon as it runs out, and has no deadline any more
+  const isBargainLocked = isHost && isBargainOutOfTime(state.round);
+  useEffect(() => {
+    if (!isBargainLocked) return;
+    const timer = setTimeout(closeLastManBargainStep, TIME_UP_SHOW_MS);
+    return () => clearTimeout(timer);
+  }, [isBargainLocked, closeLastManBargainStep]);
 
   const enterLastManMinigamePoster = useCallback(() => {
     const now = getAuthoritativeNow();
@@ -5575,7 +5679,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         if (!readiness.canRollKrampusDice) return prev;
         return triggerKrampusDeathDiceRoll(prev, now);
       }
-      return resolveGame4Minigame(prev, now);
+      return startAutoPick(prev, now, true) ?? resolveGame4Minigame(prev, now);
     });
   }, [commitState, getAuthoritativeNow]);
 
@@ -5747,50 +5851,19 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     });
   }, [commitState, getAuthoritativeNow]);
 
+  /** Puts a question on every screen without its statements; those come when the clock starts. */
+  const previewLastManPart2Question = useCallback(() => {
+    if (!acquireActionLock('host:previewLastManPart2Question', 450)) return;
+    const now = getAuthoritativeNow();
+    commitState((prev) => showStairsQuestion(prev, prev.round.lastMan?.part2QuestionIndex ?? 0, now));
+  }, [commitState, getAuthoritativeNow]);
+
   const nextLastManPart2Question = useCallback(() => {
     if (!acquireActionLock('host:nextLastManPart2Question', 500)) return;
     const now = getAuthoritativeNow();
     commitState((prev) => {
-      const next = structuredClone(prev);
-      const lms = next.round.lastMan;
-      if (!lms) return prev;
-      const p2List =
-        next.lastManPart2Questions ||
-        getQuestionsForMode(next.gameMode || 'live').lastManPart2Questions;
-      if (!lms.part2QuestionOrder || lms.part2QuestionOrder.length === 0) {
-        lms.part2QuestionOrder = buildBalancedPart2QuestionDeck(p2List);
-      }
-      const deckLen = Math.max(1, lms.part2QuestionOrder.length || p2List.length);
-      let nextIdx = (lms.part2QuestionIndex ?? 0) + 1;
-      if (nextIdx >= deckLen) {
-        // Completed a full balanced cycle -> reshuffle a fresh balanced deck
-        lms.part2QuestionOrder = buildBalancedPart2QuestionDeck(p2List);
-        nextIdx = 0;
-      }
-      const q = getPart2QuestionByIndex(p2List, nextIdx, lms.part2QuestionOrder);
-      lms.part2QuestionIndex = nextIdx;
-      lms.phase = 'PART2_QUESTION';
-      lms.part2RevealBreakdown = [];
-      lms.part2PossessionPairs = [];
-      lms.part2CollapsedCaughtTeams = [];
-      lms.part2HiddenStatementByTeam = generateHiddenStatementsMap();
-      next.submissions = {};
-      const durSec = q.durationSeconds || 90;
-      next.round = {
-        ...next.round,
-        id: `lms-p2-q${nextIdx}-${now}`,
-        title: getStairsQuestionLabel(nextIdx + 1),
-        subtitle: (q.clueText || '').replace(/^(?:💡\s*)?(?:คำใบ้|เบาะแส)\s*[:：]\s*/i, '').trim() || 'ข้อไหนจริง แตะเลย',
-        questionText: q.questionText,
-        choiceCount: 3,
-        durationSeconds: durSec,
-        isTimerRunning: false,
-        timerStartedAt: null,
-        timerEndAt: null,
-        timerRemainingMs: durSec * 1000,
-        status: 'IDLE',
-        rewardsApplied: false,
-      };
+      const next = showStairsQuestion(prev, (prev.round.lastMan?.part2QuestionIndex ?? 0) + 1, now);
+      if (next.round.lastMan) next.round.lastMan.part2HiddenStatementByTeam = generateHiddenStatementsMap();
       return next;
     });
   }, [commitState, getAuthoritativeNow]);
@@ -5891,6 +5964,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
             return startElfCountdown(prev, now);
           case 'FINISH':
             return finishElfAuction(prev);
+          case 'MONEY':
+            return advanceOpeningMoney(prev, now);
           case 'SKIP':
             return leaveElfAuction(skipElfAuction(prev));
           case 'LEAVE':
@@ -5899,6 +5974,13 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       });
     },
     [commitState, getAuthoritativeNow]
+  );
+
+  // Counting is typing, not a step of the show, so undo goes back to before the announcement
+  const countOpeningChildren = useCallback(
+    (teamId: TeamId, count: number) =>
+      commitState((prev) => setOpeningCount(prev, teamId, count), { skipUndo: true }),
+    [commitState]
   );
 
   // Host closes the sale when the 5-second call runs out; every new bid restarts this timer.
@@ -5920,6 +6002,24 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return () => clearTimeout(timer);
   }, [isHost, elfCountdownEndsAt, commitState, getAuthoritativeNow]);
 
+  // Not an undo step: undoing goes back to before the clock ran out, not into the middle of a page.
+  const finishAutoPick = useCallback(
+    () => commitState((prev) => applyAutoPick(prev, getAuthoritativeNow()), { skipUndo: true }),
+    [commitState, getAuthoritativeNow]
+  );
+  const autoPickAt = state.round.isIntermission ? null : state.round.autoPick?.applyAt ?? null;
+  useEffect(() => {
+    if (!isHost || autoPickAt === null) return;
+    let timer: ReturnType<typeof setTimeout>;
+    const finishWhenTold = () => {
+      const left = autoPickAt - getAuthoritativeNow();
+      if (left > 0) timer = setTimeout(finishWhenTold, left + 20);
+      else finishAutoPick();
+    };
+    finishWhenTold();
+    return () => clearTimeout(timer);
+  }, [isHost, autoPickAt, finishAutoPick, getAuthoritativeNow]);
+
   const lmsMinigameAction = useCallback(
     (
       teamId: TeamId,
@@ -5930,6 +6030,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
           | 'SPLIT_STEAL'
           | 'SPLIT_STEAL_PREDICT'
           | 'DARE_VOTE'
+          | 'DARE_GIFT'
           | 'DARE_TIE_SPIN'
           | 'DEATH_DICE'
           | 'DEATH_DICE_VOTE'
@@ -5946,6 +6047,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         lane?: number;
         row?: number;
         gap?: number;
+        toTeamId?: TeamId;
+        amount?: number;
       } | BargainAction
     ) => {
       // The Host may correct a pick that is already locked, or fill one in after time runs out.
@@ -6623,18 +6726,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const expireActiveTimerNow = useCallback(() => {
     const now = getAuthoritativeNow();
     commitState((prev) => {
-      if (prev.round.gameStage === 'POLL_MINE' && prev.round.inputMode === 'MODE_A_CHOICE') {
-        const timeoutRes = resolveGame1TurnTimeout(prev, now);
-        if (timeoutRes.applied) {
-          return timeoutRes.nextState;
-        }
-      }
-      if (prev.round.gameStage === 'QUIXORT' && prev.round.toyFactory?.phase === 'TOPIC_SELECT') {
-        const g3Timeout = resolveToyFactoryTopicTimeout(prev, now);
-        if (g3Timeout.applied) {
-          return g3Timeout.nextState;
-        }
-      }
+      const picking = startAutoPick(prev, now);
+      if (picking) return picking;
       return {
         ...prev,
         round: expireRoundTimerState(prev.round),
@@ -6852,6 +6945,12 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         bailoutNiceShield,
         submitSnakeDraftPick,
         submitPollMinePick,
+        betOnDoor,
+        castDoorCurse,
+        setStairsRun,
+        setStairsBribe,
+        hauntOnStairs,
+        pullOnStairs,
         setGame1TurnDuration,
         undoTeamSnakePick,
         setGame1DoorRevealMode,
@@ -6919,6 +7018,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         triggerLastManFreezeWarning,
         startLastManPart2Escape,
         openLastManPart2StaircasePreview,
+        previewLastManPart2Question,
         openLastManPart2Question,
         revealLastManPart2Question,
         nextLastManPart2Question,
@@ -6931,6 +7031,9 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         closeElfIntro,
         placeElfBid,
         runElfAuction,
+        countOpeningChildren,
+        toggleElfHelper,
+        finishAutoPick,
         lmsMinigameAction,
         lmsUseJetpack,
         finishLastManStandingGame,

@@ -24,6 +24,7 @@ import {
 import { useGame } from '../context/GameContext';
 import { getPart2QuestionByIndex } from '../logic/game4';
 import { soundFX } from '../utils/sound';
+import { VideoMusic } from '../components/display/VideoMusic';
 import { bgmEngine } from '../utils/bgm';
 import { getBgmCue } from '../logic/bgmCues';
 import {
@@ -52,7 +53,10 @@ import { ExtraTimeBanner } from '../components/ExtraTimeBanner';
 import { ElfAuctionDisplay } from '../components/ElfAuctionDisplay';
 import { ElfPowersDisplay } from '../components/ElfPowersDisplay';
 import { CountdownTimer } from '../components/CountdownTimer';
+import { AutoPickPage } from '../components/AutoPickPage';
+import { GmNotePop } from '../components/GmNotePop';
 import { TimeAlarm } from '../components/TimeAlarm';
+import { FullScreenPrompt } from '../components/display/FullScreenPrompt';
 import { SoundUnlock } from '../components/display/SoundUnlock';
 import {
   SnowPineForestFrame,
@@ -64,6 +68,7 @@ import { MansionIntroHubDisplay } from '../components/MansionIntroHubDisplay';
 import { SafeActionButton } from '../components/SafeActionButton';
 import { PollMineDoorRevealOverlay } from '../components/PollMineDoorRevealOverlay';
 import { useDoorKnock } from '../utils/useDoorKnock';
+import { useCinemaShow } from '../utils/useCinemaShow';
 import { useGallowsShow } from '../utils/useGallowsShow';
 import { useJourney } from '../utils/useJourney';
 import { JourneyRide } from '../components/display/JourneyRide';
@@ -86,12 +91,11 @@ import { SaboteurPopUpOverlay } from '../components/SaboteurPopUpOverlay';
 import { ChronoTacticalRevealBoard } from '../components/ChronoTacticalRevealBoard';
 import { Dice3DCube } from '../components/Dice3DCube';
 import { DeathDiceRitualStage } from '../components/DeathDiceRitualStage';
+import { PictureOnWall } from '../components/display/HauntedFrame';
 import { GallowsHouse } from '../components/display/gallowsArt';
 import { GallowsIntro, GallowsTriviaStage } from '../components/display/GallowsTriviaStage';
-import {
-    GreedTaxStage,
-  SplitOrStealStage,
-} from '../components/display/GallowsVerdicts';
+import { GreedTaxStage } from '../components/display/GreedTaxStage';
+import { SplitOrStealStage } from '../components/display/GallowsVerdicts';
 import { DareVoteStage } from '../components/display/DareVoteStage';
 import { FinaleStage } from '../components/display/NaughtyLedger';
 import { MoneyRace } from '../components/display/MoneyRace';
@@ -177,12 +181,13 @@ export const ProjectorDisplay: React.FC = () => {
 
   const isDoorKnock = useDoorKnock(round);
   const isGallowsShow = useGallowsShow(round);
+  const isCinemaShow = useCinemaShow(round);
   const journey = useJourney(state);
   const stairsShow = useStairsShow(round, teams);
   const bgmCue = getBgmCue(
     state,
     showPhaseBriefing,
-    isDoorKnock || isGallowsShow,
+    isDoorKnock || isGallowsShow || isCinemaShow,
     stairsShow?.isRunning ? getStairsMusic(stairsShow.frame) : null
   );
   useEffect(() => {
@@ -453,24 +458,6 @@ export const ProjectorDisplay: React.FC = () => {
     };
   }, [submissions, round.uniqueRule]);
 
-  const [isFullscreen, setIsFullscreen] = useState<boolean>(() =>
-    typeof document !== 'undefined' ? Boolean(document.fullscreenElement) : false
-  );
-
-  useEffect(() => {
-    const onFsChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
-    document.addEventListener('fullscreenchange', onFsChange);
-    return () => document.removeEventListener('fullscreenchange', onFsChange);
-  }, []);
-
-  const toggleFullscreen = () => {
-    if (!document.fullscreenElement) {
-      document.documentElement.requestFullscreen().catch(() => {});
-    } else {
-      document.exitFullscreen().catch(() => {});
-    }
-  };
-
   const stageColor = STAGE_COLORS[round.gameStage] || STAGE_COLORS.POLL_MINE;
   const latestTx = state.transactions[0];
   const isGame4Part1 =
@@ -614,7 +601,7 @@ export const ProjectorDisplay: React.FC = () => {
       style={{ '--display-root-size': zoomCssScale } as React.CSSProperties}
       className="display-4k-stage w-screen h-screen bg-[#2B2238] text-[#FFF6EA] relative overflow-hidden select-none flex items-center justify-center"
     >
-      {journey && <JourneyRide journey={journey} clearedStages={state.clearedStages || []} />}
+      {journey && <JourneyRide journey={journey} clearedStages={state.clearedStages || []} mapStop={state.mapStop} />}
     <div
       className={`w-full h-full max-w-[177.78vh] max-h-[56.25vw] aspect-video flex flex-col justify-between bg-[#2B2238] text-[#FFF6EA] relative overflow-hidden border-x border-[#4A3D5E]/60 ${
         effectiveDisplayMode === 'tv' ? 'display-overscan-safe' : ''
@@ -832,29 +819,15 @@ export const ProjectorDisplay: React.FC = () => {
       )}
 
       {/* Full-Screen Visual Clue / Answer Image Lightbox Overlay (Triggered from /admin) */}
+      <VideoMusic video={state.musicVideo} />
       {state.imageOverlayUrl && (
-        <div className="fixed inset-0 z-50 bg-black/95 backdrop-blur-xl flex flex-col items-center justify-center p-6 md:p-10">
-          <div className="max-w-6xl w-full rounded-3xl bg-slate-950 border-4 border-amber-400 shadow-[0_0_80px_rgba(245,158,11,0.45)] p-5 md:p-8 flex flex-col items-center gap-4">
-            <div className="w-full flex items-center justify-between gap-4 border-b border-slate-800 pb-3">
-              <div className="flex items-center gap-2.5">
-                <span className="px-3 py-1 rounded-full bg-amber-400 text-black font-black text-xs md:text-sm uppercase">
-                  🖼️ VISUAL CLUE / ANSWER
-                </span>
-                <h3 className="text-xl md:text-3xl font-black text-white">
-                  {state.imageOverlayCaption || round.title || 'ภาพประกอบโจทย์ / เฉลย'}
-                </h3>
-              </div>
+        <PictureOnWall src={state.imageOverlayUrl} caption={state.imageOverlayCaption}>
+          {round.status === 'ACTIVE' && (
+            <div className="absolute top-4 right-6 z-10">
               <CountdownTimer size="sm" />
             </div>
-            <div className="w-full max-h-[72vh] flex items-center justify-center overflow-hidden rounded-2xl bg-black border-2 border-slate-800 p-2">
-              <img
-                src={state.imageOverlayUrl}
-                alt={state.imageOverlayCaption || 'Visual Clue'}
-                className="max-h-[68vh] w-auto max-w-full object-contain rounded-xl"
-              />
-            </div>
-          </div>
-        </div>
+          )}
+        </PictureOnWall>
       )}
 
       {/* ============================================================
@@ -960,6 +933,7 @@ export const ProjectorDisplay: React.FC = () => {
             round={round}
             teams={teams}
             clearedStages={state.clearedStages || []}
+            mapStop={state.mapStop}
           />
         )}
 
@@ -1045,7 +1019,7 @@ export const ProjectorDisplay: React.FC = () => {
             return (
               <>
                 <GallowsHouse className={lms.phase === 'MINIGAME_RULES' ? 'gl-rules' : ''}>
-                  <CountdownTimer skin="gallows" />
+                  {lms.phase !== 'PART1_GREED_TAX' && <CountdownTimer skin="gallows" />}
                   {lms.phase === 'KRAMPUS_TWIST' && (
                     <GallowsIntro label={getRoom4Label(lms.part1Round)} />
                   )}
@@ -1104,7 +1078,7 @@ export const ProjectorDisplay: React.FC = () => {
                   {lms.phase === 'PART1_BARGAIN' && lms.bargain && (
                     <LadderBargainStage bargain={lms.bargain} show={getBargainShow(round)} teams={teams} />
                   )}
-                  {lms.phase === 'PART1_GREED_TAX' && <GreedTaxStage lms={lms} teams={teams} />}
+                  {lms.phase === 'PART1_GREED_TAX' && <GreedTaxStage round={round} teams={teams} />}
                 </GallowsHouse>
 
                 {lms.phase === 'PART1_MINIGAME_POSTER' && lms.activeMinigame && (
@@ -1764,7 +1738,7 @@ export const ProjectorDisplay: React.FC = () => {
               ) : (
                 <div className="text-xs text-slate-300">
                   {round.gameStage === 'POLL_MINE'
-                    ? `ข้าแจกแก๊งละ 1,000 ฿ กับไฟ 3 ดวง${TEAM_ORDER.some((tid) => teams[tid].elf) ? ' แล้วบวกของจากลานประมูลให้อีก' : ''}`
+                    ? `ข้าแจกแก๊งละ 2,000 ฿ กับไฟ 3 ดวง${TEAM_ORDER.some((tid) => teams[tid].elf) ? ' แล้วบวกของจากลานประมูลให้อีก' : ''}`
                     : 'เก็บเงินไว้ให้ดี ห้องสุดท้ายได้ใช้แน่~'}
                 </div>
               )}
@@ -1866,8 +1840,11 @@ export const ProjectorDisplay: React.FC = () => {
         <PollMineDoorRevealOverlay round={round} teams={teams} />
       )}
 
+      <GmNotePop on="screen" />
+      <AutoPickPage on="screen" />
       <TimeAlarm on="screen" />
       {effectiveSound && <SoundUnlock />}
+      <FullScreenPrompt />
     </div>
     </div>
   );

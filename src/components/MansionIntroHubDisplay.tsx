@@ -12,12 +12,14 @@ interface MansionIntroHubDisplayProps {
   round: RoundConfig;
   teams: Record<TeamId, Team>;
   clearedStages: GameStage[];
+  mapStop?: number;
 }
 
 export const MansionIntroHubDisplay: React.FC<MansionIntroHubDisplayProps> = ({
   round,
   teams,
   clearedStages,
+  mapStop,
 }) => {
   if (round.introStep === 'MANSION') {
     /* INTRO SLIDE 1: the four teams in the snow; the first knock moves the view up to the door */
@@ -60,7 +62,7 @@ export const MansionIntroHubDisplay: React.FC<MansionIntroHubDisplayProps> = ({
   /* INTRO SLIDE 2 = THE ONLY GAME HUB: Krampus's old map, with an X on each of the four places */
   return (
     <div className="fixed inset-0 z-20 select-none overflow-hidden bg-[#120a06]">
-      <JourneyMap clearedStages={clearedStages} hasTitle />
+      <JourneyMap clearedStages={clearedStages} mapStop={mapStop} hasTitle />
     </div>
   );
 };

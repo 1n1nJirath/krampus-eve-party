@@ -1,15 +1,29 @@
 import { useEffect, useRef, useState } from 'react';
 
+const countPassed = (beatsMs: number[], ms: number) => beatsMs.filter((beat) => beat <= ms).length;
+
 /**
  * Plays a show that starts whenever `key` changes: returns how many of the beats (ms from the start)
- * have passed. Without a show, or on a page opened after it began, every beat has passed (Infinity).
+ * have passed. Without a show, or on a page opened after it began, every beat has passed (Infinity),
+ * unless `msIntoShow` tells how long ago the show began: then the page joins it there.
  */
-export function useBeats(key: string | null, beatsMs: number[]): number {
-  const [show, setShow] = useState({ key, passed: Infinity });
+export function useBeats(
+  key: string | null,
+  beatsMs: number[],
+  msIntoShow: number | null = null
+): number {
+  const begin = (isOpening: boolean) => {
+    if (key === null || (isOpening && msIntoShow === null)) return { key, passed: Infinity, from: 0 };
+    const from = msIntoShow ?? 0;
+    const passed = countPassed(beatsMs, from);
+    // A show that is over has nothing left to play
+    return { key, passed: from > 0 && passed === beatsMs.length ? Infinity : passed, from };
+  };
+  const [show, setShow] = useState(() => begin(true));
   const beatsRef = useRef(beatsMs);
-  const startPassed = key === null ? Infinity : 0;
   // Set while rendering, so what comes later is never on the screen for even one frame
-  if (key !== show.key) setShow({ key, passed: startPassed });
+  const current = key === show.key ? show : begin(false);
+  if (current !== show) setShow(current);
 
   useEffect(() => {
     beatsRef.current = beatsMs;
@@ -18,14 +32,18 @@ export function useBeats(key: string | null, beatsMs: number[]): number {
   const playingKey = show.passed === Infinity ? null : show.key;
   useEffect(() => {
     if (playingKey === null) return;
-    const timers = beatsRef.current.map((ms, i) =>
-      window.setTimeout(
-        () => setShow((now) => (now.key === playingKey ? { ...now, passed: i + 1 } : now)),
-        ms
-      )
+    const timers = beatsRef.current.flatMap((ms, i) =>
+      ms <= show.from && i < show.passed
+        ? []
+        : [
+            window.setTimeout(
+              () => setShow((now) => (now.key === playingKey ? { ...now, passed: i + 1 } : now)),
+              ms - show.from
+            ),
+          ]
     );
     return () => timers.forEach((id) => window.clearTimeout(id));
   }, [playingKey]);
 
-  return key !== show.key ? startPassed : show.passed;
+  return current.passed;
 }

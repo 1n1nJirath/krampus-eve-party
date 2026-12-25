@@ -237,14 +237,14 @@ describe('Suite 4: Game 3 — THE TOY FACTORY (Blind Box + 60s Memorize + Clock 
     const state = makeJudgedState(c.wrong);
     expect(applyToyFactoryFinalize(state)).toBe(true);
     expect(state.round.toyFactory!.phase).toBe('ROUND_SUMMARY');
-    expect(state.teams.team1.coins).toBe(1000 + c.sorting);
-    expect(state.teams.team2.coins).toBe(1000 + c.holding);
+    expect(state.teams.team1.coins).toBe(2000 + c.sorting);
+    expect(state.teams.team2.coins).toBe(2000 + c.holding);
     expect(Boolean(state.teams.team2.toyFactoryCurse)).toBe(c.cursed);
     expect(computeTeamRoundCoinDelta(state, 'team1')).toBe(c.sorting);
     expect(computeTeamRoundCoinDelta(state, 'team2')).toBe(c.holding);
     // A second tap never pays twice
     expect(applyToyFactoryFinalize(state)).toBe(false);
-    expect(state.teams.team1.coins).toBe(1000 + c.sorting);
+    expect(state.teams.team1.coins).toBe(2000 + c.sorting);
   });
 
   it('opening the remaining boxes does not mark them correct, and unmarked boxes block the pay-out', () => {
@@ -254,7 +254,7 @@ describe('Suite 4: Game 3 — THE TOY FACTORY (Blind Box + 60s Memorize + Clock 
     expect(tf.revealSlots.every((s) => s.revealed)).toBe(true);
     expect(getToyFactoryRoundScore(tf.revealSlots)).toMatchObject({ correctCount: 7, unjudgedCount: 3 });
     expect(applyToyFactoryFinalize(state)).toBe(false);
-    expect(state.teams.team1.coins).toBe(1000);
+    expect(state.teams.team1.coins).toBe(2000);
   });
 
   it('sends the real value of an opened box to the other screens, and only of an opened one', () => {
@@ -422,6 +422,8 @@ describe('Suite 4: Game 3 — THE TOY FACTORY (Blind Box + 60s Memorize + Clock 
     // Saboteur cannot submit before Admin starts the 120s timer
     const exactOrder = ds.items.map((it) => it.id);
     expect(applyToyFactorySaboteurSort(state, 'team3', exactOrder, 5500)).toBe(false);
+    // The GM may type it in for a gang without a phone, also when the clock stands still
+    expect(applyToyFactorySaboteurSort(structuredClone(state), 'team3', exactOrder, 5500, true)).toBe(true);
 
     // Admin starts 120s Sorting timer
     expect(startToyFactorySortingTimer(state, 10000)).toBe(true);

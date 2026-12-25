@@ -5,6 +5,8 @@ import {
   TEAM_ORDER,
 } from '../data/initialData';
 import { buildDefaultTeamMembers, buildDefaultTeamSubGm } from '../data/defaultRoster';
+import { NO_COUNTS } from './openingMoney';
+import { getStairsPranks } from './stairsPranks';
 import {
   AmidakujiState,
   KrampusGameState,
@@ -129,6 +131,7 @@ function sanitizeLastManState(
       rawLms.chalicePicks && typeof rawLms.chalicePicks === 'object' ? { ...rawLms.chalicePicks } : {},
     splitStealPicks:
       rawLms.splitStealPicks && typeof rawLms.splitStealPicks === 'object' ? { ...rawLms.splitStealPicks } : {},
+    dareGifts: Array.isArray(rawLms.dareGifts) ? rawLms.dareGifts : [],
     dareVotes:
       rawLms.dareVotes && typeof rawLms.dareVotes === 'object' ? { ...rawLms.dareVotes } : {},
     krampusDiceRoll: rawLms.krampusDiceRoll ?? null,
@@ -230,6 +233,7 @@ function sanitizeLastManState(
     part2CollapsedCaughtTeams: Array.isArray(rawLms.part2CollapsedCaughtTeams)
       ? rawLms.part2CollapsedCaughtTeams
       : [],
+    ...(rawLms.stairs ? { stairs: getStairsPranks(rawLms as LastManStandingState) } : {}),
   };
 }
 
@@ -259,6 +263,9 @@ function sanitizeToyFactoryState(
         ? { ...rawTf.saboteurSubmissions }
         : {},
     revealSlots: Array.isArray(rawTf.revealSlots) ? rawTf.revealSlots : [],
+    ...(rawTf.elfHelpers && typeof rawTf.elfHelpers === 'object'
+      ? { elfHelpers: { ...rawTf.elfHelpers } }
+      : {}),
     mysterySpotlightActive: Boolean(rawTf.mysterySpotlightActive),
     imageZoomOpen: Boolean(rawTf.imageZoomOpen),
     game3CardsUnlocked: Boolean(rawTf.game3CardsUnlocked),
@@ -412,6 +419,14 @@ export function sanitizeGameState(
           leader: raw.elfAuction.leader ?? null,
           countdownEndsAt: raw.elfAuction.countdownEndsAt ?? null,
           sales: { ...(raw.elfAuction.sales || {}) },
+          ...(raw.elfAuction.opening?.step && {
+            opening: {
+              step: raw.elfAuction.opening.step,
+              bright: { ...NO_COUNTS, ...raw.elfAuction.opening.bright },
+              bare: { ...NO_COUNTS, ...raw.elfAuction.opening.bare },
+              lone: { ...raw.elfAuction.opening.lone },
+            },
+          }),
         }
       : null,
     round: sanitizedRound,

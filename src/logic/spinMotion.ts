@@ -193,10 +193,10 @@ export function getWheelPose(
       // Two puffs roll it up to the line and it falls back; the third one tips it over
       const puff = (beat: TrickBeat) => Math.sin(part(at(beat) + 0.015, at(beat) + 0.095) * Math.PI) ** 2;
       rot =
-        spinTo(target - 16.6, part(0, at('zoom') + 0.02)) +
-        0.8 * puff('blow1') +
-        1.35 * puff('blow2') +
-        16.6 * glide(part(at('blow3') + 0.02, 0.98));
+        spinTo(target - 22, part(0, at('zoom') + 0.02)) +
+        3.4 * puff('blow1') +
+        6.2 * puff('blow2') +
+        22 * glide(part(at('blow3') + 0.02, 0.98));
       break;
     }
     case 'GLITCH': {
@@ -238,6 +238,35 @@ export function getWheelPose(
   }
 
   return { rot, arrow, span };
+}
+
+interface Box {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
+/** The drawing of the wheel is 400 units wide; its rim and the pointer reach a little further. */
+const WHEEL_REACH = 424 / 400;
+/** How much of the house the wheel may fill, so that nothing ever touches the edge. */
+const WHEEL_ROOM = 0.95;
+
+/**
+ * Moves and scales a wheel of this `size`, which stands at the bottom of its `column`, so that it fills
+ * the middle of the `house` with all of it in sight.
+ */
+export function getWheelFit(size: number, column: Box, house: Box): { x: number; y: number; scale: number } {
+  const scale =
+    (Math.min(house.width, house.height) * WHEEL_ROOM) / (size * WHEEL_REACH);
+  // The pointer sticks out at the top, so the middle of the whole is a little above the hub
+  const hub =
+    house.top + house.height / 2 + (size * scale * (16 - 8)) / 400 / 2;
+  return {
+    x: house.left + house.width / 2 - (column.left + column.width / 2),
+    y: hub - (column.top + column.height - size / 2),
+    scale,
+  };
 }
 
 /**

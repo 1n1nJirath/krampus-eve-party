@@ -8,6 +8,8 @@ import {
   getChronoBrutalEventMeta,
   getChronoShortUnit,
 } from '../logic/chronoLogic';
+import { CHRONO_LOSS_PER_UNIT, getGuessRule } from '../logic/money';
+import { getFakeAnswer, getReelNumber, TICKET_EVERY_MS } from '../logic/cinemaShow';
 import { getRoom2Label } from '../logic/stageNames';
 import { resolveKrampusWithUrgency } from '../utils/krampusSprites';
 import { useRoundCountdown } from '../utils/useRoundCountdown';
@@ -17,10 +19,10 @@ import {
   describeMoney,
   FilmScreen,
   FrontRow,
-  getReelNumber,
   LeaderClock,
   Marquee,
 } from './display/cinemaArt';
+import { TrickScreen, useCinemaMoment } from './display/CinemaTricks';
 
 interface Game2CinemaDisplayProps {
   round: RoundConfig;
@@ -55,14 +57,33 @@ export const Game2CinemaDisplay: React.FC<Game2CinemaDisplayProps> = ({
       .filter((miss) => Number.isFinite(miss))
   );
 
+  const getDelta = (tid: TeamId) =>
+    Number.isFinite(getMiss(tid))
+      ? scoreChronoTeam(round, tid, Number(submissions[tid]!.value), maxDiff).delta
+      : 0;
+  const moment = useCinemaMoment(
+    round,
+    isRevealed && getActiveTeamIds(teams).some((tid) => getDelta(tid) > 0)
+  );
+  const isSecret = moment.isRunning && !moment.areTicketsOut;
+  /** The wildest guess gets its ticket first, and whoever said nothing even before that. */
+  const ticketOrder = [...getActiveTeamIds(teams)].sort((a, b) => {
+    const missOf = (tid: TeamId) => (Number.isFinite(getMiss(tid)) ? getMiss(tid) : Infinity);
+    return missOf(a) === missOf(b) ? 0 : missOf(b) - missOf(a);
+  });
+
   const renderTicket = (tid: TeamId) => {
-    if (!isRevealed) return null;
+    if (!isRevealed || isSecret) return null;
+    const ticketStyle = moment.isRunning
+      ? { animationDelay: `${ticketOrder.indexOf(tid) * TICKET_EVERY_MS}ms` }
+      : undefined;
+    const isNew = moment.isRunning ? 'is-new' : '';
     const submission = submissions[tid];
     const miss = getMiss(tid);
     if (!submission || !Number.isFinite(miss)) {
       const fine = round.noAnswerFines?.[tid] ?? 0;
       return (
-        <div className="cn-ticket">
+        <div className={`cn-ticket ${isNew}`} style={ticketStyle}>
           <strong>ไม่ทัน</strong>
           <span>ไม่ยอมตอบ</span>
           <em className={fine ? 'is-bad' : undefined}>{describeMoney(-fine)}</em>
@@ -70,14 +91,12 @@ export const Game2CinemaDisplay: React.FC<Game2CinemaDisplayProps> = ({
       );
     }
     const guess = Number(submission.value);
-    const { delta } = scoreChronoTeam(round, tid, guess, maxDiff);
+    const delta = getDelta(tid);
     const isDoubled = isTrapPart && miss <= 1 && delta > 300 && getChronoNetTraps(round, tid) >= 1;
     return (
-      <div className={`cn-ticket ${miss === 0 ? 'is-exact' : ''}`}>
+      <div className={`cn-ticket ${isNew} ${miss === 0 ? 'is-exact' : ''}`} style={ticketStyle}>
         <strong>{formatChronoValue(guess, round)}</strong>
-        <span>
-          {miss === 0 ? 'ตรงเป๊ะ' : `พลาด ${miss.toLocaleString()} ${unit}`}
-        </span>
+        <span>{miss === 0 ? 'ตรงเป๊ะ' : `พลาด ${miss.toLocaleString()} ${unit}`}</span>
         <em className={delta < 0 ? 'is-bad' : delta > 0 ? 'is-good' : undefined}>
           {describeMoney(delta)}
           {isDoubled ? ' (2 เท่า)' : ''}
@@ -87,38 +106,49 @@ export const Game2CinemaDisplay: React.FC<Game2CinemaDisplayProps> = ({
   };
 
   const pay = describeGuessPay(round);
-  const speech = isRevealed
-    ? 'เฉลยแล้ว! ใครมั่วบ้าง~'
-    : isActive
-    ? isUrgent
-      ? 'หมดเวลาแล้วนะ~!'
-      : 'เร็วเข้า ข้ารออยู่~'
-    : 'พร้อมเดาหรือยัง~';
+  const speech = moment.line
+    ? moment.line
+    : isRevealed
+      ? 'เฉลยแล้ว! ใครมั่วบ้าง~'
+      : isActive
+        ? isUrgent
+          ? 'หมดเวลาแล้วนะ~!'
+          : 'เร็วเข้า ข้ารออยู่~'
+        : 'พร้อมเดาหรือยัง~';
 
   return (
-    <CinemaHouse isUrgent={isUrgent} className={isRevealed ? 'is-revealed' : ''}>
+    <CinemaHouse isUrgent={isUrgent} className={isRevealed && !isSecret ? 'is-revealed' : ''}>
       <Marquee label={getRoom2Label(part, getReelNumber(round))}>
         <span>ตรงเป๊ะ ได้ 600 ฿</span>
         <span>{pay.near}</span>
         <span>
           {round.chronoActiveEvent === 'DOUBLE_BLOOD'
             ? 'เกินนั้นเสีย คนโดนปาเสีย 2 เท่า'
-            : 'เกินนั้นเสีย 50 ถึง 300 ฿'}
+            : `เกินนั้นเสีย ${CHRONO_LOSS_PER_UNIT} ถึง ${getGuessRule(round).lossMax} ฿`}
         </span>
         {event && <mark>{event.title}</mark>}
       </Marquee>
       {!isRevealed && <LeaderClock seconds={secondsLeft} isUrgent={isUrgent} />}
 
-      <FilmScreen className={isQuestionShown ? '' : 'is-dark'}>
-        {isQuestionShown && (
-          <>
-            <h1 className={questionText.length > 60 ? 'is-long' : undefined}>{questionText}</h1>
-            <div className="cn-answer">
-              {isRevealed ? formatChronoRevealAnswer(round.targetYear, round) : '????'}
-            </div>
-          </>
-        )}
-      </FilmScreen>
+      {isSecret ? (
+        <TrickScreen
+          round={round}
+          moment={moment}
+          questionText={questionText}
+          fake={getFakeAnswer(round, submissions)}
+        />
+      ) : (
+        <FilmScreen className={isQuestionShown ? '' : 'is-dark'}>
+          {isQuestionShown && (
+            <>
+              <h1 className={questionText.length > 60 ? 'is-long' : undefined}>{questionText}</h1>
+              <div className="cn-answer">
+                {isRevealed ? formatChronoRevealAnswer(round.targetYear, round) : '????'}
+              </div>
+            </>
+          )}
+        </FilmScreen>
+      )}
       <CinemaHost
         src={resolveKrampusWithUrgency('cinema', {
           isUrgentOrTimeout: isActive && secondsLeft <= 10,
@@ -126,11 +156,7 @@ export const Game2CinemaDisplay: React.FC<Game2CinemaDisplayProps> = ({
         speech={speech}
       />
 
-      <FrontRow
-        teams={teams}
-        isLit={(tid) => Boolean(submissions[tid])}
-        ticket={renderTicket}
-      />
+      <FrontRow teams={teams} isLit={(tid) => Boolean(submissions[tid])} ticket={renderTicket} />
     </CinemaHouse>
   );
 };

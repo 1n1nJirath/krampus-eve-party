@@ -2,6 +2,7 @@
 // Sound effects live in sound.ts.
 
 import { isDisplayAudioAllowed } from './audioGate';
+import { joinLoop } from './loopJoint';
 
 /** Length in seconds of every loop in public/audio/music, needed to repeat an MP3 without a gap. */
 const LOOP_SECONDS = {
@@ -79,6 +80,11 @@ const LOOP_SECONDS = {
 type TrackName = keyof typeof LOOP_SECONDS;
 export type BgmTrack = TrackName;
 
+/**
+ * Music may start a little late but must never stutter, so it keeps this much sound ready. The
+ * default is about 0.01 s, which a computer that slows down while nobody touches it can miss.
+ */
+const BUFFER_SEC = 0.1;
 const FADE_SEC = 0.7;
 /** Tense tracks build up; their last bar meets the countdown music, which takes over at 10 seconds. */
 const COUNTDOWN_MS = 10_000;
@@ -89,6 +95,12 @@ interface BgmInfo {
   currentTrack: BgmTrack | 'OFF';
   volume: number;
   muted: boolean;
+}
+
+interface Loop {
+  buffer: AudioBuffer;
+  loopStart: number;
+  loopEnd: number;
 }
 
 interface Playing {
@@ -102,13 +114,16 @@ class BgmManager {
   private master: GainNode | null = null;
   private playing: Playing | null = null;
   private wanted: { track: TrackName; peakAt: number | null } | null = null;
-  private decoded = new Map<TrackName, Promise<AudioBuffer>>();
+  private decoded = new Map<TrackName, Promise<Loop>>();
   private volume = 0.3;
   private muted = false;
   private hostEnabled = true;
   private displayMounted = false;
   private duckTimer: ReturnType<typeof setTimeout> | null = null;
   private duckLevel = 1;
+  /** Something else plays instead, such as the GM's own video */
+  private isReplaced = false;
+  private levelListeners = new Set<(level: number) => void>();
   private listeners = new Set<(info: BgmInfo) => void>();
 
   constructor() {
@@ -191,7 +206,7 @@ class BgmManager {
 
   private getContext(): AudioContext | null {
     if (!this.ctx && typeof window !== 'undefined' && window.AudioContext) {
-      this.ctx = new window.AudioContext();
+      this.ctx = new window.AudioContext({ latencyHint: BUFFER_SEC });
       this.master = this.ctx.createGain();
       this.master.connect(this.ctx.destination);
       this.applyVolume(0);
@@ -204,18 +219,37 @@ class BgmManager {
     this.ctx?.resume().catch(() => {});
   }
 
+  /** 0.3, the volume everybody starts with, should sit clearly under a voice but still be heard. */
+  public getLevel(): number {
+    return Math.min(1, this.volume * 1.8) * this.duckLevel;
+  }
+
+  /** Lets music that isn't played here go up and down with the rest. */
+  public followLevel(listener: (level: number) => void): () => void {
+    this.levelListeners.add(listener);
+    return () => this.levelListeners.delete(listener);
+  }
+
+  /** Holds the game's own music back while something else plays, and brings it back afterwards. */
+  public setReplaced(isReplaced: boolean) {
+    if (this.isReplaced === isReplaced) return;
+    this.isReplaced = isReplaced;
+    if (isReplaced) this.fadeOut(FADE_SEC);
+    else this.refresh();
+  }
+
   private applyVolume(rampSec: number) {
+    const target = this.getLevel();
+    this.levelListeners.forEach((listener) => listener(target));
     if (!this.ctx || !this.master) return;
     const now = this.ctx.currentTime;
     const gain = this.master.gain;
-    // 0.3, the volume everybody starts with, should sit clearly under a voice but still be heard
-    const target = Math.min(1, this.volume * 1.8) * this.duckLevel;
     gain.cancelScheduledValues(now);
     gain.setValueAtTime(gain.value, now);
     gain.linearRampToValueAtTime(target, now + rampSec);
   }
 
-  private load(track: TrackName): Promise<AudioBuffer> | null {
+  private load(track: TrackName): Promise<Loop> | null {
     const known = this.decoded.get(track);
     if (known) {
       this.decoded.delete(track);
@@ -229,7 +263,8 @@ class BgmManager {
         if (!res.ok) throw new Error(`${res.status} for ${track}`);
         return res.arrayBuffer();
       })
-      .then((data) => ctx.decodeAudioData(data));
+      .then((data) => ctx.decodeAudioData(data))
+      .then((buffer) => ({ buffer, ...joinLoop(buffer, LOOP_SECONDS[track]) }));
     // Forget a failed download, so the next cue tries again
     loading.catch(() => this.decoded.delete(track));
     this.decoded.set(track, loading);
@@ -250,33 +285,34 @@ class BgmManager {
    */
   public async playTrack(track: BgmTrack, { peakAt = null }: { peakAt?: number | null } = {}) {
     this.wanted = { track, peakAt };
-    if (!this.isAllowed() || this.playing?.track === track) return;
-    let buffer: AudioBuffer | undefined;
+    if (!this.isAllowed() || this.isReplaced || this.playing?.track === track) return;
+    let loop: Loop | undefined;
     try {
-      buffer = await this.load(track)?.then((b) => b);
+      loop = await this.load(track)?.then((l) => l);
     } catch {
       console.warn(`[BGM] Could not load ${track}`);
     }
     // Another track may have been asked for, or the music switched off, while this one loaded
-    if (this.wanted?.track !== track || !this.isAllowed()) return;
+    if (this.wanted?.track !== track || !this.isAllowed() || this.isReplaced) return;
     if (this.playing?.track === track) return;
     this.fadeOut(FADE_SEC);
-    if (!buffer || !this.ctx || !this.master) return;
+    if (!loop || !this.ctx || !this.master) return;
 
     const now = this.ctx.currentTime;
-    const length = LOOP_SECONDS[track];
+    const { loopStart, loopEnd } = loop;
+    const length = loopEnd - loopStart;
     const source = this.ctx.createBufferSource();
     const gain = this.ctx.createGain();
-    source.buffer = buffer;
+    source.buffer = loop.buffer;
     source.loop = true;
-    source.loopStart = 0;
-    source.loopEnd = Math.min(length, buffer.duration);
+    source.loopStart = loopStart;
+    source.loopEnd = loopEnd;
     source.connect(gain);
     gain.connect(this.master);
     gain.gain.setValueAtTime(0, now);
     gain.gain.linearRampToValueAtTime(1, now + FADE_SEC);
     const secToPeak = peakAt === null ? 0 : Math.max(0, peakAt - Date.now() - COUNTDOWN_MS) / 1000;
-    source.start(now, (length - (secToPeak % length)) % length);
+    source.start(now, loopStart + ((length - (secToPeak % length)) % length));
     source.onended = () => {
       source.disconnect();
       gain.disconnect();

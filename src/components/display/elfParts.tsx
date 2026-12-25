@@ -37,12 +37,12 @@ export const ElfNotice: React.FC<ElfNoticeProps> = ({ seed, figure, isLit, isDim
   </article>
 );
 
-/** The couplet that hints at what the elf is good at, one half to a line. */
+/** The riddle about what the elf is good at. */
 export const ElfVerse: React.FC<{ elf: ElfId }> = ({ elf }) => (
   <p className="ea-verse">
-    {ELVES[elf].verse[0]}
-    <br />
-    {ELVES[elf].verse[1]}
+    {ELVES[elf].verse.map((line) => (
+      <span key={line}>{line}</span>
+    ))}
   </p>
 );
 

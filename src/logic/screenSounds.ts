@@ -2,6 +2,7 @@ import type { KrampusGameState, RoundConfig, TeamId } from '../types/game';
 import type { PlayOptions, SfxName } from '../utils/sound';
 import { TEAM_ORDER } from '../data/initialData';
 import { shouldShowQuestionOnPlayerScreen } from './adminFlowLogic';
+import { getCinemaShow } from './cinemaShow';
 import { getJourney } from './journey';
 import { DOOR_AJAR_MS, getKnocks, haveAllKnocked, isAtMansionDoor } from './mansionDoor';
 
@@ -144,10 +145,14 @@ export function getScreenSounds(prev: KrampusGameState, next: KrampusGameState):
   }
   if (next.buzzerQueue.length > prev.buzzerQueue.length) sounds.push({ name: 'buzzer' });
 
-  // The killing floor plays a show for every answer and every minigame
+  // The killing floor plays a show for every answer and every minigame, and the cinema tells every answer with a joke
   const hasOwnReveal =
     b.gameStage === 'POLL_MINE' ||
-    (isNewPhase && (phaseB === 'PART1_TRIVIA_REVEAL' || phaseB === 'PART1_MINIGAME_REVEAL'));
+    getCinemaShow(b) !== null ||
+    (isNewPhase &&
+      (phaseB === 'PART1_TRIVIA_REVEAL' ||
+        phaseB === 'PART1_MINIGAME_REVEAL' ||
+        phaseB === 'PART1_GREED_TAX'));
   const isAnswerRevealed = a.status !== 'REVEALED' && b.status === 'REVEALED';
   const isReveal = isAnswerRevealed && !hasOwnReveal && phaseB !== 'PART1_BARGAIN';
   const flavour = getRoomFlavour(b);
@@ -183,6 +188,8 @@ export function getScreenSounds(prev: KrampusGameState, next: KrampusGameState):
     sounds.push({ name: 'heart-lost', delayMs });
   }
   if (climbed && !isStairsAnswer) sounds.push({ name: 'climb', delayMs });
+  // The coins that fly over the scales have sounds of their own
+  const isGift = (b.lastMan?.dareGifts?.length ?? 0) > (a.lastMan?.dareGifts?.length ?? 0);
   const earned = some((tid) => next.teams[tid].coins > prev.teams[tid].coins);
   if (isStairsAnswer) {
     // `StairsCaption` plays the climb
@@ -191,7 +198,7 @@ export function getScreenSounds(prev: KrampusGameState, next: KrampusGameState):
     sounds.push({ name: `${earned ? 'win' : 'lose'}-${flavour}`, delayMs: AFTER_REVEAL_MS });
   } else if (phaseB === 'PART1_BARGAIN') {
     // The sound of money would tell whether a gang really took it
-  } else if (!judged && !next.showLeaderboardOverlay && !hasOwnReveal) {
+  } else if (!judged && !next.showLeaderboardOverlay && !hasOwnReveal && !isGift) {
     if (earned) {
       sounds.push({ name: 'coin-up', delayMs });
     } else if (some((tid) => next.teams[tid].coins < prev.teams[tid].coins)) {

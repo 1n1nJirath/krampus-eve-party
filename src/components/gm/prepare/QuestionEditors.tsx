@@ -137,7 +137,7 @@ export const CinemaEditor: React.FC<{ preset: QuestionPreset }> = ({ preset }) =
         {preset.chronoSubRound !== 'CHRONO_SUB3_FAST_FINGER' && (
           <>
             {number('nearMiss', 'พลาดไม่เกินนี้ ได้ 300 ฿', guess.nearMiss)}
-            {number('lossEvery', 'เกินนั้นเสีย 50 ฿ ทุกกี่หน่วย', guess.lossEvery)}
+            {number('lossEvery', 'เกินนั้นเสีย 100 ฿ ทุกกี่หน่วย', guess.lossEvery)}
           </>
         )}
         <Field label="ชนิดคำตอบ">

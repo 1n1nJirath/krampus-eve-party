@@ -32,6 +32,7 @@
 
 .gm-card { background: var(--gm-surface); border-radius: 12px; padding: 18px 20px; }
 .gm-muted { color: var(--gm-muted); }
+.gm-call { font-size: 26px; line-height: 1; color: var(--gm-amber); }
 .gm-small { font-size: 13.5px; }
 .gm-num { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .gm-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -54,7 +55,7 @@
 .gm-btn[data-kind='plain'] { background: none; color: var(--gm-muted); padding-inline: 8px; }
 .gm-btn[data-kind='plain']:hover:not(:disabled) { color: var(--gm-text); background: var(--gm-raised); }
 .gm-btn[data-asking] { background: var(--gm-red) !important; color: #fff !important; }
-.gm-btn[aria-pressed='true'] { background: var(--gm-primary); color: var(--gm-ink); font-weight: 600; }
+.gm-btn[aria-pressed='true'], .gm-btn[aria-pressed='true']:hover:not(:disabled) { background: var(--gm-primary); color: var(--gm-ink); font-weight: 600; }
 .gm-btn[data-size='icon'] { width: 40px; padding: 0; }
 
 .gm-seg { display: inline-flex; background: var(--gm-bg); border-radius: 9px; padding: 3px; gap: 2px; flex-wrap: wrap; }

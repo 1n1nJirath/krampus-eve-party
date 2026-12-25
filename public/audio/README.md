@@ -39,4 +39,6 @@ Everything here was arranged or synthesized for this game. Instruments are rende
 
 `sfx/trick-*` are the slapstick of the 2.2 wheel; `sfx/trick-chase` plays the galop from Orpheus in the Underworld (Offenbach, 1858).
 
+`sfx/film-roll`, `film-burn`, `fuse-dud` and `ad-jingle` belong to the jokes before the answers of room 2.
+
 Every other track uses the melody of its room.

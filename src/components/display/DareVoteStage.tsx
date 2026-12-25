@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import type { LastManStandingState, RoundConfig, Team, TeamId } from '../../types/game';
+import type { DareGift, LastManStandingState, RoundConfig, Team, TeamId } from '../../types/game';
 import { getDisplayTeamLabel } from '../../logic/adminFlowLogic';
 import {
   AXE_FALL_MS,
@@ -20,12 +20,14 @@ import {
   ExecutionHall,
   Gallows,
   WIDE,
+  getAccusedX,
   getFallenDrop,
   getGallowsHalf,
   spot,
   type Shot,
 } from './ExecutionHall';
 import { FrontCandles, HallSvg, PAN_DROP, PLATFORM, ScaleBeam, ScalePan, BEAM_HALF } from './executionArt';
+import { GiftCoins, GiftNote, useNewGift } from './DareGiftShow';
 import { MinigameHeader } from './gallowsArt';
 import { AxeIcon, CandleIcon, HeartIcon } from './gallowsIcons';
 
@@ -106,6 +108,8 @@ export const DareVoteStage: React.FC<DareVoteStageProps> = ({
   const hasFallen = isRevealed && passed > ballotsMs.length;
   const isResult = isRevealed && passed >= ballotsMs.length + 2;
 
+  const gift = useNewGift(lms.dareGifts, !isRevealed && !lms.dareTieBreakerActive);
+
   if (lms.dareTieBreakerActive) {
     return (
       <DarevoteTrollWheel
@@ -128,6 +132,7 @@ export const DareVoteStage: React.FC<DareVoteStageProps> = ({
       accused={accused}
       teams={teams}
       elfTeam={elfTeam}
+      gift={gift}
     />
   );
 };
@@ -140,7 +145,8 @@ const VoteScales: React.FC<{
   accused: TeamId[];
   teams: Record<TeamId, Team>;
   elfTeam?: Team;
-}> = ({ ballots, opened, stage, voters, accused, teams, elfTeam }) => {
+  gift: DareGift | null;
+}> = ({ ballots, opened, stage, voters, accused, teams, elfTeam, gift }) => {
   const shown = ballots.slice(0, opened);
   const count = (vote: DareVote, of = shown) => of.filter((b) => b.vote === vote).length;
   const isExecuted = count('EXECUTE', ballots) > count('SPARE', ballots);
@@ -195,6 +201,12 @@ const VoteScales: React.FC<{
   } else if (stage === 'result') {
     shot = { zoom: 1.5, x: CENTER, y: 32 };
   }
+  const placeOf = (tid: TeamId): [number, number] => {
+    const voter = voters.indexOf(tid);
+    return voter < 0
+      ? [getAccusedX(CENTER, accused.indexOf(tid), accused.length), PLATFORM.stand]
+      : [VOTER_X[voter], FLOOR_Y];
+  };
   const fate = isDecided ? (isExecuted ? 'dead' : 'saved') : null;
   const half = getGallowsHalf(accused.length);
 
@@ -237,6 +249,7 @@ const VoteScales: React.FC<{
               </p>
             </>
           )}
+          {gift && <GiftNote key={gift.id} gift={gift} teams={teams} />}
           {caption}
         </>
       }
@@ -289,12 +302,25 @@ const VoteScales: React.FC<{
           >
             <div className={`ex-gang is-voter ${vote ? 'is-on-pan' : ''}`} style={target}>
               {hasSealed && <BallotEnvelope className="ex-envelope" />}
-              <img src={getTeamCharSrc(teams[tid], tid)} alt="" />
+              <img
+                key={gift?.to === tid ? gift.id : undefined}
+                className={gift?.to === tid ? 'is-gifted' : undefined}
+                src={getTeamCharSrc(teams[tid], tid)}
+                alt=""
+              />
               {!vote && <span>{getDisplayTeamLabel(teams[tid])}</span>}
             </div>
           </div>
         );
       })}
+      {gift && (
+        <GiftCoins
+          key={gift.id}
+          from={placeOf(gift.from)}
+          to={placeOf(gift.to)}
+          amount={gift.amount}
+        />
+      )}
       <HallSvg className="is-front">
         <FrontCandles x={-4} />
         <FrontCandles x={104} />

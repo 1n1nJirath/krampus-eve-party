@@ -22,15 +22,21 @@ import { MC_MINIGAMES } from '../../../logic/mcCues';
 import {
   ChronoBrutalEventId,
   ChronoGachaEffectId,
-  ChronoSpinSpeed,
   DoorRevealMode,
   GameStage,
   LastManMinigameId,
   QuestionPreset,
   RoundConfig,
 } from '../../../types/game';
-import { Btn, Seg } from '../kit';
-import { useGmPlan } from '../useGmPlan';
+import {
+  getMinigameMusicKey,
+  getStairsMusicKey,
+  getToysMusicKey,
+  getTriviaMusicKey,
+} from '../../../logic/questionMusic';
+import { Btn, Pick, Seg } from '../kit';
+import { MusicField } from '../MusicField';
+import { SPIN_SPEEDS, useGmPlan } from '../useGmPlan';
 import { useLastManQuestions } from '../useQuestions';
 import {
   BoxEditor,
@@ -56,12 +62,6 @@ interface Item {
   open?: () => void;
 }
 
-const SPEEDS: ReadonlyArray<readonly [ChronoSpinSpeed, string]> = [
-  ['fast', 'เร็ว'],
-  ['normal', 'ปกติ'],
-  ['suspense', 'ช้า ให้ลุ้น'],
-];
-
 const ROOM_FILTERS = [
   ['ALL', 'ทุกห้อง'],
   ['POLL_MINE', 'ด่าน 1'],
@@ -72,38 +72,7 @@ const ROOM_FILTERS = [
 
 type RoomFilter = (typeof ROOM_FILTERS)[number][0];
 
-/** A list to pick from where the first line means "leave it to the game". */
-function Pick<T extends string | number>({
-  label,
-  auto,
-  value,
-  options,
-  onChange,
-}: {
-  label: string;
-  auto: string;
-  value: T | undefined;
-  options: ReadonlyArray<readonly [T, string]>;
-  onChange: (value: T | undefined) => void;
-}) {
-  return (
-    <label className="gm-field">
-      <span>{label}</span>
-      <select
-        className="gm-input"
-        value={value ?? ''}
-        onChange={(e) => onChange(options.find(([id]) => String(id) === e.target.value)?.[0])}
-      >
-        <option value="">{auto}</option>
-        {options.map(([id, text]) => (
-          <option key={id} value={id}>
-            {text}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
-}
+const MUSIC_SET = 'เพลงจาก YouTube';
 
 const seconds = (list: number[]) => list.map((n) => [n, `${n} วินาที`] as const);
 
@@ -194,7 +163,11 @@ export const PrepareView: React.FC<{ onOpened: () => void }> = ({ onOpened }) =>
                   )}
                   {item.isUp && <span className="gm-small gm-bad">อยู่บนจอตอนนี้</span>}
                 </span>
-                <ChevronDown size={18} aria-hidden style={{ rotate: isOpen ? '180deg' : undefined }} />
+                <ChevronDown
+                  size={18}
+                  aria-hidden
+                  style={{ rotate: isOpen ? '180deg' : undefined }}
+                />
               </button>
               {isOpen && (
                 <div className="gm-editor gm-stack">
@@ -234,7 +207,8 @@ function useItems(plan: GmPlan, setPlan: (next: GmPlan) => void, onOpened: () =>
   const doors = presets.filter((p) => p.gameStage === 'POLL_MINE');
   const cinema = presets.filter((p) => p.gameStage === 'TIMEJINX');
   const boxes = state.toyFactoryDatasets ?? [];
-  const isPresetUp = (p: QuestionPreset) => round.gameStage === p.gameStage && round.presetId === p.id;
+  const isPresetUp = (p: QuestionPreset) =>
+    round.gameStage === p.gameStage && round.presetId === p.id;
   const planSeconds = (key: string, list: number[], label = 'เวลาตอบ') => (
     <Pick
       label={label}
@@ -258,25 +232,29 @@ function useItems(plan: GmPlan, setPlan: (next: GmPlan) => void, onOpened: () =>
       planned: [
         plan.seconds[key] && `ตาละ ${plan.seconds[key]} วินาที`,
         reveal && (reveal === 'instant' ? 'เฉลยทันที' : 'เฉลยพร้อมกัน'),
+        plan.music[key] && MUSIC_SET,
       ].filter(Boolean) as string[],
       plan: (
-        <div className="gm-four">
-          {planSeconds(key, [20, 25, 30, 60, 90], 'เวลาต่อตา')}
-          {p.eightDoorsSubRound !== 'SUB3_POLARITY' && (
-            <Pick<DoorRevealMode>
-              label="เฉลยประตูเมื่อไหร่"
-              auto="ตามเดิม"
-              value={reveal}
-              options={[
-                ['instant', 'ทันทีที่เลือก'],
-                ['after_all', 'พร้อมกันตอนเลือกครบ'],
-              ]}
-              onChange={(v) =>
-                setPlan({ ...plan, doorReveal: withPlanValue(plan.doorReveal, key, v) })
-              }
-            />
-          )}
-        </div>
+        <>
+          <div className="gm-four">
+            {planSeconds(key, [20, 25, 30, 60, 90], 'เวลาต่อตา')}
+            {p.eightDoorsSubRound !== 'SUB3_POLARITY' && (
+              <Pick<DoorRevealMode>
+                label="เฉลยประตูเมื่อไหร่"
+                auto="ตามเดิม"
+                value={reveal}
+                options={[
+                  ['instant', 'ทันทีที่เลือก'],
+                  ['after_all', 'พร้อมกันตอนเลือกครบ'],
+                ]}
+                onChange={(v) =>
+                  setPlan({ ...plan, doorReveal: withPlanValue(plan.doorReveal, key, v) })
+                }
+              />
+            )}
+          </div>
+          <MusicField musicKey={key} />
+        </>
       ),
       edit: <DoorsEditor preset={p} />,
       open: () => {
@@ -342,20 +320,24 @@ function useItems(plan: GmPlan, setPlan: (next: GmPlan) => void, onOpened: () =>
         planned: [
           plan.seconds[key] && `${plan.seconds[key]} วินาที`,
           event && CHRONO_BRUTAL_EVENTS.find((e) => e.id === event)?.title,
+          plan.music[key] && MUSIC_SET,
         ].filter(Boolean) as string[],
         plan: (
-          <div className="gm-four">
-            {planSeconds(key, [25, 30, 45, 60, 90])}
-            {part === 2 && (
-              <Pick<ChronoBrutalEventId>
-                label="เหตุการณ์ (ถ้าไม่มีแก๊งไหนโดน จะสุ่มให้)"
-                auto="สุ่มให้"
-                value={event}
-                options={CHRONO_BRUTAL_EVENTS.map((e) => [e.id, e.title] as const)}
-                onChange={(v) => setPlan({ ...plan, events: withPlanValue(plan.events, key, v) })}
-              />
-            )}
-          </div>
+          <>
+            <div className="gm-four">
+              {planSeconds(key, [25, 30, 45, 60, 90])}
+              {part === 2 && (
+                <Pick<ChronoBrutalEventId>
+                  label="เหตุการณ์ (ถ้าไม่มีแก๊งไหนโดน จะสุ่มให้)"
+                  auto="สุ่มให้"
+                  value={event}
+                  options={CHRONO_BRUTAL_EVENTS.map((e) => [e.id, e.title] as const)}
+                  onChange={(v) => setPlan({ ...plan, events: withPlanValue(plan.events, key, v) })}
+                />
+              )}
+            </div>
+            <MusicField musicKey={key} />
+          </>
         ),
         edit: <CinemaEditor preset={p} />,
         open: () => {
@@ -372,13 +354,13 @@ function useItems(plan: GmPlan, setPlan: (next: GmPlan) => void, onOpened: () =>
     title: 'ความเร็ววงล้อ ใช้กับทุกแก๊ง',
     words: 'วงล้อ หมุน เร็ว ช้า',
     isUp: false,
-    planned: plan.spinSpeed ? [SPEEDS.find(([id]) => id === plan.spinSpeed)![1]] : [],
+    planned: plan.spinSpeed ? [SPIN_SPEEDS.find(([id]) => id === plan.spinSpeed)![1]] : [],
     plan: (
       <Pick
         label="ความเร็ว"
         auto="ตามเดิม"
         value={plan.spinSpeed}
-        options={SPEEDS}
+        options={SPIN_SPEEDS}
         onChange={(spinSpeed) => setPlan({ ...plan, spinSpeed })}
       />
     ),
@@ -400,6 +382,19 @@ function useItems(plan: GmPlan, setPlan: (next: GmPlan) => void, onOpened: () =>
       onOpened();
     },
   };
+  const toysMusic = TEAM_ORDER.map((_, i): Item => {
+    const key = getToysMusicKey(i + 1);
+    return {
+      id: key,
+      stage: 'QUIXORT',
+      place: `รอบ 3.${i + 1}`,
+      title: `เพลงของรอบที่ ${i + 1}`,
+      words: 'โรงงานของเล่น',
+      isUp: round.gameStage === 'QUIXORT' && round.toyFactory?.roundIndex === i + 1,
+      planned: plan.music[key] ? [MUSIC_SET] : [],
+      plan: <MusicField musicKey={key} />,
+    };
+  });
   const boxItems = boxes.map((box, i): Item => ({
     id: box.id,
     stage: 'QUIXORT',
@@ -424,18 +419,25 @@ function useItems(plan: GmPlan, setPlan: (next: GmPlan) => void, onOpened: () =>
       title: q.questionText,
       answer: `${q.correctKey}. ${right?.label ?? ''}`,
       words: `มินิเกม ${q.choices.map((c) => c.label).join(' ')}`,
-      isUp: round.gameStage === 'TRIVIA_MURDER' && round.lastMan?.part1Round === n && !now2IsUp(round),
-      planned: minigame ? [MC_MINIGAMES[minigame].name] : [],
+      isUp:
+        round.gameStage === 'TRIVIA_MURDER' && round.lastMan?.part1Round === n && !now2IsUp(round),
+      planned: [
+        minigame && MC_MINIGAMES[minigame].name,
+        plan.music[getTriviaMusicKey(n)] && MUSIC_SET,
+      ].filter(Boolean) as string[],
       plan: (
-        <Pick<LastManMinigameId>
-          label="มินิเกม (ถ้าจำนวนแก๊งบนลานเล่นเกมนี้ไม่ได้ จะเลือกให้เอง)"
-          auto="เลือกให้ตามจำนวนแก๊ง"
-          value={minigame}
-          options={MINIGAME_IDS.filter((id) => !usedElsewhere(n, id)).map(
-            (id) => [id, MC_MINIGAMES[id].name] as const
-          )}
-          onChange={(v) => setPlan({ ...plan, minigames: withPlanValue(plan.minigames, n, v) })}
-        />
+        <>
+          <Pick<LastManMinigameId>
+            label="มินิเกม (ถ้าจำนวนแก๊งบนลานเล่นเกมนี้ไม่ได้ จะเลือกให้เอง)"
+            auto="เลือกให้ตามจำนวนแก๊ง"
+            value={minigame}
+            options={MINIGAME_IDS.filter((id) => !usedElsewhere(n, id)).map(
+              (id) => [id, MC_MINIGAMES[id].name] as const
+            )}
+            onChange={(v) => setPlan({ ...plan, minigames: withPlanValue(plan.minigames, n, v) })}
+          />
+          <MusicField musicKey={getTriviaMusicKey(n)} />
+        </>
       ),
       edit: <TriviaEditor question={q} />,
       open: round.lastMan
@@ -446,6 +448,19 @@ function useItems(plan: GmPlan, setPlan: (next: GmPlan) => void, onOpened: () =>
         : undefined,
     };
   });
+  const minigameItems = MINIGAME_IDS.map((id): Item => {
+    const key = getMinigameMusicKey(id);
+    return {
+      id: key,
+      stage: 'TRIVIA_MURDER',
+      place: 'มินิเกม',
+      title: MC_MINIGAMES[id].name,
+      words: 'ลานประหาร เพลง',
+      isUp: false,
+      planned: plan.music[key] ? [MUSIC_SET] : [],
+      plan: <MusicField musicKey={key} />,
+    };
+  });
   const stairItems = part2.map((q, i): Item => ({
     id: q.id,
     stage: 'TRIVIA_MURDER',
@@ -453,11 +468,21 @@ function useItems(plan: GmPlan, setPlan: (next: GmPlan) => void, onOpened: () =>
     title: q.questionText,
     words: 'บันได 25 ขั้น',
     isUp: now2IsUp(round) && now2?.id === q.id,
-    planned: [],
+    planned: plan.music[getStairsMusicKey(q.id)] ? [MUSIC_SET] : [],
+    plan: <MusicField musicKey={getStairsMusicKey(q.id)} />,
     edit: <StatementsEditor question={q} />,
   }));
 
-  return [...doorItems, ...cinemaItems, toys, ...boxItems, ...gallowsItems, ...stairItems];
+  return [
+    ...doorItems,
+    ...cinemaItems,
+    toys,
+    ...toysMusic,
+    ...boxItems,
+    ...gallowsItems,
+    ...minigameItems,
+    ...stairItems,
+  ];
 }
 
 function now2IsUp(round: RoundConfig): boolean {

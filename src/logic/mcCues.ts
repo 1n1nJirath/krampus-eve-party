@@ -1,3 +1,4 @@
+import { getCardHolders, sayElfHelpers } from './cardHolders';
 import { getUnconfirmedChairTeams } from './adminFlowLogic';
 import {
   ElfGame,
@@ -37,11 +38,29 @@ import {
   hasDecided,
   isBegMet,
 } from './ladderBargain';
+import { sumDareGifts } from './dareGifts';
 import { GREED_TAX_AFTER_ROUND } from './lastManLogic';
+import { describeAutoPick } from './autoPick';
+import { getCinemaShow, type CinemaTrick } from './cinemaShow';
 import { getAnswerShow } from './gallowsShow';
 import { getKnocks } from './mansionDoor';
+import { START_COINS } from './money';
 import { getNoAnswerFine } from './noAnswer';
+import { BARE_HEAD_FINE, BRIGHT_REWARD, getOpenCounts, LONE_REWARD } from './openingMoney';
+import { DOOR_BET_REWARD, DOOR_CURSE_SECONDS, getCurseTargets } from './doorPranks';
 import { isPollMineWaitMode } from './pollMine';
+import {
+  getStairsClimbers,
+  getStairsPranks,
+  STAIRS_HAUNT_RULE,
+  STAIRS_MYSTERY_RULE,
+  STAIRS_PULL_RULE,
+  STAIRS_PULL_SECONDS,
+  STAIRS_RUN_RULE,
+  STAIRS_THRONE_RULE,
+  THRONE_FALL_STEP,
+  THRONE_KICKERS,
+} from './stairsPranks';
 import {
   ELF_AUCTION_LABEL,
   FINALE,
@@ -106,7 +125,7 @@ export const MC_MINIGAMES: Record<LastManMinigameId, { name: string; play: strin
   },
   DARE_VOTE: {
     name: 'โหวตประหาร',
-    play: 'แก๊งที่ไม่ได้ลงลานโหวตในมือถือ ว่าจะไว้ชีวิตหรือประหาร',
+    play: 'แก๊งที่ไม่ได้ลงลานโหวตในมือถือ ว่าจะไว้ชีวิตหรือประหาร แก๊งที่โดนโอนเงินให้แก๊งอื่นได้ ให้เจรจากันเอง',
   },
 };
 
@@ -126,6 +145,52 @@ function notAnswered(state: KrampusGameState, ids: TeamId[]): TeamId[] {
 
 function isClockRunning(round: RoundConfig): boolean {
   return round.status === 'ACTIVE' && round.isTimerRunning !== false;
+}
+
+/** Krampus's three announcements on the money page after the auction. */
+function getOpeningMoneyStep(state: KrampusGameState): Step {
+  const opening = state.elfAuction!.opening!;
+  const counts = getOpenCounts(opening);
+  const counted = counts
+    ? TEAM_ORDER.map((tid) => `${gang(state, tid)} นับได้ ${counts[tid]} คน`)
+    : [];
+  switch (opening.step) {
+    case 'START':
+      return {
+        now: 'เล่าว่าแต่ละแก๊งมีเงินเท่าไหร่',
+        stress: [
+          'เงินที่เหลือจากประมูล เข้ากระเป๋าทุกบาท',
+          `ข้าให้เงินเริ่มต้นอีกแก๊งละ ${START_COINS.toLocaleString()} ฿`,
+        ],
+        next: 'ประกาศ 1 ใครใส่สีแดงหรือสีเขียว',
+      };
+    case 'BRIGHT_CALL':
+      return {
+        now: 'ใครใส่สีแดงหรือสีเขียว ให้ลุกขึ้นยืน',
+        stress: [`ได้คนละ ${BRIGHT_REWARD} ฿ เข้าแก๊ง`, 'ช่วยนับทีละแก๊ง แล้วบอก GM ใหญ่', ...counted],
+        next: 'บวกเงินตามจำนวนคน',
+      };
+    case 'BRIGHT_PAID':
+      return { now: 'ดูว่าแก๊งไหนได้เงินเพิ่ม', next: 'ประกาศ 2 ใครไม่ใส่เครื่องหัว' };
+    case 'BARE_CALL':
+      return {
+        now: 'ใครไม่ใส่เครื่องหัว ให้ลุกขึ้นยืน',
+        stress: [`โดนหักคนละ ${BARE_HEAD_FINE} ฿`, 'ช่วยนับทีละแก๊ง แล้วบอก GM ใหญ่', ...counted],
+        next: 'หักเงินตามจำนวนคน',
+      };
+    case 'BARE_PAID':
+      return { now: 'แซวแก๊งที่โดนหักเยอะสุด', next: 'ประกาศ 3 ลูกค่ายที่มาคนเดียวในภาค' };
+    default:
+      return {
+        now: 'ปรบมือให้ลูกค่ายที่กล้ามาคนเดียวในภาค',
+        stress: TEAM_ORDER.flatMap((tid) =>
+          (opening.lone[tid] ?? []).map(
+            (name) => `${name} จาก ${gang(state, tid)} ได้ ${LONE_REWARD} ฿ เข้าแก๊ง`
+          )
+        ),
+        next: state.isProfileLocked ? 'หน้าคฤหาสน์' : 'ให้เอลฟ์สแกน QR ตั้งชื่อแก๊ง',
+      };
+  }
 }
 
 function getAuctionStep(state: KrampusGameState): Step {
@@ -152,6 +217,9 @@ function getAuctionStep(state: KrampusGameState): Step {
           ? `${gang(state, auction.leader)} นำที่ ${auction.price} ฿ ใครจะสู้อีก?`
           : `ชวนบิด${elf} เริ่มที่ ${ELF_START_PRICE} ฿`,
         stress: [
+          ...(!auction.leader && auction.current
+            ? [`อ่านกลอนใบ้ แต่อย่าเฉลย: ${ELVES[auction.current].verse.join(' / ')}`]
+            : []),
           ...(getNextElfBid(auction) <= ELF_BUDGET
             ? [`ราคาต่อไปต้อง ${getNextElfBid(auction)} ฿ ขึ้นไป`]
             : []),
@@ -171,6 +239,7 @@ function getAuctionStep(state: KrampusGameState): Step {
         next: getUnsoldElves(auction).length ? 'สุ่มเอลฟ์ตัวต่อไป' : 'สรุปว่าใครได้เอลฟ์ตัวไหน',
       };
     case 'DONE':
+      if (auction.opening) return getOpeningMoneyStep(state);
       return {
         now: 'สรุปว่าแก๊งไหนได้เอลฟ์ตัวไหน',
         stress: [
@@ -182,7 +251,7 @@ function getAuctionStep(state: KrampusGameState): Step {
           }),
           'พลังของเอลฟ์จะเปิดให้ดูทีละด่าน',
         ],
-        next: state.isProfileLocked ? 'หน้าคฤหาสน์' : 'ให้เอลฟ์สแกน QR ตั้งชื่อแก๊ง',
+        next: 'สรุปเงินของทุกแก๊ง',
       };
     default:
       return {
@@ -235,6 +304,30 @@ function getMapStep(state: KrampusGameState): Step {
     : { now: 'เล่นครบทุกด่านแล้ว', next: 'ประกาศผล' };
 }
 
+/** What makes the turn that has just begun special. */
+function getTurnPranks(state: KrampusGameState): string[] {
+  const { doorCurse, doorWhisper } = state.round;
+  return [
+    ...(doorCurse?.isRunning ? [`ตานี้โดน ${gang(state, doorCurse.by)} สาป มีเวลาแค่ ${DOOR_CURSE_SECONDS} วิ`] : []),
+    ...(doorWhisper ? ['อีกแป๊บครามปุสจะกระซิบชื่อประตูบนจอ จริงบ้างหลอกบ้าง ยุให้เชื่อได้เลย'] : []),
+  ];
+}
+
+/** What the gangs may still do or have won at the door that is open. */
+function getDoorAftermath(state: KrampusGameState): string[] {
+  const { pollMineLastTurnOutcome: outcome, doorCurse } = state.round;
+  if (!outcome) return [];
+  const canCurse = getCurseTargets(state.round, outcome.teamId).length > 0;
+  return [
+    ...(outcome.isDouble ? ['บานนี้เดิมพัน 2 เท่า'] : []),
+    ...(doorCurse && !doorCurse.isRunning
+      ? [`${gang(state, doorCurse.by)} สาป ${gang(state, doorCurse.target)} ตาหน้าเหลือ ${DOOR_CURSE_SECONDS} วิ`]
+      : canCurse
+      ? [`พอประตูเปิดแล้ว ถาม ${gang(state, outcome.teamId)} ว่าจะสาปใคร รอกดในมือถือก่อนไปต่อ`]
+      : []),
+  ];
+}
+
 function getDoorsStep(state: KrampusGameState): Step {
   const { round } = state;
   const sub = round.eightDoorsSubRound;
@@ -246,6 +339,7 @@ function getDoorsStep(state: KrampusGameState): Step {
       ? [
           'เปิดเรียงจากอันดับ 12 ลงมา ห้ามข้าม',
           'เปิดถูกได้ 100 ฿ เปิดผิดเสียไฟ 1 ดวง',
+          'เล่นแก๊งละ 2 ตา ครบ 2 รอบก็จบ',
           'ไฟหมดรอบนี้ตกรอบเลย จ่ายเงินแลกไฟไม่ได้',
         ]
       : [
@@ -255,7 +349,10 @@ function getDoorsStep(state: KrampusGameState): Step {
           'เจอได้ 200 ฿ กับไฟ 1 ดวง',
           'เจอกับดักเสียไฟ 1 ดวง ครบ 7 บานเสียแก๊งละ 200 ฿',
           'ไฟหมดต้องจ่าย 500 ฿ แลกไฟ 2 ดวง',
+          'ทั้ง 1.1 และ 1.2 เดิมพัน 2 เท่าได้แก๊งละครั้งเดียว ถูกได้ 400 ฿ พลาดเสียไฟ 2 ดวง',
         ];
+  stress.push('ไม่เลือกจนหมดเวลา ครั้งแรกเสีย 300 ฿ ครั้งที่สอง 600 ฿ ครั้งที่สามขึ้นไป 1,000 ฿');
+  stress.push(`แก๊งที่รอ ทายในมือถือว่ารอดหรือพลาด ถูกได้ ${DOOR_BET_REWARD} ฿ ผิดไม่เสีย`);
   if (round.pollMineTurnPhase === 'GAME1_SUMMARY') {
     return {
       now: 'สรุปไฟกับเงินของแต่ละแก๊ง',
@@ -265,7 +362,7 @@ function getDoorsStep(state: KrampusGameState): Step {
   if (round.pollMineTurnPhase === 'AWAITING_NEXT_TURN' || round.doorZoomPaused) {
     return round.pollMinePendingQuestionEnd
       ? { now: 'จบข้อนี้แล้ว ชวนลุ้นอันดับทั้งหมด', next: 'เฉลยอันดับทั้ง 12 บาน' }
-      : { now: `พากย์ผลประตูของ ${turnName}`, stress, next: 'คิวแก๊งถัดไป' };
+      : { now: `พากย์ผลประตูของ ${turnName}`, stress: [...getDoorAftermath(state), ...stress], next: 'คิวแก๊งถัดไป' };
   }
   if (round.status === 'REVEALED') {
     return { now: 'ไล่อ่านอันดับทั้ง 12 บาน', next: 'สรุปไฟกับเงิน' };
@@ -274,8 +371,8 @@ function getDoorsStep(state: KrampusGameState): Step {
     return {
       now: `ถึงคิว ${turnName} เลือกประตู 1 บาน`,
       stress: isPollMineWaitMode(round)
-        ? ['ข้อนี้ยังไม่เปิดผล จนกว่าจะเลือกครบ', ...stress]
-        : stress,
+        ? ['ข้อนี้ยังไม่เปิดผล จนกว่าจะเลือกครบ', ...getTurnPranks(state), ...stress]
+        : [...getTurnPranks(state), ...stress],
       next: isPollMineWaitMode(round) ? 'คิวแก๊งถัดไป' : `ผลประตูของ ${turnName}`,
     };
   }
@@ -307,6 +404,19 @@ function getCinemaNext(round: RoundConfig): string {
   }
 }
 
+/** What the MC should know about the joke before the answer, so as not to spoil it. */
+const CINEMA_TEASES: Record<CinemaTrick, string> = {
+  slip: 'ฟิล์มจะหยุดที่เลขหลอกก่อน ทำเนียนว่าใช่ แล้วค่อยเลื่อนไปเลขจริง',
+  burn: 'จอจะโหลดค้างที่ 99% แล้วหลุด ชวนบ่นเน็ตไปก่อน พอฟิล์มไหม้คำตอบถึงโผล่',
+  shadow: 'ครามปุสจะเดินมาบังจอ ขยับออกครั้งแรกเป็นเลขหลอก ครั้งที่สองถึงเป็นของจริง',
+  fuse: 'ระเบิดจะด้านก่อน ชวนนับถอยหลังให้เก้อ แล้วครามปุสมาเขี่ยถึงระเบิดออกเป็นคำตอบ',
+  advert: 'มีโฆษณาคั่น 2 ตัว ชวนโห่ได้เลย จบแล้วคำตอบถึงขึ้น',
+  upside: 'เลขจะเบลอ แล้วกลับหัว ชวนอ่านผิด ๆ ไปก่อน แล้วค่อยพลิกกลับ',
+  search: 'ไฟจะหยุดที่เก้าอี้ผิดก่อน ชวนปรบมือไปเลย แล้วไฟจะย้ายไปตัวจริง',
+  sink: 'เก้าอี้ผิดร่วงลงหลุมทีละตัว ชวนลุ้นสองตัวสุดท้าย',
+  sniff: 'ครามปุสดมหาเก้าอี้ จะหลงดมตัวผิดก่อน แล้ววิ่งกลับไปตัวจริง',
+};
+
 function getCinemaStep(state: KrampusGameState): Step {
   const { round } = state;
   const active = getActiveTeamIds(state.teams);
@@ -320,19 +430,19 @@ function getCinemaStep(state: KrampusGameState): Step {
     ? [
         'ตรงเป๊ะได้ 1,000 ฿',
         `พลาดไม่เกิน 2 ${unit} ได้ 400 ฿`,
-        `พลาด 3 ขึ้นไป เสีย${unit}ละ 50 ฿ มากสุด 300 ฿ เงินไม่ติดลบ`,
+        `พลาด 3 ขึ้นไป เสีย${unit}ละ 100 ฿ มากสุด 600 ฿ เงินไม่ติดลบ`,
       ]
     : [
         `ข้อนี้ตรงเป๊ะได้ 600 ฿ ${guess.near}`,
         `${guess.far} ${guess.more} เงินไม่ติดลบ`,
         ...(isTrap ? ['โดนกับดักแล้วยังตรงเป๊ะหรือพลาดแค่ 1 ได้ 2 เท่า'] : []),
         ...(isTrap && round.chronoActiveEvent === 'DOUBLE_BLOOD'
-          ? ['โดนกับดักแล้วพลาดเกินระยะ เสีย 2 เท่า มากสุด 600 ฿']
+          ? ['โดนกับดักแล้วพลาดเกินระยะ เสีย 2 เท่า มากสุด 1,000 ฿']
           : []),
       ];
   if (phase === 'ANSWERING' || phase === 'QUESTION_PREVIEW' || phase === 'CHOICES_REVEALED') {
     pay.push(
-      `${isChairs ? 'ไม่มานั่ง' : 'ไม่ตอบ'} ครั้งแรกเสีย 100 ฿ ครั้งที่สอง 500 ฿ ครั้งที่สามขึ้นไป 1,000 ฿`,
+      `${isChairs ? 'ไม่มานั่ง' : 'ไม่ตอบ'} ครั้งแรกเสีย 300 ฿ ครั้งที่สอง 600 ฿ ครั้งที่สามขึ้นไป 1,000 ฿`,
       ...active
         .filter((tid) => state.teams[tid].noAnswers)
         .map((tid) => {
@@ -435,7 +545,7 @@ function getCinemaStep(state: KrampusGameState): Step {
     }
     case 'REVEAL':
       return {
-        now: 'เฉลยคำตอบ แล้วไล่ดูว่าใครได้ใครเสีย',
+        now: `${CINEMA_TEASES[getCinemaShow(round)?.trick ?? 'slip']} จากนั้นไล่ดูว่าใครได้ใครเสีย`,
         answer: Number.isFinite(round.targetYear)
           ? formatChronoRevealAnswer(round.targetYear, round)
           : undefined,
@@ -462,16 +572,19 @@ function getFactoryStep(state: KrampusGameState): Step {
   );
   const box = state.toyFactoryDatasets?.find((d) => d.id === tf.selectedDatasetId);
   const topic = box ? [`หัวข้อ ${box.title}`, sayToyFactoryDirection(formatToyFactoryDirection(box.direction))] : [];
+  const helpers = sayElfHelpers(getCardHolders(state, pair.holdingTeamId));
+  const help = helpers ? [`${helpers} ลงไปถือการ์ดกับ ${holding} ด้วย`] : [];
   const isWaitingForClock = getToyFactoryTimerStage(round) === 'NOT_STARTED';
   const pay = [
     `${sorting} มี 600 ฿ ผิดช่องละ 50 ฿ ถูกหมดได้ 800 ฿`,
     `${holding} ได้ 300 ฿ ถ้าผิดไม่เกิน 2 ช่อง ผิดเกิน 3 ช่องโดนสาป`,
+    'แก๊งแกล้งต้องส่งลำดับในมือถือ ไม่ส่งครั้งแรกเสีย 300 ฿ ครั้งที่สอง 600 ฿ ครั้งที่สามขึ้นไป 1,000 ฿',
   ];
   switch (tf.phase) {
     case 'ROLE_ANNOUNCE':
       return {
         now: `${sorting} เป็นคนเรียง ${holding} ถือคำตอบ`,
-        stress: [`${gangs(state, pranksters)} เป็นแก๊งแกล้ง`, ...pay],
+        stress: [`${gangs(state, pranksters)} เป็นแก๊งแกล้ง`, ...help, ...pay],
         next: `ให้ ${sorting} เลือกกล่อง`,
       };
     case 'TOPIC_SELECT':
@@ -483,7 +596,7 @@ function getFactoryStep(state: KrampusGameState): Step {
     case 'TOPIC_REVEAL':
       return {
         now: 'อ่านหัวข้อกับวิธีเรียงให้ทุกแก๊งฟัง',
-        stress: topic,
+        stress: [...topic, ...help],
         next: `ให้ ${holding} จำข้อมูล`,
       };
     case 'PREP_10S':
@@ -670,7 +783,13 @@ function getGallowsStep(state: KrampusGameState): Step {
       }
       return {
         now: minigame?.play ?? 'ให้ทุกแก๊งเล่นในมือถือ',
-        stress: [`อยู่บนลาน ${gangs(state, onFloor)}`, 'แพ้เสียหัวใจ 1 ดวง'],
+        stress: [
+          `อยู่บนลาน ${gangs(state, onFloor)}`,
+          'แพ้เสียหัวใจ 1 ดวง',
+          ...sumDareGifts(lms.dareGifts).map(
+            (g) => `${gang(state, g.from)} โอนให้ ${gang(state, g.to)} แล้ว ${g.amount.toLocaleString()} ฿`
+          ),
+        ],
         next: lms.activeMinigame === 'DEATH_DICE' ? 'ครามปุสทอยเต๋า' : 'เฉลยผลมินิเกม',
       };
     case 'PART1_MINIGAME_REVEAL':
@@ -684,9 +803,9 @@ function getGallowsStep(state: KrampusGameState): Step {
       };
     case 'PART1_GREED_TAX':
       return {
-        now: 'ครามปุสมาเก็บภาษีคนงก แซวแก๊งที่ตุนเงินไว้เยอะ',
+        now: 'จบ 5 รอบแล้ว ครามปุสเดินเก็บภาษีคนงกทีละแก๊ง คนรวยสุดโดนท้ายสุด',
         stress: [
-          'แก๊งที่มีเกิน 1,000 ฿ เสียครึ่งนึงของส่วนที่เกิน',
+          'แก๊งที่มีเกิน 2,000 ฿ เสียครึ่งนึงของส่วนที่เกิน',
           ...(lms.greedTaxReport.length
             ? lms.greedTaxReport.map(
                 (r) =>
@@ -716,13 +835,16 @@ function getStairsStep(state: KrampusGameState): Step {
   const lms = round.lastMan!;
   const active = getActiveTeamIds(state.teams);
   const steps = active.map((tid) => `${gang(state, tid)} ขั้น ${lms.teamStates?.[tid]?.step ?? 0}`);
+  const pranks = getStairsPranks(lms);
+  const seated = pranks.throne;
+  const choose = 'ให้ทุกแก๊งเลือกในมือถือว่าข้อหน้าจะเดินหรือวิ่ง และจะแอบยัดเงินไหม';
   switch (lms.phase) {
     case 'PART2_QUESTION':
       if (round.status === 'IDLE') {
         return {
-          now: 'เกริ่นเข้าข้อต่อไป โจทย์ยังไม่ขึ้นจอ',
-          stress: ['พอโจทย์ขึ้น จะจับเวลาทันที'],
-          next: 'เปิดโจทย์ แล้วเริ่มจับเวลา',
+          now: 'อ่านคำถามให้ทุกแก๊งฟัง ตัวเลือกยังไม่ขึ้น',
+          stress: ['พอตัวเลือกขึ้น จะจับเวลาทันที'],
+          next: 'เปิดตัวเลือก แล้วเริ่มจับเวลา',
         };
       }
       return {
@@ -731,39 +853,59 @@ function getStairsStep(state: KrampusGameState): Step {
             ? 'หมดเวลา ชวนลุ้นว่าใครได้ขึ้น'
             : 'อ่านทีละข้อ ข้อไหนจริงให้แตะ ข้อไหนไม่จริงปล่อยไว้',
         stress: [
+          ...(seated
+            ? [`${gang(state, seated)} นั่งบัลลังก์อยู่ แก๊งอื่นถูกหมด ${THRONE_KICKERS} แก๊ง ถีบลงขั้น ${THRONE_FALL_STEP}`]
+            : []),
+          ...(pranks.runs.length ? [`ข้อนี้ ${gangs(state, pranks.runs)} วิ่ง พลาดข้อเดียวร่วง`] : []),
+          'ยุให้วิญญาณหลอกแก๊งที่รอด บังจอมือถือได้ 10 วิ',
           'อาจจริงหมด หรือไม่จริงหมดเลยก็ได้',
           'ตัดสินถูกข้อละ 1 ขั้น ไม่กดตอบถอย 1 ขั้น',
           'ข้อสุดท้ายเป็นของวิญญาณเท่านั้น',
         ],
-        waitingFor: notAnswered(state, active),
+        waitingFor: notAnswered(state, getStairsClimbers(lms, active)),
         next: 'เฉลย แล้วขยับทุกแก๊ง',
       };
     case 'PART2_REVEAL':
       return {
         now: 'จอเฉลยทีละข้อ แก๊งที่ตอบถูกวิ่งขึ้นพร้อมกัน พากย์ตาม ใครขึ้น ใครโดนสิง ครามปุสไล่ถึงไหน',
-        stress: [...steps, `ครามปุส ขั้น ${lms.krampusStep}`],
+        stress: [
+          ...(pranks.show?.flip !== undefined ? ['ข้อนี้จอจะเฉลยผิดก่อนแล้วกลับคำ ทำเนียนไว้'] : []),
+          ...(pranks.show?.dark !== undefined ? ['ข้อนี้ไฟจะดับตอนวิ่ง ชวนทายว่าใครขึ้นใครตก'] : []),
+          ...(pranks.show?.isTired ? ['ครามปุสจะแกล้งหมดแรง ชวนทุกคนดีใจเก้อ'] : []),
+          ...(pranks.pullers.length
+            ? [`พอวิ่งจบ ${gangs(state, pranks.pullers)} ถูกหมด มีเวลา ${STAIRS_PULL_SECONDS} วิ เลือกดึงขาแก๊งอื่น`]
+            : []),
+          choose,
+          ...steps,
+          `ครามปุส ขั้น ${lms.krampusStep}`,
+        ],
         next: 'เข้าข้อต่อไป',
       };
     case 'CHAMPION':
       return {
-        now: lms.winnerTeamId ? `${gang(state, lms.winnerTeamId)} ถึงบัลลังก์แล้ว!` : 'มีผู้ชนะแล้ว!',
+        now: lms.winnerTeamId ? `${gang(state, lms.winnerTeamId)} ครองบัลลังก์แล้ว!` : 'มีผู้ชนะแล้ว!',
         next: 'ประกาศอันดับ',
       };
     case 'PART2_STAIRCASE_PREVIEW':
       return {
         now: 'บอกว่าแต่ละแก๊งเริ่มที่ขั้นไหน',
-        stress: steps,
-        next: 'คำถามข้อแรก จับเวลาทันที',
+        stress: [choose, ...steps],
+        next: 'คำถามข้อแรก ตัวเลือกยังไม่ขึ้น',
       };
     default:
       return {
         now: 'อธิบายกติกาบันได 25 ขั้น',
         stress: [
-          'เงินทุก 500 ฿ แลกได้ 1 ขั้น ไม่เกิน 5 ขั้น',
+          'เงินทุก 1,000 ฿ แลกได้ 1 ขั้น ไม่เกิน 5 ขั้น',
           'ตัดสินถูกข้อละ 1 ขั้น ไม่กดตอบถอย 1 ขั้น',
           'ครามปุสไล่ขึ้นมาทุกข้อ โดนทันกลายเป็นวิญญาณ',
           'วิญญาณเจอแก๊งที่รอดบนขั้นเดียวกัน สิงร่างได้ทันที',
-          'ถึงขั้น 25 ก่อนและยังมีชีวิต ชนะ',
+          STAIRS_RUN_RULE,
+          STAIRS_PULL_RULE,
+          STAIRS_HAUNT_RULE,
+          'แอบยัดเงินให้ครามปุสได้ก่อนขึ้นคำถาม จ่ายหนักสุดไม่โดนจับ แต่เสียเงินทุกแก๊ง',
+          STAIRS_MYSTERY_RULE,
+          STAIRS_THRONE_RULE,
         ],
         next: 'ดูจุดเริ่มของแต่ละแก๊ง',
       };
@@ -896,5 +1038,11 @@ function getStep(state: KrampusGameState): Step {
 
 /** Everything the MC's phone says about this moment, worked out from the synced state alone. */
 export function getMcCue(state: KrampusGameState): McCue {
-  return { ...getPlace(state), stress: [], ...getStep(state) };
+  const cue = { ...getPlace(state), stress: [], ...getStep(state) };
+  const { autoPick } = state.round;
+  if (!autoPick) return cue;
+  const chosen = (Object.entries(autoPick.picks) as Array<[TeamId, string]>).map(([tid, pick]) =>
+    describeAutoPick(state.teams, autoPick.kind, tid, pick)
+  );
+  return { ...cue, waitingFor: undefined, now: 'หมดเวลา ครามปุสเลือกให้', stress: chosen, next: 'เล่นต่อเองเมื่อหน้านี้จบ' };
 }

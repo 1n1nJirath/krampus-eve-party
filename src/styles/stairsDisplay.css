@@ -34,8 +34,8 @@
 .st-rules ol { height: 100%; display: grid; align-content: space-between; }
 .st-rules li { display: flex; gap: calc(var(--u) * 1.3); }
 .st-rules li > b { flex: none; width: calc(var(--u) * 2); font-size: calc(var(--u) * 3.4); line-height: 1.2; color: #8d0f17; }
-.st-rules strong { display: block; font-size: calc(var(--u) * 2.2); line-height: 1.35; }
-.st-rules small { display: block; font-size: calc(var(--u) * 1.7); line-height: 1.35; }
+.st-rules strong { display: block; font-size: calc(var(--u) * 2.15); line-height: 1.3; }
+.st-rules small { display: block; font-size: calc(var(--u) * 1.7); line-height: 1.3; }
 .st-last-word { position: absolute; right: calc(var(--u) * 3); bottom: calc(var(--u) * 0.8); font-size: calc(var(--u) * 1.8); line-height: 1.3; color: var(--gold); }
 
 /* ---------- Question ---------- */
@@ -70,17 +70,19 @@
 @keyframes st-hop { 50% { transform: translateY(calc(var(--u) * -0.9)); } }
 
 /* ---------- The staircase ---------- */
+/* The question, its statements and the news, one under the other however long they are */
+.st-verdict { position: absolute; z-index: 40; left: calc(var(--u) * 3); top: calc(var(--u) * 6); width: calc(var(--u) * 72); }
 /* The question: a strip of paper fused to the top of its statements, both while they are settled and after */
-.st-asked { position: absolute; z-index: 40; left: calc(var(--u) * 3); top: calc(var(--u) * 6); width: calc(var(--u) * 72); padding: calc(var(--u) * 0.35) calc(var(--u) * 1.6); font-size: calc(var(--u) * 2.6); line-height: 1.3; text-wrap: balance; color: #2b1b10; background: #ecdcb8; }
-.st-caption > .st-asked { left: 0; right: 0; top: auto; bottom: 100%; width: auto; }
-.st-truths { position: absolute; left: calc(var(--u) * 3); top: calc(var(--u) * 10.1); width: calc(var(--u) * 72); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: calc(var(--u) * 1); }
-.st-truths li { height: calc(var(--u) * 6.8); display: flex; align-items: center; overflow: hidden; color: #fff; background: #1f4d22; }
+.st-asked { padding: calc(var(--u) * 0.35) calc(var(--u) * 1.6); font-size: calc(var(--u) * 2.6); line-height: 1.3; text-wrap: balance; color: #2b1b10; background: #ecdcb8; }
+.st-caption > .st-asked { position: absolute; left: 0; right: 0; top: auto; bottom: 100%; width: auto; }
+.st-truths { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: calc(var(--u) * 1); }
+.st-truths li { min-height: calc(var(--u) * 6.8); display: flex; align-items: center; overflow: hidden; color: #fff; background: #1f4d22; }
 .st-truths .is-lie { background: #6d0f19; }
 .st-truths li > b { align-self: stretch; flex: none; width: calc(var(--u) * 4.6); display: grid; place-items: center; font-size: calc(var(--u) * 3.8); background: rgba(0, 0, 0, 0.32); }
 .st-truths li > div { min-width: 0; padding: 0 calc(var(--u) * 0.9); display: grid; }
 .st-truths strong { font-size: calc(var(--u) * 2.7); line-height: 1.25; }
-.st-truths span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: calc(var(--u) * 1.5); line-height: 1.3; }
-.st-news { position: absolute; z-index: 40; text-shadow: 0 0 calc(var(--u) * 0.8) #000, 0 0 calc(var(--u) * 0.3) #000; left: calc(var(--u) * 3); top: calc(var(--u) * 17.6); font-size: calc(var(--u) * 2.5); line-height: 1.4; color: var(--gold); white-space: nowrap; }
+.st-truths span { font-size: calc(var(--u) * 1.5); line-height: 1.3; }
+.st-news { margin-top: calc(var(--u) * 0.6); text-shadow: 0 0 calc(var(--u) * 0.8) #000, 0 0 calc(var(--u) * 0.3) #000; font-size: calc(var(--u) * 2.5); line-height: 1.4; color: var(--gold); white-space: nowrap; }
 .st-news p + p { color: var(--ghost); }
 .st-turn { position: absolute; right: calc(var(--u) * 3); top: calc(var(--u) * 2.4); font-size: calc(var(--u) * 2.1); line-height: 1.4; white-space: nowrap; color: var(--cream); }
 .st-shake { position: absolute; inset: 0; }
@@ -259,3 +261,50 @@
 @media (prefers-reduced-motion: reduce) {
   .st * { animation: none !important; transition: none !important; }
 }
+
+/* Steps with a surprise, and what comes out of them */
+.sc-what { font-size: 2.4px; fill: #f0c8ff; }
+.st-what { position: absolute; z-index: 3; bottom: calc(var(--u) * 7.4); font-size: calc(var(--u) * 5); line-height: 1; color: #e9b8ff; text-shadow: 0 0 calc(var(--u) * 0.4) #2a0b45, 0 0 calc(var(--u) * 1.2) #a44bff; animation: st-wonder 0.42s ease-in-out infinite alternate; }
+@keyframes st-wonder { from { transform: rotate(-12deg) scale(0.9); } to { transform: rotate(12deg) scale(1.15); } }
+.st-climber.is-mystery > img { animation: st-shiver 0.11s linear infinite; }
+.st-climber.is-surprise, .st-climber.is-victim-surprise { transition: transform 0.6s cubic-bezier(0.3, -0.4, 0.5, 1.4); }
+.st-climber.is-surprise > img, .st-climber.is-victim-surprise > img { animation: st-jump 0.7s ease-in-out; }
+
+/* Two steps at a time, and the fall */
+.st-climber.is-dash { transition: transform 0.55s var(--lag) cubic-bezier(0.3, 0, 0.3, 1); }
+.st-climber.is-dash > img { animation: st-dash 0.62s var(--lag) ease-in-out; }
+@keyframes st-dash { 0% { transform: scale(1.15, 0.8); } 25%, 70% { transform: translateY(calc(var(--u) * -3.8)) rotate(16deg) scale(1.08, 0.96); } 88% { transform: scale(1.2, 0.8); } }
+.st-climber.is-tumble, .st-climber.is-kicked { transition: transform 0.9s 0.5s cubic-bezier(0.5, 0, 0.9, 0.6); }
+.st-climber.is-tumble > img, .st-climber.is-kicked > img { animation: st-tumble 1.4s ease-in; }
+.st-pop.is-tumble { color: var(--light-red); }
+
+/* The throne */
+.st-worn { position: absolute; z-index: 2; bottom: calc(var(--u) * 7); width: calc(var(--u) * 3.4); height: calc(var(--u) * 3); }
+.st-climber.is-seated > img { animation: st-cheer 0.6s ease-in-out 3; }
+.st-climber.is-spared > img { animation: st-cheer 0.7s ease-in-out infinite; }
+
+/* Krampus can't go on, or so he says */
+.st-climber.is-krampus.is-tired > img { transform-origin: 50% 100%; animation: st-pant 0.52s ease-in-out infinite alternate; }
+@keyframes st-pant { from { transform: scale(1.02, 0.86) rotate(7deg); } to { transform: scale(0.97, 0.95) rotate(4deg); } }
+.st-sweat { position: absolute; left: calc(var(--u) * var(--x)); bottom: calc(var(--u) * (var(--y) + 7)); z-index: 21; }
+.st-sweat i { position: absolute; width: calc(var(--u) * 0.9); height: calc(var(--u) * 1.3); border-radius: 60% 60% 50% 50% / 90% 90% 40% 40%; background: #9ee2ff; border: calc(var(--u) * 0.14) solid #1d3a4c; opacity: 0; animation: st-drip 0.9s ease-in infinite; }
+.st-sweat i:nth-child(1) { left: calc(var(--u) * -3); }
+.st-sweat i:nth-child(2) { left: calc(var(--u) * 2.4); animation-delay: 0.3s; }
+.st-sweat i:nth-child(3) { left: calc(var(--u) * -0.6); animation-delay: 0.6s; }
+@keyframes st-drip { 15% { opacity: 1; transform: translateY(calc(var(--u) * -1.4)); } 100% { opacity: 0; transform: translateY(calc(var(--u) * 4)); } }
+
+/* Lights out: his eyes, and feet on stone */
+.st-lightsout { position: absolute; inset: 0; z-index: 1; background: #050203; }
+.st-lightsout i { position: absolute; left: 42%; top: 40%; width: calc(var(--u) * 3.6); height: calc(var(--u) * 2.2); border-radius: 80% 20% 60% 40%; background: radial-gradient(#fff3a0 12%, #ff3b1f 45%, #8a0a10); box-shadow: 0 0 calc(var(--u) * 2.4) #ff2a18; animation: st-blink 1.5s 0.4s infinite; }
+.st-lightsout i + i { left: 52%; border-radius: 20% 80% 40% 60%; }
+@keyframes st-blink { 0%, 88%, 100% { transform: none; } 94% { transform: scaleY(0.08); } }
+.st-lightsout b { position: absolute; font-size: calc(var(--u) * 3.4); color: #6d5a54; opacity: 0; animation: st-step 0.6s ease-out both; }
+.st-lightsout b:nth-of-type(1) { left: 20%; top: 58%; animation-delay: 0.3s; }
+.st-lightsout b:nth-of-type(2) { left: 70%; top: 26%; animation-delay: 0.8s; }
+.st-lightsout b:nth-of-type(3) { left: 30%; top: 24%; animation-delay: 1.3s; }
+.st-lightsout b:nth-of-type(4) { left: 66%; top: 56%; animation-delay: 1.8s; }
+@keyframes st-step { 25% { opacity: 1; transform: scale(1.2); } to { opacity: 0; transform: scale(1); } }
+.st-tag { position: absolute; left: 50%; top: calc(var(--u) * -2.4); transform: translateX(-50%) rotate(-3deg); padding: 0 calc(var(--u) * 0.8); font-size: calc(var(--u) * 1.8); line-height: 1.5; white-space: nowrap; color: #2a1408; background: var(--gold); }
+.st-tag.is-haunted { color: #fff; background: #35607a; }
+.st-ledge figure { position: relative; }
+.st-news .is-pull { color: var(--gold); }

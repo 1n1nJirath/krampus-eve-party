@@ -85,7 +85,8 @@ export const BargainPhone: React.FC<Props> = (props) => {
   }
 
   if (step === 'DONE') {
-    // The gang that decided knows at once: everybody else hears it from the big screen
+    if (isShowRunning) return <Wait title="เงยหน้าดูจอใหญ่เลย~" />;
+    // Only the gang that decided learns what it really chose
     if (kind === 'BRIBE' && isFallen) {
       return bargain.answer === 'TAKE' ? (
         <Wait title={`รับไปเลย ${baht(bargain.offer ?? 0)}~`} tone="good">
@@ -97,7 +98,6 @@ export const BargainPhone: React.FC<Props> = (props) => {
         </Wait>
       );
     }
-    if (isShowRunning) return <Wait title="เงยหน้าดูจอใหญ่เลย~" />;
     if (kind === 'BEG' && isFallen) {
       const gift = bargain.gifts?.[teamId] ?? 0;
       if (!isBegMet(bargain, teamId)) {

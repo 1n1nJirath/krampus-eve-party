@@ -1,6 +1,8 @@
 import React from 'react';
 import { useGame } from '../../context/GameContext';
 import { getMcCue } from '../../logic/mcCues';
+import { getMusicKey } from '../../logic/questionMusic';
+import { MusicField } from './MusicField';
 import { CinemaPanel } from './panels/CinemaPanel';
 import { DoorsPanel } from './panels/DoorsPanel';
 import { GallowsPanel, StairsPanel } from './panels/GallowsPanel';
@@ -19,6 +21,7 @@ export const LiveView: React.FC<Props> = ({ step, report }) => {
   const { state } = useGame();
   const { round, teams } = state;
   const cue = getMcCue(state);
+  const musicKey = getMusicKey(state);
   const { now, next } = useNowAndNext();
   const waiting = cue.waitingFor?.map((tid) => `แก๊ง ${teams[tid].number}`).join(', ');
 
@@ -62,6 +65,11 @@ export const LiveView: React.FC<Props> = ({ step, report }) => {
         </section>
       </div>
       <Panel report={report} stage={round.gameStage} />
+      {musicKey && (
+        <section className="gm-sub">
+          <MusicField musicKey={musicKey} label="เพลงของข้อนี้จาก YouTube แทนเพลงเกม" />
+        </section>
+      )}
     </>
   );
 };

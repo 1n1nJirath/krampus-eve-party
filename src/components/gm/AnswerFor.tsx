@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { useGame } from '../../context/GameContext';
-import { TEAM_ORDER } from '../../data/initialData';
+import { getActiveTeamIds, TEAM_ORDER } from '../../data/initialData';
+import { getDisplayTeamLabel } from '../../logic/adminFlowLogic';
 import { AMIDAKUJI_LANES, getRopeOwner } from '../../logic/amidakuji';
+import { canGiveDareMoney } from '../../logic/dareGifts';
 import { getPart2EligibleIndices, getPart2Statements, isTeamTwoChoiceRestricted } from '../../logic/game4';
 import {
   getBargainDeciders,
@@ -11,8 +13,23 @@ import {
   hasDecided,
 } from '../../logic/ladderBargain';
 import { getKnocks } from '../../logic/mansionDoor';
+import { canBetOnDoor, canDoubleDoor, getCurseTargets } from '../../logic/doorPranks';
+import { ELVES } from '../../logic/elfAuction';
+import { getExtraTimeBlock, getExtraTimePrice } from '../../logic/extraTime';
 import { getPollMinePickBlockReason } from '../../logic/pollMine';
-import { TeamId } from '../../types/game';
+import {
+  canBribe,
+  canRun,
+  getHauntTargets,
+  getPullTargets,
+  getRunsLeft,
+  getStairsPranks,
+  isStairsChoiceOpen,
+  STAIRS_BRIBE_STEP,
+} from '../../logic/stairsPranks';
+import { isToyFactoryWildcard } from '../../logic/toyFactoryLogic';
+import { TeamId, type ToyFactoryItem } from '../../types/game';
+import { useSecondsLeft } from '../../utils/useSecondsLeft';
 import { Btn, Seg } from './kit';
 import { isOnStairs } from './useNextStep';
 import { useLastManQuestions } from './useQuestions';
@@ -25,8 +42,71 @@ const Hint: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <p className="gm-muted gm-small">{children}</p>
 );
 
-/** Everything a gang could press on its own phone right now, for when the phone fails. */
+/** The execution vote: money from the gang under the blade to another one. */
+const GiveMoney: React.FC<Props> = ({ tid }) => {
+  const { state, lmsMinigameAction } = useGame();
+  const { teams } = state;
+  const [text, setText] = useState('');
+  const amount = Number(text);
+  const isOk = Number.isInteger(amount) && amount >= 1 && amount <= teams[tid].coins;
+  return (
+    <div className="gm-stack">
+      <Hint>โอนเงินให้แก๊งอื่น มีอยู่ {teams[tid].coins.toLocaleString()} ฿</Hint>
+      <input
+        className="gm-input"
+        inputMode="numeric"
+        placeholder="จำนวนเงิน"
+        aria-label="จำนวนเงินที่จะโอน"
+        value={text}
+        onChange={(e) => setText(e.target.value.replace(/\D/g, ''))}
+      />
+      <div className="gm-row">
+        {getActiveTeamIds(teams)
+          .filter((to) => to !== tid)
+          .map((to) => (
+            <Btn
+              key={to}
+              disabled={!isOk}
+              onClick={() => {
+                lmsMinigameAction(tid, { subType: 'DARE_GIFT', toTeamId: to, amount });
+                setText('');
+              }}
+            >
+              โอนให้ {getDisplayTeamLabel(teams[to])}
+            </Btn>
+          ))}
+      </div>
+    </div>
+  );
+};
+
+/** Everything a gang could see or press on its own phone right now, for when the phone fails. */
 export const AnswerFor: React.FC<Props> = ({ tid }) => {
+  const { state, buyExtraTime, getAuthoritativeNow } = useGame();
+  const { elfHint, extraTime } = state.round;
+  useSecondsLeft(extraTime ? extraTime.openedAt + 60_000 : null, getAuthoritativeNow);
+  const price = getExtraTimePrice(state, tid);
+  const elf = state.teams[tid].elf;
+  return (
+    <div className="gm-stack">
+      {elf && elfHint?.teamId === tid && (
+        <p className="gm-small">
+          {ELVES[elf].name}กระซิบในมือถือว่า {elfHint.text}
+        </p>
+      )}
+      <Answer tid={tid} />
+      {getExtraTimeBlock(state, tid, getAuthoritativeNow()) === null && (
+        <div className="gm-row">
+          <Btn onClick={() => buyExtraTime(tid)}>
+            ซื้อเวลาแทน {price ? `${price} ฿` : 'ฟรี'}
+          </Btn>
+        </div>
+      )}
+    </div>
+  );
+};
+
+const Answer: React.FC<Props> = ({ tid }) => {
   const game = useGame();
   const { state } = game;
   const { round, teams, submissions } = state;
@@ -77,13 +157,14 @@ export const AnswerFor: React.FC<Props> = ({ tid }) => {
     if (lms.phase === 'PART1_BARGAIN' && lms.bargain) return <Bargain tid={tid} />;
     if (isOnStairs(lms.phase)) {
       return lms.phase === 'PART2_QUESTION' ? (
-        <Statements tid={tid} />
+        <StairsQuestion tid={tid} />
       ) : (
-        <Hint>รอคำถามข้อถัดไป</Hint>
+        <StairsChoice tid={tid} />
       );
     }
     if (lms.phase !== 'PART1_TRIVIA') return <Hint>ตอนนี้แก๊งไม่ต้องกดอะไร</Hint>;
     if (lms.teamStates[tid]?.isGhost) return <Hint>เป็นวิญญาณแล้ว ไม่ต้องตอบข้อนี้</Hint>;
+    if (round.status === 'IDLE') return <Hint>ตัวเลือกยังไม่ขึ้น กดเริ่มจับเวลาก่อน</Hint>;
   }
   if (round.inputMode === 'MODE_B_YEAR') return <Year tid={tid} />;
   const mine = submissions[tid]?.value;
@@ -103,16 +184,112 @@ export const AnswerFor: React.FC<Props> = ({ tid }) => {
   );
 };
 
+/** Between two questions on the stairs: whom to pull down, run or walk, and money for Krampus. */
+const StairsChoice: React.FC<Props> = ({ tid }) => {
+  const { state, getAuthoritativeNow, pullOnStairs, setStairsBribe, setStairsRun } = useGame();
+  const { round, teams } = state;
+  const lms = round.lastMan!;
+  const { runs, bribes, throne, pullEndsAt } = getStairsPranks(lms);
+  useSecondsLeft(pullEndsAt, getAuthoritativeNow);
+  if (!isStairsChoiceOpen(lms)) return <Hint>รอคำถามข้อถัดไป</Hint>;
+  const targets = getPullTargets(lms, getActiveTeamIds(teams), tid, getAuthoritativeNow());
+  const isRunning = runs.includes(tid);
+  const bribe = bribes[tid] ?? 0;
+  const step = STAIRS_BRIBE_STEP * 2;
+  return (
+    <div className="gm-list">
+      {targets.length > 0 && (
+        <div className="gm-row">
+          {targets.map((target) => (
+            <Btn key={target} onClick={() => pullOnStairs(tid, target)}>
+              ดึง {getDisplayTeamLabel(teams[target])} ลง
+            </Btn>
+          ))}
+        </div>
+      )}
+      {throne === tid ? (
+        <Hint>นั่งบัลลังก์อยู่ ข้อหน้าไม่ต้องตอบ</Hint>
+      ) : (
+        <div className="gm-row">
+          <Btn on={!isRunning} onClick={() => setStairsRun(tid, false)}>
+            เดิน
+          </Btn>
+          <Btn on={isRunning} disabled={!canRun(lms, tid)} onClick={() => setStairsRun(tid, true)}>
+            วิ่ง เหลือ {getRunsLeft(lms, tid)} ครั้ง
+          </Btn>
+        </div>
+      )}
+      {canBribe(lms, tid) && (
+        <div className="gm-row">
+          <Btn disabled={bribe < step} onClick={() => setStairsBribe(tid, bribe - step)}>
+            ลด {step}
+          </Btn>
+          <Btn
+            disabled={bribe + step > teams[tid].coins}
+            onClick={() => setStairsBribe(tid, bribe + step)}
+          >
+            ยัดเงินเพิ่ม {step}
+          </Btn>
+          <Hint>ตอนนี้ยัดให้ครามปุส {bribe.toLocaleString()} ฿</Hint>
+        </div>
+      )}
+    </div>
+  );
+};
+
+const StairsQuestion: React.FC<Props> = ({ tid }) => {
+  const { state, getAuthoritativeNow, hauntOnStairs } = useGame();
+  if (getStairsPranks(state.round.lastMan).throne === tid) {
+    return <Hint>นั่งบัลลังก์อยู่ ไม่ต้องตอบข้อนี้</Hint>;
+  }
+  if (state.round.status === 'IDLE') return <Hint>ตัวเลือกยังไม่ขึ้น กดเริ่มจับเวลาก่อน</Hint>;
+  const targets = getHauntTargets(state, tid, getAuthoritativeNow());
+  return (
+    <>
+      <Statements tid={tid} />
+      {targets.length > 0 && (
+        <div className="gm-row">
+          {targets.map((target) => (
+            <Btn key={target} onClick={() => hauntOnStairs(tid, target)}>
+              หลอก {getDisplayTeamLabel(state.teams[target])}
+            </Btn>
+          ))}
+        </div>
+      )}
+    </>
+  );
+};
+
 const DoorPick: React.FC<Props> = ({ tid }) => {
-  const { state, submitPollMinePick, undoTeamSnakePick, bailoutNiceShield } = useGame();
+  const { state, submitPollMinePick, betOnDoor, castDoorCurse, undoTeamSnakePick, bailoutNiceShield } = useGame();
+  const [isDouble, setIsDouble] = useState(false);
   const { round, teams } = state;
   const turn = round.snakeDraftOrder?.[round.snakeDraftIndex ?? 0];
   const block = getPollMinePickBlockReason(round);
   const picks = (round.snakeDraftPicks ?? []).filter((p) => p.teamId === tid);
   const isOut = round.pollMineEliminatedTeams?.includes(tid);
+  const curseTargets = getCurseTargets(round, tid);
+  const bet = round.doorBets?.[tid];
   return (
     <div className="gm-stack">
-      {turn !== tid ? (
+      {curseTargets.length > 0 ? (
+        <div className="gm-row">
+          {curseTargets.map((target) => (
+            <Btn key={target} onClick={() => castDoorCurse(tid, target)}>
+              สาปแก๊ง {teams[target].number}
+            </Btn>
+          ))}
+        </div>
+      ) : canBetOnDoor(round, tid) ? (
+        <div className="gm-row">
+          <Btn on={bet === 'SAFE'} onClick={() => betOnDoor(tid, 'SAFE')}>
+            ทายว่ารอด
+          </Btn>
+          <Btn on={bet === 'TRAP'} onClick={() => betOnDoor(tid, 'TRAP')}>
+            ทายว่าพลาด
+          </Btn>
+        </div>
+      ) : turn !== tid ? (
         <Hint>{turn ? `ตอนนี้ตาแก๊ง ${teams[turn].number}` : 'ยังไม่ถึงตาใคร'}</Hint>
       ) : block ? (
         <Hint>{block}</Hint>
@@ -123,11 +300,16 @@ const DoorPick: React.FC<Props> = ({ tid }) => {
               key={c.key}
               title={c.label}
               disabled={c.isOpened || (round.snakeDraftPicks ?? []).some((p) => p.doorKey === c.key && p.applied === false)}
-              onClick={() => submitPollMinePick(tid, c.key)}
+              onClick={() => submitPollMinePick(tid, c.key, isDouble)}
             >
               {c.key}
             </Btn>
           ))}
+          {canDoubleDoor(round, tid) && (
+            <Btn on={isDouble} onClick={() => setIsDouble(!isDouble)}>
+              เดิมพัน 2 เท่า
+            </Btn>
+          )}
         </div>
       )}
       <div className="gm-row">
@@ -220,18 +402,104 @@ const Year: React.FC<Props> = ({ tid }) => {
 };
 
 const Toys: React.FC<Props> = ({ tid }) => {
-  const { state, triggerToyFactoryBlackout } = useGame();
-  const tf = state.round.toyFactory!;
+  const { state, selectToyFactoryDataset, triggerToyFactoryBlackout } = useGame();
+  const { round, toyFactoryDatasets = [] } = state;
+  const tf = round.toyFactory!;
   const pair = tf.pairings[tf.roundIndex - 1];
-  if (pair?.sortingTeamId === tid) return <Hint>เป็นแก๊งเรียง เลือกกล่องแทนได้ที่หน้าคุมสด</Hint>;
-  if (pair?.holdingTeamId === tid) return <Hint>เป็นแก๊งถือการ์ด ไม่ต้องกดอะไร</Hint>;
+  if (pair?.sortingTeamId === tid) {
+    if (tf.phase !== 'TOPIC_SELECT') return <Hint>เป็นแก๊งเรียง ตอนนี้ไม่ต้องกดอะไร</Hint>;
+    return (
+      <div className="gm-row">
+        <span>เลือกกล่อง</span>
+        {toyFactoryDatasets.map((ds, i) => (
+          <Btn
+            key={ds.id}
+            title={ds.title}
+            disabled={tf.usedDatasetIds.includes(ds.id) || round.status === 'IDLE'}
+            onClick={() => selectToyFactoryDataset(tid, ds.id, i + 1)}
+          >
+            {i + 1}
+          </Btn>
+        ))}
+      </div>
+    );
+  }
+  if (pair?.holdingTeamId === tid) {
+    return <Hint>เป็นแก๊งถือการ์ด ไม่ต้องกดอะไร ใครถือใบไหนดูได้ที่หน้าคุมสด</Hint>;
+  }
+  const hasCut = tf.blackoutUsedByTeams?.includes(tid);
+  const items = toyFactoryDatasets.find((d) => d.id === tf.selectedDatasetId)?.items ?? [];
   return (
-    <Btn
-      disabled={tf.phase !== 'ACTION' || tf.blackoutUsedByTeams?.includes(tid)}
-      onClick={() => triggerToyFactoryBlackout(tid)}
-    >
-      {tf.blackoutUsedByTeams?.includes(tid) ? 'ดับไฟไปแล้ว' : 'ดับไฟแทน'}
-    </Btn>
+    <div className="gm-stack">
+      <div className="gm-row">
+        <Btn disabled={tf.phase !== 'ACTION' || hasCut} onClick={() => triggerToyFactoryBlackout(tid)}>
+          {hasCut ? 'ดับไฟไปแล้ว' : 'ดับไฟแทน'}
+        </Btn>
+      </div>
+      {tf.phase === 'ACTION' &&
+        (tf.saboteurSubmissions?.[tid] ? (
+          <Hint>ส่งลำดับแล้ว แก้ไม่ได้</Hint>
+        ) : (
+          <SortFor key={`${tf.roundIndex}-${tid}`} tid={tid} draftKey={`${round.id}-${tf.roundIndex}-${tid}`} items={items} />
+        ))}
+    </div>
+  );
+};
+
+/** Half-typed orders, so that nothing is lost when the GM closes the sheet to press something else. */
+const sortDrafts = new Map<string, string[]>();
+
+/** The prank gang says its order aloud and the GM presses the cards one after another. */
+const SortFor: React.FC<Props & { draftKey: string; items: ToyFactoryItem[] }> = ({
+  tid,
+  draftKey,
+  items,
+}) => {
+  const { submitToyFactorySaboteurSort } = useGame();
+  const [order, setOrder] = useState<string[]>(() => sortDrafts.get(draftKey) ?? []);
+  const change = (next: string[]) => {
+    sortDrafts.set(draftKey, next);
+    setOrder(next);
+  };
+  const nameOf = (item: ToyFactoryItem) =>
+    isToyFactoryWildcard(item) ? `ตัวป่วน ${item.realValue}` : item.label;
+  // By name, because the list itself comes in the right order
+  const shown = [...items].sort((a, b) => nameOf(a).localeCompare(nameOf(b), 'th'));
+  const isFull = items.length > 0 && order.length === items.length;
+  return (
+    <div className="gm-stack">
+      <Hint>กดการ์ดตามลำดับที่แก๊งบอก กดซ้ำเพื่อเอาออก ({order.length} จาก {items.length})</Hint>
+      <div className="gm-row">
+        {shown.map((item) => {
+          const at = order.indexOf(item.id);
+          return (
+            <Btn
+              key={item.id}
+              on={at >= 0}
+              onClick={() =>
+                change(at >= 0 ? order.filter((id) => id !== item.id) : [...order, item.id])
+              }
+            >
+              {at >= 0 && `${at + 1}. `}
+              {nameOf(item)}
+            </Btn>
+          );
+        })}
+      </div>
+      <div className="gm-row">
+        <Btn
+          kind="primary"
+          disabled={!isFull}
+          confirm="ส่งแล้วแก้ไม่ได้ กดอีกครั้ง"
+          onClick={() => submitToyFactorySaboteurSort(tid, order)}
+        >
+          ส่งลำดับแทน
+        </Btn>
+        <Btn disabled={!order.length} onClick={() => change([])}>
+          เริ่มใหม่
+        </Btn>
+      </div>
+    </div>
   );
 };
 
@@ -401,7 +669,13 @@ const Minigame: React.FC<Props> = ({ tid }) => {
       );
     }
     case 'DARE_VOTE':
-      if (isOnFloor) return <Hint>อยู่บนลานประหาร รอแก๊งอื่นโหวต</Hint>;
+      if (isOnFloor) {
+        return canGiveDareMoney(lms, tid) ? (
+          <GiveMoney tid={tid} />
+        ) : (
+          <Hint>อยู่บนลานประหาร รอแก๊งอื่นโหวต</Hint>
+        );
+      }
       return (
         <div className="gm-row">
           {(['SPARE', 'EXECUTE'] as const).map((vote) => (

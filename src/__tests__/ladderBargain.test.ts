@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { LadderBargainStage } from '../components/display/LadderBargainStage';
 import { BargainPhone } from '../components/play/BargainPhone';
 import { INITIAL_GAME_STATE, createInitialLastManState } from '../data/initialData';
+import { finishAutoPick, startAutoPick } from '../logic/autoPick';
 import { getBgmCue } from '../logic/bgmCues';
 import { getBargainShow, getGallowsShow } from '../logic/gallowsShow';
 import { enterGame4AutoMinigame, enterGame4MinigamePoster } from '../logic/game4';
@@ -14,6 +15,7 @@ import {
   getBargainDeadline,
   getBegLimit,
   getNextBargain,
+  isBargainOutOfTime,
   startLadderBargain,
 } from '../logic/ladderBargain';
 import { getMcCue } from '../logic/mcCues';
@@ -291,5 +293,25 @@ describe('what everybody sees of the bargain', () => {
     const after = startLadderBargain(before, T0);
     expect(getPhoneCue(before, after, 'team1')).toBe('your-turn');
     expect(getPhoneCue(before, after, 'team3')).toBeNull();
+  });
+
+  it('lets Krampus tell which friends he drags along when time is up', () => {
+    const state = startLadderBargain(revealed(['team1', 'team2']), T0);
+    applyBargainAction(state, 'team1', { subType: 'BARGAIN_DRAG', target: 'team3' }, T0 + 2000);
+    const waiting = startAutoPick(state, T0 + 40_000, true)!;
+    expect(waiting.round.autoPick).toMatchObject({ kind: 'FRIEND', picks: { team2: 'team4' } });
+    expect(waiting.round.lastMan!.bargain!.step).toBe('CHOOSE');
+    const done = finishAutoPick(waiting, T0 + 43_000).round;
+    expect(done.autoPick).toBeUndefined();
+    expect(done.lastMan!.bargain).toMatchObject({ step: 'DONE', drags: { team1: 'team3', team2: 'team4' } });
+  });
+
+  it('still ends when the clock is locked before anybody has decided', () => {
+    const { round } = startLadderBargain(revealed(['team1']), T0);
+    expect(isBargainOutOfTime(round)).toBe(false);
+    round.status = 'LOCKED';
+    expect(isBargainOutOfTime(round)).toBe(true);
+    round.lastMan!.bargain!.step = 'DONE';
+    expect(isBargainOutOfTime(round)).toBe(false);
   });
 });

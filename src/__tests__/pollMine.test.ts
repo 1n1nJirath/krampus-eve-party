@@ -46,16 +46,15 @@ function startQ3(): KrampusGameState {
   state.round.snakeDraftOrder = [
     ...(['team1', 'team2', 'team3', 'team4'] as const),
     ...(['team2', 'team1', 'team4', 'team3'] as const),
-    ...(['team4', 'team3', 'team1', 'team2'] as const),
   ];
   return state;
 }
 
 describe('Game 1: The Poll Mine (12 Doors / 4 Teams / Inflation Control)', () => {
-  it('initializes all 4 teams with 1,000 Coins and 3 Torches', () => {
+  it('initializes all 4 teams with 2,000 Coins and 3 Torches', () => {
     const state = makeReadyState();
     (['team1', 'team2', 'team3', 'team4'] as const).forEach((tid) => {
-      expect(state.teams[tid].coins).toBe(1000);
+      expect(state.teams[tid].coins).toBe(2000);
       expect(state.teams[tid].shields).toBe(3);
     });
   });
@@ -97,7 +96,7 @@ describe('Game 1: The Poll Mine (12 Doors / 4 Teams / Inflation Control)', () =>
     expect(q2.round.snakeDraftOrder?.[0]).toBe('team4');
   });
 
-  it('shuffles all 3 rounds of 1.3 without repeating a place or giving a team two turns in a row', () => {
+  it('shuffles both rounds of 1.3 without repeating a place or giving a team two turns in a row', () => {
     const { teams } = makeReadyState();
     const seen = new Set<string>();
     for (let n = 0; n < 200; n++) {
@@ -105,19 +104,19 @@ describe('Game 1: The Poll Mine (12 Doors / 4 Teams / Inflation Control)', () =>
       seen.add(order.join());
       const rounds = getPollMineTurnRounds(order);
       expect(rounds.map((r) => [...r].sort().join())).toEqual(
-        Array(3).fill('team1,team2,team3,team4')
+        Array(2).fill('team1,team2,team3,team4')
       );
       for (let place = 0; place < 4; place++) {
-        expect(new Set(rounds.map((r) => r[place])).size).toBe(3);
+        expect(new Set(rounds.map((r) => r[place])).size).toBe(2);
       }
       order.slice(1).forEach((tid, i) => expect(tid).not.toBe(order[i]));
     }
     expect(seen.size).toBeGreaterThan(20);
     // Fewer teams still get a complete order
     teams.team4.isRegistered = false;
-    expect(buildPollMineTurnOrder(teams, 3)).toHaveLength(9);
-    teams.team3.isRegistered = false;
     expect(buildPollMineTurnOrder(teams, 3)).toHaveLength(6);
+    teams.team3.isRegistered = false;
+    expect(buildPollMineTurnOrder(teams, 3)).toHaveLength(4);
   });
 
   it('makes teams level on coins and torches joint winners of 1.3', () => {
@@ -144,7 +143,7 @@ describe('Game 1: The Poll Mine (12 Doors / 4 Teams / Inflation Control)', () =>
       state = applyPollMinePick(state, tid, 'A', 2000).nextState;
       if (!state.round.pollMinePendingQuestionEnd) state = advancePollMineNextTurn(state, 2000);
     }
-    expect(played).toHaveLength(10);
+    expect(played).toHaveLength(7);
     expect(played.filter((tid) => tid === 'team1')).toHaveLength(1);
     expect(state.round.pollMineWinnerTeamIds).toEqual(['team3']);
     // Being out is final: no paid revival
@@ -158,7 +157,7 @@ describe('Game 1: The Poll Mine (12 Doors / 4 Teams / Inflation Control)', () =>
     let res = applyPollMinePick(state, 'team1', 'A', 1100);
     expect(res.applied).toBe(true);
     state = res.nextState;
-    expect(state.teams.team1.coins).toBe(1200);
+    expect(state.teams.team1.coins).toBe(2200);
     expect(state.teams.team1.shields).toBe(4);
     expect(state.round.pollMineLastTurnOutcome?.isCorrect).toBe(true);
 
@@ -172,7 +171,7 @@ describe('Game 1: The Poll Mine (12 Doors / 4 Teams / Inflation Control)', () =>
     res = applyPollMinePick(state, 'team4', 'A', 2100);
     expect(res.applied).toBe(true);
     state = advancePollMineNextTurn(res.nextState, 2150);
-    expect(state.teams.team4.coins).toBe(1000);
+    expect(state.teams.team4.coins).toBe(2000);
     expect(state.teams.team4.shields).toBe(2);
     expect(state.round.pollMineLastTurnOutcome?.isCorrect).toBe(false);
 
@@ -180,7 +179,7 @@ describe('Game 1: The Poll Mine (12 Doors / 4 Teams / Inflation Control)', () =>
     res = applyPollMinePick(state, 'team3', 'C', 2200);
     expect(res.applied).toBe(true);
     state = res.nextState;
-    expect(state.teams.team3.coins).toBe(1200);
+    expect(state.teams.team3.coins).toBe(2200);
     expect(state.teams.team3.shields).toBe(4);
     expect(state.round.pollMineLastTurnOutcome?.isCorrect).toBe(true);
     expect(state.round.choices.find((c) => c.key === 'C')?.openedByTeamId).toBe('team3');
@@ -204,10 +203,10 @@ describe('Game 1: The Poll Mine (12 Doors / 4 Teams / Inflation Control)', () =>
     const summaryState = enterPollMineSummary(state);
     expect(summaryState.round.pollMineTurnPhase).toBe('GAME1_SUMMARY');
     // Every team lost -200 on the 7th trap
-    expect(state.teams.team1.coins).toBe(800);
-    expect(state.teams.team2.coins).toBe(800);
-    expect(state.teams.team3.coins).toBe(800);
-    expect(state.teams.team4.coins).toBe(800);
+    expect(state.teams.team1.coins).toBe(1800);
+    expect(state.teams.team2.coins).toBe(1800);
+    expect(state.teams.team3.coins).toBe(1800);
+    expect(state.teams.team4.coins).toBe(1800);
   });
 
   it('enforces mandatory -500 Coins -> +2 Torches revival on 0 Torches and allows negative coin balances', () => {
@@ -276,19 +275,19 @@ describe('Game 1: The Poll Mine (12 Doors / 4 Teams / Inflation Control)', () =>
     expect(syncBytes).toBeLessThan(3072);
   });
 
-  it('Q3 ends automatically after 3 full rounds (12 turns) via pollMinePendingQuestionEnd', () => {
+  it('Q3 ends automatically after 2 full rounds (8 turns) via pollMinePendingQuestionEnd', () => {
     let state = startQ3();
     // Give plenty of torches so nobody dies early
     (['team1', 'team2', 'team3', 'team4'] as const).forEach((tid) => {
       state.teams[tid].shields = 10;
       state.teams[tid].candles = 10;
     });
-    for (let t = 0; t < 12; t++) {
+    for (let t = 0; t < 8; t++) {
       const activeTid = state.round.snakeDraftOrder![state.round.snakeDraftIndex ?? 0];
       const pick = applyPollMinePick(state, activeTid, 'A', 2000 + t * 100);
       expect(pick.applied).toBe(true);
       state = pick.nextState;
-      if (t < 11) {
+      if (t < 7) {
         expect(state.round.pollMinePendingQuestionEnd).toBe(false);
         state = advancePollMineNextTurn(state, 2050 + t * 100);
       } else {
@@ -454,7 +453,7 @@ describe('Game 1: Host proxy pick', () => {
 
       const fixed = ensurePollMineTurnOrder(loaded);
       const r = fixed.round;
-      expect(r.snakeDraftOrder).toHaveLength(subRound === 'SUB3_POLARITY' ? 12 : 8);
+      expect(r.snakeDraftOrder).toHaveLength(8);
       const first = r.snakeDraftOrder![r.snakeDraftIndex!];
       expect(getPollMinePickBlockReason(r)).not.toBeNull();
 

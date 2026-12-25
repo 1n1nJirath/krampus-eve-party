@@ -3,7 +3,8 @@ import { RoundConfig, Team, TeamId } from '../types/game';
 import { getDisplayTeamLabel } from '../logic/adminFlowLogic';
 import { KRAMPUS_SPRITES } from '../utils/krampusSprites';
 import { getTeamCharSrc } from '../utils/teamCharacter';
-import { ELF_DOOR_TEXT } from '../logic/pollMine';
+import { DOOR_BET_REWARD, DOOR_CURSE_SECONDS, getCrackLight, getCurseTargets, getRollingRanks } from '../logic/doorPranks';
+import { ELF_DOOR_TEXT, isPollMineTargetRank } from '../logic/pollMine';
 import { soundFX } from '../utils/sound';
 import { DOOR_CREAK_MS, DOOR_KNOCKS_MS, useDoorKnock } from '../utils/useDoorKnock';
 import { DoorDefs, DoorFrame, DoorInside, DoorLeaf, DoorSvg, HallWall } from './display/doorArt';
@@ -25,6 +26,29 @@ const DUST = Array.from({ length: 22 }, (_, i) => ({
   scale: `${0.5 + ((i * 13) % 10) / 9}`,
   animationDelay: `${(i * 29) % 160}ms`,
 }));
+
+const ROLL_MS = 110;
+/** How long a knock holds the rolling rank still. */
+const HOLD_MS = 420;
+/** Jumps about instead of counting up, and still comes past every rank. */
+const getStride = (count: number) => (count % 5 === 0 ? 3 : 5);
+
+/** The rank rolls through those still shut, then between money and trap for every door, so it gives nothing away. */
+const RankRoll: React.FC<{ shut: number[]; border: number[]; beat: number }> = ({ shut, border, beat }) => {
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    setTick(0);
+    const timer = window.setInterval(() => setTick((n) => n + 1), ROLL_MS);
+    return () => window.clearInterval(timer);
+  }, [beat]);
+  const isHeld = beat > 0 && tick * ROLL_MS < HOLD_MS;
+  const rank = beat === 0 ? shut[(tick * getStride(shut.length)) % shut.length] : border[(isHeld ? beat : tick) % border.length];
+  return (
+    <div className={`dr-roll ${isHeld ? 'is-held' : ''}`}>
+      ที่ <b>{rank}</b>
+    </div>
+  );
+};
 
 interface PollMineDoorRevealOverlayProps {
   round: RoundConfig;
@@ -79,9 +103,18 @@ export const PollMineDoorRevealOverlay: React.FC<PollMineDoorRevealOverlayProps>
   // A wrong door in the last question closes again, and the rules promise its rank stays secret
   const rank = outcome.revealedRank || (isLastQuestion && !isCorrect ? 0 : door?.rank) || 0;
 
+  const isGood = (n: number) => isPollMineTargetRank(n, round.eightDoorsSubRound ?? 'SUB1_SURVIVAL');
+  const gangs = (ids: TeamId[]) => ids.map((tid) => getDisplayTeamLabel(teams[tid])).join(', ');
+  const betWinners = outcome.betWinners ?? [];
+  const curse = round.doorCurse?.by === outcome.teamId && !round.doorCurse.isRunning ? round.doorCurse : null;
+  const canCurse = getCurseTargets(round, outcome.teamId).length > 0;
+  const fine = `เสียไฟ ${-outcome.torchDelta} ดวง`;
+
   return (
     <div
-      className={`dr is-over dr-reveal ${isKnocking ? 'is-knocking' : isCorrect ? 'is-good' : 'is-trap'}`}
+      className={`dr is-over dr-reveal ${isKnocking ? 'is-knocking' : isCorrect ? 'is-good' : 'is-trap'} ${
+        getCrackLight(outcome) === 'SAFE' ? 'has-gold-light' : 'has-red-light'
+      }`}
     >
       <DoorDefs />
       <HallWall />
@@ -91,6 +124,7 @@ export const PollMineDoorRevealOverlay: React.FC<PollMineDoorRevealOverlayProps>
           <DoorSvg>
             <DoorInside look={isKnocking ? 'plain' : isCorrect ? 'good' : 'trap'} />
           </DoorSvg>
+          {isKnocking && beat === 4 && <div className="dr-crack" />}
           {isKnocking ? (
             <div className="dr-eyes">
               <i />
@@ -141,6 +175,10 @@ export const PollMineDoorRevealOverlay: React.FC<PollMineDoorRevealOverlayProps>
             {outcome.doorKey ? `เปิดประตู ${outcome.doorKey}` : 'ช้าไปแล้ว!'}
           </h2>
           {outcome.isTimeout && <p>มัวแต่คิด ข้าเปิดให้เองเลยละกัน~</p>}
+          {isKnocking && outcome.isDouble && <p className="dr-double">เดิมพัน 2 เท่า!</p>}
+          {isKnocking && !isLastQuestion && door && (
+            <RankRoll {...getRollingRanks(round, door.key, isGood)} beat={beat} />
+          )}
           {isKnocking && <p key={beat} className="dr-knock-line">{KNOCK_LINES[beat]}</p>}
           {doorOpen && (
             <div className="dr-verdict-paper">
@@ -155,7 +193,7 @@ export const PollMineDoorRevealOverlay: React.FC<PollMineDoorRevealOverlayProps>
                     : 'ผิดบาน! ข้าดับไฟ 1 ดวง แล้วปิดคืน~'
                   : isCorrect
                   ? `ชิ เจอจนได้! เอาไป ${outcome.coinDelta} ฿ กับไฟ 1 ดวง`
-                  : 'ติดกับข้าแล้ว~ เสียไฟ 1 ดวง'}
+                  : `ติดกับข้าแล้ว~ ${fine}`}
               </strong>
             </div>
           )}
@@ -164,6 +202,17 @@ export const PollMineDoorRevealOverlay: React.FC<PollMineDoorRevealOverlayProps>
           )}
           {doorOpen && outcome.elfHelp && <p>{ELF_DOOR_TEXT[outcome.elfHelp]}</p>}
           {doorOpen && outcome.revived && <p>ไฟหมดแล้ว! จ่ายข้า 500 ฿ แลกไฟ 2 ดวง</p>}
+          {doorOpen && betWinners.length > 0 && (
+            <p>
+              {gangs(betWinners)} ทายถูก รับแก๊งละ {DOOR_BET_REWARD} ฿
+            </p>
+          )}
+          {doorOpen && curse && (
+            <p key="curse" className="dr-curse">
+              {teamLabel} สาป {gangs([curse.target])}! ตาหน้าเหลือ {DOOR_CURSE_SECONDS} วิ~
+            </p>
+          )}
+          {doorOpen && !curse && canCurse && <p className="is-bad">แค้นใครดี... {teamLabel} สาปได้ 1 แก๊ง</p>}
           {doorOpen && outcome.allTrapsTriggered && (
             <p className="is-bad">โดนกับดักครบ 7 บาน! ข้าริบแก๊งละ 200 ฿</p>
           )}

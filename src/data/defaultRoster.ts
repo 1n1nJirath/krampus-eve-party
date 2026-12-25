@@ -146,25 +146,3 @@ export function getTeamSortableMembers(
 
   return rawNames.filter((n) => n && n.trim() !== subGmName);
 }
-
-/**
- * Returns 12 member names for Game 3 sorting assignments:
- * - team1, team3, team4: their 12 playable members (strictly excluding Sub-GMs ออมสิน/ไอ๊/โต้)
- * - team2: its 11 playable members + 12th slot padded with team2's Sub-GM (เรน)
- */
-export function getTeam12SortingMembers(
-  teamId: TeamId,
-  teamOrRoster?: Partial<Team> | string[] | TeamMember[]
-): string[] {
-  const playable = getTeamSortableMembers(teamId, teamOrRoster);
-  if (playable.length >= 12) {
-    return playable.slice(0, 12);
-  }
-  if (teamId === 'team2' && playable.length === 11) {
-    const subGmName =
-      (!Array.isArray(teamOrRoster) && teamOrRoster?.subGm?.name) ||
-      DEFAULT_TEAM_SUB_GMS_RAW.team2.name;
-    return [...playable, subGmName];
-  }
-  return playable;
-}

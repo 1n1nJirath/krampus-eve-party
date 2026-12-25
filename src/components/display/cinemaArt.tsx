@@ -1,16 +1,9 @@
 import React from 'react';
-import type { RoundConfig, Team, TeamId } from '../../types/game';
+import type { Team, TeamId } from '../../types/game';
 import { TEAM_ORDER } from '../../data/initialData';
 import { getDisplayTeamLabel } from '../../logic/adminFlowLogic';
 import { getTeamCharSrc } from '../../utils/teamCharacter';
 import '../../styles/cinemaDisplay.css';
-
-/** Which of the three reels of a part is on, from the preset id (tj-1 to tj-9). */
-export function getReelNumber(round: RoundConfig): number {
-  const match = String(round.presetId || round.id || '').match(/(\d+)/);
-  const parsed = match ? parseInt(match[1], 10) : 1;
-  return ((Math.max(1, parsed) - 1) % 3) + 1;
-}
 
 export function describeMoney(delta: number): string {
   if (delta > 0) return `ได้มา ${delta.toLocaleString()} ฿`;

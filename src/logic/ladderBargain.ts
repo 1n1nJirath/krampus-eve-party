@@ -106,6 +106,15 @@ export function getBargainDeadline(round: RoundConfig): number | null {
   return round.status === 'ACTIVE' && round.isTimerRunning ? round.timerEndAt ?? null : null;
 }
 
+/** The clock was stopped while somebody still had to decide, and Krampus isn't choosing for them already. */
+export const isBargainOutOfTime = ({ gameStage, lastMan, status, autoPick }: RoundConfig): boolean =>
+  gameStage === 'TRIVIA_MURDER' &&
+  lastMan?.phase === 'PART1_BARGAIN' &&
+  Boolean(lastMan.bargain) &&
+  lastMan.bargain?.step !== 'DONE' &&
+  status === 'LOCKED' &&
+  !autoPick;
+
 /**
  * Ends the current step with what there is. Whoever has not decided refuses, begs for nothing or gives nothing,
  * and Krampus chooses the friend that has to be dragged along. Mutates `next`.

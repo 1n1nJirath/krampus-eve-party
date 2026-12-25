@@ -4,8 +4,13 @@ import { getNextPlace, JOURNEY_STAGES, type Journey, PLACES } from '../../logic/
 import { JourneyMap } from '../display/JourneyMap';
 
 /** The big screen's map on a phone, closer to the gangs, with the same ride at the same time. */
-export const JourneyPhone: React.FC<{ clearedStages: GameStage[]; journey: Journey | null }> = ({
+export const JourneyPhone: React.FC<{
+  clearedStages: GameStage[];
+  mapStop?: number;
+  journey: Journey | null;
+}> = ({
   clearedStages,
+  mapStop,
   journey,
 }) => {
   const next = getNextPlace(clearedStages);
@@ -13,7 +18,7 @@ export const JourneyPhone: React.FC<{ clearedStages: GameStage[]; journey: Journ
   return (
     <div className="flex-1 flex flex-col gap-4 text-center my-2">
       <div className="jm-phone">
-        <JourneyMap clearedStages={clearedStages} journey={journey} />
+        <JourneyMap clearedStages={clearedStages} mapStop={mapStop} journey={journey} />
       </div>
       <div className="kp-board kp-ink p-4">
         <p className="text-sm font-bold kp-dim">

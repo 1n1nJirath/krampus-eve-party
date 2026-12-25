@@ -2,9 +2,11 @@ import React, { useState } from 'react';
 import type { LastManStandingState, Team, TeamId } from '../../types/game';
 import { getDisplayTeamLabel } from '../../logic/adminFlowLogic';
 import { getAccused, type DareVote } from '../../logic/dareShow';
+import { sumDareGifts } from '../../logic/dareGifts';
 import { ELF_BLOCKED_HEART_TEXT } from '../../logic/elfAuction';
 import { getTeamCharSrc } from '../../utils/teamCharacter';
 import { SafeActionButton } from '../SafeActionButton';
+import { GiveMoneyForm } from './GiveMoneyForm';
 import { BallotEnvelope } from '../display/dareArt';
 import { WheelFace, WheelFrame, WheelFront, WHEEL } from '../display/dareWheelArt';
 import {
@@ -42,6 +44,7 @@ interface DareVotePhoneProps {
   isLocked: boolean;
   isTimeUp: boolean;
   onVote: (vote: DareVote) => void;
+  onGive: (to: TeamId, amount: number) => void;
 }
 
 /** Every phone during the execution vote of game 4: the voters, the accused and the result. */
@@ -54,6 +57,7 @@ export const DareVotePhone: React.FC<DareVotePhoneProps> = ({
   isLocked,
   isTimeUp,
   onVote,
+  onGive,
 }) => {
   const [draft, setDraft] = useState<DareVote | null>(null);
   const accused = getAccused(lms, activeTeams);
@@ -61,6 +65,14 @@ export const DareVotePhone: React.FC<DareVotePhoneProps> = ({
   const isRevealed = lms.phase === 'PART1_MINIGAME_REVEAL';
   const names = accused.map((tid) => getDisplayTeamLabel(teams[tid])).join(' กับ ') || 'เพื่อน';
   const myVote = lms.dareVotes?.[teamId];
+  const gifts = sumDareGifts(lms.dareGifts);
+  const received = gifts
+    .filter((g) => g.to === teamId)
+    .map((g) => (
+      <p key={g.from} className="kp-inset kp-good kp-got">
+        {getDisplayTeamLabel(teams[g.from])} โอนให้พวกเจ้า {g.amount.toLocaleString()} ฿
+      </p>
+    ));
 
   /** The same gallows as on the big screen, up close. */
   const scene = (fate: Fate = null, tease = 0) => {
@@ -148,7 +160,6 @@ export const DareVotePhone: React.FC<DareVotePhoneProps> = ({
       <div className="kp-board kp-trial text-center">
         {scene()}
         <h3 className="kp-hl">ชีวิตเจ้าอยู่ในมือเพื่อนแล้ว</h3>
-        <p>ยิ้มหวาน ๆ อ้อนเพื่อนไว้สิ เผื่อเขาใจอ่อน~</p>
         <div className="kp-envelopes">
           {Array.from({ length: Math.max(voterCount, voted) }, (_, i) => (
             <BallotEnvelope key={i} className={i < voted ? '' : 'is-missing'} />
@@ -157,6 +168,20 @@ export const DareVotePhone: React.FC<DareVotePhoneProps> = ({
         <p className="kp-dim">
           {voted === 0 ? 'ยังไม่มีใครส่งซองมาเลย' : `ส่งซองมาแล้ว ${voted} จาก ${voterCount} แก๊ง`}
         </p>
+        <GiveMoneyForm
+          teams={teams}
+          teamId={teamId}
+          takers={activeTeams.filter((tid) => tid !== teamId)}
+          isOff={isLocked || isTimeUp}
+          onGive={onGive}
+        />
+        {gifts
+          .filter((g) => g.from === teamId)
+          .map((g) => (
+            <p key={g.to} className="kp-dim">
+              ให้ {getDisplayTeamLabel(teams[g.to])} ไปแล้ว {g.amount.toLocaleString()} ฿
+            </p>
+          ))}
       </div>
     );
   }
@@ -170,6 +195,7 @@ export const DareVotePhone: React.FC<DareVotePhoneProps> = ({
           <BallotEnvelope className="kp-sealed" />
         </div>
         <h3>ปิดผนึกซองแล้ว</h3>
+        {received}
         <p className={`kp-inset kp-myvote ${mine.className}`}>
           <ChoiceIcon vote={myVote} /> เจ้าเลือก{mine.name}
         </p>
@@ -183,6 +209,7 @@ export const DareVotePhone: React.FC<DareVotePhoneProps> = ({
     <div className="kp-board kp-trial text-center">
       {scene(null, draft === 'EXECUTE' ? 6 : draft === 'SPARE' ? -4 : 0)}
       <h3>จะเอายังไงกับ {names} ดี~</h3>
+      {received}
       <div className="kp-fates">
         <div
           className="ex-beam"

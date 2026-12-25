@@ -1,3 +1,4 @@
+import { DARE_GIFT_RULE } from '../logic/dareGifts';
 import { ROOM4, ROOM4_MINIGAME, STAIRS, STAIRS_TAUNT } from '../logic/stageNames';
 import React, { useEffect, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
@@ -108,8 +109,8 @@ export const GAME4_RULE_SLIDES: Game4RuleSlideSpec[] = [
     krampusQuote: 'จะไว้ชีวิต หรือจะประหารดี~',
     bullets: [
       'แก๊งที่รอดกับวิญญาณ โหวตในมือถือว่าจะไว้ชีวิต หรือจะประหาร',
-      'ฝั่งไหนเสียงมากกว่า ก็เอาตามนั้น',
-      'ถ้าเสียงเท่ากัน ข้าหมุนวงล้อตัดสินให้เอง~',
+      'ฝั่งไหนเสียงมากกว่า ก็เอาตามนั้น เสียงเท่ากัน ข้าหมุนวงล้อเอง~',
+      DARE_GIFT_RULE,
     ],
     bottomStrip: [
       { label: 'ได้ไว้ชีวิต', value: 'ได้ 150 ฿', tone: 'emerald' },
@@ -120,18 +121,18 @@ export const GAME4_RULE_SLIDES: Game4RuleSlideSpec[] = [
     id: 'PART2_STAIRCASE',
     breadcrumb: STAIRS_TAUNT,
     title: STAIRS,
-    subtitle: 'เงินทุก 500 ฿ แลกได้ 1 ขั้น ไม่เกิน 5 ขั้น~',
+    subtitle: 'เงินทุก 1,000 ฿ แลกได้ 1 ขั้น ไม่เกิน 5 ขั้น~',
     krampusQuote: 'ข้าจะไล่ตามไปทุกขั้นเลย~',
     bullets: [
       'ข้อไหนจริง แตะเลือก ข้อไหนไม่จริง ปล่อยไว้\nตัดสินถูกข้อละ 1 ขั้น',
-      'ข้าไล่พังบันไดขึ้นไปทุกข้อ\nใครโดนข้าไล่ทัน กลายเป็นวิญญาณ',
-      'วิญญาณยังปีนต่อได้ เจอแก๊งที่รอดบนขั้นเดียวกันเมื่อไหร่ ได้สิงร่างทันที',
+      'ข้าไล่พังบันไดขึ้นไปทุกข้อ ใครโดนข้าไล่ทัน กลายเป็นวิญญาณ\nเจอแก๊งที่รอดบนขั้นเดียวกันเมื่อไหร่ ได้สิงร่างทันที',
+      'จะเดินหรือวิ่ง ดึงขากัน หลอกกัน หรือยัดเงินข้า ก็ได้ทั้งนั้น~',
     ],
     bottomStrip: [
       { label: 'ถูกข้อละ', value: 'ขึ้น 1 ขั้น', tone: 'emerald' },
       { label: 'ไม่กดตอบ', value: 'ถอย 1 ขั้น', tone: 'crimson' },
       { label: 'ข้าไล่ขึ้นข้อละ', value: '1.5 ถึง 2 ขั้น', tone: 'crimson' },
-      { label: 'ถึงขั้น 25 ก่อน', value: 'ชนะ!', tone: 'gold' },
+      { label: 'ถึงขั้น 25', value: 'นั่งให้รอดอีก 1 ข้อ', tone: 'gold' },
     ],
   },
 ];

@@ -1,3 +1,5 @@
+import { giveDareMoney } from './dareGifts';
+import { GREED_TAX_FREE_COINS } from './money';
 import { STAIRS_LABEL } from './stageNames';
 import {
   BLACK_MARKET_ITEMS,
@@ -235,6 +237,8 @@ export function applyLmsMinigameAction(
     gap?: number;
     modifier?: 1 | -1;
     prediction?: 'ALL_SPLIT' | 'MIXED' | 'ALL_STEAL';
+    toTeamId?: TeamId;
+    amount?: number;
     force?: boolean;
   },
   now: number = Date.now()
@@ -279,6 +283,8 @@ export function applyLmsMinigameAction(
     if (lms.dareTieBreakerActive) return false;
     if (!force && lms.dareVotes?.[teamId] !== undefined) return false;
     lms.dareVotes = { ...(lms.dareVotes || {}), [teamId]: payload.vote };
+  } else if (payload.subType === 'DARE_GIFT') {
+    return giveDareMoney(next, teamId, payload.toTeamId, payload.amount);
   } else if (payload.subType === 'DARE_TIE_SPIN') {
     const outcome = payload.result || (Math.random() < 0.5 ? 'SURVIVE' : 'EXECUTE');
     lms.dareTieBreakResults = {
@@ -471,11 +477,10 @@ export function applyLmsPart1TriviaReveal(next: KrampusGameState, now: number): 
   return true;
 }
 
-/** Part 1 round after which Krampus taxes the rich, and the money he leaves alone. */
-export const GREED_TAX_AFTER_ROUND = 2;
-export const GREED_TAX_FREE_COINS = 1000;
+/** Part 1 round after which Krampus taxes the rich: the last one, before money buys steps. */
+export const GREED_TAX_AFTER_ROUND = 5;
 
-/** Takes half of what each team holds above 1,000 ฿, or a quarter with Elf Omsin. */
+/** Takes half of what each team holds above 2,000 ฿, or a quarter with Elf Omsin. */
 export function applyLmsGreedTax(next: KrampusGameState, now: number): boolean {
   const lms = next.round.lastMan;
   if (!lms) return false;
@@ -494,7 +499,7 @@ export function applyLmsGreedTax(next: KrampusGameState, now: number): boolean {
   lms.greedTaxReport = report;
   lms.phase = 'PART1_GREED_TAX';
   next.round.title = 'ภาษีคนงก';
-  next.round.questionText = 'ใครมีเงินเกิน 1,000 ฿ ส่วนที่เกิน ข้าขอครึ่งนึงนะ~';
+  next.round.questionText = 'ใครมีเงินเกิน 2,000 ฿ ส่วนที่เกิน ข้าขอครึ่งนึงนะ~';
   next.round.subtitle = '';
   pushLmsFeed(
     next,
@@ -502,7 +507,7 @@ export function applyLmsGreedTax(next: KrampusGameState, now: number): boolean {
     '💸',
     report.length > 0
       ? `Krampus เก็บภาษีคนงก! ${report.map((r) => `${next.teams[r.teamId].name} -${r.lost} ฿`).join(', ')}`
-      : 'ไม่มีแก๊งไหนถือเงินเกิน 1,000 ฿ — รอดภาษีคนงกทั้งหมด!'
+      : 'ไม่มีแก๊งไหนถือเงินเกิน 2,000 ฿ — รอดภาษีคนงกทั้งหมด!'
   );
   return true;
 }

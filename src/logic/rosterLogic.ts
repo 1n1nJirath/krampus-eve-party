@@ -1,33 +1,51 @@
 import { Team, TeamId, TeamMember } from '../types/game';
-import { findMemberYear, toDepartmentName } from './memberRules';
+import { findMemberYear, MEMBER_YEARS, toDepartmentName } from './memberRules';
 
 export type WireTeamMember = [string, string, string]; // [name, dept, year]
 
+const YEAR_ORDER: readonly string[] = MEMBER_YEARS;
+const yearRank = ({ year }: Pick<TeamMember, 'year'>) => {
+  const rank = YEAR_ORDER.indexOf(year);
+  return rank < 0 ? YEAR_ORDER.length : rank;
+};
+
+/** Years 1 to 4, then graduates, then unknown; ก to ฮ within a year, by first consonant. */
+export function sortMembers(members: TeamMember[]): TeamMember[] {
+  return [...members].sort(
+    (a, b) => yearRank(a) - yearRank(b) || a.name.localeCompare(b.name, 'th')
+  );
+}
+
+/** A gang's members in the order every screen lists them. */
 export function normalizeTeamMembers(
   team: Pick<Team, 'id' | 'members' | 'roster'>,
   fallbackRoster?: string[]
 ): TeamMember[] {
   if (Array.isArray(team.members) && team.members.length > 0) {
-    return team.members.map((m, idx) => ({
-      id: m.id || `${team.id}-m-${idx + 1}`,
-      name: String(m.name || '').trim(),
-      dept: String(m.dept || '').trim(),
-      year: String(m.year || '').trim(),
-    }));
+    return sortMembers(
+      team.members.map((m, idx) => ({
+        id: m.id || `${team.id}-m-${idx + 1}`,
+        name: String(m.name || '').trim(),
+        dept: String(m.dept || '').trim(),
+        year: String(m.year || '').trim(),
+      }))
+    );
   }
   const names =
     Array.isArray(team.roster) && team.roster.length > 0
       ? team.roster
       : fallbackRoster || [];
-  return names
-    .map((n) => String(n || '').trim())
-    .filter(Boolean)
-    .map((name, idx) => ({
-      id: `${team.id}-m-${idx + 1}`,
-      name,
-      dept: '',
-      year: '',
-    }));
+  return sortMembers(
+    names
+      .map((n) => String(n || '').trim())
+      .filter(Boolean)
+      .map((name, idx) => ({
+        id: `${team.id}-m-${idx + 1}`,
+        name,
+        dept: '',
+        year: '',
+      }))
+  );
 }
 
 export function compactMembersForWire(

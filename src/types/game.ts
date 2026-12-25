@@ -260,6 +260,8 @@ export interface Part2RevealBreakdownEntry {
   stepsClimbed: number;
   /** One character for each statement it saw: 1 if it judged it right, else 0. Missing if it didn't answer. */
   hits?: string;
+  /** It ran for double or nothing. */
+  isRun?: boolean;
   prevStep?: number;
   wasGhostBefore?: boolean;
 }
@@ -302,6 +304,59 @@ export interface LastManKillFeedEntry {
   message: string;
 }
 
+/** What happened to a gang that stopped on a mystery step. */
+export interface StairsMystery {
+  teamId: TeamId;
+  step: number;
+  effect: 'UP' | 'DOWN' | 'SWAP';
+  to: number;
+  withTeamId?: TeamId;
+}
+
+/** What the show after an answer has to know beyond where everybody ends up. */
+export interface StairsShowExtras {
+  krampusFrom: number;
+  /** The statement that is called true before Krampus owns up. */
+  flip?: number;
+  /** The statement during whose climb the lights go out. */
+  dark?: number;
+  isTired?: boolean;
+  mysteries?: StairsMystery[];
+  /** Who sat on the throne before the question, and who threw it off. */
+  throneBefore?: TeamId;
+  kickedBy?: TeamId[];
+  bribes?: Partial<Record<TeamId, number>>;
+  /** The gang that paid the most. null: several did. */
+  briber?: TeamId | null;
+  /** Krampus had the briber and let it go. */
+  isBriberSpared?: boolean;
+}
+
+/** Pranks on the stairs to the throne. */
+export interface StairsPranks {
+  /** Gangs that run in the coming question. */
+  runs: TeamId[];
+  runsUsed: Partial<Record<TeamId, number>>;
+  bribes: Partial<Record<TeamId, number>>;
+  haunts: Array<{ by: TeamId; target: TeamId; endsAt: number }>;
+  /** Gangs with every statement right, who may each pull another one down. */
+  pullers: TeamId[];
+  pulls: Array<{ by: TeamId; target: TeamId }>;
+  pullEndsAt: number | null;
+  /** The gang on the throne, which has to stay there for one more question. */
+  throne: TeamId | null;
+  hasFlipped: boolean;
+  hasDarkened: boolean;
+  show: StairsShowExtras | null;
+}
+
+export interface DareGift {
+  id: number;
+  from: TeamId;
+  to: TeamId;
+  amount: number;
+}
+
 export interface LastManStandingState {
   phase: LastManPhase;
   part1Round: number; // 1..4
@@ -325,6 +380,8 @@ export interface LastManStandingState {
   chalicePicks: Partial<Record<TeamId, number>>;
   splitStealPicks: Partial<Record<TeamId, 'SPLIT' | 'STEAL'>>;
   dareVotes: Partial<Record<TeamId, 'SPARE' | 'EXECUTE'>>;
+  /** Money that a gang under the blade handed to others while they vote, oldest first. */
+  dareGifts?: DareGift[];
   krampusDiceRoll: number | null;
   teamDiceRolls: Partial<Record<TeamId, number>>;
   greedTaxReport: Array<{
@@ -373,6 +430,7 @@ export interface LastManStandingState {
   part2HiddenStatementByTeam?: Partial<Record<TeamId, 0 | 1 | 2>>;
   part2PossessionPairs?: Array<{ ghostTeamId: TeamId; humanTeamId: TeamId; atStep: number }>;
   part2CollapsedCaughtTeams?: TeamId[];
+  stairs?: StairsPranks;
 }
 
 export interface ToyFactoryItem {
@@ -437,6 +495,8 @@ export interface ToyFactoryState {
   /** Authoritative Sorting phase duration (defaults to 120s — never inherits 20s from box select) */
   sortingDurationSec?: number;
   assignments: ToyFactoryAssignment[];
+  /** Elves the GM sent to hold cards for a gang of fewer than 12; unset: the gang's own elf */
+  elfHelpers?: Partial<Record<TeamId, string>>;
   /** Saboteur teams that have used their 1-per-round Clock Blackout charge */
   blackoutUsedByTeams: TeamId[];
   /** Authoritative epoch ms when the 20s visual Clock Blackout ends */
@@ -472,7 +532,7 @@ export interface Team {
   motto: string;
   color: string;             // hex or tailwind accent identifier
   icon: string;              // emoji/symbol
-  coins: number;             // Holy Coins / Elf Gold (starts at 1,000)
+  coins: number;             // Holy Coins / Elf Gold (starts at 2,000)
   shields: number;           // เกราะเด็กดี (Nice Shields, starts at 3, 0 = Naughty List)
   candles: number;           // Legacy alias kept in sync with shields
   isInKillingFloor: boolean; // Trivia Murder Party penalty state
@@ -483,7 +543,7 @@ export interface Team {
   toyFactoryCurse?: boolean; // Curse from Game 3: -1 heart in Game 4
   elf?: ElfId;               // Sub-GM won in the auction before the castle
   elfUsedIn?: ElfGame[];     // Games in which the elf already gave its one-time help
-  noAnswers?: number;        // Questions of game 2 left without an answer so far; each one costs more
+  noAnswers?: number;        // Times the gang left something blank in this game; each one costs more
 }
 
 /** The four Sub-GMs that teams bid for: ไอ๊, ออมสิน, เรน, โต้. */
@@ -494,6 +554,25 @@ export interface ElfSale {
   price: number;
   /** BID: won it. ELF_PICK: nobody bid, so the elf chose. LAST: the only team left. */
   how: 'BID' | 'ELF_PICK' | 'LAST';
+}
+
+/** Krampus counts the gangs' money after the auction; each announcement is called, then paid. */
+export type OpeningMoneyStep =
+  | 'START'
+  | 'BRIGHT_CALL'
+  | 'BRIGHT_PAID'
+  | 'BARE_CALL'
+  | 'BARE_PAID'
+  | 'LONE';
+
+export interface OpeningMoney {
+  step: OpeningMoneyStep;
+  /** Children in red or green, counted by the GM */
+  bright: Record<TeamId, number>;
+  /** Children with nothing on their head, counted by the GM */
+  bare: Record<TeamId, number>;
+  /** Names of the campers who came alone from their department */
+  lone: Partial<Record<TeamId, string[]>>;
 }
 
 export interface ElfAuctionState {
@@ -508,6 +587,8 @@ export interface ElfAuctionState {
   /** End of the 5-second call, or null while the Host has not started it. */
   countdownEndsAt: number | null;
   sales: Partial<Record<ElfId, ElfSale>>;
+  /** Set once the auction is over and the money page is up. */
+  opening?: OpeningMoney;
 }
 
 export interface ChoiceOption {
@@ -520,6 +601,21 @@ export interface ChoiceOption {
   isTrap?: boolean;    // Whether choosing this triggers Krampus penalty
   isOpened?: boolean;  // For The Doors of Doom: whether this door is revealed on the persistent board
   openedByTeamId?: TeamId; // Which team opened this door in Game 1 (1.1, 1.2, 1.3)
+}
+
+/** Time is up and Krampus chooses for these gangs. */
+export interface AutoPick {
+  kind: 'DOOR' | 'BOX' | 'CUP' | 'ROPE' | 'FRIEND';
+  /** A door letter, the number of a box, cup or rope, or the gang to drag along */
+  picks: Partial<Record<TeamId, string>>;
+  /** What the silence costs the gang */
+  fine?: number;
+  /** The time-up smash is over, and the page that tells the choice shows */
+  showAt: number;
+  /** The choice counts, and the game goes on */
+  applyAt: number;
+  /** The GM asked for the result of the minigame, so it follows right away */
+  reveals?: boolean;
 }
 
 export interface RoundConfig {
@@ -546,7 +642,26 @@ export interface RoundConfig {
     rank: number;
     isSafe: boolean;
     applied?: boolean;
+    /** The gang went for double or nothing */
+    isDouble?: boolean;
+    /** Wait mode: what the others bet, paid when the door opens */
+    bets?: Partial<Record<TeamId, DoorBet>>;
+    /** What the door gave or took, to undo it */
+    coins?: number;
+    torches?: number;
+    betWinners?: TeamId[];
   }>;
+  /** Game 1: what the waiting gangs bet on the door of this turn */
+  doorBets?: Partial<Record<TeamId, DoorBet>>;
+  autoPick?: AutoPick | null;
+  /** Game 1: gangs that have had their double or nothing */
+  doorDoublesUsed?: TeamId[];
+  /** Game 1: `target` has only 10 seconds for its next turn; `isRunning` during that turn */
+  doorCurse?: { by: TeamId; target: TeamId; isRunning?: boolean } | null;
+  /** Game 1: the door that Krampus whispers about this turn, true or not */
+  doorWhisper?: string | null;
+  /** Game 1: colours in which the light behind a door has already lied */
+  doorFalseLights?: DoorBet[];
   /** Game 1: Controls whether picked doors open immediately ('instant') or stay closed until Host clicks Reveal All ('after_all') */
   doorRevealMode?: DoorRevealMode;
   cowardFreePick?: boolean;               // true เมื่อประมูล 0 ฿ (Coward's Tax): เปิดฟรีแต่ไม่ได้เงินรางวัล
@@ -594,6 +709,11 @@ export interface RoundConfig {
     /** The elf that stepped in on this turn */
     elfHelp?: ElfId;
     isTimeout?: boolean;
+    isDouble?: boolean;
+    /** The light in the crack has the wrong colour */
+    isFalseLight?: boolean;
+    /** Gangs that bet right on this door */
+    betWinners?: TeamId[];
     timestamp: number;
   } | null;
 
@@ -614,6 +734,8 @@ export interface RoundConfig {
   nearMiss?: number;
   /** 2.1 and 2.2: past that, every this many units cost one more step. Default 1. */
   lossEvery?: number;
+  /** Id of the round whose answer the GM wants without the joke on the big screen */
+  cinemaSkipId?: string | null;
   chronoSubRound?: ChronoSubRound;
   chronoPhase?: Chrono22Phase;
   chronoTrapsPlaced?: Partial<Record<TeamId, Partial<Record<TeamId, number>>>>;
@@ -706,6 +828,8 @@ export interface RoundConfig {
   /** The page with every team's elf power for this game is up */
   elfIntro?: boolean;
   /** What an elf whispers to its own team; `removedKey` is a choice it crossed out */
+  /** When the big screen began to tell the result that is on it now. */
+  showStart?: { key: string; at: number } | null;
   elfHint?: { teamId: TeamId; text: string; removedKey?: string } | null;
   yearPenaltyPerDiff: number; // Coins lost per 1 year off (e.g. 50 or 150)
   yearFastestBonus: number;   // Bonus coins for closest/fastest
@@ -764,6 +888,12 @@ export interface CoinTransaction {
   reason: string;
   prevBalances: Record<TeamId, number>;
   prevShields?: Record<TeamId, number>;
+}
+
+/** A YouTube video and the second it starts at. */
+export interface MusicVideo {
+  id: string;
+  start: number;
 }
 
 export interface QuestionPreset {
@@ -869,9 +999,15 @@ export interface KrampusGameState {
   imageOverlayUrl?: string | null;
   /** Optional title/caption for the full-screen image overlay on /display */
   imageOverlayCaption?: string | null;
+  /** The GM's own music for the question that is up, instead of the game's */
+  musicVideo?: MusicVideo | null;
   /** Ephemeral soundboard cue triggered by Host from /admin so /display plays it once */
   soundboardCue?: SoundboardCue | null;
   krampusAlertMessage: string | null;
+  /** What the GM gave or took by hand just now, for a small animation on every screen */
+  gmNote?: GmNote | null;
+  /** The stop on Krampus's map that the gangs were at last, whether its game was finished or not */
+  mapStop?: number;
   teams: Record<TeamId, Team>;
   /** Elf auction before the castle; its sales decide what each team starts Game 1 with. */
   elfAuction?: ElfAuctionState | null;
@@ -903,7 +1039,7 @@ export type GamePhase = 'LOBBY' | 'GAME1_DOORS' | 'GAME2_CHRONO';
 export interface TeamState {
   id: string;
   name: string;
-  coins: number;        // Starts at 1,000 Holy Coins (฿)
+  coins: number;        // Starts at 2,000 Holy Coins (฿)
   shields: number;      // Starts at 3 Nice Shields (🛡️)
   hearts: number;       // Starts at 4 Hearts (❤️)
   isRegistered: boolean;
@@ -922,9 +1058,28 @@ export interface GameState {
 // Host-Authoritative Realtime Sync Protocol
 // ==========================================
 
+/** What a door turns out to be, as bet on in game 1. */
+export type DoorBet = 'SAFE' | 'TRAP';
+
+/** What the GM can give and take by hand. */
+export type GmThing = 'MONEY' | 'TORCH' | 'TRAP' | 'SHIELD' | 'HEART' | 'STEP';
+export interface GmChange {
+  teamId: TeamId;
+  thing: GmThing;
+  delta: number;
+}
+export interface GmNote {
+  at: number;
+  changes: GmChange[];
+}
+
 export type ClientRole = 'HOST' | 'DISPLAY' | 'PLAYER' | 'HOME';
 
 export type PlayerActionType =
+  | 'STAIRS_RUN'
+  | 'STAIRS_BRIBE'
+  | 'STAIRS_HAUNT'
+  | 'STAIRS_PULL'
   | 'REGISTER_TEAM'
   | 'SUBMIT_ANSWER'
   | 'CLEAR_TEAM_SUBMISSION'
@@ -932,6 +1087,8 @@ export type PlayerActionType =
   | 'BAILOUT_SHIELD'
   | 'SNAKE_PICK'
   | 'POLL_MINE_PICK'
+  | 'DOOR_BET'
+  | 'DOOR_CURSE'
   | 'SPIN_WHEEL'
   | 'SETTLE_WHEEL_SPIN'
   | 'PLACE_CHRONO_TRAPS'

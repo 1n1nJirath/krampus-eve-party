@@ -193,11 +193,11 @@ describe('Suite 8: Host-Authoritative Realtime Sync & Monotonic Versioning', () 
     };
     const snake1 = applyPlayerAction(snakeState, snakeEvent, 102_000);
     expect(snake1.status).toBe('APPLIED');
-    expect(snake1.nextState.teams.team1.coins).toBe(1300);
+    expect(snake1.nextState.teams.team1.coins).toBe(2300);
 
     const snakeRetry = applyPlayerAction(snake1.nextState, snakeEvent, 104_000);
     expect(snakeRetry.status).toBe('DUPLICATE');
-    expect(snakeRetry.nextState.teams.team1.coins).toBe(1300);
+    expect(snakeRetry.nextState.teams.team1.coins).toBe(2300);
   });
 
   it('sequential Host reduction of 4 simultaneous team submissions preserves all 4 answers without overwrites', () => {

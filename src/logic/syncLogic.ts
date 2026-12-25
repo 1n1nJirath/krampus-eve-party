@@ -62,7 +62,9 @@ import {
   applyLmsUseJetpack,
 } from './lastManLogic';
 import { getRopeOwner, packAmidakuji, unpackAmidakuji } from './amidakuji';
+import { castDoorCurse, placeDoorBet } from './doorPranks';
 import { knockMansionDoor } from './mansionDoor';
+import { hauntOnStairs, pullOnStairs, setStairsBribe, setStairsRun } from './stairsPranks';
 import {
   applyToyDatasetSelection,
   applyToyFactoryBlackout,
@@ -82,6 +84,12 @@ const ROUND_SCOPED_ACTIONS = new Set<PlayerActionEvent['type']>([
   'TOY_SABOTEUR_SORT',
   'BUY_EXTRA_TIME',
   'KNOCK_MANSION_DOOR',
+  'DOOR_BET',
+  'DOOR_CURSE',
+  'STAIRS_RUN',
+  'STAIRS_BRIBE',
+  'STAIRS_HAUNT',
+  'STAIRS_PULL',
 ]);
 
 /** Single canonical urgency threshold (seconds) shared by red urgency borders & countdown warning ticks. */
@@ -518,12 +526,22 @@ export function applyPlayerAction(
         payload.doorKey === null || payload.doorKey === undefined
           ? null
           : String(payload.doorKey);
-      const res = applyPollMinePick(next, teamId, doorKey, hostNow);
+      const res = applyPollMinePick(next, teamId, doorKey, hostNow, payload.isDouble === true);
       ok = res.applied;
       if (res.applied) {
         next.teams = res.nextState.teams;
         next.round = res.nextState.round;
       }
+      break;
+    }
+
+    case 'DOOR_BET': {
+      ok = placeDoorBet(next.round, teamId, payload.bet);
+      break;
+    }
+
+    case 'DOOR_CURSE': {
+      ok = castDoorCurse(next.round, teamId, payload.target);
       break;
     }
 
@@ -593,7 +611,7 @@ export function applyPlayerAction(
       const ordered = Array.isArray(payload.orderedItemIds)
         ? payload.orderedItemIds.map(String)
         : [];
-      ok = applyToyFactorySaboteurSort(next, teamId, ordered, hostNow);
+      ok = applyToyFactorySaboteurSort(next, teamId, ordered, hostNow, Boolean(payload.force));
       break;
     }
 
@@ -647,6 +665,20 @@ export function applyPlayerAction(
 
     case 'LMS_USE_JETPACK': {
       ok = applyLmsUseJetpack(next, teamId, hostNow);
+      break;
+    }
+
+    case 'STAIRS_RUN':
+    case 'STAIRS_BRIBE':
+    case 'STAIRS_HAUNT':
+    case 'STAIRS_PULL': {
+      const lms = next.round.lastMan;
+      if (!lms) ok = false;
+      else if (type === 'STAIRS_RUN') ok = setStairsRun(lms, teamId, payload.isRunning);
+      else if (type === 'STAIRS_BRIBE') {
+        ok = setStairsBribe(lms, teamId, next.teams[teamId].coins, payload.amount);
+      } else if (type === 'STAIRS_HAUNT') ok = hauntOnStairs(next, teamId, payload.target, hostNow);
+      else ok = pullOnStairs(lms, getActiveTeamIds(next.teams), teamId, payload.target, hostNow);
       break;
     }
 
@@ -1010,6 +1042,7 @@ export function stripStaticDataForSync(state: KrampusGameState): CompactSyncStat
             ...(lms.dareVotes && Object.keys(lms.dareVotes).length
               ? { dareVotes: lms.dareVotes }
               : {}),
+            ...(lms.dareGifts?.length ? { dareGifts: lms.dareGifts } : {}),
             ...(lms.krampusDiceRoll !== null && lms.krampusDiceRoll !== undefined
               ? { krampusDiceRoll: lms.krampusDiceRoll }
               : {}),
@@ -1021,6 +1054,7 @@ export function stripStaticDataForSync(state: KrampusGameState): CompactSyncStat
               ? { part2StartSteps: lms.part2StartSteps }
               : {}),
             ...(lms.part2Initialized ? { part2Initialized: true } : {}),
+            ...(lms.stairs ? { stairs: lms.stairs } : {}),
             ...(lms.startingStepBreakdown &&
             Object.keys(lms.startingStepBreakdown).length &&
             (lms.phase === 'PART2_INTRO' ||
@@ -1315,6 +1349,12 @@ export function stripStaticDataForSync(state: KrampusGameState): CompactSyncStat
   if (!compactRound.chronoEventEffects?.length) {
     delete compactRound.chronoEventEffects;
   }
+  if (!Object.keys(compactRound.doorBets ?? {}).length) delete compactRound.doorBets;
+  if (!compactRound.doorCurse) delete compactRound.doorCurse;
+  if (!compactRound.doorWhisper) delete compactRound.doorWhisper;
+  if (!compactRound.doorDoublesUsed?.length) delete compactRound.doorDoublesUsed;
+  // Only the Host needs to know how often the light has lied
+  delete compactRound.doorFalseLights;
   if (state.round.gameStage !== 'POLL_MINE') {
     delete compactRound.eightDoorsSubRound;
     delete compactRound.auctionIteration;
@@ -1445,8 +1485,11 @@ export function stripStaticDataForSync(state: KrampusGameState): CompactSyncStat
     ...(state.showQrOverlay ? { showQrOverlay: state.showQrOverlay } : {}),
     ...(state.imageOverlayUrl ? { imageOverlayUrl: state.imageOverlayUrl } : {}),
     ...(state.imageOverlayCaption ? { imageOverlayCaption: state.imageOverlayCaption } : {}),
+    ...(state.musicVideo ? { musicVideo: state.musicVideo } : {}),
     ...(state.soundboardCue ? { soundboardCue: state.soundboardCue } : {}),
     krampusAlertMessage: state.krampusAlertMessage,
+    ...(state.gmNote ? { gmNote: state.gmNote } : {}),
+    ...(state.mapStop ? { mapStop: state.mapStop } : {}),
     teams: compactTeams,
     // Kept after the auction too: entering Game 1 adds each team's leftover money back from it.
     ...(state.elfAuction ? { elfAuction: state.elfAuction } : {}),
@@ -1668,8 +1711,11 @@ export function rehydrateStateFromLocal(
     showQrOverlay: Boolean(raw.showQrOverlay),
     imageOverlayUrl: raw.imageOverlayUrl ?? null,
     imageOverlayCaption: raw.imageOverlayCaption ?? null,
+    musicVideo: raw.musicVideo ?? null,
     soundboardCue: raw.soundboardCue ?? null,
     krampusAlertMessage: raw.krampusAlertMessage ?? null,
+    gmNote: raw.gmNote ?? null,
+    mapStop: raw.mapStop,
     elfAuction: raw.elfAuction ?? null,
     teams: nextTeams,
     submissions: raw.submissions || {},
@@ -1768,6 +1814,7 @@ export function rehydrateStateFromLocal(
                 chalicePicks: inLms.chalicePicks || {},
                 splitStealPicks: inLms.splitStealPicks || {},
                 dareVotes: inLms.dareVotes || {},
+                dareGifts: inLms.dareGifts || [],
                 krampusDiceRoll: inLms.krampusDiceRoll ?? null,
                 teamDiceRolls: inLms.teamDiceRolls || {},
                 usedMinigames: inLms.usedMinigames || [],

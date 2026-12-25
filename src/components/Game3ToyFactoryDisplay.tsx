@@ -1,4 +1,6 @@
+import { HauntedFrame, PictureOnWall } from './display/HauntedFrame';
 import { GiftCrane, GiftRow } from './display/GiftDraw';
+import { getCardHolders, sayElfHelpers } from '../logic/cardHolders';
 import { useGiftShow } from '../utils/useGiftShow';
 import { getToyFactoryElfHelp } from '../logic/elfPowers';
 import { getRoom3Label } from '../logic/stageNames';
@@ -148,6 +150,7 @@ export const Game3ToyFactoryDisplay: React.FC<Game3ToyFactoryDisplayProps> = ({
   );
   const boxNumber = tf.categoryBoxIndex || 1;
   const usedBoxes = datasets.slice(0, 6).map((ds) => tf.usedDatasetIds.includes(ds.id));
+  const helpers = sayElfHelpers(getCardHolders({ teams, round }, holdingTeamId));
   const giftShow = useGiftShow(round);
   const crew: Array<{ teamId: TeamId; role: FactoryRole }> = [
     { teamId: sortingTeamId, role: 'sort' },
@@ -229,7 +232,12 @@ export const Game3ToyFactoryDisplay: React.FC<Game3ToyFactoryDisplayProps> = ({
         : { text: 'รอดคำสาปไปได้นะ~', tone: '' };
     }
     const sent = tf.saboteurSubmissions?.[teamId];
-    if (!sent) return { text: 'แอบเรียง\nแต่ไม่ได้ส่ง', tone: '' };
+    const fine = round.noAnswerFines?.[teamId];
+    if (!sent) {
+      return fine
+        ? { text: `ไม่ส่งลำดับมา\nเสีย ${fine.toLocaleString()} ฿`, tone: 'is-bad' }
+        : { text: 'แอบเรียง\nแต่ไม่ได้ส่ง', tone: '' };
+    }
     const reward = sent.rewardCoins ?? 0;
     return reward > 0
       ? { text: `เรียงถูกหมด\nได้เพิ่ม ${reward} ฿`, tone: 'is-good' }
@@ -237,7 +245,7 @@ export const Game3ToyFactoryDisplay: React.FC<Game3ToyFactoryDisplayProps> = ({
   };
 
   const topicImage = activeDs?.imageUrl ? (
-    <img className="tf-topic-image" src={activeDs.imageUrl} alt={activeDs.title} />
+    <HauntedFrame className="tf-topic-image" src={activeDs.imageUrl} alt={activeDs.title} />
   ) : null;
   const saboteur = tf.lastBlackoutTeamId;
 
@@ -273,7 +281,15 @@ export const Game3ToyFactoryDisplay: React.FC<Game3ToyFactoryDisplayProps> = ({
                     </figure>
                   ))}
               </div>
-              <p>{ROLE_JOBS[role]}</p>
+              <p>
+                {ROLE_JOBS[role]}
+                {role === 'hold' && helpers && (
+                  <>
+                    <br />
+                    {helpers} มาช่วยถือด้วย~
+                  </>
+                )}
+              </p>
             </div>
           ))}
         </section>
@@ -435,10 +451,7 @@ export const Game3ToyFactoryDisplay: React.FC<Game3ToyFactoryDisplayProps> = ({
       {lightSnapFlash && <div aria-hidden="true" className="tf-flash" />}
 
       {tf.imageZoomOpen && activeDs?.imageUrl && (
-        <div aria-label="ภาพประกอบขนาดใหญ่" className="tf-zoom">
-          <h2>{activeDs.title}</h2>
-          <img src={activeDs.imageUrl} alt={activeDs.title} />
-        </div>
+        <PictureOnWall src={activeDs.imageUrl} caption={activeDs.title} />
       )}
     </FactoryHouse>
   );

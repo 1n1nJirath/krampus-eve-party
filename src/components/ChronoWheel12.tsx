@@ -15,6 +15,7 @@ import {
 } from '../types/game';
 import {
   getHackFrame,
+  getWheelFit,
   getWheelPose,
   sampleMotion,
   PUMP_STROKES,
@@ -260,12 +261,16 @@ export const ChronoWheel12: React.FC<ChronoWheel12Props> = ({
       overlayTimerRef.current = null;
     }
 
-    // During a spin the wheel takes the middle of the stage; the column it leaves never moves
+    // During a spin the wheel takes the middle of the stage, as large as it goes with its pointer still
+    // in sight. The column it leaves never moves.
     const slide = slideRef.current;
     const column = slide?.parentElement?.getBoundingClientRect();
-    if (slide && column) {
-      const toCentre = window.innerWidth / 2 - (column.left + column.width / 2);
-      slide.style.setProperty('--to-centre', `${compact ? 0 : Math.round(toCentre)}px`);
+    const house = slide?.closest('.cd')?.getBoundingClientRect();
+    if (slide && column && house && !compact) {
+      const fit = getWheelFit(slide.offsetHeight, column, house);
+      slide.style.setProperty('--to-centre', `${Math.round(fit.x)}px`);
+      slide.style.setProperty('--to-middle', `${Math.round(fit.y)}px`);
+      slide.style.setProperty('--fit', fit.scale.toFixed(3));
     }
 
     const { targetWedgeIndex, gachaEffect, lockedArrowDeg } = lastSpin;

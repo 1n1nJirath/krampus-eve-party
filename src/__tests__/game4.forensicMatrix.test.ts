@@ -172,6 +172,7 @@ describe('Game 4 Forensic Matrix (RTDB Round-Trip, Spoilers, Poisoned Wine, Race
     expect(p2ClueHtml).toContain('จุดเริ่มของแต่ละแก๊ง');
 
     p2State.round.lastMan!.phase = 'PART2_QUESTION';
+    p2State.round.status = 'ACTIVE';
     const rtdbP2Q = simulateRtdbRoundTrip(p2State);
     const p2QHtml = renderToStaticMarkup(
       React.createElement(Game4Part2StaircaseDisplay, {
@@ -765,9 +766,9 @@ describe('Game 4 Forensic Matrix (RTDB Round-Trip, Spoilers, Poisoned Wine, Race
 
   it('Game 4.2 3-stage pre-question flow: PART2_INTRO (idempotent starting steps) -> PART2_STAIRCASE_PREVIEW -> PART2_QUESTION (< 3KB RTDB)', () => {
     const base = makeGame4Base();
-    base.teams.team1.coins = 2800; // +5 (capped)
-    base.teams.team2.coins = 2150; // +4
-    base.teams.team3.coins = 1100; // +2
+    base.teams.team1.coins = 5300; // +5 (capped)
+    base.teams.team2.coins = 4150; // +4
+    base.teams.team3.coins = 2100; // +2
     base.teams.team4.coins = 1500;
     base.round.lastMan!.teamStates.team4.isGhost = true;
     base.round.lastMan!.teamStates.team4.hearts = 0; // Ghost -> 0
@@ -781,9 +782,9 @@ describe('Game 4 Forensic Matrix (RTDB Round-Trip, Spoilers, Poisoned Wine, Race
     expect(intro.round.lastMan!.teamStates.team2.step).toBe(4);
     expect(intro.round.lastMan!.teamStates.team3.step).toBe(2);
     expect(intro.round.lastMan!.teamStates.team4.step).toBe(0);
-    expect(intro.round.lastMan!.startingStepBreakdown?.team1).toEqual({ moneyBefore: 2800, bonusSteps: 5 });
-    expect(intro.round.lastMan!.startingStepBreakdown?.team2).toEqual({ moneyBefore: 2150, bonusSteps: 4 });
-    expect(intro.round.lastMan!.startingStepBreakdown?.team3).toEqual({ moneyBefore: 1100, bonusSteps: 2 });
+    expect(intro.round.lastMan!.startingStepBreakdown?.team1).toEqual({ moneyBefore: 5300, bonusSteps: 5 });
+    expect(intro.round.lastMan!.startingStepBreakdown?.team2).toEqual({ moneyBefore: 4150, bonusSteps: 4 });
+    expect(intro.round.lastMan!.startingStepBreakdown?.team3).toEqual({ moneyBefore: 2100, bonusSteps: 2 });
     expect(intro.round.lastMan!.startingStepBreakdown?.team4).toEqual({ moneyBefore: 1500, bonusSteps: 0 });
 
     // Idempotency: re-calling startGame4Part2Escape does NOT reset steps or wipe startingStepBreakdown
@@ -791,7 +792,7 @@ describe('Game 4 Forensic Matrix (RTDB Round-Trip, Spoilers, Poisoned Wine, Race
     expect(reentered.round.lastMan!.teamStates.team1.step).toBe(5);
     expect(reentered.round.lastMan!.teamStates.team2.step).toBe(4);
     expect(reentered.round.lastMan!.teamStates.team3.step).toBe(2);
-    expect(reentered.round.lastMan!.startingStepBreakdown?.team1).toEqual({ moneyBefore: 2800, bonusSteps: 5 });
+    expect(reentered.round.lastMan!.startingStepBreakdown?.team1).toEqual({ moneyBefore: 5300, bonusSteps: 5 });
 
     // RTDB round-trip & < 3KB on Stage 1
     expect(new TextEncoder().encode(JSON.stringify(stripStaticDataForSync(intro))).length).toBeLessThan(3072);

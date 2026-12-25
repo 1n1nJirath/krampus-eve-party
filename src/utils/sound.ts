@@ -31,6 +31,7 @@ const SFX_NAMES = [
   'wheel-arrow', 'wheel-hop', 'wheel-launch',
   'wheel-peg', 'wheel-stall', 'wheel-tense', 'wheel-whir-loop',
   'win-cinema', 'win-gallows', 'win-toys',
+  'ad-jingle', 'film-burn', 'film-roll', 'fuse-dud',
 ] as const;
 export type SfxName = (typeof SFX_NAMES)[number];
 
