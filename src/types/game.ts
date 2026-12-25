@@ -507,6 +507,25 @@ export interface ElfSale {
   how: 'BID' | 'ELF_PICK' | 'LAST';
 }
 
+/** Krampus counts the gangs' money after the auction; each announcement is called, then paid. */
+export type OpeningMoneyStep =
+  | 'START'
+  | 'BRIGHT_CALL'
+  | 'BRIGHT_PAID'
+  | 'BARE_CALL'
+  | 'BARE_PAID'
+  | 'LONE';
+
+export interface OpeningMoney {
+  step: OpeningMoneyStep;
+  /** Children in red or green, counted by the GM */
+  bright: Record<TeamId, number>;
+  /** Children with nothing on their head, counted by the GM */
+  bare: Record<TeamId, number>;
+  /** Names of the campers who came alone from their department */
+  lone: Partial<Record<TeamId, string[]>>;
+}
+
 export interface ElfAuctionState {
   phase: 'OVERVIEW' | 'DRAWING' | 'BIDDING' | 'SOLD' | 'DONE';
   /** The elf on the block; null until the first draw. */
@@ -519,6 +538,8 @@ export interface ElfAuctionState {
   /** End of the 5-second call, or null while the Host has not started it. */
   countdownEndsAt: number | null;
   sales: Partial<Record<ElfId, ElfSale>>;
+  /** Set once the auction is over and the money page is up. */
+  opening?: OpeningMoney;
 }
 
 export interface ChoiceOption {

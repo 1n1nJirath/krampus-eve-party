@@ -22,6 +22,7 @@ import { getTeamCharSrc } from '../utils/teamCharacter';
 import { ElfPortrait } from './ElfPortrait';
 import { ElfBoard, ElfNotice, ElfVerse, TeamWithElf } from './display/elfParts';
 import { ManorScene, Nail, Paper, Snowfall, WaxSeal } from './display/gateParts';
+import { OpeningMoneyStage, useOpeningBeats } from './display/OpeningMoneyStage';
 import '../styles/elfAuction.css';
 
 /** A raise this big makes everybody gasp. */
@@ -113,6 +114,8 @@ export const ElfAuctionDisplay: React.FC = () => {
     if (auction?.phase === 'SOLD') soundFX.play(saleHow === 'ELF_PICK' ? 'elf-chooses' : 'sold');
     if (auction?.phase === 'DONE') soundFX.play('fanfare');
   }, [auction?.phase, saleHow]);
+
+  const openingBeat = useOpeningBeats(auction?.opening);
 
   if (!auction) return null;
   const { phase, current } = auction;
@@ -255,7 +258,11 @@ export const ElfAuctionDisplay: React.FC = () => {
           </>
         )}
 
-        {phase === 'DONE' && (
+        {phase === 'DONE' && auction.opening && (
+          <OpeningMoneyStage state={state} opening={auction.opening} passed={openingBeat} />
+        )}
+
+        {phase === 'DONE' && !auction.opening && (
           <>
             <ElfBoard kicker={ELF_AUCTION_LABEL} isSnowy>
               ฝากเอลฟ์ของข้าด้วยล่ะ อย่าทำหายนะ~

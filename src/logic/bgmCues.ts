@@ -190,7 +190,8 @@ export function getBgmCue(
     return { track: 'finale', deadline: null };
   }
   if (round.gameStage === 'WORLD_MAP' && round.introStep === 'AUCTION' && state.elfAuction) {
-    const { phase } = state.elfAuction;
+    const { phase, opening } = state.elfAuction;
+    if (opening) return { track: 'money', next: 'guests', deadline: null };
     if (phase === 'DRAWING') return { track: 'elf-draw', next: 'auction', deadline: null };
     return { track: phase === 'BIDDING' ? 'auction' : 'elf', next: 'elf-draw', deadline: null };
   }

@@ -188,6 +188,7 @@ import {
   startElfCountdown,
   withElfStart,
 } from '../logic/elfAuction';
+import { advanceOpeningMoney, setOpeningCount } from '../logic/openingMoney';
 import {
   getToyFactoryElfHelp,
   hasElfPower,
@@ -887,7 +888,15 @@ export function computeRoundScoring(
   };
 }
 
-export type ElfAuctionStep = 'START' | 'DRAW' | 'OPEN' | 'COUNTDOWN' | 'FINISH' | 'SKIP' | 'LEAVE';
+export type ElfAuctionStep =
+  | 'START'
+  | 'DRAW'
+  | 'OPEN'
+  | 'COUNTDOWN'
+  | 'FINISH'
+  | 'MONEY'
+  | 'SKIP'
+  | 'LEAVE';
 
 /** The mansion exterior, where the story starts once teams (and elves) are settled. */
 function toCastleFront(prev: KrampusGameState): KrampusGameState {
@@ -1096,6 +1105,7 @@ interface GameContextValue {
   placeElfBid: (teamId: TeamId, price: number) => void;
   /** Moves the elf auction one Host step forward (START also restarts it). */
   runElfAuction: (step: ElfAuctionStep) => void;
+  countOpeningChildren: (teamId: TeamId, count: number) => void;
   lmsMinigameAction: (
     teamId: TeamId,
     payload: {
@@ -5887,6 +5897,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
             return startElfCountdown(prev, now);
           case 'FINISH':
             return finishElfAuction(prev);
+          case 'MONEY':
+            return advanceOpeningMoney(prev, now);
           case 'SKIP':
             return leaveElfAuction(skipElfAuction(prev));
           case 'LEAVE':
@@ -5895,6 +5907,13 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       });
     },
     [commitState, getAuthoritativeNow]
+  );
+
+  // Counting is typing, not a step of the show, so undo goes back to before the announcement
+  const countOpeningChildren = useCallback(
+    (teamId: TeamId, count: number) =>
+      commitState((prev) => setOpeningCount(prev, teamId, count), { skipUndo: true }),
+    [commitState]
   );
 
   // Host closes the sale when the 5-second call runs out; every new bid restarts this timer.
@@ -6931,6 +6950,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         closeElfIntro,
         placeElfBid,
         runElfAuction,
+        countOpeningChildren,
         lmsMinigameAction,
         lmsUseJetpack,
         finishLastManStandingGame,

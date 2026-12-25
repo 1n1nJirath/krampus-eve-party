@@ -22,6 +22,7 @@ import {
   resolveCurrentGame2Phase,
 } from '../../logic/game2Phases';
 import { getDeathDiceReadiness } from '../../logic/game4';
+import { findLoneCampers, getOpenCounts, LONE_CAMPERS } from '../../logic/openingMoney';
 import { GREED_TAX_AFTER_ROUND } from '../../logic/lastManLogic';
 import { MC_MINIGAMES } from '../../logic/mcCues';
 import { getKnocks } from '../../logic/mansionDoor';
@@ -138,8 +139,35 @@ export function useNextStep(report: (lines: string[]) => void): NextStep {
     }
   };
 
+  const getOpeningStep = (): Pick<NextStep, 'label' | 'warning'> => {
+    const opening = state.elfAuction?.opening;
+    const isUncounted = Object.values(getOpenCounts(opening) ?? {}).every((count) => count === 0);
+    const warning = isUncounted ? 'ยังไม่ได้ใส่จำนวนคน กดอีกครั้งถ้าไม่มีเลยสักคน' : null;
+    const found = Object.values(findLoneCampers(state)).flat();
+    const missing = LONE_CAMPERS.filter((name) => !found.includes(name));
+    switch (opening?.step) {
+      case undefined:
+        return { label: 'สรุปเงินของทุกแก๊ง' };
+      case 'START':
+        return { label: 'ประกาศ 1 ใครใส่สีแดงหรือสีเขียว' };
+      case 'BRIGHT_CALL':
+        return { label: 'บวกเงินตามจำนวนคน', warning };
+      case 'BRIGHT_PAID':
+        return { label: 'ประกาศ 2 ใครไม่ใส่เครื่องหัว' };
+      case 'BARE_CALL':
+        return { label: 'หักเงินตามจำนวนคน', warning };
+      default:
+        return {
+          label: 'ประกาศ 3 ลูกค่ายที่มาคนเดียวในภาค',
+          warning: missing.length
+            ? `ไม่เจอชื่อ ${missing.join(' ')} ในแก๊งไหนเลย กดอีกครั้งเพื่อประกาศต่อ`
+            : null,
+        };
+    }
+  };
+
   const beforeRooms = (): NextStep => {
-    const path = ['ประมูลเอลฟ์', 'ลงชื่อแก๊ง', 'หน้าคฤหาสน์', 'แผนที่'];
+    const path = ['ประมูลเอลฟ์', 'สรุปเงิน', 'ลงชื่อแก๊ง', 'หน้าคฤหาสน์', 'แผนที่'];
     const auction = state.elfAuction;
     const isOver = auction?.phase === 'DONE';
     if (round.gameStage === 'LOBBY') {
@@ -150,13 +178,13 @@ export function useNextStep(report: (lines: string[]) => void): NextStep {
         const signed = TEAM_ORDER.filter((tid) => teams[tid].isRegistered).length;
         return {
           path,
-          at: 1,
+          at: 2,
           label: 'ล็อกชื่อแก๊ง',
           run: () => game.setProfileLocked(true),
           warning: signed < 4 ? `ลงชื่อแล้วแค่ ${signed} จาก 4 แก๊ง กดอีกครั้งเพื่อล็อกเลย` : null,
         };
       }
-      return { path, at: 1, label: 'ขึ้นหน้าคฤหาสน์', run: game.startMansionGame };
+      return { path, at: 2, label: 'ขึ้นหน้าคฤหาสน์', run: game.startMansionGame };
     }
     if (round.introStep === 'AUCTION' && auction) {
       const elf = auction.current ? ELVES[auction.current].name : '';
@@ -197,9 +225,12 @@ export function useNextStep(report: (lines: string[]) => void): NextStep {
           };
         }
         case 'DONE':
+          if (auction.opening?.step !== 'LONE') {
+            return { path, at: 1, ...getOpeningStep(), run: () => game.runElfAuction('MONEY') };
+          }
           return {
             path,
-            at,
+            at: 1,
             label: state.isProfileLocked ? 'ขึ้นหน้าคฤหาสน์' : 'ให้สแกน QR ลงชื่อแก๊ง',
             run: () => game.runElfAuction('LEAVE'),
           };
@@ -209,7 +240,7 @@ export function useNextStep(report: (lines: string[]) => void): NextStep {
       const quiet = active.filter((tid) => !getKnocks(round, tid));
       return {
         path,
-        at: 2,
+        at: 3,
         label: 'เปิดประตูคฤหาสน์ ไปแผนที่',
         run: game.openMansionHall,
         warning: quiet.length
@@ -218,8 +249,8 @@ export function useNextStep(report: (lines: string[]) => void): NextStep {
       };
     }
     const room = ROOMS.find((r) => !state.clearedStages?.includes(r.stage));
-    if (!room) return { path, at: 3, label: 'ไปหน้าประกาศผล', run: openFinale };
-    return { path, at: 3, label: `เข้า${room.name}`, run: () => openRoom(room.stage) };
+    if (!room) return { path, at: 4, label: 'ไปหน้าประกาศผล', run: openFinale };
+    return { path, at: 4, label: `เข้า${room.name}`, run: () => openRoom(room.stage) };
   };
 
   const doors = (): NextStep => {

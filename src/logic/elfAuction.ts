@@ -1,5 +1,6 @@
 import { ElfAuctionState, ElfId, ElfSale, KrampusGameState, Team, TeamId } from '../types/game';
 import { TEAM_ORDER } from '../data/initialData';
+import { getOpeningBonus } from './openingMoney';
 
 export const ELF_BUDGET = 300;
 export const ELF_START_PRICE = 100;
@@ -59,8 +60,9 @@ export function getElfLeftover(
 }
 
 /**
- * Money the team's phone shows. The starting 2,000 ฿ is only introduced once the mansion opens, so
- * until then the phone shows what is left from the auction, or nothing (null) when there was none.
+ * Money the team's phone shows. The starting 2,000 ฿ is introduced on the money page after the
+ * auction. Before that the phone shows what is left from the auction, or nothing (null) when there
+ * was none; without an auction the money stays hidden until the mansion opens.
  */
 export function getShownMoney(state: KrampusGameState, teamId: TeamId): number | null {
   const { round, teams, clearedStages } = state;
@@ -69,11 +71,11 @@ export function getShownMoney(state: KrampusGameState, teamId: TeamId): number |
     (round.gameStage === 'LOBBY' ||
       (round.gameStage === 'WORLD_MAP' &&
         (round.introStep === 'AUCTION' || round.introStep === 'MANSION')));
-  if (!isIntro) return teams[teamId].coins ?? 0;
+  if (!isIntro || state.elfAuction?.opening) return teams[teamId].coins ?? 0;
   return teams[teamId].elf ? getElfLeftover(state, teamId) : null;
 }
 
-/** Entering Game 1 resets every team, so what the auction gave them is added back here. */
+/** Entering Game 1 resets every team, so what the auction and the announcements gave is added back. */
 export function withElfStart(
   state: Pick<KrampusGameState, 'elfAuction'>,
   team: Team,
@@ -82,7 +84,10 @@ export function withElfStart(
   const torches = base.torches + (team.elf === 'AI' ? 1 : 0);
   return {
     ...team,
-    coins: base.coins + getElfLeftover(state, team.id),
+    coins:
+      base.coins +
+      getElfLeftover(state, team.id) +
+      getOpeningBonus(state.elfAuction, team.id),
     shields: torches,
     candles: torches,
     elfUsedIn: [],
@@ -110,7 +115,7 @@ export function clearElfAuction(prev: KrampusGameState): KrampusGameState {
   const next = structuredClone(prev);
   for (const tid of TEAM_ORDER) {
     const team = next.teams[tid];
-    team.coins -= getElfLeftover(prev, tid);
+    team.coins -= getElfLeftover(prev, tid) + getOpeningBonus(prev.elfAuction, tid);
     delete team.elf;
     delete team.elfUsedIn;
   }

@@ -32,7 +32,9 @@ import { getGame2SubRoundPhases, resolveCurrentGame2Phase } from './game2Phases'
 import { GREED_TAX_AFTER_ROUND } from './lastManLogic';
 import { getAnswerShow } from './gallowsShow';
 import { getKnocks } from './mansionDoor';
+import { START_COINS } from './money';
 import { getNoAnswerFine } from './noAnswer';
+import { BARE_HEAD_FINE, BRIGHT_REWARD, getOpenCounts, LONE_REWARD } from './openingMoney';
 import { DOOR_BET_REWARD, DOOR_CURSE_SECONDS, getCurseTargets } from './doorPranks';
 import { isPollMineWaitMode } from './pollMine';
 import {
@@ -133,6 +135,52 @@ function isClockRunning(round: RoundConfig): boolean {
   return round.status === 'ACTIVE' && round.isTimerRunning !== false;
 }
 
+/** Krampus's three announcements on the money page after the auction. */
+function getOpeningMoneyStep(state: KrampusGameState): Step {
+  const opening = state.elfAuction!.opening!;
+  const counts = getOpenCounts(opening);
+  const counted = counts
+    ? TEAM_ORDER.map((tid) => `${gang(state, tid)} นับได้ ${counts[tid]} คน`)
+    : [];
+  switch (opening.step) {
+    case 'START':
+      return {
+        now: 'เล่าว่าแต่ละแก๊งมีเงินเท่าไหร่',
+        stress: [
+          'เงินที่เหลือจากประมูล เข้ากระเป๋าทุกบาท',
+          `ข้าให้เงินเริ่มต้นอีกแก๊งละ ${START_COINS.toLocaleString()} ฿`,
+        ],
+        next: 'ประกาศ 1 ใครใส่สีแดงหรือสีเขียว',
+      };
+    case 'BRIGHT_CALL':
+      return {
+        now: 'ใครใส่สีแดงหรือสีเขียว ให้ลุกขึ้นยืน',
+        stress: [`ได้คนละ ${BRIGHT_REWARD} ฿ เข้าแก๊ง`, 'ช่วยนับทีละแก๊ง แล้วบอก GM ใหญ่', ...counted],
+        next: 'บวกเงินตามจำนวนคน',
+      };
+    case 'BRIGHT_PAID':
+      return { now: 'ดูว่าแก๊งไหนได้เงินเพิ่ม', next: 'ประกาศ 2 ใครไม่ใส่เครื่องหัว' };
+    case 'BARE_CALL':
+      return {
+        now: 'ใครไม่ใส่เครื่องหัว ให้ลุกขึ้นยืน',
+        stress: [`โดนหักคนละ ${BARE_HEAD_FINE} ฿`, 'ช่วยนับทีละแก๊ง แล้วบอก GM ใหญ่', ...counted],
+        next: 'หักเงินตามจำนวนคน',
+      };
+    case 'BARE_PAID':
+      return { now: 'แซวแก๊งที่โดนหักเยอะสุด', next: 'ประกาศ 3 ลูกค่ายที่มาคนเดียวในภาค' };
+    default:
+      return {
+        now: 'ปรบมือให้ลูกค่ายที่กล้ามาคนเดียวในภาค',
+        stress: TEAM_ORDER.flatMap((tid) =>
+          (opening.lone[tid] ?? []).map(
+            (name) => `${name} จาก ${gang(state, tid)} ได้ ${LONE_REWARD} ฿ เข้าแก๊ง`
+          )
+        ),
+        next: state.isProfileLocked ? 'หน้าคฤหาสน์' : 'ให้เอลฟ์สแกน QR ตั้งชื่อแก๊ง',
+      };
+  }
+}
+
 function getAuctionStep(state: KrampusGameState): Step {
   const auction = state.elfAuction;
   const elf = auction?.current ? ELVES[auction.current].name : 'เอลฟ์';
@@ -176,6 +224,7 @@ function getAuctionStep(state: KrampusGameState): Step {
         next: getUnsoldElves(auction).length ? 'สุ่มเอลฟ์ตัวต่อไป' : 'สรุปว่าใครได้เอลฟ์ตัวไหน',
       };
     case 'DONE':
+      if (auction.opening) return getOpeningMoneyStep(state);
       return {
         now: 'สรุปว่าแก๊งไหนได้เอลฟ์ตัวไหน',
         stress: [
@@ -187,7 +236,7 @@ function getAuctionStep(state: KrampusGameState): Step {
           }),
           'พลังของเอลฟ์จะเปิดให้ดูทีละด่าน',
         ],
-        next: state.isProfileLocked ? 'หน้าคฤหาสน์' : 'ให้เอลฟ์สแกน QR ตั้งชื่อแก๊ง',
+        next: 'สรุปเงินของทุกแก๊ง',
       };
     default:
       return {

@@ -5,6 +5,7 @@ import {
   TEAM_ORDER,
 } from '../data/initialData';
 import { buildDefaultTeamMembers, buildDefaultTeamSubGm } from '../data/defaultRoster';
+import { NO_COUNTS } from './openingMoney';
 import { getStairsPranks } from './stairsPranks';
 import {
   AmidakujiState,
@@ -414,6 +415,14 @@ export function sanitizeGameState(
           leader: raw.elfAuction.leader ?? null,
           countdownEndsAt: raw.elfAuction.countdownEndsAt ?? null,
           sales: { ...(raw.elfAuction.sales || {}) },
+          ...(raw.elfAuction.opening?.step && {
+            opening: {
+              step: raw.elfAuction.opening.step,
+              bright: { ...NO_COUNTS, ...raw.elfAuction.opening.bright },
+              bare: { ...NO_COUNTS, ...raw.elfAuction.opening.bare },
+              lone: { ...raw.elfAuction.opening.lone },
+            },
+          }),
         }
       : null,
     round: sanitizedRound,

@@ -667,9 +667,13 @@ export const TeamController: React.FC = () => {
         <RoomWall />
         <div className="kp-board max-w-md w-full p-7 space-y-4">
           <RoomIcon name="gift" />
-          <h1 className="font-manor-display text-2xl font-black kp-hl">เอลฟ์ เก็บมือถือก่อน~</h1>
+          <h1 className="font-manor-display text-2xl font-black kp-hl">
+            {state.elfAuction?.opening ? 'เงยหน้าดูจอใหญ่ก่อน~' : 'เอลฟ์ เก็บมือถือก่อน~'}
+          </h1>
           <p className="text-sm font-bold kp-ink leading-relaxed">
-            ข้ากำลังเปิดประมูลพวกเจ้าอยู่บนจอใหญ่ ได้แก๊งแล้วค่อยหยิบขึ้นมาใหม่
+            {state.elfAuction?.opening
+              ? 'ข้ากำลังนับเงินให้แก๊งเจ้าอยู่ ฟังประกาศดี ๆ ล่ะ'
+              : 'ข้ากำลังเปิดประมูลพวกเจ้าอยู่บนจอใหญ่ ได้แก๊งแล้วค่อยหยิบขึ้นมาใหม่'}
           </p>
         </div>
       </div>

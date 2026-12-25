@@ -11,6 +11,7 @@ import {
 } from '../../../logic/elfAuction';
 import { Btn } from '../kit';
 import { ROOMS, useOpenRoom } from '../useNextStep';
+import { OpeningCounts } from './OpeningCounts';
 
 /** Before the rooms: the elf auction, signing in, and picking a room from the map. */
 export const HallPanel: React.FC = () => {
@@ -24,6 +25,7 @@ export const HallPanel: React.FC = () => {
   return (
     <div className="gm-sub gm-stack">
       {isAuction && <Bids />}
+      {isAuction && <OpeningCounts />}
       {isMap && (
         <section>
           <h2 className="gm-eyebrow">เข้าห้องอื่นแทน</h2>
