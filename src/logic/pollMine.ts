@@ -13,8 +13,9 @@ import {
   ElfId,
 } from '../types/game';
 import { cloneGameState } from './lobbyLogic';
+import { START_COINS } from './money';
 
-export const POLL_MINE_START_COINS = 1000;
+export const POLL_MINE_START_COINS = START_COINS;
 export const POLL_MINE_START_TORCHES = 3;
 /** What every team starts Game 1 with, before anything the elf auction adds. */
 export const POLL_MINE_START = {
@@ -180,7 +181,7 @@ export function isPollMineTargetRank(rank: number, subRound: EightDoorsSubRound)
 
 /**
  * Initializes all teams for Game 1 (The Poll Mine):
- * - 1,000 Coins each, plus what is left of the elf auction budget
+ * - 2,000 Coins each, plus what is left of the elf auction budget
  * - 3 Torches (shields = 3) each, 4 for Elf Ai's team
  */
 export function initPollMineGame(state: KrampusGameState): KrampusGameState {

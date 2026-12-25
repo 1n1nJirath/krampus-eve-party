@@ -11,36 +11,36 @@ import { getChronoLoss, getGuessLoss, takeCoins } from '../logic/money';
 import { chargeNoAnswer } from '../logic/noAnswer';
 
 describe('What a gang can lose in room 2', () => {
-  it('takes 50 per chair off, 300 at most', () => {
-    expect([3, 5, 6, 40].map(getChronoLoss)).toEqual([150, 250, 300, 300]);
+  it('takes 100 per chair off, 600 at most', () => {
+    expect([3, 5, 6, 40].map(getChronoLoss)).toEqual([300, 500, 600, 600]);
   });
 
-  it('pays for a guess up to 5 off, then takes 50 more per unit, and twice that on a bloody night', () => {
-    expect([5, 6, 7, 11, 40].map((diff) => getGuessLoss({}, diff))).toEqual([0, 50, 100, 300, 300]);
+  it('pays for a guess up to 5 off, then takes 100 more per unit, and twice that on a bloody night', () => {
+    expect([5, 6, 7, 11, 40].map((diff) => getGuessLoss({}, diff))).toEqual([0, 100, 200, 400, 400]);
     const round = { ...INITIAL_GAME_STATE.round, targetYear: 2010 };
     expect(scoreChronoTeam(round, 'team1', 2015, 5).delta).toBe(300);
-    expect(scoreChronoTeam(round, 'team1', 2017, 7).delta).toBe(-100);
+    expect(scoreChronoTeam(round, 'team1', 2017, 7).delta).toBe(-200);
     const bloody = {
       ...round,
       chronoSubRound: 'CHRONO_SUB2_TRAP' as const,
       chronoActiveEvent: 'DOUBLE_BLOOD' as const,
       chronoTrapsPlaced: { team2: { team1: 1 } },
     } as typeof round;
-    expect(scoreChronoTeam(bloody, 'team1', 1990, 20).delta).toBe(-600);
+    expect(scoreChronoTeam(bloody, 'team1', 1990, 20).delta).toBe(-1000);
   });
 
   it('lets a question have its own distance and its own steps', () => {
     const rule = { nearMiss: 10, lossEvery: 5 };
     expect([10, 11, 15, 16, 36].map((diff) => getGuessLoss(rule, diff))).toEqual([
-      0, 50, 50, 100, 300,
+      0, 100, 100, 200, 400,
     ]);
     const round = { ...INITIAL_GAME_STATE.round, ...rule, targetYear: 30 };
     expect(scoreChronoTeam(round, 'team1', 40, 10).delta).toBe(300);
-    expect(scoreChronoTeam(round, 'team1', 0, 30).delta).toBe(-200);
+    expect(scoreChronoTeam(round, 'team1', 0, 30).delta).toBe(-400);
     expect(describeGuessPay({ ...round, answerType: 'quantity', unitLabel: 'สถานี' })).toEqual({
       near: 'พลาดไม่เกิน 10 สถานี ได้ 300 ฿',
-      far: 'พลาดตั้งแต่ 11 เสีย 50 ฿',
-      more: 'เพิ่มทีละ 50 ฿ ทุก 5 สถานี ไม่เกิน 300 ฿',
+      far: 'พลาดตั้งแต่ 11 เสีย 100 ฿',
+      more: 'เพิ่มทีละ 100 ฿ ทุก 5 สถานี ไม่เกิน 400 ฿',
     });
   });
 
@@ -56,13 +56,13 @@ describe('What a gang can lose in room 2', () => {
     };
     const trapped = describeGuessPay(round, 'team1');
     expect(trapped.trapped).toContain('2 เท่า');
-    expect([trapped.far, trapped.more].join()).toMatch(/เสีย 100 ฿.*ทีละ 100 ฿.*ไม่เกิน 600 ฿/);
-    expect(scoreChronoTeam(round, 'team1', 2006, 6).delta).toBe(-100);
-    expect(scoreChronoTeam(round, 'team1', 2050, 50).delta).toBe(-600);
+    expect([trapped.far, trapped.more].join()).toMatch(/เสีย 200 ฿.*ทีละ 200 ฿.*ไม่เกิน 1,000 ฿/);
+    expect(scoreChronoTeam(round, 'team1', 2006, 6).delta).toBe(-200);
+    expect(scoreChronoTeam(round, 'team1', 2050, 50).delta).toBe(-1000);
     const free = describeGuessPay(round, 'team3');
     expect(free.trapped).toBeUndefined();
-    expect(free.more).toContain('ไม่เกิน 300 ฿');
-    expect(scoreChronoTeam(round, 'team3', 2050, 50).delta).toBe(-300);
+    expect(free.more).toContain('ไม่เกิน 500 ฿');
+    expect(scoreChronoTeam(round, 'team3', 2050, 50).delta).toBe(-500);
   });
 
   it('never lets a blind guess on the built-in questions pay more often than one time in seven', () => {

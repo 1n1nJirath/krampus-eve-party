@@ -124,7 +124,7 @@ describe('elf auction', () => {
     expect(TEAM_ORDER.map((t) => state.teams[t].coins)).toEqual([1_200, 1_180, 1_150, 1_150]);
 
     const game1 = initPollMineGame(finishElfAuction(state));
-    expect(TEAM_ORDER.map((t) => game1.teams[t].coins)).toEqual([1_200, 1_180, 1_150, 1_150]);
+    expect(TEAM_ORDER.map((t) => game1.teams[t].coins)).toEqual([2_200, 2_180, 2_150, 2_150]);
     expect(TEAM_ORDER.map((t) => game1.teams[t].shields)).toEqual([4, 3, 3, 3]);
 
     const cleared = clearElfAuction(state);
@@ -157,7 +157,7 @@ describe('elf auction', () => {
     expect(TEAM_ORDER.some((t) => state.teams[t].elf)).toBe(false);
   });
 
-  it('keeps the starting 1,000 off the phones until the mansion opens', () => {
+  it('keeps the starting 2,000 off the phones until the mansion opens', () => {
     const lobby = structuredClone(INITIAL_GAME_STATE);
     lobby.round = { ...lobby.round, gameStage: 'LOBBY' };
     expect(getShownMoney(lobby, 'team1')).toBeNull();

@@ -304,7 +304,7 @@
 .cn-strip i { position: absolute; inset-inline: 0; height: calc(var(--baht) * var(--amount)); font-style: normal; font-size: calc(var(--u) * 1.4); line-height: calc(var(--u) * 1.7); white-space: nowrap; }
 .cn-strip .is-good i { bottom: calc(100% - var(--u) * 10); background: #d9a020; }
 .cn-strip .is-good span { position: absolute; inset: auto 0 100%; }
-.cn-strip .is-bad i { top: calc(var(--u) * 12.6); background: var(--red); }
+.cn-strip .is-bad i { top: calc(var(--u) * 12.6); --baht: calc(var(--u) * 0.007); background: var(--red); }
 .cn-strip .is-bad span { position: absolute; inset: 100% 0 auto; color: var(--red); }
 .cn-demo-chairs { width: 100%; display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: calc(var(--u) * 0.2); align-items: end; }
 .cn-demo-chairs .cn-seat { height: calc(var(--u) * 11.5); }

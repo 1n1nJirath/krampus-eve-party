@@ -120,7 +120,7 @@ export const GAME4_RULE_SLIDES: Game4RuleSlideSpec[] = [
     id: 'PART2_STAIRCASE',
     breadcrumb: STAIRS_TAUNT,
     title: STAIRS,
-    subtitle: 'เงินทุก 500 ฿ แลกได้ 1 ขั้น ไม่เกิน 5 ขั้น~',
+    subtitle: 'เงินทุก 1,000 ฿ แลกได้ 1 ขั้น ไม่เกิน 5 ขั้น~',
     krampusQuote: 'ข้าจะไล่ตามไปทุกขั้นเลย~',
     bullets: [
       'ข้อไหนจริง แตะเลือก ข้อไหนไม่จริง ปล่อยไว้\nตัดสินถูกข้อละ 1 ขั้น',

@@ -66,7 +66,7 @@ interface Game4Part2StaircaseDisplayProps {
 
 const PART2_RULES: ReadonlyArray<{ primary: string; secondary: string }> = [
   {
-    primary: 'เงินทุก 500 ฿ แลกบันไดได้ 1 ขั้น',
+    primary: 'เงินทุก 1,000 ฿ แลกบันไดได้ 1 ขั้น',
     secondary: 'แลกได้ไม่เกิน 5 ขั้น เศษเก็บไว้ใช้ต่อได้ วิญญาณแลกไม่ได้ ต้องเริ่มที่พื้น',
   },
   {

@@ -8,6 +8,7 @@ import {
   getChronoBrutalEventMeta,
   getChronoShortUnit,
 } from '../logic/chronoLogic';
+import { CHRONO_LOSS_PER_UNIT, getGuessRule } from '../logic/money';
 import { getRoom2Label } from '../logic/stageNames';
 import { resolveKrampusWithUrgency } from '../utils/krampusSprites';
 import { useRoundCountdown } from '../utils/useRoundCountdown';
@@ -103,7 +104,7 @@ export const Game2CinemaDisplay: React.FC<Game2CinemaDisplayProps> = ({
         <span>
           {round.chronoActiveEvent === 'DOUBLE_BLOOD'
             ? 'เกินนั้นเสีย คนโดนปาเสีย 2 เท่า'
-            : 'เกินนั้นเสีย 50 ถึง 300 ฿'}
+            : `เกินนั้นเสีย ${CHRONO_LOSS_PER_UNIT} ถึง ${getGuessRule(round).lossMax} ฿`}
         </span>
         {event && <mark>{event.title}</mark>}
       </Marquee>

@@ -52,10 +52,10 @@ function startQ3(): KrampusGameState {
 }
 
 describe('Game 1: The Poll Mine (12 Doors / 4 Teams / Inflation Control)', () => {
-  it('initializes all 4 teams with 1,000 Coins and 3 Torches', () => {
+  it('initializes all 4 teams with 2,000 Coins and 3 Torches', () => {
     const state = makeReadyState();
     (['team1', 'team2', 'team3', 'team4'] as const).forEach((tid) => {
-      expect(state.teams[tid].coins).toBe(1000);
+      expect(state.teams[tid].coins).toBe(2000);
       expect(state.teams[tid].shields).toBe(3);
     });
   });
@@ -158,7 +158,7 @@ describe('Game 1: The Poll Mine (12 Doors / 4 Teams / Inflation Control)', () =>
     let res = applyPollMinePick(state, 'team1', 'A', 1100);
     expect(res.applied).toBe(true);
     state = res.nextState;
-    expect(state.teams.team1.coins).toBe(1200);
+    expect(state.teams.team1.coins).toBe(2200);
     expect(state.teams.team1.shields).toBe(4);
     expect(state.round.pollMineLastTurnOutcome?.isCorrect).toBe(true);
 
@@ -172,7 +172,7 @@ describe('Game 1: The Poll Mine (12 Doors / 4 Teams / Inflation Control)', () =>
     res = applyPollMinePick(state, 'team4', 'A', 2100);
     expect(res.applied).toBe(true);
     state = advancePollMineNextTurn(res.nextState, 2150);
-    expect(state.teams.team4.coins).toBe(1000);
+    expect(state.teams.team4.coins).toBe(2000);
     expect(state.teams.team4.shields).toBe(2);
     expect(state.round.pollMineLastTurnOutcome?.isCorrect).toBe(false);
 
@@ -180,7 +180,7 @@ describe('Game 1: The Poll Mine (12 Doors / 4 Teams / Inflation Control)', () =>
     res = applyPollMinePick(state, 'team3', 'C', 2200);
     expect(res.applied).toBe(true);
     state = res.nextState;
-    expect(state.teams.team3.coins).toBe(1200);
+    expect(state.teams.team3.coins).toBe(2200);
     expect(state.teams.team3.shields).toBe(4);
     expect(state.round.pollMineLastTurnOutcome?.isCorrect).toBe(true);
     expect(state.round.choices.find((c) => c.key === 'C')?.openedByTeamId).toBe('team3');
@@ -204,10 +204,10 @@ describe('Game 1: The Poll Mine (12 Doors / 4 Teams / Inflation Control)', () =>
     const summaryState = enterPollMineSummary(state);
     expect(summaryState.round.pollMineTurnPhase).toBe('GAME1_SUMMARY');
     // Every team lost -200 on the 7th trap
-    expect(state.teams.team1.coins).toBe(800);
-    expect(state.teams.team2.coins).toBe(800);
-    expect(state.teams.team3.coins).toBe(800);
-    expect(state.teams.team4.coins).toBe(800);
+    expect(state.teams.team1.coins).toBe(1800);
+    expect(state.teams.team2.coins).toBe(1800);
+    expect(state.teams.team3.coins).toBe(1800);
+    expect(state.teams.team4.coins).toBe(1800);
   });
 
   it('enforces mandatory -500 Coins -> +2 Torches revival on 0 Torches and allows negative coin balances', () => {
