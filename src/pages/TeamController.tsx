@@ -5,6 +5,8 @@ import {
   isPollMineTargetRank,
   isPollMineWaitMode,
 } from '../logic/pollMine';
+import { DOOR_CURSE_SECONDS, canBetOnDoor, canDoubleDoor, getCurseTargets } from '../logic/doorPranks';
+import { DoorBetPhone, DoorCursePhone } from '../components/play/DoorPranksPhone';
 import { FUNNY_TEAM_NAMES } from '../data/teamNames';
 import { findTeamUsingName, rollTeamName } from '../logic/teamName';
 import { createPortal } from 'react-dom';
@@ -103,6 +105,21 @@ import { JourneyPhone } from '../components/play/JourneyPhone';
 import { ChairPlan } from '../components/play/ChairPlan';
 import { GuessPay, GuessReel, Loot, TrapSeats } from '../components/play/cinemaPhone';
 import { AnswerTags, CrewCards, GiftShelf, LeverArt } from '../components/play/factoryPhone';
+import {
+  getStairsPranks,
+  STAIRS_BRIBE_RULE,
+  STAIRS_HAUNT_RULE,
+  STAIRS_MYSTERY_RULE,
+  STAIRS_PULL_RULE,
+  STAIRS_RUN_RULE,
+  STAIRS_THRONE_RULE,
+} from '../logic/stairsPranks';
+import {
+  HauntedPhone,
+  HauntPhone,
+  StairsChoicePhone,
+  ThronePhone,
+} from '../components/play/StairsPhone';
 import { ChaseStrip, CupTable, PotArt, RopeBoard, TwoSides } from '../components/play/gallowsPhone';
 import { getTeamCharSrc } from '../utils/teamCharacter';
 import { GangHeader } from '../components/play/GangHeader';
@@ -149,6 +166,8 @@ export const TeamController: React.FC = () => {
     bailoutNiceShield,
     submitSnakeDraftPick,
     submitPollMinePick,
+    betOnDoor,
+    castDoorCurse,
     spinChronoWheel,
     placeChronoTraps,
     claimChronoYear,
@@ -262,7 +281,7 @@ export const TeamController: React.FC = () => {
       torches: (selectedTeamId && teams?.[selectedTeamId]?.shields) || 0,
       isOut: Boolean(selectedTeamId && round.pollMineEliminatedTeams?.includes(selectedTeamId)),
     },
-    isDoorKnock || isGallowsShow
+    isDoorKnock || isGallowsShow || isStairsShow
   );
   const giftShow = useGiftShow(round);
   usePhoneCues(
@@ -271,6 +290,7 @@ export const TeamController: React.FC = () => {
     isDoorKnock || isGallowsShow || isStairsShow
   );
   const [confirmDoorKey, setConfirmDoorKey] = useState<string | null>(null);
+  const [wantsDouble, setWantsDouble] = useState(false);
   const [confirmedDatasetId, setConfirmedDatasetId] = useState<string | null>(null);
   const [dismissedBrutalEventKey, setDismissedBrutalEventKey] = useState<string | null>(null);
   const [revealedBrutalEventKey, setRevealedBrutalEventKey] = useState<string | null>(null);
@@ -564,7 +584,8 @@ export const TeamController: React.FC = () => {
           p.type !== 'PLACE_CHRONO_TRAPS' &&
           p.type !== 'CLAIM_CHRONO_YEAR' &&
           p.type !== 'PRESS_BUZZER' &&
-          p.type !== 'KNOCK_MANSION_DOOR'
+          p.type !== 'KNOCK_MANSION_DOOR' &&
+          p.type !== 'DOOR_BET'
       ) || null,
     [teamPendingActions]
   );
@@ -1711,6 +1732,15 @@ export const TeamController: React.FC = () => {
           );
           const minNextBid = highestBid > 0 ? highestBid + 50 : 50;
           const cannotAffordBid = team.coins < minNextBid;
+          const curseTargets = isDoorKnock ? [] : getCurseTargets(round, selectedTeamId);
+          const doorBet = canBetOnDoor(round, selectedTeamId) && currentTurnTid && (
+            <DoorBetPhone
+              gang={getDisplayTeamLabel(teams[currentTurnTid])}
+              bet={round.doorBets?.[selectedTeamId]}
+              isLastQuestion={subRound === 'SUB3_POLARITY'}
+              onBet={(bet) => betOnDoor(selectedTeamId, bet)}
+            />
+          );
 
           return (
           <div className="flex-1 flex flex-col justify-between gap-3">
@@ -1750,6 +1780,12 @@ export const TeamController: React.FC = () => {
                     ดูที่จอใหญ่ เดี๋ยวแอดมินพาไปต่อ~
                   </p>
                 </div>
+              ) : curseTargets.length > 0 ? (
+                <DoorCursePhone
+                  targets={curseTargets}
+                  teams={teams}
+                  onCurse={(target) => castDoorCurse(selectedTeamId, target)}
+                />
               ) : round.pollMineTurnPhase === 'AWAITING_NEXT_TURN' || round.doorZoomPaused ? (
                 <div className="kp-board flex-1 flex flex-col items-center justify-center p-6 text-center gap-3">
                   <RoomIcon name="hourglass" />
@@ -1761,6 +1797,12 @@ export const TeamController: React.FC = () => {
                   <p className="text-sm kp-ink font-bold">
                     {isPollMineWaitMode(round) ? 'ลุ้นพร้อมกันบนจอใหญ่เลย' : '⏳ เดี๋ยวถึงตาแก๊งต่อไป...'}
                   </p>
+                  {!isDoorKnock && round.doorCurse?.target === selectedTeamId && !round.doorCurse.isRunning && (
+                    <p className="kp-tag px-3 py-1.5 font-black text-sm">
+                      โดน {getDisplayTeamLabel(teams[round.doorCurse.by])} สาป! ตาหน้าเหลือ{' '}
+                      {DOOR_CURSE_SECONDS} วิ
+                    </p>
+                  )}
                 </div>
               ) : isPollMineEliminated ? (
                 <div className="kp-board kp-bad flex-1 flex flex-col items-center justify-center p-6 text-center gap-3">
@@ -1771,6 +1813,7 @@ export const TeamController: React.FC = () => {
                   <p className="text-sm font-bold kp-ink">
                     ดูเพื่อนวิ่งหนีข้าต่อบนจอใหญ่ก็แล้วกัน~
                   </p>
+                  {doorBet}
                 </div>
               ) : !isMySnakeTurn ? (
                 <div className="kp-board flex-1 flex flex-col items-center justify-center p-6 text-center gap-3">
@@ -1785,6 +1828,7 @@ export const TeamController: React.FC = () => {
                       ? `ตอนนี้หาอันดับ ${expectedQ3Rank} กันอยู่`
                       : `คิวที่ ${Math.min(snakeIdx + 1, snakeOrder.length)} จาก ${snakeOrder.length} · ${getPollMineTargetText(subRound)}`}
                   </p>
+                  {doorBet}
                 </div>
               ) : (
               <>
@@ -1793,6 +1837,12 @@ export const TeamController: React.FC = () => {
                     ? `🎯 ตาพวกเจ้าแล้ว! หาอันดับ ${expectedQ3Rank} ให้เจอ`
                     : `🎯 ตาพวกเจ้าแล้ว! ${getPollMineTargetText(subRound)}`}
                 </div>
+                {round.doorCurse?.isRunning && (
+                  <div className="kp-tag px-3 py-2 text-center text-sm font-black">
+                    โดน {getDisplayTeamLabel(teams[round.doorCurse.by])} สาป! ตานี้มีแค่{' '}
+                    {DOOR_CURSE_SECONDS} วิ
+                  </div>
+                )}
                 {round.doorZoomPaused ? (
                   <div className="kp-inset p-6 text-center space-y-2 my-auto">
                     <div className="text-3xl">🔍</div>
@@ -1860,12 +1910,26 @@ export const TeamController: React.FC = () => {
                         </span>{' '}
                         อาจเป็นกับดักของข้าก็ได้~
                       </p>
+                      {canDoubleDoor(round, selectedTeamId) && (
+                        <button
+                          type="button"
+                          aria-pressed={wantsDouble}
+                          onClick={() => setWantsDouble(!wantsDouble)}
+                          className={`${wantsDouble ? 'kp-cta' : 'kp-btn'} w-full px-3 py-3 text-sm font-bold`}
+                        >
+                          <span className="block text-lg font-black">
+                            {wantsDouble ? 'เดิมพัน 2 เท่าอยู่!' : 'เดิมพัน 2 เท่าไหม~'}
+                          </span>
+                          ถูกได้ 400 ฿ พลาดเสียไฟ 2 ดวง ใช้ได้ครั้งเดียว
+                        </button>
+                      )}
                       <div className="grid grid-cols-2 gap-3 pt-1">
                         <button
                           type="button"
                           onClick={() => {
                             setConfirmDoorKey(null);
                             setDraftChoice(null);
+                            setWantsDouble(false);
                           }}
                           className="kp-btn min-h-[48px] py-3 font-black text-sm"
                         >
@@ -1877,7 +1941,8 @@ export const TeamController: React.FC = () => {
                             const chosen = confirmDoorKey;
                             setConfirmDoorKey(null);
                             if (chosen) {
-                              submitPollMinePick(selectedTeamId, chosen);
+                              submitPollMinePick(selectedTeamId, chosen, wantsDouble);
+                              setWantsDouble(false);
                               setDraftChoice(null);
                             }
                           }}
@@ -3167,7 +3232,7 @@ export const TeamController: React.FC = () => {
                       มาถึงห้องสุดท้ายจนได้สินะ~
                     </h3>
                     <p className="text-sm font-bold kp-ink leading-relaxed">
-                      เอาชีวิตให้รอด 5 รอบก่อน แล้วค่อยไปแย่งบัลลังก์ของข้า เก็บเงินไว้ให้ดี 500 ฿ แลกบันไดได้ 1 ขั้น
+                      เอาชีวิตให้รอด 5 รอบก่อน แล้วค่อยไปแย่งบัลลังก์ของข้า เก็บเงินไว้ให้ดี 1,000 ฿ แลกบันไดได้ 1 ขั้น
                     </p>
                   </div>
                 )}
@@ -4171,12 +4236,22 @@ export const TeamController: React.FC = () => {
                             พวกเจ้าเริ่มที่ขั้น {lms.startingStepBreakdown?.[selectedTeamId]?.bonusSteps ?? myState.step}
                           </h3>
                           <div className="kp-inset p-3.5 text-left space-y-2 text-xs font-bold kp-ink">
-                            <div><span className="kp-hl font-black">1.</span> เงินทุก 500 ฿ แลกได้ 1 ขั้น ไม่เกิน 5 ขั้น วิญญาณเริ่มที่พื้น</div>
-                            <div><span className="kp-hl font-black">2.</span> ข้อไหนจริง แตะเลือก แก๊งที่รอดได้ตอบ 2 ข้อ วิญญาณได้ 3 ข้อ</div>
-                            <div><span className="kp-hl font-black">3.</span> ตัดสินถูกข้อละ 1 ขั้น ไม่กดตอบ ถอย 1 ขั้น</div>
-                            <div><span className="kp-hl font-black">4.</span> ข้าไล่ขึ้นไปทุกข้อ ข้อละ 1.5 ถึง 2 ขั้น โดนข้าไล่ทัน กลายเป็นวิญญาณ</div>
-                            <div><span className="kp-hl font-black">5.</span> วิญญาณเจอแก๊งที่รอดบนขั้นเดียวกัน ได้สิงร่างกลับมามีชีวิต</div>
-                            <div><span className="kp-hl font-black">6.</span> ถึงขั้น 25 ก่อนใคร ชนะ!</div>
+                            {[
+                              'เงินทุก 1,000 ฿ แลกได้ 1 ขั้น ไม่เกิน 5 ขั้น เศษเก็บไว้ใช้ต่อได้ วิญญาณเริ่มที่พื้น',
+                              'ข้อไหนจริง แตะเลือก แก๊งที่รอดได้ตอบ 2 ข้อ วิญญาณได้ 3 ข้อ ถูกข้อละ 1 ขั้น ไม่กดตอบ ถอย 1 ขั้น',
+                              'ข้าไล่ขึ้นไปข้อละ 1.5 ถึง 2 ขั้น โดนข้าไล่ทัน กลายเป็นวิญญาณ',
+                              'วิญญาณเจอแก๊งที่รอดบนขั้นเดียวกัน ได้สิงร่างกลับมามีชีวิต',
+                              STAIRS_RUN_RULE,
+                              STAIRS_PULL_RULE,
+                              STAIRS_HAUNT_RULE,
+                              STAIRS_BRIBE_RULE,
+                              STAIRS_MYSTERY_RULE,
+                              STAIRS_THRONE_RULE,
+                            ].map((rule, i) => (
+                              <div key={rule}>
+                                <span className="kp-hl font-black">{i + 1}.</span> {rule}
+                              </div>
+                            ))}
                           </div>
                           <div className="kp-tag inline-flex items-center justify-center gap-2 px-4 py-2 text-xs font-black">
                             เตรียมขาไว้ให้ดีล่ะ~
@@ -4199,19 +4274,18 @@ export const TeamController: React.FC = () => {
                         </div>
                       </div>
                     ) : lms.phase === 'PART2_STAIRCASE_PREVIEW' ? (
-                      <div className="relative z-10 flex-1 flex flex-col justify-center gap-3 py-4">
-                        <div className="kp-board p-6 space-y-4 text-center">
-                          <RoomIcon name="steps" />
-                          <div className="text-xs font-black kp-hl">
-                            {STAIRS_LABEL}
-                          </div>
-                          <h3 className="font-manor-display text-xl font-black kp-ink leading-snug">
-                            ดูบนจอใหญ่สิ ยืนตรงไหนกัน~
-                          </h3>
-                          <div className="kp-tag inline-flex items-center justify-center gap-2 px-5 py-2 text-sm font-black">
-                            {myState.isGhost ? 'วิญญาณ เริ่มที่พื้นนะ' : `เริ่มวิ่งจากขั้น ${myState.step}`}
-                          </div>
-                        </div>
+                      <div className="relative z-10 flex-1 flex flex-col justify-center py-2">
+                        <p className="kp-h text-lg kp-ink text-center">
+                          {myState.isGhost ? 'วิญญาณ เริ่มที่พื้นนะ' : `เริ่มวิ่งจากขั้น ${myState.step}`}
+                        </p>
+                        <StairsChoicePhone teamId={selectedTeamId} />
+                      </div>
+                    ) : lms.phase === 'PART2_REVEAL' ? (
+                      <StairsChoicePhone teamId={selectedTeamId} />
+                    ) : lms.phase === 'PART2_QUESTION' &&
+                      getStairsPranks(lms).throne === selectedTeamId ? (
+                      <div className="relative z-10 flex-1 flex flex-col justify-center">
+                        <ThronePhone />
                       </div>
                     ) : (
                     <>
@@ -4222,8 +4296,12 @@ export const TeamController: React.FC = () => {
                           <h2>{p2Q.questionText}</h2>
                           {cleanClue && <p>ข้าใบ้ให้: {cleanClue}</p>}
                         </div>
+                        <HauntedPhone teamId={selectedTeamId} />
+                        <HauntPhone teamId={selectedTeamId} />
                         <p className="kp-h text-base kp-hl text-center">
-                          {isGhostRole
+                          {getStairsPranks(lms).runs.includes(selectedTeamId)
+                            ? 'ข้อนี้พวกเจ้าวิ่ง! พลาดข้อเดียวร่วงนะ~'
+                            : isGhostRole
                             ? 'แตะข้อที่จริง วิญญาณได้ตอบ 3 ข้อ'
                             : 'แตะข้อที่จริง ข้าอาจโกหกหมดเลยก็ได้~'}
                         </p>

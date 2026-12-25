@@ -1,11 +1,11 @@
 import type { KrampusGameState, TeamId } from '../types/game';
 import { takeCoins } from './money';
 
-/** Game 2: the first question left without an answer costs little, the third and later ones a lot. */
-const FINES = [100, 500, 1000] as const;
+/** Game 2: the first question left without an answer costs as much as a bad guess, later ones more. */
+const FINES = [300, 600, 1000] as const;
 
 export const NO_ANSWER_RULE =
-  'ไม่ตอบครั้งแรกเสีย 100 ฿ ครั้งที่สองเสีย 500 ฿ ครั้งที่สามเป็นต้นไปเสียครั้งละ 1,000 ฿';
+  'ไม่ตอบครั้งแรกเสีย 300 ฿ ครั้งที่สองเสีย 600 ฿ ครั้งที่สามเป็นต้นไปเสียครั้งละ 1,000 ฿';
 
 type Charged = Pick<KrampusGameState, 'teams' | 'round'>;
 

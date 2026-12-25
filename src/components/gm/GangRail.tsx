@@ -1,3 +1,4 @@
+import { canBetOnDoor, getCurseTargets, getDoorTurnTeam } from '../../logic/doorPranks';
 import React, { useEffect, useState } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { useGame } from '../../context/GameContext';
@@ -6,6 +7,7 @@ import { getUnconfirmedChairTeams } from '../../logic/adminFlowLogic';
 import { isTrapPartOfRoom2 } from '../../logic/chronoLogic';
 import { ELVES } from '../../logic/elfAuction';
 import { getKnocks } from '../../logic/mansionDoor';
+import { getStairsPranks } from '../../logic/stairsPranks';
 import { KrampusGameState, TeamId } from '../../types/game';
 import { AnswerFor } from './AnswerFor';
 import { Btn, Field, Section, Sheet, Stepper } from './kit';
@@ -51,10 +53,17 @@ function getAnswerLine(
     case 'POLL_MINE': {
       if (!round.eightDoorsSubRound) break;
       const picks = (round.snakeDraftPicks ?? []).filter((p) => p.teamId === tid);
-      const isTurn =
-        round.status === 'ACTIVE' && round.snakeDraftOrder?.[round.snakeDraftIndex ?? 0] === tid;
+      if (getDoorTurnTeam(round) === tid) {
+        return { text: round.doorCurse?.isRunning ? 'ตาแก๊งนี้เลือก โดนสาป' : 'ตาแก๊งนี้เลือก', isDone: false };
+      }
+      if (getCurseTargets(round, tid).length > 0) return { text: 'เลือกว่าจะสาปใคร', isDone: false };
+      if (canBetOnDoor(round, tid)) {
+        const bet = round.doorBets?.[tid];
+        return bet
+          ? { text: bet === 'SAFE' ? 'ทายว่ารอด' : 'ทายว่าพลาด', isDone: true }
+          : { text: 'ยังไม่ทาย', isDone: false };
+      }
       if (round.pollMineEliminatedTeams?.includes(tid)) return { text: 'ไฟหมดแล้ว', isDone: false };
-      if (isTurn) return { text: 'ตาแก๊งนี้เลือก', isDone: false };
       return picks.length
         ? { text: `เลือก ${picks.map((p) => p.doorKey).join(', ')}`, isDone: true }
         : null;
@@ -97,6 +106,9 @@ function getAnswerLine(
       const lms = round.lastMan;
       if (!lms) break;
       const me = lms.teamStates[tid];
+      if (lms.phase === 'PART2_QUESTION' && getStairsPranks(lms).throne === tid) {
+        return { text: 'นั่งบัลลังก์ ไม่ต้องตอบ', isDone: true };
+      }
       if (lms.phase === 'PART1_TRIVIA' && me?.isGhost) {
         return { text: 'เป็นวิญญาณ ไม่ต้องตอบ', isDone: true };
       }
@@ -131,6 +143,7 @@ export const GangRail: React.FC<{ onOpen: (tid: TeamId) => void }> = ({ onOpen }
   const { state } = useGame();
   const { round, teams } = state;
   const isConnected = useConnected();
+  const pranks = getStairsPranks(round.gameStage === 'TRIVIA_MURDER' ? round.lastMan : undefined);
   return (
     <aside className="gm-rail gm-list" aria-label="แก๊งทั้งสี่">
       {TEAM_ORDER.map((tid) => {
@@ -147,6 +160,9 @@ export const GangRail: React.FC<{ onOpen: (tid: TeamId) => void }> = ({ onOpen }
             `โดน ${getChronoNetTraps(round, tid)} ลูก`,
           me && (me.isGhost ? 'วิญญาณ' : `หัวใจ ${me.hearts}`),
           me && isOnStairs(round.lastMan!.phase) && `ขั้น ${me.step}`,
+          pranks.throne === tid && 'นั่งบัลลังก์',
+          pranks.runs.includes(tid) && 'วิ่ง',
+          Boolean(pranks.bribes[tid]) && `ยัดเงิน ${pranks.bribes[tid]!.toLocaleString()} ฿`,
         ].filter(Boolean);
         return (
           <button key={tid} type="button" className="gm-gang" onClick={() => onOpen(tid)}>

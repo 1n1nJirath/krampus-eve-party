@@ -1,6 +1,7 @@
 import { GameState, TeamState } from '../types/game';
+import { START_COINS } from './money';
 
-export const INITIAL_COINS = 1000;
+export const INITIAL_COINS = START_COINS;
 export const INITIAL_SHIELDS = 3;
 export const INITIAL_HEARTS = 4;
 export const MIN_REGISTERED_TEAMS = 2;

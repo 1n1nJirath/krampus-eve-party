@@ -261,7 +261,7 @@ describe('Suite 7: Admin Flow & Strict Standby Gatekeeping', () => {
     s.submissions.team3 = { teamId: 'team3', value: 2008, submittedAt: 1, elapsedMs: 1, locked: true };
     expect(computeTeamRoundCoinDelta(s, 'team1')).toBe(600);
     expect(computeTeamRoundCoinDelta(s, 'team2')).toBe(300);
-    expect(computeTeamRoundCoinDelta(s, 'team3')).toBe(-150);
+    expect(computeTeamRoundCoinDelta(s, 'team3')).toBe(-300);
   });
 
   it('closeLeaderboardToMansionMap closes leaderboard overlay and transitions to WORLD_MAP', () => {
@@ -341,18 +341,18 @@ describe('Suite 7: Admin Flow & Strict Standby Gatekeeping', () => {
     s2.round.offlineChairAssignments = {
       '2016': 'team1', // exact -> +1000
       '2018': 'team2', // diff 2 -> +400
-      '2012': 'team3', // diff 4 -> -200
+      '2012': 'team3', // diff 4 -> -400
     };
     s2.round.chairAbsent = ['team4'];
     expect(scoreGame23ChairAssignment(s2.round, 'team1').delta).toBe(1000);
     expect(scoreGame23ChairAssignment(s2.round, 'team2').delta).toBe(400);
-    expect(scoreGame23ChairAssignment(s2.round, 'team3').delta).toBe(-200);
+    expect(scoreGame23ChairAssignment(s2.round, 'team3').delta).toBe(-400);
     expect(scoreGame23ChairAssignment(s2.round, 'team4').delta).toBe(0);
 
     const applied = applyOfflineChairRewardsToState(s2, 5000);
-    expect(applied.nextState.teams.team1.coins).toBe(2000);
-    expect(applied.nextState.teams.team2.coins).toBe(1400);
-    expect(applied.nextState.teams.team3.coins).toBe(800);
+    expect(applied.nextState.teams.team1.coins).toBe(3000);
+    expect(applied.nextState.teams.team2.coins).toBe(2400);
+    expect(applied.nextState.teams.team3.coins).toBe(1600);
     expect(applied.nextState.round.status).toBe('REVEALED');
   });
 
@@ -395,16 +395,16 @@ describe('Suite 7: Admin Flow & Strict Standby Gatekeeping', () => {
     const firstAward = applyOfflineChairRewardsToState(state, 6000);
     expect(firstAward.entries).toHaveLength(4);
     expect(firstAward.nextState.round.offlineChairsAwarded).toBe(true);
-    expect(firstAward.nextState.teams.team1.coins).toBe(1300);
-    expect(firstAward.nextState.teams.team2.coins).toBe(1700);
-    expect(firstAward.nextState.teams.team3.coins).toBe(1000);
-    expect(firstAward.nextState.teams.team4.coins).toBe(1000);
+    expect(firstAward.nextState.teams.team1.coins).toBe(2300);
+    expect(firstAward.nextState.teams.team2.coins).toBe(2700);
+    expect(firstAward.nextState.teams.team3.coins).toBe(2000);
+    expect(firstAward.nextState.teams.team4.coins).toBe(2000);
     expect(computeTeamRoundCoinDelta(firstAward.nextState, 'team2')).toBe(700);
 
     // Accidental second click without allowReaward is blocked (no double-awarding)
     const duplicateClick = applyOfflineChairRewardsToState(firstAward.nextState, 6500);
     expect(duplicateClick.entries).toHaveLength(0);
-    expect(duplicateClick.nextState.teams.team2.coins).toBe(1700);
+    expect(duplicateClick.nextState.teams.team2.coins).toBe(2700);
 
     // Host clicks "แก้ไขและคำนวณใหม่": removes team2 from Chair 0, clears Chair 3, puts team4 on Chair 7 (#8)
     const editedState = structuredClone(firstAward.nextState);
@@ -415,14 +415,14 @@ describe('Suite 7: Admin Flow & Strict Standby Gatekeeping', () => {
 
     const reawarded = applyOfflineChairRewardsToState(editedState, 7000, { allowReaward: true });
     expect(reawarded.entries).toHaveLength(4);
-    // team1 still on #1 -> 1000 + 300 = 1300
-    // team2 now only on #8 (reverted +700, applied +300) -> 1000 + 300 = 1300
-    // team3 -> 1000
-    // team4 now on #8 -> 1000 + 300 = 1300
-    expect(reawarded.nextState.teams.team1.coins).toBe(1300);
-    expect(reawarded.nextState.teams.team2.coins).toBe(1300);
-    expect(reawarded.nextState.teams.team3.coins).toBe(1000);
-    expect(reawarded.nextState.teams.team4.coins).toBe(1300);
+    // team1 still on #1 -> 2000 + 300 = 2300
+    // team2 now only on #8 (reverted +700, applied +300) -> 2000 + 300 = 2300
+    // team3 -> 2000
+    // team4 now on #8 -> 2000 + 300 = 2300
+    expect(reawarded.nextState.teams.team1.coins).toBe(2300);
+    expect(reawarded.nextState.teams.team2.coins).toBe(2300);
+    expect(reawarded.nextState.teams.team3.coins).toBe(2000);
+    expect(reawarded.nextState.teams.team4.coins).toBe(2300);
   });
 
   it('preserves WORLD_MAP introStep across closeLeaderboardOverlay & STATE_SYNC (<3KB) and maps Game 1-4 rule slides', () => {

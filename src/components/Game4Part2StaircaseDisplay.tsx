@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   LastManPart2Question,
   LastManStandingState,
@@ -18,9 +18,21 @@ import {
 import { STAIRS_LABEL, getStairsQuestionLabel } from '../logic/stageNames';
 import { computeSecondsLeft } from '../logic/syncLogic';
 import { KRAMPUS_SPRITES } from '../utils/krampusSprites';
+import { soundFX } from '../utils/sound';
 import { getTeamCharSrc } from '../utils/teamCharacter';
 import { useStairsShow } from '../utils/useStairsShow';
-import type { StairsFrame } from '../logic/stairsShow';
+import { HUNT_BEATS, type StairsFrame } from '../logic/stairsShow';
+import {
+  getStairsPranks,
+  getWaitingPullers,
+  STAIRS_HAUNT_SECONDS,
+  STAIRS_PULL_SECONDS,
+  STAIRS_RUNS,
+  THRONE_FALL_STEP,
+  THRONE_KICKERS,
+} from '../logic/stairsPranks';
+import { LAST_STEP } from '../logic/stairsWalk';
+import { useSecondsLeft } from '../utils/useSecondsLeft';
 import { GallowsKicker } from './display/gallowsArt';
 import { StairsHouse, ThroneScene } from './display/stairsArt';
 import {
@@ -34,6 +46,15 @@ import {
 } from './display/StairsCaption';
 import { StairsStage } from './display/StairsStage';
 
+/** Somebody has just been pulled down a step. */
+function usePullSound(count: number) {
+  const heardRef = useRef(count);
+  useEffect(() => {
+    if (count > heardRef.current) soundFX.play('chain-yank');
+    heardRef.current = count;
+  }, [count]);
+}
+
 interface Game4Part2StaircaseDisplayProps {
   round: RoundConfig;
   lms: LastManStandingState;
@@ -45,28 +66,32 @@ interface Game4Part2StaircaseDisplayProps {
 
 const PART2_RULES: ReadonlyArray<{ primary: string; secondary: string }> = [
   {
-    primary: 'เงินทุก 500 ฿ แลกบันไดได้ 1 ขั้น',
-    secondary: 'แลกได้ไม่เกิน 5 ขั้น เศษที่เหลือข้าเก็บเอง~ วิญญาณแลกไม่ได้ ต้องเริ่มที่พื้น',
+    primary: 'เงินทุก 1,000 ฿ แลกบันไดได้ 1 ขั้น',
+    secondary: 'แลกได้ไม่เกิน 5 ขั้น เศษเก็บไว้ใช้ต่อได้ วิญญาณแลกไม่ได้ ต้องเริ่มที่พื้น',
   },
   {
-    primary: 'ข้อไหนจริง แตะเลือก ข้อไหนไม่จริง ปล่อยไว้',
-    secondary: 'แก๊งที่ยังรอดได้ตอบ 2 ข้อ วิญญาณได้ตอบ 3 ข้อ อิจฉาล่ะสิ~',
+    primary: 'ข้อไหนจริง แตะเลือก ถูกข้อละ 1 ขั้น',
+    secondary: 'แก๊งที่รอดตอบ 2 ข้อ วิญญาณ 3 ข้อ ไม่กดอะไรเลย ถอยลง 1 ขั้น',
   },
   {
-    primary: 'ตัดสินถูกข้อละ 1 ขั้น',
-    secondary: 'คิดว่าไม่จริงสักข้อ ก็กดตอบได้เลย แต่ถ้าไม่กดอะไร ถอยลง 1 ขั้น',
+    primary: 'จะเดินหรือวิ่ง เลือกก่อนเห็นคำถาม',
+    secondary: `วิ่งแล้วถูกหมด ขึ้น 2 เท่า พลาดข้อเดียว ร่วงลง 1 ขั้น วิ่งได้แก๊งละ ${STAIRS_RUNS} ครั้ง`,
   },
   {
-    primary: 'ข้าไล่ขึ้นไปทุกข้อ ข้อละ 1.5 ขั้น พอเริ่มสนุก ข้าเร่งเป็น 2 ขั้น',
-    secondary: 'ข้าพังบันไดข้างหลังไปด้วยนะ ใครโดนข้าไล่ทัน กลายเป็นวิญญาณ',
+    primary: 'ตอบถูกหมด ได้ดึงขาแก๊งอื่นลง 1 ขั้น',
+    secondary: `ส่วนวิญญาณ หลอกแก๊งที่รอดได้ข้อละครั้ง บังจอมือถือ ${STAIRS_HAUNT_SECONDS} วิ~`,
+  },
+  {
+    primary: 'ข้าไล่ขึ้นไปข้อละ 1.5 ถึง 2 ขั้น ทันใคร เป็นวิญญาณ',
+    secondary: 'แอบยัดเงินข้าได้นะ จ่ายหนักสุดข้าไม่จับ แต่ข้าเก็บเงินทุกแก๊ง~',
   },
   {
     primary: 'เป็นวิญญาณแล้วก็ยังปีนต่อได้',
-    secondary: 'เจอแก๊งที่ยังรอดบนขั้นเดียวกันเมื่อไหร่ สิงร่างได้ทันที แก๊งนั้นเป็นวิญญาณแทน',
+    secondary: 'เจอแก๊งที่รอดบนขั้นเดียวกัน สิงร่างได้ทันที แก๊งนั้นเป็นวิญญาณแทน',
   },
   {
-    primary: 'ถึงขั้น 25 ก่อนใคร ชนะ!',
-    secondary: 'แต่ต้องยังมีชีวิตนะ วิญญาณได้แค่ยืนมองอยู่หน้าบัลลังก์~',
+    primary: `ถึงขั้น ${LAST_STEP} แล้ว ต้องนั่งบัลลังก์ให้รอดอีก 1 ข้อ`,
+    secondary: `แก๊งอื่นตอบถูกหมด ${THRONE_KICKERS} แก๊งขึ้นไป โดนถีบลงขั้น ${THRONE_FALL_STEP}~`,
   },
 ];
 
@@ -94,6 +119,9 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
   const labelOf = (tid: TeamId) => getDisplayTeamLabel(teams[tid]);
 
   const show = useStairsShow(round, teams);
+  const pranks = getStairsPranks(lms);
+  const pullSeconds = useSecondsLeft(pranks.pullEndsAt, getAuthoritativeNow);
+  usePullSound(pranks.pulls.length);
 
   useEffect(() => {
     if (round.status !== 'ACTIVE' || (round.timerEndAt === null && round.timerStartedAt === null)) {
@@ -189,7 +217,7 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
             ))}
           </ol>
         </section>
-        <p className="st-last-word">เตรียมขาไว้ให้ดี เดี๋ยวข้าพาไปยืนบนบันได~</p>
+        <p className="st-last-word">อ้อ ขั้นที่มี ? น่ะ ลองไปหยุดดูสิ เดี๋ยวก็รู้~</p>
       </StairsHouse>
     );
   }
@@ -212,7 +240,11 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
           </h1>
           {clue && <p>ข้าใบ้ให้: {clue}</p>}
         </div>
-        <p className="st-ask">ข้อไหนจริง ข้อไหนข้าโกหก? อาจจริงหมด หรือโกหกหมดเลยก็ได้~</p>
+        <p className="st-ask">
+          {pranks.throne
+            ? `${labelOf(pranks.throne)} นั่งบัลลังก์อยู่! แก๊งอื่นตอบถูกหมด ${THRONE_KICKERS} แก๊ง ถีบลงมาได้เลย~`
+            : 'ข้อไหนจริง ข้อไหนข้าโกหก? อาจจริงหมด หรือโกหกหมดเลยก็ได้~'}
+        </p>
         <ul className="st-claims">
           {statements.map((st, idx) => (
             <li key={st.index} className={idx === 2 ? 'is-ghost' : undefined}>
@@ -234,11 +266,20 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
             const sub = submissions[tid];
             const hasAnswered = Boolean(sub && !sub.isAutoTimeout);
             const isGhost = Boolean(lms.teamStates?.[tid]?.isGhost);
+            const isSeated = pranks.throne === tid;
+            const haunt = pranks.haunts.find((h) => h.target === tid);
             return (
               <figure
                 key={tid}
-                className={`${hasAnswered ? 'is-ready' : ''} ${isGhost ? 'is-ghost' : ''}`}
+                className={`${hasAnswered || isSeated ? 'is-ready' : ''} ${isGhost ? 'is-ghost' : ''}`}
               >
+                {haunt ? (
+                  <b className="st-tag is-haunted">โดนหลอก!</b>
+                ) : isSeated ? (
+                  <b className="st-tag">บนบัลลังก์</b>
+                ) : (
+                  pranks.runs.includes(tid) && <b className="st-tag">วิ่ง!</b>
+                )}
                 <img
                   className={isGhost ? 'is-ghost' : undefined}
                   src={getTeamCharSrc(teams[tid], tid)}
@@ -288,14 +329,15 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
   (lms.part2RevealBreakdown || []).forEach((b) => {
     breakdowns[b.teamId] = b;
   });
-  const frame: StairsFrame = show?.frame ?? {
+  const isRunning = Boolean(show?.isRunning);
+  // Once the show is over the gangs may still pull each other down
+  const frame: StairsFrame = (isRunning && show?.frame) || {
     at: 0,
     beat: 'settled',
     steps: Object.fromEntries(active.map((tid) => [tid, lms.teamStates?.[tid]?.step ?? 0])),
     ghosts: Object.fromEntries(active.map((tid) => [tid, Boolean(lms.teamStates?.[tid]?.isGhost)])),
     krampusStep: lms.krampusStep,
   };
-  const isRunning = Boolean(show?.isRunning);
   const stage = (
     <StairsStage
       frame={frame}
@@ -307,7 +349,7 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
   const kicker = <GallowsKicker label={getStairsQuestionLabel(questionIndex + 1)} />;
 
   if (show && isRunning) {
-    const isHunt = ['hunt', 'stomp', 'caught'].includes(frame.beat);
+    const isHunt = HUNT_BEATS.has(frame.beat) && frame.beat !== 'revived';
     return (
       <StairsHouse>
         {stage}
@@ -320,6 +362,8 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
           question={question.questionText}
           statements={statements}
           krampusTarget={lms.krampusStep}
+          isTired={Boolean(pranks.show?.isTired)}
+          isLastSeat={Boolean(pranks.show?.throneBefore)}
         />
       </StairsHouse>
     );
@@ -337,9 +381,12 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
       )} ขั้น ข้าก็ถึงตัวแล้ว~`
     : `ข้าพังบันไดถึงขั้น ${lms.krampusStep} แล้วนะ~`;
   const possessions = lms.part2PossessionPairs ?? [];
+  const pullers = getWaitingPullers(lms, active, getAuthoritativeNow());
   const turn = isStaircasePreview
     ? 'พร้อมวิ่งหรือยัง~'
-    : 'หายเหนื่อยหรือยัง? ข้อต่อไปมาแล้ว~';
+    : pullers.length > 0
+    ? `${pullers.map(labelOf).join(' ')} เลือกอยู่ว่าจะดึงขาใคร ${Math.min(pullSeconds, STAIRS_PULL_SECONDS)}`
+    : 'ข้อหน้าจะเดินหรือวิ่ง เลือกในมือถือเลย~';
 
   return (
     <StairsHouse>
@@ -348,7 +395,7 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
         <header className="gl-game-head">
           <GallowsKicker label={STAIRS_LABEL} />
           <h1>ใครยืนตรงไหนกันบ้าง?</h1>
-          <p>ข้านับถึงสามแล้ววิ่งเลยนะ~</p>
+          <p>จะเดินหรือวิ่ง จะยัดเงินข้าไหม แอบเลือกในมือถือได้เลย~</p>
         </header>
       ) : (
         <>
@@ -370,6 +417,14 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
           </ul>
           <div className="st-news">
             <p>{news}</p>
+            {pranks.throne && (
+              <p>{labelOf(pranks.throne)} นั่งบัลลังก์อยู่ อีกข้อเดียวชนะ~</p>
+            )}
+            {pranks.pulls.map((pull) => (
+              <p key={pull.by} className="is-pull">
+                {labelOf(pull.by)} ดึงขา {labelOf(pull.target)} ลง 1 ขั้น!
+              </p>
+            ))}
             {possessions.map((pair) => (
               <p key={pair.ghostTeamId}>
                 {labelOf(pair.ghostTeamId)} สิงร่าง {labelOf(pair.humanTeamId)} ไปแล้ว~
@@ -400,7 +455,11 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
                   ? isGhost
                     ? 'วิญญาณ'
                     : 'พร้อมออกวิ่ง'
-                  : entry && describeAnswer(entry)}
+                  : entry
+                  ? describeAnswer(entry)
+                  : pranks.show?.kickedBy
+                  ? 'ตกบัลลังก์'
+                  : 'นั่งบัลลังก์'}
               </span>
               {!isStaircasePreview && (
                 <em className={entry && moveTone(entry.stepsClimbed)}>

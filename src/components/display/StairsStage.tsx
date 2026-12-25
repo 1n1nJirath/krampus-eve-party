@@ -10,6 +10,8 @@ import {
   THRONE_SPOT,
   stairSpot,
 } from './StoneStairs';
+import { LAST_STEP } from '../../logic/stairsWalk';
+import { CrownIcon } from './gallowsIcons';
 import { ThroneArt } from './ThroneArt';
 
 interface Spot {
@@ -23,10 +25,17 @@ const CLOSE_UP: Spot = { x: 50, y: 25 };
 const GANG_BEATS: ReadonlySet<StairsBeat> = new Set<StairsBeat>([
   'possess',
   'possessed',
+  'mystery',
+  'surprise',
+  'kicked',
+  'seated',
+  'spared',
   'caught',
   'revived',
   'crown',
 ]);
+/** Krampus and what he does to the stairs fill the picture. */
+const CHASE_BEATS: ReadonlySet<StairsBeat> = new Set<StairsBeat>(['hunt', 'stomp', 'tired']);
 /** Where stones fly to when a step breaks: left, up and turn, in stage units and degrees. */
 const DEBRIS = [
   [-5, 7, 160],
@@ -38,7 +47,8 @@ const DEBRIS = [
   [0.4, 12, -300],
 ] as const;
 
-const POPS = { hop: '+1', slip: '-1', stay: '' } as const;
+const POPS = { hop: '+1', dash: '+2', slip: '-1', tumble: 'ร่วง!', stay: '' } as const;
+const SURPRISES = { UP: '+2', DOWN: '-2', SWAP: 'สลับ!' } as const;
 
 const at = ({ x, y }: Spot) => ({ '--x': x, '--y': y }) as React.CSSProperties;
 
@@ -69,6 +79,9 @@ function spreadApart(centers: number[]): number[] {
   );
   return result;
 }
+
+/** Whoever is alive on the last step sits on the throne, away from everybody else. */
+const SEAT: Spot = { x: THRONE_SPOT.x, y: THRONE_SPOT.y + 3.4 };
 
 function getTeamSpots(steps: number[]): Spot[] {
   const middles = steps.map((step) => stairSpot(step, 0.5));
@@ -116,12 +129,15 @@ export const StairsStage: React.FC<StairsStageProps> = ({
 }) => {
   const { beat, teamId, victimId, krampusStep } = frame;
   const stepOf = (tid: TeamId) => frame.steps[tid] ?? 0;
-  const spots = getTeamSpots(activeTeams.map(stepOf));
+  const isSeated = (tid: TeamId) => !frame.ghosts[tid] && stepOf(tid) >= LAST_STEP;
+  const spots = getTeamSpots(activeTeams.map(stepOf)).map((spot, i) =>
+    isSeated(activeTeams[i]) ? SEAT : spot
+  );
   const spotOf = (tid: TeamId | undefined) => (tid ? spots[activeTeams.indexOf(tid)] : undefined);
 
   const krampusHome = getKrampusSpot(krampusStep);
   const target = GANG_BEATS.has(beat) ? spotOf(teamId) : undefined;
-  const isChase = beat === 'hunt' || beat === 'stomp';
+  const isChase = CHASE_BEATS.has(beat);
   const isCaught = beat === 'caught' && target;
   const krampusSpot = isCaught ? { x: target.x - 4.2, y: target.y - 0.6 } : krampusHome;
 
@@ -135,7 +151,7 @@ export const StairsStage: React.FC<StairsStageProps> = ({
   } else if (isChase) {
     zoom = 1.9;
     look = { x: krampusSpot.x + 6, y: krampusSpot.y + 2 };
-  } else if (beat === 'ready' || beat === 'claim' || beat === 'truth' || beat === 'stride') {
+  } else if (beat === 'ready' || beat === 'claim' || beat === 'truth' || beat === 'flipped' || beat === 'stride' || beat === 'lit') {
     // The answer is out: hold on the two that may be about to meet
     const pair = beat === 'ready' || beat === 'claim' ? undefined : frame.near?.map((tid) => spotOf(tid)!);
     ({ zoom, look } = framePack(pair ?? spots));
@@ -175,13 +191,21 @@ export const StairsStage: React.FC<StairsStageProps> = ({
             <b />
           </div>
         )}
+        {beat === 'tired' && (
+          <div className="st-sweat" style={at(krampusSpot)}>
+            <i />
+            <i />
+            <i />
+          </div>
+        )}
         {activeTeams.map((tid, i) => {
           const isGhost = Boolean(frame.ghosts[tid]);
           const isStar = target !== undefined && tid === teamId;
           const isVictim = target !== undefined && tid === victimId;
           const isFlyingIn = isStar && beat === 'possess';
           const spot = (isFlyingIn && spotOf(victimId)) || spots[i];
-          const step = frame.moves?.[tid];
+          // In the dark nobody sees who moves
+          const step = frame.isDark ? undefined : frame.moves?.[tid];
           const move = step
             ? `is-${step}`
             : isStar
@@ -211,6 +235,13 @@ export const StairsStage: React.FC<StairsStageProps> = ({
                   {POPS[step]}
                 </b>
               )}
+              {isStar && beat === 'mystery' && <b className="st-what">?</b>}
+              {beat === 'surprise' && (isStar || isVictim) && frame.mystery && (
+                <b className={`st-pop ${frame.mystery.effect === 'DOWN' ? 'is-slip' : ''}`}>
+                  {SURPRISES[frame.mystery.effect]}
+                </b>
+              )}
+              {isSeated(tid) && <CrownIcon className="st-worn" />}
               {isStar && (beat === 'possessed' || beat === 'revived') && <span className="st-flash" />}
               <img
                 // A new move starts its jump again
@@ -223,6 +254,15 @@ export const StairsStage: React.FC<StairsStageProps> = ({
           );
         })}
       </div>
+      {frame.isDark && (
+        <div className="st-lightsout" aria-hidden="true">
+          <i />
+          <i />
+          {['ตึก', 'ตึก', 'ตึก', 'ตึก'].map((sound, i) => (
+            <b key={i}>{sound}</b>
+          ))}
+        </div>
+      )}
     </section>
   );
 };

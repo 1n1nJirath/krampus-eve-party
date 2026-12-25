@@ -8,10 +8,12 @@ import {
   getPollMineTurnRounds,
   isPollMineWaitMode,
 } from '../../logic/pollMine';
+import { DOOR_CURSE_SECONDS, canBetOnDoor } from '../../logic/doorPranks';
 import { getRoom1Label } from '../../logic/stageNames';
 import { resolveKrampusWithUrgency } from '../../utils/krampusSprites';
 import { getTeamCharSrc } from '../../utils/teamCharacter';
 import { soundFX } from '../../utils/sound';
+import { useBeats } from '../../utils/useBeats';
 import { useDoorKnock, useHeldValue } from '../../utils/useDoorKnock';
 import { CountdownTimer } from '../CountdownTimer';
 import { ChoiceEmblem } from './ChoiceEmblem';
@@ -151,11 +153,33 @@ const TurnTokens: React.FC<{ round: RoundConfig; teams: Record<TeamId, Team> }> 
   );
 };
 
+/** When Krampus starts and stops whispering, in ms after a turn begins. */
+const WHISPER_MS = [5000, 12000];
+const WHISPERS = ['บานนั้นไง', 'ข้าแอบดูมาแล้ว', 'เชื่อข้าสักครั้ง', 'ข้าเคยโกหกเหรอ'];
+
+/** He names a door, right or wrong. */
+const Whisper: React.FC<{ round: RoundConfig }> = ({ round }) => {
+  const turn = round.snakeDraftIndex ?? 0;
+  const door = round.choices.find((c) => c.key === round.doorWhisper);
+  const isTalking = useBeats(door ? `${round.id}-${turn}` : null, WHISPER_MS) === 1;
+  useEffect(() => {
+    if (isTalking) soundFX.play('trick-snigger');
+  }, [isTalking]);
+  if (!isTalking || !door) return null;
+  const name = round.eightDoorsSubRound === 'SUB3_POLARITY' ? door.label : `บาน ${door.key}`;
+  return (
+    <div className="dr-whisper">
+      <strong>{name}</strong> {WHISPERS[turn % WHISPERS.length]}~
+    </div>
+  );
+};
+
 const TeamRow: React.FC<{
+  round: RoundConfig;
   teams: Record<TeamId, Team>;
   activeTeamId: TeamId | null;
   eliminatedTeams?: TeamId[];
-}> = ({ teams, activeTeamId, eliminatedTeams = [] }) => (
+}> = ({ round, teams, activeTeamId, eliminatedTeams = [] }) => (
   <>
     {TEAM_ORDER.map((tid) => {
       const team = teams[tid];
@@ -169,6 +193,7 @@ const TeamRow: React.FC<{
             {isOut ? <em>ไฟหมด ตายทันที</em> : <Torches count={team?.shields ?? 0} />}
           </div>
           {isNow && <span className="dr-now-tag">ตาพวกเจ้าแล้ว!</span>}
+          {canBetOnDoor(round, tid) && round.doorBets?.[tid] && <span className="dr-bet-tag">ทายแล้ว</span>}
         </div>
       );
     })}
@@ -280,6 +305,11 @@ export const DoorsRoomDisplay: React.FC<DoorsRoomDisplayProps> = (props) => {
           </div>
           <div className="dr-turn-sign">
             <strong className={turnText.length > 18 ? 'is-long' : undefined}>{turnText}</strong>
+            {activeTeamId && round.doorCurse?.isRunning && (
+              <em className="is-cursed">
+                {getDisplayTeamLabel(teams[round.doorCurse.by])} สาปไว้! มีแค่ {DOOR_CURSE_SECONDS} วิ
+              </em>
+            )}
             {isLogoRound && activeTeamId && (
               <em>หาอันดับ {round.pollMineExpectedRank ?? 12}</em>
             )}
@@ -315,10 +345,12 @@ export const DoorsRoomDisplay: React.FC<DoorsRoomDisplayProps> = (props) => {
 
         <footer className="dr-floor">
           <TeamRow
+            round={round}
             teams={teams}
             activeTeamId={activeTeamId}
             eliminatedTeams={round.pollMineEliminatedTeams}
           />
+          {activeTeamId && <Whisper round={round} />}
           <img
             className="dr-host"
             src={resolveKrampusWithUrgency(pose, { isUrgentOrTimeout: isUrgent })}

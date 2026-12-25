@@ -52,13 +52,13 @@ describe('Suite 2: Game 1 — THE DOORS OF DOOM (Updated Rules)', () => {
   it('applyBailoutToState forces -500 coins for +2 shields only when shields === 0', () => {
     const state = makeDoorsState();
     expect(applyBailoutToState(state, 'team1', 1000)).toBe(false);
-    expect(state.teams.team1.coins).toBe(1000);
+    expect(state.teams.team1.coins).toBe(2000);
 
     state.teams.team1.shields = 0;
     state.teams.team1.candles = 0;
     expect(applyBailoutToState(state, 'team1', 2000)).toBe(true);
     expect(state.teams.team1.shields).toBe(2);
-    expect(state.teams.team1.coins).toBe(500);
+    expect(state.teams.team1.coins).toBe(1500);
   });
 
   it('SUB1_SURVIVAL (1-2-3-4-4-3-2-1): ranks 1-3 safe (+300 each) and ends early when all 3 safe doors opened', () => {
@@ -68,15 +68,15 @@ describe('Suite 2: Game 1 — THE DOORS OF DOOM (Updated Rules)', () => {
     ]);
 
     expect(applySnakePickToState(state, 'team1', 'A', 1000)).toBe(true); // #1 safe (+300)
-    expect(state.teams.team1.coins).toBe(1300);
+    expect(state.teams.team1.coins).toBe(2300);
     expect(advanceSnakeDraftTurn(state, 1001)).toBe(true);
 
     expect(applySnakePickToState(state, 'team2', 'B', 1001)).toBe(true); // #2 safe (+300)
-    expect(state.teams.team2.coins).toBe(1300);
+    expect(state.teams.team2.coins).toBe(2300);
     expect(advanceSnakeDraftTurn(state, 1002)).toBe(true);
 
     expect(applySnakePickToState(state, 'team3', 'C', 1002)).toBe(true); // #3 safe (+300) -> all 1-3 opened!
-    expect(state.teams.team3.coins).toBe(1300);
+    expect(state.teams.team3.coins).toBe(2300);
     expect(state.round.status).toBe('REVEALED');
   });
 
@@ -101,7 +101,7 @@ describe('Suite 2: Game 1 — THE DOORS OF DOOM (Updated Rules)', () => {
     expect(advanceSnakeDraftTurn(state, 1006)).toBe(true);
     // Now team3 & team4 miss remaining non-safe? Only #3 (C) & #4 (D) remain safe, pick #1/#5 already opened -> let's pick C on team3 (+300), and test miss case cleanly
     expect(state.teams.team3.shields).toBe(2);
-    expect(state.teams.team1.coins).toBe(1000);
+    expect(state.teams.team1.coins).toBe(2000);
     expect(state.teams.team1.shields).toBe(1);
 
     // Finish remaining 2 turns with misses? Actually only C(#3) and D(#4) are left, so test out-of-turn / opened door guard too
@@ -122,12 +122,12 @@ describe('Suite 2: Game 1 — THE DOORS OF DOOM (Updated Rules)', () => {
     const state = makeDoorsState('SUB1_SURVIVAL');
     // Turn 0 is team1, but Admin picks door A (#1 safe) for team3 directly
     expect(applyAdminSnakePickOverride(state, 'team3', 'A', 1000)).toBe(true);
-    expect(state.teams.team3.coins).toBe(1300);
+    expect(state.teams.team3.coins).toBe(2300);
     expect(state.round.choices[0].isOpened).toBe(true);
 
     // Undo team3's pick -> closes door A and reverts +300 coins
     expect(undoLastTeamSnakePick(state, 'team3')).toBe(true);
-    expect(state.teams.team3.coins).toBe(1000);
+    expect(state.teams.team3.coins).toBe(2000);
     expect(state.round.choices[0].isOpened).toBe(false);
   });
 
@@ -189,7 +189,7 @@ describe('Suite 2: Game 1 — THE DOORS OF DOOM (Updated Rules)', () => {
     // In 'after_all' mode: picking A (#1 safe) and L (#12 trap) keeps doors CLOSED & does not spoil coins/shields
     expect(applySnakePickToState(state, 'team1', 'A', 1000)).toBe(true);
     expect(state.round.choices[0].isOpened).toBe(false);
-    expect(state.teams.team1.coins).toBe(1000);
+    expect(state.teams.team1.coins).toBe(2000);
 
     // Duplicate pick of closed-but-selected door A is rejected
     expect(applySnakePickToState(state, 'team2', 'A', 1001)).toBe(false);
@@ -213,13 +213,13 @@ describe('Suite 2: Game 1 — THE DOORS OF DOOM (Updated Rules)', () => {
     expect(batch.revealedCount).toBe(2);
     expect(state.round.choices[0].isOpened).toBe(true);
     expect(state.round.choices[11].isOpened).toBe(true);
-    expect(state.teams.team1.coins).toBe(1200); // +200 target
+    expect(state.teams.team1.coins).toBe(2200); // +200 target
     expect(state.teams.team2.shields).toBe(2);  // -1 fireball
     expect(state.round.status).toBe('REVEALED');
 
     // Idempotency: calling revealAllGame1Doors again does not double-apply rewards
     revealAllGame1Doors(state, 3000);
-    expect(state.teams.team1.coins).toBe(1200);
+    expect(state.teams.team1.coins).toBe(2200);
     expect(state.teams.team2.shields).toBe(2);
   });
 });

@@ -1,5 +1,4 @@
 import {
-  CHRONO_LOSS_MAX,
   CHRONO_LOSS_PER_UNIT,
   getChronoLoss,
   getGuessRule,
@@ -137,7 +136,7 @@ export function describeGuessPay(
   round: RoundConfig,
   teamId?: TeamId
 ): { near: string; far: string; more: string; trapped?: string } {
-  const { nearMiss, lossEvery } = getGuessRule(round);
+  const { nearMiss, lossEvery, lossMax } = getGuessRule(round);
   const unit = getChronoShortUnit(round);
   const isTrapped =
     teamId !== undefined &&
@@ -149,7 +148,7 @@ export function describeGuessPay(
     ...(isTrapped && { trapped: 'โดนกับดักอยู่ ถ้าตรงเป๊ะหรือพลาดแค่ 1 ได้ 2 เท่า' }),
     near: `พลาดไม่เกิน ${nearMiss} ${unit} ได้ 300 ฿`,
     far: `พลาดตั้งแต่ ${nearMiss + 1} เสีย ${step} ฿`,
-    more: `เพิ่มทีละ ${step} ฿ ทุก ${lossEvery} ${unit} ไม่เกิน ${CHRONO_LOSS_MAX * times} ฿`,
+    more: `เพิ่มทีละ ${step} ฿ ทุก ${lossEvery} ${unit} ไม่เกิน ${(lossMax * times).toLocaleString()} ฿`,
   };
 }
 

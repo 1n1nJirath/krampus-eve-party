@@ -33,7 +33,20 @@ import { GREED_TAX_AFTER_ROUND } from './lastManLogic';
 import { getAnswerShow } from './gallowsShow';
 import { getKnocks } from './mansionDoor';
 import { getNoAnswerFine } from './noAnswer';
+import { DOOR_BET_REWARD, DOOR_CURSE_SECONDS, getCurseTargets } from './doorPranks';
 import { isPollMineWaitMode } from './pollMine';
+import {
+  getStairsClimbers,
+  getStairsPranks,
+  STAIRS_HAUNT_RULE,
+  STAIRS_MYSTERY_RULE,
+  STAIRS_PULL_RULE,
+  STAIRS_PULL_SECONDS,
+  STAIRS_RUN_RULE,
+  STAIRS_THRONE_RULE,
+  THRONE_FALL_STEP,
+  THRONE_KICKERS,
+} from './stairsPranks';
 import {
   ELF_AUCTION_LABEL,
   FINALE,
@@ -227,6 +240,30 @@ function getMapStep(state: KrampusGameState): Step {
     : { now: 'เล่นครบทุกด่านแล้ว', next: 'ประกาศผล' };
 }
 
+/** What makes the turn that has just begun special. */
+function getTurnPranks(state: KrampusGameState): string[] {
+  const { doorCurse, doorWhisper } = state.round;
+  return [
+    ...(doorCurse?.isRunning ? [`ตานี้โดน ${gang(state, doorCurse.by)} สาป มีเวลาแค่ ${DOOR_CURSE_SECONDS} วิ`] : []),
+    ...(doorWhisper ? ['อีกแป๊บครามปุสจะกระซิบชื่อประตูบนจอ จริงบ้างหลอกบ้าง ยุให้เชื่อได้เลย'] : []),
+  ];
+}
+
+/** What the gangs may still do or have won at the door that is open. */
+function getDoorAftermath(state: KrampusGameState): string[] {
+  const { pollMineLastTurnOutcome: outcome, doorCurse } = state.round;
+  if (!outcome) return [];
+  const canCurse = getCurseTargets(state.round, outcome.teamId).length > 0;
+  return [
+    ...(outcome.isDouble ? ['บานนี้เดิมพัน 2 เท่า'] : []),
+    ...(doorCurse && !doorCurse.isRunning
+      ? [`${gang(state, doorCurse.by)} สาป ${gang(state, doorCurse.target)} ตาหน้าเหลือ ${DOOR_CURSE_SECONDS} วิ`]
+      : canCurse
+      ? [`พอประตูเปิดแล้ว ถาม ${gang(state, outcome.teamId)} ว่าจะสาปใคร รอกดในมือถือก่อนไปต่อ`]
+      : []),
+  ];
+}
+
 function getDoorsStep(state: KrampusGameState): Step {
   const { round } = state;
   const sub = round.eightDoorsSubRound;
@@ -247,7 +284,9 @@ function getDoorsStep(state: KrampusGameState): Step {
           'เจอได้ 200 ฿ กับไฟ 1 ดวง',
           'เจอกับดักเสียไฟ 1 ดวง ครบ 7 บานเสียแก๊งละ 200 ฿',
           'ไฟหมดต้องจ่าย 500 ฿ แลกไฟ 2 ดวง',
+          'ทั้ง 1.1 และ 1.2 เดิมพัน 2 เท่าได้แก๊งละครั้งเดียว ถูกได้ 400 ฿ พลาดเสียไฟ 2 ดวง',
         ];
+  stress.push(`แก๊งที่รอ ทายในมือถือว่ารอดหรือพลาด ถูกได้ ${DOOR_BET_REWARD} ฿ ผิดไม่เสีย`);
   if (round.pollMineTurnPhase === 'GAME1_SUMMARY') {
     return {
       now: 'สรุปไฟกับเงินของแต่ละแก๊ง',
@@ -257,7 +296,7 @@ function getDoorsStep(state: KrampusGameState): Step {
   if (round.pollMineTurnPhase === 'AWAITING_NEXT_TURN' || round.doorZoomPaused) {
     return round.pollMinePendingQuestionEnd
       ? { now: 'จบข้อนี้แล้ว ชวนลุ้นอันดับทั้งหมด', next: 'เฉลยอันดับทั้ง 12 บาน' }
-      : { now: `พากย์ผลประตูของ ${turnName}`, stress, next: 'คิวแก๊งถัดไป' };
+      : { now: `พากย์ผลประตูของ ${turnName}`, stress: [...getDoorAftermath(state), ...stress], next: 'คิวแก๊งถัดไป' };
   }
   if (round.status === 'REVEALED') {
     return { now: 'ไล่อ่านอันดับทั้ง 12 บาน', next: 'สรุปไฟกับเงิน' };
@@ -266,8 +305,8 @@ function getDoorsStep(state: KrampusGameState): Step {
     return {
       now: `ถึงคิว ${turnName} เลือกประตู 1 บาน`,
       stress: isPollMineWaitMode(round)
-        ? ['ข้อนี้ยังไม่เปิดผล จนกว่าจะเลือกครบ', ...stress]
-        : stress,
+        ? ['ข้อนี้ยังไม่เปิดผล จนกว่าจะเลือกครบ', ...getTurnPranks(state), ...stress]
+        : [...getTurnPranks(state), ...stress],
       next: isPollMineWaitMode(round) ? 'คิวแก๊งถัดไป' : `ผลประตูของ ${turnName}`,
     };
   }
@@ -312,19 +351,19 @@ function getCinemaStep(state: KrampusGameState): Step {
     ? [
         'ตรงเป๊ะได้ 1,000 ฿',
         `พลาดไม่เกิน 2 ${unit} ได้ 400 ฿`,
-        `พลาด 3 ขึ้นไป เสีย${unit}ละ 50 ฿ มากสุด 300 ฿ เงินไม่ติดลบ`,
+        `พลาด 3 ขึ้นไป เสีย${unit}ละ 100 ฿ มากสุด 600 ฿ เงินไม่ติดลบ`,
       ]
     : [
         `ข้อนี้ตรงเป๊ะได้ 600 ฿ ${guess.near}`,
         `${guess.far} ${guess.more} เงินไม่ติดลบ`,
         ...(isTrap ? ['โดนกับดักแล้วยังตรงเป๊ะหรือพลาดแค่ 1 ได้ 2 เท่า'] : []),
         ...(isTrap && round.chronoActiveEvent === 'DOUBLE_BLOOD'
-          ? ['โดนกับดักแล้วพลาดเกินระยะ เสีย 2 เท่า มากสุด 600 ฿']
+          ? ['โดนกับดักแล้วพลาดเกินระยะ เสีย 2 เท่า มากสุด 1,000 ฿']
           : []),
       ];
   if (phase === 'ANSWERING' || phase === 'QUESTION_PREVIEW' || phase === 'CHOICES_REVEALED') {
     pay.push(
-      `${isChairs ? 'ไม่มานั่ง' : 'ไม่ตอบ'} ครั้งแรกเสีย 100 ฿ ครั้งที่สอง 500 ฿ ครั้งที่สามขึ้นไป 1,000 ฿`,
+      `${isChairs ? 'ไม่มานั่ง' : 'ไม่ตอบ'} ครั้งแรกเสีย 300 ฿ ครั้งที่สอง 600 ฿ ครั้งที่สามขึ้นไป 1,000 ฿`,
       ...active
         .filter((tid) => state.teams[tid].noAnswers)
         .map((tid) => {
@@ -602,7 +641,7 @@ function getGallowsStep(state: KrampusGameState): Step {
       return {
         now: 'ครามปุสมาเก็บภาษีคนงก แซวแก๊งที่ตุนเงินไว้เยอะ',
         stress: [
-          'แก๊งที่มีเกิน 1,000 ฿ เสียครึ่งนึงของส่วนที่เกิน',
+          'แก๊งที่มีเกิน 2,000 ฿ เสียครึ่งนึงของส่วนที่เกิน',
           ...(lms.greedTaxReport.length
             ? lms.greedTaxReport.map(
                 (r) =>
@@ -632,6 +671,9 @@ function getStairsStep(state: KrampusGameState): Step {
   const lms = round.lastMan!;
   const active = getActiveTeamIds(state.teams);
   const steps = active.map((tid) => `${gang(state, tid)} ขั้น ${lms.teamStates?.[tid]?.step ?? 0}`);
+  const pranks = getStairsPranks(lms);
+  const seated = pranks.throne;
+  const choose = 'ให้ทุกแก๊งเลือกในมือถือว่าข้อหน้าจะเดินหรือวิ่ง และจะแอบยัดเงินไหม';
   switch (lms.phase) {
     case 'PART2_QUESTION':
       if (round.status === 'IDLE') {
@@ -647,39 +689,59 @@ function getStairsStep(state: KrampusGameState): Step {
             ? 'หมดเวลา ชวนลุ้นว่าใครได้ขึ้น'
             : 'อ่านทีละข้อ ข้อไหนจริงให้แตะ ข้อไหนไม่จริงปล่อยไว้',
         stress: [
+          ...(seated
+            ? [`${gang(state, seated)} นั่งบัลลังก์อยู่ แก๊งอื่นถูกหมด ${THRONE_KICKERS} แก๊ง ถีบลงขั้น ${THRONE_FALL_STEP}`]
+            : []),
+          ...(pranks.runs.length ? [`ข้อนี้ ${gangs(state, pranks.runs)} วิ่ง พลาดข้อเดียวร่วง`] : []),
+          'ยุให้วิญญาณหลอกแก๊งที่รอด บังจอมือถือได้ 10 วิ',
           'อาจจริงหมด หรือไม่จริงหมดเลยก็ได้',
           'ตัดสินถูกข้อละ 1 ขั้น ไม่กดตอบถอย 1 ขั้น',
           'ข้อสุดท้ายเป็นของวิญญาณเท่านั้น',
         ],
-        waitingFor: notAnswered(state, active),
+        waitingFor: notAnswered(state, getStairsClimbers(lms, active)),
         next: 'เฉลย แล้วขยับทุกแก๊ง',
       };
     case 'PART2_REVEAL':
       return {
         now: 'จอเฉลยทีละข้อ แก๊งที่ตอบถูกวิ่งขึ้นพร้อมกัน พากย์ตาม ใครขึ้น ใครโดนสิง ครามปุสไล่ถึงไหน',
-        stress: [...steps, `ครามปุส ขั้น ${lms.krampusStep}`],
+        stress: [
+          ...(pranks.show?.flip !== undefined ? ['ข้อนี้จอจะเฉลยผิดก่อนแล้วกลับคำ ทำเนียนไว้'] : []),
+          ...(pranks.show?.dark !== undefined ? ['ข้อนี้ไฟจะดับตอนวิ่ง ชวนทายว่าใครขึ้นใครตก'] : []),
+          ...(pranks.show?.isTired ? ['ครามปุสจะแกล้งหมดแรง ชวนทุกคนดีใจเก้อ'] : []),
+          ...(pranks.pullers.length
+            ? [`พอวิ่งจบ ${gangs(state, pranks.pullers)} ถูกหมด มีเวลา ${STAIRS_PULL_SECONDS} วิ เลือกดึงขาแก๊งอื่น`]
+            : []),
+          choose,
+          ...steps,
+          `ครามปุส ขั้น ${lms.krampusStep}`,
+        ],
         next: 'เข้าข้อต่อไป',
       };
     case 'CHAMPION':
       return {
-        now: lms.winnerTeamId ? `${gang(state, lms.winnerTeamId)} ถึงบัลลังก์แล้ว!` : 'มีผู้ชนะแล้ว!',
+        now: lms.winnerTeamId ? `${gang(state, lms.winnerTeamId)} ครองบัลลังก์แล้ว!` : 'มีผู้ชนะแล้ว!',
         next: 'ประกาศอันดับ',
       };
     case 'PART2_STAIRCASE_PREVIEW':
       return {
         now: 'บอกว่าแต่ละแก๊งเริ่มที่ขั้นไหน',
-        stress: steps,
+        stress: [choose, ...steps],
         next: 'คำถามข้อแรก จับเวลาทันที',
       };
     default:
       return {
         now: 'อธิบายกติกาบันได 25 ขั้น',
         stress: [
-          'เงินทุก 500 ฿ แลกได้ 1 ขั้น ไม่เกิน 5 ขั้น',
+          'เงินทุก 1,000 ฿ แลกได้ 1 ขั้น ไม่เกิน 5 ขั้น',
           'ตัดสินถูกข้อละ 1 ขั้น ไม่กดตอบถอย 1 ขั้น',
           'ครามปุสไล่ขึ้นมาทุกข้อ โดนทันกลายเป็นวิญญาณ',
           'วิญญาณเจอแก๊งที่รอดบนขั้นเดียวกัน สิงร่างได้ทันที',
-          'ถึงขั้น 25 ก่อนและยังมีชีวิต ชนะ',
+          STAIRS_RUN_RULE,
+          STAIRS_PULL_RULE,
+          STAIRS_HAUNT_RULE,
+          'แอบยัดเงินให้ครามปุสได้ก่อนขึ้นคำถาม จ่ายหนักสุดไม่โดนจับ แต่เสียเงินทุกแก๊ง',
+          STAIRS_MYSTERY_RULE,
+          STAIRS_THRONE_RULE,
         ],
         next: 'ดูจุดเริ่มของแต่ละแก๊ง',
       };
