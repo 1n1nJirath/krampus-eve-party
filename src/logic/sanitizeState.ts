@@ -82,18 +82,17 @@ function sanitizeLastManState(
     const srcAm = rawLms.amidakuji && typeof rawLms.amidakuji === 'object' ? rawLms.amidakuji : undefined;
     normalizedAmidakuji = {
       rungs: Array.isArray(srcAm?.rungs) ? srcAm.rungs : [],
+      holes: Array.isArray(srcAm?.holes) ? srcAm.holes : [],
       outcomes:
         Array.isArray(srcAm?.outcomes) && srcAm.outcomes.length > 0
           ? srcAm.outcomes
-          : ['EXECUTE', 'SAFE_150', 'JACKPOT_300', 'EXECUTE', 'SAFE_150', 'EXECUTE'],
+          : ['EXECUTE', 'SAFE_150', 'JACKPOT_300', 'EXECUTE', 'SAFE_150', 'EXECUTE', 'EXECUTE', 'SAFE_150'],
       lanePicks:
         srcAm?.lanePicks && typeof srcAm.lanePicks === 'object'
           ? { ...srcAm.lanePicks }
           : {},
-      teamRungs:
-        srcAm?.teamRungs && typeof srcAm.teamRungs === 'object'
-          ? { ...srcAm.teamRungs }
-          : {},
+      ...(Array.isArray(srcAm?.starts) && srcAm.starts.length > 0 && { starts: srcAm.starts }),
+      ...(typeof srcAm?.lastMove === 'number' && { lastMove: srcAm.lastMove }),
       showSummary: Boolean(srcAm?.showSummary),
     };
   }
@@ -203,6 +202,7 @@ function sanitizeLastManState(
         ? { ...rawLms.soulSacrificeUsedRound }
         : {},
     amidakuji: normalizedAmidakuji,
+    bargain: Array.isArray(rawLms.bargain?.fallen) && Array.isArray(rawLms.bargain?.safe) ? rawLms.bargain : null,
     part2RevealBreakdown: Array.isArray(rawLms.part2RevealBreakdown) ? rawLms.part2RevealBreakdown : [],
     curseRolledThisRound: Boolean(rawLms.curseRolledThisRound),
     activeMinigame: rawLms.activeMinigame ?? null,

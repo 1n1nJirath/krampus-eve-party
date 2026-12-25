@@ -27,7 +27,12 @@ import { soundFX } from '../utils/sound';
 import { VideoMusic } from '../components/display/VideoMusic';
 import { bgmEngine } from '../utils/bgm';
 import { getBgmCue } from '../logic/bgmCues';
-import { getRoundSplitShow, getRoundWineShow } from '../logic/gallowsShow';
+import {
+  getBargainShow,
+  getRoundLadderShow,
+  getRoundSplitShow,
+  getRoundWineShow,
+} from '../logic/gallowsShow';
 import { useScreenSounds } from '../utils/useScreenSounds';
 import {
   BLACK_MARKET_ITEMS,
@@ -95,6 +100,8 @@ import { DareVoteStage } from '../components/display/DareVoteStage';
 import { FinaleStage } from '../components/display/NaughtyLedger';
 import { MoneyRace } from '../components/display/MoneyRace';
 import { PoisonedWineTable } from '../components/PoisonedWineTable';
+import { getNextLadderMove } from '../logic/ladderPranks';
+import { LadderBargainStage } from '../components/display/LadderBargainStage';
 import { AmidakujiBoard } from '../components/AmidakujiBoard';
 import { KRAMPUS_SPRITES, KrampusPose, resolveKrampusWithUrgency } from '../utils/krampusSprites';
 import { useScreenWakeLock } from '../utils/useScreenWakeLock';
@@ -742,6 +749,8 @@ export const ProjectorDisplay: React.FC = () => {
                 const lms = round.lastMan;
                 if (isG4Part2) {
                   pose = 'chase';
+                } else if (lms.phase === 'PART1_BARGAIN') {
+                  pose = 'gold';
                 } else if (
                   lms.phase === 'PART1_MINIGAME' ||
                   lms.phase === 'MINIGAME_RULES' ||
@@ -1048,8 +1057,14 @@ export const ProjectorDisplay: React.FC = () => {
                   )}
                   {isMinigame && lms.activeMinigame === 'AMIDAKUJI' && lms.amidakuji && (
                     <AmidakujiBoard
+                      show={getRoundLadderShow(round)}
                       amidakuji={lms.amidakuji}
                       isRevealed={isMinigameRevealed}
+                      endsAt={
+                        !isMinigameRevealed && round.isTimerRunning ? round.timerEndAt ?? null : null
+                      }
+                      nextMove={getNextLadderMove(round)}
+                      getNow={getAuthoritativeNow}
                       teams={teams}
                       elfBlockedTeamId={lms.elfBlockedTeamId}
                     />
@@ -1059,6 +1074,9 @@ export const ProjectorDisplay: React.FC = () => {
                   )}
                   {isMinigame && lms.activeMinigame === 'SPLIT_OR_STEAL' && (
                     <SplitOrStealStage {...stageProps} show={getRoundSplitShow(round)} />
+                  )}
+                  {lms.phase === 'PART1_BARGAIN' && lms.bargain && (
+                    <LadderBargainStage bargain={lms.bargain} show={getBargainShow(round)} teams={teams} />
                   )}
                   {lms.phase === 'PART1_GREED_TAX' && <GreedTaxStage round={round} teams={teams} />}
                 </GallowsHouse>

@@ -1,15 +1,17 @@
 import React from 'react';
-import type { AmidakujiOutcome, Team, TeamId } from '../../types/game';
-import { AMIDAKUJI_ROWS } from '../../logic/amidakuji';
+import type { AmidakujiState, Team, TeamId } from '../../types/game';
+import { getDisplayTeamLabel } from '../../logic/adminFlowLogic';
+import {
+  AMIDAKUJI_LANES,
+  getRopeOwner,
+} from '../../logic/amidakuji';
 import { KRAMPUS_SPRITES } from '../../utils/krampusSprites';
 import { getTeamCharSrc } from '../../utils/teamCharacter';
-import { CandleIcon, CrownIcon, SkullIcon } from '../display/gallowsIcons';
 import { GothicWineChalice } from '../GothicWineChalice';
+import { LadderExample } from '../RopeField';
 
 const CUPS = [1, 2, 3, 4];
-const LANES = [1, 2, 3, 4, 5, 6];
-/** Middle of each rope, in % of the board's width, as on the big screen */
-const ropeX = (lane: number) => ((lane - 0.5) / LANES.length) * 100;
+const LANES = Array.from({ length: AMIDAKUJI_LANES }, (_, i) => i + 1);
 
 /** Four goblets on Krampus's red table. */
 export const CupTable: React.FC<{
@@ -39,102 +41,46 @@ export const CupTable: React.FC<{
   </div>
 );
 
-const OUTCOMES: Record<AmidakujiOutcome, { Icon: typeof SkullIcon; text: string; tone: string }> = {
-  EXECUTE: { Icon: SkullIcon, text: 'เสียใจ', tone: 'is-bad' },
-  JACKPOT_300: { Icon: CrownIcon, text: '300 ฿', tone: 'is-gold' },
-  SAFE_150: { Icon: CandleIcon, text: '150 ฿', tone: '' },
-};
+/** How to run the ropes, and nothing of the real ones: those hang on the big screen only. */
+export const LadderLesson: React.FC = () => (
+  <figure className="lp-lesson">
+    <figcaption>ตัวอย่างวิธีวิ่ง</figcaption>
+    <LadderExample />
+  </figure>
+);
 
-/** The six ropes of the big screen, top to bottom. Krampus's own bridges stay hidden in the fog. */
-export const RopeBoard: React.FC<{
-  outcomes: AmidakujiOutcome[];
-  lit: number[];
-  /** Who starts on each rope */
-  riders: Array<{ lane: number; team: Team; teamId: TeamId }>;
-  /** Picking a rope; missing when the gang places a bridge instead */
-  onPickLane?: (lane: number) => void;
-  isLocked?: boolean;
-  bridge?: { row: number; gap: number } | null;
-  /** Free places for a bridge */
-  spots?: Array<{ row: number; gap: number }>;
-  onPickSpot?: (spot: { row: number; gap: number }) => void;
-}> = ({ outcomes, lit, riders, onPickLane, isLocked, bridge, spots = [], onPickSpot }) => {
-  const rowY = (row: number) => ((row + 0.5) / AMIDAKUJI_ROWS) * 100;
-  return (
-    <div className="lp-ropes">
-      <div className="lp-tops">
-        {LANES.map((lane) => {
-          const rider = riders.find((r) => r.lane === lane);
-          const top = (
-            <>
-              <span>{rider && <img src={getTeamCharSrc(rider.team, rider.teamId)} alt="" />}</span>
-              <b>{lane}</b>
-            </>
-          );
-          return onPickLane ? (
-            <button
-              key={lane}
-              type="button"
-              disabled={isLocked}
-              aria-pressed={lit.includes(lane)}
-              aria-label={`เส้น ${lane}`}
-              onClick={() => onPickLane(lane)}
-              className={lit.includes(lane) ? 'is-on' : ''}
-            >
-              {top}
-            </button>
-          ) : (
-            <div key={lane} className={lit.includes(lane) ? 'is-on' : ''}>
-              {top}
-            </div>
-          );
-        })}
-      </div>
-      <div className="lp-middle">
-        {LANES.map((lane) => (
-          <i key={lane} className={lit.includes(lane) ? 'is-on' : ''} style={{ left: `${ropeX(lane)}%` }} />
-        ))}
-        {onPickLane && <p>ข้าซ่อนสะพานไว้ในนี้~</p>}
-        {bridge && (
-          <em
-            style={{
-              left: `${ropeX(bridge.gap + 1)}%`,
-              width: `${100 / LANES.length}%`,
-              top: `${rowY(bridge.row)}%`,
-            }}
-          />
-        )}
-        {spots.map(({ row, gap }) => {
-          const isPicked = bridge?.row === row && bridge.gap === gap;
-          return (
-            <button
-              key={`${row}-${gap}`}
-              type="button"
-              disabled={isLocked}
-              onClick={() => onPickSpot?.({ row, gap })}
-              aria-label={`วางสะพานเชื่อมเส้น ${gap + 1} และ ${gap + 2}`}
-              aria-pressed={isPicked}
-              style={{ left: `${(ropeX(gap + 1) + ropeX(gap + 2)) / 2}%`, top: `${rowY(row)}%` }}
-            >
-              {!isPicked && <span>+</span>}
-            </button>
-          );
-        })}
-      </div>
-      <div className="lp-ends">
-        {outcomes.map((outcome, i) => {
-          const { Icon, text, tone } = OUTCOMES[outcome];
-          return (
-            <span key={i} className={tone}>
-              <Icon />
-              {text}
-            </span>
-          );
-        })}
-      </div>
-    </div>
-  );
-};
+/** Which rope to start on. A rope that another gang holds shows who has it. */
+export const RopePicker: React.FC<{
+  picked?: number;
+  lanePicks: AmidakujiState['lanePicks'];
+  teams: Record<TeamId, Team>;
+  teamId: TeamId;
+  isLocked: boolean;
+  onPick: (lane: number) => void;
+}> = ({ picked, lanePicks, teams, teamId, isLocked, onPick }) => (
+  <div className="lp-lanes">
+    {LANES.map((lane) => {
+      const owner = getRopeOwner(lanePicks, lane);
+      const isTaken = owner !== undefined && owner !== teamId;
+      const shown = isTaken ? owner : picked === lane ? teamId : null;
+      return (
+        <button
+          key={lane}
+          type="button"
+          disabled={isLocked || isTaken}
+          aria-pressed={picked === lane}
+          aria-label={isTaken ? `เส้น ${lane} ${getDisplayTeamLabel(teams[owner])} เอาไปแล้ว` : `เส้น ${lane}`}
+          className={isTaken ? 'is-taken' : undefined}
+          onClick={() => onPick(lane)}
+        >
+          <b>{lane}</b>
+          {shown && <img src={getTeamCharSrc(teams[shown], shown)} alt="" />}
+          {isTaken && <small>โดนชิงแล้ว</small>}
+        </button>
+      );
+    })}
+  </div>
+);
 
 /** A choice between two sides, each with its own picture. */
 export const TwoSides: React.FC<{

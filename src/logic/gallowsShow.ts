@@ -1,5 +1,13 @@
 import type { LastManStandingState, RoundConfig, TeamId } from '../types/game';
 import { TEAM_ORDER } from '../data/initialData';
+import {
+  AMIDAKUJI_LANES,
+  getAmidakujiX,
+  getAmidakujiY,
+  traceRope,
+  type AmidakujiTraceResult,
+  type AmidakujiWaypoint,
+} from './amidakuji';
 import { getDareShow } from './dareShow';
 
 /*
@@ -256,8 +264,145 @@ function getSplitShow(lms: LastManStandingState): SplitShow {
 
 // ---------- Ghost ladder ----------
 
-/** Every gang walks its rope for this long. */
-export const LADDER_WALK_MS = 3200;
+const LADDER_START_MS = 1500;
+/** Length of the board in ropes-apart units, so turns take as long as they look. */
+const LADDER_LENGTH = 14;
+const LADDER_MS_PER_UNIT = 480;
+const LADDER_HOLE_MS = 650;
+/** Krampus gloats so long over a hole that leads back. */
+const LADDER_SETBACK_MS = 2000;
+/** The longest walk, by how many ropes are walked one after the other. */
+const LADDER_MAX_WALK_MS = [20_000, 16_000, 13_000, 12_000];
+/** What waited at the end sinks in before the next rope is walked. */
+const LADDER_PAUSE_MS = 1700;
+/** From one foot to the next. */
+const LADDER_STEP_MS = 270;
+
+export interface LadderStop extends AmidakujiWaypoint {
+  /** Reached at this time. */
+  atMs: number;
+}
+
+export interface LadderRunner extends Omit<AmidakujiTraceResult, 'waypoints'> {
+  teamId: TeamId;
+  stops: LadderStop[];
+}
+
+export interface LadderShow {
+  key: string;
+  runners: LadderRunner[];
+  resultMs: number;
+}
+
+/** When a runner reaches every turn of its path. */
+export function timeLadderPath(waypoints: AmidakujiWaypoint[], startMs: number, pace = 1): LadderStop[] {
+  let atMs = startMs;
+  return waypoints.map((point, i) => {
+    const from = waypoints[i - 1];
+    if (from && point.isJump) atMs += LADDER_HOLE_MS * pace;
+    else if (from) {
+      const along = Math.abs(getAmidakujiX(point.row) - getAmidakujiX(from.row)) * LADDER_LENGTH;
+      const across = Math.abs(getAmidakujiY(point.lane) - getAmidakujiY(from.lane)) * AMIDAKUJI_LANES;
+      atMs += Math.hypot(along, across) * LADDER_MS_PER_UNIT * pace;
+    }
+    return { ...point, atMs };
+  });
+}
+
+/** One rope at a time, from the first to the last. */
+function getLadderShow(lms: LastManStandingState): LadderShow | null {
+  const board = lms.amidakuji;
+  if (!board) return null;
+  const picks = Object.entries(board.lanePicks ?? {}) as Array<[TeamId, number | undefined]>;
+  const walks = picks
+    .flatMap(([teamId, lane]) =>
+      lane ? [{ teamId, path: traceRope(lane, board) }] : []
+    )
+    .sort((a, b) => a.path.startLane - b.path.startLane);
+  const lastStop = (stops: LadderStop[]) => stops[stops.length - 1].atMs;
+  const longest = Math.max(1, ...walks.map(({ path }) => lastStop(timeLadderPath(path.waypoints, 0))));
+  const maxWalk = LADDER_MAX_WALK_MS[Math.min(walks.length, LADDER_MAX_WALK_MS.length) - 1] ?? 0;
+  const pace = Math.min(1, maxWalk / longest);
+
+  let startMs = LADDER_START_MS;
+  const runners = walks.map(({ teamId, path: { waypoints, ...path } }) => {
+    const stops = timeLadderPath(waypoints, startMs, pace);
+    startMs = lastStop(stops) + LADDER_PAUSE_MS;
+    return { ...path, teamId, stops };
+  });
+  return {
+    key: `ladder-${lms.part1Round}`,
+    runners,
+    resultMs: Math.max(LADDER_START_MS, ...runners.map(({ stops }) => lastStop(stops))) + 900,
+  };
+}
+
+export interface LadderStep {
+  atMs: number;
+  /** What the foot lands on. */
+  on: 'rope' | 'bridge' | 'chain';
+}
+
+/** Every footstep of a walk; there are none inside a hole. */
+export function getLadderSteps(stops: LadderStop[]): LadderStep[] {
+  const steps: LadderStep[] = [];
+  let nextMs = stops[0].atMs;
+  stops.slice(1).forEach((to, i) => {
+    const from = stops[i];
+    if (to.isJump) {
+      nextMs = to.atMs;
+      return;
+    }
+    const isAcross = to.row === from.row;
+    const on = !isAcross ? 'rope' : Math.abs(to.lane - from.lane) > 1 ? 'chain' : 'bridge';
+    // The first foot on something new is always heard
+    if (isAcross) nextMs = from.atMs;
+    for (; nextMs < to.atMs; nextMs += LADDER_STEP_MS) steps.push({ atMs: nextMs, on });
+  });
+  return steps;
+}
+
+/** Whether a hole has just thrown a runner back to an earlier place. */
+export const isThrownBack = (stops: LadderStop[], ms: number): boolean =>
+  stops.some(
+    (to, i) => to.isJump && to.row < stops[i - 1].row && ms >= to.atMs && ms < to.atMs + LADDER_SETBACK_MS
+  );
+
+/** Between which two turns of its path a runner is at `ms`, and how far along, 0 to 1. */
+export function getLadderLeg(
+  stops: LadderStop[],
+  ms: number
+): { from: LadderStop; to: LadderStop; t: number } {
+  const next = stops.findIndex((stop) => stop.atMs > ms);
+  if (next === 0) return { from: stops[0], to: stops[0], t: 0 };
+  const to = stops[next === -1 ? stops.length - 1 : next];
+  const from = stops[next === -1 ? stops.length - 2 : next - 1];
+  return { from, to, t: Math.min(1, (ms - from.atMs) / (to.atMs - from.atMs)) };
+}
+
+// ---------- Bargain before the ghost ladder ----------
+
+export interface BargainShow {
+  key: string;
+  /** BRIBE: the money is taken. BEG: what each gang asked for and was offered, by turns. */
+  openMs: number[];
+  /** The chains tighten. */
+  pullMs: number;
+  resultMs: number;
+}
+
+export function getBargainShow(round: RoundConfig): BargainShow | null {
+  const lms = round.lastMan;
+  if (round.gameStage !== 'TRIVIA_MURDER' || lms?.phase !== 'PART1_BARGAIN') return null;
+  if (lms.bargain?.step !== 'DONE') return null;
+  const { kind, fallen } = lms.bargain;
+  const key = `bargain-${lms.part1Round}`;
+  if (kind === 'BRIBE') return { key, openMs: [1700], pullMs: 4200, resultMs: 5400 };
+  if (kind === 'DRAG') return { key, openMs: [], pullMs: 1700, resultMs: 2900 };
+  const openMs = fallen.flatMap((_, i) => [1200 + i * 3000, 2700 + i * 3000]);
+  const pullMs = openMs[openMs.length - 1] + 1600;
+  return { key, openMs, pullMs, resultMs: pullMs + 1100 };
+}
 
 // ---------- Tax ----------
 
@@ -302,6 +447,8 @@ export const getRoundWineShow = (round: RoundConfig): WineShow | null =>
   isResultOf(round, 'POISONED_WINE') ? getWineShow(round.lastMan!) : null;
 export const getRoundSplitShow = (round: RoundConfig): SplitShow | null =>
   isResultOf(round, 'SPLIT_OR_STEAL') ? getSplitShow(round.lastMan!) : null;
+export const getRoundLadderShow = (round: RoundConfig): LadderShow | null =>
+  isResultOf(round, 'AMIDAKUJI') ? getLadderShow(round.lastMan!) : null;
 
 /**
  * The show for the answer, the minigame or the tax that was just revealed, and when its result is out.
@@ -314,9 +461,6 @@ export function getGallowsShow(round: RoundConfig, teamId?: TeamId | null): { ke
       resultMs: DICE_SCRIPT.verdict,
     };
   }
-  if (isResultOf(round, 'AMIDAKUJI') && !round.lastMan!.amidakuji?.showSummary) {
-    return { key: `ladder-${round.lastMan!.part1Round}`, resultMs: LADDER_WALK_MS };
-  }
   const tax = getRoundTaxShow(round);
   if (tax) {
     const mine = tax.turns.find((turn) => turn.teamId === teamId);
@@ -324,8 +468,10 @@ export function getGallowsShow(round: RoundConfig, teamId?: TeamId | null): { ke
   }
   return (
     getAnswerShow(round) ??
+    getBargainShow(round) ??
     getDareShow(round) ??
     getRoundWineShow(round) ??
-    getRoundSplitShow(round)
+    getRoundSplitShow(round) ??
+    getRoundLadderShow(round)
   );
 }

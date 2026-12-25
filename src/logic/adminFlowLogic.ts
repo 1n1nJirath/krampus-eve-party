@@ -85,6 +85,7 @@ export function deriveLiveScreenPhase(round: RoundConfig): LiveScreenPhase {
     ) {
       return 'REVEALED';
     }
+    if (phase === 'PART1_BARGAIN' && round.status === 'REVEALED') return 'REVEALED';
     if (round.status === 'LOCKED') {
       return 'LOCKED';
     }
@@ -570,6 +571,7 @@ export function getPlayerRulesForRound(round: RoundConfig): PlayerRulesSpec {
         : [
             'ตอบถูกได้ 250 ฿ ถ้าถูกอยู่แก๊งเดียวได้ 500 ฿ ถ้าถูกกันทุกแก๊ง ข้าแถมให้อีกแก๊งละ 100 ฿',
             'ตอบผิด ต้องลงลานประหารไปเล่นมินิเกม เล่นเกมไหน ข้าจะบอกกติกาบนจอใหญ่ก่อนเริ่ม',
+            'บางรอบข้าให้แก๊งที่พลาดลากเพื่อนลงลานได้ด้วย ตอบถูกก็อย่าเพิ่งวางใจล่ะ~',
           ],
       penalty: isP2
         ? 'ไม่กดตอบ ถอย 1 ขั้น โดนข้าไล่ทัน กลายเป็นวิญญาณ'

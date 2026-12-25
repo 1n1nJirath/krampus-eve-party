@@ -39,6 +39,7 @@
 .ap-thing { height: calc(var(--u) * 16); display: grid; place-items: center; animation: ap-stamp 0.35s 0.75s cubic-bezier(0.3, 0, 0.6, 1.3) backwards; }
 .ap-thing svg { height: calc(var(--u) * 16); width: auto; max-width: none; overflow: visible; }
 .ap-thing > * { grid-area: 1 / 1; }
+.ap-thing > img { height: calc(var(--u) * 13); }
 .ap-thing .dr-svg { position: static; }
 .ap-thing b {
   z-index: 1;

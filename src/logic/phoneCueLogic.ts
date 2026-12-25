@@ -1,10 +1,18 @@
-import type { KrampusGameState, TeamId } from '../types/game';
+import type { KrampusGameState, RoundConfig, TeamId } from '../types/game';
 import type { PhoneCue } from '../utils/phoneCues';
 import { shouldShowQuestionOnPlayerScreen } from './adminFlowLogic';
+import { getBargainDeciders, hasDecided } from './ladderBargain';
+
+const isInBargain = ({ lastMan }: RoundConfig) =>
+  lastMan?.phase === 'PART1_BARGAIN' && Boolean(lastMan.bargain);
 
 /** What a gang has handed in for what is on its phone now. */
 const hasHandedIn = ({ submissions, round }: KrampusGameState, tid: TeamId) =>
-  Boolean((submissions[tid] && !submissions[tid]?.isAutoTimeout) || round.lastMan?.dareVotes?.[tid]);
+  Boolean(
+    (submissions[tid] && !submissions[tid]?.isAutoTimeout) ||
+      round.lastMan?.dareVotes?.[tid] ||
+      (isInBargain(round) && round.lastMan!.bargain!.step !== 'DONE' && hasDecided(round.lastMan!.bargain!, tid))
+  );
 
 /** Whether the phone of this gang waits for it to do something. */
 function isAskedToAct({ round }: KrampusGameState, tid: TeamId): boolean {
@@ -16,6 +24,7 @@ function isAskedToAct({ round }: KrampusGameState, tid: TeamId): boolean {
     if (toyFactory.phase === 'PREP_10S') return pair?.holdingTeamId === tid;
     return toyFactory.phase === 'ACTION';
   }
+  if (isInBargain(round)) return getBargainDeciders(lastMan!.bargain!).includes(tid);
   if (lastMan?.phase === 'PART1_MINIGAME') {
     // Only its friends vote on a gang under the blade
     return !(lastMan.activeMinigame === 'DARE_VOTE' && lastMan.teamStates[tid]?.inKillingFloor);
@@ -53,6 +62,7 @@ export function getPhoneCue(
           state.round.id,
           state.round.toyFactory?.phase,
           state.round.lastMan?.phase,
+          state.round.lastMan?.bargain?.step,
           state.round.lastMan?.part2QuestionIndex,
         ].join()
       : null;

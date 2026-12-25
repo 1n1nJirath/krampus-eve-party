@@ -28,11 +28,11 @@ import {
 } from '../types/game';
 import {
   AMIDAKUJI_GAPS,
-  AMIDAKUJI_ROWS,
+  AMIDAKUJI_LANES,
   canPlaceAmidakujiRung,
   generateAmidakujiState,
-  getCombinedAmidakujiRungs,
-  traceAmidakujiPath,
+  getRopeOwner,
+  traceRope,
 } from './amidakuji';
 import { LMS_PART2_DURATION_SECONDS } from './lastManLogic';
 
@@ -622,6 +622,7 @@ export function enterGame4MinigamePoster(
   if (!lms || !lms.activeMinigame) return next;
   ensureGame4TeamStates(lms, next.teams);
   lms.phase = 'PART1_MINIGAME_POSTER';
+  lms.bargain = null;
   lms.killFeed = [];
   next.round.status = 'IDLE';
   next.round.isTimerRunning = false;
@@ -660,12 +661,17 @@ export function enterGame4MinigameRules(
  * Transitions into the auto-matched Killing Floor minigame (or prepares Amidakuji/Dice state).
  */
 export const MINIGAME_DURATION_SEC = 60;
-export const AMIDAKUJI_LANE_LOCK_SECONDS = 15;
+/** The ghost ladder takes longer to follow, and Krampus moves it about while the clock runs. */
+export const AMIDAKUJI_DURATION_SEC = 90;
+/** A gang may run to another rope until then, so it can still answer the last trick of Krampus. */
+export const AMIDAKUJI_LANE_LOCK_SECONDS = 5;
 
 export function enterGame4AutoMinigame(
   state: KrampusGameState,
   now: number = Date.now(),
-  durationSec: number = MINIGAME_DURATION_SEC
+  durationSec: number = state.round.lastMan?.activeMinigame === 'AMIDAKUJI'
+    ? AMIDAKUJI_DURATION_SEC
+    : MINIGAME_DURATION_SEC
 ): KrampusGameState {
   const next = structuredClone(state);
   const lms = next.round.lastMan;
@@ -704,23 +710,8 @@ export function enterGame4AutoMinigame(
   ).length;
 
   if (lms.activeMinigame === 'AMIDAKUJI') {
-    const { rungs, outcomes } = generateAmidakujiState();
-    const teamRungs: NonNullable<typeof lms.amidakuji>['teamRungs'] = {};
-    if (nonFloorCount === 0) {
-      // All 4 teams on Killing Floor -> Krampus auto-places 3 random valid bridges
-      let placed = 0;
-      for (let attempt = 0; attempt < 30 && placed < 3; attempt++) {
-        const row = Math.floor(Math.random() * AMIDAKUJI_ROWS);
-        const gap = Math.floor(Math.random() * AMIDAKUJI_GAPS);
-        const existing = getCombinedAmidakujiRungs(rungs, teamRungs);
-        if (canPlaceAmidakujiRung(existing, row, gap)) {
-          const key = (`team${placed + 1}` as TeamId);
-          teamRungs[key] = { row, gap, placedBy: key };
-          placed += 1;
-        }
-      }
-    }
-    lms.amidakuji = { rungs, outcomes, lanePicks: {}, teamRungs, showSummary: false };
+    const { rungs, holes, outcomes } = generateAmidakujiState();
+    lms.amidakuji = { rungs, holes, outcomes, lanePicks: {}, showSummary: false };
   } else {
     lms.amidakuji = undefined;
   }
@@ -831,23 +822,21 @@ export function resolveGame4Minigame(
       else survive(tid);
     });
   } else if (mg === 'AMIDAKUJI' && lms.amidakuji) {
-    const allRungs = getCombinedAmidakujiRungs(lms.amidakuji.rungs, lms.amidakuji.teamRungs);
-    const used = new Set(
-      Object.values(lms.amidakuji.lanePicks || {}).filter((n): n is number => typeof n === 'number')
-    );
     kfTeams.forEach((tid) => {
       let lane = lms.amidakuji!.lanePicks?.[tid];
       if (!lane) {
-        const executeLanes = [1, 2, 3, 4, 5, 6].filter(
-          (l) => traceAmidakujiPath(l, allRungs, lms.amidakuji!.outcomes).outcome === 'EXECUTE'
+        // Krampus picks for it: a rope to a skull if one is left, but never one that another gang holds
+        const freeLanes = Array.from({ length: AMIDAKUJI_LANES }, (_, i) => i + 1).filter(
+          (l) => !getRopeOwner(lms.amidakuji!.lanePicks, l)
         );
-        const unusedExec = executeLanes.filter((l) => !used.has(l));
-        const pool = unusedExec.length > 0 ? unusedExec : executeLanes.length > 0 ? executeLanes : [1];
+        const executeLanes = freeLanes.filter(
+          (l) => traceRope(l, lms.amidakuji!).outcome === 'EXECUTE'
+        );
+        const pool = executeLanes.length > 0 ? executeLanes : freeLanes;
         lane = pool[Math.floor(rng() * pool.length)];
-        used.add(lane);
         lms.amidakuji!.lanePicks = { ...(lms.amidakuji!.lanePicks || {}), [tid]: lane };
       }
-      const traced = traceAmidakujiPath(lane, allRungs, lms.amidakuji!.outcomes);
+      const traced = traceRope(lane, lms.amidakuji!);
       if (traced.outcome === 'EXECUTE') hurt(tid);
       else if (traced.outcome === 'JACKPOT_300') survive(tid, 300);
       else survive(tid, 150);

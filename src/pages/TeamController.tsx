@@ -80,13 +80,11 @@ import {
 } from '../logic/memberRules';
 import { formatMemberYearBadge, normalizeTeamMembers, sortMembers } from '../logic/rosterLogic';
 import {
-  AMIDAKUJI_SPECTATOR_COLS,
-  canPlaceAmidakujiRung,
-  getCombinedAmidakujiRungs,
-  traceAmidakujiPath,
+  getRopeOwner,
+  traceRope,
 } from '../logic/amidakuji';
 import { getRoundForTeam } from '../logic/extraTime';
-import { cleanPart2ClueText, getPart2EligibleIndices, getPart2QuestionByIndex, getPart2Statements } from '../logic/game4';
+import { AMIDAKUJI_LANE_LOCK_SECONDS, cleanPart2ClueText, getPart2EligibleIndices, getPart2QuestionByIndex, getPart2Statements } from '../logic/game4';
 import { getQuestionsForMode } from '../logic/questionModeLogic';
 import { KRAMPUS_SPRITES, KrampusPose, resolveKrampusWithUrgency } from '../utils/krampusSprites';
 import { LastManShopItemId, TeamId, TeamMember } from '../types/game';
@@ -113,6 +111,15 @@ import { JourneyPhone } from '../components/play/JourneyPhone';
 import { ChairPlan } from '../components/play/ChairPlan';
 import { GuessPay, GuessReel, Loot, TrapSeats } from '../components/play/cinemaPhone';
 import { AnswerTags, CrewCards, GiftShelf, LeverArt } from '../components/play/factoryPhone';
+import { BargainPhone } from '../components/play/BargainPhone';
+import {
+  ChaseStrip,
+  CupTable,
+  LadderLesson,
+  PotArt,
+  RopePicker,
+  TwoSides,
+} from '../components/play/gallowsPhone';
 import {
   getStairsPranks,
   STAIRS_BRIBE_RULE,
@@ -128,7 +135,6 @@ import {
   StairsChoicePhone,
   ThronePhone,
 } from '../components/play/StairsPhone';
-import { ChaseStrip, CupTable, PotArt, RopeBoard, TwoSides } from '../components/play/gallowsPhone';
 import { getTeamCharSrc } from '../utils/teamCharacter';
 import { GangHeader } from '../components/play/GangHeader';
 import { DareVotePhone } from '../components/play/DareVotePhone';
@@ -419,7 +425,6 @@ export const TeamController: React.FC = () => {
   const [lmsPoisonPicks, setLmsPoisonPicks] = useState<number[]>([]);
   const [pendingChalicePick, setPendingChalicePick] = useState<number | null>(null);
   const [pendingAmidakujiLane, setPendingAmidakujiLane] = useState<number | null>(null);
-  const [pendingAmidakujiRung, setPendingAmidakujiRung] = useState<{ row: number; gap: number } | null>(null);
   const [g4TriviaDraft, setG4TriviaDraft] = useState<string | null>(null);
   const [deathDiceVoteDraft, setDeathDiceVoteDraft] = useState<1 | -1 | null>(null);
   const [splitStealDraft, setSplitStealDraft] = useState<'SPLIT' | 'STEAL' | null>(null);
@@ -434,7 +439,6 @@ export const TeamController: React.FC = () => {
     setLmsPoisonPicks([]);
     setPendingChalicePick(null);
     setPendingAmidakujiLane(null);
-    setPendingAmidakujiRung(null);
     setSplitStealDraft(null);
     setSplitStealPredictDraft(null);
     setPart2Answers({});
@@ -1383,6 +1387,7 @@ export const TeamController: React.FC = () => {
                 round.lastMan.phase === 'PART1_MINIGAME_POSTER' ||
                 round.lastMan.phase === 'MINIGAME_RULES' ||
                 round.lastMan.phase === 'KRAMPUS_TWIST' ||
+                round.lastMan.phase === 'PART1_BARGAIN' ||
                 round.lastMan.phase === 'PART1_TRIVIA_REVEAL') ? (() => {
                 const lms = round.lastMan!;
                 const myTs = lms.teamStates?.[selectedTeamId];
@@ -1400,6 +1405,9 @@ export const TeamController: React.FC = () => {
                     : isKf
                     ? 'พวกเจ้าต้องลงลานประหาร'
                     : 'รอบนี้ข้าปล่อยไปก่อน';
+                } else if (lms.phase === 'PART1_BARGAIN') {
+                  mgTitle = 'เพื่อนแท้ หรือเพื่อนใครไม่รู้~';
+                  mgObjective = 'ก่อนลงลาน มาตกลงกันหน่อย';
                 } else if (lms.phase === 'PART1_MINIGAME_POSTER') {
                   mgTitle = 'รอบนี้เล่นอะไรดีน้า~';
                   mgObjective = 'เงยหน้าดูจอใหญ่เลย';
@@ -1415,10 +1423,10 @@ export const TeamController: React.FC = () => {
                     ? 'เลือกมาแก้วนึง ดื่มให้ดีล่ะ~'
                     : 'แอบวางยาแก้วไหนดีน้า~';
                 } else if (mg === 'AMIDAKUJI') {
-                  mgTitle = 'บันไดผี 6 เส้น';
+                  mgTitle = 'บันไดผี 8 เส้น';
                   mgObjective = isKf
                     ? 'จะเริ่มจากเส้นไหนดี?'
-                    : 'วางสะพานช่วยเพื่อน หรือแกล้งเพื่อนดี~';
+                    : 'ดูซิว่าเพื่อนจะไปโผล่ตรงไหน~';
                 } else if (mg === 'DEATH_DICE') {
                   mgTitle = 'ลูกเต๋ามรณะ';
                   mgObjective = isKf
@@ -3579,6 +3587,19 @@ export const TeamController: React.FC = () => {
                   </div>
                 )}
 
+                {/* PART1_BARGAIN: before the ghost ladder */}
+                {lms.phase === 'PART1_BARGAIN' && lms.bargain && (
+                  <BargainPhone
+                    key={lms.bargain.step}
+                    bargain={lms.bargain}
+                    teams={teams}
+                    teamId={selectedTeamId}
+                    isBusy={isAnyActionPending || (isG4TimerExpired && lms.bargain.step !== 'DONE')}
+                    isShowRunning={isGallowsShow}
+                    onAct={(action) => lmsMinigameAction(selectedTeamId, action)}
+                  />
+                )}
+
                 {/* PART1_MINIGAME_POSTER: Clean Non-Spoiler Teaser Waiting Screen */}
                 {lms.phase === 'PART1_MINIGAME_POSTER' && (
                   <div className="kp-board flex-1 flex flex-col items-center justify-center p-7 text-center gap-3.5">
@@ -3828,28 +3849,41 @@ export const TeamController: React.FC = () => {
                       );
                     })()}
 
-                    {/* Ghost ladder, on the floor: pick a rope, switchable until the last 15 s */}
+                    {/* Ghost ladder, on the floor: pick a rope, switchable until the last seconds */}
                     {lms.activeMinigame === 'AMIDAKUJI' && lms.amidakuji && myState.inKillingFloor && !myState.isGhost && (() => {
                       const pickedLane = lms.amidakuji.lanePicks?.[selectedTeamId];
-                      const activeLane = pendingAmidakujiLane ?? pickedLane;
+                      // Another gang may take the rope before this one has sent its choice
+                      const isPendingTaken =
+                        pendingAmidakujiLane !== null &&
+                        (getRopeOwner(lms.amidakuji.lanePicks, pendingAmidakujiLane) ?? selectedTeamId) !==
+                          selectedTeamId;
+                      const pendingLane = isPendingTaken ? null : pendingAmidakujiLane;
                       const isAmidakujiLaneLocked =
-                        isG4TimerExpired || (urgentSecLeft !== null && urgentSecLeft <= 15);
+                        isG4TimerExpired || (urgentSecLeft !== null && urgentSecLeft <= AMIDAKUJI_LANE_LOCK_SECONDS);
                       return (
                         <div className="lp-stage">
-                          <p className="text-sm font-bold kp-dim">เปลี่ยนใจได้จนกว่าจะเหลือ 15 วินาทีนะ</p>
+                          <LadderLesson />
+                          <p className="text-sm font-bold kp-dim">
+                            เส้นจริงอยู่บนจอใหญ่ ข้าจะแวะไปป่วนเรื่อย ๆ นะ
+                            <br />
+                            เส้นละแก๊งเดียว ใครกดก่อนได้ก่อน
+                            <br />
+                            เปลี่ยนใจได้จนกว่าจะเหลือ {AMIDAKUJI_LANE_LOCK_SECONDS} วินาทีนะ
+                          </p>
 
                           {isAmidakujiLaneLocked && (
                             <div className="kp-inset kp-bad px-3 py-2 text-center text-xs font-black kp-no">
-                              15 วินาทีสุดท้ายแล้ว เปลี่ยนไม่ได้แล้วนะ~
+                              {AMIDAKUJI_LANE_LOCK_SECONDS} วินาทีสุดท้ายแล้ว เปลี่ยนไม่ได้แล้วนะ~
                             </div>
                           )}
 
-                          <RopeBoard
-                            outcomes={lms.amidakuji.outcomes}
-                            lit={activeLane ? [activeLane] : []}
-                            riders={activeLane ? [{ lane: activeLane, team, teamId: selectedTeamId }] : []}
+                          <RopePicker
+                            picked={pendingLane ?? pickedLane}
+                            lanePicks={lms.amidakuji.lanePicks}
+                            teams={teams}
+                            teamId={selectedTeamId}
                             isLocked={isAmidakujiLaneLocked || isAnyActionPending}
-                            onPickLane={setPendingAmidakujiLane}
+                            onPick={setPendingAmidakujiLane}
                           />
 
                           {isAmidakujiLaneLocked ? (
@@ -3873,15 +3907,15 @@ export const TeamController: React.FC = () => {
                               <SafeActionButton
                                 type="button"
                                 disabled={
-                                  pendingAmidakujiLane === null ||
-                                  pendingAmidakujiLane === pickedLane ||
+                                  pendingLane === null ||
+                                  pendingLane === pickedLane ||
                                   isAmidakujiLaneLocked ||
                                   isAnyActionPending
                                 }
                                 loadingText="กำลังส่งให้ข้า..."
                                 onClick={() => {
-                                  if (pendingAmidakujiLane === null || isAmidakujiLaneLocked) return;
-                                  const lane = pendingAmidakujiLane;
+                                  if (pendingLane === null || isAmidakujiLaneLocked) return;
+                                  const lane = pendingLane;
                                   setPendingAmidakujiLane(null);
                                   lmsMinigameAction(selectedTeamId, {
                                     subType: 'AMIDAKUJI_PICK_LANE',
@@ -3890,12 +3924,14 @@ export const TeamController: React.FC = () => {
                                 }}
                                 className="kp-cta w-full min-h-[54px] py-3.5 font-black text-base"
                               >
-                                {pendingAmidakujiLane !== null && pendingAmidakujiLane !== pickedLane
+                                {pendingLane !== null && pendingLane !== pickedLane
                                   ? pickedLane
-                                    ? `ย้ายไปเส้น ${pendingAmidakujiLane}!`
-                                    : `เอาเส้น ${pendingAmidakujiLane}!`
+                                    ? `ย้ายไปเส้น ${pendingLane}!`
+                                    : `เอาเส้น ${pendingLane}!`
                                   : pickedLane
                                   ? `เลือกเส้น ${pickedLane} แล้ว`
+                                  : isPendingTaken
+                                  ? 'โดนชิงไปแล้ว เลือกเส้นอื่น~'
                                   : 'เลือกเส้นมาก่อนสิ~'}
                               </SafeActionButton>
                             </div>
@@ -3904,85 +3940,16 @@ export const TeamController: React.FC = () => {
                       );
                     })()}
 
-                    {/* Ghost ladder, everyone else: hang one bridge between two ropes */}
-                    {lms.activeMinigame === 'AMIDAKUJI' && lms.amidakuji && (!myState.inKillingFloor || myState.isGhost) && (() => {
-                      const lockedRung = lms.amidakuji.teamRungs?.[selectedTeamId];
-                      const otherTeamRungs = { ...(lms.amidakuji.teamRungs || {}) };
-                      delete otherTeamRungs[selectedTeamId];
-                      const existing = getCombinedAmidakujiRungs(lms.amidakuji.rungs, otherTeamRungs);
-                      const activeRung = lockedRung ?? pendingAmidakujiRung;
-                      const spots = lockedRung
-                        ? []
-                        : AMIDAKUJI_SPECTATOR_COLS.flatMap((row) =>
-                            [0, 1, 2, 3, 4].map((gap) => ({ row, gap }))
-                          ).filter(({ row, gap }) => canPlaceAmidakujiRung(existing, row, gap));
-
-                      return (
-                        <div className="lp-stage">
-                          <p className="text-sm font-bold kp-dim">วางได้อันเดียว จะช่วยหรือแกล้งก็แล้วแต่</p>
-                          <RopeBoard
-                            outcomes={lms.amidakuji.outcomes}
-                            lit={activeRung ? [activeRung.gap + 1, activeRung.gap + 2] : []}
-                            riders={Object.entries(lms.amidakuji.lanePicks || {}).flatMap(([tid, lane]) =>
-                              typeof lane === 'number'
-                                ? [{ lane, team: teams[tid as TeamId], teamId: tid as TeamId }]
-                                : []
-                            )}
-                            bridge={activeRung}
-                            spots={spots}
-                            isLocked={isG4TimerExpired || isAnyActionPending}
-                            onPickSpot={setPendingAmidakujiRung}
-                          />
-
-                          {/* Plain-Thai Readout + Sticky Confirm */}
-                          {lockedRung ? (
-                            <div className="kp-inset kp-good p-3 text-center space-y-0.5">
-                              <div className="text-sm font-black kp-ok">
-                                เชื่อมเส้น {lockedRung.gap + 1} กับ {lockedRung.gap + 2} แล้ว~
-                              </div>
-                              <div className="text-xs kp-ink">
-                                รอดูบนจอใหญ่ว่าใครจะโดน
-                              </div>
-                            </div>
-                          ) : (
-                            <div className="space-y-2">
-                              <div className="text-center text-xs font-black kp-hl">
-                                {pendingAmidakujiRung
-                                  ? `เชื่อมเส้น ${pendingAmidakujiRung.gap + 1} กับ ${pendingAmidakujiRung.gap + 2}`
-                                  : 'แตะ + ตรงที่อยากวางได้เลย'}
-                              </div>
-                              <div className="pt-1">
-                                <SafeActionButton
-                                  type="button"
-                                  disabled={
-                                    !pendingAmidakujiRung ||
-                                    isG4TimerExpired ||
-                                    isAnyActionPending
-                                  }
-                                  loadingText="กำลังวางสะพาน..."
-                                  onClick={() => {
-                                    if (!pendingAmidakujiRung || isG4TimerExpired) return;
-                                    const { row, gap } = pendingAmidakujiRung;
-                                    lmsMinigameAction(selectedTeamId, {
-                                      subType: 'AMIDAKUJI_PLACE_RUNG',
-                                      row,
-                                      gap,
-                                    });
-                                  }}
-                                  className="kp-cta w-full min-h-[54px] py-3 font-black text-base"
-                                >
-                                  {isG4TimerExpired
-                                    ? 'หมดเวลาแล้ว~!'
-                                    : pendingAmidakujiRung
-                                    ? 'วางตรงนี้แหละ!'
-                                    : 'เลือกที่วางมาก่อนสิ~'}
-                                </SafeActionButton>
-                              </div>
-                            </div>
-                          )}
+                    {/* Ghost ladder, everyone else: just watch */}
+                    {lms.activeMinigame === 'AMIDAKUJI' && lms.amidakuji && (!myState.inKillingFloor || myState.isGhost) && (
+                      <div className="lp-stage">
+                        <LadderLesson />
+                        <div className="kp-inset kp-good p-3.5 text-center space-y-1">
+                          <div className="text-base font-black kp-ok">รอบนี้ไม่ต้องลงลาน</div>
+                          <div className="text-xs kp-ink">นั่งดูเพื่อนบนจอใหญ่ได้เลย~</div>
                         </div>
-                      );
-                    })()}
+                      </div>
+                    )}
 
                     {lms.activeMinigame === 'DARE_VOTE' && dareVotePhone}
 
@@ -4113,14 +4080,8 @@ export const TeamController: React.FC = () => {
                     lms.amidakuji?.showSummary
                   ) {
                     const myLane = lms.amidakuji.lanePicks?.[selectedTeamId];
-                    const allRungs = getCombinedAmidakujiRungs(
-                      lms.amidakuji.rungs,
-                      lms.amidakuji.teamRungs
-                    );
                     const traced =
-                      typeof myLane === 'number'
-                        ? traceAmidakujiPath(myLane, allRungs, lms.amidakuji.outcomes)
-                        : null;
+                      typeof myLane === 'number' ? traceRope(myLane, lms.amidakuji) : null;
                     return (
                       <div className="kp-board flex-1 flex flex-col items-center justify-center p-6 text-center gap-3">
                         <div className="text-xs font-black kp-hl">

@@ -6,6 +6,7 @@ import { getChronoNetTraps, TEAM_ORDER } from '../../data/initialData';
 import { getUnconfirmedChairTeams } from '../../logic/adminFlowLogic';
 import { isTrapPartOfRoom2 } from '../../logic/chronoLogic';
 import { ELVES } from '../../logic/elfAuction';
+import { getDragged, isBegMet } from '../../logic/ladderBargain';
 import { getKnocks } from '../../logic/mansionDoor';
 import { getStairsPranks } from '../../logic/stairsPranks';
 import { KrampusGameState, TeamId } from '../../types/game';
@@ -112,6 +113,7 @@ function getAnswerLine(
       if (lms.phase === 'PART1_TRIVIA' && me?.isGhost) {
         return { text: 'เป็นวิญญาณ ไม่ต้องตอบ', isDone: true };
       }
+      if (lms.phase === 'PART1_BARGAIN' && lms.bargain) return getBargainLine(state, tid);
       if (lms.phase !== 'PART1_TRIVIA' && lms.phase !== 'PART2_QUESTION') {
         return !isOnStairs(lms.phase) && me?.inKillingFloor
           ? { text: 'อยู่บนลาน', isDone: true }
@@ -136,6 +138,30 @@ function getAnswerLine(
     return { text: `ตอบ ${value}`, isDone: true };
   }
   return round.status === 'IDLE' ? null : { text: 'ยังไม่ส่ง', isDone: false };
+}
+
+/** The truth, which the big screen does not always tell. */
+function getBargainLine({ round, teams }: KrampusGameState, tid: TeamId) {
+  const bargain = round.lastMan!.bargain!;
+  const { kind, step, fallen, safe, offer, answer, drags, asks, gifts } = bargain;
+  if (!fallen.includes(tid)) {
+    if (!safe.includes(tid)) return { text: 'เป็นวิญญาณ', isDone: true };
+    if (kind === 'BEG' && step === 'GIVE') return { text: 'ยังไม่แบ่งเงิน', isDone: false };
+    if (step !== 'DONE') return { text: 'รอเพื่อนตัดสินใจ', isDone: true };
+    return { text: getDragged(bargain).includes(tid) ? 'โดนลากลงลาน' : 'รอด', isDone: true };
+  }
+  if (kind === 'BRIBE') {
+    if (!answer) return { text: 'ยังไม่ตัดสินใจ', isDone: false };
+    return { text: answer === 'TAKE' ? `รับจริง ${offer} ฿` : 'ไม่รับ (จอบอกว่ารับ)', isDone: true };
+  }
+  if (kind === 'DRAG') {
+    const target = drags?.[tid];
+    if (!target) return { text: 'ยังไม่เลือกเพื่อน', isDone: false };
+    return { text: target === 'NOBODY' ? 'ไม่มีใครให้ลาก' : `ลากแก๊ง ${teams[target].number}`, isDone: true };
+  }
+  if (asks?.[tid] === undefined) return { text: 'ยังไม่ขอเงิน', isDone: false };
+  const given = step === 'DONE' ? ` ได้ ${isBegMet(bargain, tid) ? gifts?.[tid] ?? 0 : 0}` : '';
+  return { text: `ขอ ${asks[tid]}${given} ฿`, isDone: true };
 }
 
 /** The four gangs, next to every page. Press one to change anything about it. */

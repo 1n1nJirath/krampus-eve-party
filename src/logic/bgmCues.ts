@@ -43,6 +43,7 @@ function getActivityTracks(round: RoundConfig): { calm: BgmTrack; tense: BgmTrac
     case 'TRIVIA_MURDER': {
       const phase = round.lastMan?.phase ?? '';
       if (phase.startsWith('PART2_')) return { calm: 'stairs-calm', tense: 'stairs-tense' };
+      if (phase === 'PART1_BARGAIN') return { calm: 'bargain-show', tense: 'bargain-tense' };
       const minigame = round.lastMan?.activeMinigame;
       if (phase.includes('MINIGAME') && minigame) {
         const name = MINIGAMES[minigame];
@@ -107,6 +108,8 @@ function getMomentTrack(round: RoundConfig, isSecret: boolean): BgmTrack | null 
           return isReading ? 'gallows-think' : null;
         case 'PART1_TRIVIA_REVEAL':
           return isSecret ? 'gallows-think' : 'gallows-result';
+        case 'PART1_BARGAIN':
+          return isSecret ? 'bargain-tense' : 'bargain-show';
         case 'PART1_MINIGAME_POSTER':
           return 'minigame-draw';
         case 'PART1_MINIGAME_REVEAL':
@@ -142,7 +145,7 @@ function getTrackAfterClock(round: RoundConfig, calm: BgmTrack): BgmTrack {
       if (lms?.phase === 'PART1_MINIGAME' && lms.activeMinigame) {
         return `${MINIGAMES[lms.activeMinigame]}-show`;
       }
-      return 'gallows-result';
+      return lms?.phase === 'PART1_BARGAIN' ? calm : 'gallows-result';
     }
     default:
       return calm;

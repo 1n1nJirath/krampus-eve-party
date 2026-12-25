@@ -61,6 +61,7 @@ import {
   applyLmsSoulSacrifice,
   applyLmsUseJetpack,
 } from './lastManLogic';
+import { getRopeOwner, packAmidakuji, unpackAmidakuji } from './amidakuji';
 import { castDoorCurse, placeDoorBet } from './doorPranks';
 import { knockMansionDoor } from './mansionDoor';
 import { hauntOnStairs, pullOnStairs, setStairsBribe, setStairsRun } from './stairsPranks';
@@ -654,7 +655,10 @@ export function applyPlayerAction(
         hostNow
       );
       if (!ok) {
-        rejectReason = 'ALREADY_LOCKED';
+        const owner =
+          payload.subType === 'AMIDAKUJI_PICK_LANE' &&
+          getRopeOwner(next.round.lastMan?.amidakuji?.lanePicks, Number(payload.lane));
+        rejectReason = owner && owner !== teamId ? 'ROPE_TAKEN' : 'ALREADY_LOCKED';
       }
       break;
     }
@@ -1074,7 +1078,8 @@ export function stripStaticDataForSync(state: KrampusGameState): CompactSyncStat
             ...(lms.dareTieBreakResults && Object.keys(lms.dareTieBreakResults).length
               ? { dareTieBreakResults: lms.dareTieBreakResults }
               : {}),
-            ...(lms.amidakuji ? { amidakuji: lms.amidakuji } : {}),
+            ...(lms.bargain ? { bargain: lms.bargain } : {}),
+            ...(lms.amidakuji ? { amidakuji: packAmidakuji(lms.amidakuji) as unknown as typeof lms.amidakuji } : {}),
             ...(lms.part2RevealBreakdown?.length
               ? { part2RevealBreakdown: lms.part2RevealBreakdown }
               : {}),
@@ -1792,6 +1797,7 @@ export function rehydrateStateFromLocal(
               lastMan: {
                 ...baseLms,
                 ...inLms,
+                ...(inLms.amidakuji && { amidakuji: unpackAmidakuji(inLms.amidakuji) }),
                 part2StartSteps: inLms.part2StartSteps || baseLms.part2StartSteps || {},
                 part2HiddenStatementByTeam:
                   inLms.part2HiddenStatementByTeam ||

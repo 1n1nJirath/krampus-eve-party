@@ -1,4 +1,5 @@
 import React from 'react';
+import { getRoundLadderShow } from '../logic/gallowsShow';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import {
@@ -113,7 +114,7 @@ const SAMPLE_P2_Q2: LastManPart2Question = {
 
 describe('Game 4 Forensic Matrix (RTDB Round-Trip, Spoilers, Poisoned Wine, Race & Part 2)', () => {
   it('Case 1: Firebase RTDB empty-object/array stripping round-trip never crashes Game 4 display components', () => {
-    // 1A. Amidakuji with empty lanePicks / teamRungs stripped by RTDB
+    // 1A. Amidakuji with empty lanePicks stripped by RTDB
     let amidakujiState = makeGame4Base();
     amidakujiState.round.lastMan!.activeMinigame = 'AMIDAKUJI';
     amidakujiState.round.lastMan!.teamStates.team1.inKillingFloor = true;
@@ -121,15 +122,18 @@ describe('Game 4 Forensic Matrix (RTDB Round-Trip, Spoilers, Poisoned Wine, Race
     const rtdbAmidakuji = simulateRtdbRoundTrip(amidakujiState);
 
     expect(rtdbAmidakuji.round.lastMan?.amidakuji?.lanePicks).toEqual({});
-    expect(rtdbAmidakuji.round.lastMan?.amidakuji?.teamRungs).toEqual({});
     const amidakujiHtml = renderToStaticMarkup(
       React.createElement(AmidakujiBoard, {
         amidakuji: rtdbAmidakuji.round.lastMan!.amidakuji!,
+        show: getRoundLadderShow(rtdbAmidakuji.round),
         isRevealed: false,
         teams: rtdbAmidakuji.teams,
+        endsAt: null,
+        nextMove: null,
+        getNow: Date.now,
       })
     );
-    expect(amidakujiHtml).toContain('บันไดผี 6 เส้น');
+    expect(amidakujiHtml).toContain('บันไดผี 8 เส้น');
 
     // 1B. Poisoned Wine with empty chalicePicks stripped by RTDB
     let wineState = makeGame4Base();
@@ -623,11 +627,15 @@ describe('Game 4 Forensic Matrix (RTDB Round-Trip, Spoilers, Poisoned Wine, Race
     const boardHtml = renderToStaticMarkup(
       React.createElement(AmidakujiBoard, {
         amidakuji: revealed.round.lastMan!.amidakuji!,
+        show: getRoundLadderShow(revealed.round),
         isRevealed: true,
         teams: revealed.teams,
+        endsAt: null,
+        nextMove: null,
+        getNow: Date.now,
       })
     );
-    expect(boardHtml).toContain('บันไดผี 6 เส้น');
+    expect(boardHtml).toContain('บันไดผี 8 เส้น');
     expect(boardHtml).not.toContain('ใครเจออะไรบ้างน้า~');
 
     // Manual Admin trigger opens Summary cleanly and survives RTDB round-trip < 3 KB
@@ -642,8 +650,12 @@ describe('Game 4 Forensic Matrix (RTDB Round-Trip, Spoilers, Poisoned Wine, Race
     const summaryHtml = renderToStaticMarkup(
       React.createElement(AmidakujiBoard, {
         amidakuji: syncedSummary.round.lastMan!.amidakuji!,
+        show: getRoundLadderShow(syncedSummary.round),
         isRevealed: true,
         teams: syncedSummary.teams,
+        endsAt: null,
+        nextMove: null,
+        getNow: Date.now,
       })
     );
     expect(summaryHtml).toContain('ใครเจออะไรบ้างน้า~');
@@ -828,19 +840,23 @@ describe('Game 4 Forensic Matrix (RTDB Round-Trip, Spoilers, Poisoned Wine, Race
     expect(previewHtml).toContain('ขั้น 2');
   });
 
-  it('Game 4.1 Minigames default to 60s and Amidakuji allows lane switching > 15s then locks strictly <= 15s', () => {
+  it('Game 4.1 Minigames default to 60s, Amidakuji to 90s, and it allows lane switching > 5s then locks strictly <= 5s', () => {
     expect(MINIGAME_DURATION_SEC).toBe(60);
     const base = makeGame4Base();
     base.teamSessionTokens = { team1: 'T1', team2: 'T2', team3: 'T3', team4: 'T4' };
     base.round.lastMan!.teamStates.team1.inKillingFloor = true;
     base.round.lastMan!.activeMinigame = 'AMIDAKUJI';
 
-    // Default duration is 60s (timerEndAt = 10_000 + 60_000 = 70_000)
-    let state = enterGame4AutoMinigame(base, 10_000);
-    expect(state.round.durationSeconds).toBe(60);
-    expect(state.round.timerEndAt).toBe(70_000);
+    const wine = structuredClone(base);
+    wine.round.lastMan!.activeMinigame = 'POISONED_WINE';
+    expect(enterGame4AutoMinigame(wine, 10_000).round.durationSeconds).toBe(60);
 
-    // At t = 20_000 (80s left > 15s): team1 picks lane #2
+    // The ghost ladder takes 90s (timerEndAt = 10_000 + 90_000 = 100_000)
+    let state = enterGame4AutoMinigame(base, 10_000);
+    expect(state.round.durationSeconds).toBe(90);
+    expect(state.round.timerEndAt).toBe(100_000);
+
+    // At t = 20_000 (80s left > 5s): team1 picks lane #2
     const pick1 = applyPlayerAction(
       state,
       {
@@ -857,36 +873,36 @@ describe('Game 4 Forensic Matrix (RTDB Round-Trip, Spoilers, Poisoned Wine, Race
     expect(pick1.status).toBe('APPLIED');
     expect(pick1.nextState.round.lastMan!.amidakuji?.lanePicks?.team1).toBe(2);
 
-    // At t = 54_000 (16s left > 15s): team1 switches freely from lane #2 -> lane #5
+    // At t = 94_000 (6s left > 5s): team1 switches freely from lane #2 -> lane #5
     const pick2 = applyPlayerAction(
       pick1.nextState,
       {
         type: 'LMS_MINIGAME_ACTION',
         teamId: 'team1',
         payload: { subType: 'AMIDAKUJI_PICK_LANE', lane: 5 },
-        clientTimestamp: 54_000,
+        clientTimestamp: 94_000,
         actionId: 'ami-pick-2',
         roundId: getCanonicalRoundId(pick1.nextState),
         teamToken: 'T1',
       },
-      54_000
+      94_000
     );
     expect(pick2.status).toBe('APPLIED');
     expect(pick2.nextState.round.lastMan!.amidakuji?.lanePicks?.team1).toBe(5);
 
-    // At t = 55_000 (exactly 15s left <= 15s): lane switching is STRICTLY LOCKED
+    // At t = 95_000 (exactly 5s left <= 5s): lane switching is STRICTLY LOCKED
     const pickLocked = applyPlayerAction(
       pick2.nextState,
       {
         type: 'LMS_MINIGAME_ACTION',
         teamId: 'team1',
         payload: { subType: 'AMIDAKUJI_PICK_LANE', lane: 1 },
-        clientTimestamp: 55_000,
+        clientTimestamp: 95_000,
         actionId: 'ami-pick-3',
         roundId: getCanonicalRoundId(pick2.nextState),
         teamToken: 'T1',
       },
-      55_000
+      95_000
     );
     expect(pickLocked.status).toBe('REJECTED');
     expect(pick2.nextState.round.lastMan!.amidakuji?.lanePicks?.team1).toBe(5);

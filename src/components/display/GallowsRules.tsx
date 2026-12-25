@@ -1,6 +1,7 @@
 import React from 'react';
 import type { LastManMinigameId } from '../../types/game';
 import { KRAMPUS_SPRITES } from '../../utils/krampusSprites';
+import { LadderExample } from '../RopeField';
 import { Dice3DCube } from '../Dice3DCube';
 import { GothicWineChalice } from '../GothicWineChalice';
 import type { DoorsRoomRules } from './DoorsRulesSlide';
@@ -79,20 +80,7 @@ const RulesPicture: React.FC<{ topic: Topic }> = ({ topic }) => {
         </>
       );
     case 'AMIDAKUJI':
-      return (
-        <svg viewBox="0 0 47 21" aria-hidden="true" className="gl-rules-paths">
-          <g stroke="#8d7352" strokeWidth="0.5">
-            {[4, 11.8, 19.6, 27.4, 35.2, 43].map((x) => (
-              <line key={x} x1={x} x2={x} y1="0" y2="21" />
-            ))}
-            <path d="M4 14H11.8M19.6 4H27.4M27.4 12H35.2M35.2 5H43M35.2 17H43" />
-          </g>
-          <path d="M11.8 0V8H19.6V16H27.4V21" fill="none" stroke="#f59e0b" strokeWidth="0.9" />
-          <path d="M11.8 8H19.6M19.6 16H27.4" stroke="#f59e0b" strokeWidth="0.9" />
-          <circle cx="11.8" cy="1.2" r="1.2" fill="#f59e0b" />
-          <circle cx="27.4" cy="19.8" r="1.2" fill="#f59e0b" />
-        </svg>
-      );
+      return <LadderExample />;
     case 'DARE_VOTE':
       return (
         <>

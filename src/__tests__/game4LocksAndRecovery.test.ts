@@ -140,42 +140,19 @@ describe('Game 4 Universal Write-Once Immutability (Host Reducer)', () => {
     expect(applyLmsMinigameAction(pwState, 'team1', { subType: 'CHALICE_PICK', chalice: 4 })).toBe(false);
     expect(pwState.round.lastMan!.chalicePicks.team1).toBe(2);
 
-    // 3. Amidakuji (KF lane pick + Spectator rung place)
+    // 3. Amidakuji (KF lane pick)
     const amState = makeGame4BaseState();
     amState.round.lastMan!.phase = 'PART1_MINIGAME';
     amState.round.lastMan!.activeMinigame = 'AMIDAKUJI';
     amState.round.lastMan!.teamStates.team1.inKillingFloor = true;
-    amState.round.lastMan!.amidakuji = generateAmidakujiState();
-    // Amidakuji KF lane pick: switchable while remainingSec > 15, locked strictly at <= 15s
+    amState.round.lastMan!.amidakuji = { ...generateAmidakujiState(), lanePicks: {} };
+    // Amidakuji KF lane pick: switchable while remainingSec > 5, locked strictly at <= 5s
     amState.round.timerEndAt = 100_000;
     expect(applyLmsMinigameAction(amState, 'team1', { subType: 'AMIDAKUJI_PICK_LANE', lane: 2 }, 50_000)).toBe(true);
-    expect(applyLmsMinigameAction(amState, 'team1', { subType: 'AMIDAKUJI_PICK_LANE', lane: 4 }, 80_000)).toBe(true);
+    expect(applyLmsMinigameAction(amState, 'team1', { subType: 'AMIDAKUJI_PICK_LANE', lane: 4 }, 94_000)).toBe(true);
     expect(amState.round.lastMan!.amidakuji.lanePicks.team1).toBe(4);
-    expect(applyLmsMinigameAction(amState, 'team1', { subType: 'AMIDAKUJI_PICK_LANE', lane: 1 }, 85_000)).toBe(false);
+    expect(applyLmsMinigameAction(amState, 'team1', { subType: 'AMIDAKUJI_PICK_LANE', lane: 1 }, 95_000)).toBe(false);
     expect(amState.round.lastMan!.amidakuji.lanePicks.team1).toBe(4);
-
-    // Find an unoccupied (row, gap) slot to place a rung
-    const existing = new Set(
-      (amState.round.lastMan!.amidakuji.rungs || []).map((r) => `${r.row}:${r.gap}`)
-    );
-    let openRow = 0;
-    let openGap = 0;
-    outer: for (let r = 0; r < 6; r += 1) {
-      for (let g = 0; g < 5; g += 1) {
-        if (!existing.has(`${r}:${g}`) && !existing.has(`${r}:${g - 1}`) && !existing.has(`${r}:${g + 1}`)) {
-          openRow = r;
-          openGap = g;
-          break outer;
-        }
-      }
-    }
-    expect(
-      applyLmsMinigameAction(amState, 'team2', { subType: 'AMIDAKUJI_PLACE_RUNG', row: openRow, gap: openGap })
-    ).toBe(true);
-    expect(
-      applyLmsMinigameAction(amState, 'team2', { subType: 'AMIDAKUJI_PLACE_RUNG', row: openRow, gap: openGap })
-    ).toBe(false);
-    expect(amState.round.lastMan!.amidakuji.teamRungs.team2?.gap).toBe(openGap);
 
     // 4. Dare Vote (SPARE / EXECUTE)
     const dvState = makeGame4BaseState();

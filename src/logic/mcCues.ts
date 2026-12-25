@@ -4,6 +4,7 @@ import {
   ElfGame,
   GameStage,
   KrampusGameState,
+  LadderBargain,
   LastManMinigameId,
   RoundConfig,
   TeamId,
@@ -30,9 +31,16 @@ import {
 import { ELF_POWERS, getElfGame } from './elfPowers';
 import { EXTRA_TIME_PRICE, getExtraTimeRunningTeam } from './extraTime';
 import { getGame2SubRoundPhases, resolveCurrentGame2Phase } from './game2Phases';
+import {
+  getBargainDeciders,
+  getDragged,
+  getNextBargain,
+  hasDecided,
+  isBegMet,
+} from './ladderBargain';
 import { sumDareGifts } from './dareGifts';
 import { GREED_TAX_AFTER_ROUND } from './lastManLogic';
-import { AUTO_PICK_THINGS } from './autoPick';
+import { describeAutoPick } from './autoPick';
 import { getCinemaShow, type CinemaTrick } from './cinemaShow';
 import { getAnswerShow } from './gallowsShow';
 import { getKnocks } from './mansionDoor';
@@ -108,8 +116,8 @@ export const MC_MINIGAMES: Record<LastManMinigameId, { name: string; play: strin
     play: 'แก๊งบนลานเลือกดื่มแก๊งละแก้ว แก๊งอื่นแอบวางยาแก๊งละแก้ว',
   },
   AMIDAKUJI: {
-    name: 'บันไดผี 6 เส้น',
-    play: 'แก๊งบนลานเลือกเส้น แก๊งอื่นวางสะพานแก๊งละอัน',
+    name: 'บันไดผี 8 เส้น',
+    play: 'แก๊งบนลานเลือกเส้น เส้นละแก๊งเดียว ใครกดก่อนได้ก่อน เปลี่ยนใจได้จนเหลือ 5 วินาที เจอสะพานต้องข้าม เจอโซ่ไปให้สุดโซ่ เส้นไขว้ก็ตามไป เจอหลุมไปโผล่หลุมสีเดียวกัน บางหลุมพาย้อนกลับ ระหว่างเล่นครามปุสลากหลุม ทุบให้เส้นกับมงกุฎย้ายที่ และสลับปลายทางตอน 20 วินาทีสุดท้าย',
   },
   SPLIT_OR_STEAL: {
     name: 'แบ่ง หรือ แย่ง',
@@ -629,6 +637,76 @@ function getFactoryStep(state: KrampusGameState): Step {
   }
 }
 
+/** The MC also hears what the big screen lies about. */
+function getBargainStep(state: KrampusGameState, bargain: LadderBargain): Step {
+  const { kind, step, fallen, safe, offer, answer, drags, asks, gifts } = bargain;
+  const isDone = step === 'DONE';
+  const baht = (amount = 0) => `${amount.toLocaleString()} ฿`;
+  const next = isDone ? 'เปิดตัวมินิเกม' : 'ผลการต่อรอง';
+  const waitingFor = isDone
+    ? undefined
+    : getBargainDeciders(bargain).filter((tid) => !hasDecided(bargain, tid));
+
+  if (kind === 'BRIBE') {
+    const who = gangs(state, fallen);
+    return {
+      now: isDone
+        ? `ประกาศว่า ${who} รับเงิน ${baht(offer)} แล้วลากทุกแก๊งลงลาน`
+        : `ครามปุสเสนอ ${who} ${baht(offer)} แลกกับลากทุกแก๊งลงลาน ให้เพื่อนช่วยกันกดดัน`,
+      stress: isDone
+        ? [
+            answer === 'TAKE'
+              ? `ความจริง: ${who} รับเงินจริง`
+              : `ความจริง: ${who} ไม่ได้รับเงิน แต่ห้ามบอกใคร จอจะพูดว่ารับเสมอ`,
+          ]
+        : ['ความลับ: รับหรือไม่รับ ทุกแก๊งก็โดนลาก และจอจะบอกว่ารับเสมอ อย่าหลุดปาก'],
+      waitingFor,
+      next,
+    };
+  }
+  if (kind === 'DRAG') {
+    const pairs = fallen.flatMap((tid) => {
+      const target = drags?.[tid];
+      return target && target !== 'NOBODY' ? [`${gangs(state, [tid])} ลาก ${gangs(state, [target])}`] : [];
+    });
+    return {
+      now: isDone
+        ? 'พากย์ว่าใครลากใคร แล้วเรียกทุกคนที่โดนลงลาน'
+        : `${gangs(state, fallen)} ต้องลากเพื่อนลงลานแก๊งละ 1 ห้ามซ้ำกัน`,
+      stress: isDone ? pairs : [...pairs, 'เลือกแล้วขึ้นจอทันที ถ้าหมดเวลา ครามปุสเลือกให้'],
+      waitingFor,
+      next,
+    };
+  }
+  const survivor = gangs(state, safe);
+  if (isDone) {
+    const isSafe = getDragged(bargain).length === 0;
+    return {
+      now: `เปิดจดหมายทีละแก๊ง แล้วบอกว่า ${survivor} ${isSafe ? 'รอด' : 'โดนลากลงลานด้วย'}`,
+      stress: fallen.map(
+        (tid) =>
+          `${gangs(state, [tid])} ขอ ${baht(asks?.[tid])} ได้รับข้อเสนอ ${baht(gifts?.[tid])}${
+            isBegMet(bargain, tid) ? '' : ' ไม่พอ เลยอดเงิน'
+          }`
+      ),
+      next,
+    };
+  }
+  return step === 'CHOOSE'
+    ? {
+        now: `${gangs(state, fallen)} แอบเขียนขอเงิน ${survivor} ในมือถือ`,
+        stress: ['ขอได้ไม่เกินครึ่งของเงินที่มี สูงสุด 1,000 ฿', 'ถ้าขอเกินที่เขาให้ จะไม่ได้เงินเลย'],
+        waitingFor,
+        next: `${survivor} แบ่งเงิน`,
+      }
+    : {
+        now: `${survivor} เลือกว่าจะให้แก๊งไหนเท่าไหร่ ชวนเพื่อนอ้อนให้สุด`,
+        stress: ['ให้ถึงที่ขอทุกแก๊งถึงจะรอด ขาดแก๊งเดียวก็โดนลาก'],
+        waitingFor,
+        next,
+      };
+}
+
 function getGallowsStep(state: KrampusGameState): Step {
   const { round } = state;
   const lms = round.lastMan;
@@ -676,9 +754,15 @@ function getGallowsStep(state: KrampusGameState): Step {
           : `${tease} จากนั้นปรบมือ ทุกแก๊งรอด`,
         stress: onFloor.length ? [] : ['ตอบถูกทุกแก๊ง ได้เพิ่มอีกแก๊งละ 100 ฿'],
         answer: right ? `${right.key} ${right.label}` : undefined,
-        next: minigame ? 'เปิดตัวมินิเกม' : afterRound,
+        next: getNextBargain(state)
+          ? 'ต่อรองก่อนลงลาน'
+          : minigame
+            ? 'เปิดตัวมินิเกม'
+            : afterRound,
       };
     }
+    case 'PART1_BARGAIN':
+      return lms.bargain ? getBargainStep(state, lms.bargain) : { now: 'ต่อรองก่อนลงลาน', next: 'เปิดตัวมินิเกม' };
     case 'PART1_MINIGAME_POSTER':
       return {
         now: minigame ? `เปิดตัวมินิเกม ${minigame.name}` : 'เปิดตัวมินิเกม',
@@ -957,9 +1041,8 @@ export function getMcCue(state: KrampusGameState): McCue {
   const cue = { ...getPlace(state), stress: [], ...getStep(state) };
   const { autoPick } = state.round;
   if (!autoPick) return cue;
-  const chosen = Object.entries(autoPick.picks).map(
-    ([tid, pick]) =>
-      `${getDisplayTeamLabel(state.teams[tid as TeamId])} ได้${AUTO_PICK_THINGS[autoPick.kind].name} ${pick}`
+  const chosen = (Object.entries(autoPick.picks) as Array<[TeamId, string]>).map(([tid, pick]) =>
+    describeAutoPick(state.teams, autoPick.kind, tid, pick)
   );
   return { ...cue, waitingFor: undefined, now: 'หมดเวลา ครามปุสเลือกให้', stress: chosen, next: 'เล่นต่อเองเมื่อหน้านี้จบ' };
 }

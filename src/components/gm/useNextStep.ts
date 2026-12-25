@@ -22,6 +22,7 @@ import {
   resolveCurrentGame2Phase,
 } from '../../logic/game2Phases';
 import { getDeathDiceReadiness } from '../../logic/game4';
+import { getBargainDeciders, getNextBargain, hasDecided } from '../../logic/ladderBargain';
 import { findLoneCampers, getOpenCounts, LONE_CAMPERS } from '../../logic/openingMoney';
 import { GREED_TAX_AFTER_ROUND } from '../../logic/lastManLogic';
 import { MC_MINIGAMES } from '../../logic/mcCues';
@@ -69,6 +70,12 @@ const CINEMA_PATH: Record<Game2CanonicalPhase, string> = {
   ANSWERING: 'ตอบ',
   REVEAL: 'เฉลย',
 };
+
+const BARGAIN_STEPS = {
+  BRIBE: 'ให้ครามปุสเสนอเงิน',
+  DRAG: 'ให้ลากเพื่อน',
+  BEG: 'ให้ขอเงินแก๊งที่รอด',
+} as const;
 
 /** Opens a room from its first step. */
 export function useOpenRoom(): (stage: GameStage) => void {
@@ -482,7 +489,7 @@ export function useNextStep(report: (lines: string[]) => void): NextStep {
     if (round.briefingOpen) return { path, at: 0, ...closeRules };
 
     if (isGallowsShow) {
-      const at = lms.phase === 'PART1_TRIVIA_REVEAL' ? 1 : 5;
+      const at = lms.phase === 'PART1_TRIVIA_REVEAL' || lms.phase === 'PART1_BARGAIN' ? 1 : 5;
       const isTax = lms.phase === 'PART1_GREED_TAX';
       return { path, at, label: isTax ? 'รอครามปุสเก็บภาษีให้ครบก่อน' : 'รอดูผลบนจอใหญ่ก่อน', disabled: true, run: () => {} };
     }
@@ -510,10 +517,29 @@ export function useNextStep(report: (lines: string[]) => void): NextStep {
           warning: round.status === 'ACTIVE' && isTicking ? missingWarning(living) : null,
         };
       }
-      case 'PART1_TRIVIA_REVEAL':
+      case 'PART1_TRIVIA_REVEAL': {
+        const bargain = getNextBargain(state);
+        if (bargain) {
+          return { path, at: 1, label: BARGAIN_STEPS[bargain.kind], run: game.startLastManBargain };
+        }
         return game4
           ? { path, at: 1, label: `เปิดตัว${name}`, run: game.enterLastManMinigamePoster }
           : goOn(1);
+      }
+      case 'PART1_BARGAIN': {
+        const { bargain } = lms;
+        if (!bargain || bargain.step === 'DONE') {
+          return { path, at: 1, label: `เปิดตัว${name}`, run: game.enterLastManMinigamePoster };
+        }
+        const waiting = getBargainDeciders(bargain).filter((tid) => !hasDecided(bargain, tid));
+        return {
+          path,
+          at: 1,
+          label: bargain.kind === 'BEG' && bargain.step === 'CHOOSE' ? 'ปิดรับจดหมาย' : 'ปิดการต่อรอง',
+          run: game.closeLastManBargainStep,
+          warning: `${waiting.map((tid) => `แก๊ง ${teams[tid].number}`).join(' ')} ยังไม่ตัดสินใจ กดอีกครั้งเพื่อปิดเลย`,
+        };
+      }
       case 'PART1_MINIGAME_POSTER':
         return { path, at: 2, label: `กติกา${name}`, run: game.enterLastManMinigameRules };
       case 'MINIGAME_RULES':

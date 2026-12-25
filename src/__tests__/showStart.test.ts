@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { generateAmidakujiState } from '../logic/amidakuji';
 import { INITIAL_GAME_STATE, createInitialLastManState } from '../data/initialData';
 import { getGallowsShow } from '../logic/gallowsShow';
 import { getMsIntoShow, trackShowStart } from '../logic/showStart';
@@ -46,9 +47,7 @@ describe('Show start: phones wait for the big screen', () => {
     const state = gallows('PART1_MINIGAME_REVEAL');
     const lms = state.round.lastMan!;
     lms.activeMinigame = 'AMIDAKUJI';
-    lms.amidakuji = { rungs: [], outcomes: [], lanePicks: {}, teamRungs: {}, showSummary: false };
+    lms.amidakuji = { ...generateAmidakujiState(), lanePicks: { team1: 3 } };
     expect(getGallowsShow(state.round)?.resultMs).toBeGreaterThan(3000);
-    lms.amidakuji.showSummary = true;
-    expect(getGallowsShow(state.round)).toBeNull();
   });
 });

@@ -9,11 +9,17 @@ import {
   TEAM_ORDER,
 } from '../data/initialData';
 import { hasElfPower, markElfUsed } from './elfPowers';
+import { applyBargainAction, type BargainAction } from './ladderBargain';
 import { getQuestionsForMode } from './questionModeLogic';
-import { buildBalancedPart2QuestionDeck, getPart2QuestionByIndex } from './game4';
 import {
+  AMIDAKUJI_LANE_LOCK_SECONDS,
+  buildBalancedPart2QuestionDeck,
+  getPart2QuestionByIndex,
+} from './game4';
+import {
+  AMIDAKUJI_LANES,
   canPlaceAmidakujiRung,
-  getCombinedAmidakujiRungs,
+  getRopeOwner,
 } from './amidakuji';
 import {
   KrampusGameState,
@@ -238,6 +244,9 @@ export function applyLmsMinigameAction(
   now: number = Date.now()
 ): boolean {
   const lms = next.round.lastMan;
+  if (payload.subType.startsWith('BARGAIN_')) {
+    return applyBargainAction(next, teamId, payload as BargainAction, now);
+  }
   if (!lms || lms.phase !== 'PART1_MINIGAME') return false;
   const force = Boolean(payload.force);
   if (payload.subType === 'POISON_SET' && Array.isArray(payload.chalices)) {
@@ -306,45 +315,22 @@ export function applyLmsMinigameAction(
     };
   } else if (payload.subType === 'AMIDAKUJI_PICK_LANE' && typeof payload.lane === 'number') {
     const lane = Math.round(payload.lane);
-    if (lane < 1 || lane > 6 || !lms.amidakuji) return false;
+    if (lane < 1 || lane > AMIDAKUJI_LANES || !lms.amidakuji) return false;
     const ts = lms.teamStates?.[teamId];
     if (!ts || ts.isGhost || !ts.inKillingFloor) return false;
-    // Allow free lane selection & switching while remainingSec > 15; lock strictly at <= 15s!
     const remainingSec =
       typeof next.round.timerEndAt === 'number'
         ? Math.max(0, Math.ceil((next.round.timerEndAt - now) / 1000))
         : next.round.durationSeconds || 90;
-    if (!force && remainingSec <= 15) return false;
+    if (!force && remainingSec <= AMIDAKUJI_LANE_LOCK_SECONDS) return false;
+    // First come, first served, for the GM as well
+    if ((getRopeOwner(lms.amidakuji.lanePicks, lane) ?? teamId) !== teamId) return false;
     lms.amidakuji.lanePicks = {
       ...(lms.amidakuji.lanePicks || {}),
       [teamId]: lane,
     };
     const teamNum = next.teams[teamId]?.number || 1;
     pushLmsFeed(next, now, '🪜', `แก๊ง ${teamNum} ➔ เลือกบันไดช่องที่ ${lane}`);
-  } else if (
-    payload.subType === 'AMIDAKUJI_PLACE_RUNG' &&
-    typeof payload.row === 'number' &&
-    typeof payload.gap === 'number'
-  ) {
-    if (!lms.amidakuji) return false;
-    const ts = lms.teamStates?.[teamId];
-    if (!ts || (ts.inKillingFloor && !ts.isGhost)) return false;
-    if (!force && lms.amidakuji.teamRungs?.[teamId] !== undefined) return false;
-    const otherTeamRungs = { ...(lms.amidakuji.teamRungs || {}) };
-    delete otherTeamRungs[teamId];
-    const existing = getCombinedAmidakujiRungs(lms.amidakuji.rungs, otherTeamRungs);
-    if (!canPlaceAmidakujiRung(existing, payload.row, payload.gap)) return false;
-    lms.amidakuji.teamRungs = {
-      ...otherTeamRungs,
-      [teamId]: { row: payload.row, gap: payload.gap, placedBy: teamId },
-    };
-    const teamNum = next.teams[teamId]?.number || 1;
-    pushLmsFeed(
-      next,
-      now,
-      '🌉',
-      `แก๊ง ${teamNum} ➔ วางสะพานขวางแถว ${payload.row + 1}`
-    );
   } else if (
     payload.subType === 'DEATH_DICE_VOTE' &&
     (payload.modifier === 1 || payload.modifier === -1)

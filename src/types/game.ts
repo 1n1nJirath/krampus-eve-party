@@ -153,6 +153,7 @@ export type LastManPhase =
   | 'PART1_TRIVIA_REVEAL'
   | 'PART1_MISERY_PULL'
   | 'PART1_BLACK_MARKET'
+  | 'PART1_BARGAIN'
   | 'PART1_MINIGAME_POSTER'
   | 'MINIGAME_RULES'
   | 'PART1_MINIGAME'
@@ -184,18 +185,54 @@ export type LastManCurseId =
 export type AmidakujiOutcome = 'EXECUTE' | 'SAFE_150' | 'JACKPOT_300';
 
 export interface AmidakujiRung {
-  row: number; // 0..4
-  gap: number; // 0..4 (between lane gap+1 and gap+2)
+  row: number; // 0..31, from the start to the end of the ropes
+  gap: number; // 0..6 (from lane gap+1 to the next one, or further with a chain)
+  /**
+   * Krampus's only; without it, it is a bridge. A chain ends on the second rope, a long one on the third,
+   * and at a crossing the two ropes themselves change places.
+   */
+  kind?: 'CHAIN' | 'LONG_CHAIN' | 'CROSS';
   placedBy?: TeamId;
+}
+
+/** One of two holes of the same colour: whoever falls into one climbs out of the other. */
+export interface AmidakujiHole {
+  pair: number; // 0..5
+  row: number;
+  lane: number; // 1..8
 }
 
 export interface AmidakujiState {
   rungs: AmidakujiRung[];
+  holes?: AmidakujiHole[];
   outcomes: AmidakujiOutcome[];
+  /** Where each number begins, once Krampus has swapped the heads of two ropes: `starts[number - 1]`. */
+  starts?: number[];
   lanePicks: Partial<Record<TeamId, number>>;
-  teamRungs: Partial<Record<TeamId, AmidakujiRung>>;
+  /** Seconds left on the clock at the last change that Krampus made to the board. */
+  lastMove?: number;
   /** Strictly manual Admin-triggered summary screen flag (NEVER auto-advances) */
   showSummary?: boolean;
+}
+
+/** What the gangs settle before the ghost ladder. Two lists: who answered wrong, and who got away with it. */
+export interface LadderBargain {
+  /** One gang fell and is offered money, two may each drag another one down, or three beg the last one. */
+  kind: 'BRIBE' | 'DRAG' | 'BEG';
+  /** GIVE only follows the begging. */
+  step: 'CHOOSE' | 'GIVE' | 'DONE';
+  fallen: TeamId[];
+  safe: TeamId[];
+  /** BRIBE: the money on the table */
+  offer?: number;
+  /** BRIBE: a secret, because the big screen always says that the money was taken. */
+  answer?: 'TAKE' | 'REFUSE';
+  /** DRAG: whom each of the two takes along */
+  drags?: Partial<Record<TeamId, TeamId | 'NOBODY'>>;
+  /** BEG: a secret until the end */
+  asks?: Partial<Record<TeamId, number>>;
+  /** BEG: what the gang that got away offers to each */
+  gifts?: Partial<Record<TeamId, number>>;
 }
 
 export type LastManMinigameId =
@@ -371,6 +408,7 @@ export interface LastManStandingState {
   activeDareWheelSliceId?: string | null;
   soulSacrificeUsedRound?: Partial<Record<TeamId, number>>;
   amidakuji?: AmidakujiState;
+  bargain?: LadderBargain | null;
   part2RevealBreakdown?: Part2RevealBreakdownEntry[];
   curseRolledThisRound?: boolean;
   // Finalized 4-Group 48-Player Game 4 Overhaul fields
@@ -567,8 +605,8 @@ export interface ChoiceOption {
 
 /** Time is up and Krampus chooses for these gangs. */
 export interface AutoPick {
-  kind: 'DOOR' | 'BOX' | 'CUP' | 'ROPE';
-  /** A door letter, or the number of a box, cup or rope */
+  kind: 'DOOR' | 'BOX' | 'CUP' | 'ROPE' | 'FRIEND';
+  /** A door letter, the number of a box, cup or rope, or the gang to drag along */
   picks: Partial<Record<TeamId, string>>;
   /** What the silence costs the gang */
   fine?: number;

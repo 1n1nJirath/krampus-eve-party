@@ -64,7 +64,6 @@ function countMinigameMoves({ lastMan: lms }: RoundConfig): number {
     lms?.splitStealPredictions,
     lms?.deathDiceSpectatorVotes,
     lms?.amidakuji?.lanePicks,
-    lms?.amidakuji?.teamRungs,
   ].reduce((sum, moves) => sum + Object.keys(moves ?? {}).length, 0);
 }
 
@@ -108,6 +107,16 @@ export function getScreenSounds(prev: KrampusGameState, next: KrampusGameState):
   // What is on the screen
   if (!a.briefingOpen && b.briefingOpen) sounds.push({ name: 'page' });
   if (isNewPhase && phaseB === 'PART1_MINIGAME_POSTER') sounds.push({ name: 'sneak' });
+  if (isNewPhase && phaseB === 'PART1_BARGAIN') sounds.push({ name: 'bribe-offer' });
+  const [before, after] = [a.lastMan?.bargain, b.lastMan?.bargain];
+  if (!isNewPhase && before && after) {
+    if (before.step !== after.step && after.step === 'GIVE') sounds.push({ name: 'page' });
+    const count = (list: object = {}) => Object.keys(list).length;
+    if (count(after.drags) > count(before.drags)) sounds.push({ name: 'friend-dragged' });
+    if (after.step === 'CHOOSE' && count(after.asks) > count(before.asks)) {
+      sounds.push({ name: 'lock', rate: 1 + (count(after.asks) - 1) * 0.12 });
+    }
+  }
   if (isNewPhase && phaseB === 'MINIGAME_RULES') sounds.push({ name: 'page' });
   if (isNewPhase && phaseB === 'PART2_INTRO') sounds.push({ name: 'scene' });
   if (!shouldShowQuestionOnPlayerScreen(a) && shouldShowQuestionOnPlayerScreen(b) && !b.briefingOpen) {
@@ -136,23 +145,18 @@ export function getScreenSounds(prev: KrampusGameState, next: KrampusGameState):
   }
   if (next.buzzerQueue.length > prev.buzzerQueue.length) sounds.push({ name: 'buzzer' });
 
-  // The killing floor plays a show for every answer and every minigame but the ghost ladder, and the cinema
-  // tells every answer with a joke
-  const isLadderRevealed =
-    isNewPhase && phaseB === 'PART1_MINIGAME_REVEAL' && b.lastMan?.activeMinigame === 'AMIDAKUJI';
+  // The killing floor plays a show for every answer and every minigame, and the cinema tells every answer with a joke
   const hasOwnReveal =
     b.gameStage === 'POLL_MINE' ||
     getCinemaShow(b) !== null ||
     (isNewPhase &&
       (phaseB === 'PART1_TRIVIA_REVEAL' ||
         phaseB === 'PART1_MINIGAME_REVEAL' ||
-        phaseB === 'PART1_GREED_TAX') &&
-      !isLadderRevealed);
+        phaseB === 'PART1_GREED_TAX'));
   const isAnswerRevealed = a.status !== 'REVEALED' && b.status === 'REVEALED';
-  const isReveal = isAnswerRevealed && !hasOwnReveal && !isLadderRevealed;
+  const isReveal = isAnswerRevealed && !hasOwnReveal && phaseB !== 'PART1_BARGAIN';
   const flavour = getRoomFlavour(b);
   if (isReveal && flavour !== 'doors') sounds.push({ name: `answer-${flavour}` });
-  if (isLadderRevealed) sounds.push({ name: 'reveal' });
 
   if (a.chronoPhase !== b.chronoPhase && b.chronoPhase === 'GAME2_2_TACTICAL_REVEAL') {
     const kinds = new Set((b.chronoKillFeed ?? []).map((entry) => entry.kind));
@@ -171,7 +175,7 @@ export function getScreenSounds(prev: KrampusGameState, next: KrampusGameState):
   // What the gangs own
   // After an answer on the stairs, every step is heard when it is climbed
   const isStairsAnswer = isReveal && flavour === 'stairs';
-  const delayMs = isReveal ? AFTER_RESULT_MS : isLadderRevealed ? AFTER_REVEAL_MS : 0;
+  const delayMs = isReveal ? AFTER_RESULT_MS : 0;
   const teamsA = a.lastMan?.teamStates;
   const teamsB = b.lastMan?.teamStates;
   const some = (test: (tid: (typeof TEAM_ORDER)[number]) => boolean) => TEAM_ORDER.some(test);
@@ -192,6 +196,8 @@ export function getScreenSounds(prev: KrampusGameState, next: KrampusGameState):
   } else if (isReveal && flavour !== 'doors' && flavour !== 'stairs') {
     // Somebody was right, or Krampus laughs at everybody
     sounds.push({ name: `${earned ? 'win' : 'lose'}-${flavour}`, delayMs: AFTER_REVEAL_MS });
+  } else if (phaseB === 'PART1_BARGAIN') {
+    // The sound of money would tell whether a gang really took it
   } else if (!judged && !next.showLeaderboardOverlay && !hasOwnReveal && !isGift) {
     if (earned) {
       sounds.push({ name: 'coin-up', delayMs });

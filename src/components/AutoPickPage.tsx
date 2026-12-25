@@ -1,8 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useGame } from '../context/GameContext';
-import { getDisplayTeamLabel } from '../logic/adminFlowLogic';
-import { AUTO_PICK_THINGS } from '../logic/autoPick';
-import type { AutoPick, TeamId } from '../types/game';
+import { AUTO_PICK_THINGS, describeAutoPick } from '../logic/autoPick';
+import type { AutoPick, Team, TeamId } from '../types/game';
 import { KRAMPUS_SPRITES } from '../utils/krampusSprites';
 import { soundFX } from '../utils/sound';
 import { getTeamCharSrc } from '../utils/teamCharacter';
@@ -12,7 +11,11 @@ import { GiftBox } from './display/toyFactoryArt';
 import { GothicWineChalice } from './GothicWineChalice';
 import '../styles/autoPick.css';
 
-const Thing: React.FC<{ kind: AutoPick['kind']; pick: string }> = ({ kind, pick }) => {
+const Thing: React.FC<{ kind: AutoPick['kind']; pick: string; teams: Record<TeamId, Team> }> = ({
+  kind,
+  pick,
+  teams,
+}) => {
   switch (kind) {
     case 'DOOR':
       return (
@@ -33,6 +36,8 @@ const Thing: React.FC<{ kind: AutoPick['kind']; pick: string }> = ({ kind, pick 
           <b>{pick}</b>
         </>
       );
+    case 'FRIEND':
+      return <img src={getTeamCharSrc(teams[pick as TeamId], pick as TeamId)} alt="" />;
     case 'ROPE':
       return (
         <>
@@ -71,7 +76,7 @@ export const AutoPickPage: React.FC<{ on: 'screen' | 'phone'; teamId?: TeamId | 
   }, [showAt, on, getAuthoritativeNow]);
 
   if (!autoPick || shownFor !== showAt) return null;
-  const { name, line } = AUTO_PICK_THINGS[autoPick.kind];
+  const { line } = AUTO_PICK_THINGS[autoPick.kind];
   const all = Object.entries(autoPick.picks) as Array<[TeamId, string]>;
   const own = all.filter(([tid]) => tid === teamId);
   const isOwn = own.length > 0;
@@ -92,11 +97,9 @@ export const AutoPickPage: React.FC<{ on: 'screen' | 'phone'; teamId?: TeamId | 
               <li key={tid}>
                 <img src={getTeamCharSrc(state.teams[tid], tid)} alt="" />
                 <div className="ap-thing" data-kind={autoPick.kind}>
-                  <Thing kind={autoPick.kind} pick={pick} />
+                  <Thing kind={autoPick.kind} pick={pick} teams={state.teams} />
                 </div>
-                <strong>
-                  {getDisplayTeamLabel(state.teams[tid])} ได้{name} {pick}
-                </strong>
+                <strong>{describeAutoPick(state.teams, autoPick.kind, tid, pick)}</strong>
               </li>
             ))}
           </ul>

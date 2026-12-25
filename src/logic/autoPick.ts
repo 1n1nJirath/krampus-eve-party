@@ -1,7 +1,9 @@
-import type { AutoPick, KrampusGameState, LastManStandingState, TeamId } from '../types/game';
+import type { AutoPick, KrampusGameState, LastManStandingState, Team, TeamId } from '../types/game';
 import { getActiveTeamIds } from '../data/initialData';
-import { getCombinedAmidakujiRungs, traceAmidakujiPath } from './amidakuji';
+import { AMIDAKUJI_LANES, traceRope } from './amidakuji';
+import { getDisplayTeamLabel } from './adminFlowLogic';
 import { resolveGame4Minigame } from './game4';
+import { closeBargainStep, getFreeFriends, hasDecided } from './ladderBargain';
 import { chargeNoAnswer, getNoAnswerFine } from './noAnswer';
 import { resolveGame1TurnTimeout } from './pollMine';
 import { resolveToyFactoryTopicTimeout } from './toyFactoryLogic';
@@ -24,22 +26,34 @@ function pickInMinigame(lms: LastManStandingState, floor: TeamId[], rng: () => n
     return { kind: 'CUP', picks };
   }
   if (lms.activeMinigame === 'AMIDAKUJI' && lms.amidakuji) {
-    const { lanePicks, rungs, teamRungs, outcomes } = lms.amidakuji;
-    const all = getCombinedAmidakujiRungs(rungs, teamRungs);
-    const deadly = [1, 2, 3, 4, 5, 6].filter(
-      (lane) => traceAmidakujiPath(lane, all, outcomes).outcome === 'EXECUTE'
-    );
+    const board = lms.amidakuji;
+    const { lanePicks } = board;
+    const lanes = Array.from({ length: AMIDAKUJI_LANES }, (_, i) => i + 1);
+    const deadly = lanes.filter((lane) => traceRope(lane, board).outcome === 'EXECUTE');
     const used = new Set<number>(Object.values(lanePicks ?? {}));
     for (const tid of floor) {
       if (lanePicks?.[tid]) continue;
-      const free = deadly.filter((lane) => !used.has(lane));
-      const lane = any(free.length ? free : deadly.length ? deadly : [1]);
+      const open = lanes.filter((lane) => !used.has(lane));
+      const free = deadly.filter((lane) => open.includes(lane));
+      const lane = any(free.length ? free : open);
       used.add(lane);
       picks[tid] = String(lane);
     }
     return { kind: 'ROPE', picks };
   }
   return null;
+}
+
+/** Before the ghost ladder: a friend for every gang that has dragged nobody along yet. */
+function pickFriends({ bargain }: LastManStandingState, rng: () => number): Choice | null {
+  if (bargain?.kind !== 'DRAG' || bargain.step === 'DONE') return null;
+  const free = getFreeFriends(bargain);
+  const picks: Partial<Record<TeamId, string>> = {};
+  for (const tid of bargain.fallen) {
+    if (hasDecided(bargain, tid) || free.length === 0) continue;
+    [picks[tid]] = free.splice(Math.floor(rng() * free.length), 1);
+  }
+  return { kind: 'FRIEND', picks };
 }
 
 /**
@@ -78,6 +92,8 @@ export function startAutoPick(
       (tid) => lms.teamStates?.[tid]?.inKillingFloor && !lms.teamStates[tid].isGhost
     );
     choice = pickInMinigame(lms, floor, rng);
+  } else if (round.gameStage === 'TRIVIA_MURDER' && lms?.phase === 'PART1_BARGAIN') {
+    choice = pickFriends(lms, rng);
   }
   if (!choice || Object.keys(choice.picks).length === 0) return null;
 
@@ -120,6 +136,11 @@ export function finishAutoPick(state: KrampusGameState, now: number): KrampusGam
   } else if (kind === 'BOX') {
     const res = resolveToyFactoryTopicTimeout(open, now, Math.random, Number(pick));
     if (res.applied) return res.nextState;
+  } else if (kind === 'FRIEND') {
+    const next = structuredClone({ ...state, round });
+    const bargain = next.round.lastMan?.bargain;
+    if (bargain) bargain.drags = { ...bargain.drags, ...(picks as Partial<Record<TeamId, TeamId>>) };
+    if (closeBargainStep(next, now)) return next;
   } else if (round.lastMan?.phase === 'PART1_MINIGAME') {
     const lms = structuredClone(round.lastMan);
     const chosen = Object.fromEntries(Object.entries(picks).map(([tid, n]) => [tid, Number(n)]));
@@ -142,4 +163,18 @@ export const AUTO_PICK_THINGS: Record<AutoPick['kind'], { name: string; line: st
   BOX: { name: 'กล่อง', line: 'มัวแต่เลือก ข้าเปิดให้เองเลยละกัน~' },
   CUP: { name: 'แก้ว', line: 'ไม่ยอมหยิบแก้ว ข้ารินให้เองแล้ว ดื่มซะ~' },
   ROPE: { name: 'เส้น', line: 'ไม่ยอมจับเส้นไหนเลย ข้าจับให้แล้วนะ~' },
+  FRIEND: { name: 'เพื่อน', line: 'ไม่ยอมลากใครมา ข้าลากมาให้เองเลย~' },
 };
+
+/** "แก๊ง 1 ได้ประตู D" */
+export function describeAutoPick(
+  teams: Record<TeamId, Team>,
+  kind: AutoPick['kind'],
+  teamId: TeamId,
+  pick: string
+): string {
+  const gang = getDisplayTeamLabel(teams[teamId]);
+  return kind === 'FRIEND'
+    ? `${gang} ลาก ${getDisplayTeamLabel(teams[pick as TeamId])}`
+    : `${gang} ได้${AUTO_PICK_THINGS[kind].name} ${pick}`;
+}

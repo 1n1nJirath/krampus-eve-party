@@ -192,7 +192,7 @@ import {
   startElfCountdown,
   withElfStart,
 } from '../logic/elfAuction';
-import { finishAutoPick as applyAutoPick, startAutoPick } from '../logic/autoPick';
+import { finishAutoPick as applyAutoPick, startAutoPick, TIME_UP_SHOW_MS } from '../logic/autoPick';
 import { toggleElfHelper as applyElfHelper } from '../logic/cardHolders';
 import { advanceOpeningMoney, setOpeningCount } from '../logic/openingMoney';
 import {
@@ -214,13 +214,20 @@ import {
   getDeathDiceReadiness,
   getCoinsTradedForSteps,
   getPart2QuestionByIndex,
-  MINIGAME_DURATION_SEC,
   openAmidakujiSummary,
   resolveGame4Minigame,
   resolveGame4Part2Round,
   startGame4Part2Escape,
   triggerKrampusDeathDiceRoll,
 } from '../logic/game4';
+import {
+  closeBargainStep,
+  getBargainDeadline,
+  isBargainOutOfTime,
+  startLadderBargain,
+  type BargainAction,
+} from '../logic/ladderBargain';
+import { applyLadderMove, getNextLadderMove } from '../logic/ladderPranks';
 import {
   applyLmsGreedTax,
   applyLmsPart1TriviaReveal,
@@ -233,7 +240,6 @@ import {
 } from '../logic/lastManLogic';
 import {
   generateAmidakujiState,
-  getCombinedAmidakujiRungs,
   traceAmidakujiPath,
 } from '../logic/amidakuji';
 import {
@@ -1081,6 +1087,9 @@ interface GameContextValue {
   revealLastManPart1Trivia: () => void;
   autoResolveMiseryPull: () => void;
   enterLastManBlackMarket: () => void;
+  startLastManBargain: () => void;
+  /** Ends the current step of the bargain with what the gangs have decided so far. */
+  closeLastManBargainStep: () => void;
   enterLastManMinigamePoster: () => void;
   enterLastManMinigameRules: () => void;
   enterLastManMinigame: () => void;
@@ -1124,8 +1133,7 @@ interface GameContextValue {
         | 'DARE_TIE_SPIN'
         | 'DEATH_DICE'
         | 'DEATH_DICE_VOTE'
-        | 'AMIDAKUJI_PICK_LANE'
-        | 'AMIDAKUJI_PLACE_RUNG';
+        | 'AMIDAKUJI_PICK_LANE';
       chalices?: number[];
       chalice?: number;
       choice?: 'SPLIT' | 'STEAL';
@@ -1140,7 +1148,7 @@ interface GameContextValue {
       gap?: number;
       toTeamId?: TeamId;
       amount?: number;
-    }
+    } | BargainAction
   ) => void;
   lmsUseJetpack: (teamId: TeamId) => void;
   finishLastManStandingGame: (toFinale?: boolean) => void;
@@ -2043,6 +2051,9 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         triggerHaptic('ERROR');
       } else if (payload.reason === 'ALREADY_LOCKED') {
         setActionSyncError('แก๊งเจ้าตอบไปแล้ว เปลี่ยนใจไม่ได้แล้วนะ~');
+        triggerHaptic('ERROR');
+      } else if (payload.reason === 'ROPE_TAKEN') {
+        setActionSyncError('ช้าไป เส้นนี้มีแก๊งอื่นชิงไปแล้ว~ เลือกเส้นอื่นนะ');
         triggerHaptic('ERROR');
       } else if (payload.reason === 'PROFILE_LOCKED') {
         setActionSyncError('เกมเริ่มแล้ว ข้าไม่ให้เปลี่ยนชื่อแล้วนะ');
@@ -3999,6 +4010,19 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return () => clearTimeout(timer);
   }, [krampusBlackoutAt, commitState, getAuthoritativeNow]);
 
+  // Host lets Krampus change the ghost ladder while its clock runs
+  const ladderMoveAt = isHost ? getNextLadderMove(state.round)?.atMs ?? null : null;
+  useEffect(() => {
+    if (ladderMoveAt === null) return;
+    const timer = setTimeout(() => {
+      commitState((prev) => {
+        const next = structuredClone(prev);
+        return applyLadderMove(next.round, getAuthoritativeNow()) ? next : prev;
+      });
+    }, Math.max(0, ladderMoveAt - getAuthoritativeNow()) + 50);
+    return () => clearTimeout(timer);
+  }, [ladderMoveAt, commitState, getAuthoritativeNow]);
+
   const submitToyFactorySaboteurSort = useCallback(
     (saboteurTeamId: TeamId, orderedItemIds: string[]) => {
       dispatchPlayerAction('TOY_SABOTEUR_SORT', saboteurTeamId, {
@@ -5574,6 +5598,39 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     });
   }, [commitState, getAuthoritativeNow]);
 
+  const startLastManBargain = useCallback(() => {
+    commitState((prev) => startLadderBargain(prev, getAuthoritativeNow()));
+  }, [commitState, getAuthoritativeNow]);
+
+  const closeLastManBargainStep = useCallback(() => {
+    const now = getAuthoritativeNow();
+    commitState((prev) => {
+      const picking = startAutoPick(prev, now, true);
+      if (picking) return picking;
+      const next = structuredClone(prev);
+      return closeBargainStep(next, now) ? next : prev;
+    });
+  }, [commitState, getAuthoritativeNow]);
+
+  // Host closes the bargain for whoever is out of time
+  const bargainDeadline = isHost ? getBargainDeadline(state.round) : null;
+  useEffect(() => {
+    if (bargainDeadline === null) return;
+    // The time-up smash comes first, and a decision sent at the last moment may still be on its way
+    const timer = setTimeout(
+      closeLastManBargainStep,
+      Math.max(0, bargainDeadline - getAuthoritativeNow()) + TIME_UP_SHOW_MS
+    );
+    return () => clearTimeout(timer);
+  }, [bargainDeadline, closeLastManBargainStep, getAuthoritativeNow]);
+  // Usually the clock is locked as soon as it runs out, and has no deadline any more
+  const isBargainLocked = isHost && isBargainOutOfTime(state.round);
+  useEffect(() => {
+    if (!isBargainLocked) return;
+    const timer = setTimeout(closeLastManBargainStep, TIME_UP_SHOW_MS);
+    return () => clearTimeout(timer);
+  }, [isBargainLocked, closeLastManBargainStep]);
+
   const enterLastManMinigamePoster = useCallback(() => {
     const now = getAuthoritativeNow();
     commitState((prev) => {
@@ -5597,7 +5654,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     commitState((prev) => {
       const lms = prev.round.lastMan;
       if (!lms || !lms.activeMinigame) return prev;
-      return enterGame4AutoMinigame(prev, now, MINIGAME_DURATION_SEC);
+      return enterGame4AutoMinigame(prev, now);
     });
   }, [commitState, getAuthoritativeNow]);
 
@@ -5977,8 +6034,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
           | 'DARE_TIE_SPIN'
           | 'DEATH_DICE'
           | 'DEATH_DICE_VOTE'
-          | 'AMIDAKUJI_PICK_LANE'
-          | 'AMIDAKUJI_PLACE_RUNG';
+          | 'AMIDAKUJI_PICK_LANE';
         chalices?: number[];
         chalice?: number;
         choice?: 'SPLIT' | 'STEAL';
@@ -5993,7 +6049,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         gap?: number;
         toTeamId?: TeamId;
         amount?: number;
-      }
+      } | BargainAction
     ) => {
       // The Host may correct a pick that is already locked, or fill one in after time runs out.
       dispatchPlayerAction('LMS_MINIGAME_ACTION', teamId, {
@@ -6809,7 +6865,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
             if (
               next.round.lastMan.phase === 'PART1_MINIGAME' ||
               next.round.lastMan.phase === 'MINIGAME_RULES' ||
-              next.round.lastMan.phase === 'PART1_MINIGAME_POSTER'
+              next.round.lastMan.phase === 'PART1_MINIGAME_POSTER' ||
+              next.round.lastMan.phase === 'PART1_BARGAIN'
             ) {
               next.round.lastMan.phase = 'PART1_TRIVIA';
               next.round.lastMan.part1Round = Math.min(5, (next.round.lastMan.part1Round || 1) + 1);
@@ -6948,6 +7005,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         revealLastManPart1Trivia,
         autoResolveMiseryPull,
         enterLastManBlackMarket,
+        startLastManBargain,
+        closeLastManBargainStep,
         enterLastManMinigamePoster,
         enterLastManMinigameRules,
         enterLastManMinigame,
