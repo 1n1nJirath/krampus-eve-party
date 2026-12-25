@@ -181,7 +181,7 @@ export const ToolsSheet: React.FC<{
           <Btn onClick={onLock}>ล็อกหน้านี้ด้วย PIN</Btn>
           <Btn
             kind="danger"
-            confirm="เงิน รายชื่อ และผลทั้งหมดจะหาย กดอีกครั้ง"
+            confirm="เงิน ชื่อแก๊ง และผลทั้งหมดจะหาย เหลือแค่สมาชิก กดอีกครั้ง"
             onClick={() => {
               game.resetAllGameData();
               onClose();

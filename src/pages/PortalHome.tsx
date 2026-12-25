@@ -89,7 +89,7 @@ export const PortalHome: React.FC = () => {
       />
       {isResetOpen && (
         <Sheet title="เริ่มเกมใหม่ทั้งหมด" onClose={() => setIsResetOpen(false)}>
-          <p style={{ marginBottom: 16 }}>เงิน รายชื่อ และผลทุกด่านจะหายหมด ย้อนกลับไม่ได้</p>
+          <p style={{ marginBottom: 16 }}>เงิน ชื่อแก๊ง และผลทุกด่านจะหายหมด เหลือแค่สมาชิกที่จัดแก๊งไว้ ย้อนกลับไม่ได้</p>
           <PinForm
             button="ล้างแล้วเริ่มใหม่"
             onRight={() => {
