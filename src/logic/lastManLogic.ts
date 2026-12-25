@@ -327,7 +327,7 @@ export function applyLmsMinigameAction(
     const otherTeamRungs = { ...(lms.amidakuji.teamRungs || {}) };
     delete otherTeamRungs[teamId];
     const existing = getCombinedAmidakujiRungs(lms.amidakuji.rungs, otherTeamRungs);
-    if (!canPlaceAmidakujiRung(existing, payload.row, payload.gap, lms.amidakuji.holes)) return false;
+    if (!canPlaceAmidakujiRung(existing, payload.row, payload.gap)) return false;
     lms.amidakuji.teamRungs = {
       ...otherTeamRungs,
       [teamId]: { row: payload.row, gap: payload.gap, placedBy: teamId },
@@ -337,7 +337,7 @@ export function applyLmsMinigameAction(
       next,
       now,
       '🌉',
-      `แก๊ง ${teamNum} ➔ วางสะพานเชื่อมเส้น ${payload.gap + 1} กับ ${payload.gap + 2}`
+      `แก๊ง ${teamNum} ➔ วางสะพานขวางแถว ${payload.row + 1}`
     );
   } else if (
     payload.subType === 'DEATH_DICE_VOTE' &&

@@ -26,7 +26,7 @@ import { getPart2QuestionByIndex } from '../logic/game4';
 import { soundFX } from '../utils/sound';
 import { bgmEngine } from '../utils/bgm';
 import { getBgmCue } from '../logic/bgmCues';
-import { getRoundLadderShow, getRoundSplitShow, getRoundWineShow } from '../logic/gallowsShow';
+import { getRoundSplitShow, getRoundWineShow } from '../logic/gallowsShow';
 import { useScreenSounds } from '../utils/useScreenSounds';
 import {
   BLACK_MARKET_ITEMS,
@@ -1074,7 +1074,6 @@ export const ProjectorDisplay: React.FC = () => {
                   )}
                   {isMinigame && lms.activeMinigame === 'AMIDAKUJI' && lms.amidakuji && (
                     <AmidakujiBoard
-                      show={getRoundLadderShow(round)}
                       amidakuji={lms.amidakuji}
                       isRevealed={isMinigameRevealed}
                       teams={teams}

@@ -342,7 +342,7 @@ const Minigame: React.FC<Props> = ({ tid }) => {
                 <Btn
                   key={gap}
                   on={isMine}
-                  disabled={!isMine && !canPlaceAmidakujiRung(rungs, row, gap, lms.amidakuji?.holes)}
+                  disabled={!isMine && !canPlaceAmidakujiRung(rungs, row, gap)}
                   onClick={() =>
                     lmsMinigameAction(tid, { subType: 'AMIDAKUJI_PLACE_RUNG', row, gap })
                   }

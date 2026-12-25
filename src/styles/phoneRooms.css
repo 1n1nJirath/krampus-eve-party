@@ -221,21 +221,24 @@
 .kp .lp-table .is-on { transform: translateY(-12px); filter: drop-shadow(0 0 12px rgba(255, 200, 90, 0.8)); }
 .kp .lp-table .is-on b { color: #2a1605; background: #ffcb57; }
 .kp .lp-table .is-faded { filter: brightness(0.6); }
-.kp .lp-ropes { position: relative; height: 300px; font-family: var(--font-heading); }
-.kp .lp-rows { display: grid; height: 100%; grid-template-rows: repeat(6, minmax(0, 1fr)); }
-.kp .lp-rows > * { position: relative; display: flex; align-items: center; justify-content: space-between; border-radius: 4px; }
-.kp .lp-rows > .is-on { background: rgba(255, 203, 87, 0.16); }
-.kp .lp-rows b { width: 40px; height: 42px; display: grid; place-items: center; font-size: 1.5rem; font-weight: 400; color: #ece2cd; background: #38322f; border: 2px solid #6a5c55; border-radius: 4px; }
-.kp .lp-rows .is-on b { color: #2a1605; background: #ffcb57; border-color: #fff0c4; }
-.kp .lp-rows img { position: absolute; z-index: 2; left: 30px; top: 0; height: 100%; max-width: none; }
-.kp .lp-rows span { width: 48px; display: grid; justify-items: center; font-size: 0.85rem; line-height: 1.2; color: #cfe6bd; }
-.kp .lp-rows span svg { width: 26px; height: 26px; }
-.kp .lp-rows .is-bad { color: #ff8c7d; }
-.kp .lp-rows .is-gold { color: #ffcb57; }
-.kp .lp-field { position: absolute; inset: 0 50px 0 42px; pointer-events: none; }
-.kp .lp-field svg { width: 100%; height: 100%; }
-.kp .lp-field > button { position: absolute; width: 40px; height: 48px; transform: translate(-50%, -50%); display: grid; place-items: center; pointer-events: auto; }
-.kp .lp-field > button span { width: 28px; height: 32px; display: grid; place-items: center; font-size: 1.4rem; line-height: 1; color: #ffe0a0; background: rgba(28, 20, 17, 0.92); border: 2px dashed #d9b36c; border-radius: 4px; }
+.kp .lp-ropes { font-family: var(--font-heading); }
+.kp .lp-tops, .kp .lp-ends { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.kp .lp-tops > * { display: grid; justify-items: center; }
+.kp .lp-tops span { display: grid; place-items: end center; width: 100%; height: 50px; }
+.kp .lp-tops img { height: 50px; max-width: none; }
+.kp .lp-tops b { width: 44px; height: 44px; display: grid; place-items: center; font-size: 1.5rem; font-weight: 400; color: #ece2cd; background: #38322f; border: 2px solid #6a5c55; border-radius: 4px; }
+.kp .lp-tops .is-on b { color: #2a1605; background: #ffcb57; border-color: #fff0c4; }
+.kp .lp-middle { position: relative; height: 204px; }
+.kp .lp-middle > i { position: absolute; top: 0; bottom: 0; width: 8px; margin-left: -4px; background: repeating-linear-gradient(160deg, #a88a5c 0 5px, #6e5533 5px 8px); }
+.kp .lp-middle > i.is-on { background: repeating-linear-gradient(160deg, #ffe08c 0 5px, #c98a1c 5px 8px); box-shadow: 0 0 12px rgba(255, 200, 90, 0.7); }
+.kp .lp-middle > p { position: absolute; inset: 26px -16px; display: grid; place-items: center; font-size: 1.25rem; color: #d9cdb8; background: linear-gradient(transparent, #1b1614 28% 72%, transparent); }
+.kp .lp-middle > em { position: absolute; height: 12px; margin-top: -6px; background: #ffcb57; border-block: 2px solid #7a4f10; box-shadow: 0 0 14px rgba(255, 200, 90, 0.8); }
+.kp .lp-middle > button { position: absolute; width: 16.6%; height: 56px; transform: translate(-50%, -50%); display: grid; place-items: center; }
+.kp .lp-middle > button span { width: 36px; height: 30px; display: grid; place-items: center; font-size: 1.4rem; line-height: 1; color: #ffe0a0; background: rgba(28, 20, 17, 0.85); border: 2px dashed #a88a5c; border-radius: 4px; }
+.kp .lp-ends span { display: grid; justify-items: center; font-size: 0.95rem; line-height: 1.4; color: #cfe6bd; }
+.kp .lp-ends svg { width: 32px; height: 32px; }
+.kp .lp-ends .is-bad { color: #ff8c7d; }
+.kp .lp-ends .is-gold { color: #ffcb57; }
 .kp .lp-sides { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .kp .lp-sides button { --tone: #35602f; display: grid; grid-template-rows: 124px auto auto; justify-items: center; padding: 10px 8px 14px; font-family: var(--font-heading); color: #fff6e0; background: radial-gradient(ellipse at 50% 30%, rgba(255, 230, 180, 0.28), transparent 65%), var(--tone); border: 3px solid rgba(255, 255, 255, 0.18); border-radius: 3px; box-shadow: 0 5px 0 #0a0707; transition: filter 0.15s; }
 .kp .lp-sides .is-bad { --tone: #8d101b; }

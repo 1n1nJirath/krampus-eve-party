@@ -82,7 +82,7 @@ export const MC_MINIGAMES: Record<LastManMinigameId, { name: string; play: strin
   },
   AMIDAKUJI: {
     name: 'บันไดผี 6 เส้น',
-    play: 'แก๊งบนลานเลือกเส้น แก๊งอื่นแอบวางสะพานแก๊งละอัน เจอสะพานต้องข้าม เจอหลุมไปโผล่หลุมสีเดียวกัน',
+    play: 'แก๊งบนลานเลือกเส้น แก๊งอื่นวางสะพานแก๊งละอัน',
   },
   SPLIT_OR_STEAL: {
     name: 'แบ่ง หรือ แย่ง',

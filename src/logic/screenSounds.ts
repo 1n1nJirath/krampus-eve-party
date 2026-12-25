@@ -135,14 +135,17 @@ export function getScreenSounds(prev: KrampusGameState, next: KrampusGameState):
   }
   if (next.buzzerQueue.length > prev.buzzerQueue.length) sounds.push({ name: 'buzzer' });
 
-  // The killing floor plays a show for every answer and every minigame
+  // The killing floor plays a show for every answer and every minigame but the ghost ladder
+  const isLadderRevealed =
+    isNewPhase && phaseB === 'PART1_MINIGAME_REVEAL' && b.lastMan?.activeMinigame === 'AMIDAKUJI';
   const hasOwnReveal =
     b.gameStage === 'POLL_MINE' ||
-    (isNewPhase && (phaseB === 'PART1_TRIVIA_REVEAL' || phaseB === 'PART1_MINIGAME_REVEAL'));
+    (isNewPhase && (phaseB === 'PART1_TRIVIA_REVEAL' || phaseB === 'PART1_MINIGAME_REVEAL') && !isLadderRevealed);
   const isAnswerRevealed = a.status !== 'REVEALED' && b.status === 'REVEALED';
-  const isReveal = isAnswerRevealed && !hasOwnReveal;
+  const isReveal = isAnswerRevealed && !hasOwnReveal && !isLadderRevealed;
   const flavour = getRoomFlavour(b);
   if (isReveal && flavour !== 'doors') sounds.push({ name: `answer-${flavour}` });
+  if (isLadderRevealed) sounds.push({ name: 'reveal' });
 
   if (a.chronoPhase !== b.chronoPhase && b.chronoPhase === 'GAME2_2_TACTICAL_REVEAL') {
     const kinds = new Set((b.chronoKillFeed ?? []).map((entry) => entry.kind));
@@ -161,7 +164,7 @@ export function getScreenSounds(prev: KrampusGameState, next: KrampusGameState):
   // What the gangs own
   // After an answer on the stairs, every step is heard when it is climbed
   const isStairsAnswer = isReveal && flavour === 'stairs';
-  const delayMs = isReveal ? AFTER_RESULT_MS : 0;
+  const delayMs = isReveal ? AFTER_RESULT_MS : isLadderRevealed ? AFTER_REVEAL_MS : 0;
   const teamsA = a.lastMan?.teamStates;
   const teamsB = b.lastMan?.teamStates;
   const some = (test: (tid: (typeof TEAM_ORDER)[number]) => boolean) => TEAM_ORDER.some(test);

@@ -1,7 +1,6 @@
 import React from 'react';
 import type { LastManMinigameId } from '../../types/game';
 import { KRAMPUS_SPRITES } from '../../utils/krampusSprites';
-import { Bridge, Hole, Rope } from '../RopeField';
 import { Dice3DCube } from '../Dice3DCube';
 import { GothicWineChalice } from '../GothicWineChalice';
 import type { DoorsRoomRules } from './DoorsRulesSlide';
@@ -82,21 +81,16 @@ const RulesPicture: React.FC<{ topic: Topic }> = ({ topic }) => {
     case 'AMIDAKUJI':
       return (
         <svg viewBox="0 0 47 21" aria-hidden="true" className="gl-rules-paths">
-          {[4, 10.5, 17].map((y) => (
-            <Rope key={y} x1={0} x2={43} y={y} size={0.9} />
-          ))}
-          <Bridge x={12} y1={4} y2={10.5} size={0.95} />
-          <Bridge x={35} y1={4} y2={10.5} size={0.95} />
-          <Bridge x={19} y1={10.5} y2={17} size={0.95} />
-          <Hole pair={1} x={25} y={4} size={1.1} />
-          <Hole pair={1} x={28} y={17} size={1.1} />
-          <text x="12" y="0.6">1. เจอสะพาน ต้องข้าม</text>
-          <text x="31" y="0.6">2. เจอหลุม ต้องมุด</text>
-          <text x="32" y="21">3. โผล่หลุมสีเดียวกัน แล้ววิ่งต่อ</text>
-          <g className="gl-demo-runner">
-            <circle r="1.9" fill="#171211" stroke="#f59e0b" strokeWidth="0.35" />
-            <image href="/art/char-3.png" x="-1.6" y="-1.6" width="3.2" height="3.2" />
+          <g stroke="#8d7352" strokeWidth="0.5">
+            {[4, 11.8, 19.6, 27.4, 35.2, 43].map((x) => (
+              <line key={x} x1={x} x2={x} y1="0" y2="21" />
+            ))}
+            <path d="M4 14H11.8M19.6 4H27.4M27.4 12H35.2M35.2 5H43M35.2 17H43" />
           </g>
+          <path d="M11.8 0V8H19.6V16H27.4V21" fill="none" stroke="#f59e0b" strokeWidth="0.9" />
+          <path d="M11.8 8H19.6M19.6 16H27.4" stroke="#f59e0b" strokeWidth="0.9" />
+          <circle cx="11.8" cy="1.2" r="1.2" fill="#f59e0b" />
+          <circle cx="27.4" cy="19.8" r="1.2" fill="#f59e0b" />
         </svg>
       );
     case 'DARE_VOTE':

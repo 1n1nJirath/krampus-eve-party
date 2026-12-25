@@ -3721,11 +3721,7 @@ export const TeamController: React.FC = () => {
                         isG4TimerExpired || (urgentSecLeft !== null && urgentSecLeft <= 15);
                       return (
                         <div className="lp-stage">
-                          <p className="text-sm font-bold kp-dim">
-                            เจอสะพานต้องข้าม เจอหลุมไปโผล่หลุมสีเดียวกัน
-                            <br />
-                            เปลี่ยนใจได้จนกว่าจะเหลือ 15 วินาทีนะ
-                          </p>
+                          <p className="text-sm font-bold kp-dim">เปลี่ยนใจได้จนกว่าจะเหลือ 15 วินาทีนะ</p>
 
                           {isAmidakujiLaneLocked && (
                             <div className="kp-inset kp-bad px-3 py-2 text-center text-xs font-black kp-no">
@@ -3734,7 +3730,7 @@ export const TeamController: React.FC = () => {
                           )}
 
                           <RopeBoard
-                            board={lms.amidakuji}
+                            outcomes={lms.amidakuji.outcomes}
                             lit={activeLane ? [activeLane] : []}
                             riders={activeLane ? [{ lane: activeLane, team, teamId: selectedTeamId }] : []}
                             isLocked={isAmidakujiLaneLocked || isAnyActionPending}
@@ -3804,13 +3800,13 @@ export const TeamController: React.FC = () => {
                         ? []
                         : AMIDAKUJI_SPECTATOR_COLS.flatMap((row) =>
                             [0, 1, 2, 3, 4].map((gap) => ({ row, gap }))
-                          ).filter(({ row, gap }) => canPlaceAmidakujiRung(existing, row, gap, lms.amidakuji?.holes));
+                          ).filter(({ row, gap }) => canPlaceAmidakujiRung(existing, row, gap));
 
                       return (
                         <div className="lp-stage">
                           <p className="text-sm font-bold kp-dim">วางได้อันเดียว จะช่วยหรือแกล้งก็แล้วแต่</p>
                           <RopeBoard
-                            board={lms.amidakuji}
+                            outcomes={lms.amidakuji.outcomes}
                             lit={activeRung ? [activeRung.gap + 1, activeRung.gap + 2] : []}
                             riders={Object.entries(lms.amidakuji.lanePicks || {}).flatMap(([tid, lane]) =>
                               typeof lane === 'number'
@@ -4008,12 +4004,7 @@ export const TeamController: React.FC = () => {
                     );
                     const traced =
                       typeof myLane === 'number'
-                        ? traceAmidakujiPath(
-                            myLane,
-                            allRungs,
-                            lms.amidakuji.outcomes,
-                            lms.amidakuji.holes
-                          )
+                        ? traceAmidakujiPath(myLane, allRungs, lms.amidakuji.outcomes)
                         : null;
                     return (
                       <div className="kp-board flex-1 flex flex-col items-center justify-center p-6 text-center gap-3">

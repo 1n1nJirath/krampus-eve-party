@@ -14,7 +14,7 @@ import {
 } from '../types/game';
 import {
   AMIDAKUJI_GAPS,
-  AMIDAKUJI_SPECTATOR_COLS,
+  AMIDAKUJI_ROWS,
   canPlaceAmidakujiRung,
   generateAmidakujiState,
   getCombinedAmidakujiRungs,
@@ -689,14 +689,13 @@ export function enterGame4AutoMinigame(
   ).length;
 
   if (lms.activeMinigame === 'AMIDAKUJI') {
-    const { rungs, holes, outcomes } = generateAmidakujiState();
+    const { rungs, outcomes } = generateAmidakujiState();
     const teamRungs: NonNullable<typeof lms.amidakuji>['teamRungs'] = {};
     if (nonFloorCount === 0) {
       // All 4 teams on Killing Floor -> Krampus auto-places 3 random valid bridges
       let placed = 0;
       for (let attempt = 0; attempt < 30 && placed < 3; attempt++) {
-        const row =
-          AMIDAKUJI_SPECTATOR_COLS[Math.floor(Math.random() * AMIDAKUJI_SPECTATOR_COLS.length)];
+        const row = Math.floor(Math.random() * AMIDAKUJI_ROWS);
         const gap = Math.floor(Math.random() * AMIDAKUJI_GAPS);
         const existing = getCombinedAmidakujiRungs(rungs, teamRungs);
         if (canPlaceAmidakujiRung(existing, row, gap)) {
@@ -706,7 +705,7 @@ export function enterGame4AutoMinigame(
         }
       }
     }
-    lms.amidakuji = { rungs, holes, outcomes, lanePicks: {}, teamRungs, showSummary: false };
+    lms.amidakuji = { rungs, outcomes, lanePicks: {}, teamRungs, showSummary: false };
   } else {
     lms.amidakuji = undefined;
   }
@@ -825,7 +824,7 @@ export function resolveGame4Minigame(
       let lane = lms.amidakuji!.lanePicks?.[tid];
       if (!lane) {
         const executeLanes = [1, 2, 3, 4, 5, 6].filter(
-          (l) => traceAmidakujiPath(l, allRungs, lms.amidakuji!.outcomes, lms.amidakuji!.holes).outcome === 'EXECUTE'
+          (l) => traceAmidakujiPath(l, allRungs, lms.amidakuji!.outcomes).outcome === 'EXECUTE'
         );
         const unusedExec = executeLanes.filter((l) => !used.has(l));
         const pool = unusedExec.length > 0 ? unusedExec : executeLanes.length > 0 ? executeLanes : [1];
@@ -833,7 +832,7 @@ export function resolveGame4Minigame(
         used.add(lane);
         lms.amidakuji!.lanePicks = { ...(lms.amidakuji!.lanePicks || {}), [tid]: lane };
       }
-      const traced = traceAmidakujiPath(lane, allRungs, lms.amidakuji!.outcomes, lms.amidakuji!.holes);
+      const traced = traceAmidakujiPath(lane, allRungs, lms.amidakuji!.outcomes);
       if (traced.outcome === 'EXECUTE') hurt(tid);
       else if (traced.outcome === 'JACKPOT_300') survive(tid, 300);
       else survive(tid, 150);

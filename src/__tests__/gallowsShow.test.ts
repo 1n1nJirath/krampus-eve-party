@@ -1,15 +1,12 @@
 import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { INITIAL_GAME_STATE, createInitialLastManState } from '../data/initialData';
-import { generateAmidakujiState } from '../logic/amidakuji';
 import { getBgmCue } from '../logic/bgmCues';
 import {
   DICE_ROLL_MS,
   DICE_SCRIPT,
   getAnswerShow,
   getGallowsShow,
-  getLadderSpot,
-  getRoundLadderShow,
   getRoundSplitShow,
   getRoundWineShow,
 } from '../logic/gallowsShow';
@@ -88,22 +85,11 @@ describe('Minigames of the killing floor', () => {
     expect(show.hands.map((h) => h.teamId)).toEqual(['team2', 'team1']);
   });
 
-  it('runs every gang along its rope to the right end, in a bearable time', () => {
-    for (let i = 0; i < 40; i++) {
-      const show = getRoundLadderShow(
-        result({
-          activeMinigame: 'AMIDAKUJI',
-          amidakuji: { ...generateAmidakujiState(), lanePicks: { team1: 1, team2: 4 }, teamRungs: {} },
-        })
-      )!;
-      expect(show.resultMs).toBeLessThan(19_000);
-      for (const { stops, startLane, endLane } of show.runners) {
-        expect(getLadderSpot(stops, 0)).toMatchObject({ x: 0, y: (startLane - 0.5) / 6 });
-        expect(getLadderSpot(stops, show.resultMs)).toMatchObject({ x: 1, y: (endLane - 0.5) / 6 });
-        const times = stops.map((stop) => stop.atMs);
-        expect(times).toEqual([...times].sort((a, b) => a - b));
-      }
-    }
+  it('tells the ghost ladder at once, with its sound', () => {
+    const before = gallows({ activeMinigame: 'AMIDAKUJI', phase: 'PART1_MINIGAME' });
+    const after = gallows({ activeMinigame: 'AMIDAKUJI', phase: 'PART1_MINIGAME_REVEAL' });
+    expect(getGallowsShow(after.round)).toBeNull();
+    expect(getScreenSounds(before, after).map((s) => s.name)).toEqual(['reveal']);
   });
 
   it('has every sound it plays', () => {

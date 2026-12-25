@@ -3,7 +3,7 @@ import { INITIAL_GAME_STATE, INITIAL_TEAMS, createInitialLastManState } from '..
 import { KrampusGameState, PlayerActionEvent } from '../types/game';
 import { applyPlayerAction, getCanonicalRoundId, stripStaticDataForSync } from '../logic/syncLogic';
 import { applyLmsMinigameAction } from '../logic/lastManLogic';
-import { AMIDAKUJI_SPECTATOR_COLS, generateAmidakujiState } from '../logic/amidakuji';
+import { generateAmidakujiState } from '../logic/amidakuji';
 import {
   cleanPart2ClueText,
   enterGame4AutoMinigame,
@@ -160,7 +160,7 @@ describe('Game 4 Universal Write-Once Immutability (Host Reducer)', () => {
     );
     let openRow = 0;
     let openGap = 0;
-    outer: for (const r of AMIDAKUJI_SPECTATOR_COLS) {
+    outer: for (let r = 0; r < 6; r += 1) {
       for (let g = 0; g < 5; g += 1) {
         if (!existing.has(`${r}:${g}`) && !existing.has(`${r}:${g - 1}`) && !existing.has(`${r}:${g + 1}`)) {
           openRow = r;

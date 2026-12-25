@@ -1,12 +1,4 @@
 import type { LastManStandingState, RoundConfig, TeamId } from '../types/game';
-import {
-  getAmidakujiX,
-  getAmidakujiY,
-  getCombinedAmidakujiRungs,
-  traceAmidakujiPath,
-  type AmidakujiTraceResult,
-  type AmidakujiWaypoint,
-} from './amidakuji';
 import { getDareShow } from './dareShow';
 
 /*
@@ -163,87 +155,6 @@ function getSplitShow(lms: LastManStandingState): SplitShow {
   return { key: `split-${lms.part1Round}`, hands, potMs, resultMs: potMs + 1500 };
 }
 
-// ---------- Ghost ladder ----------
-
-/** The friends' bridges drop in first. */
-export const LADDER_BRIDGES_MS = 700;
-const LADDER_START_MS = 2200;
-/** Length of the board in ropes-apart units, so turns take as long as they look. */
-const LADDER_LENGTH = 12;
-const LADDER_MS_PER_UNIT = 480;
-const LADDER_HOLE_MS = 650;
-const LADDER_MAX_WALK_MS = 15_000;
-
-export interface LadderStop extends AmidakujiWaypoint {
-  /** Reached at this time. */
-  atMs: number;
-}
-
-export interface LadderRunner extends Omit<AmidakujiTraceResult, 'waypoints'> {
-  teamId: TeamId;
-  stops: LadderStop[];
-}
-
-export interface LadderShow {
-  key: string;
-  runners: LadderRunner[];
-  resultMs: number;
-}
-
-/** When a runner reaches every turn of its path. */
-export function timeLadderPath(waypoints: AmidakujiWaypoint[], startMs: number, pace = 1): LadderStop[] {
-  let atMs = startMs;
-  return waypoints.map((point, i) => {
-    const from = waypoints[i - 1];
-    if (from && point.isJump) atMs += LADDER_HOLE_MS * pace;
-    else if (from) {
-      const along = Math.abs(getAmidakujiX(point.row) - getAmidakujiX(from.row)) * LADDER_LENGTH;
-      const across = Math.abs(getAmidakujiY(point.lane) - getAmidakujiY(from.lane)) * 6;
-      atMs += (along + across) * LADDER_MS_PER_UNIT * pace;
-    }
-    return { ...point, atMs };
-  });
-}
-
-function getLadderShow(lms: LastManStandingState): LadderShow | null {
-  const board = lms.amidakuji;
-  if (!board) return null;
-  const rungs = getCombinedAmidakujiRungs(board.rungs, board.teamRungs);
-  const paths = (Object.entries(board.lanePicks ?? {}) as Array<[TeamId, number | undefined]>).flatMap(
-    ([teamId, lane]) =>
-      typeof lane === 'number'
-        ? [{ teamId, ...traceAmidakujiPath(lane, rungs, board.outcomes, board.holes) }]
-        : []
-  );
-  const lastStop = (stops: LadderStop[]) => stops[stops.length - 1].atMs;
-  const longest = Math.max(0, ...paths.map((p) => lastStop(timeLadderPath(p.waypoints, 0))));
-  const pace = Math.min(1, LADDER_MAX_WALK_MS / Math.max(1, longest));
-  const runners = paths.map(({ waypoints, ...path }) => ({
-    ...path,
-    stops: timeLadderPath(waypoints, LADDER_START_MS, pace),
-  }));
-  return {
-    key: `ladder-${lms.part1Round}`,
-    runners,
-    resultMs: LADDER_START_MS + longest * pace + 900,
-  };
-}
-
-/** Where a runner is at `ms`: on the ropes, or inside a hole (`depth` 1 is out of sight). */
-export function getLadderSpot(stops: LadderStop[], ms: number): { x: number; y: number; depth: number } {
-  const at = ({ row, lane }: AmidakujiWaypoint) => ({ x: getAmidakujiX(row), y: getAmidakujiY(lane) });
-  const next = stops.findIndex((stop) => stop.atMs > ms);
-  if (next === 0) return { ...at(stops[0]), depth: 0 };
-  if (next === -1) return { ...at(stops[stops.length - 1]), depth: 0 };
-  const from = stops[next - 1];
-  const to = stops[next];
-  const t = (ms - from.atMs) / (to.atMs - from.atMs);
-  if (to.isJump) return { ...at(t < 0.5 ? from : to), depth: 1 - Math.abs(t - 0.5) * 2 };
-  const a = at(from);
-  const b = at(to);
-  return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, depth: 0 };
-}
-
 // ---------- All of them ----------
 
 const isResultOf = (round: RoundConfig, minigame: LastManStandingState['activeMinigame']) =>
@@ -255,8 +166,6 @@ export const getRoundWineShow = (round: RoundConfig): WineShow | null =>
   isResultOf(round, 'POISONED_WINE') ? getWineShow(round.lastMan!) : null;
 export const getRoundSplitShow = (round: RoundConfig): SplitShow | null =>
   isResultOf(round, 'SPLIT_OR_STEAL') ? getSplitShow(round.lastMan!) : null;
-export const getRoundLadderShow = (round: RoundConfig): LadderShow | null =>
-  isResultOf(round, 'AMIDAKUJI') ? getLadderShow(round.lastMan!) : null;
 
 /** The show for the answer or the minigame that was just revealed, and when its result is out. */
 export function getGallowsShow(round: RoundConfig): { key: string; resultMs: number } | null {
@@ -270,7 +179,6 @@ export function getGallowsShow(round: RoundConfig): { key: string; resultMs: num
     getAnswerShow(round) ??
     getDareShow(round) ??
     getRoundWineShow(round) ??
-    getRoundSplitShow(round) ??
-    getRoundLadderShow(round)
+    getRoundSplitShow(round)
   );
 }
