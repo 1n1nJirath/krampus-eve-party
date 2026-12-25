@@ -1,3 +1,4 @@
+import { START_COINS } from './money';
 import { ElfAuctionState, ElfId, ElfSale, KrampusGameState, Team, TeamId } from '../types/game';
 import { TEAM_ORDER } from '../data/initialData';
 import { getOpeningBonus } from './openingMoney';
@@ -126,9 +127,13 @@ export function withElfStart(
   };
 }
 
-/** Opens the auction from the start, taking back anything an earlier run handed out. */
+/**
+ * Opens the auction from the start, taking back anything an earlier run handed out. Every gang goes
+ * in with the starting money, also in a room saved by an older version that gave another amount.
+ */
 export function startElfAuction(prev: KrampusGameState): KrampusGameState {
   const next = clearElfAuction(prev);
+  for (const tid of TEAM_ORDER) next.teams[tid].coins = START_COINS;
   return {
     ...next,
     elfAuction: {

@@ -34,7 +34,6 @@ const first = () => 0;
 
 function opened(): KrampusGameState {
   const base = structuredClone(INITIAL_GAME_STATE);
-  for (const team of Object.values(base.teams)) team.coins = 1_000;
   const state = startElfAuction(base);
   state.round = { ...state.round, gameStage: 'WORLD_MAP', introStep: 'AUCTION' };
   return openElfBidding(drawNextElf(state, 0, first), 0);
@@ -96,13 +95,13 @@ describe('elf auction', () => {
     expect(settleElfCountdown(state, 6_000)).toBe(state);
     state = settleElfCountdown(state, 10_500);
     expect(state.elfAuction!.phase).toBe('SOLD');
-    expect(state.teams.team2).toMatchObject({ elf: 'AI', coins: 1_190 });
+    expect(state.teams.team2).toMatchObject({ elf: 'AI', coins: 2_190 });
     expect(bid(state, 'team3', 120, 1_000)).toBe(state);
   });
 
   it('sells at once at 300', () => {
     const state = sellAt(opened(), 'team3', 300);
-    expect(state.teams.team3).toMatchObject({ elf: 'AI', coins: 1_000 });
+    expect(state.teams.team3).toMatchObject({ elf: 'AI', coins: 2_000 });
   });
 
   it('lets the elf pick a team without one when nobody bids', () => {
@@ -121,14 +120,14 @@ describe('elf auction', () => {
     state = openElfBidding(drawNextElf(state, 0, first), 0);
     expect(state.elfAuction!.sales.TO).toEqual({ teamId: 'team4', price: 150, how: 'LAST' });
     expect(new Set(TEAM_ORDER.map((t) => state.teams[t].elf)).size).toBe(4);
-    expect(TEAM_ORDER.map((t) => state.teams[t].coins)).toEqual([1_200, 1_180, 1_150, 1_150]);
+    expect(TEAM_ORDER.map((t) => state.teams[t].coins)).toEqual([2_200, 2_180, 2_150, 2_150]);
 
     const game1 = initPollMineGame(finishElfAuction(state));
     expect(TEAM_ORDER.map((t) => game1.teams[t].coins)).toEqual([2_200, 2_180, 2_150, 2_150]);
     expect(TEAM_ORDER.map((t) => game1.teams[t].shields)).toEqual([4, 3, 3, 3]);
 
     const cleared = clearElfAuction(state);
-    expect(TEAM_ORDER.map((t) => cleared.teams[t].coins)).toEqual([1_000, 1_000, 1_000, 1_000]);
+    expect(TEAM_ORDER.map((t) => cleared.teams[t].coins)).toEqual([2_000, 2_000, 2_000, 2_000]);
     expect(TEAM_ORDER.some((t) => cleared.teams[t].elf)).toBe(false);
   });
 
@@ -153,7 +152,7 @@ describe('elf auction', () => {
   it('can be skipped, leaving every team without an elf', () => {
     const state = skipElfAuction(sellAt(opened(), 'team1', 100));
     expect(state.elfAuction).toMatchObject({ phase: 'DONE', sales: {} });
-    expect(TEAM_ORDER.map((t) => state.teams[t].coins)).toEqual([1_000, 1_000, 1_000, 1_000]);
+    expect(TEAM_ORDER.map((t) => state.teams[t].coins)).toEqual([2_000, 2_000, 2_000, 2_000]);
     expect(TEAM_ORDER.some((t) => state.teams[t].elf)).toBe(false);
   });
 
@@ -165,7 +164,7 @@ describe('elf auction', () => {
     expect(getShownMoney(sold, 'team1')).toBeNull();
     expect(getShownMoney(sold, 'team2')).toBe(180);
     sold.round = { ...sold.round, introStep: 'HALL' };
-    expect(getShownMoney(sold, 'team2')).toBe(1_180);
+    expect(getShownMoney(sold, 'team2')).toBe(2_180);
   });
 
   it('reaches the other screens whole, even after Firebase drops empty values', () => {

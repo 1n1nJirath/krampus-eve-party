@@ -86,6 +86,12 @@ describe('the money page after the auction', () => {
     expect(coins(startElfAuction(state))).toEqual([2000, 2000, 2000, 2000]);
   });
 
+  it('starts every gang at 2,000 in a room saved by an older version', () => {
+    const old = structuredClone(INITIAL_GAME_STATE);
+    for (const team of Object.values(old.teams)) team.coins = 1000;
+    expect(coins(startElfAuction(old))).toEqual([2000, 2000, 2000, 2000]);
+  });
+
   it('reaches the other screens, even where Firebase drops what is empty', () => {
     const state = advanceOpeningMoney(sold(), 1);
     expect(rehydrateStateFromLocal(stripStaticDataForSync(state)).elfAuction?.opening).toEqual(
