@@ -11,12 +11,44 @@ export const ELF_DRAW_MS = 4_500;
 
 export const ELF_ORDER: ElfId[] = ['AI', 'OMSIN', 'RAIN', 'TO'];
 
-/** `verse` only hints at what the elf is good at; the power itself is shown when each game starts. */
-export const ELVES: Record<ElfId, { name: string; verse: [string, string] }> = {
-  AI: { name: 'เอลฟ์ไอ๊', verse: ['ราตรีมืดมิด', 'สะกิดให้เห็น'] },
-  OMSIN: { name: 'เอลฟ์ออมสิน', verse: ['เศษทองร่วงหล่น', 'มีคนคอยเก็บ'] },
-  RAIN: { name: 'เอลฟ์เรน', verse: ['ทรายร่วงเกือบหมด', 'ยังอดใจรอ'] },
-  TO: { name: 'เอลฟ์โต้', verse: ['คมเขี้ยวพุ่งมา', 'เอาบ่าเข้ารับ'] },
+/** `verse` is a riddle in four lines. It only hints at what the elf is good at; the power itself is shown when each game starts. */
+export const ELVES: Record<ElfId, { name: string; verse: string[] }> = {
+  AI: {
+    name: 'เอลฟ์ไอ๊',
+    verse: [
+      'ยามฟ้ามืดคนหลับเธอกลับตื่น',
+      'พลิกทั้งคืนแผ่นบางอย่างสงสัย',
+      'ใครหลงทางตรงไหนอยู่ไม่ไกล',
+      'เห็นแสงไฟแล้วเงี่ยหูจะรู้เอง',
+    ],
+  },
+  OMSIN: {
+    name: 'เอลฟ์ออมสิน',
+    verse: [
+      'เสียงกรุ๊งกริ๊งกลิ้งไกลเขาได้ยิน',
+      'เก็บทุกชิ้นใส่ถุงจนตุงหนา',
+      'ของกลมกลมก้มหยิบเพียงพริบตา',
+      'ยิ่งนานมาถุงยิ่งหนักน่ารักจัง',
+    ],
+  },
+  RAIN: {
+    name: 'เอลฟ์เรน',
+    verse: [
+      'เม็ดละเอียดร่วงรินไม่สิ้นสาย',
+      'ใครวุ่นวายเขาเอนนอนผ่อนใจเฉย',
+      'เพื่อนร้องว่าช้าไปแล้วไม่ทันเลย',
+      'เขาก็เอ่ยว่ายังอีกตั้งนาน',
+    ],
+  },
+  TO: {
+    name: 'เอลฟ์โต้',
+    verse: [
+      'ยืนขวางหน้าตาขวางอยู่กลางฝน',
+      'ลมพัดจนคนวิ่งเขานิ่งเฉย',
+      'เขี้ยวก็มาเล็บก็มาไม่ว่าเลย',
+      'แผลที่เคยเป็นของเราเขาเอาไป',
+    ],
+  },
 };
 
 export const ELF_BLOCKED_HEART_TEXT = '🛡️ เอลฟ์โต้รับแทน! หัวใจอยู่ครบ';

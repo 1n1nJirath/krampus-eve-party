@@ -207,6 +207,9 @@ function getAuctionStep(state: KrampusGameState): Step {
           ? `${gang(state, auction.leader)} นำที่ ${auction.price} ฿ ใครจะสู้อีก?`
           : `ชวนบิด${elf} เริ่มที่ ${ELF_START_PRICE} ฿`,
         stress: [
+          ...(!auction.leader && auction.current
+            ? [`อ่านกลอนใบ้ แต่อย่าเฉลย: ${ELVES[auction.current].verse.join(' / ')}`]
+            : []),
           ...(getNextElfBid(auction) <= ELF_BUDGET
             ? [`ราคาต่อไปต้อง ${getNextElfBid(auction)} ฿ ขึ้นไป`]
             : []),
