@@ -1,6 +1,7 @@
 import type { RoundConfig, TeamId } from '../types/game';
 import { getNormalizedChairAssignments } from './adminFlowLogic';
 import { calculateSingleChronoChairDelta } from './chronoLogic';
+import { withElfMoney } from './elfMoney';
 
 export const CHAIR_COUNT = 10;
 
@@ -41,8 +42,8 @@ export function getShownChairs(round: RoundConfig): ShownChair[] {
   });
 }
 
-/** What a gang on this chair wins or loses. Elf Omsin pays half of one gang's loss. */
+/** What a gang on this chair wins or loses, with its elf's help. */
 export function getChairMoney(round: RoundConfig, chair: ShownChair, tid: TeamId): number {
   const { delta } = calculateSingleChronoChairDelta(chair.year, round.targetYear);
-  return delta < 0 && tid === round.elfHalfLossTeamId ? delta / 2 : delta;
+  return withElfMoney(round, tid, delta);
 }

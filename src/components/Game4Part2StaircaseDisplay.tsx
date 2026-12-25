@@ -185,7 +185,9 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
                       {ts?.isGhost
                         ? 'วิญญาณ เริ่มที่พื้นนะ'
                         : moneyBefore > 0
-                        ? `เอา ${moneyBefore.toLocaleString()} ฿ มาแลก`
+                        ? `เอา ${moneyBefore.toLocaleString()} ฿ มาแลก${
+                            teams[tid].elfSpent?.includes('STEP_HALF') ? ' เอลฟ์ออมสินต่อขั้นแรกครึ่งราคา' : ''
+                          }`
                         : 'ไม่มีเงินเลย เริ่มที่พื้นนะ'}
                     </small>
                   </div>
@@ -427,7 +429,8 @@ export const Game4Part2StaircaseDisplay: React.FC<Game4Part2StaircaseDisplayProp
               )}
               {pranks.pulls.map((pull) => (
                 <p key={pull.by} className="is-pull">
-                  {labelOf(pull.by)} ดึงขา {labelOf(pull.target)} ลง 1 ขั้น!
+                  {labelOf(pull.by)} ดึงขา {labelOf(pull.target)}{' '}
+                  {pull.isBlocked ? 'แต่เอลฟ์โต้จับไว้ทัน!' : 'ลง 1 ขั้น!'}
                 </p>
               ))}
               {possessions.map((pair) => (

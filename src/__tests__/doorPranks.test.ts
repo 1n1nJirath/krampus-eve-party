@@ -8,6 +8,7 @@ import {
   getCurseTargets,
   getRollingRanks,
   takeFalseLight,
+  canDoubleDoor,
 } from '../logic/doorPranks';
 import { undoLastTeamSnakePick } from '../logic/doorsLogic';
 import { getMcCue } from '../logic/mcCues';
@@ -96,13 +97,11 @@ describe('Double or nothing', () => {
     expect(again.teams.team1.coins).toBe(2_600);
   });
 
-  it('keeps the doubling of elf Omsin for another turn', () => {
+  it('is off while elf Omsin doubles the door, and does not add to it', () => {
     const state = start(1);
-    state.teams.team1.elf = 'OMSIN';
-    const won = pick(state, 'team1', 'A', true);
-    expect(won.teams.team1.coins).toBe(2_400);
-    won.round.snakeDraftOrder = ['team1', 'team1'];
-    expect(pick(advancePollMineNextTurn(won, 3000), 'team1', 'B').teams.team1.coins).toBe(2_800);
+    state.round.elfArmed = { team1: 'DOOR_DOUBLE' };
+    expect(canDoubleDoor(state.round, 'team1')).toBe(false);
+    expect(pick(state, 'team1', 'A', true).teams.team1).toMatchObject({ coins: 2_400, shields: 4 });
   });
 
   it('is not there in the last question', () => {

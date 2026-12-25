@@ -4,10 +4,11 @@ import { TeamId } from '../types/game';
 import { TEAM_ORDER } from '../data/initialData';
 import { getDisplayTeamLabel } from '../logic/adminFlowLogic';
 import { ELVES } from '../logic/elfAuction';
-import { ELF_POWERS, getElfGame } from '../logic/elfPowers';
+import { ELF_ARMED_TEXT, ELF_POWERS, getElfGame, isElfTired } from '../logic/elfPowers';
 import { ROOM_NAMES } from '../logic/stageNames';
 import { useHeldValue } from '../utils/useDoorKnock';
 import { ElfPortrait } from './ElfPortrait';
+import { ElfButtons } from './play/ElfButtons';
 
 /** Team phone: every elf's power when a game starts, then a reminder of the team's own. */
 export const ElfPowerCard: React.FC<{
@@ -19,7 +20,7 @@ export const ElfPowerCard: React.FC<{
   const { round, teams } = state;
   const game = getElfGame(round);
   const { elf } = teams[teamId];
-  const elfUsedIn = useHeldValue(teams[teamId].elfUsedIn, isWaiting);
+  const elfSpent = useHeldValue(teams[teamId].elfSpent, isWaiting);
   if (!game) return null;
 
   if (round.elfIntro) {
@@ -58,16 +59,18 @@ export const ElfPowerCard: React.FC<{
 
   if (!elf) return null;
   const hint = round.elfHint?.teamId === teamId ? round.elfHint : null;
-  const isUsed = !hint && Boolean(elfUsedIn?.includes(game));
+  const armed = round.elfArmed?.[teamId];
+  const isUsed = !hint && !armed && isElfTired({ elf, elfSpent }, game);
   const { name } = ELVES[elf];
   return (
-    <section className={`ep ${hint ? 'is-hint' : isUsed ? 'is-used' : ''}`}>
+    <section className={`ep ${hint || armed ? 'is-hint' : isUsed ? 'is-used' : ''}`}>
       <ElfPortrait elf={elf} className="ep-elf" />
       <div className="ep-say">
         <strong>
-          {hint ? `${name}กระซิบว่า` : isUsed ? `${name}ช่วยไปแล้ว` : `${name}คอยช่วยพวกเจ้าอยู่`}
+          {hint ? `${name}กระซิบว่า` : armed ? `${name}พร้อมช่วยแล้ว` : isUsed ? `${name}ช่วยไปแล้ว` : `${name}คอยช่วยพวกเจ้าอยู่`}
         </strong>
-        <p>{hint ? hint.text : isUsed ? 'ห้องหน้าค่อยว่ากันใหม่~' : ELF_POWERS[elf][game]}</p>
+        <p>{hint ? hint.text : armed ? ELF_ARMED_TEXT[armed] : isUsed ? 'ห้องหน้าค่อยว่ากันใหม่~' : ELF_POWERS[elf][game]}</p>
+        <ElfButtons teamId={teamId} />
       </div>
     </section>
   );

@@ -1003,7 +1003,7 @@ function getStep(state: KrampusGameState): Step {
       stress: TEAM_ORDER.flatMap((tid) => {
         const { elf } = state.teams[tid];
         return elf ? [`${gang(state, tid)} ${ELVES[elf].name}: ${ELF_POWERS[elf][game]}`] : [];
-      }),
+      }).concat('พลังที่ต้องกด มีปุ่มอยู่ในมือถือของแก๊งนั้น กดแล้วเอาคืนไม่ได้'),
       next: round.briefingOpen ? 'กติกาด่านนี้' : 'เริ่มด่าน',
     };
   }

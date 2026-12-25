@@ -15,6 +15,8 @@ import {
 import { getKnocks } from '../../logic/mansionDoor';
 import { canBetOnDoor, canDoubleDoor, getCurseTargets } from '../../logic/doorPranks';
 import { ELVES } from '../../logic/elfAuction';
+import { ELF_ARMED_TEXT } from '../../logic/elfPowers';
+import { getElfPresses } from '../../logic/elfPress';
 import { getExtraTimeBlock, getExtraTimePrice } from '../../logic/extraTime';
 import { getPollMinePickBlockReason } from '../../logic/pollMine';
 import {
@@ -82,8 +84,9 @@ const GiveMoney: React.FC<Props> = ({ tid }) => {
 
 /** Everything a gang could see or press on its own phone right now, for when the phone fails. */
 export const AnswerFor: React.FC<Props> = ({ tid }) => {
-  const { state, buyExtraTime, getAuthoritativeNow } = useGame();
-  const { elfHint, extraTime } = state.round;
+  const { state, buyExtraTime, askElf, getAuthoritativeNow } = useGame();
+  const { elfHint, elfArmed, extraTime } = state.round;
+  const armed = elfArmed?.[tid];
   useSecondsLeft(extraTime ? extraTime.openedAt + 60_000 : null, getAuthoritativeNow);
   const price = getExtraTimePrice(state, tid);
   const elf = state.teams[tid].elf;
@@ -94,6 +97,30 @@ export const AnswerFor: React.FC<Props> = ({ tid }) => {
           {ELVES[elf].name}กระซิบในมือถือว่า {elfHint.text}
         </p>
       )}
+      {elf && armed && (
+        <p className="gm-small">
+          {ELVES[elf].name}: {ELF_ARMED_TEXT[armed]}
+        </p>
+      )}
+      {getElfPresses(state, tid).map((press) => (
+        <div key={press.power} className="gm-row">
+          <span>
+            {ELVES[elf!].name} {press.left > 1 ? `เหลือ ${press.left} ครั้ง` : ''}
+          </span>
+          {press.targets ? (
+            <>
+              <span>{press.label}</span>
+              {press.targets.map((t) => (
+                <Btn key={t.value} onClick={() => askElf(tid, press.power, t.value)}>
+                  {t.label}
+                </Btn>
+              ))}
+            </>
+          ) : (
+            <Btn onClick={() => askElf(tid, press.power)}>{press.label}</Btn>
+          )}
+        </div>
+      ))}
       <Answer tid={tid} />
       {getExtraTimeBlock(state, tid, getAuthoritativeNow()) === null && (
         <div className="gm-row">

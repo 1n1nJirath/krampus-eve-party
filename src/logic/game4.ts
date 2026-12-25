@@ -1,4 +1,4 @@
-import { hasElfPower, markElfUsed } from './elfPowers';
+import { hasElfPower, spendElfPower } from './elfPowers';
 import { getStairsShowMs } from './stairsShow';
 import {
   collectBribes,
@@ -24,6 +24,7 @@ import {
   Part2RevealBreakdownEntry,
   SplitStealOutcome,
   StairsShowExtras,
+  Team,
   TeamId,
 } from '../types/game';
 import {
@@ -202,8 +203,8 @@ export function spinDareVoteTieBreakerWheel(
 /** Takes one heart after a lost minigame, unless Elf To steps in (once per game). Mutates `next`. */
 function loseMinigameHeart(next: KrampusGameState, tid: TeamId): void {
   const lms = next.round.lastMan!;
-  if (hasElfPower(next.teams[tid], 'TO', 4)) {
-    markElfUsed(next.teams[tid], 4);
+  if (hasElfPower(next.teams[tid], 'HEART_GUARD', 4)) {
+    spendElfPower(next.teams[tid], 'HEART_GUARD');
     lms.elfBlockedTeamId = tid;
     return;
   }
@@ -214,6 +215,13 @@ function loseMinigameHeart(next: KrampusGameState, tid: TeamId): void {
 
 export const GAME4_HEADSTART_COINS_PER_STEP = 1000;
 export const GAME4_HEADSTART_MAX_STEPS = 5;
+/** Elf Omsin gets the first step for half the price. */
+const GAME4_HEADSTART_ELF_DISCOUNT = 500;
+
+/** What the gang paid for its first steps on the stairs. */
+export const getHeadStartPrice = (team: Pick<Team, 'elfSpent'>, steps: number): number =>
+  steps * GAME4_HEADSTART_COINS_PER_STEP -
+  (steps > 0 && team.elfSpent?.includes('STEP_HALF') ? GAME4_HEADSTART_ELF_DISCOUNT : 0);
 
 /**
  * Escalating Krampus staircase speed:
@@ -1138,14 +1146,16 @@ export function startGame4Part2Escape(
       ts.step = 0;
       startingStepBreakdown[tid] = { moneyBefore, bonusSteps: 0 };
     } else {
+      const elfDiscount = hasElfPower(next.teams[tid], 'STEP_HALF', 4) ? GAME4_HEADSTART_ELF_DISCOUNT : 0;
       const bonusSteps = Math.min(
         GAME4_HEADSTART_MAX_STEPS,
-        Math.floor(moneyBefore / GAME4_HEADSTART_COINS_PER_STEP)
+        Math.floor((moneyBefore + elfDiscount) / GAME4_HEADSTART_COINS_PER_STEP)
       );
       ts.step = bonusSteps;
       startingStepBreakdown[tid] = { moneyBefore, bonusSteps };
       if (next.teams[tid]) {
-        next.teams[tid].coins = moneyBefore - bonusSteps * GAME4_HEADSTART_COINS_PER_STEP;
+        if (elfDiscount && bonusSteps > 0) spendElfPower(next.teams[tid], 'STEP_HALF');
+        next.teams[tid].coins = moneyBefore - getHeadStartPrice(next.teams[tid], bonusSteps);
       }
     }
     startSteps[tid] = ts.step;
@@ -1200,7 +1210,7 @@ export function startGame4Part2Escape(
 export function getCoinsTradedForSteps(state: KrampusGameState, tid: TeamId): number {
   const lms = state.round.lastMan;
   const steps = lms?.part2Initialized ? lms.startingStepBreakdown?.[tid]?.bonusSteps ?? 0 : 0;
-  return steps * GAME4_HEADSTART_COINS_PER_STEP;
+  return getHeadStartPrice(state.teams[tid], steps);
 }
 
 /**

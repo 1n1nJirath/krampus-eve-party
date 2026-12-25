@@ -258,6 +258,7 @@ function sanitizeToyFactoryState(
     blackoutUsedByTeams: Array.isArray(rawTf.blackoutUsedByTeams) ? rawTf.blackoutUsedByTeams : [],
     blackoutEndAt: rawTf.blackoutEndAt ?? null,
     lastBlackoutTeamId: rawTf.lastBlackoutTeamId ?? null,
+    darkGuard: rawTf.darkGuard ?? null,
     saboteurSubmissions:
       rawTf.saboteurSubmissions && typeof rawTf.saboteurSubmissions === 'object'
         ? { ...rawTf.saboteurSubmissions }

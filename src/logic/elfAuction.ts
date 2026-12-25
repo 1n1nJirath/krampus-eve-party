@@ -113,7 +113,7 @@ export function withElfStart(
   team: Team,
   base: { coins: number; torches: number }
 ): Team {
-  const torches = base.torches + (team.elf === 'AI' ? 1 : 0);
+  const { torches } = base;
   return {
     ...team,
     coins:
@@ -122,7 +122,7 @@ export function withElfStart(
       getOpeningBonus(state.elfAuction, team.id),
     shields: torches,
     candles: torches,
-    elfUsedIn: [],
+    elfSpent: [],
   };
 }
 
@@ -149,7 +149,7 @@ export function clearElfAuction(prev: KrampusGameState): KrampusGameState {
     const team = next.teams[tid];
     team.coins -= getElfLeftover(prev, tid) + getOpeningBonus(prev.elfAuction, tid);
     delete team.elf;
-    delete team.elfUsedIn;
+    delete team.elfSpent;
   }
   next.elfAuction = null;
   return next;
@@ -186,7 +186,7 @@ function sell(prev: KrampusGameState, sale: ElfSale, now: number): KrampusGameSt
   const team = next.teams[sale.teamId];
   const leftover = ELF_BUDGET - sale.price;
   team.elf = elf;
-  team.elfUsedIn = [];
+  team.elfSpent = [];
   team.coins += leftover;
   next.elfAuction = {
     ...next.elfAuction!,

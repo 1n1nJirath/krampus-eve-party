@@ -1,4 +1,5 @@
 import { getChronoLoss, getGuessLoss, getGuessRule, START_COINS } from '../logic/money';
+import { ELF_BONUS, withElfMoney } from '../logic/elfMoney';
 import { getRoom1Label, getRoom2Label } from '../logic/stageNames';
 import {
   ChronoSubRound,
@@ -159,12 +160,15 @@ export function scoreChronoTeam(
   maxDiffAmongSubmitted: number
 ): { diff: number; delta: number; label: string; netTraps: number } {
   const scored = scoreChronoGuess(round, tid, guessedYear, maxDiffAmongSubmitted);
-  if (round.elfHalfLossTeamId !== tid || scored.delta >= 0) return scored;
-  const delta = scored.delta / 2;
+  const delta = withElfMoney(round, tid, scored.delta);
+  if (delta === scored.delta) return scored;
   return {
     ...scored,
     delta,
-    label: `🧝 เอลฟ์ออมสินช่วย! พลาดไป ${scored.diff} เสียแค่ ${Math.abs(delta).toLocaleString()} ฿`,
+    label:
+      delta > 0
+        ? `${scored.label} เอลฟ์ออมสินแถมอีก ${ELF_BONUS} ฿`
+        : `🧝 เอลฟ์โต้กันไว้! พลาดไป ${scored.diff} แต่ไม่เสียเงิน`,
   };
 }
 
