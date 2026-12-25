@@ -331,7 +331,8 @@ export const TeamController: React.FC = () => {
     setRegTeamMembers(normalizeTeamMembers(t, state.defaultRosters?.[targetRegTid]));
     lastSyncedRosterVersionRef.current = incomingRosterVersion;
     hasLocalMemberEditsRef.current = false;
-  }, [targetRegTid]);
+    // Signed out again means a new game, so the name typed for the last one goes too
+  }, [targetRegTid, targetRegTeam?.isRegistered]);
 
   // Overwrite local /play registration member list immediately whenever Host updates rosterVersion or team members
   useEffect(() => {
