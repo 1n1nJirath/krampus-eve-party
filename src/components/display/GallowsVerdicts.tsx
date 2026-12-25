@@ -167,7 +167,7 @@ export const GreedTaxStage: React.FC<Omit<StageProps, 'activeTeams'>> = ({ lms, 
     <div className="gl-notice gl-tax">
       <h1>ภาษีคนงก</h1>
       <p>
-        ใครมีเงินเกิน 1,000 ฿
+        ใครมีเงินเกิน 2,000 ฿
         <br />
         ส่วนที่เกิน ข้าขอครึ่งนึงนะ~
       </p>

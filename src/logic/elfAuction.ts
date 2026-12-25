@@ -59,7 +59,7 @@ export function getElfLeftover(
 }
 
 /**
- * Money the team's phone shows. The starting 1,000 ฿ is only introduced once the mansion opens, so
+ * Money the team's phone shows. The starting 2,000 ฿ is only introduced once the mansion opens, so
  * until then the phone shows what is left from the auction, or nothing (null) when there was none.
  */
 export function getShownMoney(state: KrampusGameState, teamId: TeamId): number | null {

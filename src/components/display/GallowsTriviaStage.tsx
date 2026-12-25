@@ -37,7 +37,7 @@ export const GallowsIntro: React.FC<{ label: string }> = ({ label }) => (
         <p>
           เก็บเงินไว้ให้ดีล่ะ
           <br />
-          <em>ทุก 500 ฿ แลกบันไดได้ 1 ขั้น</em>
+          <em>ทุก 1,000 ฿ แลกบันไดได้ 1 ขั้น</em>
         </p>
       </div>
     </div>

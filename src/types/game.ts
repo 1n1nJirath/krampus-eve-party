@@ -483,7 +483,7 @@ export interface Team {
   motto: string;
   color: string;             // hex or tailwind accent identifier
   icon: string;              // emoji/symbol
-  coins: number;             // Holy Coins / Elf Gold (starts at 1,000)
+  coins: number;             // Holy Coins / Elf Gold (starts at 2,000)
   shields: number;           // เกราะเด็กดี (Nice Shields, starts at 3, 0 = Naughty List)
   candles: number;           // Legacy alias kept in sync with shields
   isInKillingFloor: boolean; // Trivia Murder Party penalty state
@@ -937,7 +937,7 @@ export type GamePhase = 'LOBBY' | 'GAME1_DOORS' | 'GAME2_CHRONO';
 export interface TeamState {
   id: string;
   name: string;
-  coins: number;        // Starts at 1,000 Holy Coins (฿)
+  coins: number;        // Starts at 2,000 Holy Coins (฿)
   shields: number;      // Starts at 3 Nice Shields (🛡️)
   hearts: number;       // Starts at 4 Hearts (❤️)
   isRegistered: boolean;

@@ -211,7 +211,7 @@ function loseMinigameHeart(next: KrampusGameState, tid: TeamId): void {
   if (ts.hearts <= 0) ts.isGhost = true;
 }
 
-export const GAME4_HEADSTART_COINS_PER_STEP = 500;
+export const GAME4_HEADSTART_COINS_PER_STEP = 1000;
 export const GAME4_HEADSTART_MAX_STEPS = 5;
 
 /**
@@ -1081,7 +1081,7 @@ export function getPart2QuestionByIndex(
 
 /**
  * Transitions from Part 1 to Part 2 (25-Step Staircase):
- * - Head Start: 500 Coins = +1 step (max +5 steps at 2,500 Coins); the rest stays for bribes
+ * - Head Start: 1,000 Coins = +1 step (max +5 steps at 5,000 Coins); the rest stays for bribes
  * - Ghosts start at Step 0
  * - Pre-Part 2 All-Ghost Fail-Safe: if all 4 teams are Ghosts, revive all to Living (1 heart) at Step 0
  */

@@ -4320,7 +4320,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
             ? buildPollMineTurnOrder(prev.teams, 3)
             : [];
 
-        // Initialize 1,000 Coins & 3 Torches when entering Game 1 from another stage
+        // Initialize 2,000 Coins & 3 Torches when entering Game 1 from another stage
         const nextTeams = { ...prev.teams };
         if (isEnteringGame1) {
           TEAM_ORDER.forEach((tid) => {
