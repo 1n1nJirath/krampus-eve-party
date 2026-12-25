@@ -9,6 +9,7 @@ import {
   getAnswerShow,
   getGallowsShow,
   getLadderSpot,
+  getLadderSteps,
   getRoundLadderShow,
   getRoundSplitShow,
   getRoundWineShow,
@@ -88,15 +89,15 @@ describe('Minigames of the killing floor', () => {
     expect(show.hands.map((h) => h.teamId)).toEqual(['team2', 'team1']);
   });
 
-  it('runs every gang along its rope to the right end, in a bearable time', () => {
+  it('walks every rope to the right end, in a bearable time', () => {
     for (let i = 0; i < 40; i++) {
       const show = getRoundLadderShow(
         result({
           activeMinigame: 'AMIDAKUJI',
-          amidakuji: { ...generateAmidakujiState(), lanePicks: { team1: 1, team2: 4 }, teamRungs: {} },
+          amidakuji: { ...generateAmidakujiState(), lanePicks: { team1: 5, team2: 4, team3: 8, team4: 2 }, teamRungs: {} },
         })
       )!;
-      expect(show.resultMs).toBeLessThan(28_000);
+      expect(show.resultMs).toBeLessThan(57_000);
       for (const { stops, startLane, endLane } of show.runners) {
         expect(getLadderSpot(stops, 0)).toMatchObject({ x: 0, y: (startLane - 0.5) / AMIDAKUJI_LANES });
         expect(getLadderSpot(stops, show.resultMs)).toMatchObject({ x: 1, y: (endLane - 0.5) / AMIDAKUJI_LANES });
@@ -106,11 +107,41 @@ describe('Minigames of the killing floor', () => {
     }
   });
 
+  it('walks one rope after the other, and gangs on the same rope together', () => {
+    const { runners } = getRoundLadderShow(
+      result({
+        activeMinigame: 'AMIDAKUJI',
+        amidakuji: { ...generateAmidakujiState(), lanePicks: { team1: 7, team2: 3, team3: 7 }, teamRungs: {} },
+      })
+    )!;
+    expect(runners.map((r) => r.teamId)).toEqual(['team2', 'team1', 'team3']);
+    const [first, second, third] = runners;
+    expect(second.stops[0].atMs).toBeGreaterThan(first.stops.at(-1)!.atMs);
+    expect(third.stops).toEqual(second.stops);
+  });
+
+  it('sets a foot on every bridge and chain, and none inside a hole', () => {
+    const steps = getLadderSteps([
+      { row: -1, lane: 1, atMs: 0 },
+      { row: 3, lane: 1, atMs: 600 },
+      { row: 3, lane: 2, atMs: 1000 },
+      { row: 5, lane: 2, atMs: 1300 },
+      { row: 5, lane: 4, atMs: 2100 },
+      { row: 9, lane: 4, atMs: 2600 },
+      { row: 6, lane: 7, atMs: 3200, isJump: true },
+      { row: 32, lane: 7, atMs: 3700 },
+    ]);
+    expect(steps.find((s) => s.atMs === 600)?.on).toBe('bridge');
+    expect(steps.find((s) => s.atMs === 1300)?.on).toBe('chain');
+    expect(steps.some((s) => s.atMs >= 2600 && s.atMs < 3200)).toBe(false);
+    expect(steps.at(-1)).toMatchObject({ on: 'rope' });
+  });
+
   it('has every sound it plays', () => {
     for (const name of [
       'axe-air', 'axe-swing', 'chain-yank', 'choice-right', 'choice-scatter', 'dice-land', 'dice-roll',
       'dice-toss', 'fire-burst', 'hole-in', 'hole-out', 'mallet-feint', 'mallet-smash', 'pot-burst',
-      'pot-grab', 'rope-turn', 'wine-poison', 'wine-safe', 'wine-sip',
+      'pot-grab', 'rope-step', 'bridge-step', 'chain-step', 'ladder-blow', 'wine-poison', 'wine-safe', 'wine-sip',
     ]) {
       expect(existsSync(`public/audio/sfx/${name}.mp3`)).toBe(true);
     }

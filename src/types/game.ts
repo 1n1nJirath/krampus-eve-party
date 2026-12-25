@@ -207,6 +207,8 @@ export interface AmidakujiState {
   outcomes: AmidakujiOutcome[];
   lanePicks: Partial<Record<TeamId, number>>;
   teamRungs: Partial<Record<TeamId, AmidakujiRung>>;
+  /** Seconds that were left on the clock when Krampus last knocked pieces to other places. */
+  lastBlow?: number;
   /** Strictly manual Admin-triggered summary screen flag (NEVER auto-advances) */
   showSummary?: boolean;
 }
