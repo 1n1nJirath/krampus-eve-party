@@ -247,6 +247,7 @@ import {
   getEditedLiveQuestions,
   getQuestionsForMode,
   saveLiveQuestionEdits,
+  withLostAnswers,
 } from '../logic/questionModeLogic';
 import {
   applyPlayerAction,
@@ -1238,6 +1239,11 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   useEffect(() => {
     const onRouteChange = () => {
       const nextRole = resolveClientRole(window.location.pathname, window.location.hash);
+      if (nextRole === 'HOST' && clientRoleRef.current !== 'HOST') {
+        // This screen's state came without answers, so the GM page starts from the game saved here
+        window.location.reload();
+        return;
+      }
       clientRoleRef.current = nextRole;
       setClientRole(nextRole);
     };
@@ -1260,7 +1266,9 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         if (saved) {
           const parsed = JSON.parse(saved);
           if (parsed && parsed.teams && parsed.round) {
-            const normalized = withTodaysStart(sanitizeGameState(normalizeGameState(parsed)));
+            const normalized = withTodaysStart(
+              sanitizeGameState(withLostAnswers(normalizeGameState(parsed), parsed.gameMode))
+            );
             const hasExpiredTimer =
               normalized.round.status === 'ACTIVE' &&
               typeof normalized.round.timerEndAt === 'number' &&
@@ -1610,6 +1618,13 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
       const normalized = rehydrateStateFromLocal(incoming);
       const prev = stateRef.current;
+      if (clientRoleRef.current === 'HOST') {
+        // The questions came without their answers; the GM page keeps its own
+        normalized.presets = prev.presets;
+        normalized.toyFactoryDatasets = prev.toyFactoryDatasets;
+        normalized.lastManPart1Questions = prev.lastManPart1Questions;
+        normalized.lastManPart2Questions = prev.lastManPart2Questions;
+      }
 
       if (!shouldAcceptIncomingState(prev, normalized)) {
         return;

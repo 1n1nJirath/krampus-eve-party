@@ -129,6 +129,7 @@ describe('Paid extra time', () => {
     const trap = { ...round, chronoSubRound: 'CHRONO_SUB2_TRAP' as const };
     expect(isExtraTimePhase({ ...trap, chronoPhase: 'YEAR_GUESS' })).toBe(true);
     expect(isExtraTimePhase({ ...trap, chronoPhase: 'TRAP_PLACEMENT' })).toBe(false);
+    expect(isExtraTimePhase({ ...round, chronoSubRound: 'CHRONO_SUB3_FAST_FINGER' })).toBe(false);
     expect(isExtraTimePhase({ ...round, gameStage: 'POLL_MINE' })).toBe(false);
 
     const lastMan = createInitialLastManState(INITIAL_GAME_STATE.teams);

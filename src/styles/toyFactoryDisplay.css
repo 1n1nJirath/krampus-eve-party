@@ -283,7 +283,7 @@
 /* ---------- Rules ---------- */
 .tf-rules .tf-stage > header { position: absolute; left: calc(var(--u) * 3); top: calc(var(--u) * 1.4); }
 .tf-rules .tf-kicker { font-size: calc(var(--u) * 1.8); }
-.tf-rules h1 { font-size: calc(var(--u) * 4.9); line-height: 1.25; }
+.tf-rules h1 { font-size: calc(var(--u) * 4.4); line-height: 1.25; }
 .tf-rules header p { font-size: calc(var(--u) * 2); line-height: 1.35; color: var(--gold); }
 .tf-demo { position: absolute; left: calc(var(--u) * 3); top: calc(var(--u) * 14); width: calc(var(--u) * 47); }
 .tf-demo-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: calc(var(--u) * 1); padding-inline: calc(var(--u) * 1); }

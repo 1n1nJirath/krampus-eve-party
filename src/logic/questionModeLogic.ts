@@ -95,6 +95,61 @@ export function mergeById<T extends { id: string }>(defaults: T[], overrides?: T
   return merged;
 }
 
+/**
+ * What the other screens get has no answers in it, and an older version could turn such a screen into
+ * the GM page and save its questions. Answers that are gone come back from the built-in questions;
+ * whatever else the GM has written stays.
+ */
+export function withLostAnswers<
+  T extends Partial<Pick<QuestionLists, 'toyFactoryDatasets' | 'lastManPart1Questions' | 'lastManPart2Questions'>>
+>(lists: T, mode: GameMode = 'live'): T {
+  const bank = getQuestionsForMode(mode);
+  const { toyFactoryDatasets, lastManPart1Questions, lastManPart2Questions } = lists;
+  const isLost =
+    toyFactoryDatasets?.some((d) => d.items.some((item) => !item.realValue)) ||
+    lastManPart1Questions?.some((q) => !q.correctKey) ||
+    lastManPart2Questions?.some((q) => !q.correctKey);
+  if (!isLost) return lists;
+  const byId = <Q extends { id: string }>(list: Q[], id: string) => list.find((q) => q.id === id);
+  return {
+    ...lists,
+    ...(toyFactoryDatasets && {
+      toyFactoryDatasets: toyFactoryDatasets.map((d) => {
+        const items = byId(bank.toyFactoryDatasets, d.id)?.items ?? [];
+        return {
+          ...d,
+          items: d.items.map((item) =>
+            item.realValue ? item : { ...item, realValue: byId(items, item.id)?.realValue ?? '' }
+          ),
+        };
+      }),
+    }),
+    ...(lastManPart1Questions && {
+      lastManPart1Questions: lastManPart1Questions.map((q) => {
+        const own = byId(bank.lastManPart1Questions, q.id);
+        return q.correctKey || !own ? q : { ...q, correctKey: own.correctKey };
+      }),
+    }),
+    ...(lastManPart2Questions && {
+      lastManPart2Questions: lastManPart2Questions.map((q) => {
+        const own = byId(bank.lastManPart2Questions, q.id);
+        if (q.correctKey || !own) return q;
+        return {
+          ...q,
+          correctKey: own.correctKey,
+          ...(q.statements && {
+            statements: q.statements.map((s, i) => ({
+              ...s,
+              isMatch: own.statements?.[i]?.isMatch,
+              isTrue: own.statements?.[i]?.isTrue,
+            })),
+          }),
+        };
+      }),
+    }),
+  };
+}
+
 /** Keeps the GM's own edits of the live questions on this computer while demo questions are in play. */
 export function saveLiveQuestionEdits(state: KrampusGameState): void {
   const bank = getQuestionsForMode('live');
@@ -116,7 +171,7 @@ export function getEditedLiveQuestions(): ModeQuestionBank {
   const bank = getQuestionsForMode('live');
   let edits: Partial<QuestionLists> = {};
   try {
-    edits = JSON.parse(localStorage.getItem(LIVE_EDITS_KEY) || '{}') || {};
+    edits = withLostAnswers(JSON.parse(localStorage.getItem(LIVE_EDITS_KEY) || '{}') || {});
   } catch {
     // Unreadable edits: use the built-in questions
   }

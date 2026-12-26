@@ -1,4 +1,4 @@
-import { takeCoins } from './money';
+import { GREED_TAX_RULE, takeCoins } from './money';
 import {
   getStairsClimbers,
   STAIRS_BRIBE_RULE,
@@ -8,7 +8,7 @@ import {
   STAIRS_RUN_RULE,
   STAIRS_THRONE_RULE,
 } from './stairsPranks';
-import { EXTRA_TIME_PRICE, EXTRA_TIME_SECONDS } from './extraTime';
+import { EXTRA_TIME_RULE } from './extraTime';
 import { chargeNoAnswer, forgetNoAnswers, NO_ANSWER_RULE, NO_DOOR_RULE, NO_ORDER_RULE } from './noAnswer';
 import { ROOM2_PART_NAMES, ROOM3, ROOM4, ROOM4_MINIGAME, STAIRS_LABEL, getRoom1Label } from './stageNames';
 import {
@@ -402,8 +402,6 @@ export function areAllActiveTeamsSubmitted(state: KrampusGameState): boolean {
   return active.every((tid) => Boolean(state.submissions?.[tid]));
 }
 
-const BUY_TIME_RULE = `หมดเวลาแล้วยังซื้อเพิ่มได้ ${EXTRA_TIME_SECONDS} วินาที จ่ายข้า ${EXTRA_TIME_PRICE} ฿ แก๊งที่กดก่อนได้ไปแก๊งเดียว`;
-
 export interface PlayerRulesSpec {
   badge: string;
   title: string;
@@ -455,7 +453,7 @@ export function getPlayerRulesForRound(round: RoundConfig): PlayerRulesSpec {
       title: 'คนส่วนใหญ่ตอบอะไรกันนะ?',
       goal: 'หา 5 คำตอบที่คนตอบเยอะที่สุดให้เจอ เจอบานไหน ข้าให้ 200 ฿ แถมไฟอีก 1 ดวง',
       howToPlay: [
-        'ข้าใจดี แจกแก๊งละ 2,000 ฿ กับคบเพลิง 3 ดวงไว้ก่อน ใครได้ของจากลานประมูลก็บวกเพิ่มไป',
+        'ใช้เงินที่มีติดตัวมาได้เลย ข้าแถมคบเพลิงให้อีกแก๊งละ 3 ดวง',
         getPollMineRuleText('แก๊ง 1 เปิดก่อน แล้วไล่ไปถึงแก๊ง 4 วนสองรอบ เจอครบ 5 บานก็จบเลย', round),
         getPollMineRuleText('เปิดปุ๊บรู้ปั๊บว่าอยู่อันดับไหน~', round),
         DOOR_DOUBLE_RULE,
@@ -491,7 +489,7 @@ export function getPlayerRulesForRound(round: RoundConfig): PlayerRulesSpec {
           'สองข้อแรกข้าจับฉลากกติกาพิเศษก่อนปา ข้อสุดท้ายสลับกัน ต้องปาก่อนแล้วข้าค่อยจับ',
           'โดนกับดัก 1 ลูก ทายได้แค่เลขคู่หรือเลขคี่ โดน 2 ลูก ทายได้ทีละ 5 โดน 3 ลูกขึ้นไป ทายได้ทีละ 10',
           'โดนกับดักแล้วยังทายตรงเป๊ะ หรือพลาดแค่ 1 ข้าจ่ายให้ 2 เท่าเลย',
-          BUY_TIME_RULE,
+          EXTRA_TIME_RULE,
         ],
         penalty: `ทายไกลเกินระยะ ข้าริบ 100 ฿ แล้วเพิ่มทีละ 100 ฿ แต่ไม่เกิน 500 ฿ ถ้าข้อนั้นข้าจับได้คืนเลือดเดือด คนที่โดนกับดักเสีย 2 เท่า ${NO_ANSWER_RULE}`,
       };
@@ -503,7 +501,7 @@ export function getPlayerRulesForRound(round: RoundConfig): PlayerRulesSpec {
       howToPlay: [
         'อ่านโจทย์ให้จบก่อน พอข้าเริ่มจับเวลา ค่อยเลื่อนเลือกคำตอบ',
         'ทายใกล้พอ ข้ายังให้ 300 ฿ ต้องใกล้แค่ไหนไม่เท่ากันทุกข้อ ข้าบอกไว้บนจอกับในมือถือ',
-        BUY_TIME_RULE,
+        EXTRA_TIME_RULE,
       ],
       penalty: `ทายไกลเกินระยะ ข้าริบ 100 ฿ แล้วเพิ่มทีละ 100 ฿ แต่ไม่เกิน 400 ฿ หมดตัวเมื่อไหร่ข้าก็ไม่ริบต่อหรอก เงียบก็ไม่รอดนะ ${NO_ANSWER_RULE}`,
     };
@@ -519,6 +517,7 @@ export function getPlayerRulesForRound(round: RoundConfig): PlayerRulesSpec {
         '🃏 แก๊งถือคำตอบ มีเวลาจำ 60 วิ แล้วคอยบอกแก๊งเรียง ใบไหนเป็นตัวป่วน ข้าให้เห็นแค่ตัวเลข ชื่อต้องเดาเอาเอง~ คนไม่ครบ 12 เอลฟ์ลงไปช่วยถือได้',
         '😈 แก๊งแกล้ง ดับไฟนาฬิกาได้แก๊งละครั้ง แต่นาทีสุดท้ายข้าไม่ให้กดแล้ว ถ้าไม่มีใครดับ ข้าดับเอง~',
         '📱 แก๊งแกล้งต้องแอบเรียงในมือถือไปด้วย เห็นตัวเลือกเหมือนแก๊งถือคำตอบเลย ถูกครบ 12 ช่อง ข้าให้ 400 ฿ ผิดแม้แต่ช่องเดียวก็อด แต่อย่าลืมกดส่งล่ะ~',
+        EXTRA_TIME_RULE,
       ],
       penalty: `แก๊งถือคำตอบไม่โดนหักเงิน ถ้าแก๊งเรียงผิดไม่เกิน 2 ช่อง ข้าให้ 300 ฿ แต่ถ้าผิดเกิน 3 ช่อง โดนข้าสาป เริ่มห้องสุดท้ายด้วยหัวใจแค่ 2 ดวง! ${NO_ORDER_RULE}`,
     };
@@ -570,8 +569,10 @@ export function getPlayerRulesForRound(round: RoundConfig): PlayerRulesSpec {
           ]
         : [
             'ตอบถูกได้ 250 ฿ ถ้าถูกอยู่แก๊งเดียวได้ 500 ฿ ถ้าถูกกันทุกแก๊ง ข้าแถมให้อีกแก๊งละ 100 ฿',
-            'ตอบผิด ต้องลงลานประหารไปเล่นมินิเกม เล่นเกมไหน ข้าจะบอกกติกาบนจอใหญ่ก่อนเริ่ม',
+            'ตอบผิดหรือไม่ตอบ ต้องลงลานประหารไปเล่นมินิเกม เล่นเกมไหน ข้าจะบอกกติกาบนจอใหญ่ก่อนเริ่ม',
             'บางรอบข้าให้แก๊งที่พลาดลากเพื่อนลงลานได้ด้วย ตอบถูกก็อย่าเพิ่งวางใจล่ะ~',
+            GREED_TAX_RULE,
+            EXTRA_TIME_RULE,
           ],
       penalty: isP2
         ? 'ไม่กดตอบ ถอย 1 ขั้น โดนข้าไล่ทัน กลายเป็นวิญญาณ'
@@ -582,10 +583,10 @@ export function getPlayerRulesForRound(round: RoundConfig): PlayerRulesSpec {
   return {
     badge: 'THE KRAMPUS EVE',
     title: 'กติกาเอาชีวิตรอดในคฤหาสน์',
-    goal: 'กอบโกยเงินจาก 3 ห้องแรกให้หนำใจ แล้วใช้มันมาชิงบัลลังก์ของข้าในห้องสุดท้าย~ ใครถึงก่อน ชนะ!',
+    goal: 'กอบโกยเงินจาก 3 ห้องแรกให้หนำใจ แล้วใช้มันมาชิงบัลลังก์ของข้าในห้องสุดท้าย~ ใครยึดได้ก่อน ชนะ!',
     howToPlay: [
       'เงินที่เหลือติดตัว แลกเป็นขั้นบันไดหนีตายได้... ถ้ารอดไปถึงนะ~',
-      'Holy Coins ติดตัวไปทุกห้อง แต่ของวิเศษ (🔥/💣/🛡️) ข้ายึดคืนเมื่อจบเกมนั้น',
+      'เงินติดตัวไปทุกห้อง แต่ของวิเศษ (🔥/💣/🛡️) ข้ายึดคืนเมื่อจบเกมนั้น',
       'อยากรู้อันดับระหว่างเกมรึ? ข้าไม่บอกหรอก~ ดูได้แค่เงินที่ได้หรือเสียในแต่ละข้อ',
     ],
     penalty: 'พลาดเมื่อไหร่ ข้าขอริบเงินหรือพลังชีวิตของพวกเจ้าไปล่ะ!',
