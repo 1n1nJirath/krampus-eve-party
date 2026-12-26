@@ -1739,7 +1739,7 @@ export const ProjectorDisplay: React.FC = () => {
               ) : (
                 <div className="text-xs text-slate-300">
                   {round.gameStage === 'POLL_MINE'
-                    ? `ข้าแจกแก๊งละ 2,000 ฿ กับไฟ 3 ดวง${TEAM_ORDER.some((tid) => teams[tid].elf) ? ' แล้วบวกของจากลานประมูลให้อีก' : ''}`
+                    ? 'ใช้เงินที่มีติดตัวมาได้เลย ข้าแถมไฟให้อีกแก๊งละ 3 ดวง'
                     : 'เก็บเงินไว้ให้ดี ห้องสุดท้ายได้ใช้แน่~'}
                 </div>
               )}

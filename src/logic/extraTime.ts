@@ -4,6 +4,8 @@ import { getElfGame, hasElfPower, spendElfPower } from './elfPowers';
 
 export const EXTRA_TIME_PRICE = 300;
 export const EXTRA_TIME_SECONDS = 15;
+/** The rule as the phones and the big screen tell it. */
+export const EXTRA_TIME_RULE = `หมดเวลาแล้วยังซื้อเพิ่มได้ ${EXTRA_TIME_SECONDS} วิ จ่ายข้า ${EXTRA_TIME_PRICE} ฿ แก๊งที่กดก่อนได้ไปแก๊งเดียว`;
 export const EXTRA_TIME_WINDOW_MS = 15_000;
 /** A purchase tapped in the last instant still has to travel to the Host. */
 const EXTRA_TIME_LATENCY_GRACE_MS = 1_000;
@@ -34,6 +36,8 @@ const isTeamAction = (type: PlayerActionEvent['type']) =>
 export function isExtraTimePhase(round: RoundConfig): boolean {
   switch (round.gameStage) {
     case 'TIMEJINX':
+      // Nobody buys time to sit down on a real chair
+      if (round.chronoSubRound === 'CHRONO_SUB3_FAST_FINGER') return false;
       return (
         round.chronoSubRound !== 'CHRONO_SUB2_TRAP' ||
         (round.chronoPhase || 'YEAR_GUESS') === 'YEAR_GUESS'

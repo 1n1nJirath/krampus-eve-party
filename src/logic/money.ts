@@ -39,3 +39,4 @@ export function takeCoins(team: Pick<Team, 'coins'>, amount: number): number {
 
 /** Krampus leaves this much alone when he taxes the rich. */
 export const GREED_TAX_FREE_COINS = 2000;
+export const GREED_TAX_RULE = `จบ 5 รอบ ใครมีเงินเกิน ${GREED_TAX_FREE_COINS.toLocaleString('en-US')} ฿ ข้าเก็บครึ่งนึงของส่วนที่เกิน`;

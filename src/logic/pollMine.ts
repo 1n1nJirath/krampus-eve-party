@@ -15,6 +15,7 @@ import {
 import {
   beginDoorTurn,
   canDoubleDoor,
+  DOOR_CURSE_RULE,
   DOOR_DOUBLE_REWARD,
   DOOR_DOUBLE_TORCHES,
   DOOR_BET_REWARD,
@@ -160,7 +161,9 @@ export function getPollMineRuleText(text: string, round?: RoundConfig): string {
   if (!round || !isPollMineWaitMode(round)) return text;
   return text
     .replace(INSTANT_REVEAL_TEXT, 'แต่ข้าจะรอให้เลือกครบก่อน แล้วเปิดพร้อมกันทีเดียว~')
-    .replace(FIVE_FOUND_TEXT, 'เลือกครบเมื่อไหร่ ข้าถึงจะเปิด');
+    .replace(FIVE_FOUND_TEXT, 'เลือกครบเมื่อไหร่ ข้าถึงจะเปิด')
+    // Nobody knows who hit a trap until the end, so there is nobody to curse
+    .replace(`\n${DOOR_CURSE_RULE}`, '');
 }
 
 /** Why no door can be opened right now, for the Host's proxy pickers. Null when picking is open. */
