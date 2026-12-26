@@ -14,6 +14,10 @@ const SCREENS = [
 ];
 
 function openPath(path: string) {
+  if (path === '/admin') {
+    window.location.assign(path);
+    return;
+  }
   window.history.pushState({}, '', path);
   window.dispatchEvent(new PopStateEvent('popstate'));
 }

@@ -926,6 +926,12 @@ export function stripStaticDataForSync(state: KrampusGameState): CompactSyncStat
   const isLmsMinigameRevealed = isRevealed || lmsPhase === 'PART1_MINIGAME_REVEAL';
 
   // 1. Diff custom-edited datasets/question banks against active mode defaults (omit if unchanged, sanitize secrets if unrevealed)
+  // An edited box is not built into the other screens, so what they may show has to be sent: the odd
+  // cards while the prank gangs sort, and the boxes that the GM has opened
+  const factory = state.round.toyFactory;
+  const openedItems = new Set(
+    (factory?.revealSlots || []).filter((slot) => slot.revealed).map((slot) => slot.itemId)
+  );
   const toyFactoryDatasetOverrides = (state.toyFactoryDatasets || [])
     .filter((d) => modeMaps.toyDatasetJsonById.get(d.id) !== JSON.stringify(d))
     .map((d) =>
@@ -933,9 +939,12 @@ export function stripStaticDataForSync(state: KrampusGameState): CompactSyncStat
         ? d
         : {
             ...d,
-            items: d.items.map(({ realValue: _rv, ...restItem }) => {
-              void _rv;
-              return { ...restItem, realValue: '' };
+            items: d.items.map((item) => {
+              const isShown =
+                d.id === factory?.selectedDatasetId &&
+                (openedItems.has(item.id) ||
+                  (factory.phase === 'ACTION' && isToyFactoryWildcard(item)));
+              return isShown ? item : { ...item, realValue: '' };
             }),
           }
     );

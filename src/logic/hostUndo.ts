@@ -1,3 +1,4 @@
+import { withLostAnswers } from './questionModeLogic';
 import { KrampusGameState, PlayerActionEvent } from '../types/game';
 import { applyPlayerAction } from './syncLogic';
 
@@ -37,7 +38,7 @@ export function restoreHostSnapshot(
   current: KrampusGameState
 ): KrampusGameState {
   return {
-    ...snapshot,
+    ...withLostAnswers(snapshot, snapshot.gameMode),
     ...(snapshot.elfAuction?.countdownEndsAt
       ? { elfAuction: { ...snapshot.elfAuction, countdownEndsAt: null } }
       : {}),
